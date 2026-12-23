@@ -77,12 +77,24 @@ let
     (each (
       keys: b:
       let
-        repeat = clean (removeAttrs b [ "command" ]);
+        repeat = clean (
+          removeAttrs b [
+            "command"
+            "lua"
+          ]
+        );
+        action =
+          if (b.command == null) == (b.lua == null) then
+            throw "programs.shale.binds.\"${keys}\" needs a command or lua, and not both"
+          else if b.lua != null then
+            lib.mkLuaInline "function()\n${lib.removeSuffix "\n" b.lua}\nend"
+          else
+            b.command;
       in
       call "bind" (
         [
           keys
-          b.command
+          action
         ]
         ++ lib.optional (repeat != { }) repeat
       )

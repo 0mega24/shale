@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: BSD-2-Clause
+/* Lua functions that run after the load: the time limit, what would block shale, and shale.run().
+ */
+#include <lualib.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include "config/lua_internal.h"
+#include "ipc.h"
+#include "ipc/wire.h"
+
+#define LIMIT_HOOK_COUNT 10000
+#define CALL_LIMIT_MS 100
+
+/* Only one piece of Lua runs at a time: the compositor is single-threaded, and a call starts no
+ * other one. */
+static struct {
+	struct shale_lua_limit limit;
+	struct timespec end;
+} running;
+
+static void limit_hook(lua_State *L, lua_Debug *ar) {
+	(void)ar;
+	struct timespec now;
+	clock_gettime(running.limit.clock, &now);
+	if (now.tv_sec < running.end.tv_sec ||
+	    (now.tv_sec == running.end.tv_sec && now.tv_nsec < running.end.tv_nsec)) {
+		return;
+	}
+	/* Raise on every instruction from now on, so code that catches the error with pcall cannot
+	 * run on. */
+	lua_sethook(L, limit_hook, LUA_MASKCOUNT, 1);
+	shale_lua_pending_from_registry(L)->fatal = true;
+	shale_lua_push_where(L); /* luaL_error names the caller, and init.lua has none */
+	lua_pushstring(L, running.limit.error);
+	lua_concat(L, 2);
+	lua_error(L);
+}
+
+void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit) {
+	running.limit = limit;
+	clock_gettime(limit.clock, &running.end);
+	running.end.tv_sec += limit.ms / 1000;
+	running.end.tv_nsec += limit.ms % 1000 * 1000000L;
+	if (running.end.tv_nsec >= 1000000000L) {
+		running.end.tv_sec++;
+		running.end.tv_nsec -= 1000000000L;
+	}
+	lua_sethook(L, limit_hook, LUA_MASKCOUNT, LIMIT_HOOK_COUNT);
+}
+
+void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b) {
+	struct shale_lua_pending *config = server->lua_applied;
+	if (b->lua_function == 0 || config == NULL || config->L == NULL) {
+		return;
+	}
+	lua_State *L = config->L;
+	/* The call can remove the bind. */
+	const char *what = lua_pushfstring(L, "bind('%s'): ", b->combo);
+	config->fatal = false;
+	config->raise = false;
+	/* Processor time: a busy machine does not end a call that is not slow itself. */
+	shale_lua_start_limit(L, (struct shale_lua_limit){.clock = CLOCK_THREAD_CPUTIME_ID,
+							  .ms = CALL_LIMIT_MS,
+							  .error = "the function exceeded 100 ms"});
+	lua_rawgeti(L, LUA_REGISTRYINDEX, b->lua_function);
+	int status = lua_pcall(L, 0, 0, 0);
+	lua_sethook(L, NULL, 0, 0);
+	if (status != LUA_OK) {
+		const char *msg = lua_tostring(L, -1);
+		if (msg == NULL) {
+			msg = "unknown Lua error";
+		}
+		shale_lua_report_error(config, lua_pushfstring(L, "%s%s", what, msg));
+		shale_events_mark(server, SHALE_EVENTS_SESSION);
+		shale_bindings_stop_repeat(server);
+	}
+	lua_settop(L, 0);
+}
+
+static struct shale_lua_pending *need_call(lua_State *L, const char *name) {
+	struct shale_lua_pending *config = shale_lua_pending_from_registry(L);
+	if (!config->loaded) {
+		luaL_error(L, "%s works only in a function that runs after the load, as in bind()",
+			   name);
+	}
+	return config;
+}
+
+/* shale.run("node", "-f", "west"): the words of shalec. Returns the answer, or raises the error. */
+int shale_lua_call_run(lua_State *L) {
+	struct shale_lua_pending *config = need_call(L, "shale.run");
+	int argc = lua_gettop(L);
+	if (argc < 1 || argc > IPC_MAX_ARGV) {
+		return luaL_error(L, "shale.run takes 1 to %d words", IPC_MAX_ARGV);
+	}
+	char *argv[IPC_MAX_ARGV];
+	for (int i = 0; i < argc; i++) {
+		size_t len;
+		argv[i] = (char *)luaL_checklstring(L, i + 1, &len);
+		if (strlen(argv[i]) != len || !ipc_is_valid_utf8((const uint8_t *)argv[i], len)) {
+			return luaL_error(L, "word %d is not UTF-8 text", i + 1);
+		}
+	}
+	struct ipc_command command;
+	char err[256];
+	if (!ipc_parse(argc, argv, &command, err, sizeof(err))) {
+		return luaL_error(L, "%s", err);
+	}
+	struct ipc_response response = ipc_exec(config->server, &command, NULL);
+	luaL_where(L, 1);
+	if (response.payload != NULL) {
+		lua_pushstring(L, response.payload);
+	} else {
+		lua_pushliteral(L, "");
+	}
+	free(response.payload);
+	if (response.status != IPC_OK) {
+		lua_concat(L, 2);
+		return lua_error(L);
+	}
+	return 1;
+}
+
+/* shale.spawn("foot"): a shell command that shale does not wait for. */
+int shale_lua_call_spawn(lua_State *L) {
+	struct shale_lua_pending *config = need_call(L, "shale.spawn");
+	if (shale_spawn_command(config->server, luaL_checkstring(L, 1)) < 0) {
+		return luaL_error(L, "cannot start a process");
+	}
+	return 0;
+}
+
+enum guard_kind {
+	GUARD_NEVER, /* waits for a process, or ends shale */
+	GUARD_PATH,  /* a path at 1: only a plain file does not wait */
+	GUARD_FILE,  /* a file at 1 */
+};
+
+static const struct guard {
+	const char *table; /* NULL is the metatable of files */
+	const char *name;
+	enum guard_kind kind;
+} guards[] = {
+    {"os", "execute", GUARD_NEVER}, {"os", "exit", GUARD_NEVER},  {"io", "popen", GUARD_NEVER},
+    {"io", "read", GUARD_NEVER},    {"io", "open", GUARD_PATH},	  {"io", "lines", GUARD_PATH},
+    {"io", "input", GUARD_PATH},    {"_G", "dofile", GUARD_PATH}, {"_G", "loadfile", GUARD_PATH},
+    {NULL, "read", GUARD_FILE},	    {NULL, "lines", GUARD_FILE},  {NULL, "close", GUARD_FILE},
+};
+
+static bool would_block(lua_State *L, enum guard_kind kind) {
+	struct stat st;
+	if (kind == GUARD_NEVER) {
+		return true;
+	}
+	if (kind == GUARD_PATH) {
+		const char *path = lua_tostring(L, 1);
+		return path == NULL || (stat(path, &st) == 0 && !S_ISREG(st.st_mode));
+	}
+	FILE **file = (FILE **)luaL_checkudata(L, 1, LUA_FILEHANDLE);
+	return *file != NULL && (fstat(fileno(*file), &st) != 0 || !S_ISREG(st.st_mode));
+}
+
+static int l_guarded(lua_State *L) {
+	const struct guard *guard = lua_touserdata(L, lua_upvalueindex(2));
+	if (shale_lua_pending_from_registry(L)->loaded && would_block(L, guard->kind)) {
+		return luaL_error(L, "%s would stop shale here, shale.spawn starts a program",
+				  guard->name);
+	}
+	lua_pushvalue(L, lua_upvalueindex(1));
+	lua_insert(L, 1);
+	lua_call(L, lua_gettop(L) - 1, LUA_MULTRET);
+	return lua_gettop(L);
+}
+
+/* No way around the limit: compiled code calls no hook, and ffi calls C. */
+static const char *closed_lua = "package.preload.ffi, package.loaded.jit, jit = nil\n"
+				"debug.sethook = nil\n";
+
+void shale_lua_register_calls(lua_State *L) {
+	(void)luaL_dostring(L, closed_lua);
+	for (size_t i = 0; i < sizeof(guards) / sizeof(guards[0]); i++) {
+		if (guards[i].table != NULL) {
+			lua_getglobal(L, guards[i].table);
+		} else {
+			luaL_getmetatable(L, LUA_FILEHANDLE);
+		}
+		lua_getfield(L, -1, guards[i].name);
+		lua_pushlightuserdata(L, (void *)&guards[i]);
+		lua_pushcclosure(L, l_guarded, 2);
+		lua_setfield(L, -2, guards[i].name);
+		lua_pop(L, 1);
+	}
+}

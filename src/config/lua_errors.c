@@ -30,6 +30,15 @@ void shale_lua_report_error(struct shale_lua_pending *pending, const char *messa
 			*c = ' ';
 		}
 	}
+	int listed = errors->count;
+	if (listed > SHALE_MAX_CONFIG_ERRORS) {
+		listed = SHALE_MAX_CONFIG_ERRORS;
+	}
+	for (int i = 0; pending->loaded && i < listed; i++) {
+		if (strcmp(errors->text[i], text) == 0) {
+			return; /* a key that fails again */
+		}
+	}
 	if (pending->check) {
 		fprintf(stderr, "%s\n", text);
 	} else if (errors->count < SHALE_MAX_CONFIG_ERRORS) {

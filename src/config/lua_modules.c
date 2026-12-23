@@ -119,7 +119,7 @@ static int l_module_function(lua_State *L) {
 	int nargs = lua_gettop(L);
 	lua_pushvalue(L, lua_upvalueindex(1));
 	lua_insert(L, 1);
-	if (!from_init) {
+	if (!from_init || pending->loaded) {
 		lua_call(L, nargs, LUA_MULTRET);
 	} else if (!shale_lua_settle(L, lua_pcall(L, nargs, LUA_MULTRET, 0), false, "")) {
 		shale_lua_push_stand_in(L);
@@ -170,7 +170,6 @@ static bool is_missing_error(lua_State *L, const char *name) {
 static int l_require(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	lua_settop(L, 1);
-	const struct lua_module *good = live_module(pending, shale_lua_key_name(L, 1));
 	bool optional = shale_lua_called_by_pcall(L);
 	lua_getfield(L, LUA_REGISTRYINDEX, "_LOADED");
 	lua_getfield(L, 2, shale_lua_key_name(L, 1));
@@ -181,6 +180,11 @@ static int l_require(lua_State *L) {
 		pending->stand_ins += shale_lua_is_stand_in(L, -1);
 		return 1;
 	}
+	if (pending->loaded) {
+		return luaL_error(L, "require('%s') works only while the config loads",
+				  shale_lua_key_name(L, 1));
+	}
+	const struct lua_module *good = live_module(pending, shale_lua_key_name(L, 1));
 	int stand_ins = pending->stand_ins;
 	int status = run_require(L, pending);
 	/* A pcall takes the error of a module that did not work before, and that of a loop: such a

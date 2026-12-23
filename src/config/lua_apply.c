@@ -450,6 +450,24 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 	}
 }
 
+/* Two functions count as the same: Lua can not compare those of two loads. */
+static bool same_bind(const struct lua_pending_bind *old, const struct lua_pending_bind *b) {
+	if (old == NULL || old->repeat_delay_ms != b->repeat_delay_ms ||
+	    old->repeat_interval_ms != b->repeat_interval_ms) {
+		return false;
+	}
+	if (old->function != 0 || b->function != 0) {
+		return old->function != 0 && b->function != 0;
+	}
+	return memcmp(old->argv, b->argv, sizeof(b->argv)) == 0;
+}
+
+/* The state of the old functions ends with this reload. */
+static void take_function(struct shale_binding *live, const struct lua_pending_bind *b) {
+	live->lua_function = b->function;
+	memcpy(live->command_argv, b->argv, sizeof(b->argv));
+}
+
 /* A bind that did not change keeps its memory, so a chain or a repeat that uses it goes on, and so
  * does what a command bound to its keys. */
 static void apply_binds(struct shale_lua_pending *pending) {
@@ -464,10 +482,9 @@ static void apply_binds(struct shale_lua_pending *pending) {
 	wl_list_for_each(b, &pending->binds, link) {
 		live = shale_bindings_find(server, b->combo);
 		const struct lua_pending_bind *old = shale_lua_find_bind(pending->live, b->combo);
-		if (old != NULL && memcmp(old->argv, b->argv, sizeof(b->argv)) == 0 &&
-		    old->repeat_delay_ms == b->repeat_delay_ms &&
-		    old->repeat_interval_ms == b->repeat_interval_ms) {
+		if (same_bind(old, b)) {
 			if (live != NULL && live->from_lua) { /* the order of the file */
+				take_function(live, b);
 				wl_list_remove(&live->link);
 				wl_list_insert(server->hkd.bindings.prev, &live->link);
 			}
@@ -483,6 +500,7 @@ static void apply_binds(struct shale_lua_pending *pending) {
 			continue;
 		}
 		live = shale_bindings_find(server, b->combo);
+		take_function(live, b);
 		live->repeat_delay_ms = b->repeat_delay_ms;
 		live->repeat_interval_ms = b->repeat_interval_ms;
 	}

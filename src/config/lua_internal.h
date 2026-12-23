@@ -8,6 +8,7 @@
 #include <lua.h>
 #include <limits.h>
 #include <stddef.h>
+#include <time.h>
 
 #include "shale.h"
 
@@ -22,6 +23,7 @@ struct lua_pending_bind {
 	int argc;
 	int repeat_delay_ms;
 	int repeat_interval_ms;
+	int function; /* in the registry of the state, or 0 for a command */
 };
 
 struct lua_pending_rule {
@@ -127,6 +129,8 @@ struct lua_pending_keep {
 struct shale_lua_pending {
 	struct shale_server *server;
 	const struct shale_lua_pending *live; /* what the last load applied */
+	lua_State *L;			      /* of init.lua; it lives as long as the items */
+	bool loaded;			      /* applied: from now on only calls run in it */
 	int module; /* the require() that runs now, 0 for init.lua; staged items carry it */
 	int module_count;
 	struct wl_list keeps;
@@ -147,7 +151,7 @@ struct shale_lua_pending {
 	bool startup;	    /* no live config to fall back on */
 	bool keep_live;	    /* a module failed, and its old text too: reject the reload */
 	bool raise; /* the config called the API through pcall and handles the error itself */
-	bool fatal; /* deadline or memory: stop the load, apply nothing */
+	bool fatal; /* time or memory: stop the load and apply nothing, or stop the call */
 	bool check; /* shale --check-config: print each error, commit nothing */
 };
 
@@ -190,6 +194,17 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module);
 void shale_lua_keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
 			  const char *name);
 enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, const char *path);
+
+/* lua_calls.c */
+struct shale_lua_limit {
+	clockid_t clock;
+	int ms;
+	const char *error;
+};
+void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit);
+void shale_lua_register_calls(lua_State *L);
+int shale_lua_call_run(lua_State *L);
+int shale_lua_call_spawn(lua_State *L);
 
 /* lua_errors.c */
 struct shale_lua_pending *shale_lua_pending_from_registry(lua_State *L);

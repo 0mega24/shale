@@ -90,6 +90,9 @@ let
         command = "latticectl lock";
         repeats = false;
       };
+      "super+w".lua = ''
+        shale.run("node", "-f", "west")
+      '';
     };
     autostart = [ "latticectl start" ];
     idle = [
@@ -125,6 +128,13 @@ let
           layer = "top";
         }
       ];
+    };
+    "a bind without a command" = refused { binds.F1.repeats = false; };
+    "a bind with a command and Lua" = refused {
+      binds.F1 = {
+        command = "true";
+        lua = "";
+      };
     };
     "a rule without a pattern" = refused { rules = [ { desktop = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };

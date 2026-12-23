@@ -539,6 +539,7 @@ struct shale_binding {
 	bool from_lua;
 	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
 	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
+	int lua_function;	/* what bind() got in place of a command, or 0 */
 	struct wl_list link;
 };
 
@@ -2023,6 +2024,8 @@ void shale_xwayland_finish(struct shale_server *server);
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
+/* Calls the function of the bind. It can remove the bind and change anything that a command can. */
+void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b);
 /* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
 void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
