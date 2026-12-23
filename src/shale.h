@@ -2013,7 +2013,8 @@ void shale_idle_set_entries(struct shale_server *server, const struct shale_idle
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
 bool shale_idle_tick(struct shale_server *server, uint32_t now);
-bool shale_protocols_update_idle(struct shale_server *server);
+bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */
+bool shale_protocols_idle_inhibited(struct shale_server *server);
 void shale_protocols_relative_motion(struct shale_server *server, uint32_t time_msec, double dx,
 				     double dy, double raw_dx, double raw_dy);
 bool shale_protocols_shortcuts_inhibited(struct shale_server *server);

@@ -157,6 +157,12 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 	}
 }
 
+/* What follows the windows and the input. True: something was behind. */
+static bool sync_followers(struct shale_server *server) {
+	bool changed = shale_popups_sync(server);
+	return shale_protocols_update_idle(server) || changed;
+}
+
 /* Before the records are compared: a maximized window takes its new box here. */
 static void sync_marked(struct shale_events *events) {
 	if (events->marked & (SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS)) {
@@ -171,7 +177,7 @@ static void sync_marked(struct shale_events *events) {
 			shale_toplevel_sync(events->windows[i].toplevel);
 		}
 	}
-	shale_popups_sync(events->server);
+	sync_followers(events->server);
 }
 
 static void end_turn(void *data) {
@@ -216,8 +222,10 @@ static int check_turn(void *data) {
 			abort();
 		}
 	}
-	if (shale_popups_sync(events->server)) {
-		shale_log_error("events: a popup is not where its window is");
+	if (sync_followers(events->server)) {
+		shale_log_error(
+		    "events: a popup or the idle state is behind its window, and nobody "
+		    "called shale_events_mark");
 		abort();
 	}
 	return 0;

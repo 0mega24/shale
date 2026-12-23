@@ -140,7 +140,7 @@ static void run_stage(struct shale_server *server, int stage) {
 static int idle_timer_cb(void *data) {
 	struct shale_server *server = data;
 	struct shale_idle_state *idle = &server->idle;
-	if (shale_protocols_update_idle(server)) {
+	if (shale_protocols_idle_inhibited(server)) {
 		return 0;
 	}
 	int next = idle->current_stage + 1;
