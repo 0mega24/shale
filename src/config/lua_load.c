@@ -152,8 +152,8 @@ static void add_require_path(lua_State *L, const char *script_path) {
 static const char *check_mode_lua = "os.execute = function() return 0 end\n"
 				    "io.popen = function() return io.open('/dev/null', 'r+') end\n";
 
-/* os.exit for --check-config. It returns, so the check finds the errors behind it too. */
-static int l_check_exit(lua_State *L) {
+/* os.exit in the load. It returns, so the rest of the config still counts. */
+static int l_exit(lua_State *L) {
 	shale_lua_push_where(L);
 	lua_pushliteral(L, "os.exit would end the session");
 	lua_concat(L, 2);
@@ -181,6 +181,10 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 		return LUA_LOAD_FATAL;
 	}
 	luaL_openlibs(L);
+	lua_getglobal(L, "os");
+	lua_pushcfunction(L, l_exit);
+	lua_setfield(L, -2, "exit");
+	lua_pop(L, 1);
 	shale_lua_register_modules(L);
 	shale_lua_register_api(L);
 	shale_lua_register_calls(L);
@@ -193,10 +197,6 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_server");
 	if (pending->check) {
 		(void)luaL_dostring(L, check_mode_lua);
-		lua_getglobal(L, "os");
-		lua_pushcfunction(L, l_check_exit);
-		lua_setfield(L, -2, "exit");
-		lua_pop(L, 1);
 	}
 
 	/* LuaJIT does not call hooks in compiled code. */

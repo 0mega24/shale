@@ -32,6 +32,7 @@ bind("super+NotAKey", "true") --> bind('super+NotAKey'): unknown keysym 'NotAKey
 bind("super+c") --> bad argument #2 to 'bind' (command or function expected)
 bind("super+c", "true", {no_such=1}) --> bind() has no option 'no_such' ==> c
 bind("super+c", "true", {repeat_delay_ms=-1}) --> bind() option 'repeat_delay_ms' must be an integer of 0 or more ==> c
+pcall(os.exit) config("window_gap_inner", 4) --> os.exit would end the session ==> window_gap_inner=4
 config("no_such.key", 5) --> config: unknown config key 'no_such.key'
 config{["no_such.key"]=1, ["window_gap_inner"]=4} --> config: unknown config key 'no_such.key' ==> window_gap_inner=4
 config("window_gap", {}) --> config: window_gap has an unsupported value type
@@ -400,10 +401,6 @@ CHECKS = [
      {'init': 'require("one").setup()\nrequire("two").setup()', 'one': SETUP.format('error("first")'),
       'two': SETUP.format('config("no_such.key", 1)')},
      "init.lua:1: one.lua:1: first && two.lua:1: config: unknown config key 'no_such.key'"),
-    ('os.exit', 'os.exit(0)', 'init.lua:1: os.exit would end the session'),
-    ('os.exit in a pcall, and what comes after it', 'pcall(os.exit) config("no_such.key", 1)',
-     "init.lua:1: os.exit would end the session && init.lua:1: config: unknown config key 'no_such.key'"),
-    ('os.exit in a module', {'init': 'require("m")', 'm': 'os.exit(0)'}, 'm.lua:1: os.exit would end the session'),
     ('a loop', '\nwhile true do end', 'init.lua:2: config evaluation exceeded 2 s'),
     ('more errors than wm -d keeps', 'for i = 1, 40 do config("no_such." .. i, 1) end',
      ' && '.join(f"init.lua:1: config: unknown config key 'no_such.{i}'" for i in range(1, 41))),

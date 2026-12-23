@@ -198,7 +198,7 @@ no fallback to the built-in configuration. It needs no display, GPU, socket or `
 runs in a Nix build. libxkbcommon can add its own lines about a keyboard layout.
 
 `autostart`, `idle` and `bind` commands never run. `os.execute` does nothing and returns 0, and
-`io.popen` returns an empty stream. `os.exit` is an error, because it would end the session. All other Lua code runs as usual, also code that writes files.
+`io.popen` returns an empty stream. `os.exit` is an error, as in a session, which it would end. All other Lua code runs as usual, also code that writes files.
 
 It cannot find an error that needs a real output: a mode that the monitor refuses, or a `config_for`
 name that is no monitor or workspace. A monitor in `workspace()` that no `monitor()` names is only a warning, because it can be
