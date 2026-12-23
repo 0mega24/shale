@@ -73,8 +73,9 @@ TIMERS = [
     ('slow ones, never three in a row', 'for i = 1, 6 do shale.after(10 * i, function() while i % 3 > 0 do end log(i) end) end',
      [3, 6]),
     ('64 at once', 'for i = 1, 63 do shale.after(10, function() log(1) end) end', [1] * 63),
-    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") end) '
-     'shale.after(20, function() shale.run("desktop", "-l", "tiled") end)', ['monocle', 'tiled']),
+    # The second starts in the first: two that are late come in one turn, and a hook sees only what a turn changed.
+    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") '
+     'shale.after(10, function() shale.run("desktop", "-l", "tiled") end) end)', ['monocle', 'tiled']),
 ]
 
 
