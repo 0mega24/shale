@@ -649,8 +649,8 @@ DRAGS = [
      'finger down 7 a 50 50; finger down 8 a 60 50; finger up 7; a: drag a; finger up 8',
      {'a': 'down 7 50 50; down 8 60 50; up 7; drag-cancelled; up 8'}),
     ('by pen, to another screen: the drag takes the pen as the pointer',
-     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; stylus up s 90 80; '
-     'stylus out s 90 80',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; settle; '
+     'stylus up s 90 80; stylus out s 90 80',
      {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; leave; drag-dropped; '
            'drag-finished; drag-cancelled',
       'b': 'drag-enter 60 60; drag-leave',
