@@ -50,6 +50,9 @@
           strictDeps = true;
           hardeningDisable = [ "fortify" ];
 
+          # So that pkg-config finds the files of the build machine: wayland-scanner has wayland.xml.
+          depsBuildBuild = [ pkgs.pkg-config ];
+
           nativeBuildInputs = with pkgs; [
             meson
             ninja
@@ -143,16 +146,13 @@
             (shaleFor pkgs)
             (wlrootsFor pkgs)
           ];
-          # mkShell drops what inputsFrom names, so the debug build needs wlroots here again. wlroots
-          # declares hwdata for the build machine only, where its pkg-config file is not found.
-          buildInputs = [
-            (wlrootsFor pkgs)
-            pkgs.hwdata
-          ];
+          # mkShell drops what inputsFrom names, so the debug build needs wlroots here again.
+          buildInputs = [ (wlrootsFor pkgs) ];
 
           strictDeps = true;
           hardeningDisable = [ "fortify" ];
           env.NIX_CFLAGS_COMPILE = cflagsFor pkgs;
+          depsBuildBuild = [ pkgs.pkg-config ]; # inputsFrom leaves these out
 
           packages = with pkgs; [
             actionlint
@@ -183,8 +183,6 @@
           ];
 
           shellHook = ''
-            export PKG_CONFIG_PATH="${pkgs.wayland-scanner.dev}/lib/pkgconfig:$PKG_CONFIG_PATH"
-            export PKG_CONFIG_PATH_FOR_BUILD="${pkgs.wayland-scanner.dev}/lib/pkgconfig:$PKG_CONFIG_PATH_FOR_BUILD"
             export LIBGL_DRIVERS_PATH="${pkgs.mesa}/lib/dri"
             export GBM_BACKENDS_PATH="${pkgs.mesa}/lib/gbm"
             export __EGL_VENDOR_LIBRARY_FILENAMES="${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"

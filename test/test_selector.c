@@ -19,8 +19,6 @@ static struct shale_node *make_leaf(uint32_t id, struct wlr_box box) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->id = id;
 	n->rectangle = box;
-	n->state = NODE_TILED;
-	n->layer = LAYER_NORMAL;
 	return n;
 }
 
@@ -140,11 +138,11 @@ static void test_directional_filter_is_applied_during_search(void) {
 	build_grid(&server);
 	struct shale_node floating_node = {
 	    .id = 5,
-	    .state = NODE_FLOATING,
 	    .rectangle = {60, 10, 20, 20},
 	};
 	struct shale_toplevel floating_toplevel = {
 	    .node = &floating_node,
+	    .state = NODE_FLOATING,
 	};
 	struct shale_floating_entry entry = {
 	    .toplevel = &floating_toplevel,
@@ -211,7 +209,8 @@ static void test_biggest_with_filter(void) {
 	struct shale_node *n = ipc_selector_resolve_node(&server, &big);
 	CHECK(n != NULL && n->id == 4);
 
-	se->state = NODE_FLOATING;
+	struct shale_toplevel window = {.node = se, .state = NODE_FLOATING};
+	se->client = &window;
 	struct ipc_selector big_tiled = sel_ref(SEL_BIGGEST);
 	big_tiled.filter_count = 1;
 	big_tiled.filters[0].filt = FILT_TILED;
@@ -224,7 +223,8 @@ static void test_negated_filter(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_node *se = shale_tree_find_node(&server, 4);
-	se->flags |= NODE_FLAG_URGENT;
+	struct shale_toplevel window = {.node = se, .flags = NODE_FLAG_URGENT};
+	se->client = &window;
 
 	struct ipc_selector s = sel_ref(SEL_FOCUSED);
 	s.filter_count = 1;

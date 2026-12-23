@@ -4,11 +4,13 @@ import json
 import shutil
 import signal
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'test/support'))
-from session import Session  # noqa: E402
+from session import HANG, Session  # noqa: E402
+from stream import Stream  # noqa: E402
 
 INIT = 'config("animation.profile", "none")\nplugin("good", {key = "F1"})\n%s\nbind("F3", "true")\n'
 GOOD = 'local util = require("plugins.good.util")\nreturn function(options) util.bind(options.key) end\n'
@@ -26,7 +28,7 @@ BAD = [
     ('a path', 'plugin("../bad")', 'return function() bind("F2", "true") end', "'../bad' is no name of a folder"),
     ('a switch that is no boolean', 'plugin("bad", {enabled = 0})', 'return function() bind("F2", "true") end',
      "'enabled' must be a boolean"),
-    ('a file that sets something first', 'plugin("bad")', 'bind("F2", "true") return function() error("boom") end',
+    ('a file that sets something first', 'plugin("bad")', 'bind("F2", "true") command("bad", print) return function() error("boom") end',
      'bad/init.lua:1: boom'),
     ('no name', 'plugin()', None, 'string expected'),
 ]
@@ -63,6 +65,10 @@ def broken():
             wrong.append(f'{name}: {got}')
         if keys(session) != {'F1', 'F3'}:
             wrong.append(f'{name}: the binds are {keys(session)}')
+        connection, _, answer = session.connect('lua', 'bad')
+        connection.close()
+        if answer != "no command 'bad': no command() in the config":
+            wrong.append(f'{name}: {answer}')
 
     for name, line, text, want in BAD:
         session = Session()
@@ -102,11 +108,15 @@ def reload():
         assert errors(session) == [] and keys(session) == {'F1', 'F3'}, keys(session)
 
 
-def example():
-    """contrib/plugins/smart_gaps."""
-    session = Session('plugin("smart_gaps", {gap = 20})\n')
+def with_plugins(config):
+    session = Session(config)
     shutil.copytree(ROOT/'contrib/plugins', session.path/'config/shale/plugins')
-    with session:
+    return session
+
+
+def smart_gaps():
+    """contrib/plugins/smart_gaps."""
+    with with_plugins('plugin("smart_gaps", {gap = 20})\n') as session:
         def boxes():
             session.ipc('query', '-M')  # the hook runs at the end of a turn
             return sorted((w['rectangle']['x'], w['rectangle']['width'])
@@ -122,6 +132,86 @@ def example():
         assert errors(session) == [], errors(session)
 
 
+def focus():
+    """contrib/plugins/focus: however the time ends, no window stays on the desktop later."""
+    with with_plugins('config("dim_inactive.default", 0.1)\nrule("dialog", {state = "floating"})\n'
+                      'rule("elsewhere", {desktop = "two"})\nmonitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})\n'
+                      'plugin("focus", {done = "echo done >>$XDG_RUNTIME_DIR/done", dim = 0.6})\n') as session:
+        client = session.client()
+        stream = Stream(session)
+        stream.apply()
+        session.watch(stream.socket, stream.catch_up)
+        init = session.path/'config/shale/init.lua'
+        done = session.path/'done'
+
+        def places():
+            names = {section['id']: section['name'] for section in stream.sections.values()}
+            return {window['app_id']: names[window['section']] for window in stream.windows.values()}
+
+        def state():
+            focus = stream.focus['window'] and stream.windows[str(stream.focus['window'])]['app_id']
+            return places(), focus, float(session.ipc('config', 'dim_inactive.default')), \
+                sorted(section['name'] for section in stream.sections.values())
+
+        def work():
+            node = next(w['node'] for w in stream.windows.values() if w['app_id'] == 'work')
+            session.ipc('node', str(node), '-f')
+
+        def ended():
+            return done.read_text().count('done') if done.exists() else 0
+
+        def wait_for_end(before):
+            last = time.monotonic() + HANG
+            while ended() == before:  # no event tells of a file
+                assert time.monotonic() < last, 'nothing tells of the end'
+                time.sleep(0.01)
+
+        def edit():
+            init.write_text(init.read_text() + '-- changed\n')
+            session.signal(signal.SIGUSR1)
+
+        for name in ('first', 'work'):
+            client('open', name)
+        home = {'first': 'one', 'work': 'one'}
+        ends = [('a second call', lambda: session.ipc('lua', 'focus'), True),
+                ('a reload', lambda: session.signal(signal.SIGUSR1), False),
+                ('a reload of a changed file', edit, False)]
+        for what, end, tells in ends:
+            for look in (False, True):  # the user can be on the desktop later when it ends
+                work()
+                assert session.ipc('lua', 'focus', '60') == 'focus for 60 minutes'
+                client('open', 'new')
+                session.wait(lambda: places().get('new') == 'later', lambda: f'{what}: {places()}')
+                assert state()[1] == 'work', (what, state())
+                for name in ('dialog', 'elsewhere'):
+                    client('open', name)
+                want = home | {'new': 'later', 'dialog': 'one', 'elsewhere': 'two'}
+                session.wait(lambda: places() == want, lambda: f'{what}: {places()}')
+                assert state()[2:] == (0.6, ['later', 'one', 'two']), (what, state())
+                if look:
+                    session.ipc('desktop', '-f', 'later')
+                before = ended()
+                end()
+                session.wait(lambda: 'later' not in state()[3], lambda: f'{what}: {state()}')
+                want['new'] = 'two' if look else 'one'  # it comes along to the next desktop
+                assert state()[0] == want and state()[2:] == (0.1, ['one', 'two']), (what, look, state())
+                if tells:
+                    wait_for_end(before)
+                for name in ('new', 'dialog', 'elsewhere'):
+                    client('close', name)
+        work()
+        before = ended()
+        assert session.ipc('lua', 'focus', '0.005') == 'focus for 0.005 minutes'
+        wait_for_end(before)
+        session.wait(lambda: 'later' not in state()[3], 'the end of the time')
+        assert state() == (home, 'work', 0.1, ['one', 'two']), state()
+        connection, status, answer = session.connect('lua', 'focus', 'long')
+        connection.close()
+        assert status and 'focus takes a number of minutes' in answer and errors(session) == [], (answer, errors(session))
+        assert state()[2:] == (0.1, ['one', 'two']), state()
+
+
 broken()
 reload()
-example()
+smart_gaps()
+focus()

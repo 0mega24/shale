@@ -863,6 +863,11 @@
    ]
   },
   {
+   "key": "above_overview",
+   "type": "bool",
+   "help": "Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches"
+  },
+  {
    "key": "follow",
    "type": "bool",
    "help": "Follow routed window"
@@ -880,7 +885,7 @@
   {
    "key": "locked",
    "type": "bool",
-   "help": "Initial flags/placement behavior"
+   "help": "The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it"
   },
   {
    "key": "marked",
@@ -911,6 +916,37 @@
    "key": "center",
    "type": "bool",
    "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "size",
+   "type": "size",
+   "help": "Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it"
+  },
+  {
+   "key": "position",
+   "type": "position",
+   "help": "Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center`"
+  },
+  {
+   "key": "idle_inhibit",
+   "type": "choice",
+   "help": "Holds the idle stages and the idle clients while the window is on the screen, has the focus, or is fullscreen on the screen. `off`: not even when the window asks for it. A locked session is never held",
+   "choices": [
+    "off",
+    "visible",
+    "focus",
+    "fullscreen"
+   ]
+  },
+  {
+   "key": "activation",
+   "type": "choice",
+   "help": "What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden desktop; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it",
+   "choices": [
+    "focus",
+    "urgent",
+    "off"
+   ]
   },
   {
    "key": "opacity",

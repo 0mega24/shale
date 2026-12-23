@@ -310,6 +310,10 @@ HOLDS = [
      {'a': 'press; leave; drag-enter 51 50; closed menu; drag-leave; drag-cancelled; enter 51 50'}),
     ('the next click gives the focus', 'to b 50 50; press; release',
      {'a': 'leave; unfocus', 'b': 'enter 50 50; focus; selection; press; release'}),
+    ('the screen under a held pointer goes: the pointer jumps to the other one, and its window knows where it is',
+     'to a 50 50; press; to s 90 80; ipc monitor HEADLESS-2 --mirror HEADLESS-1; measure; to a 60 60; release; '
+     'ipc monitor HEADLESS-2 --mirror off; measure',
+     {'a': 'enter 50 50; focus; selection; press; motion 1370 80; motion 60 60; release', 'b': 'leave; unfocus'}),
 ]
 
 
@@ -369,6 +373,9 @@ FOCUS = [
      'ipc overview open --mode expose --filter current-desktop; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
     ('nor Escape, after a move of the choice', 'ipc overview open --mode expose; key 15; key 1',
+     {'s': 'leave; enter 700 420'}),
+    ('nor a key without a bind, and no window gets it',
+     'ipc overview open --mode expose; hand: modifiers 4; key 25; hand: modifiers 0; ipc overview close',
      {'s': 'leave; enter 700 420'}),
     ('a key in the overview does', 'ipc overview open --mode expose; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
@@ -714,7 +721,7 @@ DRAGS = [
      {'a': 'enter 50 50; press; leave; drag-cancelled; enter 50 50'}),
     ('a drag out of a menu: it is still one after the drag, and a click on another window closes it',
      'to a 50 50; press; release; a: popup menu a 100 100 40 40 grab; to a 110 110; press; a: drag menu; '
-     'to b 60 60; settle; release; to b 70 60; press; release',
+     'to b 60 60; settle; release; heard a drag-cancelled; to b 70 60; press; release',
      {'a': 'press; release; mapped menu; leave; enter menu 10 10; press menu; leave menu; drag-dropped; '
            'drag-finished; drag-cancelled; closed menu; unfocus',
       'b': 'drag-enter 60 60; drop text/plain; drag-leave; focus; enter 70 60'}),
@@ -984,53 +991,101 @@ def settings():
         assert MOUSE not in devices()
 
 
-# --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard
-def dialogs():
+# --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard, and they go and come with it.
+# The steps, who has the focus then, and which of the family show; ! is one that is hidden and urgent. The panel is above the bar. MODAL: the modal dialog, or else the window.
+# KEPT: a modal dialog had the keyboard and so all stay, else none.
+ALL, MODAL, KEPT = 'dialog pad second', 'dialog, if modal', 'all, if modal'
+FAMILY = [
+    ('toggled', 'ipc scratchpad toggle pad', 'pad', 'pad'),
+    ('a dialog opens', 'pad: open dialog {kind} pad; above', 'dialog', 'dialog pad'),
+    ('a dialog of the dialog', 'pad: open second child dialog', 'second', ALL),
+    ('hidden', 'ipc scratchpad hide pad', 'a', ''),
+    ('back, and the focus where it was', 'ipc scratchpad toggle pad; above', 'second', ALL),
+    ('a toggle from a dialog hides', 'ipc scratchpad toggle pad', 'a', ''),
+    ('and back', 'ipc scratchpad toggle pad', 'second', ALL),
+    ('hidden from the window itself', 'move 340 300; press; release; ipc scratchpad toggle pad', 'a', ''),
+    ('back to the window', 'ipc scratchpad toggle pad', MODAL, ALL),
+    ('the focus moves in the family', 'node second -f; node dialog -f', 'dialog', ALL),
+    ('and to the window', 'move 340 300; press; release', MODAL, ALL),
+    ('a click on a bar', 'node second -f; move 100 50; press; release', 'second', ALL),
+    ('a click on a panel that takes the keyboard', 'move 100 10; press; release', None, ALL),
+    ('the same, from the window', 'move 340 300; press; release; move 100 10; press; release', None, ALL),
+    ('a launcher takes the keyboard of the window', 'move 340 300; press; release; bars: layer menu top 32 exclusive', None, KEPT),
+    ('a dialog that the user hides stays hidden',
+     'bars: close menu; node dialog -f; node second -g hidden=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
+    ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
+    ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
+    ('another scratchpad', 'forget; ipc scratchpad toggle other', 'other', ''),
+    ('back after another scratchpad', 'ipc scratchpad toggle pad', 'second', ALL),
+    ('a dialog opens while it is hidden', 'ipc scratchpad hide pad; node a -f; pad: open late child pad', 'a', 'late!'),
+    ('it comes with the others', 'ipc scratchpad toggle pad', 'second', 'dialog late pad second'),
+    ('a hidden dialog gets the focus', 'pad: close late; ipc scratchpad hide pad; node second -f', 'second', ALL),
+    ('a hidden dialog asks for the focus', 'ipc scratchpad hide pad; node a -f; pad: activate second', 'a', 'second!'),
+    ('and a rule allows it', 'ipc rule -a second activation=focus; pad: activate second', 'second', ALL),
+    ('on the other screen', 'ipc rule -r all; ipc scratchpad hide pad; ipc monitor HEADLESS-2 -f; ipc scratchpad toggle pad', 'second', ALL),
+    ('and on the first one', 'ipc scratchpad hide pad; ipc monitor HEADLESS-1 -f; node a -f; ipc scratchpad toggle pad', 'second', ALL),
+    ('the dialog of the dialog closes', 'pad: close second', 'dialog', 'dialog pad'),
+    ('the dialog closes', 'pad: close dialog', 'pad', 'pad'),
+    ('the window closes while it is hidden: its dialog is no longer one',
+     'pad: open dialog {kind} pad; ipc scratchpad hide pad; pad: close pad', 'a', 'dialog'),
+]
+
+
+def dialogs(program, kind):
     with Stage() as stage:
         stage.x11_display()
-        three(stage)
+        three(stage, 'keyboard')
+        stage.start('bars')
+        stage.do('ipc monitor HEADLESS-1 -f; bars: layer bar top 32; bars: layer panel top 32 demand')
+        stage.start('other')
+        stage.do('other: open other; node other -f; ipc scratchpad move other')
         wrong = []
-        for program, kind in (('WAYLAND_CLIENT_BIN', 'child'), ('WAYLAND_CLIENT_BIN', 'modal'), ('X11_TEST_CLIENT_BIN', 'child')):
-            pad = stage.start('pad', *(['pointer'] if program[0] == 'W' else []), program=program)
+        pad = stage.start('pad', *(['pointer'] if program[0] == 'W' else []), program=program)
 
-            def state():
-                stream = Stream(stage)
-                stream.apply()
-                stream.close()
-                names = {int(key): w['app_id'] for key, w in stream.windows.items()}
-                return names.get(stream.focus['window']), any(w['visible'] for w in stream.windows.values() if w['app_id'] == 'pad')
+        def state():
+            stream = Stream(stage)
+            stream.apply()
+            stream.close()
+            names = {int(key): w['app_id'] for key, w in stream.windows.items()}
+            family = {w['app_id'] + '!' * (not w['visible']): w for w in stream.windows.values()
+                      if w['app_id'] not in ('a', 'b', 's', 'other') and (w['visible'] or 'urgent' in w['flags'])}
+            # A window of the scratchpad has no screen: it shows on the focused one, and so must its dialogs.
+            screens = {'the focus': stream.focus['screen']} | {name: w['screen'] for name, w in family.items() if w['screen']}
+            away = [name for name, there in screens.items() if stream.screens[str(there)]['name'] != screen]
+            return names.get(stream.focus['window']), ' '.join(sorted(family)), away
 
-            def check(what, focus, visible):
-                end = time.monotonic() + 2  # X11 clients hear of the focus later
-                while (got := state()) != (focus, visible) and time.monotonic() < end:
-                    stage.settle()
-                if got != (focus, visible):
-                    wrong.append(f'{program} {kind}, {what}: (focus, visible) is {got}, not {(focus, visible)}')
+        def above():
+            stage.forget()
+            stage.do('to dialog 60 60; press; release')
+            stage.until(lambda: any(e.startswith('press') for e in pad.events), 'a press')
+            if any(e.startswith('press pad') for e in pad.events):
+                wrong.append(f'the dialog is not above its window: {pad.events}')
 
-            def above():
-                stage.forget()
-                stage.do('to dialog 60 60; press; release')
-                stage.until(lambda: any(e.startswith('press') for e in pad.events), 'a press')
-                if not any(e.startswith('press dialog') for e in pad.events):
-                    wrong.append(f'{program} {kind}: the dialog is not above its window: {pad.events}')
-
-            stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; ipc scratchpad toggle pad')
-            check('toggled', 'pad', True)
-            stage.do(f'pad: open dialog {kind} pad')
-            check('a dialog opens', 'dialog', True)
-            above()
-            stage.do('pad: open second child dialog')
-            check('a dialog of the dialog', 'second', True)
-            stage.do('pad: close second; node b -f')
-            check('another window gets the focus', 'b', False)
+        stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; node a -f')
+        if program[0] == 'X':  # it draws later, and a press on a place that it has not drawn goes to the window below
+            below = stage.look('HEADLESS-1', 330, 290, 20, 20)
             stage.do('ipc scratchpad toggle pad')
-            check('toggled again', 'dialog' if kind == 'modal' else 'pad', True)
-            stage.do('node dialog -f')
-            check('back to the dialog', 'dialog', True)
-            above()
-            stage.do('pad: close dialog')
-            check('the dialog closes', 'pad', True)
-            stage.do('pad: close pad')
+            stage.until(lambda: stage.look('HEADLESS-1', 330, 290, 20, 20) != below, 'the first picture of the window')
+            stage.do('ipc scratchpad hide pad')
+        screen = 'HEADLESS-1'
+        for what, steps, focus, shown in FAMILY:
+            shown = (ALL if kind == 'modal' else '') if shown == KEPT else shown
+            want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
+            steps, *look = steps.split('; above')
+            screen = ([word for word in steps.split() if word.startswith('HEADLESS')] or [screen])[-1]
+            stage.do(steps.format(kind=kind))
+            end = time.monotonic() + 2  # X11 clients hear of the focus later
+            while (got := state()) != want and time.monotonic() < end:
+                stage.settle()
+            if got != want:
+                wrong.append(f'{what}: (focus, shown, on another screen) is {got}, not {want}')
+            if focus == 'other':
+                stage.settle()
+                if 'focus a' in stage.named['a'].events:
+                    wrong.append(f'{what}: the tile gets the keyboard on the way')
+            if look:
+                above()
+                stage.do(f'node {focus} -f')
         assert not wrong, '\n'.join(wrong)
 
 
@@ -1300,7 +1355,9 @@ def focus():
 
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
-          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': dialogs, 'touch': touch_and_pen,
+          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
+          'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
+          'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
           'gestures': gestures}
 TABLES[sys.argv[1]]()

@@ -5,8 +5,11 @@ rule("firefox:*:*", {
 })
 rule("mpv", {
   ["blur_xray"] = "auto",
+  ["position"] = "-20,100%",
+  ["size"] = "640x50%",
   ["state"] = "floating"
 })
+plugin("focus", {})
 plugin("overruled", {})
 plugin("smart_gaps", {
   ["gap"] = 12
@@ -66,6 +69,9 @@ shale.run("desktop", "-f", "next")
 end))
 on("window", (function(new, old)
 if not old then shale.spawn('true') end
+end))
+command("gap", (function(args)
+shale.run('config', 'window_gap', args[1])
 end))
 autostart({
   "latticectl start"

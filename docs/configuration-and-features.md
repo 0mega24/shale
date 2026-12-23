@@ -218,6 +218,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window` or `card`, the `focus`, the `session` or the `overview`: [hooks](#hooks). |
+| `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
@@ -232,6 +233,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](#functions). |
 | `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `session` and `overview`, which is `nil` while that is closed. They are as at the end of the last change, so without what the running function did. Only in a function. |
+| `shale.after` | `shale.after(ms, function() ... end)` | Calls the function once, after 10 ms to a day, and returns a function that stops it: [later](#later). |
 | `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
@@ -254,7 +256,7 @@ config error that names the line and skips the item; no value is cut. The
 
 ### Functions
 
-`bind`, `gesture` and `on` take a Lua function.
+`bind`, `gesture`, `on` and `command` take a Lua function.
 
 ```lua
 bind("super+Return", function()
@@ -273,6 +275,8 @@ everything else until it returns. These rules keep a mistake from costing the se
   that is no plain file. `os.exit` too. `shale.spawn` starts a program.
 - **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
   while the config loads.
+- **Reading:** `shale.get` has the windows, screens and workspaces. The tree, the input devices and the effects are in
+  `shalec query`, as JSON: Lua has no reader for it, so a program is the better place for them.
 - `ffi`, `jit` and `debug.sethook` are not there, also not in the load: they go around the time limit.
 
 Known gap: the limit counts Lua steps, and one call of a string function is one step. A pattern with
@@ -284,6 +288,28 @@ All functions of one load share their variables, and a reload starts with new on
 function changed, so it always takes the new one, but a bind that a command put on the same keys stays. A `bind` with a
 function that has a mistake in its keys or arguments is dropped until the file is right; one with a command keeps its
 last value.
+
+### Commands
+
+```lua
+-- shalec lua gap 12
+command("gap", function(args)
+    shale.run("config", "window_gap", args[1])
+    return "the gap is " .. args[1]
+end)
+```
+
+`shalec lua NAME ARGS...` calls the function, also from a script, a button of the shell and the
+[event stream](stream.md#commands). `args` is the list of the words after the name, each a text. The text or number that the
+function returns is the answer, and nothing is an empty one.
+
+- **Names:** letters, digits, `_`, `-` and `.`, up to 63 bytes. A second `command` with the same name is a config error, and the
+  first stays. A reload takes the old names away. An unknown name gets an error with the names that there are.
+- **Errors:** the caller gets the error, as from each other command, and shale goes on. It is not in the list of config errors.
+- **From Lua:** `shale.run("lua", NAME, ...)` calls a command of another plugin, inside the 100 ms of the function that
+  asks, and up to 8 deep.
+- **The result of a program:** `shale.spawn("shalec lua weather \"$(curl -s wttr.in?format=1)\"")` does not stop shale while
+  it waits.
 
 ### Hooks
 
@@ -310,7 +336,29 @@ field that is `null` in the stream is `nil`, and a text ends after 200 bytes. Al
 - **Start and reload:** what is there when the config loads calls no hook. A reload takes the old hooks away.
 - **Time:** the 100 ms are for all calls of one hook after a change; the calls that are left do not run. A hook that is
   too slow three times in a row is off until the next load, with an error that says so.
-- `shale --no-hooks` starts a session that calls none of them.
+- `shale --no-hooks` starts a session that calls none of them, and none of `shale.after`.
+
+### Later
+
+```lua
+-- The time in a file for a bar, each minute.
+local function tick()
+    local file = io.open("/tmp/clock", "w")
+    file:write(os.date("%H:%M"))
+    file:close()
+    shale.after(60000, tick)
+end
+shale.after(10, tick)
+```
+
+`shale.after` calls a function once. One that calls `shale.after` again repeats. It returns a function that stops it, which
+does nothing when it is too late.
+
+- **Start:** in the load too. The time of those starts when the config is applied, and a config that is refused starts none.
+- **End:** a reload ends all of them, so start a repeating one in the load. The time of a sleep does not count.
+- **Limits:** 64 can wait at once. The 100 ms and the errors are as for each [function](#functions). After three in a row that
+  are too slow, none runs until the next load.
+- What it changes calls hooks, as after a key.
 
 ### Plugins
 
@@ -336,8 +384,15 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-`contrib/plugins/smart_gaps` is an example: no gap around a window that is alone on its desktop. Copy the folder to
-`plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with `src`, `options` and `enable`.
+Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
+`src`, `options` and `enable`.
+
+- `smart_gaps`: no gap around a window that is alone on its desktop. It uses `on`.
+- `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
+  25 minutes. A new window waits on the desktop `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
+  a reload, the windows come to the desktop that you look at. Options: `minutes` (25), `dim` (0.5), `desktop` (`"later"`) and
+  `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
+  brings the windows back.
 
 ### Structured Lua values
 
@@ -589,8 +644,14 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `monitor` | selector | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
+| `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `locked` | boolean | The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
+| `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
+| `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center` |
+| `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the screen, has the focus, or is fullscreen on the screen. `off`: not even when the window asks for it. A locked session is never held |
+| `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden desktop; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |

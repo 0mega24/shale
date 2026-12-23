@@ -9,7 +9,6 @@
 
 /* A pattern on a longer text can stop shale for seconds: the time limit does not reach into it. */
 #define TEXT_BYTES 200
-#define STRIKES 3
 
 /* The object as a table. A null is no key. */
 static void push_value(lua_State *L, yyjson_mut_val *value) {
@@ -117,7 +116,7 @@ int shale_lua_call_get(lua_State *L) {
 static bool is_watched(const struct shale_lua_pending *config, enum shale_record_kind kind) {
 	const struct lua_pending_hook *hook;
 	wl_list_for_each(hook, &config->hooks, link) {
-		if (hook->kind == (int)kind && hook->strikes < STRIKES) {
+		if (hook->kind == (int)kind && hook->strikes < SHALE_LUA_STRIKES) {
 			return true;
 		}
 	}
@@ -196,7 +195,7 @@ static void run_hook(lua_State *L, struct lua_pending_hook *hook, int count) {
 	lua_sethook(L, NULL, 0, 0);
 	if (!config->fatal) {
 		hook->strikes = 0;
-	} else if (++hook->strikes == STRIKES) {
+	} else if (++hook->strikes == SHALE_LUA_STRIKES) {
 		shale_lua_report_error(
 		    config, lua_pushfstring(L,
 					    "%s%stoo slow three times in a row, off until the "
@@ -224,7 +223,7 @@ static int run_turn(lua_State *L) {
 		struct lua_pending_hook *hook;
 		wl_list_for_each(hook, &config->hooks, link) {
 			if (turn->call && count > 0 && hook->kind == kind &&
-			    hook->strikes < STRIKES) {
+			    hook->strikes < SHALE_LUA_STRIKES) {
 				run_hook(L, hook, count);
 			}
 		}

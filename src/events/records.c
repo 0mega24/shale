@@ -135,8 +135,8 @@ static void collect_sections(struct shale_server *server, const struct shale_rec
 	}
 }
 
-static enum shale_window_record_mode mode_of(const struct shale_node *n) {
-	switch (n->state) {
+static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplevel) {
+	switch (toplevel->state) {
 	case NODE_TILED:
 		return SHALE_MODE_TILED;
 	case NODE_PSEUDO_TILED:
@@ -144,7 +144,7 @@ static enum shale_window_record_mode mode_of(const struct shale_node *n) {
 	case NODE_FLOATING:
 		return SHALE_MODE_FLOATING;
 	case NODE_FULLSCREEN: /* the one that it returns to */
-		return n->fullscreen_from_tiled ? SHALE_MODE_TILED : SHALE_MODE_FLOATING;
+		return toplevel->fullscreen_from_tiled ? SHALE_MODE_TILED : SHALE_MODE_FLOATING;
 	}
 	return SHALE_MODE_TILED;
 }
@@ -164,22 +164,20 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->identifier = text_or_empty(r->identifier);
 	r->maximized = toplevel->maximized;
 	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+	r->layer = toplevel->layer;
+	r->flags = toplevel->flags;
 	if (n == NULL) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;
-		r->layer = toplevel->scratchpad_entry->layer;
-		r->flags = toplevel->scratchpad_entry->flags;
 		return true;
 	}
 	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	r->section = d != NULL ? d->id : 0;
 	r->screen = live_screen(shale_toplevel_monitor(toplevel->server, toplevel));
 	r->node = n->id;
-	r->mode = mode_of(n);
-	r->fullscreen = n->state == NODE_FULLSCREEN;
+	r->mode = mode_of(toplevel);
+	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
 	r->box = n->rectangle;
-	r->layer = n->layer;
-	r->flags = n->flags;
 	return true;
 }
 
@@ -242,6 +240,7 @@ static void collect_overview(struct shale_server *server, const struct shale_rec
 	r->filter = server->overview.filter;
 	r->search = server->overview.search;
 	r->selected = shale_overview_get_selected(server);
+	r->move = server->overview.move_ms;
 }
 
 static const struct ipc_name modes[] = {
@@ -319,10 +318,8 @@ static const struct shale_record_field card_fields[] = {
     FIELD(card, box, BOX),
 };
 static const struct shale_record_field overview_fields[] = {
-    FIELD(overview, mode, TEXT),
-    FIELD(overview, filter, TEXT),
-    FIELD(overview, search, TEXT),
-    FIELD(overview, selected, ID),
+    FIELD(overview, mode, TEXT),   FIELD(overview, filter, TEXT), FIELD(overview, search, TEXT),
+    FIELD(overview, selected, ID), FIELD(overview, move, NUMBER),
 };
 
 #define TYPE(word, single, collect)                                                                \

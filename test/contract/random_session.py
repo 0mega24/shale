@@ -47,6 +47,15 @@ CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for
 # The third one is smaller than the others, as a laptop beside a dock. The fourth has no desktop of its own: it is blank.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s%s})' % (':'.join(m.split()[1:]), scale, desktops)
                   for m, scale, desktops in zip(MONITORS, (1, 1, 1.5, 1), [', desktop = {"1", "2"}'] * 3 + ['']))
+CONFIG += '''
+command("hide", function(args)
+    shale.run("node", args[1], "-g", "hidden")
+    return shale.get("window")[tonumber(args[1])].app_id
+end)
+command("hide_later", function(args)
+    shale.after(10, function() shale.run("lua", "hide", args[1]) end)
+    return shale.get("window")[tonumber(args[1])].app_id
+end)'''
 
 
 class Window:
@@ -116,13 +125,13 @@ class Walk:
         ids = {hex(w['node']): str(w['id']) for w in self.stream.windows.values() if w['node']}
         by_stream = self.route.random() < 0.5
         if not by_stream or args[0] == 'node' and args[1] not in ids:  # the stream does not have it yet
-            self.session.ipc(*args)
-            return
+            return self.session.ipc(*args)
         if args[0] == 'node':
             args = [ids.get(arg, arg) for arg in args]
         done = self.stream.do(*args)
         if not done['ok']:
             raise Failed(f"{args}: {done['error']}")
+        return done['output']
 
     def try_ipc(self, *args):
         """A refusal is an answer too: the rules after the step hold in both cases."""
@@ -304,6 +313,22 @@ class Walk:
         window.flags ^= {'hidden'}
         return window.name
 
+    def command(self):
+        """A Lua function hides a window or shows it again, at once or later."""
+        if not self.shown():  # the stream can have no state yet
+            return False
+        self.stream.catch_up()
+        ids = {w['app_id']: str(w['id']) for w in self.stream.windows.values() if w['app_id'] in self.shown()}
+        if not ids:
+            return False
+        name = self.rng.choice(sorted(ids))
+        command = self.rng.choice(['hide', 'hide_later'])
+        assert self.ipc('lua', command, ids[name]) == name
+        self.windows[name].flags ^= {'hidden'}
+        hidden = 'hidden' in self.windows[name].flags
+        self.session.wait(lambda: ('hidden' in self.stream.windows[ids[name]]['flags']) == hidden, command)
+        return name, command
+
     def scratchpad(self):
         """Into the scratchpad, or out of it."""
         window = self.rng.choice(list(self.windows.values())) if self.windows else None
@@ -322,7 +347,6 @@ class Walk:
         self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and
                           self.try_ipc('scratchpad', 'promote', window.name), f'{window.name} in the scratchpad')
         window.in_scratchpad = False
-        window.flags |= {'locked'}
 
     def focus(self):
         if not self.shown():
@@ -557,7 +581,7 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
+STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.command: 2, Walk.scratchpad: 2,
                 Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1,
                 Walk.replug: 3, Walk.roles: 1, Walk.group: 2, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
 

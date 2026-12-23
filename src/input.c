@@ -321,7 +321,12 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	bool inhibited = shale_protocols_shortcuts_inhibited(server);
 	bool handled = false;
 	bool forward = false;
+	bool in_overview = server->overview.active;
+	char typed[16];
+	xkb_state_key_get_utf8(keyboard->wlr_keyboard->xkb_state, keycode, typed, sizeof(typed));
 	for (int i = 0; i < nsyms; i++) {
+		const char *text = i == 0 ? typed : ""; /* a key with two symbols types once */
+		struct shale_overview_key key = {syms[i], modifiers, text, released};
 		bool replay = false;
 		if (released && syms[i] == server->suppress_grab_release) {
 			server->suppress_grab_release = XKB_KEY_NoSymbol;
@@ -339,7 +344,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			shale_reset_cursor_mode(server);
 			handled = true;
 		} else if (handle_vt_switch(server, modifiers, released, syms[i]) ||
-			   shale_overview_handle_key(server, syms[i], released) ||
+			   shale_overview_handle_key(server, &key) ||
 			   shale_move_chord_handle_key(server, syms[i], released)) {
 			handled = true;
 		} else if (!inhibited && shale_bindings_handle_key(server, modifiers, syms[i],
@@ -347,6 +352,10 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			handled = true;
 			forward = forward || replay;
 		}
+	}
+	if (in_overview) { /* no window gets a key that is for the overview or a bind */
+		handled = true;
+		forward = false;
 	}
 
 	if (released || !handled || forward) {

@@ -375,8 +375,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count $((base_nodes + 1))
 	out=$("$SHALEC_BIN" query -T)
 	case "$out" in
-		*'"flags":['*'"locked"'*'"app_id":"Firefox"'*) ;;
-		*) fail "promoted scratchpad should be a locked managed Firefox node, got '$out'" ;;
+		*'"app_id":"Firefox"'*) ;;
+		*) fail "promoted scratchpad should be a managed Firefox node, got '$out'" ;;
 	esac
 	"$SHALEC_BIN" scratchpad demote || fail "scratchpad demote should return focused Firefox to the scratchpad"
 	wait_for_node_count "$base_nodes"

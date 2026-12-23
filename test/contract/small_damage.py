@@ -17,6 +17,7 @@ CASES = {  # the rule of the window beside PLAIN, how the client opens it, setti
     'with corners': ({'corner': '12'}, [], {}),
     'transparent': ({'opacity': '0.9'}, [], {}),
     'with a shadow of the client': ({'opacity': '0.9'}, ['shadow'], {}),
+    'with a shadow around a subsurface': ({}, ['gtk'], {}),
     'smaller than its tile': ({'opacity': '0.9', 'state': '"tiled"'}, ['fixed'], {}),
     'floating': ({'opacity': '0.9', 'corner': '12', 'border': '"on"', 'state': '"floating"'}, [], {}),
     'with blur': ({'opacity': '0.9', 'corner': '12', 'border': '"on"'}, [], {'blur.enabled': 'true'}),
@@ -31,7 +32,7 @@ def changed(before, after):
     rows = [(y, a, b) for y in range(height)
             if (a := before[2][y*width*3:(y + 1)*width*3]) != (b := after[2][y*width*3:(y + 1)*width*3])]
     columns = {i // 3 for _, a, b in rows for i in range(width*3) if a[i] != b[i]}
-    return (len(columns), len(rows)) if rows else (0, 0)
+    return (min(columns), rows[0][0], len(columns), len(rows)) if rows else (0, 0, 0, 0)
 
 
 with Session(RULES) as session:
@@ -62,12 +63,15 @@ with Session(RULES) as session:
             pixels = drawn()
             pixels = change('blink', window) - pixels
             print(f'{case}: {pixels} pixels', flush=True)
-            if pixels > 10*18:  # a scaled edge reaches one pixel further
+            # A scaled edge reaches one pixel further. wlroots moves a subsurface at each commit, and shale moves it back.
+            if pixels > 10*18 and 'subsurface' not in case:
                 wrong.append(f'{case}: shale draws {pixels} pixels for a change of 8x16')
             pictures.append(capture(session.env))
         boxes = changed(pictures[0], pictures[1]), changed(pictures[0], pictures[2])
-        if 'blur' not in case and boxes != ((8, 16), (0, 0)) or boxes[1] != (0, 0):
-            wrong.append(f'{case}: the cursor changes {boxes[0]} pixels of the screen, and {boxes[1]} stay')
+        if 'blur' not in case and boxes[0][2:] != (8, 16) or boxes[1][2:] != (0, 0):
+            wrong.append(f'{case}: the cursor changes {boxes[0][2:]} pixels of the screen, and {boxes[1][2:]} stay')
+        if 'shadow' in case and boxes[0][:2] != (40, 40):  # the window fills the screen
+            wrong.append(f'{case}: the cursor is at {boxes[0][:2]}, not 40, 40')
         client('close', window)
 
     client('open', 'w0')

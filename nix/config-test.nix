@@ -88,6 +88,8 @@ let
       {
         pattern = "mpv";
         state = "floating";
+        size = "640x50%";
+        position = "-20,100%";
         blur_xray = "auto";
       }
     ];
@@ -114,6 +116,7 @@ let
         lua = "if not old then shale.spawn('true') end";
       }
     ];
+    commands.gap = "shale.run('config', 'window_gap', args[1])";
     autostart = [ "latticectl start" ];
     idle = [
       {
@@ -122,6 +125,7 @@ let
       }
     ];
     plugins = {
+      focus.src = ../contrib/plugins/focus;
       smart_gaps = {
         src = ../contrib/plugins/smart_gaps;
         options.gap = 12;
@@ -158,6 +162,22 @@ let
         {
           pattern = "a";
           layer = "top";
+        }
+      ];
+    };
+    "a size of one number" = refused {
+      rules = [
+        {
+          pattern = "a";
+          size = "640";
+        }
+      ];
+    };
+    "a position from the right in %" = refused {
+      rules = [
+        {
+          pattern = "a";
+          position = "-5%,0";
         }
       ];
     };

@@ -189,8 +189,9 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	 * (shale_toplevel_apply_outer_box(), src/tree_floating.c), which is exactly what
 	 * a smooth fullscreen transition needs -- it must stay exempt, or
 	 * fullscreen can never animate at all. */
-	struct shale_node node = {.state = NODE_FULLSCREEN};
-	struct shale_toplevel toplevel = {.server = server, .node = &node};
+	struct shale_node node = {0};
+	struct shale_toplevel toplevel = {
+	    .server = server, .node = &node, .state = NODE_FULLSCREEN};
 
 	struct shale_anim_kind_spec geometry =
 	    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, &toplevel, 0);

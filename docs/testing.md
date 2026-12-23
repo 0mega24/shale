@@ -28,7 +28,7 @@ Each test runs through `test/support/isolate.sh`, with its own `/tmp`, network a
 suites can run on one machine at once. It needs user namespaces: without them each test fails. A
 build folder under `/tmp` does not work, because the tests do not see it.
 A test that cannot run exits 77 and meson reports SKIP with a printed reason.
-`wayland_legacy-drm` prints `SKIP: no usable DRM render node` in that case.
+CI rejects each skip.
 Run one test with `meson test -C build shale:<name> --print-errorlogs`.
 
 Meson writes its whole environment to `meson-logs/testlog.txt` and `testlog.json`. The `make`
@@ -118,7 +118,11 @@ When `wayland-client` is available, Meson registers:
 - `contract_tree`, `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`, `contract_restart`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
-- `capture_smoke`, `capture_hidden`, `security_context_smoke`;
+- `protocols`: what shale promises a client, one row for each protocol, plus windows, popups and open animations.
+  `test/support/wire.py` is the client: it reads the XML of the protocols, so a row is a list of requests and events.
+  A protocol error that the row does not name fails it, and at its end each row destroys all its objects;
+- `capture_hidden`: a captured window goes on when it is hidden, in each way that takes its screen away;
+- `capture_smoke`, `security_context_smoke`;
 - `preview`: a hidden window draws only while the Overview or a recording asks for it;
 - `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* Desktop protocol policy. Wire objects belong to wlroots; policy to Shale. */
 #include <stdlib.h>
+#include <string.h>
 #include <wlr/types/wlr_tearing_control_v1.h>
 #include <wlr/types/wlr_ext_data_control_v1.h>
 #include <wlr/types/wlr_primary_selection.h>
@@ -55,32 +56,61 @@ struct shale_protocols {
 
 /* Logical visibility, including parent-enabled state, rather than mere
  * surface mapping: hidden workspace video must not keep the session awake. */
-static bool surface_visible(struct shale_server *server, struct wlr_surface *surface) {
+static bool toplevel_visible(struct shale_toplevel *toplevel) {
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	if (surface == NULL || !surface->mapped || toplevel->scene_tree == NULL) {
+		return false;
+	}
+	struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
+	if (desktop != NULL && (!shale_desktop_shown(desktop) || desktop->monitor->output == NULL ||
+				!desktop->monitor->output->wlr_output->enabled)) {
+		return false;
+	}
+	struct wlr_scene_node *node = &toplevel->scene_tree->node;
+	while (node != NULL) {
+		if (!node->enabled) {
+			return false;
+		}
+		node = node->parent ? &node->parent->node : NULL;
+	}
+	return true;
+}
+
+/* A window whose rule is off keeps no session awake. Layer clients may also inhibit while their
+ * mapped output is live. */
+static bool surface_inhibits(struct shale_server *server, struct wlr_surface *surface) {
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (shale_toplevel_surface(toplevel) != root || toplevel->scene_tree == NULL ||
-		    !surface->mapped) {
-			continue;
+		char when[16];
+		if (shale_toplevel_surface(toplevel) == root) {
+			return surface->mapped && toplevel_visible(toplevel) &&
+			       !(shale_rule_match_option(server, toplevel, "idle_inhibit", when,
+							 sizeof(when)) &&
+				 strcmp(when, "off") == 0);
 		}
-		struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
-		if (desktop != NULL &&
-		    (!shale_desktop_shown(desktop) || desktop->monitor->output == NULL ||
-		     !desktop->monitor->output->wlr_output->enabled)) {
-			return false;
-		}
-		struct wlr_scene_node *node = &toplevel->scene_tree->node;
-		while (node != NULL) {
-			if (!node->enabled) {
-				return false;
-			}
-			node = node->parent ? &node->parent->node : NULL;
-		}
-		return true;
 	}
-	/* Layer clients may also inhibit while their mapped output is live. */
 	struct wlr_layer_surface_v1 *layer = wlr_layer_surface_v1_try_from_wlr_surface(root);
 	return layer != NULL && surface->mapped && layer->output != NULL && layer->output->enabled;
+}
+
+static bool rule_inhibits(struct shale_server *server) {
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		char when[16];
+		if (!shale_rule_match_option(server, toplevel, "idle_inhibit", when,
+					     sizeof(when)) ||
+		    !toplevel_visible(toplevel)) {
+			continue;
+		}
+		if (strcmp(when, "visible") == 0 ||
+		    (strcmp(when, "focus") == 0 && shale_toplevel_is_focused(server, toplevel)) ||
+		    (strcmp(when, "fullscreen") == 0 && toplevel->node != NULL &&
+		     toplevel->state == NODE_FULLSCREEN)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 bool shale_protocols_update_idle(struct shale_server *server) {
@@ -91,8 +121,9 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 	bool inhibited = false, was = p->idle_inhibited;
 	struct idle_inhibitor *entry;
 	if (!server->session_locked) {
+		inhibited = shale_rule_has_option(server, "idle_inhibit") && rule_inhibits(server);
 		wl_list_for_each(entry, &p->inhibitors, link) {
-			if (surface_visible(server, entry->inhibitor->surface)) {
+			if (surface_inhibits(server, entry->inhibitor->surface)) {
 				inhibited = true;
 				break;
 			}
@@ -289,7 +320,7 @@ static void dialog_apply_modal(struct dialog_policy *policy) {
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return;
 	}
-	if (policy->dialog->modal && toplevel->node->state == NODE_TILED) {
+	if (policy->dialog->modal && toplevel->state == NODE_TILED) {
 		shale_tree_float_toplevel(policy->server, toplevel);
 	}
 	if (policy->dialog->modal && toplevel->xdg_toplevel->base->surface->mapped) {

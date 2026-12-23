@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """A screen that is dark, by idle or by a power client, is still in use: it takes each change of its settings,
 stays dark, and shows the change when it wakes (shale-abk6.32)."""
-import os
 import signal
-import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed, Session  # noqa: E402
+from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''config("idle.power_fade_duration_ms", 0)
@@ -96,25 +94,29 @@ def main():
         wake(LEFT, RIGHT)
 
         # One dark screen of two keeps its windows.
-        power = subprocess.Popen([os.environ['DESKTOP_PROTOCOL_CLIENT_BIN']], env=session.env, stdin=subprocess.PIPE,
-                                 stdout=subprocess.PIPE, text=True)
-        session.clients.append(SimpleNamespace(process=power))
+        wire = Wire(session)
+        for step in ('bind o wl_output', 'bind m zwlr_output_power_manager_v1', 'm.get_output_power p o',
+                     'bind screens zwlr_output_manager_v1', 'expect screens.head $h', 'expect screens.head $i'):
+            wire(*step.split(' '))
 
-        def tell(command):
-            print(command, file=power.stdin, flush=True)
-            while (line := power.stdout.readline()) != f'done {command}\n':
-                assert line, f'the client ended at {command}'
-        while power.stdout.readline() != 'ready\n':
-            assert power.poll() is None, 'the client does not start'
+        def power(mode):
+            wire('p.set_mode', mode)
+            wire('expect', 'p.mode', mode)
         before = homes()
-        tell('off')
+        power('0')
         dark, = {LEFT, RIGHT} - set(lit())
         session.ipc('monitor', dark, '--scale', '1.25')
         assert dark not in lit() and screens()[dark]['scale'] == 1.25 and homes() == before, (screens(), homes(), before)
-        tell('output-scale')  # a display tool sets the mode, place and scale of all screens
+        serial = [e for e in wire.events if e.startswith('screens.done ')][-1].split(' ')[1]
+        wire('screens.create_configuration', 'c', serial)  # a display tool sets the scale of all screens
+        for head in ('$h', '$i'):
+            wire('c.enable_head', 'head', head)
+            wire('head.set_scale', '1')
+        wire('c.apply')
+        wire('expect', 'c.succeeded')
         assert dark not in lit() and homes() == before, (screens(), homes(), before)
         session.ipc('monitor', dark, '--scale', '1.25')
-        tell('on')
+        power('1')
         assert lit() == [LEFT, RIGHT] and screens()[dark]['scale'] == 1.25 and homes() == before, (screens(), homes())
 
 

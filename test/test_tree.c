@@ -53,7 +53,6 @@ static struct shale_node *leaf(uint32_t id) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->id = id;
 	n->split_ratio = 0.5;
-	n->state = NODE_TILED;
 	return n;
 }
 
@@ -562,7 +561,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	struct shale_output output = {.server = &server, .monitor = &monitor, .wlr_output = wo};
 	shale_fx_blur_output_create(&output);
 	struct wlr_scene_output *scene_output = wlr_scene_output_create(server.scene, wo);
-	struct shale_node node = {.state = NODE_TILED, .rectangle = {40, 40, 200, 160}};
+	struct shale_node node = {.rectangle = {40, 40, 200, 160}};
 	struct shale_toplevel top = {
 	    .server = &server, .node = &node, .rule_effects = {.blur = true}};
 	top.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
@@ -687,7 +686,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	top.anim.active = false;
 	/* A floating window blurs what is below it, in both modes. */
-	node.state = NODE_FLOATING;
+	top.state = NODE_FLOATING;
 	wlr_scene_node_reparent(&top.scene_tree->node,
 				shale_fx_layer(&server, SHALE_FX_FLOATING_NORMAL));
 	shale_fx_blur_prepare_output(&output);
@@ -716,7 +715,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(top.blur->should_only_blur_bottom_layer);
 	CHECK(!top.blur_automatic_cache);
 	top.rule_effects.blur_xray = false;
-	node.state = NODE_TILED;
+	top.state = NODE_TILED;
 	/* A part outside the screen does not count, unless another screen shows it. */
 	wlr_scene_node_set_position(&top.scene_tree->node, 1200, 40);
 	shale_fx_blur_prepare_output(&output);
@@ -1205,7 +1204,7 @@ static struct shale_toplevel *add_floating(struct shale_server *server,
 					   struct shale_toplevel *top) {
 	init_focus_toplevel(server, top);
 	top->node = shale_make_node(server);
-	top->node->state = NODE_FLOATING;
+	top->state = NODE_FLOATING;
 	top->node->client = top;
 	top->floating_entry = calloc(1, sizeof(*top->floating_entry));
 	top->floating_entry->toplevel = top;
@@ -1253,9 +1252,9 @@ static void test_desktop_focus_target_prefers_last_focused_floating(void) {
 	shale_desktop_note_focus(&server, &a);
 	shale_desktop_note_focus(&server, &f);
 	CHECK(shale_desktop_focus_target(&server, d) == &f);
-	g.node->state = NODE_FULLSCREEN; /* it is in front of f */
+	g.state = NODE_FULLSCREEN; /* it is in front of f */
 	CHECK(shale_desktop_focus_target(&server, d) == &g);
-	g.node->state = NODE_FLOATING;
+	g.state = NODE_FLOATING;
 	shale_desktop_note_focus(&server, &a);
 	CHECK(shale_desktop_focus_target(&server, d) == &a);
 
@@ -1449,8 +1448,7 @@ static void test_floating_node_uses_own_desktop_config(void) {
 	shale_config_set_for_desktop(&server, other, (struct shale_config_kv){"border_width", "9"},
 				     false);
 	struct shale_node *n = leaf(1);
-	n->state = NODE_FLOATING;
-	struct shale_toplevel top = {.server = &server, .node = n};
+	struct shale_toplevel top = {.server = &server, .node = n, .state = NODE_FLOATING};
 	struct shale_floating_entry entry = {.toplevel = &top, .desktop = other};
 	n->client = &top;
 	top.floating_entry = &entry;
@@ -1821,7 +1819,7 @@ static void test_floating_toplevel_monitor_uses_geometry(void) {
 	struct shale_node n = {0};
 	struct shale_toplevel toplevel = {.server = &server};
 	struct shale_floating_entry entry = {0};
-	n.state = NODE_FLOATING;
+	toplevel.state = NODE_FLOATING;
 	n.rectangle = (struct wlr_box){360, 40, 100, 100};
 	toplevel.node = &n;
 	toplevel.floating_entry = &entry;
@@ -1843,12 +1841,12 @@ static void test_floating_move_changes_desktop_at_monitor_center(void) {
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	struct shale_node node = {
-	    .state = NODE_FLOATING,
 	    .rectangle = {350, 40, 100, 100},
 	};
 	struct shale_toplevel toplevel = {
 	    .server = &server,
 	    .node = &node,
+	    .state = NODE_FLOATING,
 	};
 	struct shale_floating_entry entry = {
 	    .toplevel = &toplevel,
@@ -1878,7 +1876,7 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	struct shale_node n = {0};
 	struct shale_toplevel toplevel = {.server = &server};
 	struct shale_floating_entry entry = {0};
-	n.state = NODE_FLOATING;
+	toplevel.state = NODE_FLOATING;
 	n.rectangle = (struct wlr_box){360, 40, 100, 100};
 	toplevel.node = &n;
 	toplevel.floating_entry = &entry;
@@ -1912,7 +1910,7 @@ struct floating_window {
 static void add_floating_window(struct shale_server *server, struct floating_window *f,
 				struct shale_desktop *d, struct wlr_box box) {
 	*f = (struct floating_window){0};
-	f->node.state = NODE_FLOATING;
+	f->toplevel.state = NODE_FLOATING;
 	f->node.rectangle = box;
 	f->toplevel.server = server;
 	f->toplevel.node = &f->node;
@@ -2185,7 +2183,7 @@ static void test_presel_space_is_taken(void) {
 			window.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 			shale_tree_insert_toplevel_on_desktop(&server, &window, other);
 			struct shale_node *n = window.node;
-			n->flags |= NODE_FLAG_HIDDEN;
+			window.flags |= NODE_FLAG_HIDDEN;
 			shale_tree_swap_clients(&server, n, space);
 			CHECK(d->root->first_child == n);
 			CHECK(other->root == NULL && !window.scene_tree->node.enabled);
@@ -2279,11 +2277,9 @@ static void test_hidden_tiled_move_stays_hidden(void) {
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *n = a->desk->root;
-	n->flags |= NODE_FLAG_HIDDEN;
 
-	struct shale_toplevel fake = {0};
-	fake.server = &server;
-	fake.node = n;
+	struct shale_toplevel fake = {.server = &server, .node = n, .flags = NODE_FLAG_HIDDEN};
+	n->client = &fake;
 	fake.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &fake, dest));
@@ -2331,7 +2327,7 @@ static void blur_box_setup(struct blur_box_fixture *f) {
 	shale_config_set(&f->server, "blur.enabled", "true");
 	shale_config_set(&f->server, "border_width", "3");
 	f->x11 = (struct wlr_xwayland_surface){.class = "Steam"};
-	f->node = (struct shale_node){.state = NODE_TILED, .rectangle = {0, 0, 100, 80}};
+	f->node = (struct shale_node){.rectangle = {0, 0, 100, 80}};
 	f->top = (struct shale_toplevel){
 	    .server = &f->server, .node = &f->node, .rule_effects = {.blur = true}};
 	f->node.client = &f->top;
@@ -2375,7 +2371,7 @@ static void test_blur_box_floating_over_monocle(void) {
 	CHECK(blur_box_width(&f) == 100);
 	shale_border_update(&f.top, true);
 	CHECK(!f.top.border[0]->node.enabled);
-	f.node.state = NODE_FLOATING;
+	f.top.state = NODE_FLOATING;
 	CHECK(shale_toplevel_border_width(&f.top) == 3);
 	CHECK(blur_box_width(&f) == 94);
 	shale_border_update(&f.top, true);
@@ -2387,7 +2383,7 @@ static void test_blur_box_floating_over_monocle(void) {
 static void test_blur_box_floating_scoped_width(void) {
 	struct blur_box_fixture f;
 	blur_box_setup(&f);
-	f.node.state = NODE_FLOATING;
+	f.top.state = NODE_FLOATING;
 	f.server.mon->desk->root = NULL;
 	shale_config_set_for_desktop(&f.server, f.server.mon->desk,
 				     (struct shale_config_kv){"border_width", "5"}, false);
@@ -2527,7 +2523,7 @@ static void test_borderless_x11_effects(void) {
 	    .class = "Steam",
 	    .surface = &surface,
 	};
-	struct shale_node node = {.state = NODE_TILED, .rectangle = {0, 0, 400, 300}};
+	struct shale_node node = {.rectangle = {0, 0, 400, 300}};
 	struct shale_toplevel top = {.server = &server, .node = &node, .xwayland_surface = &x11};
 	node.client = &top;
 	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
@@ -2544,10 +2540,10 @@ static void test_borderless_x11_effects(void) {
 	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).width == 400);
 	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).height == 300);
 	CHECK(top.shadow != NULL && top.shadow->node.enabled);
-	node.state = NODE_FULLSCREEN;
+	top.state = NODE_FULLSCREEN;
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
 	CHECK(!shale_toplevel_effective_shadow(&top));
-	node.state = NODE_FLOATING;
+	top.state = NODE_FLOATING;
 	top.rule_effects.corner_radius_set = true;
 	top.rule_effects.corner_radius = 0;
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
@@ -2564,6 +2560,7 @@ static void test_floating_workspace_transfer(void) {
 	struct shale_output output = {0};
 	setup_server(&server, 400, 300);
 	server.scene = wlr_scene_create();
+	wl_list_init(&server.rules.rules);
 	shale_monitor_bind_output(&server, &output, "A", server.mon->rectangle);
 	shale_tree_insert_receptacle(&server);
 	struct shale_desktop *src = server.mon->desk;
@@ -2577,7 +2574,7 @@ static void test_floating_workspace_transfer(void) {
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, dest));
 	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->desktop == dest);
-	CHECK(top.node == node && node->state == NODE_FLOATING);
+	CHECK(top.node == node && top.state == NODE_FLOATING);
 	CHECK(dest->root == NULL && src->root == NULL);
 	CHECK(node->rectangle.x == box.x && node->rectangle.y == box.y);
 	CHECK(node->rectangle.width == box.width && node->rectangle.height == box.height);
@@ -2591,7 +2588,7 @@ static void test_floating_workspace_transfer(void) {
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, other->desk));
 	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->desktop == other->desk);
-	CHECK(top.node->state == NODE_FLOATING && other->desk->root == NULL);
+	CHECK(top.state == NODE_FLOATING && other->desk->root == NULL);
 	CHECK(node->rectangle.x >= 400 && node->rectangle.x + node->rectangle.width <= 600);
 	CHECK(node->rectangle.y >= 0 && node->rectangle.y + node->rectangle.height <= 150);
 	CHECK(top.scene_tree->node.enabled);

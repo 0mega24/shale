@@ -118,7 +118,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
 | `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
-| `-c`, `--close` | | send a close request to the client |
+| `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
@@ -361,9 +361,11 @@ shalec scratchpad move [PROFILE]
 
 - A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `demote`.
 - One shows at a time, above all other windows. It hides when another window gets the focus.
+- Its dialogs hide with it and come back with it, on the screen where it shows. The one that had the focus gets it again.
+  One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
-- `promote` makes the visible one a normal, locked window of this desktop, and `toggle` then focuses it. `demote` puts the
+- `promote` makes the visible one a normal window of this desktop, and `toggle` then focuses it. `demote` puts the
   focused window back, under the profile that it had, else its app id. `move` does the one or the other.
 
 ### `overview` — all windows at a glance
@@ -383,14 +385,37 @@ shalec overview search TEXT
 | `expose` | On each monitor, the windows of all its desktops |
 | `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
 
-Arrows, `h/j/k/l` and Tab move the choice. Enter, Space or a click takes it, a middle click closes the window, and Escape
-leaves. `--action` runs with the ID of the window for `{}`. The settings are the
+A click takes a window, and a middle click closes it. The keys:
+
+| Key | What it does |
+|---|---|
+| Arrows, Ctrl+H/J/K/L, Tab, Shift+Tab | Move the choice |
+| Enter | Takes the choice |
+| Escape | Empties the search, or leaves when it is empty |
+| A character | Goes to the end of the search, as `overview search` with the longer text |
+| Backspace, Ctrl+Backspace | Takes the last character of the search away, or all of it |
+| Another key with Super, Ctrl or Alt | Runs its bind, so the one that opened the Overview closes it with `toggle` |
+
+In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, and Space takes it. No window gets a key
+while the Overview is open.
+
+`--action` runs with the ID of the window for `{}`. The settings are the
 [`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
 
 `select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
 windows with this text in their title or app id, on top of `--filter`. The case of ASCII letters does not matter. The
 choice stays when its window is found, or else goes to the first card. An empty text ends the search, and so does the end of
 the Overview. A shell draws labels and a search field from the [cards of the event stream](stream.md#objects).
+
+### `lua` — functions of the config
+
+```
+shalec lua NAME [ARGS...]
+```
+
+Calls the function that `init.lua` or a plugin named with
+[`command(NAME, function)`](configuration-and-features.md#commands). The answer is the text that it returns. An error in it, a
+call that takes more than 100 ms and an unknown `NAME` are errors with status 2. No `ARGS` has a limit of its own.
 
 ### `subscribe` — events
 

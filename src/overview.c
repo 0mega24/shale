@@ -433,7 +433,7 @@ static bool is_found(struct shale_toplevel *toplevel, const char *search) {
 
 static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	if (node == NULL || node->client == NULL || node->client->scene_tree == NULL ||
-	    (node->flags & NODE_FLAG_HIDDEN) || node->client->scratchpad_entry != NULL ||
+	    (node->client->flags & NODE_FLAG_HIDDEN) || node->client->scratchpad_entry != NULL ||
 	    !app_matches(node->client, ctx->app_id) ||
 	    !is_found(node->client, ctx->server->overview.search)) {
 		return true;
@@ -717,6 +717,8 @@ static bool build_layout(struct shale_server *server, struct shale_monitor *moni
 		server->overview.layout_animating = spec != NULL && spec->duration_ms > 0;
 		server->overview.layout_start_ms = shale_now_msec();
 		server->overview.layout_duration_ms = spec != NULL ? spec->duration_ms : 0;
+		server->overview.move_ms = server->overview.layout_duration_ms;
+		shale_events_mark(server, SHALE_EVENTS_OVERVIEW);
 		shale_animation_kick(server);
 	}
 	return true;
@@ -777,6 +779,7 @@ static void start_transition(struct shale_server *server, enum shale_overview_ph
 	shale_events_mark(server, ALL_RECORDS); /* it takes the input: a drag ends */
 	server->overview.transition_start_ms = shale_now_msec();
 	server->overview.transition_duration_ms = spec != NULL ? spec->duration_ms : 0;
+	server->overview.move_ms = server->overview.transition_duration_ms;
 	server->overview.transition_curve =
 	    spec != NULL ? spec->curve
 			 : (struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
@@ -1020,59 +1023,143 @@ static void select_direction(struct shale_server *server, int dx, int dy) {
 	select_card(server, best);
 }
 
-bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released) {
+static bool reconcile_cards(struct shale_server *server);
+
+/* The cards change now and not in the next frame, so that Enter takes a window that it found. */
+static void change_search(struct shale_server *server, const char *search) {
+	if (strcmp(server->overview.search, search) == 0) {
+		return;
+	}
+	snprintf(server->overview.search, sizeof(server->overview.search), "%s", search);
+	if (!reconcile_cards(server)) {
+		overview_destroy(server);
+	}
+}
+
+static bool is_switching(const struct shale_server *server) {
+	return strcmp(server->overview.mode, "switch") == 0;
+}
+
+/* The arrow that a letter stands for: with ctrl, or in the switch mode, where nothing types. */
+static xkb_keysym_t find_arrow(xkb_keysym_t letter) {
+	switch (letter) {
+	case XKB_KEY_h:
+		return XKB_KEY_Left;
+	case XKB_KEY_j:
+		return XKB_KEY_Down;
+	case XKB_KEY_k:
+		return XKB_KEY_Up;
+	case XKB_KEY_l:
+		return XKB_KEY_Right;
+	default:
+		return XKB_KEY_NoSymbol;
+	}
+}
+
+static void type_text(struct shale_server *server, const char *text) {
+	char search[sizeof(server->overview.search)];
+	int length = snprintf(search, sizeof(search), "%s%s", server->overview.search, text);
+	if (length < (int)sizeof(search)) { /* else there is no room for the whole character */
+		change_search(server, search);
+	}
+}
+
+static void erase_character(struct shale_server *server) {
+	char search[sizeof(server->overview.search)];
+	size_t length = strlen(server->overview.search);
+	if (length > 0) {
+		length--;
+	}
+	/* back to the start of the UTF-8 character */
+	while (length > 0 && (server->overview.search[length] & 0xc0) == 0x80) {
+		length--;
+	}
+	snprintf(search, sizeof(search), "%.*s", (int)length, server->overview.search);
+	change_search(server, search);
+}
+
+/* False when the Overview has no use for this key. */
+static bool use_key(struct shale_server *server, const struct shale_overview_key *key) {
+	uint32_t held = key->modifiers & (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO);
+	unsigned char first = (unsigned char)key->text[0];
+	if (!is_switching(server) && held == 0 && first >= ' ' && first != 0x7f) {
+		type_text(server, key->text);
+		return true;
+	}
+	xkb_keysym_t keysym = key->keysym;
+	if ((is_switching(server) || held == WLR_MODIFIER_CTRL) &&
+	    find_arrow(keysym) != XKB_KEY_NoSymbol) {
+		keysym = find_arrow(keysym);
+	}
+	if (is_switching(server) && keysym == XKB_KEY_space) {
+		keysym = XKB_KEY_Return;
+	}
+	switch (keysym) {
+	case XKB_KEY_Escape:
+		if (server->overview.search[0] != '\0') {
+			change_search(server, "");
+			break;
+		}
+		server->overview.suppress_release = key->keysym;
+		shale_overview_close(server);
+		break;
+	case XKB_KEY_Return:
+	case XKB_KEY_KP_Enter:
+		server->overview.suppress_release = key->keysym;
+		commit_selected(server, false);
+		break;
+	case XKB_KEY_BackSpace:
+		if (is_switching(server)) {
+			break;
+		}
+		if (held == WLR_MODIFIER_CTRL) {
+			change_search(server, "");
+		} else {
+			erase_character(server);
+		}
+		break;
+	case XKB_KEY_Tab:
+		if (key->modifiers & WLR_MODIFIER_SHIFT) {
+			select_next(server, -1);
+		} else {
+			select_next(server, 1);
+		}
+		break;
+	case XKB_KEY_Left:
+		select_direction(server, -1, 0);
+		break;
+	case XKB_KEY_Right:
+		select_direction(server, 1, 0);
+		break;
+	case XKB_KEY_Up:
+		select_direction(server, 0, -1);
+		break;
+	case XKB_KEY_Down:
+		select_direction(server, 0, 1);
+		break;
+	default: /* with one of these it can be a bind, such as the one that opened it */
+		return held == 0;
+	}
+	return true;
+}
+
+bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key) {
 	if (!server->overview.active) {
-		if (released && server->overview.suppress_release == keysym) {
+		if (key->released && server->overview.suppress_release == key->keysym) {
 			server->overview.suppress_release = XKB_KEY_NoSymbol;
 			return true;
 		}
 		return false;
 	}
-	if (released) {
-		if (strcmp(server->overview.mode, "switch") == 0 &&
-		    keysym == server->overview.release_key &&
-		    server->overview.phase != SHALE_OVERVIEW_CLOSING) {
+	bool closing = server->overview.phase == SHALE_OVERVIEW_CLOSING;
+	if (key->released) {
+		if (!closing && is_switching(server) &&
+		    key->keysym == server->overview.release_key) {
 			commit_selected(server, false);
 		}
 		return true;
 	}
-	if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
-		return true;
-	}
-	switch (keysym) {
-	case XKB_KEY_Escape:
-		server->overview.suppress_release = keysym;
-		shale_overview_close(server);
-		break;
-	case XKB_KEY_Return:
-	case XKB_KEY_KP_Enter:
-	case XKB_KEY_space:
-		server->overview.suppress_release = keysym;
-		commit_selected(server, false);
-		break;
-	case XKB_KEY_Tab:
-		select_next(server, 1);
-		break;
-	case XKB_KEY_Left:
-	case XKB_KEY_h:
-		select_direction(server, -1, 0);
-		break;
-	case XKB_KEY_Right:
-	case XKB_KEY_l:
-		select_direction(server, 1, 0);
-		break;
-	case XKB_KEY_Up:
-	case XKB_KEY_k:
-		select_direction(server, 0, -1);
-		break;
-	case XKB_KEY_Down:
-	case XKB_KEY_j:
-		select_direction(server, 0, 1);
-		break;
-	default:
-		break;
-	}
-	return true;
+	return closing || use_key(server, key);
 }
 
 static struct shale_overview_card *card_at(struct shale_server *server, double x, double y) {
@@ -1378,14 +1465,7 @@ bool shale_overview_set_search(struct shale_server *server, const char *search, 
 	if (!require_open(server, err, errlen)) {
 		return false;
 	}
-	if (strcmp(server->overview.search, search) == 0) {
-		return true;
-	}
-	snprintf(server->overview.search, sizeof(server->overview.search), "%s", search);
-	/* Now and not in the next frame, so that Enter takes a window that the search found. */
-	if (!reconcile_cards(server)) {
-		overview_destroy(server);
-	}
+	change_search(server, search);
 	return true;
 }
 

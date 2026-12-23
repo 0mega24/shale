@@ -14,8 +14,8 @@
 #define LIMIT_HOOK_COUNT 10000
 #define CALL_LIMIT_MS 100
 
-/* Only one piece of Lua runs at a time: the compositor is single-threaded, and a call starts no
- * other one. A plugin has its own limit inside that of the load. */
+/* Only one piece of Lua runs at a time: the compositor is single-threaded, and a command that a
+ * call runs is inside its limit. A plugin has its own limit inside that of the load. */
 static struct shale_lua_running running;
 
 static void limit_hook(lua_State *L, lua_Debug *ar) {
@@ -82,6 +82,13 @@ bool shale_lua_end_call(struct shale_lua_pending *config, int status, const char
 	return false;
 }
 
+bool shale_lua_call_function(struct shale_lua_pending *config, const char *what) {
+	shale_lua_start_call(config);
+	int status = lua_pcall(config->L, 0, 0, 0);
+	lua_sethook(config->L, NULL, 0, 0);
+	return shale_lua_end_call(config, status, what);
+}
+
 void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b) {
 	struct shale_lua_pending *config = server->lua_applied;
 	if (b->lua_function == 0 || config == NULL || config->L == NULL) {
@@ -90,11 +97,8 @@ void shale_lua_run_bind(struct shale_server *server, const struct shale_binding 
 	lua_State *L = config->L;
 	/* The call can remove the bind. */
 	const char *what = lua_pushfstring(L, "bind('%s'): ", b->combo);
-	shale_lua_start_call(config);
 	lua_rawgeti(L, LUA_REGISTRYINDEX, b->lua_function);
-	int status = lua_pcall(L, 0, 0, 0);
-	lua_sethook(L, NULL, 0, 0);
-	if (!shale_lua_end_call(config, status, what)) {
+	if (!shale_lua_call_function(config, what)) {
 		shale_bindings_stop_repeat(server);
 	}
 	lua_settop(L, 0);
@@ -130,7 +134,10 @@ int shale_lua_call_run(lua_State *L) {
 		return luaL_error(L, "%s", err);
 	}
 	command.window_ids = true; /* as in the objects of shale.get() and of the event stream */
+	lua_State *outer = config->caller;
+	config->caller = L;
 	struct ipc_response response = ipc_exec(config->server, &command, NULL);
+	config->caller = outer;
 	luaL_where(L, 1);
 	if (response.payload != NULL) {
 		lua_pushstring(L, response.payload);

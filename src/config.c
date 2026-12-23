@@ -20,6 +20,8 @@ enum config_type {
 	CONFIG_CURVE,	    /* an animation curve, or empty */
 	CONFIG_BOOL_AUTO,   /* a boolean or "auto" */
 	CONFIG_CHOICE,	    /* one word of its row in choices[] */
+	CONFIG_SIZE,	    /* WIDTHxHEIGHT, each in px or % */
+	CONFIG_POSITION,    /* X,Y, each in px or % */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -188,6 +190,8 @@ static const struct choice {
     {"pointer_action3", "move resize_side resize_corner focus none"},
     {"state", "tiled floating fullscreen scratch"},
     {"layer", "below normal above"},
+    {"idle_inhibit", "off visible focus fullscreen"},
+    {"activation", "focus urgent off"},
 };
 
 /* The options of a window or layer rule. */
@@ -199,6 +203,7 @@ static const struct rule_option {
     {"monitor", CONFIG_STRING},
     {"state", CONFIG_CHOICE},
     {"layer", CONFIG_CHOICE},
+    {"above_overview", CONFIG_BOOL},
     {"follow", CONFIG_BOOL},
     {"focus", CONFIG_BOOL},
     {"sticky", CONFIG_BOOL},
@@ -209,6 +214,10 @@ static const struct rule_option {
     {"border", CONFIG_BOOL},
     {"capture", CONFIG_BOOL},
     {"center", CONFIG_BOOL},
+    {"size", CONFIG_SIZE},
+    {"position", CONFIG_POSITION},
+    {"idle_inhibit", CONFIG_CHOICE},
+    {"activation", CONFIG_CHOICE},
     {"opacity", CONFIG_DOUBLE},
     {"corner", CONFIG_INT},
     {"blur", CONFIG_BOOL},
@@ -306,6 +315,10 @@ static bool value_fits(enum config_type type, const char *value) {
 		struct shale_curve curve;
 		return value[0] == '\0' || shale_curve_parse(value, &curve);
 	}
+	case CONFIG_SIZE:
+		return shale_size_parse(value, (struct shale_length[2]){0});
+	case CONFIG_POSITION:
+		return shale_position_parse(value, (struct shale_length[2]){0});
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
 	case CONFIG_CURSOR_SIZE: {
