@@ -718,7 +718,6 @@ struct shale_server {
 	struct wlr_backend *backend;
 	struct wlr_session *session;
 	struct wlr_renderer *renderer;
-	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
@@ -982,12 +981,14 @@ struct shale_output {
 	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 
-	/* What a client that takes a picture gets while a private window is on the output. */
+	/* What a client that takes a picture gets while a window rule has capture=off. */
 	struct wlr_swapchain *private_swapchain;
 
 	struct wlr_buffer *private_picture;
 	struct wlr_output_state private_state;
-	bool private_shown; /* the last frame has private pixels */
+	struct wlr_damage_ring private_ring; /* what each picture lacks */
+	pixman_region32_t private_region;    /* what is black in the last picture */
+	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -1326,6 +1327,11 @@ struct shale_desktop *shale_placement_open_blank(struct shale_server *server,
 						 struct shale_monitor *m);
 /* Before a layout: the desktops that m shows side by side get their part of it. */
 void shale_placement_share(struct shale_server *server, struct shale_monitor *m);
+/* The user is on this monitor and its desktop now: the `last` ones are those from before. */
+void shale_placement_tell_focus(struct shale_server *server);
+/* The ones that had the focus before, or NULL. */
+struct shale_monitor *shale_placement_last_monitor(struct shale_server *server);
+struct shale_desktop *shale_placement_last_desktop(struct shale_server *server);
 /* The newest focused monitor that has an output, or NULL. */
 struct shale_monitor *shale_placement_focused(struct shale_server *server);
 bool shale_placement_check(struct shale_server *server);

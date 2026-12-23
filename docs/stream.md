@@ -39,13 +39,13 @@ shale:  {"type":"patch","revision":2,"screens":{"1":{"id":1,"identity":"unknown:
          "windows":{"1":{"id":1,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}},
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
          "focus":{"window":1,"screen":1,"section":2}}
 client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}}}
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
@@ -121,6 +121,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `box` | where the window belongs, with its borders. An animation does not change it. While its section is hidden this is the box from the last time that it was shown, also when the screen has changed since (shale-abk6.10) |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
+| `private` | `true` while shale paints it black in each picture of the screen, by the rule option `capture`. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 
 | Focus | |
 |---|---|

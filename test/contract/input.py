@@ -3,6 +3,7 @@
 
 input.py TABLE. A row is a name, steps (Stage.do) and what each client gets; a client without an entry
 gets nothing. The events are those of test/clients/wayland_input.c without the name of the client."""
+import itertools
 import json
 import signal
 import sys
@@ -1308,7 +1309,9 @@ SLIDES = [  # q was the right half, and floats in the middle: only the float, bo
 
 def slides():
     still = ', '.join(f'{kind} = {{duration_ms = 0}}' for kind in ('open', 'show', 'hide', 'close'))
-    with Stage(f'config("focus_follows_pointer", true)\nprofile("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n') as stage:
+    with Stage(f'config("focus_follows_pointer", true)\nprofile("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n'
+               'profile("grow", {open = {duration_ms = 100000000, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
+               'config("animation.layer.half", "grow")\n') as stage:
         stage.x11_display()
         stage.open('p', 'pointer')
         stage.start('bar', 'pointer')
@@ -1335,6 +1338,52 @@ def slides():
                      'node p -f; node q -f; heard q focus q; node q -t fullscreen; rest; forget; move 300 16; press; release')
             stage.expect(f'the menu of a panel, {program}', bar='enter menu 8 8; press menu; release menu')
             stage.do('bar: close menu; bar: close bar; q: close q; move 100 60; forget')
+        # A bar that opens is at half its size. New content of it, or of its popup, moves no point before the next frame
+        stage.do('move 2000 300; bar: layer half top 200; bar: popup tip half 100 100 100 60; heard bar mapped tip; forget')
+        for name, place, at in (('half', '600 75', '560 50'), ('tip', '390 110', '40 20')):
+            for drawn in ('', f'bar: draw {name}; ') * 3:
+                stage.do(f'{drawn}move {place}; move 2000 300')
+                stage.settle()
+                got = [event for event in stage.named['bar'].events if not event.startswith('frame')]
+                assert got == [f'enter {name} {at}', f'leave {name}'], f'{drawn}the pointer at {place}: {got}'
+                stage.forget()
+
+
+def undrawn():
+    """A press in the box of a window that has not drawn there yet is for this window, not for the one below. What is on
+    top there gets it: a float, or a panel over the scratchpad."""
+    with Stage('config("focus_follows_pointer", true)\n') as stage:
+        stage.x11_display()
+        stage.open('below', 'pointer')
+        wrong = []
+        programs = 'WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'
+        for program, name, top in itertools.product(programs, ('late', 'pad'), (None, 'top')):
+            wayland = program == 'WAYLAND_CLIENT_BIN'
+            stage.open(name, *['pointer'] * wayland, program=program)
+            stage.do(f'node {name} -t floating; node {name} -z right -336 0; node {name} -z bottom 0 -232; rest')  # 304x200
+            if name == 'late':
+                box = stage.windows()[name]['rectangle']
+                x, y, grows = box['x'] + 500, box['y'] + 180, f'node {name} -z right 300 0'
+            else:
+                x, y, grows = 940, 520, 'ipc scratchpad move pad; ipc scratchpad toggle pad'  # its box is 320 180 640 360
+            if top and name == 'late':
+                stage.open('top', 'pointer', fixed=True)
+                box = stage.windows()['top']['rectangle']
+                stage.do(f"node top -v {x - box['x'] - 20} {y - box['y'] - 20}")
+            elif top:
+                stage.start('top', 'pointer')('layer', 'top', 'overlay', '600')
+            stage.forget()
+            stage.do(f'{name}: freeze {name}' if wayland else 'x stop')
+            stage.do(f'{grows}; move {x} {y}; move {x + 2} {y}; press; release')
+            stage.do(f'{name}: thaw {name}' if wayland else 'x go')
+            pressed = lambda: [n for n, events in stage.news().items() if 'press' in events]  # noqa: E731
+            stage.until(pressed, 'a press')
+            if pressed() != [top or name]:
+                wrong.append(f'{program} {name}, {top} on top: the press goes to {pressed()}')
+            for window in [name] + [top] * bool(top):
+                stage.named[window]('close', window)
+            stage.until(lambda: list(stage.windows()) == ['below'], 'the end of the windows')
+        assert not wrong, '\n'.join(wrong)
 
 
 def holds():
@@ -1355,7 +1404,8 @@ def focus():
 
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
-          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
+          'fades': fades, 'slides': slides, 'undrawn': undrawn, 'keyboard': keyboard,
+          'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
           'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,

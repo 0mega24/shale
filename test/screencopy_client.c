@@ -20,7 +20,8 @@ static struct wl_shm *shm;
 static struct zwlr_screencopy_manager_v1 *screencopy_manager;
 static struct zwlr_export_dmabuf_manager_v1 *export_manager;
 static int area[4], region[4];
-static bool with_damage, exports, until_changed;
+static bool with_damage, exports;
+static const char *until; /* a color */
 static struct wl_output *target_output;
 static char *want_output_name;
 static int output_count;
@@ -272,12 +273,11 @@ static const struct zwlr_export_dmabuf_frame_v1_listener export_listener = {
     .cancel = export_cancel,
 };
 
-static bool area_changed(const uint8_t *pixels) {
+static bool area_has(const uint8_t *pixels, uint32_t color) {
 	for (int y = area[1]; y < area[1] + area[3]; y++) {
 		const uint32_t *row = (const uint32_t *)(pixels + (size_t)y * buf_stride);
 		for (int x = area[0]; x < area[0] + area[2]; x++) {
-			if ((row[x] & 0xffffff) != 0) {
-				printf("changed to %06x\n", row[x] & 0xffffff);
+			if ((row[x] & 0xffffff) == color) {
 				return true;
 			}
 		}
@@ -303,9 +303,12 @@ static int export_one_frame(struct wl_display *display) {
 	}
 	report(memory + export_offset);
 	fflush(stdout);
-	while (until_changed) { /* shale draws later pictures into the same memory */
-		atomic_signal_fence(memory_order_seq_cst);
-		until_changed = !area_changed(memory + export_offset);
+	if (until != NULL) { /* shale can draw later frames into the same memory */
+		uint32_t color = (uint32_t)strtoul(until, NULL, 16);
+		while (!area_has(memory + export_offset, color)) {
+			atomic_signal_fence(memory_order_seq_cst);
+		}
+		printf("then %s\n", until);
 	}
 	return 0;
 }
@@ -394,8 +397,8 @@ static int capture_one_frame(struct wl_display *display) {
 int main(int argc, char **argv) {
 	/* OUTPUT --area X Y W H: also prints the color of this area, or mixed. --region X Y W H:
 	 * asks for this part of the output only. --damage: each frame waits for a change.
-	 * --export: one frame of wlr-export-dmabuf instead. --until-changed: then reads that memory
-	 * again and again, and ends when the area is no longer black. */
+	 * --export: one frame of wlr-export-dmabuf instead. --until COLOR: then reads that memory
+	 * again and again, and ends when a pixel of the area has the color. */
 	/* Optional trailing "--frames N [DELAY_MS]" repeats the whole
 	 * capture_output/copy/ready cycle N times, each preceded by a sleep,
 	 * to prove sustained capture over an otherwise-idle/undamaged scene
@@ -416,8 +419,8 @@ int main(int argc, char **argv) {
 			with_damage = true;
 			continue;
 		}
-		if (strcmp(argv[i], "--until-changed") == 0) {
-			until_changed = true;
+		if (strcmp(argv[i], "--until") == 0 && i + 1 < argc) {
+			until = argv[++i];
 			continue;
 		}
 		if (strcmp(argv[i], "--export") == 0) {

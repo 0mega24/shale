@@ -124,6 +124,18 @@ bool shale_screen_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
+shale_id shale_screen_find_last(const struct shale_model *model) {
+	const struct shale_screen *last = NULL;
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		if (screen->connected && screen->focused != 0 &&
+		    screen->id != model->now.focus_screen &&
+		    (last == NULL || screen->focused > last->focused)) {
+			last = screen;
+		}
+	}
+	return last != NULL ? last->id : 0;
+}
+
 bool shale_screen_set_primary(struct shale_model *model, shale_id id) {
 	if (model->primary == id || (id != 0 && shale_screen_find(model, id) == NULL)) {
 		return false;

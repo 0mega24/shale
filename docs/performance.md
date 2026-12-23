@@ -38,8 +38,8 @@ profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind 
 compare the blur rows with the opacity row.
 
 Two more rows record a screen of 3840x2160 with ext-image-copy-capture, one of them while another window has the
-rule `capture = false`. Shale then copies each frame and paints that window black: the difference of the two rows is
-the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
+rule `capture = false`. Shale then copies what changed in each frame, with that window black: the difference of the two
+rows is the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
 
 | Column | What it is |
 |---|---|
@@ -78,6 +78,9 @@ Two runs of #389 with a free clock. The pixels are the same in both. The whole f
 | usual profile, a tile | 2560x1440 | 0.537 and 0.525 | 10089245 |
 | recorded | 3840x2160 | 0.022 and 0.022 | 2488320 |
 | recorded, a window has `capture = false` | 3840x2160 | 0.195 and 0.195 | 12234240 |
+
+The last row is from before the copy took only what changed. It draws 4976640 pixels now, and with an 8x16 change 256
+instead of 8294528. The GPU time of that is not measured yet.
 
 An 8x16 change of the floating window:
 
