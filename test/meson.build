@@ -512,7 +512,7 @@ if wayland_client.found()
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
-    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs']
+    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
       input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif

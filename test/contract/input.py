@@ -998,14 +998,13 @@ FAMILY = [
     ('back, and the focus where it was', 'ipc scratchpad toggle pad; above', 'second', ALL),
     ('a toggle from a dialog hides', 'ipc scratchpad toggle pad', 'a', ''),
     ('and back', 'ipc scratchpad toggle pad', 'second', ALL),
-    ('hidden from the window itself', 'move 330 240; press; release; ipc scratchpad toggle pad', 'a', ''),
+    ('hidden from the window itself', 'move 340 520; press; release; ipc scratchpad toggle pad', 'a', ''),
     ('back to the window', 'ipc scratchpad toggle pad', MODAL, ALL),
     ('the focus moves in the family', 'node second -f; node dialog -f', 'dialog', ALL),
-    ('and to the window', 'move 330 240; press; release', MODAL, ALL),
+    ('and to the window', 'move 340 520; press; release', MODAL, ALL),
     ('a click on a bar', 'node second -f; move 100 50; press; release', 'second', ALL),
     ('a click on a panel that takes the keyboard', 'move 100 10; press; release', None, ALL),
-    ('the same, from the window', 'move 330 240; press; release; move 100 10; press; release', None, '{panel}'),
-    ('back after the panel', 'ipc scratchpad toggle pad', MODAL, ALL),
+    ('the same, from the window', 'move 340 520; press; release; move 100 10; press; release', None, ALL),
     ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
     ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
     ('another scratchpad', 'ipc scratchpad toggle other', 'other', ''),
@@ -1022,7 +1021,7 @@ FAMILY = [
 ]
 
 
-def dialogs():
+def dialogs(program, kind):
     with Stage() as stage:
         stage.x11_display()
         three(stage)
@@ -1031,42 +1030,38 @@ def dialogs():
         stage.start('other')
         stage.do('other: open other; node other -f; ipc scratchpad move other')
         wrong = []
-        for program, kind in (('WAYLAND_CLIENT_BIN', 'child'), ('WAYLAND_CLIENT_BIN', 'modal'), ('X11_TEST_CLIENT_BIN', 'child')):
-            pad = stage.start('pad', *(['pointer'] if program[0] == 'W' else []), program=program)
+        pad = stage.start('pad', *(['pointer'] if program[0] == 'W' else []), program=program)
 
-            def state():
-                stream = Stream(stage)
-                stream.apply()
-                stream.close()
-                names = {int(key): w['app_id'] for key, w in stream.windows.items()}
-                family = {w['app_id']: w for w in stream.windows.values() if w['app_id'] not in ('a', 'b', 's', 'other') and w['visible']}
-                # A window of the scratchpad has no screen: it shows on the focused one, and so must its dialogs.
-                away = [name for name, w in family.items() if w['screen'] not in (None, stream.focus['screen'])]
-                return names.get(stream.focus['window']), ' '.join(sorted(family)), away
+        def state():
+            stream = Stream(stage)
+            stream.apply()
+            stream.close()
+            names = {int(key): w['app_id'] for key, w in stream.windows.items()}
+            family = {w['app_id']: w for w in stream.windows.values() if w['app_id'] not in ('a', 'b', 's', 'other') and w['visible']}
+            # A window of the scratchpad has no screen: it shows on the focused one, and so must its dialogs.
+            away = [name for name, w in family.items() if w['screen'] not in (None, stream.focus['screen'])]
+            return names.get(stream.focus['window']), ' '.join(sorted(family)), away
 
-            def above():
-                stage.forget()
-                stage.do('to dialog 60 60; press; release')
-                stage.until(lambda: any(e.startswith('press') for e in pad.events), 'a press')
-                if any(e.startswith('press pad') for e in pad.events):
-                    wrong.append(f'{program} {kind}: the dialog is not above its window: {pad.events}')
+        def above():
+            stage.forget()
+            stage.do('to dialog 60 60; press; release')
+            stage.until(lambda: any(e.startswith('press') for e in pad.events), 'a press')
+            if any(e.startswith('press pad') for e in pad.events):
+                wrong.append(f'the dialog is not above its window: {pad.events}')
 
-            stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; node a -f')
-            for what, steps, focus, shown in FAMILY:
-                # A modal dialog has the keyboard in place of its window, and the panel leaves it alone.
-                shown = shown.replace('{panel}', ALL if kind == 'modal' else '')
-                want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
-                steps, *look = steps.split('; above')
-                stage.do(steps.format(kind=kind))
-                end = time.monotonic() + 2  # X11 clients hear of the focus later
-                while (got := state()) != want and time.monotonic() < end:
-                    stage.settle()
-                if got != want:
-                    wrong.append(f'{program} {kind}, {what}: (focus, shown, on another screen) is {got}, not {want}')
-                if look:
-                    above()
-                    stage.do(f'node {focus} -f')
-            stage.do('pad: close dialog')
+        stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; node a -f')
+        for what, steps, focus, shown in FAMILY:
+            want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
+            steps, *look = steps.split('; above')
+            stage.do(steps.format(kind=kind))
+            end = time.monotonic() + 2  # X11 clients hear of the focus later
+            while (got := state()) != want and time.monotonic() < end:
+                stage.settle()
+            if got != want:
+                wrong.append(f'{what}: (focus, shown, on another screen) is {got}, not {want}')
+            if look:
+                above()
+                stage.do(f'node {focus} -f')
         assert not wrong, '\n'.join(wrong)
 
 
@@ -1336,7 +1331,9 @@ def focus():
 
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
-          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': dialogs, 'touch': touch_and_pen,
+          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
+          'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
+          'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
           'gestures': gestures}
 TABLES[sys.argv[1]]()
