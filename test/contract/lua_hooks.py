@@ -58,7 +58,9 @@ REFUSED = [
     ('shale.after("soon", print)', 'the time of shale.after() must be'),
     ('for i = 1, 65 do shale.after(86400000, print) end', '64 functions wait already'),
 ]
-# What starts the timers, and what they log. The row ends 100 ms after its start.
+# What starts the timers, and what they log. On a busy machine all that are due run in one turn, in the order of their
+# time. So the row ends after ten steps of 10 ms, each started by the one before, and not after 100 ms: a row with
+# such steps would lose that race. A hook sees one change for each turn.
 TIMERS = [
     ('by time', 'shale.after(30, function() log("late") end) shale.after(10, function() log("soon") end)', ['soon', 'late']),
     ('again', 'n = 0 function tick() n = n + 1 log(n) if n < 3 then shale.after(10, tick) end end shale.after(10, tick)',
@@ -73,8 +75,8 @@ TIMERS = [
     ('slow ones, never three in a row', 'for i = 1, 6 do shale.after(10 * i, function() while i % 3 > 0 do end log(i) end) end',
      [3, 6]),
     ('64 at once', 'for i = 1, 63 do shale.after(10, function() log(1) end) end', [1] * 63),
-    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") end) '
-     'shale.after(20, function() shale.run("desktop", "-l", "tiled") end)', ['monocle', 'tiled']),
+    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") '
+     'shale.after(10, function() shale.run("desktop", "-l", "tiled") end) end)', ['monocle', 'tiled']),
 ]
 
 
@@ -123,13 +125,15 @@ def timers():
         def run(start, *lines, by_command=False):
             """Returns what they logged and the errors."""
             end = f'end-{next(names)}'
-            code = f'{start} shale.after(100, function() shale.run("monitor", "-n", "{end}") end)'
+            code = (f'{start} function step(n) shale.after(10, function() if n < 10 then step(n + 1) '
+                    f'else shale.run("monitor", "-n", "{end}") end end) end step(1)')
             lines = ['on("section", function(new) log(new.layout) end)', *lines]
             if by_command:
                 hooks.save(*lines, f'command("start", function() {code} end)')
                 session.ipc('lua', 'start')
             else:
-                text = '\n'.join([f'LOG = "{hooks.log}"', HEAD, *lines, code])
+                empty = 'io.open(LOG, "w"):close()'  # the timers of the old file can run until here
+                text = '\n'.join([f'LOG = "{hooks.log}"', empty, HEAD, *lines, code])
                 (session.path/'config/shale/init.lua').write_text(text)
                 session.signal(signal.SIGUSR1)
             session.wait(lambda: end in [screen['name'] for screen in stream.screens.values()], end)

@@ -377,6 +377,7 @@ struct shale_monitor {
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
+	uint32_t focus; /* the window of its family that had the keyboard last; 0 = none */
 	struct wl_list link;
 };
 
@@ -717,7 +718,6 @@ struct shale_server {
 	struct wlr_backend *backend;
 	struct wlr_session *session;
 	struct wlr_renderer *renderer;
-	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
@@ -791,6 +791,7 @@ struct shale_server {
 	struct wl_list session_lock_surfaces;
 	struct wl_list popups;
 	struct wl_list capture_toplevels; /* XDG and Xwayland, including unmapped */
+	int demand; /* of all windows: 0 = nobody asks for frames of a hidden one */
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
@@ -882,6 +883,7 @@ struct shale_server {
 	double tiled_grab_x, tiled_grab_y;
 
 	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
+	struct shale_dpoint hold_told; /* the place of the pointer that a held surface knows */
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
 	bool cursor_hidden;
@@ -979,12 +981,14 @@ struct shale_output {
 	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 
-	/* What a client that takes a picture gets while a private window is on the output. */
+	/* What a client that takes a picture gets while a window rule has capture=off. */
 	struct wlr_swapchain *private_swapchain;
 
 	struct wlr_buffer *private_picture;
 	struct wlr_output_state private_state;
-	bool private_shown; /* the last frame has private pixels */
+	struct wlr_damage_ring private_ring; /* what each picture lacks */
+	pixman_region32_t private_region;    /* what is black in the last picture */
+	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -1061,6 +1065,7 @@ struct shale_toplevel {
 	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
+	uint32_t hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 	struct shale_floating_entry *floating_entry;
 
 	enum shale_node_state state; /* these five last from the map to the unmap */
@@ -1129,6 +1134,13 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
+
+	/* The size that the client drew when it answered a configure. */
+	struct shale_answer {
+		uint32_t serial;
+		struct shale_isize size;
+	} answer;
+
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
@@ -1604,7 +1616,7 @@ const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
-void shale_toplevel_close(struct shale_toplevel *toplevel);
+bool shale_toplevel_close(struct shale_toplevel *toplevel); /* false: it is locked */
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
@@ -1725,8 +1737,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy);
-bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
-			       struct shale_dpoint from);
+void shale_pointer_hold_here(struct shale_server *server);
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time);
 void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
 			  enum wl_pointer_button_state state);
 /* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */
@@ -1915,6 +1927,19 @@ void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop 
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
+/* A number of px, or a part of the room there is. */
+struct shale_length {
+	int value;
+	bool percent;
+};
+bool shale_size_parse(const char *text, struct shale_length size[2]);
+bool shale_position_parse(const char *text, struct shale_length position[2]);
+bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
+bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]);
+/* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */
+struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
+				struct wlr_box bounds);
+bool shale_toplevel_has_fixed_size(struct shale_toplevel *toplevel);
 struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
@@ -1953,7 +1978,7 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n);
 struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf);
 
 void shale_scratchpad_init(struct shale_server *server);
-struct wlr_box shale_scratchpad_box(struct shale_server *server);
+struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
@@ -1965,6 +1990,10 @@ void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size
 /* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top);
 void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
+/* For a new window: hides a dialog of a scratchpad window that is hidden. False for another one. */
+bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog);
+/* Shows the scratchpad window that this dialog was hidden with, and its dialogs. No new focus. */
+void shale_scratchpad_show_family(struct shale_toplevel *dialog);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,
@@ -2143,6 +2172,8 @@ void shale_rule_remove_lua_owned(struct shale_server *server);
 bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key);
 bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *toplevel,
 			    const char *state);
+bool shale_rule_has_option(struct shale_server *server,
+			   const char *key); /* true: some rule has it */
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
 			     const char *key, char *out, size_t out_len);
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,
@@ -2335,6 +2366,11 @@ void shale_input_update_capabilities(struct shale_server *server);
 void shale_input_note_user_action(struct shale_server *server);
 /* Report seat input to idle-notify clients and shale's idle stages. */
 void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
+/* What a window gets that asks for the focus. */
+enum shale_activation { SHALE_ACTIVATION_OFF, SHALE_ACTIVATION_URGENT, SHALE_ACTIVATION_FOCUS };
+enum shale_activation shale_toplevel_find_activation(struct shale_toplevel *toplevel, bool allowed);
+void shale_toplevel_apply_activation(struct shale_toplevel *toplevel,
+				     enum shale_activation activation, const char *reason);
 bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
 bool shale_session_import_environment(void);

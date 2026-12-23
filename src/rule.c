@@ -156,6 +156,17 @@ bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel 
 	return false;
 }
 
+bool shale_rule_has_option(struct shale_server *server, const char *key) {
+	struct shale_rule *rule;
+	char value[8];
+	wl_list_for_each(rule, &server->rules.rules, link) {
+		if (shale_rule_option_value(rule->options, value, sizeof(value), key)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,
 				   const char *key, char *out, size_t out_len) {
 	struct shale_rule *rule;

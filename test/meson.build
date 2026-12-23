@@ -499,12 +499,13 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'memory', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'memory', 'moves', 'shapes', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
+    contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
     contract_tests += {'name': 'contract_xwayland', 'prog': 'contract/xwayland.py',
                        'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN'],
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
@@ -513,7 +514,7 @@ if wayland_client.found()
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
-    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs']
+    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
       input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif

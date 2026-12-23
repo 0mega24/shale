@@ -175,7 +175,6 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 		}
 	}
 	wlr_cursor_map_input_to_output(s->cursor, &t->tablet->wlr_tablet->base, mapped);
-	struct shale_dpoint from = {s->cursor->x, s->cursor->y};
 	wlr_cursor_warp_absolute(s->cursor, &t->tablet->wlr_tablet->base, x, y);
 	if (shale_cursor_mode_motion(s, time)) {
 		return NULL;
@@ -217,7 +216,7 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 		}
 		pads_focus(t, NULL);
 		t->fallback = true;
-		if (!shale_pointer_hold_motion(s, time, from)) {
+		if (!shale_pointer_hold_motion(s, time)) {
 			shale_pointer_enter(s, surface, sx, sy);
 			if (surface) {
 				wlr_seat_pointer_notify_motion(s->seat, time, sx, sy);

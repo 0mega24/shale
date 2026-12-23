@@ -16,7 +16,7 @@ from stream import Stream  # noqa: E402
 LIST = 'args must be a list of 1 to 64 texts'
 
 
-def check_answers(session):
+def check_answers(session, client):
     stream = Stream(session)
     stream.apply()
     ids = {w['app_id']: w['id'] for w in stream.windows.values()}
@@ -58,7 +58,38 @@ def check_answers(session):
     assert stream.windows[str(ids['a'])]['node'] != node
     assert stream.do('node', str(ids['a']), '-g', 'marked=on')['ok']
     assert 'marked' in stream.windows[str(ids['a'])]['flags']
+    check_locked(session, client, stream)
     stream.close()
+
+
+def check_locked(session, client, stream):
+    """A locked window refuses each close, in the tree and in the scratchpad, until it is unlocked or killed."""
+    session.ipc('rule', '-a', 'c', 'locked=on')
+
+    def opened(client):
+        client('open', 'c')
+        stream.until(lambda windows: any(w['app_id'] == 'c' for w in windows.values()))
+        return str(next(w['id'] for w in stream.windows.values() if w['app_id'] == 'c'))
+
+    def stays():
+        client('sync')
+        return 'closed c' not in client.events
+    window = opened(client)
+    assert 'node -g locked=off' in stream.do('node', window, '-c')['error'] and stays()
+    assert stream.do('node', window, '-f')['ok'] and stream.do('scratchpad', 'demote', 'pad')['ok']
+    assert 'promote it' in stream.do('scratchpad', 'close', 'pad')['error'] and stays()
+    # Back from the scratchpad it is as it was: locked, and with the flag off it closes.
+    assert stream.do('scratchpad', 'toggle', 'pad')['ok'] and stream.do('scratchpad', 'promote', 'pad')['ok']
+    assert stream.do('node', window, '-c')['error'] and stays()
+    assert stream.do('node', window, '-g', 'locked=off')['ok'] and stream.do('node', window, '-c')['ok']
+    session.wait(lambda: 'closed c' in client.events, 'the window to close')
+    stream.until(lambda windows: window not in windows)
+    # A kill ends its client, so the window is of another one.
+    client = session.client()
+    assert stream.do('node', opened(client), '-k')['ok']
+    session.wait(lambda: client.process.poll() is not None, 'the client to end')
+    stream.until(lambda windows: all(w['app_id'] != 'c' for w in windows.values()))
+    session.ipc('rule', '-r', 'all')
 
 
 def shale_end(session, path):
@@ -150,7 +181,7 @@ def main():
         client('open', 'a')
         client('open', 'b')
         check_many(session)  # first: it needs the only connection
-        check_answers(session)
+        check_answers(session, client)
         check_slow(session)
 
 

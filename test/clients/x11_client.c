@@ -6,6 +6,7 @@
  * - open NAME child PARENT: a dialog of the window PARENT (WM_TRANSIENT_FOR).
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
+ * - activate NAME: asks for the focus.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
  *
  * With listen, each event: press|release NAME X Y, focus|unfocus NAME, key NAME
@@ -27,7 +28,7 @@ struct window {
 static xcb_connection_t *connection;
 static xcb_screen_t *screen;
 static struct window *windows;
-static xcb_atom_t protocols, delete_window;
+static xcb_atom_t protocols, delete_window, active_window;
 static bool listening;
 
 static xcb_atom_t atom(const char *name) {
@@ -126,6 +127,16 @@ static bool run_command(int argc, char **argv) {
 		xcb_unmap_window(connection, (*w)->id);
 	} else if (strcmp(argv[0], "close") == 0) {
 		window_destroy(w);
+	} else if (strcmp(argv[0], "activate") == 0) {
+		xcb_client_message_event_t event = {.response_type = XCB_CLIENT_MESSAGE,
+						    .format = 32,
+						    .window = (*w)->id,
+						    .type = active_window,
+						    .data.data32 = {1}};
+		xcb_send_event(connection, 0, screen->root,
+			       XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY |
+				   XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
+			       (const char *)&event);
 	} else if (strcmp(argv[0], "grab") == 0) {
 		xcb_grab_pointer(connection, 1, (*w)->id,
 				 XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE,
@@ -217,6 +228,7 @@ int main(void) {
 	screen = xcb_setup_roots_iterator(xcb_get_setup(connection)).data;
 	protocols = atom("WM_PROTOCOLS");
 	delete_window = atom("WM_DELETE_WINDOW");
+	active_window = atom("_NET_ACTIVE_WINDOW");
 	say("ok");
 	client_loop_run(&(struct client_loop){.fd = xcb_get_file_descriptor(connection),
 					      .prepare = prepare,

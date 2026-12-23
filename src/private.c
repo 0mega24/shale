@@ -2,9 +2,9 @@
 /* A private window has the rule option capture=off: it is on the screen, and black in every picture
  * of the screen. Each client that takes a picture (wlr-screencopy, ext-image-copy-capture,
  * wlr-export-dmabuf) reads the buffer of the commit event of the output. The listener here comes
- * before theirs and gives them a copy of that buffer with the private pixels painted over. If that
- * fails they get no buffer. A capture of the window alone has no source: see
- * shale_toplevel_capture_create. */
+ * before theirs and gives them a copy of that buffer with the private pixels painted over. Only
+ * what changed is copied. If that fails they get no buffer. A capture of the window alone has no
+ * source: see shale_toplevel_capture_create. */
 #include <scenefx/types/fx/blur_data.h>
 #include <wlr/render/pass.h>
 #include <wlr/render/swapchain.h>
@@ -16,17 +16,6 @@
 #include "shale.h"
 
 /* --- which windows */
-static bool has_capture_rule(struct shale_server *server) {
-	struct shale_rule *rule;
-	char value[8];
-	wl_list_for_each(rule, &server->rules.rules, link) {
-		if (shale_rule_option_value(rule->options, value, sizeof(value), "capture")) {
-			return true;
-		}
-	}
-	return false;
-}
-
 /* A value that is no boolean hides the window too: a mistake must not show it. */
 static bool rule_hides(struct shale_toplevel *toplevel) {
 	char value[32];
@@ -70,11 +59,24 @@ static void redraw_all(struct shale_server *server) {
 	}
 }
 
+/* Before the first rule a client of wlr-export-dmabuf got the memory of the screen itself. The next
+ * frames are drawn into new memory. */
+static void forget_frames(struct shale_server *server) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		wlr_swapchain_destroy(output->wlr_output->swapchain);
+		output->wlr_output->swapchain = NULL;
+	}
+}
+
 void shale_private_update(struct shale_server *server) {
 	bool had_rule = server->private_rules;
-	server->private_rules = has_capture_rule(server);
+	server->private_rules = shale_rule_has_option(server, "capture");
 	if (!server->private_rules && !had_rule) {
 		return;
+	}
+	if (!had_rule) {
+		forget_frames(server);
 	}
 	bool changed = false;
 	struct shale_toplevel *toplevel;
@@ -200,6 +202,26 @@ static void release_picture(struct shale_output *output) {
 	}
 }
 
+/* The next picture differs from the last one where the frame changed, and where a pixel became
+ * private or stopped to be. */
+static void add_changes(struct shale_output *output, const struct wlr_output_state *state,
+			const pixman_region32_t *region) {
+	struct wlr_damage_ring *ring = &output->private_ring;
+	if (state->committed & WLR_OUTPUT_STATE_DAMAGE) {
+		wlr_damage_ring_add(ring, &state->damage);
+	} else {
+		wlr_damage_ring_add_whole(ring);
+	}
+	pixman_region32_t change;
+	pixman_region32_init(&change);
+	pixman_region32_subtract(&change, region, &output->private_region);
+	wlr_damage_ring_add(ring, &change);
+	pixman_region32_subtract(&change, &output->private_region, region);
+	wlr_damage_ring_add(ring, &change);
+	pixman_region32_fini(&change);
+	pixman_region32_copy(&output->private_region, region);
+}
+
 static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 			  const pixman_region32_t *region) {
 	struct wlr_output *wo = output->wlr_output;
@@ -226,21 +248,24 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 	if (pass != NULL) {
 		/* No private pixel gets into the picture, not even for a moment: a client of
 		 * wlr-export-dmabuf can still read this memory from an earlier picture. */
-		pixman_region32_t others;
-		pixman_region32_init_rect(&others, 0, 0, (unsigned)picture->width,
-					  (unsigned)picture->height);
-		pixman_region32_subtract(&others, &others, region);
+		pixman_region32_t old, black;
+		pixman_region32_init(&old);
+		pixman_region32_init(&black);
+		wlr_damage_ring_rotate_buffer(&output->private_ring, picture, &old);
+		pixman_region32_intersect(&black, &old, region);
+		pixman_region32_subtract(&old, &old, region);
 		wlr_render_pass_add_texture(pass, &(struct wlr_render_texture_options){
 						      .texture = texture,
-						      .clip = &others,
+						      .clip = &old,
 						      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
 						  });
 		wlr_render_pass_add_rect(pass, &(struct wlr_render_rect_options){
 						   .box = {0, 0, picture->width, picture->height},
 						   .color = {0, 0, 0, 1},
-						   .clip = region,
+						   .clip = &black,
 					       });
-		pixman_region32_fini(&others);
+		pixman_region32_fini(&old);
+		pixman_region32_fini(&black);
 		ok = wlr_render_pass_submit(pass);
 	}
 	if (texture != NULL) {
@@ -258,14 +283,18 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	}
 	output->private_shown = false;
 	if (!output->server->private_rules) {
+		wlr_damage_ring_add_whole(&output->private_ring);
 		return;
 	}
 	pixman_region32_t region;
 	find_pixels(output, frame, &region);
 	output->private_shown = pixman_region32_not_empty(&region);
-	/* Each client that takes a picture holds this lock. */
-	if (output->private_shown && output->wlr_output->attach_render_locks > 0) {
+	/* Each client that takes a picture holds this lock, and so does a mirror of this screen. A
+	 * client gets a copy also when nothing in it is private: a client of wlr-export-dmabuf
+	 * keeps the memory, and a private window can come into a later frame. */
+	if (output->wlr_output->attach_render_locks > 0) {
 		output->private_state = *event->state;
+		add_changes(output, event->state, &region);
 		if (paint_picture(output, frame, &region)) {
 			output->private_state.buffer = output->private_picture;
 		} else {
@@ -273,13 +302,18 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 					output->wlr_output->name);
 			output->private_state.committed &= ~(uint32_t)WLR_OUTPUT_STATE_BUFFER;
 			output->private_state.buffer = NULL;
+			wlr_damage_ring_add_whole(&output->private_ring);
 		}
 		event->state = &output->private_state;
+	} else {
+		wlr_damage_ring_add_whole(&output->private_ring);
 	}
 	pixman_region32_fini(&region);
 }
 
 void shale_private_output_init(struct shale_output *output) {
+	wlr_damage_ring_init(&output->private_ring);
+	pixman_region32_init(&output->private_region);
 	output->private_commit.notify = handle_commit;
 	wl_signal_add(&output->wlr_output->events.commit, &output->private_commit);
 }
@@ -288,4 +322,6 @@ void shale_private_output_finish(struct shale_output *output) {
 	wl_list_remove(&output->private_commit.link);
 	release_picture(output);
 	wlr_swapchain_destroy(output->private_swapchain);
+	wlr_damage_ring_finish(&output->private_ring);
+	pixman_region32_fini(&output->private_region);
 }
