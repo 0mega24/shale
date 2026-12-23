@@ -16,8 +16,10 @@ LAYER_PID=""
 TOP_PID=""
 WIN_PID=""
 AWAY_PID=""
+BELOW_PID=""
 
 cleanup() {
+	[ -n "$BELOW_PID" ] && kill "$BELOW_PID" 2>/dev/null
 	[ -n "$WIN_PID" ] && kill "$WIN_PID" 2>/dev/null
 	[ -n "$AWAY_PID" ] && kill "$AWAY_PID" 2>/dev/null
 	[ -n "$LAYER_PID" ] && kill "$LAYER_PID" 2>/dev/null
@@ -151,9 +153,14 @@ blur_back() {
 }
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled false failed"
 blur_back "bottom layer without blur" config blur.enabled true
+# A floating window blurs live only over another window.
+win=$("$SHALEC_BIN" query -N -n focused)
 "$SHALEC_BIN" node -t floating || fail "node -t floating failed"
-blur_back "bottom layer beside a live blur" node -t tiled
-"$SHALEC_BIN" node -t floating || fail "node -t floating failed"
+SHALE_HEADLESS_APP_ID=blur-below "$HEADLESS_CLIENT_BIN" >"$XDG_RUNTIME_DIR/below.log" 2>&1 &
+BELOW_PID=$!
+wait_for_mapped_client "$XDG_RUNTIME_DIR/below.log" || fail "the window below never mapped"
+blur_back "bottom layer beside a live blur" node "$win" -t tiled
+"$SHALEC_BIN" node "$win" -t floating || fail "node -t floating failed"
 "$SHALEC_BIN" rule -a shale-layer-smoke blur=on blur_xray=on || fail "rule -a shale-layer-smoke failed"
 draw "bottom layer with a blur of its own" 3 "$LAYER_LOG" 0
 [ "$REBUILDS" -ge 1 ] || fail "the blur of a layer surface did not turn the blur cache on"
@@ -173,8 +180,9 @@ AWAY_PID=$!
 wait_for_mapped_client "$XDG_RUNTIME_DIR/away.log" || fail "window for the hidden desktop never mapped"
 blur_counts_are 0 0 ||
 	fail "a window mapped on a hidden desktop counts as visible blur: active=$(perf_blur_active)"
-kill "$WIN_PID" "$AWAY_PID" 2>/dev/null
+kill "$WIN_PID" "$AWAY_PID" "$BELOW_PID" 2>/dev/null
 WIN_PID=""
+BELOW_PID=""
 AWAY_PID=""
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

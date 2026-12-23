@@ -263,19 +263,22 @@ first.
 
 ## Blur Fast Path
 
-The "only blur bottom layer" fast path (should_only_blur_bottom_layer) samples
-the per-output cached optimized_blur backdrop instead of live-rendering whatever
-is beneath this window. That is correct only for tiled/pseudo-tiled/fullscreen
-nodes, which can never have anything but the desktop background behind them.
-shale_node_effective_blur() now refuses blur for exactly those states, and the
-scratchpad path never had a node to check state on. By the time control reaches
-shale_blur_update(), the toplevel is always either floating or scratchpad, both
-of which can overlap arbitrary content and need live rendering.
+SceneFX keeps one blurred picture of the background for each output. A window that reads it
+(`should_only_blur_bottom_layer`) costs little. Live blur renders again whatever is below the window,
+each time that something changes within reach of the kernel: a key press in a transparent terminal is enough.
 
-The cached fast path also turned out buggy for a tiled transparent terminal:
-blur was correct while toplevel->anim.active kept it off, then broke once
-anything switched it on after the open animation settled. Root cause remains
-unconfirmed, but the path now has no remaining caller.
+The cached picture is right when nothing but the background is below the window. `backdrop_path()` in `fx.c`
+decides that for each window:
+
+- A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
+  edge is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
+  and with `"exact"`, the next rule holds.
+- Any other window, floating and scratchpad too, takes the cache when no node between the background and the
+  window is within reach.
+- A window that two outputs show blurs live: it has one path, but each output has its own cache. A part
+  outside of all outputs does not count.
+
+`query --blur` shows the path of each window and what blocks the cache.
 
 ## New Binary Without a Relogin
 
