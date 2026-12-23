@@ -47,6 +47,6 @@ void shale_stream_publish(struct shale_events *events);
 
 /* A socket in the runtime folder that listens, or -1. path: where it is; another live shale keeps
  * the plain name. */
-int shale_listen(const char *name, mode_t mode, char *path, size_t path_size);
+int shale_listen(const char *name, char *path, size_t path_size);
 
 #endif
