@@ -247,6 +247,10 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	if (d == NULL || d->monitor != there->monitor) {
 		return;
 	}
+	if (!wlr_box_equal(&box, &toplevel->node->rectangle)) {
+		/* A workspace opened on the blank screen, which pulled it back to its old one. */
+		shale_toplevel_apply_outer_box_immediate(toplevel, box);
+	}
 	if (toplevel->floating_entry->desktop != d) {
 		toplevel->floating_entry->desktop = d;
 		shale_events_mark_window(toplevel);

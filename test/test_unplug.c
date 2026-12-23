@@ -220,7 +220,7 @@ static void run_beside(enum then then) {
 }
 
 /* shale-abk6.15: a floating window goes back to its place when its monitor returns. Each box is
- * from the corner of its monitor. */
+ * from the corner of its monitor. A is 400x300, B 300x200 and C 200x100, and a box is scaled. */
 static const struct place_row {
 	const char *name;
 	int start;	       /* the monitor of the window */
@@ -236,11 +236,11 @@ static const struct place_row {
      1,
      1,
      {100, 50, 100, 100},
-     {102, 54, 96, 92},
+     {135, 79, 96, 92}, /* the same centre as its box on A, 133,75 100x100 */
      {102, 54, 96, 92},
      false},
     {"it hangs over the edge", 1, 1, {-20, 50, 100, 100}, {0}, {-20, 50, 100, 100}, false},
-    {"the user moved it", 1, 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {10, 10, 100, 100}, false},
+    {"the user moved it", 1, 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {7, 6, 100, 100}, false},
     {"the user moved it to a third monitor",
      1,
      2,
@@ -248,8 +248,8 @@ static const struct place_row {
      {0},
      {60, 0, 100, 100},
      false},
-    {"a third monitor, the same offset", 2, 0, {0}, {0}, {50, 0, 100, 100}, false},
-    {"swapped to its desktop, the same offset", 2, 1, {0}, {0}, {50, 0, 100, 100}, true},
+    {"a third monitor, the same share", 2, 0, {0}, {0}, {100, 0, 100, 100}, false},
+    {"swapped to its desktop, the same share", 2, 1, {0}, {0}, {75, 0, 100, 100}, true},
 };
 
 static void run_place(const struct place_row *row) {

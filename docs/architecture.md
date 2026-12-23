@@ -201,10 +201,12 @@ would see the windows of a laptop with a closed lid.
 
 **Blank screens.** A screen that no line names is blank, and its `desk` is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
 
-**Floating windows** go with their desktop to the same place on the other screen, moved in where that is smaller.
-The place at home waits in the floating entry, and the window goes back there unless the user moved it
-(`shale_monitor_carry_floating`). They move with the rectangle of their monitor (`shale_monitor_set_rect`): a new
-output binds at an automatic position, and its profile moves it after that.
+**Floating windows.** Core has one box for each, stored with the size of the screen where the user or the client gave
+it (`shale_window_set_box`). On a screen of another size it is scaled and pulled into view, and at home it is the
+stored one again. `src/placement.c` keeps the box that core gave last (`placed`): when the window has another one, the
+user or the client chose it, and core gets it before the next change of a screen (`tell_box`). Then each window takes
+its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
+and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.
 
 **Last output.** When the last output goes away, each desktop stays on the monitor that it is on, with every
 window. The next output decides as each other one.

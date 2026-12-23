@@ -67,7 +67,8 @@ probe = shlex.quote(os.environ['X11_CLIENT_BIN']) + ' >"$XDG_RUNTIME_DIR/probe"'
 with Stage(BORDERS, args=('-s', probe), LD_PRELOAD='') as stage:
     probed(stage)
 
-with Stage(f'autostart([[{probe}]])\n' + BORDERS, LD_PRELOAD='') as stage:
+LINES = 'workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2"})\n'
+with Stage(f'autostart([[{probe}]])\n' + BORDERS + LINES, LD_PRELOAD='') as stage:
     probed(stage)
     assert stage.windows()['XProbe']['title'] == 'xwayland-contract'
     capture = subprocess.run([os.environ['EXT_IMAGE_COPY_CLIENT_BIN'], 'XProbe', '--any-size'], env=stage.env,
@@ -114,6 +115,26 @@ with Stage(f'autostart([[{probe}]])\n' + BORDERS, LD_PRELOAD='') as stage:
         steps.go()
         steps.did('move')
         corner(stage, x, y)
+    steps.go()
+    steps.end()
+    there(stage, yes=False)
+
+    # It belongs to the screen of its centre, also when it moves itself, and stays where it went when desktops change
+    steps = Steps(stage, 'map wait move 900 100 wait move 1100 100 wait move 300 100 wait destroy')
+    there(stage)
+    for x, desktop in (900, 'home'), (1100, 'right'):
+        steps.go()
+        steps.did('move')
+        for shown in 'away', 'home':
+            stage.ipc('desktop', '-f', f'HEADLESS-1/{shown}')
+        corner(stage, x - BORDER, 100 - BORDER)
+        assert stage.windows()['XStep']['desktop']['name'] == desktop, stage.windows()['XStep']
+    # On a hidden desktop it stays there
+    stage.node('XStep', '-d', 'away')
+    steps.go()
+    steps.did('move')
+    corner(stage, 300 - BORDER, 100 - BORDER)
+    assert stage.windows()['XStep']['desktop']['name'] == 'away', stage.windows()['XStep']
     steps.go()
     steps.end()
     stage.ipc('rule', '-r', 'all')

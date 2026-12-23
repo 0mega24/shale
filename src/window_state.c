@@ -89,11 +89,8 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			    top->state == NODE_FULLSCREEN
 				? (top->fullscreen_from_tiled ? NODE_TILED : NODE_FLOATING)
 				: top->state;
-			top->maximize_restore_box = top->state == NODE_FULLSCREEN
-							? top->saved_geometry
-							: top->node->rectangle;
+			shale_placement_tell(top);
 		} else if (top->state == NODE_FULLSCREEN) {
-			top->saved_geometry = top->maximize_restore_box;
 			top->fullscreen_from_tiled =
 			    top->maximize_restore_state == NODE_TILED ||
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
@@ -111,7 +108,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			shale_tree_reattach_toplevel_on_desktop(top->server, top, d);
 			shale_tree_relayout_monitor(top->server, d->monitor);
 		} else {
-			shale_toplevel_apply_outer_box_immediate(top, top->maximize_restore_box);
+			shale_toplevel_apply_outer_box_immediate(top, shale_placement_box(top));
 			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 		}
 		top->maximized = maximized;

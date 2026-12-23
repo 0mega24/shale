@@ -127,7 +127,9 @@ A direction starts at the focused window and uses what is on the screen. A windo
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
 on the desktop, and `.tiled` leaves floating windows out.
 
-A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre.
+A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre. When its
+output goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
+unless it was moved.
 
 A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`desktop --add-void`) stays empty until it is
 focused or removed.
