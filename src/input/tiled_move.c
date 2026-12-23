@@ -36,11 +36,7 @@ static void tiled_move_preview_apply(struct shale_server *server, struct wlr_box
 	}
 	float color[4];
 	memcpy(color, server->tiled_move_preview_color, sizeof(color));
-	color[3] *= opacity;
-	/* Scene rect colours are premultiplied. */
-	for (int i = 0; i < 3; i++) {
-		color[i] *= color[3];
-	}
+	scene_rect_color_apply_opacity(color, opacity);
 	wlr_scene_rect_set_color(server->tiled_move_preview, color);
 	wlr_scene_rect_set_size(server->tiled_move_preview, box.width, box.height);
 	wlr_scene_node_set_position(&server->tiled_move_preview->node, box.x, box.y);

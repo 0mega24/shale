@@ -86,7 +86,7 @@ ROWS = [
     ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False},
                         'focus': {'monitor': 'left', 'subspace': 'two'}}),
-    ('signal SIGHUP', {'left': {'primary': True}, 'right': {'connected': False, 'primary': False},
+    ('signal SIGHUP', {'left': {'primary': True}, 'right': {'connected': False, 'on': False, 'primary': False},
                        'three': {'monitor': None, 'shown': False}}),
     # No monitor shows a window that goes to a parked one (shale-abk6.9).
     ('client open c', {'c': {'app_id': 'c', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'c'}}),
@@ -135,7 +135,7 @@ FILES = {'scaled': '''monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}, scale
 config_for("unknown:unknown:HEADLESS-1", "underscan.left", 20)''',
          'more': f'{CONFIG}config("border_width", 0) workspace("four", {{"HEADLESS-1"}})'}
 SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2',
-          'connected': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
+          'connected': True, 'on': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
           'vrr': {'supported': False, 'setting': 'off', 'active': False}}
 MONITORS = [  # one monitor, no window
     ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480)}),

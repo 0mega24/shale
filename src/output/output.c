@@ -294,6 +294,7 @@ static bool commit_power(struct shale_output *output, bool enabled) {
 	} else if (enabled) {
 		shale_session_lock_output_update(output);
 	}
+	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 	shale_capture_answer_waiting(output->server);
 	shale_protocols_update_idle(output->server);
 	return ok;

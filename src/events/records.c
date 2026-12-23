@@ -94,6 +94,7 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		r->connector = m->connector;
 		r->name = m->name;
 		r->connected = shale_monitor_live(m);
+		r->on = m->output != NULL && m->output->wlr_output->enabled;
 		r->primary = m == primary;
 		write_stack(server, m, stack);
 		r->stack = stack;
@@ -283,12 +284,19 @@ static const struct ipc_name modes[] = {
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
 static const struct shale_record_field monitor_fields[] = {
-    FIELD(monitor, identity, TEXT),  FIELD(monitor, connector, TEXT),
-    FIELD(monitor, name, TEXT),	     FIELD(monitor, stack, IDS),
-    FIELD(monitor, connected, BOOL), FIELD(monitor, primary, BOOL),
-    FIELD(monitor, box, BOX),	     FIELD(monitor, area, BOX),
-    FIELD(monitor, scale, SCALE),    FIELD(monitor, transform, TRANSFORM),
-    FIELD(monitor, vrr, VRR),	     FIELD(monitor, zoom, SCALE),
+    FIELD(monitor, identity, TEXT),
+    FIELD(monitor, connector, TEXT),
+    FIELD(monitor, name, TEXT),
+    FIELD(monitor, stack, IDS),
+    FIELD(monitor, connected, BOOL),
+    FIELD(monitor, on, BOOL),
+    FIELD(monitor, primary, BOOL),
+    FIELD(monitor, box, BOX),
+    FIELD(monitor, area, BOX),
+    FIELD(monitor, scale, SCALE),
+    FIELD(monitor, transform, TRANSFORM),
+    FIELD(monitor, vrr, VRR),
+    FIELD(monitor, zoom, SCALE),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),

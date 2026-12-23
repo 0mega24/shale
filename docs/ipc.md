@@ -168,8 +168,9 @@ A command is for the subspace named before the flags, or for the focused one; af
 
 - The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
   `--enabled false` goes with no other flag.
-- A monitor that idle or an output-power client switched off is not disabled: it takes each change and stays dark. A new
-  mode shows when it wakes, the rest at once.
+- A monitor that idle or an output-power client switched off is dark, not disabled: it keeps its subspaces, takes each
+  change and stays dark, also with `--enabled true`. A new mode shows when it wakes, the rest at once. The
+  [event stream](stream.md#objects) has `on` for it.
 - With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a
   window that only hangs over from another monitor. Without support, `on` and `fullscreen` fail with `<CONNECTOR> has no
   variable refresh rate`. When the monitor refuses the change, it keeps the rate that it has. The log says so once, and the
@@ -360,7 +361,10 @@ shalec overview search TEXT
 | `expose` | On each monitor, the windows of all its subspaces |
 | `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
 
-A click takes a window, and a middle click closes it. The keys:
+A window that is hidden or minimized has a card too, and to take it shows it again. The windows of the scratchpad have
+none. The Overview also opens without a window, and stays when the last one closes.
+
+A click takes a window, a middle click closes it, and a click beside the cards leaves the Overview. The keys:
 
 | Key | What it does |
 |---|---|
@@ -378,9 +382,10 @@ while the Overview is open.
 [`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
 
 `select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
-windows with this text in their title or app id, on top of `--filter`. The case of ASCII letters does not matter. The
-choice stays when its window is found, or else goes to the first card. An empty text ends the search, and so does the end of
-the Overview. A shell draws labels and a search field from the [cards of the event stream](stream.md#objects).
+windows with this text in their title or app id, on top of `--filter`. The case of letters does not matter, in any
+script: `ΌΣΟΣ` finds `όσος`. Accents do, and `ss` does not find `ß`. The choice stays when its window is found, or else goes
+to the first card. An empty text ends the search, and so does the end of the Overview. A shell draws labels and a search
+field from the [cards of the event stream](stream.md#objects).
 
 ### `lua` — functions of the config
 
@@ -439,8 +444,9 @@ Without a window, `root` is `null`. A split has `"type": "container"` with `spli
 
 ### `query -M --json`
 
-An array of these. A disabled output is not in it. A monitor that lost its output and keeps its windows is, with
-`"enabled": false`:
+An array of these. `enabled` is `false` for a monitor that is dark, by idle or an output-power client, and for one that is
+unplugged, disabled or a mirror while a subspace waits for it. Without such a subspace those three are not in it. The
+event stream tells a dark one from the others, by `on` and `connected`:
 
 ```json
 {

@@ -19,8 +19,8 @@ struct shale_monitor_record {
 	struct shale_record head;
 	const char *identity, *connector, *name;
 	const char *stack; /* the ids of its shown windows with a comma between them, front first */
-	bool connected, primary;
-	struct wlr_box box, area; /* of the last time that it was connected, as the next line */
+	bool connected, on, primary; /* on: not dark by idle or by a power client */
+	struct wlr_box box, area;    /* of the last time that it was connected, as the next line */
 	float scale;
 	enum wl_output_transform transform;
 	struct shale_vrr_state vrr;

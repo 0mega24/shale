@@ -93,13 +93,6 @@ test_overview_layout_exe = executable(
 )
 test('overview_layout', test_overview_layout_exe, suite: 'unit')
 
-test_overview_button_exe = executable(
-  'test_overview_button',
-  files('unit/test_overview_button.c'),
-  dependencies: shale_lib_dep,
-)
-test('overview_button', test_overview_button_exe, suite: 'unit')
-
 test_bindings_exe = executable(
   'test_bindings',
   files('unit/test_bindings.c') + [xdg_shell_protocol_h],
@@ -494,6 +487,7 @@ if wayland_client.found()
     contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
+    contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
     contract_tests += {'name': 'xwayland', 'prog': 'contract/xwayland.py',
                        'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN'],

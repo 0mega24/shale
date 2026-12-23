@@ -634,8 +634,6 @@ class Walk:
             self.lock()
         while self.plug():
             pass
-        if not self.windows:  # the overview needs one
-            self.open()
         self.check()
         for window in list(self.windows.values()):
             if window.in_scratchpad:

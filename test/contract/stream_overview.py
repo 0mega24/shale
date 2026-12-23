@@ -32,6 +32,16 @@ end)
 ALL = 'apple pear hidden Pineapple'
 # A step for shale or for the client, then the mode, the filter, the search, the cards and the selected window.
 STEPS = [
+    # Also without a window, and it stays when the last one closes.
+    ('overview open', 'expose', 'all-workspaces', '', '', None),
+    ('keys enter tab', 'expose', 'all-workspaces', '', '', None),
+    ('client open early', 'expose', 'all-workspaces', '', 'early', 'early'),
+    ('client close early', 'expose', 'all-workspaces', '', '', None),
+    ('client open apple', 'expose', 'all-workspaces', '', 'apple', 'apple'),
+    ('client open hidden', 'expose', 'all-workspaces', '', 'apple hidden', 'apple'),
+    ('client open Pineapple', 'expose', 'all-workspaces', '', 'apple hidden Pineapple', 'apple'),
+    ('client open pear', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('overview close', None, None, None, '', None),
     ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
     ('overview select {hidden}', 'expose', 'all-workspaces', '', ALL, 'hidden'),
     ('overview select {pear}', 'expose', 'all-workspaces', '', ALL, 'pear'),
@@ -39,6 +49,9 @@ STEPS = [
     ('overview select {Pineapple}', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
     ('client title pear an_apple_too', 'expose', 'all-workspaces', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
     ('client title pear -', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('client title pear Straße_ΌΣΟΣ_Ёж_İ', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('overview search STRAẞE_όσος_ёЖ_i', 'expose', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', 'pear', 'pear'),
+    ('client title pear -', 'expose', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', '', None),
     ('overview search nothing', 'expose', 'all-workspaces', 'nothing', '', None),
     ('overview search ', 'expose', 'all-workspaces', '', ALL, 'apple'),
     ('client open late', 'expose', 'all-workspaces', '', f'{ALL} late', 'apple'),
@@ -80,11 +93,15 @@ STEPS = [
     ('keys l', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
     ('keys h h', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'apple'),
     ('keys space', None, None, None, '', None),
+    ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
+    ('overview search nothing', 'switch', 'current-workspace', 'nothing', '', None),
+    ('keys super_l', None, None, None, '', None),  # its release ends the mode, also with nothing to take
+    ('node {hidden} -g hidden=on', None, None, None, '', None),
     ('overview open', 'expose', 'all-workspaces', '', ALL, 'apple'),
     ('keys h i d enter', None, None, None, '', None),
 ]
 CODES = {'a': 30, 'd': 32, 'e': 18, 'h': 35, 'i': 23, 'l': 38, 'p': 25, 'ö': 39, 'space': 57, 'back': 14, 'tab': 15,
-         'enter': 28, 'esc': 1, 'right': 106}
+         'enter': 28, 'esc': 1, 'right': 106, 'super_l': 125}
 MODIFIERS = {'shift': 1, 'ctrl': 4, 'alt': 8, 'super': 64, 'altgr': 128}
 REFUSED = [
     ('', 'overview select {pear}', 'the overview is not open'),
@@ -173,16 +190,14 @@ def main():
     with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2', KEY_LAYOUT='de') as session:
         client = session.client()
         client('modifiers', '0')  # the seat has a keyboard once there is a device
-        for name in ('apple', 'hidden', 'Pineapple', 'pear'):
-            client('open', name)
         stream = Stream(session)
         stream.apply()
-        ids = {window['app_id']: window['id'] for window in stream.windows.values()}
         assert stream.overview is None and stream.cards == {}, (stream.overview, stream.cards)
         session.watch(stream.socket, stream.catch_up)
 
         places = {}
         for number, (step, *want) in enumerate(STEPS):
+            ids = {window['app_id']: window['id'] for window in stream.windows.values()}
             program, *words = step.format(**ids).split(' ')
             want[3] = sorted(want[3].split())
             if program == 'client':
@@ -215,8 +230,9 @@ def main():
             where = {id: card['box'] for id, card in stream.cards.items()}
             assert places.setdefault((*want[:2], *want[3]), where) == where, f'{step}: other places'
 
-        # Enter took the window that the search found, on a workspace that was hidden.
+        # Enter took the window that the search found: it was hidden, on a workspace that was hidden too.
         session.wait(lambda: stream.focus['window'] == ids['hidden'], lambda: f'the focus {stream.focus}')
+        assert stream.windows[str(ids['hidden'])]['flags'] == [], stream.windows
         session.ipc('node', str(stream.windows[str(ids['pear'])]['node']), '-f')
 
         # A key that the Overview does not use goes to the binds with super: the one that opened it closes it.

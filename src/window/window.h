@@ -601,6 +601,7 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_topl
 struct shale_node *shale_tree_drop_target_toward(struct shale_server *server,
 						 struct shale_toplevel *toplevel,
 						 enum shale_dir dir, struct shale_subspace **empty);
+/* From a color of the config to one for a scene rect, which is premultiplied. Once for a color. */
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double subspace_effective_opacity(struct shale_server *server, struct shale_subspace *d);
 

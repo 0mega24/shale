@@ -376,6 +376,10 @@ FOCUS = [
     ('nor a click in the overview',
      'ipc overview open --mode expose --filter current-workspace; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
+    ('a button that goes down before the overview and up in it',
+     'press; ipc overview open --mode expose; release; ipc overview close', {'s': 'press; leave; enter 700 420'}),
+    ('holds the pointer no longer', 'press; release; to b 60 100; to s 700 420',
+     {'s': 'press; release; leave; enter 700 420', 'b': 'enter 60 100; leave'}),
     ('nor Escape, after a move of the choice', 'ipc overview open --mode expose; key 15; key 1',
      {'s': 'leave; enter 700 420'}),
     ('nor a key without a bind, and no window gets it',
@@ -1176,6 +1180,15 @@ def dialogs(program, kind):
                 stage.settle()
             if got != want:
                 wrong.append(f'{what}: (focus, shown, on another monitor) is {got}, not {want}')
+            if what == 'hidden':  # the Overview has no card for a window of the scratchpad, nor for its dialogs
+                stage.do('ipc overview open')
+                stream = Stream(stage)
+                stream.apply()
+                stream.close()
+                cards = sorted(stream.windows[id]['app_id'] for id in stream.cards)
+                if cards != ['a', 'b', 's']:
+                    wrong.append(f'the cards are {cards}')
+                stage.do('ipc overview close')
             if focus == 'other':
                 stage.settle()
                 if 'focus a' in stage.named['a'].events:

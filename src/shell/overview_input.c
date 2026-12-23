@@ -178,6 +178,7 @@ bool shale_overview_handle_key(struct shale_server *server, const struct shale_o
 		if (!closing && is_switching(server) &&
 		    key->keysym == server->overview.release_key) {
 			commit_selected(server, false);
+			shale_overview_close(server); /* also with nothing to take */
 		}
 		return true;
 	}
@@ -225,6 +226,8 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button, 
 		}
 		if (button == BTN_LEFT && card != NULL) {
 			commit_selected(server, true);
+		} else if (button == BTN_LEFT) {
+			shale_overview_close(server);
 		} else if (button == BTN_MIDDLE && card != NULL) {
 			shale_overview_dispatch_action(server, "node -c {}", card->node_id);
 			card->dirty = true;

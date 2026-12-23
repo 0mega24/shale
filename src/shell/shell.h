@@ -52,7 +52,6 @@ struct shale_overview {
 	bool rebuild_pending;
 	uint32_t layout_start_ms;
 	uint32_t layout_duration_ms;
-	float dim_alpha;
 	bool reverse;
 	bool action_pending;
 	bool pending_by_pointer;

@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed, Session  # noqa: E402
+from stream import Stream  # noqa: E402
 from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
@@ -26,8 +27,14 @@ def main():
         def monitors():
             return {m['connector']: m for m in session.query('-M', '--json')}
 
+        stream = Stream(session)
+        stream.apply()
+
         def lit():
-            return [name for name, m in sorted(monitors().items()) if m['enabled']]
+            enabled = {name: m['enabled'] for name, m in monitors().items()}
+            stream.catch_up()
+            on = {m['connector']: m['on'] for m in stream.monitors.values()}
+            return [name for name in sorted(on) if on[name]] if on == enabled else (on, enabled)
 
         def save(**changed):
             file.update(changed)

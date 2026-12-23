@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#define _GNU_SOURCE /* strcasestr */
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
@@ -243,8 +242,42 @@ static bool app_matches(struct shale_toplevel *toplevel, const char *app_id) {
 	return candidate != NULL && strcmp(candidate, app_id) == 0;
 }
 
+/* Takes one character off the text. The same for each case of a letter, 0 at the end. A client can
+ * give text that is not UTF-8: then it is some other character. */
+static uint32_t take_letter(const char **text) {
+	uint32_t c = (unsigned char)*(*text)++;
+	int more = (c >= 0xc0) + (c >= 0xe0) + (c >= 0xf0);
+	if (more > 0) {
+		c &= 0x3fu >> more;
+	}
+	for (; more > 0 && (**text & 0xc0) == 0x80; more--) {
+		c = c << 6 | (**text & 0x3f);
+		(*text)++;
+	}
+	/* xkbcommon has the simple case mappings of Unicode. Up and down: both σ and ς have Σ. */
+	xkb_keysym_t letter = xkb_keysym_to_lower(xkb_keysym_to_upper(xkb_utf32_to_keysym(c)));
+	return letter != XKB_KEY_NoSymbol ? xkb_keysym_to_utf32(letter) : c;
+}
+
+static bool starts_with(const char *text, const char *part) {
+	while (*part != '\0') {
+		if (*text == '\0' || take_letter(&part) != take_letter(&text)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool has_text(const char *text, const char *part) {
-	return text != NULL && strcasestr(text, part) != NULL;
+	if (text == NULL) {
+		return false;
+	}
+	for (; *text != '\0'; take_letter(&text)) {
+		if (starts_with(text, part)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 static bool is_found(struct shale_toplevel *toplevel, const char *search) {
@@ -254,7 +287,7 @@ static bool is_found(struct shale_toplevel *toplevel, const char *search) {
 
 bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_node *node) {
 	if (node == NULL || node->client == NULL || node->client->scene_tree == NULL ||
-	    (node->client->flags & NODE_FLAG_HIDDEN) || node->client->scratchpad_entry != NULL ||
+	    node->client->scratchpad_entry != NULL || node->client->hidden_with != 0 ||
 	    !app_matches(node->client, ctx->app_id) ||
 	    !is_found(node->client, ctx->server->overview.search)) {
 		return true;
@@ -287,9 +320,7 @@ bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_no
 	}
 	float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.55f};
 	card->shadow = wlr_scene_shadow_create(card->tree, 1, 1, 12, 18.0f, shadow_color);
-	float selection[4];
-	shale_config_get_color(ctx->server, "overview.selection_color", selection);
-	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, selection);
+	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, (float[4]){0});
 	if (card->shadow == NULL || card->highlight == NULL ||
 	    !shale_overview_card_capture(card, node->client)) {
 		shale_overview_card_free(ctx->server, card);
@@ -301,7 +332,6 @@ bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_no
 	card->window_id = node->client->id;
 	shale_private_mark(&card->private_mark, &card->tree->node, node->client->is_private);
 	shale_toplevel_demand(node->client, 1);
-	ctx->count++;
 	return true;
 }
 
@@ -401,7 +431,7 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 	wlr_scene_shadow_set_color(card->shadow, shadow_color);
 	float selection[4];
 	shale_config_get_color(server, "overview.selection_color", selection);
-	selection[3] = (float)(selection[3] * opacity);
+	scene_rect_color_apply_opacity(selection, opacity);
 	wlr_scene_rect_set_color(card->highlight, selection);
 }
 

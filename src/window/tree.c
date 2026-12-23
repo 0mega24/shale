@@ -29,11 +29,10 @@ void scene_rect_color_apply_opacity(float color[4], double opacity) {
 	} else if (opacity > 1.0) {
 		opacity = 1.0;
 	}
-	float o = (float)opacity;
-	color[0] *= o;
-	color[1] *= o;
-	color[2] *= o;
-	color[3] *= o;
+	color[3] *= (float)opacity;
+	for (int i = 0; i < 3; i++) {
+		color[i] *= color[3];
+	}
 }
 
 double subspace_effective_opacity(struct shale_server *server, struct shale_subspace *d) {

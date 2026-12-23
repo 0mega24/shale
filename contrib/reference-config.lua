@@ -222,7 +222,7 @@ config({
     ["overview.mode"] = "expose",
     -- integer px: Monitor-edge inset
     ["overview.outer_gap"] = 32,
-    -- color: Selected-card outline
+    -- color: The mark of the chosen card: an outline, and behind the whole card the same color, which shows through a window with transparent parts. The alpha weakens both together, from `FF`, the strongest, to `00`, which marks nothing
     ["overview.selection_color"] = "#5CC4C4FF",
     -- integer px: Selected-card outline width, clamped to 1–32
     ["overview.selection_width"] = 4,
