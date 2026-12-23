@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* on(): Lua functions that shale calls after a change, with the objects of the event stream. */
+#include <stdlib.h>
 #include <string.h>
 #include <yyjson.h>
 
@@ -60,7 +61,9 @@ static enum shale_record_kind check_kind(lua_State *L) {
 			return kind;
 		}
 	}
-	luaL_error(L, "no kind '%s', only screen, workspace, section, window, focus and session",
+	luaL_error(L,
+		   "no kind '%s', only screen, workspace, section, window, card, focus, overview "
+		   "and session",
 		   name);
 	return SHALE_RECORD_KINDS;
 }
@@ -78,20 +81,36 @@ int shale_lua_call_on(lua_State *L) {
 	return 0;
 }
 
-/* shale.get("window"): the objects of a kind by id, or the one of focus and session. */
+static void push_records(lua_State *L, const struct shale_events *events,
+			 enum shale_record_kind kind, const struct shale_records *records) {
+	if (!shale_record_types[kind].single) {
+		lua_newtable(L);
+	} else if (records->count == 0) {
+		lua_pushnil(L);
+	} else {
+		push_record(L, events, kind, shale_records_row(records, 0));
+		return;
+	}
+	for (size_t i = 0; i < records->count; i++) {
+		const struct shale_record *record = shale_records_row(records, i);
+		push_record(L, events, kind, record);
+		lua_rawseti(L, -2, (int)record->id);
+	}
+}
+
+/* shale.get("window"): the objects of a kind by id, or its one object, nil for none. */
 int shale_lua_call_get(lua_State *L) {
 	const struct shale_events *events = shale_lua_need_call(L, "shale.get")->server->events;
 	enum shale_record_kind kind = check_kind(L);
 	const struct shale_records *records = &events->records[kind];
-	lua_newtable(L);
-	for (size_t i = 0; i < records->count; i++) {
-		const struct shale_record *record = shale_records_row(records, i);
-		push_record(L, events, kind, record);
-		if (shale_record_types[kind].single) {
-			return 1;
-		}
-		lua_rawseti(L, -2, (int)record->id);
+	if (events->followed || !(SHALE_EVENTS_ON_DEMAND & (1U << kind))) {
+		push_records(L, events, kind, records);
+		return 1;
 	}
+	struct shale_records live = {.size = shale_record_types[kind].size};
+	shale_record_types[kind].collect(events->server, records, &live);
+	push_records(L, events, kind, &live);
+	free(live.rows);
 	return 1;
 }
 
@@ -99,6 +118,19 @@ static bool is_watched(const struct shale_lua_pending *config, enum shale_record
 	const struct lua_pending_hook *hook;
 	wl_list_for_each(hook, &config->hooks, link) {
 		if (hook->kind == (int)kind && hook->strikes < STRIKES) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool shale_lua_has_hook(struct shale_server *server, unsigned int kinds) {
+	const struct shale_lua_pending *config = server->lua_applied;
+	if (config == NULL || config->L == NULL || server->hooks_off) {
+		return false;
+	}
+	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
+		if ((kinds & (1U << kind)) && is_watched(config, kind)) {
 			return true;
 		}
 	}

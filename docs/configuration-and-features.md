@@ -217,7 +217,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window`, the `focus` or the `session`: [hooks](#hooks). |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window` or `card`, the `focus`, the `session` or the `overview`: [hooks](#hooks). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
@@ -231,7 +231,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](#functions). |
-| `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus` and `session`. They are as at the end of the last change, so without what the running function did. Only in a function. |
+| `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `session` and `overview`, which is `nil` while that is closed. They are as at the end of the last change, so without what the running function did. Only in a function. |
 | `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
@@ -302,8 +302,8 @@ end)
 ```
 
 `new` and `old` are the object after and before the change, with the fields of the [event stream](stream.md#objects).
-`old` is `nil` for a new object and `new` is `nil` for one that is gone. A field that is `null` in the stream is `nil`,
-and a text ends after 200 bytes. All hooks of a kind get the same tables, so do not change them.
+`old` is `nil` for a new object and `new` is `nil` for one that is gone, such as the Overview when it closes. A
+field that is `null` in the stream is `nil`, and a text ends after 200 bytes. All hooks of a kind get the same tables, so do not change them.
 
 - **When:** after everything that belongs to the change is done. Several changes at once are one call for each object.
 - **No loops:** what a hook changes calls no hook, not that one and no other. What an app does because of it does.
