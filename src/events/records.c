@@ -5,8 +5,8 @@
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
 #include <wlr/types/wlr_output.h>
 
-#include "events/events.h"
-#include "ipc.h"
+#include "events.h"
+#include "ipc/ipc.h"
 
 void *shale_records_add(struct shale_records *records, uint32_t id) {
 	if (records->count == records->capacity) {

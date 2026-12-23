@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include <signal.h>
+#include <stdlib.h>
+#include <wlr/types/wlr_foreign_toplevel_management_v1.h>
+#include <wlr/xwayland.h>
+
+#include "shale.h"
+
+struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->base->surface;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->surface;
+	}
+	return NULL;
+}
+
+const char *shale_toplevel_app_id(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->app_id;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->class;
+	}
+	return NULL;
+}
+
+const char *shale_toplevel_instance(struct shale_toplevel *toplevel) {
+	if (toplevel != NULL && toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->instance;
+	}
+	return "";
+}
+
+const char *shale_toplevel_title(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->title;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->title;
+	}
+	return NULL;
+}
+
+void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height) {
+	if (width < 1) {
+		width = 1;
+	}
+	if (height < 1) {
+		height = 1;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+		const struct wlr_box *now = &xdg->base->geometry;
+		const struct shale_isize *answer = &toplevel->answer.size;
+		/* wlroots sends each call to the client, and many clients answer with a frame. A
+		 * client can answer with another size, as a terminal with its cells; only one that
+		 * left its answer by itself is asked again. */
+		if (xdg->scheduled.width != width || xdg->scheduled.height != height ||
+		    now->width != answer->width || now->height != answer->height) {
+			wlr_xdg_toplevel_set_size(xdg, width, height);
+		}
+	} else if (toplevel->xwayland_surface != NULL) {
+		int bw = shale_toplevel_border_width(toplevel);
+		int x = toplevel->node ? toplevel->node->rectangle.x + bw
+				       : toplevel->scene_tree->node.x;
+		int y = toplevel->node ? toplevel->node->rectangle.y + bw
+				       : toplevel->scene_tree->node.y;
+		shale_xwayland_configure(toplevel, x, y, width, height);
+	}
+}
+
+void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated) {
+	if (toplevel == NULL) {
+		return;
+	}
+	activated = activated || shale_transient_seats_focuses(toplevel->server, toplevel);
+	if (toplevel->xdg_toplevel != NULL) {
+		/* wlroots sends each call to the client, and many clients answer with a frame. */
+		if (toplevel->xdg_toplevel->scheduled.activated != activated) {
+			wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, activated);
+		}
+	} else if (toplevel->xwayland_surface != NULL) {
+		shale_xwayland_set_activated(toplevel, activated);
+	}
+	if (toplevel->foreign_handle != NULL) {
+		wlr_foreign_toplevel_handle_v1_set_activated(toplevel->foreign_handle, activated);
+	}
+	shale_events_mark_window(toplevel);
+}
+
+void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen) {
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel, fullscreen);
+	} else if (toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_set_fullscreen(toplevel->xwayland_surface, fullscreen);
+	}
+	if (toplevel->foreign_handle != NULL) {
+		wlr_foreign_toplevel_handle_v1_set_fullscreen(toplevel->foreign_handle, fullscreen);
+	}
+}
+
+static void shale_toplevel_send_close_now(struct shale_toplevel *toplevel) {
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_toplevel_send_close(toplevel->xdg_toplevel);
+	} else if (toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_close(toplevel->xwayland_surface);
+	}
+}
+
+static pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
+	if (toplevel->xdg_toplevel != NULL) {
+		pid_t pid = 0;
+		struct wl_client *client =
+		    wl_resource_get_client(toplevel->xdg_toplevel->base->resource);
+		wl_client_get_credentials(client, &pid, NULL, NULL);
+		return pid;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->pid;
+	}
+	return 0;
+}
+
+static void shale_toplevel_kill_now(struct shale_toplevel *toplevel) {
+	pid_t pid = shale_toplevel_pid(toplevel);
+	if (pid > 0) {
+		kill(pid, SIGKILL);
+	}
+}
+
+void shale_toplevel_cancel_close_timeout(struct shale_toplevel *toplevel) {
+	if (toplevel->close_timeout_timer != NULL) {
+		wl_event_source_remove(toplevel->close_timeout_timer);
+		toplevel->close_timeout_timer = NULL;
+	}
+}
+
+static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) {
+	(void)data;
+	if (toplevel->scene_tree == NULL) {
+		return;
+	}
+	shale_toplevel_set_enabled(toplevel, false);
+	shale_effects_apply_toplevel(toplevel);
+	shale_pointer_rebase(toplevel->server);
+}
+
+/* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */
+bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
+	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;
+}
+
+void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	bool entering = enabled && !toplevel->scene_tree->node.enabled;
+	if (enabled && shale_toplevel_hiding(toplevel)) {
+		/* The end of the hide would disable the window. Undo its partial shrink. */
+		toplevel->anim = (struct shale_animation_state){0};
+		bool have_box;
+		struct wlr_box box = shale_toplevel_current_box(toplevel, &have_box);
+		if (have_box) {
+			shale_toplevel_apply_animated_box(toplevel, box);
+		}
+		entering = true;
+	}
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
+	shale_events_mark_window(toplevel);
+	if (entering) {
+		/* Undo the partial fade of a hide: SceneFX skips a disabled window. */
+		shale_effects_apply_toplevel(toplevel);
+	}
+	shale_xwayland_restack(toplevel->server);
+}
+
+/* Only a change of state animates: a visible window does not restart its show animation,
+ * and a hidden or hiding one does not restart its fade. Borders stay with the border rule. */
+void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
+	if (toplevel->scene_tree == NULL) {
+		return;
+	}
+	bool entering = !toplevel->scene_tree->node.enabled || shale_toplevel_hiding(toplevel);
+	if (visible) {
+		shale_toplevel_set_enabled(toplevel, true);
+		shale_effects_apply_toplevel(toplevel);
+		if (entering) {
+			shale_toplevel_start_show_animation(toplevel);
+		}
+		return;
+	}
+	if (entering) {
+		return;
+	}
+	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	shale_events_mark_window(toplevel); /* it leaves the stack of its screen */
+	shale_xwayland_restack(toplevel->server);
+	shale_pointer_rebase(toplevel->server);
+}
+
+/* Send close immediately; retained animation begins when unmap occurs. The locked flag stops each
+ * request to close, from a command and from a taskbar. A kill passes. */
+bool shale_toplevel_close(struct shale_toplevel *toplevel) {
+	if (toplevel->flags & NODE_FLAG_LOCKED) {
+		shale_log_info("window %u is locked and stays open", toplevel->id);
+		return false;
+	}
+	/* A close request may open a save dialog or be cancelled. Keep the
+	 * live window visible and managed; unmap owns the closing snapshot. */
+	shale_toplevel_send_close_now(toplevel);
+	return true;
+}
+
+void shale_toplevel_kill(struct shale_toplevel *toplevel) {
+	if (toplevel->close_pending) {
+		return;
+	}
+	toplevel->close_pending = true;
+	toplevel->close_snapshot_started = shale_toplevel_start_close_snapshot(toplevel);
+	if (toplevel->close_snapshot_started && toplevel->scene_tree != NULL) {
+		shale_toplevel_set_enabled(toplevel, false);
+	}
+	shale_toplevel_kill_now(toplevel);
+}
+bool shale_toplevel_sync(struct shale_toplevel *top) {
+	bool changed = shale_toplevel_update_window_state(top);
+	return shale_foreign_toplevel_update(top) || changed;
+}

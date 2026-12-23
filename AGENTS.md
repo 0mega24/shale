@@ -7,10 +7,18 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 
 | Path | What |
 |---|---|
-| `src/` | compositor; `src/core/` is the window model and includes only itself, `log.h` and libc |
+| `src/` | compositor: `main.c`, and `shale.h` with the server; each folder has a header for the others |
+| `src/input/` | seat, keyboard, binds, gestures, touch, pen, drags, input methods |
+| `src/output/` | screens and their roles, frames, mirrors, what a recording gets |
+| `src/window/` | Wayland and X11 windows, the split tree, rules, scratchpad |
+| `src/shell/` | layer surfaces, lock, Overview, idle, protocols for bars |
+| `src/render/` | blur, borders, corners, animations |
+| `src/config/`, `src/ipc/`, `src/events/` | `init.lua`; the `shalec` socket; the event stream |
+| `src/core/` | the window model; includes only itself, `base/log.h` and libc |
+| `src/base/` | log, geometry, child processes |
 | `shalec/` | command line client |
 | `protocol/` | protocol XML |
-| `test/` | unit tests; `contract/` runs a real shale headless |
+| `test/` | `unit/`; `contract/` runs a real shale headless; `clients/` and `support/` for both; `tools/` checks scripts |
 | `nix/` | package, NixOS and home modules, login test |
 | `contrib/` | session files and Lua plugins |
 | `subprojects/` | pinned dependencies, wraps only |

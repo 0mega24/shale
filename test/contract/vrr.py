@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The variable refresh rate of a screen (shale-m0e). HEADLESS-1 has one, by test/fake_vrr.c, and HEADLESS-2 has none.
+"""The variable refresh rate of a screen (shale-m0e). HEADLESS-1 has one, by test/support/fake_vrr.c, and HEADLESS-2 has none.
 What the shim cannot show is the rate itself: that needs a real screen."""
 import json
 import os

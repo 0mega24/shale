@@ -4,8 +4,8 @@
 #include <string.h>
 #include <yyjson.h>
 
-#include "events/events.h"
-#include "ipc.h"
+#include "events.h"
+#include "ipc/ipc.h"
 
 /* The kinds that a client gets, in the order of the message. */
 static const enum shale_record_kind sent_kinds[] = {

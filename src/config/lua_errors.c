@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 struct shale_lua_pending *shale_lua_pending_from_registry(lua_State *L) {
 	lua_getfield(L, LUA_REGISTRYINDEX, "shale_lua_pending");

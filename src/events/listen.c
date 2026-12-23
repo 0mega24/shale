@@ -7,7 +7,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#include "events/events.h"
+#include "events.h"
 #include "ipc/socket_path.h"
 
 static bool unix_addr(struct sockaddr_un *addr, const char *path) {

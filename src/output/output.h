@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#ifndef SHALE_OUTPUT_OUTPUT_H
+#define SHALE_OUTPUT_OUTPUT_H
+
+#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_output_layout.h>
+
+#include "window/window.h"
+
+struct ipc_selector;
+struct wlr_backend_output_state;
+struct wlr_drm_lease_request_v1;
+
+/* It stays when its output leaves, with its id and its settings. */
+struct shale_monitor {
+	struct shale_server *server;
+	uint32_t id;
+	char name[128];
+	char connector[64];
+	char make[64];
+	char model[64];
+	char serial[64];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
+
+	struct wlr_box rectangle;
+	struct wlr_box usable_rectangle;
+	struct shale_output *output;
+	bool session_suspended;
+
+	shale_id screen;      /* of core; 0 = server->nowhere */
+	struct wl_list known; /* server->known_monitors */
+	bool listed;	      /* in server->mon_head: it is live, or has desktops */
+	bool shares;	      /* it shows more than one desktop */
+	bool rearranged;
+	struct shale_desktop *desk; /* where a new window goes. NULL: the screen is blank */
+	struct shale_desktop blank; /* then this is the target of a drop there */
+	struct shale_desktop *desk_head;
+	struct shale_desktop *desk_tail;
+	struct shale_monitor *prev;
+	struct shale_monitor *next;
+};
+
+enum shale_vrr {
+	SHALE_VRR_OFF,
+	SHALE_VRR_ON,
+	SHALE_VRR_FULLSCREEN, /* while a fullscreen window is on the screen */
+};
+
+struct shale_output {
+	struct wl_list link;
+	struct shale_server *server;
+	struct wlr_output *wlr_output;
+	struct wlr_scene_output *scene_output;
+	struct wlr_scene_optimized_blur *optimized_blur;
+
+	/* Frames rendered, and those that rebuilt the blurred background. */
+	uint64_t blur_frames, blur_cache_rebuilds;
+
+	struct shale_monitor *monitor;
+
+	/* The name that the monitor had when a mirror or a disabled output lost it. */
+	char name[128];
+
+	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
+	 * its latest committed buffer while anything mirrors it. */
+	struct shale_output *mirror_source;
+
+	/* Failed-commit backoff: retry on a timer instead of immediately. */
+	struct wl_event_source *retry_timer;
+
+	/* No frame before the timer fires, whatever damages the scene. */
+	bool retry_waits;
+
+	struct wlr_buffer *mirror_frame;
+	uint32_t frames_rendered;
+	uint32_t mirror_frames; /* frames committed as a mirror */
+	uint32_t commit_failures;
+	uint32_t mirror_frame_seq;
+
+	/* A region mirror was placed overlapping its source and shows only
+	 * that part of it; mirror_x/y keep its layout position. */
+	int mirror_x, mirror_y;
+
+	bool mirror_from_config; /* started by a mirror.<name> key */
+	bool mirror_showing;	 /* last mirror frame showed the source */
+	bool mirror_region;
+	bool mirror_stale; /* the mirror must draw at its next frame */
+	struct wl_listener mirror_commit;
+
+	/* What a client that takes a picture gets while a private window is on the output. */
+	struct wlr_swapchain *private_swapchain;
+
+	struct wlr_buffer *private_picture;
+	struct wlr_output_state private_state;
+	struct wlr_damage_ring private_ring; /* what each picture lacks */
+	pixman_region32_t private_region;    /* what is black in the last picture */
+	bool private_shown;		     /* the last frame has private pixels */
+	struct wl_listener private_commit;
+
+	/* How much larger the screen shows a part of itself, 1 for not, and the top left corner of
+	 * that part in its logical pixels. The swapchain has the picture before that. */
+	double zoom;
+
+	struct shale_dpoint zoom_corner;
+	struct wlr_swapchain *zoom_swapchain;
+	bool zoom_frame; /* the commit that runs has the large picture */
+
+	struct wl_listener frame;
+	struct wl_listener request_state;
+	struct wl_listener needs_frame;
+	struct wl_listener destroy;
+	struct wl_listener lock_present;
+	struct wlr_scene_rect *lock_cover;
+	struct wlr_box lock_cover_box;
+	uint32_t lock_commit_seq;
+	bool lock_frame_pending;
+	bool lock_presented;
+	bool monitor_resumed;
+	struct wlr_scene_rect *power_overlay;
+	struct shale_animation_state power_animation;
+	bool power_off_pending;
+	bool power_black_committed;
+	bool idle_power_off;
+
+	/* The mode that a dark output gets when it wakes. Without a width there is none. */
+	int wake_width, wake_height, wake_refresh_mhz;
+
+	enum shale_vrr vrr; /* the setting */
+	bool vrr_wanted;    /* at the last frame */
+	bool vrr_refused;   /* no new try until the setting, the mode or vrr_wanted changes */
+};
+
+struct shale_output_config {
+	bool has_mode;
+	int width, height, refresh_mhz;
+	bool has_scale;
+	double scale;
+	bool has_transform;
+	enum wl_output_transform transform;
+	bool has_vrr;
+	enum shale_vrr vrr;
+	bool has_enabled;
+	bool enabled;
+	bool has_position;
+	int x, y;
+	bool auto_position; /* next to the other outputs, as a new one */
+};
+
+/* wp_fractional_scale_v1 tells clients the scale in 1/120 steps, so
+ * output scales are rounded to that precision before they are applied. */
+#define SHALE_OUTPUT_SCALE_MIN 0.5
+
+#define SHALE_OUTPUT_SCALE_MAX 8.0
+
+static inline bool shale_output_scale_valid(double scale) {
+	return isfinite(scale) && scale >= SHALE_OUTPUT_SCALE_MIN &&
+	       scale <= SHALE_OUTPUT_SCALE_MAX;
+}
+
+static inline double shale_output_scale_round(double scale) { return round(scale * 120.0) / 120.0; }
+
+/* src/output/vrr.c */
+struct shale_vrr_state {
+	bool supported, active;
+	uint8_t setting; /* enum shale_vrr: a part of a stream record can have no padding */
+};
+_Static_assert(sizeof(struct shale_vrr_state) == 3, "padding");
+
+struct shale_monitor_identity {
+	const char *make;
+	const char *model;
+	const char *serial;
+};
+
+/* One monitor() field; field picks the members that hold its value. */
+enum shale_monitor_profile_field {
+	MON_PROFILE_POS,
+	MON_PROFILE_MODE,
+	MON_PROFILE_SCALE,
+	MON_PROFILE_TRANSFORM,
+	MON_PROFILE_VRR,
+	MON_PROFILE_ENABLED,
+	MON_PROFILE_NAME,
+	MON_PROFILE_CONFIG,
+};
+
+struct shale_monitor_profile_value {
+	enum shale_monitor_profile_field field;
+	int x, y;
+	int width, height, refresh_mhz;
+	double scale;
+	enum wl_output_transform transform;
+	enum shale_vrr vrr;
+	bool enabled;
+	char str[128];
+	char key[128];
+	char value[256];
+};
+
+/* capture.c */
+/* True without a scene when no capture is allowed now: locked, private or without a surface. */
+bool shale_toplevel_capture_create(struct shale_toplevel *toplevel);
+void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked);
+struct wlr_scene *shale_capture_scene_create(void);
+/* Call after a frame of a screen, and when a screen stops having frames. */
+void shale_capture_answer_waiting(struct shale_server *server);
+bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture);
+
+/* drm_lease.c */
+void shale_drm_lease_init(struct shale_server *server);
+void shale_drm_lease_finish(struct shale_server *server);
+void shale_drm_lease_lock(struct shale_server *server);
+bool shale_drm_lease_offer(struct shale_server *server, struct wlr_output *output);
+bool shale_drm_lease_allowed(struct shale_server *server, struct wlr_drm_lease_request_v1 *request);
+
+/* mirror.c */
+void shale_mirror_output_init(struct shale_output *output);
+void shale_mirror_output_finish(struct shale_output *output);
+bool shale_output_mirror(struct shale_server *server, struct shale_output *output,
+			 struct shale_output *source, char *err, size_t errlen);
+void shale_output_unmirror(struct shale_server *server, struct shale_output *output);
+void shale_mirror_render(struct shale_output *output);
+/* Applies `mirror.<connector|identity>` = `primary` or a source monitor
+ * name/connector/identity to every connected output. */
+void shale_mirror_reconcile(struct shale_server *server);
+/* Turns each enabled output that overlaps a larger one into a region mirror
+ * of it, and restores region mirrors that no longer overlap. */
+void shale_mirror_overlap_reconcile(struct shale_server *server);
+
+/* monitor.c */
+struct shale_monitor *shale_focused_monitor(struct shale_server *server);
+struct shale_desktop *shale_focused_desktop(struct shale_server *server);
+struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
+						 struct shale_monitor *from, enum shale_dir dir);
+/* In server->mon_head, top left first, or not. Also after its position changed. */
+void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed);
+struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+void shale_monitor_press(struct shale_server *server, double lx, double ly);
+/* A box with no part on a monitor moves onto home. */
+void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
+				  struct wlr_box *box);
+struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
+					     struct shale_toplevel *toplevel);
+/* A screen shows it now. Do not compare with monitor->desk, which is where a new window goes. */
+bool shale_desktop_shown(const struct shale_desktop *d);
+/* The shown desktop at the point, or NULL. */
+struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly);
+struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
+struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
+struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
+/* An output came. It gets its old monitor back, which shows nothing until shale_monitor_place. */
+struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
+						  struct shale_output *output, const char *name,
+						  struct wlr_box rect);
+/* With the size and the name from the config: m gets its desktops. */
+void shale_monitor_place(struct shale_server *server, struct shale_monitor *m);
+/* Both. */
+struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
+						struct shale_output *output, const char *name,
+						struct wlr_box rect);
+void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
+bool shale_monitor_live(const struct shale_monitor *m);
+/* The live monitor that shows t, or NULL. */
+struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
+bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
+/* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
+ * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
+void shale_refocus(struct shale_server *server);
+/* shale_refocus, only when no screen shows the focused window: the focused monitor stays. */
+void shale_refocus_hidden(struct shale_server *server);
+/* The windows of d go to dest. */
+void shale_desktop_merge(struct shale_server *server, struct shale_desktop *d,
+			 struct shale_desktop *dest);
+/* The windows of a desktop, not its borders in the tree. */
+void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop *d, bool visible);
+/* The focus is on this shown desktop, and new windows go there. */
+void shale_desktop_set_current(struct shale_server *server, struct shale_desktop *d);
+void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
+			    struct wlr_box rect);
+const char *shale_monitor_connector(struct shale_monitor *m);
+/* The primary monitor: `monitor.primary` names it by name, connector or
+ * EDID identity; otherwise the top-left enabled monitor. */
+struct shale_monitor *shale_primary_monitor(struct shale_server *server);
+bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
+struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
+void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
+bool shale_string_is_monitor_identity(const char *s);
+/* Puts the desktop on its monitor, and new windows go there. The keyboard stays where it is, for a
+ * caller that gives it to a window. False: the monitor has no screen. */
+bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d);
+/* The same, and the last window of the desktop gets the keyboard. */
+bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
+struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
+						  struct shale_desktop *d);
+bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
+			struct shale_desktop *b, char *err, size_t errlen);
+/* Each screen that has a section of the workspace shows it. The focus stays on its screen. False:
+ * there is no such workspace. */
+bool shale_workspace_show_all(struct shale_server *server, const char *name);
+
+/* monitor_profile.c */
+void shale_monitor_profile_store_init(struct shale_server *server);
+void shale_monitor_profile_store_clear(struct shale_server *server);
+bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *a,
+				      const struct shale_monitor_profile_value *b);
+/* Sets the field in config. Returns false for one that is no setting of the output itself. */
+bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config);
+/* Sets the field in config to what a new output has. Returns false when the output does not have
+ * the value v that the file gave it: then a command set another one, and that stays. */
+bool shale_monitor_profile_start_config(struct shale_output *output,
+					const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config);
+void shale_monitor_profile_add(struct shale_server *server, const char *identity,
+			       const struct shale_monitor_profile_value *value);
+/* The stored value with the field (and the key, for MON_PROFILE_CONFIG) of want, or NULL. */
+const struct shale_monitor_profile_value *
+shale_monitor_profile_find(struct shale_server *server, const char *identity,
+			   const struct shale_monitor_profile_value *want);
+bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
+				 size_t errlen);
+void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
+bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
+					 struct shale_output_config *config);
+
+/* output.c */
+void shale_output_init(struct shale_server *server);
+void shale_output_finish(struct shale_server *server);
+void shale_output_reconcile_session_resume(struct shale_server *server);
+void shale_output_schedule_all_frames(struct shale_server *server);
+void shale_output_set_power(struct shale_output *output, bool enabled);
+void shale_output_forget_power(struct shale_output *output);
+bool shale_output_in_use(const struct shale_output *output);
+bool shale_output_commit_states(struct shale_server *server,
+				struct wlr_backend_output_state *states, size_t count,
+				bool test_only);
+struct shale_output *shale_output_from_wlr(struct shale_server *server,
+					   const struct wlr_output *wlr_output);
+bool shale_output_power_tick(struct shale_output *output, uint32_t now);
+bool shale_output_configure(struct shale_server *server, struct shale_output *output,
+			    const struct shale_output_config *config, char *err, size_t errlen);
+/* "WxH", "WxH@RATE" or "WxH@RATEHz". On failure config is not changed. */
+bool shale_output_parse_mode(const char *text, struct shale_output_config *config);
+bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
+				 const struct shale_output_config *configs, size_t count, char *err,
+				 size_t errlen);
+void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
+				     bool enabled, bool has_position, int x, int y);
+struct shale_output *shale_output_resolve(struct shale_server *server,
+					  const struct ipc_selector *sel);
+bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
+const char *shale_output_transform_name(enum wl_output_transform transform);
+bool shale_fx_scene_init(struct shale_server *server);
+struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
+/* Reschedules a frame after a rejected commit, backing off up to 1s so a
+ * lost DRM master or a rejected state cannot spin the compositor. */
+void shale_output_retry_frame(struct shale_output *output);
+/* Draws the whole screen again, for its viewers too. */
+void shale_output_redraw(struct shale_output *output);
+/* A swapchain of this size with buffers like those of the screen. */
+bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
+				  int width, int height);
+void shale_output_commit_succeeded(struct shale_output *output);
+struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output);
+void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen);
+
+/* output_management.c */
+void shale_output_management_init(struct shale_server *server);
+void shale_output_management_update(struct shale_server *server);
+
+/* pacing.c */
+bool shale_pacing_init(struct shale_server *server);
+void shale_pacing_finish(struct shale_server *server);
+void shale_pacing_latched(struct shale_server *server, struct wlr_output *output);
+bool shale_pacing_waits(struct shale_server *server, struct wlr_surface *surface);
+/* The Overview closed: what waited for it goes on. */
+void shale_pacing_wake(struct shale_server *server);
+/* A surface that is on no screen was shown in another way. */
+void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface);
+
+/* private.c */
+void shale_private_output_init(struct shale_output *output);
+void shale_private_output_finish(struct shale_output *output);
+/* After a change of the rules, or of what they match: a title, class, parent or new window. */
+void shale_private_update(struct shale_server *server);
+/* The surface belongs to a private window or to a popup of it. */
+bool shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
+/* For a copy of a window outside its own tree. The mark ends with the node. */
+void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, bool is_private);
+
+/* vrr.c */
+/* All zero for NULL. */
+struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output);
+bool shale_vrr_is_active(const struct shale_output *output);
+/* The next frame changes the rate. */
+bool shale_vrr_update(struct shale_output *output);
+/* The commit of a frame, with the change. When the screen refuses that, without it. */
+bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *state);
+void shale_vrr_set(struct shale_output *output, enum shale_vrr setting);
+
+/* zoom.c */
+/* Both say what is wrong, or NULL. */
+const char *shale_zoom_set(struct shale_output *output, double level);
+const char *shale_zoom_step(struct shale_output *output, int steps);
+void shale_zoom_off(struct shale_output *output);
+void shale_zoom_configure(struct shale_server *server);
+/* The pointer moved: the view goes along. */
+void shale_zoom_follow(struct shale_server *server);
+/* From a place on the glass to the one that shows there, both in the logical pixels of the screen.
+ */
+struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
+/* From the pixels of the scene to those of the frame that is committed now. */
+void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
+bool shale_zoom_commit(struct shale_output *output);
+
+#endif /* SHALE_OUTPUT_OUTPUT_H */

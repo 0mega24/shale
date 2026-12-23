@@ -8,17 +8,17 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - The software renderer can crash in Mesa when it records a window whose width is no multiple of 8 pixels: the udmabuf
   allocator of wlroots does not align the rows, and llvmpipe reads them with aligned instructions. A test that records a
   window gives it such a width. A screen whose height is no multiple of 4 crashes it too.
-- `test/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
+- `test/support/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
   function of shale.
 - `.gitignore` hides `.claude/`, `/prd-*.md` and `/plan-*.md`, so `git status` does not show them.
 
 ## wlroots and SceneFX
 
 - **SceneFX after `b96cb6c`** (`248f696`, gradients) moves `wlr_scene_rect.color` into `fill.solid_color`. A newer pin
-  needs `src/fx.c` and the idle and session-lock tests changed first.
+  needs `src/render/fx.c` and the idle and session-lock tests changed first.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
-  (`wake_xwm` in `src/xwayland.c`). Remove that when wlroots reads the queue itself.
+  (`wake_xwm` in `src/window/xwayland.c`). Remove that when wlroots reads the queue itself.
 - **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts). While no cursor shows on its plane,
   wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
   a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip

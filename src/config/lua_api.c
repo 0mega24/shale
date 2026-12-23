@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 /* Checks and stages one config write. Arguments: the config_for scope, "device:" and the device of
  * input(), or nil; the key; the value. */

@@ -7,8 +7,8 @@
 #include <unistd.h>
 #include <yyjson.h>
 
-#include "events/events.h"
-#include "ipc.h"
+#include "events.h"
+#include "ipc/ipc.h"
 #include "ipc/socket_path.h"
 #include "ipc/wire.h"
 

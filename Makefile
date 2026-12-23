@@ -48,7 +48,7 @@ run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
 MESON_TEST  = meson test -C $(B) --print-errorlogs
-LSAN_SUPP   = suppressions=$(CURDIR)/test/lsan.supp
+LSAN_SUPP   = suppressions=$(CURDIR)/test/support/lsan.supp
 
 # Fail early with a clear message if a tool is missing. Skipped when DEV enters the shell.
 need = $(if $(DEV),,@command -v $(1) >/dev/null 2>&1 || { echo "error: '$(1)' not found. Run 'nix develop'."; exit 1; })
@@ -110,7 +110,7 @@ names: ## Words and verbs in the names of new code (docs/STYLE_GUIDE.md)
 # The Nix shell puts the wlroots headers on every include path, so the compiler does not see this.
 core-includes: ## src/core includes only itself, log.h and libc
 	! git grep -nE '^ *# *include' -- 'src/core/*.[ch]' | grep -vE \
-	  '"(internal|model|log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'
+	  '"(internal|model|base/log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'
 
 lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
 	$(call need,clang-tidy)
@@ -256,7 +256,7 @@ coverage: $(B)-cov/build.ninja ## Line coverage of the unit and contract suites 
 	  --html-details $(B)-cov/coverage/index.html --txt $(B)-cov/coverage.txt --print-summary
 
 FILES ?=
-iwyu: build ## include-what-you-use suggestions (FILES="src/tree.c ..."; default: every C file)
+iwyu: build ## include-what-you-use suggestions (FILES="src/window/tree.c ..."; default: every C file)
 	$(DEV) bash -c 'iwyu_tool.py -p $(B) -j "$$(nproc)" $(or $(FILES),$$(git ls-files "src/*.c" "shalec/*.c")) \
 	  -- -Xiwyu --no_fwd_decls $${NIX_CFLAGS_COMPILE:-}'
 

@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#ifndef SHALE_SHELL_SHELL_H
+#define SHALE_SHELL_SHELL_H
+
+#include <wlr/types/wlr_layer_shell_v1.h>
+
+#include "input/input.h"
+
+struct shale_overview_options {
+	const char *mode;
+	const char *filter;
+	const char *action;
+	bool reverse;
+};
+
+struct shale_overview_key {
+	xkb_keysym_t keysym; /* without the modifiers */
+	uint32_t modifiers;
+	const char *text; /* what it types with the modifiers, "" for nothing */
+	bool released;
+};
+
+enum shale_overview_phase {
+	SHALE_OVERVIEW_HIDDEN,
+	SHALE_OVERVIEW_OPENING,
+	SHALE_OVERVIEW_ACTIVE,
+	SHALE_OVERVIEW_CLOSING,
+};
+
+struct shale_overview {
+	bool active;
+	enum shale_overview_phase phase;
+	char action[512];
+	char mode[16];
+	char filter[32];
+	char app_id[256];
+	char search[256]; /* a part of the title or app_id of each card; empty: no search */
+	struct wlr_scene_tree *scene_tree;
+	struct wlr_scene_blur *blur;
+	struct wlr_scene_rect *dim;
+	struct wl_list cards; /* shale_overview_card.link */
+	struct shale_overview_card *selected;
+	uint32_t monitor_id;
+	uint32_t transition_start_ms;
+	uint32_t transition_duration_ms;
+	uint32_t move_ms; /* of the last move of the cards to a new target, for the event stream */
+	struct wl_event_source *preview_timer; /* the next frames of hidden windows */
+	bool preview_armed;
+	uint32_t preview_ms; /* the last ones */
+	struct shale_curve transition_curve;
+	bool layout_animating;
+	bool rebuild_pending;
+	uint32_t layout_start_ms;
+	uint32_t layout_duration_ms;
+	float dim_alpha;
+	bool reverse;
+	bool action_pending;
+	bool pending_by_pointer;
+	uint32_t pending_node_id;
+	xkb_keysym_t release_key;
+	xkb_keysym_t suppress_release;
+};
+
+#define SHALE_MAX_IDLE_ENTRIES 16
+
+struct shale_idle_entry {
+	uint32_t timeout_ms;
+	char action[256];
+};
+
+struct shale_idle_state {
+	struct shale_idle_entry entries[SHALE_MAX_IDLE_ENTRIES];
+	int entry_count;
+	int current_stage; /* -1 = active, no stage entered */
+	struct wl_event_source *timer;
+	bool dim_active;
+	struct wlr_scene_rect *dim_overlay;
+	struct shale_animation_state dim_animation;
+	float dim_color[4];
+};
+
+struct shale_layer_surface {
+	struct wl_list link;
+	struct shale_server *server;
+	struct wlr_layer_surface_v1 *layer_surface;
+	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
+	struct wlr_scene_blur *blur;
+	struct shale_blur_stats blur_stats;
+
+	/* blur_xray = "auto": xray while only the background lies under the
+	 * surface's bounds, live blur once another client's content does. */
+	bool blur_xray_auto;
+
+	struct shale_animation_state anim;
+	char animation_profile_override[64];
+	bool arrangement_cached;
+	struct wlr_layer_surface_v1_state cached_arrangement;
+	struct wlr_output *cached_output;
+	struct wl_listener commit;
+	struct wl_listener map;
+	struct wl_listener unmap;
+	struct wl_listener new_popup;
+	struct wl_listener destroy;
+};
+
+/* foreign_toplevel.c */
+const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_MAX + 1]);
+/* Puts the window in the lists that taskbars read, once. */
+void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
+bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
+void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
+
+/* idle.c */
+void shale_idle_init(struct shale_server *server);
+void shale_idle_finish(struct shale_server *server);
+void shale_idle_set_entries(struct shale_server *server, const struct shale_idle_entry *entries,
+			    int entry_count);
+void shale_idle_notify_activity(struct shale_server *server);
+bool shale_idle_tick(struct shale_server *server, uint32_t now);
+
+/* layer.c */
+void shale_layer_shell_init(struct shale_server *server);
+void shale_layer_shell_finish(struct shale_server *server);
+void shale_layer_configure_all(struct shale_server *server);
+void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_layer_effects_reapply_all(struct shale_server *server);
+/* Sends `closed` to every layer surface on `output`. */
+void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);
+bool shale_layer_focus_exclusive(struct shale_server *server);
+bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
+/* The user asked for another desktop or monitor: when the exclusive layer lets go, a window of that
+ * one gets the focus. */
+void shale_layer_forget_focus(struct shale_server *server);
+bool shale_layer_focus_surface(struct shale_server *server, struct wlr_surface *surface);
+
+/* overview.c */
+void shale_overview_init(struct shale_server *server);
+void shale_overview_finish(struct shale_server *server);
+bool shale_overview_open_with_options(struct shale_server *server,
+				      const struct shale_overview_options *options, char *err,
+				      size_t errlen);
+void shale_overview_close(struct shale_server *server);
+void shale_overview_abort(struct shale_server *server);
+bool shale_overview_tick(struct shale_server *server, uint32_t now);
+void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
+void shale_overview_request_rebuild(struct shale_server *server);
+void shale_overview_handle_title(struct shale_server *server); /* or an app_id: of any window */
+/* What the state records have of it. It is open until it starts to close. A card has the id of its
+ * window and the place where it rests. */
+bool shale_overview_is_open(const struct shale_server *server);
+uint32_t shale_overview_get_selected(struct shale_server *server); /* 0 = none */
+void shale_overview_for_each_card(struct shale_server *server,
+				  void (*call)(uint32_t window, const struct wlr_box *box,
+					       void *data),
+				  void *data);
+
+/* overview_cards.c */
+void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_overview_send_frame_done(struct shale_output *output);
+bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface);
+
+/* overview_input.c */
+bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key);
+bool shale_overview_handle_motion(struct shale_server *server);
+bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
+bool shale_overview_select(struct shale_server *server, uint32_t node_id, char *err, size_t errlen);
+bool shale_overview_set_search(struct shale_server *server, const char *search, char *err,
+			       size_t errlen);
+
+/* session_lock.c */
+void shale_session_lock_init(struct shale_server *server);
+void shale_session_lock_finish(struct shale_server *server);
+void shale_session_lock_restack(struct shale_server *server);
+void shale_session_lock_output_update(struct shale_output *output);
+/* Gives lock keyboard focus to the primary output's lock surface, else any
+ * mapped lock surface. */
+void shale_session_lock_focus_primary(struct shale_server *server);
+void shale_session_lock_default_cursor(struct shale_server *server);
+void shale_session_lock_output_init(struct shale_output *output);
+void shale_session_lock_output_finish(struct shale_output *output);
+void shale_session_lock_maybe_acknowledge(struct shale_server *server);
+bool shale_session_lock_surface_allowed(struct shale_server *server, struct wlr_surface *surface);
+
+/* workspace_protocol.c */
+bool shale_workspaces_init(struct shale_server *server);
+void shale_workspaces_finish(struct shale_server *server);
+void shale_workspaces_schedule(struct shale_server *server);
+
+#endif /* SHALE_SHELL_SHELL_H */

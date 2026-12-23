@@ -1,0 +1,98 @@
+#!/bin/sh
+set -u
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+FAILURES=0
+
+. "$SCRIPT_DIR/../support/lib.sh"
+
+shale_env
+CLIENT_LOG1="$XDG_RUNTIME_DIR/client1.log"
+CLIENT_LOG2="$XDG_RUNTIME_DIR/client2.log"
+CLIENT_LOG3="$XDG_RUNTIME_DIR/client3.log"
+
+CLIENT_PID1=""
+CLIENT_PID2=""
+CLIENT_PID3=""
+
+cleanup() {
+	[ -n "$CLIENT_PID1" ] && kill "$CLIENT_PID1" 2>/dev/null
+	[ -n "$CLIENT_PID2" ] && kill "$CLIENT_PID2" 2>/dev/null
+	[ -n "$CLIENT_PID3" ] && kill "$CLIENT_PID3" 2>/dev/null
+	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
+	rm -rf "$XDG_RUNTIME_DIR"
+}
+trap cleanup EXIT INT TERM
+
+shale_start "$SHALE_BIN"
+
+wait_for_log() {
+	log=$1
+	wait_for_mapped_client "$log" 10 || cat "$SHALE_LOG" >&2
+}
+
+count_nodes() {
+	out=$("$SHALEC_BIN" query -T)
+	window_ids_of "$out" | grep -c '^0x'
+}
+
+SHALE_HEADLESS_APP_ID=FloatCloseA SHALE_HEADLESS_TITLE=FloatCloseA \
+	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG1" 2>&1 &
+CLIENT_PID1=$!
+wait_for_log "$CLIENT_LOG1"
+
+SHALE_HEADLESS_APP_ID=FloatCloseB SHALE_HEADLESS_TITLE=FloatCloseB \
+	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
+CLIENT_PID2=$!
+wait_for_log "$CLIENT_LOG2"
+
+SHALE_HEADLESS_APP_ID=FloatCloseC SHALE_HEADLESS_TITLE=FloatCloseC \
+	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
+CLIENT_PID3=$!
+wait_for_log "$CLIENT_LOG3"
+
+wait_until "expected three mapped nodes" 5 windowed_count_is 3
+
+ids=$(window_ids_of "$("$SHALEC_BIN" query -T)")
+id_a=$(printf '%s\n' "$ids" | sed -n '1p')
+id_b=$(printf '%s\n' "$ids" | sed -n '2p')
+id_c=$(printf '%s\n' "$ids" | sed -n '3p')
+[ -n "$id_a" ] || fail "could not find first mapped node in query -T"
+[ -n "$id_b" ] || fail "could not find second mapped node in query -T"
+[ -n "$id_c" ] || fail "could not find third mapped node in query -T"
+"$SHALEC_BIN" node "$id_b" -t floating \
+	|| fail "node -t floating on middle client failed"
+
+# Fullscreen the last client too: shale_tree_set_fullscreen() now detaches a
+# tiled window from the BSP tree and gives it a synthetic floating.entries
+# membership (see src/window/tree.c). Closing it while still fullscreen exercises
+# the shale_tree_remove_floating_toplevel() cleanup path instead of
+# shale_tree_remove_toplevel(), which would try (and fail/corrupt state) to
+# unlink an already-detached node from the tree.
+"$SHALEC_BIN" node "$id_c" -t fullscreen \
+	|| fail "node -t fullscreen on last client failed"
+
+# Closing a focused floating window must hand keyboard focus to a remaining
+# window instead of leaving the seat unfocused.
+"$SHALEC_BIN" node "$id_b" -f || fail "node -f on floating client failed"
+"$SHALEC_BIN" node "$id_b" -c || fail "node -c on focused floating client failed"
+wait_until "$id_b remained after node -c" 5 node_gone "$id_b"
+case "$("$SHALEC_BIN" query --windows)" in
+	*'"focused":true'*) ;;
+	*) fail "closing the focused floating window left no window keyboard-focused" ;;
+esac
+
+for id in "$id_a" "$id_c"; do
+	"$SHALEC_BIN" node "$id" -c || fail "node -c $id failed"
+	wait_until "$id remained after node -c" 5 node_gone "$id"
+done
+
+out=$("$SHALEC_BIN" query -N)
+[ -z "$out" ] || fail "all clients closed but query -N returned '$out'"
+kill -0 "$SHALE_PID" 2>/dev/null || fail "shale exited during mixed tiled/floating/fullscreen close"
+
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
+
+finish floating_close

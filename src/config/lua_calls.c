@@ -7,8 +7,8 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#include "config/lua_internal.h"
-#include "ipc.h"
+#include "lua_internal.h"
+#include "ipc/ipc.h"
 #include "ipc/wire.h"
 
 #define LIMIT_HOOK_COUNT 10000

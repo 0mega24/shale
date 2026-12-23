@@ -3,7 +3,7 @@
 # SceneFX replaces wlr_scene.c of wlroots and has copies of some helpers, all under the same names. In
 # one static binary the archive order would decide which one wins, and a mix corrupts memory. OUT.a is
 # wlroots without wlr_scene.c, so every call of it reaches SceneFX, and with each other shared name
-# renamed to wlroots_NAME. test/bundled_symbols.sh checks the result.
+# renamed to wlroots_NAME. test/tools/bundled_symbols.sh checks the result.
 set -eu
 export LC_ALL=C
 names() { nm -g --defined-only --format=posix "$1" | awk 'NF > 2 { print $1 }' | sort -u; }

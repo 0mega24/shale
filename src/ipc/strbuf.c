@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "log.h"
+#include "base/log.h"
 #include "strbuf.h"
 
 void sb_init(struct strbuf *sb) {

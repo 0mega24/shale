@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <string.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 /* Copies a config string into its fixed buffer. A value that does not fit is a config error
  * that names the line, never a truncated value. */

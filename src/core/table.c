@@ -2,7 +2,7 @@
 #include <string.h>
 
 #include "internal.h"
-#include "log.h"
+#include "base/log.h"
 
 static void *row_at(const struct shale_table *table, uint32_t row) {
 	return (char *)table->rows + row * table->row_size;

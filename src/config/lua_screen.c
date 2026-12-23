@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <string.h>
 
-#include "config/lua_internal.h"
-#include "ipc.h"
+#include "lua_internal.h"
+#include "ipc/ipc.h"
 
 /* The monitor() option of each profile field. */
 const char *const shale_lua_monitor_fields[] = {

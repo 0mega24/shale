@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Commands over the event stream: what they answer, and that shale loses none of a client that sends many and
-reads nothing. test/contract/stream.py has what a command changes."""
+reads nothing. test/contract/stream_changes.py has what a command changes."""
 import ctypes
 import json
 import os

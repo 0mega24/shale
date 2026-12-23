@@ -2,8 +2,8 @@
 /* command(): a Lua function with a name, for shalec lua NAME and for a function that calls it. */
 #include <string.h>
 
-#include "config/lua_internal.h"
-#include "ipc.h"
+#include "lua_internal.h"
+#include "ipc/ipc.h"
 #include "ipc/strbuf.h"
 
 #define NAME_BYTES "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-."

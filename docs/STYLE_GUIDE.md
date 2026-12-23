@@ -41,9 +41,9 @@ One word for each thing, in code, docs and messages.
 - A value of an enum starts with `SHALE_`.
 - A parameter has the name of its type: `server`, `window`, `section`, `screen`, `node`, `output`.
 
-`make names` holds the "Not" columns above and the first three rules, for each file in a folder of `src/`. The files
-directly in `src/`, `src/config/` and `src/ipc/` are older than the rules. Their code gets the new names when it moves
-to a folder, or it leaves with the [workspace model](roadmap.md#stages). Do not rename it before.
+`make names` holds the "Not" columns above and the first three rules, for `src/core/` and `src/events/`. The other folders
+are older than the rules. Their code gets the new names when it is written again, or it leaves with the
+[workspace model](roadmap.md#stages). Do not rename it before.
 
 ## Format
 

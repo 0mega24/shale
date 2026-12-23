@@ -7,116 +7,116 @@ test('isolate', python3, args: [files('support/isolate_check.py'), isolate], sui
 subdir('unit/core')
 
 xwayland_lifecycle_unit = executable('test_xwayland_lifecycle',
-  files('test_xwayland_lifecycle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+  files('unit/test_xwayland_lifecycle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('xwayland_lifecycle', xwayland_lifecycle_unit, suite: 'unit')
 
-input_unit = executable('test_input_config', files('test_input_config.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+input_unit = executable('test_input_config', files('unit/test_input_config.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('input_config', input_unit, suite: 'unit')
 
-syncobj_unit = executable('test_syncobj', files('test_syncobj.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+syncobj_unit = executable('test_syncobj', files('unit/test_syncobj.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('syncobj', syncobj_unit, suite: 'unit')
 
-drm_lease_unit = executable('test_drm_lease', files('test_drm_lease.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+drm_lease_unit = executable('test_drm_lease', files('unit/test_drm_lease.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('drm_lease', drm_lease_unit, suite: 'unit')
 
 output_modes_unit = executable('test_output_modes',
-  files('test_output_modes.c') + [xdg_shell_protocol_h],
+  files('unit/test_output_modes.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('output_modes', output_modes_unit, suite: 'unit')
 
 test_parser_exe = executable(
   'test_parser',
-  files('test_parser.c') + [xdg_shell_protocol_h],
+  files('unit/test_parser.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('parser', test_parser_exe, suite: 'unit')
 
-json_parse = files('json_parse.c', 'json_parse.h')
+json_parse = files('support/json_parse.c', 'support/json_parse.h')
 test_selector_exe = executable(
   'test_selector',
-  files('test_selector.c') + [xdg_shell_protocol_h],
+  files('unit/test_selector.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('selector', test_selector_exe, suite: 'unit')
 
 json_parse_unit = executable('test_json_parse',
-  files('test_json_parse.c') + json_parse + [xdg_shell_protocol_h],
+  files('unit/test_json_parse.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_parse', json_parse_unit, suite: 'unit')
 
 parser_fuzz_unit = executable('test_parser_fuzz',
-  files('test_parser_fuzz.c') + json_parse + [xdg_shell_protocol_h],
+  files('unit/test_parser_fuzz.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('parser_fuzz', parser_fuzz_unit, suite: 'unit')
 
 json_writer_unit = executable('test_json_writer',
-  files('test_json_writer.c') + json_parse + [xdg_shell_protocol_h],
+  files('unit/test_json_writer.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_writer', json_writer_unit, suite: 'unit')
 
 test_tree_exe = executable(
   'test_tree',
-  files('test_tree.c') + [xdg_shell_protocol_h],
+  files('unit/test_tree.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('tree', test_tree_exe, suite: 'unit')
 
 test_section_move_exe = executable(
   'test_section_move',
-  files('test_section_move.c') + [xdg_shell_protocol_h],
+  files('unit/test_subspace_move.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('section_move', test_section_move_exe, suite: 'unit')
 
 test_unplug_exe = executable(
   'test_unplug',
-  files('test_unplug.c') + [xdg_shell_protocol_h],
+  files('unit/test_unplug.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('unplug', test_unplug_exe, suite: 'unit')
 
 test_animation_exe = executable(
   'test_animation',
-  files('test_animation.c') + [xdg_shell_protocol_h],
+  files('unit/test_animation.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('animation', test_animation_exe, suite: 'unit')
 
 test_overview_layout_exe = executable(
   'test_overview_layout',
-  files('test_overview_layout.c'),
+  files('unit/test_overview_layout.c'),
   dependencies: shale_lib_dep,
 )
 test('overview_layout', test_overview_layout_exe, suite: 'unit')
 
 test_overview_button_exe = executable(
   'test_overview_button',
-  files('test_overview_button.c'),
+  files('unit/test_overview_button.c'),
   dependencies: shale_lib_dep,
 )
 test('overview_button', test_overview_button_exe, suite: 'unit')
 
 test_bindings_exe = executable(
   'test_bindings',
-  files('test_bindings.c') + [xdg_shell_protocol_h],
+  files('unit/test_bindings.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('bindings', test_bindings_exe, suite: 'unit')
 
 test_child_exe = executable(
   'test_child',
-  files('test_child.c') + [xdg_shell_protocol_h],
+  files('unit/test_child.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('child', test_child_exe, suite: 'unit')
 
 test_lua_config_exe = executable(
   'test_lua_config',
-  files('test_lua_config.c') + [xdg_shell_protocol_h],
+  files('unit/test_lua_config.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('lua_config', test_lua_config_exe, suite: 'unit')
@@ -137,14 +137,14 @@ if wayland_client.found()
     wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml',
     wl_protocol_dir / 'staging/alpha-modifier/alpha-modifier-v1.xml',
     wl_protocol_dir / 'stable/presentation-time/presentation-time.xml',
-    meson.current_source_dir() / 'protocol/server-decoration.xml',
+    meson.project_source_root() / 'protocol/server-decoration.xml',
     wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml',
     wlr_protocol_dir / 'wlr-foreign-toplevel-management-unstable-v1.xml',
     wl_protocol_dir / 'staging/ext-transient-seat/ext-transient-seat-v1.xml',
     wl_protocol_dir / 'staging/commit-timing/commit-timing-v1.xml',
     wl_protocol_dir / 'staging/ext-workspace/ext-workspace-v1.xml',
     wl_protocol_dir / 'staging/tearing-control/tearing-control-v1.xml',
-    meson.current_source_dir() / 'protocol/input-method-unstable-v2.xml',
+    meson.project_source_root() / 'protocol/input-method-unstable-v2.xml',
     wl_protocol_dir / 'unstable/text-input/text-input-unstable-v3.xml',
     wl_protocol_dir / 'staging/color-management/color-management-v1.xml',
     wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml',
@@ -153,7 +153,7 @@ if wayland_client.found()
     wl_protocol_dir / 'staging/content-type/content-type-v1.xml',
     wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml',
     wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml',
-    meson.current_source_dir() / 'protocol/wlr-output-power-management-unstable-v1.xml',
+    meson.project_source_root() / 'protocol/wlr-output-power-management-unstable-v1.xml',
     wl_protocol_dir / 'unstable/xdg-foreign/xdg-foreign-unstable-v2.xml',
     wl_protocol_dir / 'staging/xdg-system-bell/xdg-system-bell-v1.xml',
     wl_protocol_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml',
@@ -163,13 +163,13 @@ if wayland_client.found()
     'xdg-decoration-unstable-v1': wl_protocol_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',
     # Copy: the packaged wlr-protocols (2022) has layer-shell v4; the client binds v5.
     # src/meson.build also reads this copy and the output-power-management one.
-    'wlr-layer-shell-unstable-v1': meson.current_source_dir() / 'protocol/wlr-layer-shell-unstable-v1.xml',
+    'wlr-layer-shell-unstable-v1': meson.project_source_root() / 'protocol/wlr-layer-shell-unstable-v1.xml',
     'idle-inhibit-unstable-v1': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
     'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
     'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
     'xdg-toplevel-drag-v1': wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml',
     'fifo-v1': wl_protocol_dir / 'staging/fifo/fifo-v1.xml',
-    'virtual-keyboard-unstable-v1': meson.current_source_dir() / 'protocol/virtual-keyboard-unstable-v1.xml',
+    'virtual-keyboard-unstable-v1': meson.project_source_root() / 'protocol/virtual-keyboard-unstable-v1.xml',
     'wlr-virtual-pointer-unstable-v1': wlr_protocol_dir / 'wlr-virtual-pointer-unstable-v1.xml',
   }
     wire_xml += xml
@@ -218,13 +218,13 @@ if wayland_client.found()
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + decoration_client +
+    files('clients/headless_client.c') + decoration_client +
       [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
     'layer_shell_client',
-    files('layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('clients/layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   relative_client_h = custom_target(
@@ -252,11 +252,11 @@ if wayland_client.found()
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
   input_driver_exe = executable('wayland_input_driver',
-    files('wayland_input_driver.c') + desktop_protocol_generated + [xdg_shell_client_h, xdg_shell_client_c],
+    files('clients/wayland_input_driver.c') + desktop_protocol_generated + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client, xkbcommon])
   if xcb.found()
-    pattern_client_exe = executable('x11_pattern_client', files('x11_pattern_client.c'), dependencies: xcb)
-    overlay_client_exe = executable('x11_overlay_client', files('x11_overlay_client.c'), dependencies: xcb)
+    pattern_client_exe = executable('x11_pattern_client', files('clients/x11_pattern_client.c'), dependencies: xcb)
+    overlay_client_exe = executable('x11_overlay_client', files('clients/x11_overlay_client.c'), dependencies: xcb)
   endif
   wlr_screencopy_xml = wlr_protocol_dir / 'wlr-screencopy-unstable-v1.xml'
   screencopy_client_h = custom_target(
@@ -273,7 +273,7 @@ if wayland_client.found()
   )
   screencopy_client_exe = executable(
     'screencopy_client',
-    files('screencopy_client.c') + [screencopy_client_h, screencopy_client_c] + desktop_protocol_generated +
+    files('clients/screencopy_client.c') + [screencopy_client_h, screencopy_client_c] + desktop_protocol_generated +
       [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
     link_args: ['-lm'],
@@ -303,7 +303,7 @@ if wayland_client.found()
   endforeach
   ext_image_copy_client_exe = executable(
     'ext_image_copy_client',
-    files('ext_image_copy_client.c') + ext_capture_client_generated,
+    files('clients/ext_image_copy_client.c') + ext_capture_client_generated,
     dependencies: [wayland_client],
   )
 
@@ -322,7 +322,7 @@ if wayland_client.found()
   )
   security_context_client_exe = executable(
     'security_context_client',
-    files('security_context_client.c') + [
+    files('clients/security_context_client.c') + [
       security_context_client_h,
       security_context_client_c,
     ],
@@ -343,9 +343,9 @@ if wayland_client.found()
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
   # A contract_* family shares one compositor, so it names every fragment it needs.
-  slow_listen = shared_library('slow_listen', 'slow_listen.c')
-  fail_backend_start = shared_library('fail_backend_start', 'fail_backend_start.c')
-  fake_edid = shared_library('fake_edid', 'fake_edid.c', dependencies: [wlroots])
+  slow_listen = shared_library('slow_listen', 'support/slow_listen.c')
+  fail_backend_start = shared_library('fail_backend_start', 'support/fail_backend_start.c')
+  fake_edid = shared_library('fake_edid', 'support/fake_edid.c', dependencies: [wlroots])
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
@@ -359,9 +359,9 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'contract_monitor': ['monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
-    'contract_ipc': ['framing', 'client_kill', 'unknown'],
-    'contract_groups': ['daily_bugs', 'group'],
+    'parts_monitor': ['monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
+    'parts_ipc': ['framing', 'client_kill', 'unknown'],
+    'parts_groups': ['daily_bugs', 'group'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
     'focus_monitor_switch': ['focus_monitor_switch'],
@@ -382,57 +382,57 @@ if wayland_client.found()
   }
   contract_tests = []
   foreach name, fragments : contract_families
-    contract_tests += {'name': name, 'prog': 'contract_test.sh', 'args': fragments, 'bins': headless + ['INPUT_DRIVER_BIN']}
+    contract_tests += {'name': name, 'prog': 'contract/parts.sh', 'args': fragments, 'bins': headless + ['INPUT_DRIVER_BIN']}
   endforeach
   contract_tests += [
-    {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
-    {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
-    {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
-    {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
-    {'name': 'border_corner_contract', 'prog': 'border_corner_contract.py', 'bins': headless},
-    {'name': 'dock_walk_contract', 'prog': 'dock_walk_contract.py', 'timeout': 120, 'bins': headless},
-    {'name': 'open_fade_contract', 'prog': 'open_fade_contract.py', 'bins': headless},
-    {'name': 'overview_live_contract', 'prog': 'overview_live_contract.py', 'bins': headless},
-    {'name': 'layer_scale_contract', 'prog': 'layer_scale_contract.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
-    {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['WAYLAND_CLIENT_BIN']},
+    {'name': 'exit_check', 'prog': 'contract/exit_check.sh', 'bins': []},
+    {'name': 'multimonitor', 'prog': 'contract/multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
+    {'name': 'three_monitor', 'prog': 'contract/three_monitor.sh', 'bins': headless},
+    {'name': 'reference_config', 'prog': 'contract/reference_config.py', 'bins': []},
+    {'name': 'border_corner', 'prog': 'contract/border_corner.py', 'bins': headless},
+    {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': headless},
+    {'name': 'open_fade', 'prog': 'contract/open_fade.py', 'bins': headless},
+    {'name': 'overview_live', 'prog': 'contract/overview_live.py', 'bins': headless},
+    {'name': 'layer_scale', 'prog': 'contract/layer_scale.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
+    {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': headless + ['WAYLAND_CLIENT_BIN']},
     {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'tiled_place_contract', 'prog': 'tiled_place_contract.py', 'timeout': 120, 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
+    {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'overview_activation', 'prog': 'contract/overview_activation.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
-    {'name': 'contract_xwayland_toggle', 'prog': 'contract_xwayland_toggle.sh', 'bins': []},
-    {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh',
+    {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'floating_close', 'prog': 'contract/floating_close.sh', 'bins': headless},
+    {'name': 'xwayland_toggle', 'prog': 'contract/xwayland_toggle.sh', 'bins': []},
+    {'name': 'ipc_second_instance', 'prog': 'contract/ipc_second_instance.sh',
      'bins': ['SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
-    {'name': 'layer_shell_smoke', 'prog': 'layer_shell_smoke.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
-    {'name': 'blur_cache_commits', 'prog': 'blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
-    {'name': 'capture_smoke', 'prog': 'capture_smoke.sh',
+    {'name': 'layer_shell', 'prog': 'contract/layer_shell.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
+    {'name': 'blur_cache_commits', 'prog': 'contract/blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
+    {'name': 'capture', 'prog': 'contract/capture.sh',
      'bins': headless + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
+    {'name': 'security_context', 'prog': 'contract/security_context.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
   if xcb.found()
-    x11_client_exe = executable('x11_client', files('x11_client.c'), dependencies: [xcb])
+    x11_client_exe = executable('x11_client', files('clients/x11_stack_client.c'), dependencies: [xcb])
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
                       'X11_CLIENT_BIN': x11_client_exe,
-                      'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'queue_x11_events.c', dependencies: xcb)}
+                      'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'support/queue_x11_events.c', dependencies: xcb)}
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
     contract_tests += [
-      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
+      {'name': 'screenshot', 'prog': 'contract/screenshot.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
-      {'name': 'desktop_session_cleanup', 'prog': 'desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
-      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30,
+      {'name': 'desktop_session_cleanup', 'prog': 'contract/desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
+      {'name': 'x11_overlay', 'prog': 'contract/x11_overlay.py', 'timeout': 30,
        'bins': overlay},
-      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay,
+      {'name': 'x11_overlay_menu', 'prog': 'contract/x11_overlay.py', 'timeout': 30, 'bins': overlay,
        'env': {'SHALE_OVERLAY_MENU': '1'}},
-      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
+      {'name': 'x11_tool', 'prog': 'contract/x11_tool.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'stream_contract', 'prog': 'stream_contract.py', 'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
-      {'name': 'contract_xwayland_wake', 'prog': 'contract_xwayland_wake.sh',
+      {'name': 'stream_connection', 'prog': 'contract/stream_connection.py', 'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
+      {'name': 'xwayland_wake', 'prog': 'contract/xwayland_wake.sh',
        'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
     foreach part : ['swaps', 'cases', 'walk']
-      contract_tests += {'name': 'x11_stack_' + part, 'prog': 'x11_stack_contract.py', 'args': [part],
+      contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part],
                          'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']}
     endforeach
   endif
@@ -443,22 +443,22 @@ if wayland_client.found()
       [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c,
        constraint_client_h, constraint_client_c, relative_client_h, relative_client_c, gesture_client_h, gesture_client_c],
     dependencies: [wayland_client, xkbcommon])
-  shared_library('gpu_time', 'gpu_time.c', dependencies: [dependency('egl'), dependency('glesv2')]) # make bench ARGS=--effects
+  shared_library('gpu_time', 'support/gpu_time.c', dependencies: [dependency('egl'), dependency('glesv2')]) # make bench ARGS=--effects
   if xcb.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: xcb)
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
-    contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream_changes.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'other_screens', 'prog': 'contract/other_screens.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'small_damage', 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
-      contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server]),
-                        'FAKE_VRR_SO': shared_library('fake_vrr', 'fake_vrr.c', dependencies: [wlroots, wayland_server]),
-                        'SCREEN_MEMORY_SO': shared_library('screen_memory', 'screen_memory.c', dependencies: [wlroots, wayland_server]),
-                        'FAKE_INPUT_SO': shared_library('fake_input', 'fake_input.c', 'fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
+      contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_VRR_SO': shared_library('fake_vrr', 'support/fake_vrr.c', dependencies: [wlroots, wayland_server]),
+                        'SCREEN_MEMORY_SO': shared_library('screen_memory', 'support/monitor_memory.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_INPUT_SO': shared_library('fake_input', 'support/fake_input.c', 'support/fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
       contract_tests += {'name': 'vrr', 'prog': 'contract/vrr.py', 'bins': ['WAYLAND_CLIENT_BIN', 'FAKE_VRR_SO'],
@@ -491,7 +491,7 @@ if wayland_client.found()
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
-    contract_tests += {'name': 'contract_xwayland', 'prog': 'contract/xwayland.py',
+    contract_tests += {'name': 'xwayland', 'prog': 'contract/xwayland.py',
                        'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN'],
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'capture_hidden', 'prog': 'contract/capture_hidden.py', 'bins': devices,
@@ -502,7 +502,7 @@ if wayland_client.found()
     foreach part : ['lines', 'files', 'random']
       contract_tests += {'name': 'config_' + part, 'prog': 'contract/config_file.py', 'args': [part], 'bins': devices, 'timeout': 120}
     endforeach
-    contract_tests += {'name': 'contract_repeat', 'prog': 'contract/repeat.py', 'bins': devices,
+    contract_tests += {'name': 'repeat', 'prog': 'contract/repeat.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
@@ -540,48 +540,48 @@ if wayland_client.found()
 endif
 
 session_environment_probe = executable('session_environment_probe',
-  files('session_environment_probe.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
-test('session_packaging', find_program('session_packaging.py'), suite: 'contract', timeout: 60,
+  files('clients/session_environment_probe.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('session_packaging', find_program('tools/session_packaging.py'), suite: 'contract', timeout: 60,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path(),
         'BUNDLED=' + (bundled ? '1' : '')],
   depends: [shale_exe, shalec_exe, session_environment_probe])
-test('shale_doctor', python3, args: [files('shale_doctor.py', '../contrib/shale-doctor')], suite: 'unit', timeout: 30)
-test('session_log_default', find_program('session_log_default.sh'), suite: 'unit', timeout: 30,
+test('shale_doctor', python3, args: [files('tools/shale_doctor.py', '../contrib/shale-doctor')], suite: 'unit', timeout: 30)
+test('session_log_default', find_program('tools/session_log_default.sh'), suite: 'unit', timeout: 30,
   env: ['SHALE_SESSION_LAUNCHER=' + meson.project_source_root() / 'contrib/shale-session'])
 
-test('run_session_nested', find_program('run_session_nested.sh'), suite: 'contract', timeout: 30,
+test('run_session_nested', find_program('tools/run_session_nested.sh'), suite: 'contract', timeout: 30,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(), 'SHALEC_BIN=' + shalec_exe.full_path()],
   depends: [shale_exe, shalec_exe])
 
-blur_render_test = executable('test_blur_render', files('test_blur_render.c'),
+blur_render_test = executable('test_blur_render', files('unit/test_blur_render.c'),
   dependencies: shale_lib_dep)
 test('blur_render', blur_render_test, suite: 'render')
 test('blur_render_large', blur_render_test, args: ['1920', '1080'], suite: 'render')
-effects_damage_test = executable('test_effects_damage', files('test_effects_damage.c') + [xdg_shell_protocol_h],
+effects_damage_test = executable('test_effects_damage', files('unit/test_effects_damage.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep)
 test('effects_damage', effects_damage_test, suite: 'unit')
-idle_unit = executable('test_idle', files('test_idle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+idle_unit = executable('test_idle', files('unit/test_idle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('idle', idle_unit, suite: 'unit')
 
-log_unit = executable('test_log', files('test_log.c'), dependencies: shale_lib_dep)
+log_unit = executable('test_log', files('unit/test_log.c'), dependencies: shale_lib_dep)
 test('log', log_unit, suite: 'unit')
 
-fail_read = shared_library('fail_read', 'fail_read.c')
-test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout: 30,
+fail_read = shared_library('fail_read', 'support/fail_read.c')
+test('cli', find_program('contract/cli.sh'), suite: 'contract', timeout: 30,
   env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path(),
         'FAIL_READ_SO=' + fail_read.full_path()],
   depends: [shale_exe, shalec_exe, fail_read])
 
-test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
-test('doc_gates_check', find_program('doc_gates_check.sh'), suite: 'unit', timeout: 60)
-test('meson_path_check', find_program('meson_path_check.sh'), suite: 'unit', timeout: 10)
-test('make_secrets', find_program('make_secrets.sh'), suite: 'unit', timeout: 10)
-test('promote', find_program('promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 60,
+test('inventory', find_program('tools/inventory.sh'), suite: 'unit', timeout: 10)
+test('doc_gates_check', find_program('tools/doc_gates_check.sh'), suite: 'unit', timeout: 60)
+test('meson_path_check', find_program('tools/meson_path_check.sh'), suite: 'unit', timeout: 10)
+test('make_secrets', find_program('tools/make_secrets.sh'), suite: 'unit', timeout: 10)
+test('promote', find_program('tools/promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 60,
   depends: [shale_exe, shalec_exe])
-test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)
+test('comment_blocks_check', python3, args: [files('tools/comment_blocks_check.py')], suite: 'unit', timeout: 10)
 if bundled
   # After the build of all tests: it reads each test binary of this folder.
-  test('bundled_symbols', find_program('bundled_symbols.sh'), suite: 'unit', timeout: 60,
+  test('bundled_symbols', find_program('tools/bundled_symbols.sh'), suite: 'unit', timeout: 60,
     args: [scenefx_archive, wlroots_archive, meson.project_build_root()], depends: shale_exe)
 endif

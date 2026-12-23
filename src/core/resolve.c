@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "internal.h"
-#include "log.h"
+#include "base/log.h"
 
 /* A parked section is laid out as on this screen, so that commands on it have boxes to work with.
  */

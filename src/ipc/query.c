@@ -9,8 +9,8 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
-#include "geometry.h"
-#include "input_devices.h"
+#include "base/geometry.h"
+#include "input/input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
 

@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]/'support'), str(Path(__file__).resolve().parents[1])]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from desktop_session import capture  # noqa: E402
 from session import HANG, Session  # noqa: E402
 

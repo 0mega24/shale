@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 GUIDE = Path('docs/STYLE_GUIDE.md')
-OLD = ('src/config/', 'src/ipc/')  # and the files directly in src/
+OLD = tuple(f'src/{name}/' for name in 'base config input ipc output render shell window'.split())
 COMMENT_OR_TEXT = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:[^"\\\n]|\\.)*"', re.S)
 FUNCTION = re.compile(r'^(static )?(?:inline )?(?:\w+[ *]+)+(\w+)\([^;{}]*\)[^;{}()]*[{;]', re.M)
 RECORD = re.compile(r'\b(struct|union|enum)(?: (\w+))? \{')
