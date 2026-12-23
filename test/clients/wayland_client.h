@@ -15,6 +15,8 @@ struct window {
 	struct wl_list link;
 	char name[64];
 	struct wl_surface *surface;
+	struct wl_surface *content;   /* a subsurface inside the shadow, or NULL */
+	struct wl_subsurface *inside; /* of the content */
 	struct xdg_surface *xdg_surface;
 	struct xdg_toplevel *toplevel;
 	struct xdg_popup *popup;

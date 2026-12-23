@@ -254,8 +254,11 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = content->toplevel;
 	bool kept = content->transform_valid && shale_scene_buffer_kept(content->buffer);
 	content->transform_valid = kept;
-	/* New pixels in the same form need no effects again. A subsurface can be new or moved. */
-	if (!kept || !wl_list_empty(&now->subsurfaces_above) ||
+	/* New pixels in the same form need no effects again. A subsurface can be new or moved, and
+	 * wlroots puts the buffer of one back to 0,0 of its tree at each commit. */
+	const struct wlr_scene_node *node = &content->buffer->node;
+	bool moved = node->x != content->placed.x || node->y != content->placed.y;
+	if (!kept || moved || !wl_list_empty(&now->subsurfaces_above) ||
 	    !wl_list_empty(&now->subsurfaces_below) || !content_is_placed(toplevel)) {
 		shale_effects_apply_toplevel(toplevel);
 	}
