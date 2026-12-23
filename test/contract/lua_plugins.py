@@ -116,7 +116,7 @@ def example():
         alone = boxes()
         client('open', 'two')
         two = boxes()
-        assert two[1][0] - sum(two[0]) == 20, two
+        assert two[0][0] == 20, two
         client('close', 'two')
         assert boxes() == alone and alone[0][0] == 0, (boxes(), alone)
         assert errors(session) == [], errors(session)
