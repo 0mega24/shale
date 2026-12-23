@@ -2,12 +2,22 @@
 
 One entry for each feature that left, newest first. The reason is in the
 [decision record](roadmap.md#decision-record). `scripts/check-removed.sh` (in `make quick`) fails
-when a name from a `Names` line is still in the tree. Use names that are specific to the feature.
+when a name from a `Names` line is still in the tree. Use names that are specific to the feature. A word that
+other repos use for something else goes on a `Names here` line: only shale is searched for it.
 Before a pin bump, search the repos that use shale too:
 
 ```sh
 make docs-check USERS="../lattice ../dots"
 ```
+
+## 2026-12-23 The scripts of phase 4
+
+Last commit with them: f762807.
+Lost: `phase4_bspc_path.sh` made a `bspc` that calls `shalec`, for binds of an old bspwm config, and
+`phase4_tty_daily_drive_release.sh` ran a long session on a TTY with a release build. No test ran them.
+Use instead: `make run-release ARGS="--timeout SECONDS"` for a session that ends by itself.
+Config change: none.
+Names: `phase4_`
 
 ## 2026-12-23 Overview: letters and Space as keys of the mode `expose`
 
@@ -48,7 +58,8 @@ Use instead: `latticectl labels [ACTION]`, with the same action. Another shell c
 screen in the event stream.
 Config change: `shalec easymotion X` becomes `latticectl labels X`. Delete the `easymotion.*` settings: a
 config that still has one gets a reported error, and the rest applies.
-Names: `easymotion` `EasyMotion` `EASYMOTION` `pango` `Pango` `cairo` `fontconfig` `freetype`
+Names: `easymotion` `EasyMotion` `EASYMOTION`
+Names here: `pango` `Pango` `cairo` `fontconfig` `freetype`
 
 ## 2026-12-22 Settings and options without an effect
 

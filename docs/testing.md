@@ -36,8 +36,7 @@ targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_S
 a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
 
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
-manual (tools run by hand: `phase4_*`, `paint_workflow.py`; the benchmark is
-[`make bench`](performance.md)). `test/inventory.sh` prints the classes and
+manual (run by hand: `paint_workflow.py`; the benchmark is [`make bench`](performance.md)). `test/inventory.sh` prints the classes and
 fails on a file with none; it runs as the `inventory` unit test.
 `make run ARGS="--timeout SECONDS"` starts a real session that ends by itself.
 
