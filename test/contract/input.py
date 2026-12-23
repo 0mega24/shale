@@ -1176,6 +1176,15 @@ def dialogs(program, kind):
                 stage.settle()
             if got != want:
                 wrong.append(f'{what}: (focus, shown, on another monitor) is {got}, not {want}')
+            if what == 'hidden':  # the Overview has no card for a window of the scratchpad, nor for its dialogs
+                stage.do('ipc overview open')
+                stream = Stream(stage)
+                stream.apply()
+                stream.close()
+                cards = sorted(stream.windows[id]['app_id'] for id in stream.cards)
+                if cards != ['a', 'b', 's']:
+                    wrong.append(f'the cards are {cards}')
+                stage.do('ipc overview close')
             if focus == 'other':
                 stage.settle()
                 if 'focus a' in stage.named['a'].events:

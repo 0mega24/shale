@@ -96,6 +96,7 @@ STEPS = [
     ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
     ('overview search nothing', 'switch', 'current-workspace', 'nothing', '', None),
     ('keys super_l', None, None, None, '', None),  # its release ends the mode, also with nothing to take
+    ('node {hidden} -g hidden=on', None, None, None, '', None),
     ('overview open', 'expose', 'all-workspaces', '', ALL, 'apple'),
     ('keys h i d enter', None, None, None, '', None),
 ]
@@ -229,8 +230,9 @@ def main():
             where = {id: card['box'] for id, card in stream.cards.items()}
             assert places.setdefault((*want[:2], *want[3]), where) == where, f'{step}: other places'
 
-        # Enter took the window that the search found, on a workspace that was hidden.
+        # Enter took the window that the search found: it was hidden, on a workspace that was hidden too.
         session.wait(lambda: stream.focus['window'] == ids['hidden'], lambda: f'the focus {stream.focus}')
+        assert stream.windows[str(ids['hidden'])]['flags'] == [], stream.windows
         session.ipc('node', str(stream.windows[str(ids['pear'])]['node']), '-f')
 
         # A key that the Overview does not use goes to the binds with super: the one that opened it closes it.
