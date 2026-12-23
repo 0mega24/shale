@@ -6,7 +6,7 @@
 # The fragment changes desktop, monitor and node state first, so the checks
 # after wm -R prove the restart threw that state away in any family.
 
-"$SHALEC_BIN" desktop -n before-restart || fail "desktop -n before wm -R failed"
+workspaces 'workspace("before-restart", {"any"})'
 "$SHALEC_BIN" monitor -n before-restart || fail "monitor -n before wm -R failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
@@ -17,12 +17,13 @@ fi
 [ "$("$SHALEC_BIN" query -D)" = "before-restart" ] || fail "wm -R setup expected desktop 'before-restart'"
 [ "$("$SHALEC_BIN" query -M)" = "before-restart" ] || fail "wm -R setup expected monitor 'before-restart'"
 
+rm "$XDG_CONFIG_HOME/shale/init.lua"
 "$SHALEC_BIN" wm -R || fail "wm -R (restart-hard) failed"
 
 wait_until "shale never came back up after wm -R" 10 "$SHALEC_BIN" wm -g || cat "$SHALE_LOG" >&2
 
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "Desktop" ] || fail "wm -R expected desktop state to reset to default 'Desktop', got '$out'"
+out=$("$SHALEC_BIN" query -D | tr '\n' ' ')
+[ "$out" = "1 2 3 4 5 6 7 8 9 0 " ] || fail "wm -R expected the workspaces of no config, got '$out'"
 out=$("$SHALEC_BIN" query -M)
 [ "$out" = "HEADLESS-1" ] || fail "wm -R expected the monitor to have the name of its connector, got '$out'"
 out=$("$SHALEC_BIN" query -N)

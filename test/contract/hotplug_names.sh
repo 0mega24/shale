@@ -4,8 +4,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	hn_base=$("$SHALEC_BIN" query -M | head -n1)
 	hn_side=$("$SHALEC_BIN" query -M | tail -n1)
-	"$SHALEC_BIN" monitor "$hn_base" -d 1 2 3 || fail "hotplug_names: base -d failed"
-	"$SHALEC_BIN" monitor "$hn_side" -d 1 2 3 || fail "hotplug_names: side -d failed"
+	workspaces 'for n in ("123"):gmatch(".") do workspace(n, {"HEADLESS-1"}, {"HEADLESS-2", "any"}) end'
 	"$SHALEC_BIN" desktop -f "$hn_side/2" || fail "hotplug_names: focus side/2 failed"
 	SHALE_HEADLESS_APP_ID=GuestTwo "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!

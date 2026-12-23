@@ -10,8 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-CONFIG = '''monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})
-monitor("unknown:unknown:HEADLESS-2", {desktop = {"three"}, scale = 1.25})
+CONFIG = '''workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("three", {"HEADLESS-2"})
+monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 '''
 # A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
 # screens are left and right, and a window and a section go by their name. The workspaces do not change here.
@@ -58,14 +58,11 @@ ROWS = [
     ('monitor far --pos -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),
     ('monitor far --pos 1280,0', {'left': {'primary': True}, 'right': {'primary': False}}),
     ('monitor far --primary', {'left': {'primary': False}, 'right': {'primary': True}}),
-    ('desktop one -m far', {'one': {'screen': 'right', 'order': 1, 'shown': False}, 'two': {'order': 0, 'shown': True},
-                            'a': {'screen': 'right', 'visible': False}, 'focus': {'window': None, 'section': 'two'}}),
-    ('desktop three -f', {'focus': {'screen': 'right', 'section': 'three'}}),
-    ('desktop two -f', {'focus': {'screen': 'left', 'section': 'two'}}),
-    ('group -r dock unknown:unknown:HEADLESS-2', {'right': {'role': 'dock'}}),
-    ('group --policy dock park', {}),
+    ('desktop three -f', {'focus': {'window': None, 'screen': 'right', 'section': 'three'}}),
+    ('desktop two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False},
+                        'focus': {'screen': 'left', 'section': 'two'}}),
     ('signal SIGHUP', {'left': {'primary': True}, 'right': {'connected': False, 'primary': False},
-                       'one': {'screen': None}, 'three': {'screen': None, 'shown': False}, 'a': {'screen': None}}),
+                       'three': {'screen': None, 'shown': False}}),
     # No screen shows a window that goes to a parked one (shale-abk6.9).
     ('client open c', {'c': {'app_id': 'c', **OPENS, 'section': 'two'}, 'focus': {'window': 'c'}}),
     ('node {c} -m far', {'c': {'section': 'three', 'screen': None, 'visible': False}, 'focus': {'window': None}}),

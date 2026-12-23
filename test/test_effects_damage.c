@@ -53,9 +53,8 @@ static void run_case(int margin, double opacity) {
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.floating.entries);
 	shale_monitor_profile_store_init(&server);
-	shale_workspace_group_store_init(&server);
 	shale_scratchpad_init(&server);
-	shale_monitor_init_single(&server);
+	shale_placement_init(&server);
 	server.scene = wlr_scene_create();
 	assert(shale_fx_scene_init(&server));
 

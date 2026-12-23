@@ -61,23 +61,9 @@ esac
 EXPECT_FAIL_CONTAINS="no such monitor"
 expect_fail "query -m <bogus identity selector> -N" "$SHALEC_BIN" query -m "nope:nope:nope" -N
 
-"$SHALEC_BIN" desktop -n left || fail "desktop -n left on first monitor failed"
-"$SHALEC_BIN" monitor -f next || fail "monitor -f next for desktop move setup failed"
-"$SHALEC_BIN" desktop -n right || fail "desktop -n right on second monitor failed"
-EXPECT_FAIL_CONTAINS="cannot move the only desktop"
-expect_fail "desktop -m prev should not empty a monitor" "$SHALEC_BIN" desktop -m prev
-"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev for desktop move setup failed"
-"$SHALEC_BIN" monitor -a move || fail "monitor -a move failed"
-"$SHALEC_BIN" desktop -f move || fail "desktop -f move failed"
-"$SHALEC_BIN" desktop -m next || fail "desktop -m next failed"
-out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":2,"type":"tree","root":null}' ] || fail "query -T on source monitor after moving focused empty desktop expected empty-tree wrapper, got '$out'"
-"$SHALEC_BIN" monitor -f next || fail "monitor -f next after desktop -m failed"
-"$SHALEC_BIN" desktop -f move || fail "desktop -f moved desktop on destination monitor failed"
-out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":2,"type":"tree","root":null}' ] || fail "query -T on moved empty desktop expected empty-tree wrapper, got '$out'"
-"$SHALEC_BIN" desktop -m prev || fail "desktop -m prev (move back) failed"
-"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after desktop move-back failed"
+mm_lines='workspace("left", {"HEADLESS-1"}) workspace("move", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2", "any"})'
+workspaces "$mm_lines"
+"$SHALEC_BIN" monitor -f "$first_identity" || fail "monitor -f of the first monitor failed"
 "$SHALEC_BIN" desktop -f left || fail "desktop -f left before node tests failed"
 # A swap exchanges the windows. The desktops stay on their monitors.
 "$SHALEC_BIN" desktop -s right || fail "desktop -s right failed"
@@ -91,16 +77,10 @@ out=$("$SHALEC_BIN" query -D)
 [ "$out" = "left
 move
 right" ] || fail "query -D after cross-monitor desktop swap restore expected left/move/right, got '$out'"
-"$SHALEC_BIN" monitor -s next || fail "monitor -s next failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "right
-left
-move" ] || fail "query -D after monitor -s next expected right/left/move, got '$out'"
-"$SHALEC_BIN" monitor -s next || fail "monitor -s next restore failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "left
-move
-right" ] || fail "query -D after monitor -s next restore expected left/move/right, got '$out'"
+# The same by the number of the monitor, as the bind in docs/ipc.md.
+"$SHALEC_BIN" desktop '^2/right' -s '^1/left' || fail "desktop ^2/right -s ^1/left failed"
+"$SHALEC_BIN" desktop '^1/left' -s '^2/right' || fail "desktop ^1/left -s ^2/right failed"
+"$SHALEC_BIN" desktop -f left || fail "desktop -f left after the swap by number failed"
 out=$("$SHALEC_BIN" query -m focused -D)
 [ "$out" = "left
 move" ] || fail "query -m focused -D expected left/move, got '$out'"
@@ -292,7 +272,7 @@ case "$out" in
 	*) fail "query -T on original monitor expected $nid after node -m prev, got '$out'" ;;
 esac
 
-# shale-jf1n: monitor -d shows what it showed. When that desktop goes, it shows the one before.
+# shale-jf1n: a reload shows what was shown. When that workspace goes, the one before is shown.
 nid_shows() { # FOCUSED
 	"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys
@@ -300,24 +280,24 @@ w = next(w for w in json.load(sys.stdin) if w["id"] == sys.argv[1])
 sys.exit(not (w["visible"] and str(w["focused"]) == sys.argv[2]))
 ' "$nid" "$1"
 }
-"$SHALEC_BIN" node "$nid" -d move || fail "node -d move before monitor -d failed"
-"$SHALEC_BIN" desktop -f move || fail "desktop -f move before monitor -d failed"
-"$SHALEC_BIN" monitor -d left move || fail "monitor -d left move failed"
+"$SHALEC_BIN" node "$nid" -d move || fail "node -d move before the reload failed"
+"$SHALEC_BIN" desktop -f move || fail "desktop -f move before the reload failed"
+workspaces "$mm_lines"
 [ "$("$SHALEC_BIN" query -D -d focused)" = move ] && nid_shows True ||
-	fail "monitor -d changed the desktop that the monitor shows"
+	fail "a reload changed the desktop that the monitor shows"
 for focused in True False; do
 	[ "$focused" = True ] && state=tiled || state=floating
 	"$SHALEC_BIN" node "$nid" -t "$state" || fail "node -t $state before the shown desktop goes failed"
 	"$SHALEC_BIN" desktop -f move || fail "desktop -f move before the shown desktop goes failed"
-	"$SHALEC_BIN" monitor -a gone || fail "monitor -a gone failed"
+	workspaces "$mm_lines"' workspace("gone", {"HEADLESS-1"})'
 	"$SHALEC_BIN" desktop -f gone || fail "desktop -f gone failed"
 	[ "$focused" = True ] || "$SHALEC_BIN" monitor -f next || fail "monitor -f next failed"
-	"$SHALEC_BIN" monitor "$first_identity" -d left move || fail "monitor -d without the shown desktop failed"
-	nid_shows "$focused" || fail "monitor -d without the shown desktop: move is not shown ($state, focused: $focused)"
+	workspaces "$mm_lines"
+	nid_shows "$focused" || fail "a reload without the shown desktop: move is not shown ($state, focused: $focused)"
 done
-"$SHALEC_BIN" node "$nid" -t tiled || fail "node -t tiled after monitor -d failed"
-"$SHALEC_BIN" node "$nid" -d left || fail "node -d left after monitor -d failed"
-"$SHALEC_BIN" desktop -f left || fail "desktop -f left after monitor -d failed"
+"$SHALEC_BIN" node "$nid" -t tiled || fail "node -t tiled after the reloads failed"
+"$SHALEC_BIN" node "$nid" -d left || fail "node -d left after the reloads failed"
+"$SHALEC_BIN" desktop -f left || fail "desktop -f left after the reloads failed"
 
 "$SHALEC_BIN" monitor "$second_identity" --pos 222,111 \
 	|| fail "targeted monitor position failed"
@@ -356,7 +336,7 @@ SHALE_PID=""
 [ -z "${BUNDLED:-}" ] || finish contract_multimonitor
 
 # shale-y9w.3.1: a dock gives its monitors other connectors after a replug. Two monitors of one model
-# leave and swap connectors; each takes back its desktop, window and focus. S1 has a role (park).
+# leave and swap connectors; each takes back its desktop, window and focus. The line of S1 names only that one.
 FAKE_EDID="$XDG_RUNTIME_DIR/edid"
 plugged_are() { # each SERIAL@CONNECTOR with an output; a parked monitor has none
 	"$SHALEC_BIN" query -M --json | python3 -c '
@@ -371,15 +351,13 @@ plug_as() { # CONNECTOR SERIAL
 }
 echo "eDP-1 AUO PANEL L1" >"$FAKE_EDID"
 shale_start LD_PRELOAD="$FAKE_EDID_SO" FAKE_EDID="$FAKE_EDID" "$SHALE_BIN"
-"$SHALEC_BIN" group -r desk DEL:U2720Q:S1 || fail "group -r desk failed"
+workspaces 'workspace("1", {"eDP-1"}) workspace("work-S1", {"DEL:U2720Q:S1"}) workspace("work-S2", {"DEL:U2720Q:S2", "any"})'
 plug_as DP-3 S1
 wait_until "S1 is not on DP-3" 5 plugged_are L1@eDP-1 S1@DP-3
 plug_as DP-4 S2
 wait_until "S2 is not on DP-4" 5 plugged_are L1@eDP-1 S1@DP-3 S2@DP-4
 open_docked() { # SERIAL LOG
 	"$SHALEC_BIN" monitor -f "DEL:U2720Q:$1" || fail "monitor -f $1 failed"
-	"$SHALEC_BIN" monitor -a "work-$1" || fail "monitor -a work-$1 failed"
-	"$SHALEC_BIN" desktop -f "work-$1" || fail "desktop -f work-$1 failed"
 	SHALE_HEADLESS_APP_ID="Dock$1" "$HEADLESS_CLIENT_BIN" >"$2" 2>&1 &
 	wait_for_mapped_client "$2"
 }

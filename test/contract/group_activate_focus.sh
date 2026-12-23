@@ -4,19 +4,9 @@
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	add_monitor
-	set -- $("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-for m in json.load(sys.stdin):
-    print(m["name"], "%(make)s:%(model)s:%(serial)s" % m["identity"])
-')
-	gf_m1=$1 gf_m3=$5
-	"$SHALEC_BIN" group -r gf1 "$2" || fail "group_activate_focus: group -r gf1 failed"
-	"$SHALEC_BIN" group -r gf2 "$4" || fail "group_activate_focus: group -r gf2 failed"
-	"$SHALEC_BIN" group -r gf3 "$6" || fail "group_activate_focus: group -r gf3 failed"
-	"$SHALEC_BIN" group -g gf-fwd gf1:ga gf3:ga || fail "group_activate_focus: group -g gf-fwd failed"
-	"$SHALEC_BIN" group -g gf-rev gf3:gb gf1:gb || fail "group_activate_focus: group -g gf-rev failed"
-	"$SHALEC_BIN" group -g gf-pop gf3:gp gf2:gp gf1:gp ||
-		fail "group_activate_focus: group -g gf-pop failed"
+	gf_m1=HEADLESS-1 gf_m3=HEADLESS-3
+	workspaces 'local a, b, c = {"HEADLESS-1"}, {"HEADLESS-2"}, {"HEADLESS-3"}
+workspace("gf-fwd", a, c) workspace("gf-rev", c, a) workspace("gf-pop", c, b, a) workspace("other", b)'
 	# No query names a monitor's shown desktop: focus each monitor in turn. Callers set focus after.
 	gf_shown() {
 		for gf_mon in $("$SHALEC_BIN" query -M); do
@@ -29,7 +19,7 @@ for m in json.load(sys.stdin):
 			[ "${gf_pair%%=*}" = "$1" ] && echo "${gf_pair#*=}"
 		done
 	}
-	# A populated group: a window on each member desktop.
+	# A workspace with a window.
 	"$SHALEC_BIN" group -a gf-pop || fail "group_activate_focus: group -a gf-pop failed"
 	SHALE_HEADLESS_APP_ID=GfPop "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
@@ -71,7 +61,7 @@ print([w["monitor"]["name"] for w in json.load(sys.stdin) if w["app_id"] == "GfN
 	[ "$gf_new_on" = "$gf_m1" ] || fail "group_activate_focus: new client on $gf_new_on, not $gf_m1"
 	[ "$("$SHALEC_BIN" query -M -m focused)" = "$gf_m1" ] ||
 		fail "group_activate_focus: focus left $gf_m1 after the new client"
-	[ "$(gf_desk_of "$gf_m3")" = gb ] || fail "group_activate_focus: $gf_m3 does not show gb"
+	[ "$(gf_desk_of "$gf_m3")" = gf-rev ] || fail "group_activate_focus: $gf_m3 does not show gf-rev"
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null

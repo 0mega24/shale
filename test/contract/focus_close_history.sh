@@ -77,8 +77,6 @@ done
 # shale-1h2: a desktop keeps its own focus order when it moves. A, B and C are on "moves" and
 # have focus in the order B, A, C; D is on another desktop and has focus after them.
 add_monitor
-fch_name=$("$SHALEC_BIN" query -M | head -n1)
-fch_side=$("$SHALEC_BIN" query -M | tail -n1)
 fch_newest() { # fch_newest: the window of the history that has focus on the shown desktop
 	"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys
@@ -88,12 +86,14 @@ fch_replug() {
 	remove_monitor
 	add_monitor
 }
-for fch_row in "$SHALEC_BIN desktop moves -m $fch_name" "$SHALEC_BIN desktop moves -s other" \
-	"$SHALEC_BIN monitor $fch_name -s $fch_side" "remove_monitor" "fch_replug"; do
+fch_lines() { # fch_lines <the screen of moves>
+	workspaces "workspace(\"other\", {\"HEADLESS-1\"}) workspace(\"moves\", {\"$1\", \"any\"})
+workspace(\"rest\", {\"HEADLESS-2\", \"any\"})"
+}
+for fch_row in "fch_lines HEADLESS-1" "$SHALEC_BIN desktop moves -s other" "remove_monitor" "fch_replug"; do
 	wait_until "focus_close_history: windows remained before '$fch_row'" 5 windowed_count_is 0
 	[ "$("$SHALEC_BIN" query -M | wc -l)" = 2 ] || add_monitor
-	"$SHALEC_BIN" monitor "$fch_name" -d other || fail "focus_close_history: -d other failed"
-	"$SHALEC_BIN" monitor "$fch_side" -d moves rest || fail "focus_close_history: -d moves failed"
+	fch_lines HEADLESS-2
 	fch_pids=""
 	for fch_w in A B C D; do
 		fch_desk=moves

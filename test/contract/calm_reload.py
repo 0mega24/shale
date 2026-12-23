@@ -18,7 +18,7 @@ LINES = {
     'border': 'config("border_width", 3)',
     'scoped': f'config_for("{SCREEN}", "window_gap", 4)',
     'screen': f'monitor("{SCREEN}", {{scale = 1.5, name = "desk"}})',
-    'role': f'role("main", {{identity = "{SCREEN}"}})',
+    'workspaces': 'workspace("main", {"any"}) workspace("side", {"any"})',
     'chain': 'bind("super+w;h", "true")',
     'table': 'bind("super+m:x", "true")',
     'taken': 'bind("super+t", "true")',
@@ -96,7 +96,7 @@ def main():
                                lambda: session.ipc('config', '-m', SCREEN, 'window_gap') == '8'),
             'a scale': (ipc('monitor', '--scale', '2'), lambda: screen()['scale'] == 2),
             'a name': (ipc('monitor', '-n', 'mine'), lambda: screen()['name'] == 'mine'),
-            'a policy': (ipc('group', '--policy', 'main', 'collapse'), lambda: '"collapse"' in session.ipc('query', '-R')),
+            'a workspace': (ipc('desktop', '-f', 'side'), lambda: session.ipc('query', '-D', '-d', 'focused').strip() == 'side'),
             'a bind': (ipc('wm', '--bind', 'super+t', '--', 'mine'), lambda: binds()['super+t'] == 'mine'),
             'no bind': (ipc('wm', '--unbind', 'super+g'), lambda: 'super+g' not in binds()),
             'no rule': (ipc('rule', '-r', 'all'), lambda: 'calm-rule' not in session.ipc('rule', '-l')),
@@ -131,17 +131,19 @@ def main():
         # A line that changed wins over the value of a command.
         save(border='config("border_width", 5)', scoped=f'config_for("{SCREEN}", "window_gap", 6)',
              screen=f'monitor("{SCREEN}", {{scale = 1.25, name = "new"}})', taken='bind("super+t", "file")',
-             rule='rule("calm-rule", {state = "tiled"})', role=f'role("other", {{identity = "{SCREEN}"}})')
+             rule='rule("calm-rule", {state = "tiled"})', workspaces='workspace("side", {"any"}) workspace("other", {"any"})')
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['5', '6'], values
-        assert (screen()['scale'], screen()['name'], screen()['role']) == (1.25, 'new', 'other'), screen()
+        assert (screen()['scale'], screen()['name']) == (1.25, 'new'), screen()
+        assert session.ipc('query', '-D').split() == ['side', 'other']
         assert binds()['super+t'] == '/bin/sh -c file'
         assert 'state=tiled' in session.ipc('rule', '-l')
         # A dropped line goes to the default, but not over the value of a command.
         session.ipc('config', 'border_width', '9')
-        save(border=None, scoped=None, taken=None, rule=None, role=None)
+        save(border=None, scoped=None, taken=None, rule=None, workspaces=None)
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
-        assert values == ['9', '0'] and screen()['role'] == '', (values, screen())
+        assert values == ['9', '0'], values
+        assert session.ipc('query', '-D').split() == list('1234567890')
         assert 'super+t' not in binds() and 'calm-rule' not in session.ipc('rule', '-l')
 
         # wm -r drops what the file set, and the next reload brings it back, also from the same file.

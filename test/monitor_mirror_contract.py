@@ -190,15 +190,22 @@ try:
     # window must not enter the source any more.
     shalec('config', 'animation.profile', 'none')
     primary = monitors()['HEADLESS-1']['name']
-    shalec('monitor', 'HEADLESS-2', '-d', 'own', 'other')
-    shalec('monitor', primary, '-d', 'guest')
+
+    def reload(text):
+        write_config(env, text)
+        server.send_signal(signal.SIGUSR1)
+        shalec('query', '-M')
+
+    lines = 'workspace("own", {"HEADLESS-2", "any"}) workspace("guest", {"HEADLESS-1", "any"})\n'
+    reload(lines + 'workspace("other", {"HEADLESS-2"})')
+    shalec('node', json.loads(shalec('query', '--windows').stdout)[0]['id'], '-d', 'guest')
     shalec('desktop', '-f', 'other')
     window = json.loads(shalec('query', '--windows').stdout)[0]
     check(window['monitor']['name'] == primary, f'the window is not on the source: {window}')
     shalec('node', window['id'], '-d', 'own')
     shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-2')
     shalec('desktop', '-f', 'guest')
-    shalec('desktop', 'other', '-r')
+    reload(lines)
     server.send_signal(signal.SIGHUP)
     wait_for(lambda: 'HEADLESS-2' not in shalec('query', '-M', '--json', ok=False).stdout, 'the source to go')
     time.sleep(.1)
@@ -214,25 +221,23 @@ try:
     server.send_signal(signal.SIGUSR1)
     wait_for(lambda: monitors()['HEADLESS-2']['name'] == 'file', 'the name of the file')
     window = json.loads(shalec('query', '--windows').stdout)[0]['id']
-    for policy in (None, 'park', 'collapse'):
-        if policy:
-            shalec('group', '-r', 'side', side)
-            shalec('group', '--policy', 'side', policy)
+    for screens in ('"HEADLESS-2", "any"', '"HEADLESS-2"', '"HEADLESS-2", "HEADLESS-1"'):
+        reload(f'monitor("{side}", {{name = "file"}}) workspace("base", {{"HEADLESS-1"}})'
+               f'workspace("one", {{{screens}}}) workspace("two", {{{screens}}})')
         for name in ('file', 'given'):
             shalec('monitor', 'HEADLESS-2', '-n', name)
-            shalec('monitor', name, '-d', 'one', 'two')
             shalec('node', window, '-d', name + '/two')
             for away, back in ((('--pos', '100,50'), ('--pos', f'{width},0')),
                                (('--enabled', 'false'), ('--enabled', 'true'))):
                 shalec('monitor', name, *away)
-                check(name not in shalec('query', '-M').stdout.split() or policy == 'park', f'{name} did not go')
+                check(name not in shalec('query', '-M').stdout.split() or screens == '"HEADLESS-2"', f'{name} did not go')
                 p = shalec('monitor', name, *back, ok=False)
                 if p.returncode != 0:
                     shalec('monitor', 'HEADLESS-2', *back)
                 on = next(w for w in json.loads(shalec('query', '--windows').stdout) if w['id'] == window)
                 got = (p.stdout + p.stderr, monitors()['HEADLESS-2']['name'], on['monitor']['name'], on['desktop']['name'],
                        shalec('query', '-D', '-m', 'HEADLESS-2').stdout.split())
-                check(got == ('', name, name, 'two', ['one', 'two']), f'role {policy}, {away}: {name} came back as {got}')
+                check(got == ('', name, name, 'two', ['one', 'two']), f'{screens}, {away}: {name} came back as {got}')
     # A reload names it too: a mirror that stays one, then a screen that it turns on.
     for away, line, name in ((('--pos', '100,50'), '', 'file2'), (('--enabled', 'false'), ', enabled = true', 'file')):
         shalec('monitor', 'HEADLESS-2', *away)

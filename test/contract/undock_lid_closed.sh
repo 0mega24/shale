@@ -3,20 +3,8 @@
 # wlroots aborted.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
-	mkdir -p "$XDG_CONFIG_HOME/shale"
-	cat >"$XDG_CONFIG_HOME/shale/init.lua" <<'EOF'
-profile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, open = {duration_ms = 0}, geometry = {duration_ms = 0}})
-monitor("unknown:unknown:HEADLESS-1", {desktop = {"1"}})
-monitor("unknown:unknown:HEADLESS-2", {desktop = {"1"}})
-role("laptop", {identity = "unknown:unknown:HEADLESS-1", policy = "park"})
-role("primary", {identity = "unknown:unknown:HEADLESS-2", policy = "collapse", fallback = "laptop"})
-group("g1", {laptop = "1", primary = "1"})
-EOF
-	kill -USR1 "$SHALE_PID"
-	ul_grouped() {
-		"$SHALEC_BIN" query -G | grep -q g1
-	}
-	wait_until "undock_lid_closed: roles not applied" 5 ul_grouped
+	workspaces 'profile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, open = {duration_ms = 0}, geometry = {duration_ms = 0}})
+workspace("1", {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"})'
 	ul_enabled_is() {
 		"$SHALEC_BIN" query -M --json | python3 -c '
 import json, sys

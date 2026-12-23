@@ -71,19 +71,19 @@ test_tree_exe = executable(
 )
 test('tree', test_tree_exe, suite: 'unit')
 
-test_group_transfer_exe = executable(
-  'test_group_transfer',
-  files('test_group_transfer.c') + [xdg_shell_protocol_h],
+test_section_move_exe = executable(
+  'test_section_move',
+  files('test_section_move.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('group_transfer', test_group_transfer_exe, suite: 'unit')
+test('section_move', test_section_move_exe, suite: 'unit')
 
-test_role_policy_exe = executable(
-  'test_role_policy',
-  files('test_role_policy.c') + [xdg_shell_protocol_h],
+test_unplug_exe = executable(
+  'test_unplug',
+  files('test_unplug.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('role_policy', test_role_policy_exe, suite: 'unit')
+test('unplug', test_unplug_exe, suite: 'unit')
 
 test_animation_exe = executable(
   'test_animation',
@@ -377,7 +377,6 @@ if wayland_client.found()
     'focus_background_close': ['focus_background_close'],
     'focus_monitor_switch': ['focus_monitor_switch'],
     'desktop_leaves': ['desktop_leaves'],
-    'reload_keeps_collapse': ['reload_keeps_collapse'],
     'reload_desktops': ['reload_desktops'],
     'hotplug_names': ['hotplug_names'],
     'hotplug_merge': ['hotplug_merge'],
@@ -386,7 +385,6 @@ if wayland_client.found()
     'chained_undock': ['chained_undock'],
     'last_output': ['last_output'],
     'undock_lid_closed': ['undock_lid_closed'],
-    'group_reclaim_parked': ['group_reclaim_parked'],
     'collapse_merge': ['collapse_merge'],
     'group_activate_focus': ['group_activate_focus'],
     'monitor_order': ['monitor_order'],

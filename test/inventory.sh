@@ -15,6 +15,7 @@ declare -A CLASS=(
 	[fixtures/shale-screenshot]="helper:run by screenshot_workflow.py"
 	[support/stage.py]="helper:imported by the tables in contract/"
 	[support/wire.py]="helper:imported by the tables in contract/"
+	[lines.h]="helper:included by the unit tests"
 	[lsan.supp]="helper:LeakSanitizer suppressions for make sanitize (upstream leaks only)"
 	[inventory.sh]="helper:this script (registered as test 'inventory')"
 	[desktop_session.py]="helper:imported by screenshot_workflow.py and paint_workflow.py"

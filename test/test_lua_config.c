@@ -108,13 +108,17 @@ static void know_monitor(struct shale_server *server, struct shale_monitor *m) {
 			 m->serial);
 	}
 	wl_list_insert(&server->known_monitors, &m->known);
-	m->next = server->mon_head;
-	server->mon_head = m;
+	shale_monitor_set_listed(server, m, true);
 }
 
 static void forget_monitors(struct shale_server *server) {
-	wl_list_init(&server->known_monitors);
-	server->mon_head = NULL;
+	struct shale_monitor *m, *next;
+	wl_list_for_each_safe(m, next, &server->known_monitors, known) {
+		if (m != server->nowhere) {
+			shale_monitor_set_listed(server, m, false);
+			wl_list_remove(&m->known);
+		}
+	}
 }
 
 static void setup_server(struct shale_server *server) {
@@ -126,14 +130,13 @@ static void setup_server(struct shale_server *server) {
 	wl_list_init(&server->ipc.connections);
 	server->wl_display = wl_display_create();
 	shale_config_init(server);
-	shale_placement_init(server);
 	shale_anim_profile_store_init(server);
 	shale_monitor_profile_store_init(server);
-	shale_workspace_group_store_init(server);
 	wl_list_init(&server->autostart_commands);
 	shale_rule_init(server);
 	shale_bindings_init(server);
 	shale_scratchpad_init(server);
+	shale_placement_init(server);
 	shale_idle_init(server);
 }
 
@@ -156,7 +159,6 @@ static void teardown_server(struct shale_server *server) {
 	shale_bindings_finish(server);
 	shale_idle_finish(server);
 	shale_rule_remove_all(server);
-	shale_workspace_group_store_clear(server);
 	shale_monitor_profile_store_clear(server);
 	shale_anim_profile_store_finish(server);
 	shale_config_finish(server);
@@ -172,41 +174,35 @@ static int rule_count(struct shale_server *server) {
 	return n;
 }
 
-static void count_role_cb(struct shale_monitor_role *role, void *data) {
-	(void)role;
-	int *n = data;
-	(*n)++;
+static bool reported(struct shale_server *server, const char *line, const char *what) {
+	for (int i = 0; i < server->config_errors.count && i < SHALE_MAX_CONFIG_ERRORS; i++) {
+		const char *text = server->config_errors.text[i];
+		if (strstr(text, line) != NULL && strstr(text, what) != NULL) {
+			return true;
+		}
+	}
+	return false;
 }
 
-static int role_count(struct shale_server *server) {
-	int n = 0;
-	shale_monitor_role_for_each(server, count_role_cb, &n);
-	return n;
+/* The lines that are live, as in lines.h: "1 A,any; 2 @A". */
+static const char *live_lines(struct shale_server *server) {
+	static char text[4096];
+	size_t used = 0;
+	text[0] = '\0';
+	for (size_t i = 0; i < server->line_count; i++) {
+		const struct shale_section_line *line = &server->lines[i];
+		used +=
+		    (size_t)snprintf(text + used, sizeof(text) - used, "%s%s %s", i > 0 ? "; " : "",
+				     line->workspace, line->each_external ? "@" : "");
+		for (int k = 0; k < SHALE_PREFERENCES_MAX && line->screens[k][0] != '\0'; k++) {
+			used += (size_t)snprintf(text + used, sizeof(text) - used, "%s%s",
+						 k > 0 ? "," : "", line->screens[k]);
+		}
+	}
+	return text;
 }
 
-static void count_group_cb(struct shale_workspace_group *group, void *data) {
-	(void)group;
-	int *n = data;
-	(*n)++;
-}
-
-static int group_count(struct shale_server *server) {
-	int n = 0;
-	shale_workspace_group_for_each(server, count_group_cb, &n);
-	return n;
-}
-
-static void count_member_cb(struct shale_group_member_ref member, void *data) {
-	(void)member;
-	int *n = data;
-	(*n)++;
-}
-
-static int group_member_count(struct shale_workspace_group *group) {
-	int n = 0;
-	shale_workspace_group_member_for_each(group, count_member_cb, &n);
-	return n;
-}
+#define DEFAULT_LINES "1 any; 2 any; 3 any; 4 any; 5 any; 6 any; 7 any; 8 any; 9 any; 0 any"
 
 static void test_bind_rule_config_staged_and_applied(void) {
 	struct shale_server server;
@@ -275,10 +271,10 @@ static void test_reload_restores_defaults_keeps_ipc_entries(void) {
 	setup_server(&server);
 
 	write_init_lua("config(\"border_width\", \"7\")\n"
-		       "role(\"laptop\", {identity=\"AUO:B140HAN:0\"})\n");
+		       "workspace(\"web\", {\"laptop\"})\n");
 	REQUIRE(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "7") == 0);
-	CHECK(role_count(&server) == 1);
+	CHECK(strcmp(live_lines(&server), "web laptop") == 0);
 	CHECK(shale_config_set(&server, "window_gap", "5"));
 	CHECK(shale_rule_add(&server, "IpcOnly", "state=floating") != 0);
 
@@ -286,7 +282,7 @@ static void test_reload_restores_defaults_keeps_ipc_entries(void) {
 	REQUIRE(shale_lua_reload(&server));
 	const char *border = shale_config_get(&server, "border_width");
 	CHECK(border != NULL && strcmp(border, "2") == 0);
-	CHECK(role_count(&server) == 0);
+	CHECK(strcmp(live_lines(&server), DEFAULT_LINES) == 0);
 	CHECK(strcmp(shale_config_get(&server, "window_gap"), "5") == 0);
 	CHECK(rule_count(&server) == 1);
 
@@ -410,93 +406,123 @@ static void test_startup_default_registers_binds(void) {
 	teardown_server(&server);
 }
 
-static void test_role_group_staged_and_applied(void) {
-	struct shale_server server;
-	setup_server(&server);
+/* What workspace() and each() take. A refused call is one error with its line, and the rest of the
+ * file applies: here a workspace "z". */
+static void test_workspace_lines(void) {
+	static const struct {
+		const char *lua;
+		const char *want;  /* the live lines before "z any", NULL: the file is refused */
+		const char *error; /* NULL: the call is good */
+	} rows[] = {
+	    /* the two layouts of docs/configuration-and-features.md */
+	    {"for _, n in ipairs{\"1\", \"2\"} do workspace(n, {\"primary\"}) end "
+	     "for _, n in ipairs{\"4\", \"0\"} do workspace(n, {\"primary\"}, "
+	     "{\"secondary\", \"primary\"}, {\"reference\", \"primary\"}) end",
+	     "1 primary; 2 primary; 4 primary; 4 secondary,primary; 4 reference,primary; "
+	     "0 primary; 0 secondary,primary; 0 reference,primary; ",
+	     NULL},
+	    {"for _, n in ipairs{\"1\", \"2\"} do "
+	     "workspace(n, {\"laptop\"}, each(\"external\", \"laptop\")) end",
+	     "1 laptop; 1 @laptop; 2 laptop; 2 @laptop; ", NULL},
+	    {"workspace(\"1\", {\"any\"})", "1 any; ", NULL},
+	    {"workspace(\"1\", {\"a\", \"b\", \"c\", \"any\"})", "1 a,b,c,any; ", NULL},
+	    {"workspace(\"1\", each(\"external\"))", "1 @; ", NULL},
+	    {"workspace(\"1\", {\"D:E:F\"}, {\"DP-1\"})", "1 D:E:F; 1 DP-1; ", NULL},
+	    {"workspace(\"1\", {\"a\"}) workspace(\"1\", {\"b\", \"a\"})", "1 a; 1 b,a; ", NULL},
+	    {"workspace(1, {\"a\"})", "1 a; ", NULL},
 
-	write_init_lua("role(\"laptop\", {identity=\"DEL:U2720Q:ABC123\", "
-		       "policy=\"collapse\", fallback=\"remote\"})\n"
-		       "role(\"remote\", {identity=\"AUO:B140HAN:0\"})\n"
-		       "group(\"1\", {laptop=\"1\", remote=\"1\"})\n");
-
-	CHECK(shale_lua_reload(&server));
-	CHECK(role_count(&server) == 2);
-	CHECK(group_count(&server) == 1);
-
-	struct shale_monitor_role *r = shale_monitor_role_find_by_name(&server, "laptop");
-	CHECK(r != NULL);
-	CHECK(shale_monitor_role_get_policy(r) == ROLE_POLICY_COLLAPSE);
-	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") == 0);
-	CHECK(strcmp(shale_monitor_role_get_fallback_role(r), "remote") == 0);
-
-	struct shale_monitor_role *r2 = shale_monitor_role_find_by_name(&server, "remote");
-	CHECK(r2 != NULL);
-	CHECK(shale_monitor_role_get_policy(r2) == ROLE_POLICY_PARK);
-
-	struct shale_workspace_group *g = shale_workspace_group_find(&server, "1");
-	CHECK(g != NULL);
-	CHECK(group_member_count(g) == 2);
-
-	teardown_server(&server);
+	    {"workspace(\"1\", {\"a\"}) workspace(\"1\", {\"a\", \"b\"})", "1 a; ",
+	     "workspace('1', ...): two sections start with a"},
+	    {"workspace(\"1\", {\"a\"}, {\"a\", \"b\"})", "", "two sections start with a"},
+	    {"workspace(\"1\", each(\"external\"), each(\"external\", \"a\"))", "",
+	     "two sections start with each()"},
+	    {"workspace(\"1\")", "", "workspace('1', ...): needs 1 to 16 lists of screens"},
+	    {"workspace()", "", "bad argument #1 to 'workspace'"},
+	    {"workspace(\"\", {\"a\"})", "", "the name is empty, or has a ':' or '/'"},
+	    {"workspace(\"a:b\", {\"a\"})", "", "the name is empty, or has a ':' or '/'"},
+	    {"workspace(\"a/b\", {\"a\"})", "", "the name is empty, or has a ':' or '/'"},
+	    {"workspace(\"1\", \"a\")", "", "a section must be a list of screens"},
+	    {"workspace(\"1\", {\"b\"}, \"a\")", "", "a section must be a list of screens"},
+	    {"workspace(\"1\", {first=\"a\"})", "", "a section must be a list of screens"},
+	    {"workspace(\"1\", {})", "", "a section needs a screen"},
+	    {"workspace(\"1\", {{\"a\"}})", "", "a screen must be a name"},
+	    {"workspace(\"1\", {1})", "", "a screen must be a name"},
+	    {"workspace(\"1\", {\"\"})", "", "a screen must be a name"},
+	    {"workspace(\"1\", {\"a\", \"a\"})", "", "a section has 'a' twice"},
+	    {"workspace(\"1\", each(\"internal\"))", "", "each() takes \"external\" first"},
+	    {"workspace(\"1\", each())", "", "each() takes \"external\" first"},
+	    {"workspace(\"1\", each(nil, \"a\"))", "", "each() takes \"external\" first"},
+	    {"workspace(\"1\", each(\"external\", {\"a\"}))", "", "a screen must be a name"},
+	    {"role(\"a\", {identity=\"D:E:F\"})", NULL, "a nil value"},
+	    {"group(\"1\", {a=\"1\"})", NULL, "a nil value"},
+	    {"monitor(\"D:E:F\", {desktop={\"1\"}})", "",
+	     "monitor('D:E:F', ...): no field 'desktop'"},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		char text[1024], want[512];
+		snprintf(text, sizeof(text), "\n%s\nworkspace(\"z\", {\"any\"})\n", rows[i].lua);
+		snprintf(want, sizeof(want), "%s%s",
+			 rows[i].want != NULL ? rows[i].want : DEFAULT_LINES,
+			 rows[i].want != NULL ? "z any" : "");
+		write_init_lua(text);
+		shale_lua_init(&server);
+		bool good = rows[i].error == NULL
+				? server.config_errors.count == 0
+				: server.config_errors.count == 1 &&
+				      reported(&server, "init.lua:2: ", rows[i].error);
+		if (!good || strcmp(live_lines(&server), want) != 0) {
+			fprintf(stderr, "FAIL %s: %d errors, '%s', lines '%s'\n", rows[i].lua,
+				server.config_errors.count, server.config_errors.text[0],
+				live_lines(&server));
+			failures++;
+		}
+		teardown_server(&server);
+	}
 }
 
-static void test_role_syntax_error_rejects_atomically(void) {
-	struct shale_server server;
-	setup_server(&server);
-
-	write_init_lua("role(\"laptop\", {identity=\"DEL:U2720Q:ABC123\"})\n");
-	CHECK(shale_lua_reload(&server));
-	CHECK(role_count(&server) == 1);
-
-	write_init_lua("role(\"laptop\", {identity=\"X\" -- unbalanced paren\n");
-	CHECK(!shale_lua_reload(&server));
-
-	CHECK(role_count(&server) == 1);
-	struct shale_monitor_role *r = shale_monitor_role_find_by_name(&server, "laptop");
-	CHECK(r != NULL);
-	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") == 0);
-
-	teardown_server(&server);
+/* A reload that skips a workspace() call leaves the live sections, at their place. */
+static void test_reload_keeps_skipped_workspace(void) {
+	static const struct {
+		const char *lua, *want;
+	} rows[] = {
+	    {"workspace(\"a\", {\"x\"}) workspace(\"b\", {5}) workspace(\"c\", {\"x\"})",
+	     "a x; b x; b y; c x"},
+	    {"workspace(\"c\", {\"x\"}) workspace(\"b\", {5})", "b x; b y; c x"},
+	    {"workspace(\"new\", {\"x\"}) workspace(\"b\", {5})", "b x; b y; new x"},
+	    {"workspace(\"b\", {5}) workspace(\"b\", {\"z\"})", "b z"},
+	    {"workspace(\"new\", {5}) workspace(\"b\", {\"z\"})", "b z"},
+	    {"workspace(\"a\", {\"x\"}", "a x; b x; b y; c x"}, /* the whole file is refused */
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua("workspace(\"a\", {\"x\"}) workspace(\"b\", {\"x\"}, {\"y\"}) "
+			       "workspace(\"c\", {\"x\"})\n");
+		CHECK(shale_lua_reload(&server));
+		write_init_lua(rows[i].lua);
+		CHECK(!shale_lua_reload(&server));
+		if (strcmp(live_lines(&server), rows[i].want) != 0) {
+			fprintf(stderr, "FAIL %s: lines '%s'\n", rows[i].lua, live_lines(&server));
+			failures++;
+		}
+		teardown_server(&server);
+	}
 }
 
-static void test_role_invalid_policy_is_skipped(void) {
-	struct shale_server server;
-	setup_server(&server);
-
-	write_init_lua("bind(\"super+d\", \"true\")\n"
-		       "role(\"laptop\", {identity=\"X:Y:Z\", policy=\"bogus\"})\n");
-	CHECK(!shale_lua_reload(&server));
-
-	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+d") != NULL);
-	free(list);
-
-	CHECK(role_count(&server) == 0);
-
-	teardown_server(&server);
-}
-
-static void test_group_over_member_limit_is_skipped(void) {
+/* A name that no monitor() gives can be the port of a screen that comes later: a warning. */
+static void test_unknown_screen_is_a_warning(void) {
 	struct shale_server server;
 	setup_server(&server);
 	char log_path[512];
-	snprintf(log_path, sizeof(log_path), "%s/group-limit.log", tmpdir);
+	snprintf(log_path, sizeof(log_path), "%s/unknown.log", tmpdir);
 	shale_log_set_file(log_path);
-
-	write_init_lua("local m = {}\n"
-		       "for i = 1, 32 do m[\"r\" .. i] = \"1\" end\n"
-		       "group(\"full\", m)\n");
+	write_init_lua("workspace(\"1\", {\"desk\", \"any\"})\n"
+		       "workspace(\"2\", {\"dekc\"}, {\"desk\"})\nworkspace(\"3\", {\"dekc\"})\n"
+		       "monitor(\"D:E:F\", {name=\"desk\"})\n");
 	CHECK(shale_lua_reload(&server));
-	struct shale_workspace_group *g = shale_workspace_group_find(&server, "full");
-	CHECK(g != NULL && group_member_count(g) == 32);
-
-	write_init_lua("local m = {}\n"
-		       "for i = 1, 33 do m[\"r\" .. i] = \"1\" end\n"
-		       "group(\"big\", m)\n");
-	CHECK(!shale_lua_reload(&server));
-	CHECK(shale_workspace_group_find(&server, "big") == NULL);
-	CHECK(shale_workspace_group_find(&server, "full") == NULL);
-
+	CHECK(server.config_errors.count == 0);
 	shale_log_set_file(NULL);
 	char text[4096] = {0};
 	FILE *f = fopen(log_path, "r");
@@ -504,8 +530,11 @@ static void test_group_over_member_limit_is_skipped(void) {
 	fread(text, 1, sizeof(text) - 1, f);
 	fclose(f);
 	unlink(log_path);
-	CHECK(strstr(text, "init.lua:3: group('big', ...): more than 32 members") != NULL);
-
+	const char *first = strstr(text, "init.lua:2: warning: workspace('2', ...): no monitor() "
+					 "has the name 'dekc'");
+	REQUIRE(first != NULL);
+	CHECK(first == strstr(text, "init.lua:"));
+	CHECK(strstr(first + strlen("init.lua:"), "init.lua:") == NULL); /* only once */
 	teardown_server(&server);
 }
 
@@ -572,7 +601,7 @@ static void test_long_monitor_identity_matches_itself(void) {
 		char lua[1024];
 		snprintf(lua, sizeof(lua),
 			 "monitor(\"%s\", {scale=1.5, name=\"desk\"})\n"
-			 "role(\"r\", {identity=\"%s\"})\n"
+			 "workspace(\"r\", {\"%s\"})\n"
 			 "config_for(\"%s\", \"window_gap\", 12)\n",
 			 identity, identity, identity);
 		write_init_lua(lua);
@@ -584,7 +613,7 @@ static void test_long_monitor_identity_matches_itself(void) {
 		wl_list_insert(&server.outputs, &output.link);
 		struct shale_monitor *m =
 		    shale_monitor_bind_output(&server, &output, "DP-1", (struct wlr_box){0});
-		CHECK(strcmp(m->role, "r") == 0);
+		CHECK(m->desk != NULL && strcmp(m->desk->name, "r") == 0);
 		struct shale_output_config c;
 		CHECK(shale_monitor_profile_output_config(&server, &output, &c) && c.scale == 1.5);
 		shale_monitor_profile_apply_logical(&server, &output);
@@ -641,6 +670,8 @@ static void test_docs_example_loads_with_monitor_present(void) {
 	snprintf(monitor.make, sizeof(monitor.make), "DEL");
 	snprintf(monitor.model, sizeof(monitor.model), "U2720Q");
 	snprintf(monitor.serial, sizeof(monitor.serial), "ABC123");
+	struct shale_output output = {.server = &server, .monitor = &monitor};
+	monitor.output = &output;
 	know_monitor(&server, &monitor);
 	write_docs_example();
 
@@ -800,23 +831,20 @@ static void test_over_limit_values_rejected(void) {
 	    {"config{[\"scratchpad.default\"] = s}", 'a', 255},
 	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
 	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 251},
-	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
+	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 39},
 	    {"profile(s, {})", 'a', 63},
 	    {"profile(\"p\", {open={curve=s .. \"linear\"}})", ' ', 121},
 	    {"monitor(\"A:B:\" .. s, {scale=1})", 'a', 251},
 	    {"monitor(\"A:B:C\", {mode=\"1920x1080@60.\" .. s})", '0', 50},
-	    {"monitor(\"A:B:C\", {desktop={s}})", 'a', 63},
 	    {"monitor(\"A:B:C\", {name=s})", 'a', 127},
-	    {"role(s, {identity=\"A:B:C\"})", 'a', 63},
-	    {"role(\"r\", {identity=\"A:B:\" .. s})", 'a', 251},
-	    {"role(\"r\", {identity=\"A:B:C\", fallback=s})", 'a', 63},
-	    {"group(s, {r=\"1\"})", 'a', 63},
-	    {"group(\"g\", {[s]=\"1\"})", 'a', 63},
-	    {"group(\"g\", {r=s})", 'a', 63},
+	    {"workspace(s, {\"a\"})", 'a', 63},
+	    {"workspace(\"g\", {\"a\", s})", 'a', 255},
+	    {"workspace(\"g\", each(\"external\", s))", 'a', 255},
+	    {"local t = {} for i = 1, n do t[i] = \"d\" .. i end workspace(\"g\", t)", 'a', 4},
+	    {"local t = {} for i = 1, n do t[i] = {\"d\" .. i} end workspace(\"g\", unpack(t))",
+	     'a', 16},
 	    {"autostart(s)", 'a', 511},
 	    {"idle({{timeout_ms=1, action=s}})", 'a', 255},
-	    {"local t = {} for i = 1, n do t[i] = \"d\" end monitor(\"A:B:C\", {desktop=t})", 'a',
-	     32},
 	    {"local t = {} for i = 1, n do t[i] = {timeout_ms=i, action=\"x\"} end idle(t)", 'a',
 	     16},
 	};
@@ -878,11 +906,10 @@ static void test_pcall_over_limit_stages_nothing(void) {
 	static const char *rows[] = {
 	    "pcall(rule, \"x\", {a=s})",
 	    "pcall(rule, s, {state=\"floating\"})",
-	    "pcall(group, \"g\", {r=s})",
-	    "pcall(group, s, {r=\"1\"})",
+	    "pcall(workspace, \"g\", {\"a\"}, {s})",
+	    "pcall(workspace, s, {\"a\"})",
 	    "pcall(bind, s:sub(1, 300), \"foot\")",
 	    "pcall(bind, \"super+y\", s)",
-	    "pcall(role, s, {identity=\"A:B:C\"})",
 	    "pcall(config, \"scratchpad.default\", s)",
 	    "pcall(autostart, s)",
 	    "pcall(idle, {{timeout_ms=5, action=s}})",
@@ -906,8 +933,8 @@ static void test_pcall_over_limit_stages_nothing(void) {
 		}
 		char *binds = shale_bindings_list(&server);
 		const char *profile = shale_config_get(&server, "scratchpad.default");
-		if (rule_count(&server) != 0 || group_count(&server) != 0 ||
-		    role_count(&server) != 0 || binds == NULL || strcmp(binds, want) != 0 ||
+		if (rule_count(&server) != 0 || strcmp(live_lines(&server), DEFAULT_LINES) != 0 ||
+		    binds == NULL || strcmp(binds, want) != 0 ||
 		    !wl_list_empty(&server.autostart_commands) || server.idle.entry_count != 1 ||
 		    server.idle.entries[0].timeout_ms != 1000 ||
 		    strcmp(shale_config_get(&server, "border_width"), "5") != 0 ||
@@ -919,16 +946,6 @@ static void test_pcall_over_limit_stages_nothing(void) {
 	}
 	free(want);
 	teardown_server(&server);
-}
-
-static bool reported(struct shale_server *server, const char *line, const char *what) {
-	for (int i = 0; i < server->config_errors.count && i < SHALE_MAX_CONFIG_ERRORS; i++) {
-		const char *text = server->config_errors.text[i];
-		if (strstr(text, line) != NULL && strstr(text, what) != NULL) {
-			return true;
-		}
-	}
-	return false;
 }
 
 /* One bad item on line 2 is reported with its line, and all other items of the file apply. */
@@ -974,12 +991,7 @@ static void test_bad_item_is_skipped(void) {
 	     NULL},
 	    {"monitor(\"G:H:I\", {mode=1920})", "mode", NULL},
 	    {"monitor(\"G:H:I\", {pos={1}})", "pos", NULL},
-	    {"role(\"x\", {identity=\"G:H:I\", policy=\"bogus\"})", "bogus", NULL},
-	    {"role(\"x\", {identity=\"G:H:I\", no_such=1})", "no_such", NULL},
-	    {"role(\"base\", {identity=\"G:H:I\"})", "already bound", NULL},
-	    {"role(\"a:b\", {identity=\"G:H:I\"})", "name has a ':'", NULL},
-	    {"role(\"\", {identity=\"G:H:I\"})", "name is empty", NULL},
-	    {"group(\"x\", {base=1})", "group('x', ...)", NULL},
+	    {"workspace(\"x\", {5})", "workspace('x', ...)", NULL},
 	    {"profile(\"x\", {no_kind={}})", "no_kind", NULL},
 	    {"profile(\"x\", {open={duration=5}})", "duration", NULL},
 	    {"profile(\"x\", {open={duration_ms=\"long\"}})", "duration_ms", NULL},
@@ -988,8 +1000,6 @@ static void test_bad_item_is_skipped(void) {
 	    {"autostart({{}, \"true\"})", "autostart", NULL},
 	    {"autostart({cmd=\"foo\"})", "autostart(): commands must be a list", NULL},
 	    {"idle({timeout_ms=5, action=\"dim\"})", "idle(): stages must be a list", NULL},
-	    {"monitor(\"G:H:I\", {desktop={}})", "desktop must be a list", NULL},
-	    {"monitor(\"G:H:I\", {desktop={first=\"1\"}})", "desktop must be a list", NULL},
 	};
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		struct shale_server server;
@@ -997,9 +1007,9 @@ static void test_bad_item_is_skipped(void) {
 		char text[1024];
 		snprintf(
 		    text, sizeof(text),
-		    "config(\"border_width\", 7) role(\"base\", {identity=\"A:B:C\"})\n%s\n"
+		    "config(\"border_width\", 7)\n%s\n"
 		    "bind(\"super+z\", \"true\") rule(\"foot\", {state=\"floating\"}) "
-		    "autostart(\"true\") group(\"g\", {base=\"1\"}) "
+		    "autostart(\"true\") workspace(\"g\", {\"a\"}) "
 		    "monitor(\"D:E:F\", {scale=2}) idle({{timeout_ms=1000, action=\"dim\"}})\n",
 		    rows[i].line);
 		write_init_lua(text);
@@ -1010,8 +1020,8 @@ static void test_bad_item_is_skipped(void) {
 		    shale_bindings_find(&server, "super+z") == NULL ||
 		    (rows[i].kept_bind != NULL &&
 		     shale_bindings_find(&server, rows[i].kept_bind) == NULL) ||
-		    rule_count(&server) < 1 || group_count(&server) != 1 ||
-		    role_count(&server) < 1 || wl_list_empty(&server.monitor_profiles) ||
+		    rule_count(&server) < 1 || strcmp(live_lines(&server), "g a") != 0 ||
+		    wl_list_empty(&server.monitor_profiles) ||
 		    wl_list_empty(&server.autostart_commands) || server.idle.entry_count != 1) {
 			fprintf(stderr, "FAIL %s: %d errors, '%s'\n", rows[i].line,
 				server.config_errors.count, server.config_errors.text[0]);
@@ -1025,7 +1035,7 @@ static void test_bad_item_is_skipped(void) {
 static void test_live_items_stay(void) {
 	struct shale_server server;
 	setup_server(&server);
-	struct shale_monitor monitor = {.id = 1};
+	struct shale_monitor monitor = {.id = 1, .session_suspended = true};
 	snprintf(monitor.make, sizeof(monitor.make), "A");
 	snprintf(monitor.model, sizeof(monitor.model), "B");
 	snprintf(monitor.serial, sizeof(monitor.serial), "C");
@@ -1041,8 +1051,7 @@ static void test_live_items_stay(void) {
 	    "config_for(\"A:B:C\", \"border_width\", 8)\nconfig_for(\"D:E:F\", \"border_width\", "
 	    "9)\n"
 	    "monitor(\"D:E:F\", {scale=2, transform=\"90\"})\n"
-	    "role(\"side\", {identity=\"D:E:F\", policy=\"collapse\", fallback=\"base\"})\n"
-	    "group(\"g\", {side=\"1\"})\n"
+	    "workspace(\"g\", {\"side\"}, {\"base\", \"side\"})\n"
 	    "profile(\"p\", {open={duration_ms=71}, close={duration_ms=72, curve=\"linear\"}})\n"
 	    "idle({{timeout_ms=1000, action=\"dim\"}, {timeout_ms=2000, action=\"lock\"}})\n");
 	REQUIRE(shale_lua_reload(&server));
@@ -1057,12 +1066,11 @@ static void test_live_items_stay(void) {
 	    "config_for(\"A:B:C\", \"border_width\", \"x\")\n"
 	    "config_for(\"D:E:F\", \"border_width\", \"x\")\n"
 	    "monitor(\"D:E:F\", {scale=99, transform=\"180\"})\n"
-	    "role(\"side\", {identity=\"D:E:F\", policy=\"bogus\"})\n"
-	    "group(\"g\", {side=1})\n"
+	    "workspace(\"g\", {\"side\"}, {1})\n"
 	    "profile(\"p\", {open={duration_ms=\"x\"}, close={duration_ms=73, curve=\"bogus\"}})\n"
 	    "idle({{timeout_ms=500, action=\"dim\"}, {timeout_ms=\"x\", action=\"lock\"}})\n");
 	CHECK(!shale_lua_reload(&server));
-	CHECK(server.config_errors.count == 15);
+	CHECK(server.config_errors.count == 14);
 
 	struct shale_binding *b = shale_bindings_find(&server, "super+a");
 	CHECK(b != NULL && strcmp(b->command_argv[2], "live") == 0 && b->repeat_delay_ms == 70);
@@ -1095,51 +1103,12 @@ static void test_live_items_stay(void) {
 	output.monitor = &late;
 	shale_monitor_profile_apply_logical(&server, &output);
 	CHECK(strcmp(shale_config_get_for_monitor(&server, &late, "border_width"), "9") == 0);
-	struct shale_monitor_role *role = shale_monitor_role_find_by_name(&server, "side");
-	CHECK(role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE &&
-	      strcmp(shale_monitor_role_get_fallback_role(role), "base") == 0);
-	struct shale_workspace_group *g = shale_workspace_group_find(&server, "g");
-	CHECK(g != NULL && group_member_count(g) == 1);
+	CHECK(strcmp(live_lines(&server), "g side; g base,side") == 0);
 	struct shale_anim_profile_def def;
 	CHECK(shale_anim_profile_store_get(&server, "p", &def) && def.open.duration_ms == 71 &&
 	      def.close.duration_ms == 73 && def.close.curve.kind == SHALE_CURVE_LINEAR);
 	CHECK(server.idle.entry_count == 2 && server.idle.entries[0].timeout_ms == 1000);
 
-	forget_monitors(&server);
-	teardown_server(&server);
-}
-
-/* The role of a monitor is the one that has its identity now, or none (shale-kci). */
-static void test_reload_moves_and_drops_roles(void) {
-	static const struct {
-		const char *text;
-		const char *roles[2];
-	} rows[] = {
-	    {"role(\"x\", {identity=\"A:B:C\"}) role(\"y\", {identity=\"D:E:F\"})\n", {"x", "y"}},
-	    {"role(\"y\", {identity=\"A:B:C\"}) role(\"x\", {identity=\"D:E:F\"})\n", {"y", "x"}},
-	    {"role(\"x\", {identity=\"A:B:C\"})\n", {"x", ""}},
-	    {"role(\"x\", {identity=\"D:E:F\"})\n", {"", "x"}},
-	    {"", {"", ""}},
-	};
-	struct shale_server server;
-	setup_server(&server);
-	struct shale_output output = {.server = &server};
-	struct shale_monitor m[2] = {
-	    {.id = 1, .output = &output, .make = "A", .model = "B", .serial = "C"},
-	    {.id = 2, .output = &output, .make = "D", .model = "E", .serial = "F"}};
-	know_monitor(&server, &m[1]);
-	know_monitor(&server, &m[0]);
-	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
-		write_init_lua(rows[i].text);
-		CHECK(shale_lua_reload(&server));
-		for (int k = 0; k < 2; k++) {
-			if (strcmp(m[k].role, rows[i].roles[k]) != 0) {
-				fprintf(stderr, "FAIL row %zu, monitor %d: role '%s', want '%s'\n",
-					i, k, m[k].role, rows[i].roles[k]);
-				failures++;
-			}
-		}
-	}
 	forget_monitors(&server);
 	teardown_server(&server);
 }
@@ -1409,12 +1378,12 @@ static void test_stand_in_of_a_failed_module(void) {
 	    {"rule(\"foot\", {corner=s.corner})", 1},
 	    {"monitor(\"D:E:F\", s)", 1},
 	    {"monitor(\"D:E:F\", {pos=s.pos})", 1},
-	    {"monitor(\"D:E:F\", {desktop=s.names})", 1},
 	    {"profile(\"p\", s)", 1},
 	    {"profile(\"p\", {open=s.open})", 1},
 	    {"profile(\"p\", {open={tracks=s.tracks}})", 1},
-	    {"role(\"r\", s)", 1},
-	    {"group(\"g\", s)", 1},
+	    {"workspace(\"g\", s)", 1},
+	    {"workspace(\"g\", {s.screen})", 1},
+	    {"workspace(s.name, {\"b\"})", 1},
 	    {"autostart(s)", 1},
 	    {"autostart({s})", 1},
 	};
@@ -1424,7 +1393,7 @@ static void test_stand_in_of_a_failed_module(void) {
 		setup_server(&server);
 		write_init_lua("config(\"border_width\", 5) rule(\"foot\", {corner=5}) "
 			       "monitor(\"D:E:F\", {pos={5, 0}}) "
-			       "profile(\"p\", {open={duration_ms=5}}) group(\"g\", {r=\"1\"}) "
+			       "profile(\"p\", {open={duration_ms=5}}) workspace(\"g\", {\"a\"}) "
 			       "idle({{timeout_ms=5, action=\"lock\"}})\n");
 		REQUIRE(shale_lua_reload(&server));
 		char text[512];
@@ -1441,15 +1410,13 @@ static void test_stand_in_of_a_failed_module(void) {
 			live = owner_value(&server, 0) == 5;
 		} else if (strstr(rows[i].line, "rule(") != NULL) {
 			live = owner_value(&server, 3) == 5;
-		} else if (strstr(rows[i].line, "monitor(") != NULL &&
-			   strstr(rows[i].line, "desktop") == NULL) {
+		} else if (strstr(rows[i].line, "monitor(") != NULL) {
 			live = owner_value(&server, OWNER_MONITORS) == 5;
 		} else if (strstr(rows[i].line, "profile(\"p\", s)") != NULL ||
 			   strstr(rows[i].line, "open=s") != NULL) {
 			live = owner_value(&server, 1) == 5;
-		} else if (strstr(rows[i].line, "group(") != NULL) {
-			struct shale_workspace_group *g = shale_workspace_group_find(&server, "g");
-			live = g != NULL && group_member_count(g) == 1;
+		} else if (strstr(rows[i].line, "workspace(\"g") != NULL) {
+			live = strcmp(live_lines(&server), "g a") == 0;
 		}
 		if (server.config_errors.count != 1 + rows[i].errors || !live ||
 		    shale_bindings_find(&server, "super+z") == NULL) {
@@ -1628,12 +1595,11 @@ static void test_error_in_a_pcall_is_reported(void) {
 	remove_module("theme");
 }
 
-/* A role may be declared after the call that names it. */
-static void test_later_role_is_known(void) {
+/* A line may use a name that a later line gives. */
+static void test_later_name_is_known(void) {
 	static const char *const rows[] = {
-	    "config_for(\"later\", \"window_gap\", 5)\nrole(\"later\", {identity=\"G:H:I\"})",
-	    "role(\"x\", {identity=\"G\", fallback=\"later\"}) role(\"later\", {identity=\"J\"})",
-	    "group(\"g2\", {later=\"2\"})\nrole(\"later\", {identity=\"G:H:I\"})",
+	    "config_for(\"later\", \"window_gap\", 5)\nworkspace(\"later\", {\"any\"})",
+	    "config_for(\"later\", \"window_gap\", 5)\nmonitor(\"G:H:I\", {name=\"later\"})",
 	};
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		struct shale_server server;
@@ -1643,7 +1609,6 @@ static void test_later_role_is_known(void) {
 			fprintf(stderr, "FAIL %s: %s\n", rows[i], server.config_errors.text[0]);
 			failures++;
 		}
-		CHECK(shale_monitor_role_find_by_name(&server, "later") != NULL);
 		teardown_server(&server);
 	}
 }
@@ -1723,7 +1688,7 @@ static void test_config_for_the_old_monitor_name(void) {
 	CHECK(strlen(fake.monitor.name) == 127);
 	CHECK(strcmp(shale_config_get_for_monitor(&server, &fake.monitor, "border_width"), "6") ==
 	      0);
-	CHECK(shale_config_get(&server, "role:desk:window_gap") == NULL);
+	CHECK(shale_config_get(&server, "desktop:desk:window_gap") == NULL);
 	disconnect_monitor(&server, &fake);
 	teardown_server(&server);
 }
@@ -1736,9 +1701,9 @@ static void test_config_for_a_stale_scope(void) {
 	} rows[] = {
 	    {"monitor(\"D:E:F\", {name=\"new\"})\nconfig_for(\"desk\", \"window_gap\", \"bad\")\n",
 	     "init.lua:2: ", "window_gap", false},
-	    {"role(\"a\", {identity=\"G\"})\nrole(\"b\", {identity=\"G\"})\n"
-	     "config_for(\"a\", \"window_gap\", 5)\n",
-	     "init.lua:3: ", "config_for('a', ...): no such monitor", false},
+	    /* a workspace that the file does not have any more */
+	    {"workspace(\"b\", {\"any\"})\n\nconfig_for(\"1\", \"window_gap\", 5)\n",
+	     "init.lua:3: ", "config_for('1', ...): no such monitor or workspace", false},
 	    {"monitor(\"D:E:F\", {name=\"new\"})\nconfig_for(\"desk\", \"window_gap\", 5)\n",
 	     "init.lua:2: ", "config_for('desk', ...): no such monitor", true},
 	    {"monitor(\"D:E:F\", {name=\"a\"})\nmonitor(\"D:E:F\", {name=\"new\"})\n"
@@ -1875,10 +1840,10 @@ static void write_random_module(const char *name, bool init) {
 	    "monitor(\"A:B:%u\", {pos={\"x\"}, scale=99})",
 	    "profile(\"p%u\", {open={duration_ms=%u}})",
 	    "profile(\"p%u\", {open={duration_ms=\"x\"}, close=5})",
-	    "role(\"o%u\", {identity=\"A:B:%u\"})",
-	    "role(\"o%u\", {policy=5})",
-	    "group(\"g%u\", {o1=\"%u\"})",
-	    "group(\"g%u\", {o1=5})",
+	    "workspace(\"w%u\", {\"o%u\"}, each(\"external\"))",
+	    "workspace(\"w%u\", {\"o%u\", \"any\"})",
+	    "workspace(\"w%u\", {\"o1\"}, 5)",
+	    "workspace(\"w%u\", {5})",
 	    "idle({{timeout_ms=%u, action=\"dim\"}})",
 	    "idle({{timeout_ms=\"x%u\"}})",
 	    "autostart({\"true\", {}}) -- %u",
@@ -1938,11 +1903,6 @@ static char *live_config(struct shale_server *server) {
 		if (shale_anim_profile_store_get(server, name, &def)) {
 			fprintf(f, "%s %u\n", name, def.open.duration_ms);
 		}
-		snprintf(name, sizeof(name), "o%d", i);
-		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, name);
-		fprintf(f, "%s %s\n", name, role ? shale_monitor_role_get_identity(role) : "-");
-		snprintf(name, sizeof(name), "g%d", i);
-		fprintf(f, "%s %d\n", name, shale_workspace_group_find(server, name) != NULL);
 		snprintf(name, sizeof(name), "A:B:%d", i);
 		struct shale_monitor_profile_value want = {.field = MON_PROFILE_POS};
 		const struct shale_monitor_profile_value *v =
@@ -1953,6 +1913,7 @@ static char *live_config(struct shale_server *server) {
 		v = shale_monitor_profile_find(server, name, &want);
 		fprintf(f, " %s\n", v ? v->value : "-");
 	}
+	fprintf(f, "lines %s\n", live_lines(server));
 	fclose(f);
 	return text;
 }
@@ -2016,8 +1977,7 @@ static void test_reload_ends_as_a_start(void) {
 	    "config_for(\"A:B:%u\", \"border_width\", %u)\n",
 	    "monitor(\"A:B:%u\", {pos={%u, 0}})\n",
 	    "profile(\"p%u\", {open={duration_ms=%u}})\n",
-	    "role(\"o%u\", {identity=\"A:B:\" .. %u})\n",
-	    "group(\"g%u\", {o1=\"%u\", o2=\"1\"})\n",
+	    "workspace(\"w%u\", {\"o%u\", \"any\"}, {\"o4\"})\n",
 	    "idle({{timeout_ms=%u + %u, action=\"dim\"}})\n",
 	};
 	random_state = 2654435761U;
@@ -2037,7 +1997,7 @@ static void test_reload_ends_as_a_start(void) {
 		}
 		write_init_lua(text);
 		if (!shale_lua_reload(&server)) {
-			continue; /* two monitors with one role: the live one stays */
+			continue; /* a workspace twice: the live one stays */
 		}
 		struct shale_server fresh;
 		setup_server(&fresh);
@@ -2065,7 +2025,7 @@ static void test_refused_outputs_change_nothing_else(void) {
 	    "bind(\"super+1\", \"true\")\nrule(\"r1\", {opacity=0.5})\n"
 	    "config{window_gap=7, border_width=4}\nmonitor(\"A:B:1\", {pos={8, 0}})\n"
 	    "config_for(\"A:B:1\", \"border_width\", 6)\nprofile(\"p1\", {open={duration_ms=9}})\n"
-	    "role(\"o1\", {identity=\"D:E:F\"})\ngroup(\"g1\", {o1=\"1\"})\n"
+	    "workspace(\"w1\", {\"D:E:F\", \"any\"})\n"
 	    "idle({{timeout_ms=5, action=\"dim\"}})\n";
 	char refused[1024];
 	snprintf(refused, sizeof(refused),
@@ -2259,10 +2219,9 @@ int main(void) {
 	test_config_for_unknown_scope_is_skipped();
 	test_missing_init_lua_is_not_an_error();
 	test_startup_default_registers_binds();
-	test_role_group_staged_and_applied();
-	test_role_syntax_error_rejects_atomically();
-	test_role_invalid_policy_is_skipped();
-	test_group_over_member_limit_is_skipped();
+	test_workspace_lines();
+	test_reload_keeps_skipped_workspace();
+	test_unknown_screen_is_a_warning();
 	test_monitor_output_fields_validate();
 	test_monitor_output_fields_stored();
 	test_long_monitor_identity_matches_itself();
@@ -2274,7 +2233,6 @@ int main(void) {
 	test_pcall_over_limit_stages_nothing();
 	test_bad_item_is_skipped();
 	test_live_items_stay();
-	test_reload_moves_and_drops_roles();
 	test_owner_config_survives_each_broken_module();
 	test_pcall_sees_an_error_in_setup();
 	test_failed_module_is_skipped();
@@ -2282,7 +2240,7 @@ int main(void) {
 	test_stand_in_of_a_failed_module();
 	test_pcall_require_keeps_what_worked();
 	test_error_in_a_pcall_is_reported();
-	test_later_role_is_known();
+	test_later_name_is_known();
 	test_refused_outputs_leave_the_store();
 	test_config_for_the_old_monitor_name();
 	test_config_for_a_stale_scope();

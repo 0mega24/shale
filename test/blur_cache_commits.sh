@@ -47,7 +47,7 @@ perf_field() { "$SHALEC_BIN" query --perf | sed -n "s/.*\"$1\":\([0-9]*\).*/\1/p
 perf_blur_active() { perf_field blur_nodes_active; }
 blur_windows() { "$SHALEC_BIN" query --blur | grep -o '"kind":"window"' | wc -l; }
 blur_counts_are() { [ "$(perf_blur_active)" -eq "$1" ] && [ "$(blur_windows)" -eq "$2" ]; }
-"$SHALEC_BIN" monitor -d blur-a blur-b || fail "monitor -d blur-a blur-b failed"
+workspaces 'workspace("blur-a", {"any"}) workspace("blur-b", {"any"})'
 "$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true failed"
 "$SHALEC_BIN" rule -a blur-probe blur=on || fail "rule -a blur-probe failed"
 # 1276x716 fills the tile inside its 2 px border, so shale does not crop it.

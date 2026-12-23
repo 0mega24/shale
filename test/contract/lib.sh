@@ -139,6 +139,19 @@ else:
 ' "$XDG_RUNTIME_DIR/fv_monitors.json"
 }
 
+# workspaces <lua>: init.lua is only this from now on. The outputs are HEADLESS-1, -2 and so on.
+workspaces() {
+	mkdir -p "$XDG_CONFIG_HOME/shale"
+	printf '%s\n' "$1" >"$XDG_CONFIG_HOME/shale/init.lua"
+	kill -USR1 "$SHALE_PID"
+	"$SHALEC_BIN" query -M >/dev/null || fail "workspaces: no answer after the reload"
+	[ -z "$(config_errors)" ] || fail "workspaces: $(config_errors)"
+}
+
+config_errors() {
+	"$SHALEC_BIN" wm -d | python3 -c 'import json, sys; print(*json.load(sys.stdin)["config_errors"])'
+}
+
 # Headless hotplug: SIGUSR2 adds an output, SIGHUP removes the newest one (src/main.c).
 add_monitor() {
 	count=$(monitor_count)

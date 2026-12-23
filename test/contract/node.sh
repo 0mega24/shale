@@ -124,10 +124,7 @@ sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
 	"$SHALEC_BIN" node -C forward || fail "node -C forward failed"
 	"$SHALEC_BIN" node -C backward || fail "node -C backward failed"
 
-	# Real desktop transfer: add a throwaway empty desktop to move into
-	# (the ring may hold one desktop or more, depending on the earlier
-	# fragments in this family).
-	"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for node -d coverage) failed"
+	# Real desktop transfer: chat is empty.
 	nid=$("$SHALEC_BIN" query -T -n focused.window | sed -n 's/.*"id":"\(0x[0-9a-f]*\)".*/\1/p')
 	case "$nid" in
 		0x*) ;;
@@ -212,10 +209,6 @@ sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
 	esac
 	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 (fullscreen desktop-scoping restore) failed"
 	"$SHALEC_BIN" node "$nid" -t tiled || fail "node $nid -t tiled (restore after fullscreen desktop-scoping coverage) failed"
-
-	"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (to remove it empty) failed"
-	"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
-	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after chat cleanup) failed"
 
 	EXPECT_FAIL_CONTAINS="no such desktop"
 	expect_fail "node -d nonexistent" "$SHALEC_BIN" node -d nonexistent
@@ -463,7 +456,6 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
                   for w in json.load(sys.stdin)) else 1)
 ' "$1" "$2"
 		}
-		"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for cross-desktop node -s) failed"
 		"$SHALEC_BIN" node "$id_b" -d chat || fail "node $id_b -d chat (cross-desktop node -s) failed"
 		wait_until "node -d chat should hide $id_b" 5 window_visible_is "$id_b" false
 		# Only a window with no hidden flag, on a shown desktop, is drawn (shale-cyu).
@@ -487,13 +479,10 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 			window_visible_is "$id_b" false
 		"$SHALEC_BIN" node "$id_b" -s "$id_a" || fail "node $id_b -s $id_a (swap back) failed"
 		"$SHALEC_BIN" node "$id_b" -d phase3 || fail "node $id_b -d phase3 (restore) failed"
-		"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (to remove it empty) failed"
-		"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
 		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after cross-desktop swap) failed"
 
 		# A preselected space can be taken, or its window can leave: SHALE_CHECK_MODEL checks the tree.
 		# --add-void leaves an empty leaf, which keeps the desktop, so it is not removed after.
-		"$SHALEC_BIN" monitor -a presel || fail "monitor -a presel failed"
 		"$SHALEC_BIN" node "$id_a" -d presel || fail "node $id_a -d presel failed"
 		"$SHALEC_BIN" node "$id_b" -d presel || fail "node $id_b -d presel failed"
 		"$SHALEC_BIN" desktop -f presel || fail "desktop -f presel failed"

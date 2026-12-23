@@ -13,7 +13,7 @@ from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 DOC = Path(__file__).resolve().parents[2]/'docs/stream.md'
-CONFIG = 'monitor("unknown:unknown:HEADLESS-1", {name = "main", desktop = {"1", "2"}})'
+CONFIG = 'monitor("unknown:unknown:HEADLESS-1", {name = "main"}) workspace("1", {"main"}) workspace("2", {"main"})'
 # What a line of the example that starts with # stands for.
 EVENTS = {'an editor opens': ('open', 'editor'), 'the editor closes': ('close', 'editor')}
 

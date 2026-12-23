@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "ipc.h"
+#include "lines.h"
 
 static int failures = 0;
 
@@ -48,14 +49,14 @@ static void build_grid(struct shale_server *server) {
 	wl_list_init(&server->floating.entries);
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
-	shale_workspace_group_store_init(server);
 	shale_scratchpad_init(server);
-	shale_monitor_init_single(server);
-	server->mon->session_suspended = true; /* live without an output */
+	shale_placement_init(server);
+	set_lines(server, "main A,eDP-1,any; two B,desk-right,any");
+	static struct shale_output output;
+	output = (struct shale_output){0};
+	shale_monitor_bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
 	server->mon->desk->root = root;
 	server->mon->desk->focus = nw;
-	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name), "main");
-	snprintf(server->mon->name, sizeof(server->mon->name), "eDP-1");
 }
 
 static void free_tree(struct shale_node *n) {
@@ -276,7 +277,7 @@ static void test_desktop_index_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_desktop *first = server.mon->desk_head;
-	struct shale_desktop *second = shale_monitor_add_desktop(&server, server.mon, "two");
+	struct shale_desktop *second = shale_placement_find(&server, "two");
 
 	struct ipc_selector one = {0};
 	one.present = true;
@@ -302,13 +303,11 @@ static void test_monitor_qualified_desktop_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_monitor *left = server.mon;
-	snprintf(left->desk->name, sizeof(left->desk->name), "3");
-
-	struct shale_output out_left = {0}, out_right = {0};
-	shale_monitor_bind_output(&server, &out_left, "eDP-1", left->rectangle);
+	struct shale_output out_right = {0};
 	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
 								(struct wlr_box){200, 0, 200, 200});
 	struct shale_desktop *right_two = right->desk;
+	snprintf(left->desk->name, sizeof(left->desk->name), "3");
 	snprintf(right_two->name, sizeof(right_two->name), "2");
 
 	struct ipc_selector qualified = {
@@ -365,8 +364,6 @@ static void test_commands_without_monitor(void) {
 		enum ipc_status status;
 	} cases[] = {
 	    {{"desktop", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
-	    {{"desktop", "-n", "x"}, 3, IPC_EXEC_ERROR},
-	    {{"desktop", "-r"}, 2, IPC_EXEC_ERROR},
 	    {{"node", "-f", "last"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "next"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "prev"}, 3, IPC_EXEC_ERROR},

@@ -124,9 +124,10 @@ runtime = tempfile.TemporaryDirectory(prefix='shale-place-')
 env = headless_env(runtime.name, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click')
 write_config(env, '''config("animation.profile", "none")
 config("border_width", 0)
-role("main", {identity = "unknown:unknown:HEADLESS-1"})
-role("parks", {identity = "unknown:unknown:HEADLESS-2", policy = "park"})
-role("collapses", {identity = "unknown:unknown:HEADLESS-3", policy = "collapse", fallback = "main"})
+workspace("one", {"HEADLESS-1"})
+workspace("two", {"HEADLESS-1"})
+workspace("on HEADLESS-2", {"HEADLESS-2"})
+workspace("on HEADLESS-3", {"HEADLESS-3", "HEADLESS-1"})
 ''')
 clients = {}
 server = start_shale(env, os.path.join(runtime.name, 'shale.log'))
@@ -135,7 +136,6 @@ driver = subprocess.Popen([env['INPUT_DRIVER_BIN']], env=env, text=True, stdin=s
 try:
     assert driver.stdout.readline().strip() == 'ready'
     ipc('monitor', '-f', 'HEADLESS-1')
-    ipc('monitor', '-a', 'one', 'two')
     assert json.loads(ipc('query', '-M', '--json'))[1]['rectangle']['x'] == 1280
     for state in ('fullscreen', 'floating'):
         for app, name, action, after in BETWEEN:
@@ -185,7 +185,6 @@ try:
 
     # The monitor of its desktop goes and comes back: the tree stays, and the window returns to its place.
     for output in ('HEADLESS-2', 'HEADLESS-3'):
-        ipc('monitor', output, '-a', 'on ' + output)
         for state in ('fullscreen', 'floating'):
             before = fresh('on ' + output)
             node('B', '-t', state)
@@ -271,8 +270,8 @@ try:
     check('a void and a place, a new window', layout()['B'], (0, 0, 1280, 720))
     close('B')
     node('A', '-t', 'tiled')
+    ipc('desktop', '--add-void')
     node('A', '-t', 'fullscreen')
-    ipc('desktop', '-R')
     spawn('B')
     node('A', '-t', 'tiled')
     check('a void beside a fullscreen window, a new window', area(layout().values()), SCREEN)

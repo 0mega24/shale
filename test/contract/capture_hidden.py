@@ -24,8 +24,7 @@ ROWS = [  # what hides it, the steps, and the steps back
     ('its screen disabled', 'ipc monitor HEADLESS-2 --enabled false', 'ipc monitor HEADLESS-2 --enabled true')]
 BEFORE = {'the scratchpad': 'node a -f; ipc scratchpad demote; ipc scratchpad toggle last',
           'an unplug of all screens': 'ipc scratchpad promote last; node a -t tiled',
-          'an unplug that parks it': 'ipc group -r side unknown:unknown:HEADLESS-2; ipc group --policy side park; '
-                                     'node a -m HEADLESS-2 -f'}
+          'an unplug that parks it': 'node a -m HEADLESS-2 -f'}
 
 
 class Captured(Stage):
@@ -47,8 +46,9 @@ class Captured(Stage):
             self.wire(*step.split(' '))
 
 
-with Captured('config("idle.power_fade_duration_ms", 0)\n') as stage:
-    stage.do('modes; ipc desktop -n home; ipc monitor HEADLESS-1 -a other')
+WORKSPACES = 'workspace("home", {"HEADLESS-1"}) workspace("other", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})\n'
+with Captured(WORKSPACES + 'config("idle.power_fade_duration_ms", 0)\n') as stage:
+    stage.do('modes')
     stage.open('cover')
     window = stage.open('a')
     stage.hand('capture', 'a')

@@ -16,6 +16,7 @@ LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
        ["blur.radius"] = 4, ["blur.noise"] = 0}
+workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2"})
 '''
 
 
@@ -262,8 +263,6 @@ def memory(stage, x):
     recorder('watch', LEFT, *map(str, stage.box('a')))
     width, height = (stage.windows()['x']['rectangle'][k] for k in ('width', 'height'))
     place = [str(n) for n in stage.box('x', 0, 0, width, height)]
-    home = stage.windows()['x']['desktop']['name']
-    stage.ipc('monitor', LEFT, '-a', 'away')
 
     def close():
         x('close', 'x')
@@ -276,7 +275,7 @@ def memory(stage, x):
     wrong = []
     for what, hide, show in (
             ('it is there', lambda: None, lambda: None),
-            ('it comes to the desktop', lambda: stage.node('x', '-d', 'away'), lambda: stage.node('x', '-d', home)),
+            ('it comes to the desktop', lambda: stage.node('x', '-d', 'away'), lambda: stage.node('x', '-d', 'home')),
             ('it opens', close, lambda: x('open', 'x', 'fixed')),
             ('it gets the rule and opens', lambda: (close(), stage.ipc('rule', '-r', 'all')), rule_and_open)):
         hide()

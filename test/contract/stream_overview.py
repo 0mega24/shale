@@ -16,8 +16,7 @@ WIDTH, HEIGHT, EDGE = 2 * 1280, 720, 4
 CARD, SELECTED = b'\x80\x80\x80', b'\x5c\xc4\xc4'
 CONFIG = r'''config{["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
 profile("slow", {open = {tracks = {"opacity"}, duration_ms = 90, curve = "ease-out"}, close = {tracks = {"opacity"}, duration_ms = 10, curve = "ease-out"}, geometry = {tracks = {"scale"}, duration_ms = 70}})
-monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})
-monitor("unknown:unknown:HEADLESS-2", {desktop = {"three"}})
+workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("three", {"HEADLESS-2"})
 rule("hidden", {desktop = "two"})
 bind("super+e", "\"$SHALEC_BIN\" overview toggle")
 rule("Pineapple", {desktop = "three"})

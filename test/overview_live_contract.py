@@ -51,8 +51,7 @@ def run(name, target, dim, shown):
                 client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE, stdout=out, text=True)
             wait_until(lambda: 'ready' in log.read_text(), desc='the window')
             if not shown:
-                shalec('monitor', '-a', 'other')
-                shalec('desktop', '-f', 'other')
+                shalec('desktop', '-f', '2')
             shalec('overview', 'open', '--mode', 'expose')
             wait_until(lambda: card('ffff00') > 60, desc='the card')
             time.sleep(.5)  # the open animation has no observable end

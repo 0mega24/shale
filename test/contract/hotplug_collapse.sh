@@ -1,17 +1,9 @@
-# shale-bf9.25: unplugging a focused monitor whose role collapses hides its windows on the
-# destination, keeps floating windows inside the destination and moves focus to a visible window.
+# shale-bf9.25: a focused monitor is unplugged and its windows go to another one. They are hidden there,
+# a floating one is inside its new monitor, and the focus moves to a visible window.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
-	collapse_monitor=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-m = json.load(sys.stdin)[-1]
-i = m["identity"]
-print(m["name"], "%s:%s:%s" % (i["make"], i["model"], i["serial"]))
-')
-	collapse_name=${collapse_monitor%% *}
-	collapse_identity=${collapse_monitor#* }
-	"$SHALEC_BIN" group -r collapse-focus "$collapse_identity" || fail "group -r collapse-focus failed"
-	"$SHALEC_BIN" group --policy collapse-focus collapse || fail "group --policy collapse failed"
+	workspaces 'workspace("base", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2", "any"})'
+	collapse_name=$("$SHALEC_BIN" query -M | tail -n1)
 	base_name=$("$SHALEC_BIN" query -M | head -n1)
 	"$SHALEC_BIN" monitor -f "$base_name" || fail "monitor -f $base_name failed"
 	SHALE_HEADLESS_APP_ID=CollapseA "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
@@ -59,11 +51,4 @@ assert w["CollapseB"]["visible"], w["CollapseB"]
 	CLIENT_PID=""
 	CLIENT_PID2=""
 	CLIENT_PID3=""
-	live_identity=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-i = json.load(sys.stdin)[0]["identity"]
-print("%s:%s:%s" % (i["make"], i["model"], i["serial"]))
-')
-	# Ends the collapse, so a later monitor with this identity is not restored.
-	"$SHALEC_BIN" group -m collapse-focus "$live_identity" || fail "hotplug_collapse: reclaim failed"
 fi
