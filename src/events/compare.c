@@ -12,7 +12,7 @@ static char **string_of(const struct shale_record_field *field, void *row) {
 /* The new record gets its own strings, the old one's where they are equal: after this, two records
  * are equal when their bytes are. */
 static void own_strings(const struct shale_record_type *type, void *was, void *now) {
-	for (size_t i = 0; i < type->field_count && type->fields[i].kind == SHALE_FIELD_TEXT; i++) {
+	for (size_t i = 0; i < type->field_count && type->fields[i].kind <= SHALE_FIELD_IDS; i++) {
 		char **to = string_of(&type->fields[i], now);
 		if (was != NULL && strcmp(*string_of(&type->fields[i], was), *to) == 0) {
 			*to = *string_of(&type->fields[i], was);
@@ -43,7 +43,7 @@ static const char *difference(const struct shale_record_type *type, const char *
 
 /* Frees the strings of a record, but not those that the new one took over. */
 static void free_strings(const struct shale_record_type *type, void *row, void *now) {
-	for (size_t i = 0; i < type->field_count && type->fields[i].kind == SHALE_FIELD_TEXT; i++) {
+	for (size_t i = 0; i < type->field_count && type->fields[i].kind <= SHALE_FIELD_IDS; i++) {
 		char *string = *string_of(&type->fields[i], row);
 		if (now == NULL || *string_of(&type->fields[i], now) != string) {
 			free(string);
@@ -202,8 +202,8 @@ static void sync_marked(struct shale_events *events) {
 static void end_turn(void *data) {
 	struct shale_events *events = data;
 	sync_marked(events);
-	/* The focus is one small record, and a turn that marks something else can move it too. */
-	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS;
+	/* These are few, and any other change can move the focus or change a stack. */
+	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_SCREENS;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
@@ -329,5 +329,6 @@ void shale_events_finish(struct shale_server *server) {
 		free(events->spare[kind].rows);
 	}
 	free(events->windows);
+	free(events->stacks);
 	free(events);
 }

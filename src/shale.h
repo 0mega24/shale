@@ -1291,6 +1291,8 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen);
 bool shale_monitor_live(const struct shale_monitor *m);
+/* The live monitor that shows t, or NULL. */
+struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 /* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
  * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */

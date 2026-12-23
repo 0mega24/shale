@@ -554,7 +554,7 @@ if wayland_client.found()
     contract_seeds = [9, 15, 21, 22, 26, 28]
     foreach seed : range(1, 47)
       contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',
-                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO'],
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'INPUT_DRIVER_BIN'],
                          'suite': contract_seeds.contains(seed) ? 'contract' : 'stress', 'timeout': 300}
     endforeach
   endif

@@ -11,6 +11,7 @@ check its own model after each command, and the sanitizer build stops at the fir
 import os
 import random
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -32,6 +33,10 @@ RULES = {
 }
 # As fake_edid.so reads them. One is longer than most: 128 bytes did not hold it (shale-abk6.5).
 MONITORS = ['DP-1 Acme One 1', f'DP-2 {"Long" * 15} {"Name" * 15} {"2" * 30}', 'DP-3 Acme Three 3']
+
+
+def covers(box, x, y):
+    return box['x'] <= x < box['x'] + box['width'] and box['y'] <= y < box['y'] + box['height']
 
 
 def lua(value):
@@ -333,6 +338,32 @@ class Walk:
             assert w['focused'], f'{window.name} does not get the focus: {w}'
         return w['focused']
 
+    def click(self):
+        """In the middle of a window, if possible one with others there. The one that is in front gets the focus."""
+        if self.locker or not self.windows:
+            return False
+        screens = [screen for screen in self.stream.screens.values() if screen['connected']]
+        spots = []
+        for screen in screens:
+            stack = [self.stream.windows[str(id)] for id in screen['stack']]
+            for box in [w['box'] for w in stack]:
+                x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
+                there = [w for w in stack if covers(w['box'], x, y)]
+                if covers(screen['box'], x, y):
+                    spots.append((x, y, there))
+        if not spots:
+            return False
+        x, y, there = self.rng.choice([spot for spot in spots if len(spot[2]) > 1] or spots)
+        left, top = (min(s['box'][at] for s in screens) for at in 'xy')
+        right, bottom = (max(s['box'][at] + s['box'][size] for s in screens) for at, size in (('x', 'width'), ('y', 'height')))
+        subprocess.run([os.environ['INPUT_DRIVER_BIN']], env=self.session.env, check=True, text=True, stdout=subprocess.DEVNULL,
+                       input=f'move {x - left} {y - top} {right - left} {bottom - top}\nbutton 1\nbutton 0\nquit\n')
+        self.stream.catch_up()
+        names = [w['app_id'] for w in there]
+        focus = self.stream.windows.get(str(self.stream.focus['window']))
+        assert focus and focus['app_id'] == names[0], f'{names} are at {x},{y}, and the click went to {focus}'
+        return names
+
     def desktops(self):
         a, b = self.desktop(), self.desktop()
         command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-m', self.monitor()), (a, '-l', 'next')])
@@ -472,7 +503,7 @@ class Walk:
 
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
-                Walk.focus: 3, Walk.desktops: 3, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3,
+                Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3,
                 Walk.roles: 1, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
 
 

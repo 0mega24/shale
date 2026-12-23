@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
 #include <wlr/types/wlr_output.h>
 
-#include "events/records.h"
+#include "events/events.h"
 #include "ipc.h"
 
 void *shale_records_add(struct shale_records *records, uint32_t id) {
@@ -36,6 +37,8 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 	return NULL;
 }
 
+#define STACK_ENTRY sizeof("4294967295,")
+
 static const char *text(const char *s) { return s != NULL ? s : ""; }
 
 static uint32_t live_screen(const struct shale_monitor *m) {
@@ -45,9 +48,37 @@ static uint32_t live_screen(const struct shale_monitor *m) {
 	return m->id;
 }
 
+/* As the lookup under the pointer: the top of the scene first, and no window that hides. */
+static void write_stack(struct shale_server *server, const struct shale_monitor *m, char *text) {
+	*text = '\0';
+	for (int i = SHALE_FX_LAYER_COUNT - 1; i >= 0; i--) {
+		if (server->fx_layers[i] == NULL) {
+			continue; /* a unit test has no scene */
+		}
+		struct wlr_scene_node *node;
+		wl_list_for_each_reverse(node, &server->fx_layers[i]->children, link) {
+			struct shale_toplevel *toplevel = node->data;
+			if (toplevel != NULL && toplevel->scene_tree != NULL &&
+			    node == &toplevel->scene_tree->node && node->enabled &&
+			    !shale_toplevel_hiding(toplevel) &&
+			    shale_monitor_showing(server, toplevel) == m) {
+				text += snprintf(text, STACK_ENTRY, "%u,", toplevel->id);
+			}
+		}
+	}
+}
+
 static void collect_screens(struct shale_server *server, const struct shale_records *was,
 			    struct shale_records *now) {
 	const struct shale_monitor *primary = shale_primary_monitor(server);
+	/* Space for each screen to have all windows. The records borrow it until the next turn. */
+	size_t size = ((size_t)wl_list_length(&server->capture_toplevels) + 1) * STACK_ENTRY;
+	size_t screens = 0;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		screens++;
+	}
+	char *stack = server->events->stacks =
+	    shale_xrealloc(server->events->stacks, (screens + 1) * size);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		struct shale_screen_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
@@ -56,6 +87,9 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 		r->role = m->role;
 		r->connected = shale_monitor_live(m);
 		r->primary = m == primary;
+		write_stack(server, m, stack);
+		r->stack = stack;
+		stack += size;
 		if (m->output != NULL) {
 			r->box = m->rectangle;
 			r->area = shale_monitor_content_rect(m);
@@ -217,11 +251,17 @@ static const struct ipc_name modes[] = {
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
 static const struct shale_record_field screen_fields[] = {
-    FIELD(screen, identity, TEXT),  FIELD(screen, connector, TEXT),
-    FIELD(screen, name, TEXT),	    FIELD(screen, role, TEXT),
-    FIELD(screen, connected, BOOL), FIELD(screen, primary, BOOL),
-    FIELD(screen, box, BOX),	    FIELD(screen, area, BOX),
-    FIELD(screen, scale, SCALE),    FIELD(screen, transform, TRANSFORM),
+    FIELD(screen, identity, TEXT),
+    FIELD(screen, connector, TEXT),
+    FIELD(screen, name, TEXT),
+    FIELD(screen, role, TEXT),
+    FIELD(screen, stack, IDS),
+    FIELD(screen, connected, BOOL),
+    FIELD(screen, primary, BOOL),
+    FIELD(screen, box, BOX),
+    FIELD(screen, area, BOX),
+    FIELD(screen, scale, SCALE),
+    FIELD(screen, transform, TRANSFORM),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),

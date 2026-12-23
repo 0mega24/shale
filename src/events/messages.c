@@ -152,11 +152,23 @@ static yyjson_mut_val *flags_value(yyjson_mut_doc *doc, const struct ipc_name *w
 	return list;
 }
 
+static yyjson_mut_val *ids_value(yyjson_mut_doc *doc, const char *ids) {
+	yyjson_mut_val *list = yyjson_mut_arr(doc);
+	while (*ids != '\0') {
+		char *end;
+		yyjson_mut_arr_add_uint(doc, list, strtoul(ids, &end, 10));
+		ids = end + (*end == ',');
+	}
+	return list;
+}
+
 static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_events *events,
 				   const struct shale_record_field *field, const void *at) {
 	switch (field->kind) {
 	case SHALE_FIELD_TEXT:
 		return shale_text_value(doc, *(const char *const *)at);
+	case SHALE_FIELD_IDS:
+		return ids_value(doc, *(const char *const *)at);
 	case SHALE_FIELD_ID:
 		if (*(const uint32_t *)at == 0) {
 			return yyjson_mut_null(doc);
