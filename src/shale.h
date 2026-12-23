@@ -1636,6 +1636,7 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
+void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content);
 /* Call after a change of the focused window or monitor. When the current event is done, the
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */
