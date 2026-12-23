@@ -347,7 +347,6 @@ class Walk:
         self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and
                           self.try_ipc('scratchpad', 'promote', window.name), f'{window.name} in the scratchpad')
         window.in_scratchpad = False
-        window.flags |= {'locked'}
 
     def focus(self):
         if not self.shown():
