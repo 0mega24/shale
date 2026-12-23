@@ -2151,6 +2151,7 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_NAME});
 		if (m->output == NULL && name != NULL) { /* parked: config_for sees the new name */
 			SHALE_STR_COPY(m->name, name->str);
+			shale_events_mark(server, SHALE_EVENTS_SCREENS);
 		}
 	}
 }

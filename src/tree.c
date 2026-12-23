@@ -237,6 +237,8 @@ static void swap_windows(struct shale_node *a, struct shale_node *b) {
 	struct shale_node old = *a;
 	place_window_of(a, b);
 	place_window_of(b, &old);
+	shale_events_mark_window(a->client);
+	shale_events_mark_window(b->client);
 	if (a->client != NULL) {
 		a->client->node = a;
 	}
@@ -343,6 +345,7 @@ static struct shale_node *first_splittable_leaf(struct shale_server *server,
 
 static void emit_node_add(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_node *n) {
+	shale_events_mark_window(n->client);
 	struct shale_event e = {0};
 	e.type = EVENT_NODE_ADD;
 	if (d->monitor != NULL) {
@@ -554,6 +557,9 @@ void shale_tree_drop_places(struct shale_server *server, struct shale_monitor *m
 /* Hang the parentless subtree r on d as one split next to d's root; r keeps its layout. */
 void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
 			      struct shale_node *r) {
+	for (struct shale_node *n = shale_first_extrema(r); n != NULL; n = shale_next_leaf(n, r)) {
+		shale_events_mark_window(n->client);
+	}
 	if (d->root == NULL) {
 		d->root = r;
 		d->focus = shale_first_extrema(r);
@@ -773,6 +779,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 
 	free(n);
 	toplevel->node = NULL;
+	shale_events_mark_window(toplevel);
 
 	emit_node_remove(server, d, removed_id);
 	shale_tree_relayout_monitor(server, d->monitor);
@@ -819,6 +826,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 
 	struct shale_desktop *owner = shale_node_owning_desktop(server, n);
 	n->state = NODE_FLOATING;
+	shale_events_mark_window(toplevel);
 	leave_place(server, toplevel);
 	if (owner == NULL) {
 		owner = shale_focused_desktop(server);
@@ -858,6 +866,7 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 	shale_presel_free(server, toplevel->node);
 	free(toplevel->node);
 	toplevel->node = NULL;
+	shale_events_mark_window(toplevel);
 
 	emit_node_remove(server, d, removed_id);
 }
@@ -965,6 +974,7 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 	if (n == NULL || desktop == NULL) {
 		return false;
 	}
+	shale_events_mark_window(toplevel);
 
 	struct shale_node *place = n->place;
 	if (place != NULL && shale_node_owning_desktop(server, place) == desktop) {
@@ -1021,6 +1031,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	}
 	/* A window moved off a collapsed desktop stays where the user puts it. */
 	memset(&n->home, 0, sizeof(n->home));
+	shale_events_mark_window(toplevel);
 
 	if (floating != NULL) {
 		floating->desktop = dest;
@@ -1302,6 +1313,7 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 		dest->root = split;
 	}
 	dest->focus = moving;
+	shale_events_mark_window(toplevel);
 
 	bool visible = node_drawn(dest, moving);
 	if (toplevel->scene_tree != NULL) {
@@ -1468,6 +1480,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	}
 
 	shale_toplevel_set_fullscreen(toplevel, enable);
+	shale_events_mark_window(toplevel);
 
 	if (enable) {
 		n->saved_geometry = n->rectangle;
@@ -1524,6 +1537,7 @@ void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer laye
 	if (toplevel == NULL) {
 		return;
 	}
+	shale_events_mark_window(toplevel);
 	if (toplevel->node == NULL) {
 		/* The scratchpad keeps it for promote. */
 		if (toplevel->scratchpad_entry != NULL) {
@@ -1543,6 +1557,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	unsigned int *flags =
 	    toplevel->node != NULL ? &toplevel->node->flags : &toplevel->scratchpad_entry->flags;
 	bool changed = ((*flags & bit) != 0) != value;
+	shale_events_mark_window(toplevel);
 	if (value) {
 		*flags |= bit;
 	} else {

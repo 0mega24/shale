@@ -45,6 +45,8 @@ shale_lib_sources = files(
   'workspace_group.c',
   'tree.c',
   'model_check.c',
+  'events/compare.c',
+  'events/records.c',
   'tree_presel.c',
   'tree_floating.c',
   'tree_effects.c',

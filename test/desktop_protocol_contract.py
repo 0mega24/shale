@@ -37,7 +37,7 @@ initial_maximized = {'initial-maximized': 'tiled', 'initial-maximized-floating':
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
-    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2', SHALE_CHECK_MODEL='1')
+    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2')
 
     def start(binary, label, extra=None):
         path = Path(runtime) / (label + '.log')

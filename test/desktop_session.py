@@ -26,7 +26,7 @@ def headless_env(runtime, **extra):
     """Environment for an isolated headless shale in runtime; never the outer display."""
     env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(Path(runtime, 'config')),
                WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless', WLR_RENDERER='gles2',
-               WLR_LIBINPUT_NO_DEVICES='1')
+               WLR_LIBINPUT_NO_DEVICES='1', SHALE_CHECK_MODEL='1')
     env.pop('DISPLAY', None)
     env.update(extra)
     return env

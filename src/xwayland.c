@@ -422,12 +422,14 @@ static void xwayland_surface_request_fullscreen(struct wl_listener *listener, vo
 static void xwayland_surface_set_title(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
+	shale_events_mark_window(toplevel);
 	shale_foreign_toplevel_update(toplevel);
 }
 
 static void xwayland_surface_set_class(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_class);
+	shale_events_mark_window(toplevel);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -536,6 +538,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->set_title.link);
 	wl_list_remove(&toplevel->set_class.link);
 	wl_list_remove(&toplevel->set_parent.link);
+	shale_events_forget_window(toplevel);
 	free(toplevel);
 }
 
@@ -602,6 +605,7 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct wlr_xwayland_surface *surface = data;
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
+	toplevel->id = ++server->next_window_id;
 	toplevel->server = server;
 	toplevel->xwayland_surface = surface;
 	toplevel->image_capture_scene = shale_capture_scene_create();

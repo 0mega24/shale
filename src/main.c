@@ -583,6 +583,7 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&server.floating.entries);
 	wl_list_init(&server.capture_toplevels);
 	shale_monitor_init_single(&server);
+	shale_events_init(&server);
 	shale_output_init(&server);
 	shale_output_management_init(&server);
 	shale_scratchpad_init(&server);
@@ -608,6 +609,7 @@ int main(int argc, char *argv[]) {
 
 	shale_child_terminate_all(&server);
 
+	shale_events_finish(&server);
 	shale_lua_finish(&server);
 	shale_idle_finish(&server);
 	shale_ipc_finish(&server);

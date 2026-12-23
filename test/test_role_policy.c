@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "ipc.h"
 #include "shale.h"
@@ -518,10 +521,116 @@ static void run_replug(const struct row *row, const struct replug *r, bool group
 	teardown_server(&s);
 }
 
+/* shale-b56h.1: with SHALE_CHECK_MODEL a turn that changed something without a mark aborts, for
+ * each kind of state record. Each change below goes past the functions that mark. */
+struct unmarked {
+	const char *name;
+	void (*change)(struct shale_server *server, struct shale_toplevel *window);
+	unsigned int kinds;
+	bool window;
+};
+static struct wlr_xdg_toplevel client = {.app_id = (char *)"app"};
+static void change_nothing(struct shale_server *server, struct shale_toplevel *window) {
+	(void)server;
+	(void)window;
+}
+static void change_screen(struct shale_server *server, struct shale_toplevel *window) {
+	(void)window;
+	snprintf(server->mon->name, sizeof(server->mon->name), "renamed");
+}
+static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
+	(void)window;
+	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name), "renamed");
+}
+static void change_section(struct shale_server *server, struct shale_toplevel *window) {
+	(void)window;
+	server->mon->desk->layout = DESKTOP_MONOCLE;
+}
+static void change_box(struct shale_server *server, struct shale_toplevel *window) {
+	(void)server;
+	window->node->rectangle.x++;
+}
+static void change_title(struct shale_server *server, struct shale_toplevel *window) {
+	(void)server;
+	(void)window;
+	client.title = (char *)"title";
+}
+static void unmap_window(struct shale_server *server, struct shale_toplevel *window) {
+	(void)server;
+	window->node = NULL;
+}
+static void destroy_window(struct shale_server *server, struct shale_toplevel *window) {
+	(void)server;
+	wl_list_remove(&window->capture_link);
+	wl_list_init(&window->capture_link);
+}
+static const struct unmarked unmarked[] = {
+    {"nothing", change_nothing, 0, false},
+    {"screen", change_screen, SHALE_EVENTS_SCREENS, false},
+    {"workspace", change_workspace, SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_SECTIONS, false},
+    {"section", change_section, SHALE_EVENTS_SECTIONS, false},
+    {"box", change_box, 0, true},
+    {"title", change_title, 0, true},
+    {"window unmapped", unmap_window, 0, true},
+    {"window destroyed", destroy_window, 0, true},
+};
+
+static bool turn_aborts(struct shale_server *server, struct shale_toplevel *window,
+			const struct unmarked *row, bool mark) {
+	pid_t child = fork();
+	if (child == 0) {
+		setrlimit(RLIMIT_CORE, &(struct rlimit){0});
+		row->change(server, window);
+		if (mark && row->window) {
+			shale_events_mark_window(window);
+			if (row->change == destroy_window) {
+				shale_events_forget_window(window);
+				memset(window, 0xff, sizeof(*window));
+			}
+		} else if (mark) {
+			shale_events_mark(server, row->kinds);
+		}
+		wl_event_loop_dispatch(wl_display_get_event_loop(server->wl_display), 0);
+		_exit(0);
+	}
+	int status = 0;
+	CHECK(waitpid(child, &status, 0) == child);
+	return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
+}
+
+static void run_unmarked(void) {
+	struct shale_server s;
+	setup_server(&s);
+	struct shale_toplevel window;
+	add_window(&s, &window, s.mon);
+	window.id = 1;
+	window.xdg_toplevel = &client;
+	s.wl_display = wl_display_create();
+	setenv("SHALE_CHECK_MODEL", "1", 1);
+	shale_events_init(&s);
+	wl_list_init(&s.capture_toplevels);
+	wl_list_insert(&s.capture_toplevels, &window.capture_link);
+	shale_events_mark_window(&window);
+	wl_event_loop_dispatch(wl_display_get_event_loop(s.wl_display), 0);
+	for (size_t i = 0; i < sizeof(unmarked) / sizeof(unmarked[0]); i++) {
+		const struct unmarked *row = &unmarked[i];
+		bool aborts = turn_aborts(&s, &window, row, false);
+		if (aborts != (row->kinds != 0 || row->window) ||
+		    turn_aborts(&s, &window, row, true)) {
+			fprintf(stderr, "FAIL unmarked change: %s\n", row->name);
+			failures++;
+		}
+	}
+	shale_events_finish(&s);
+	wl_display_destroy(s.wl_display);
+	teardown_server(&s);
+}
+
 int main(void) {
 	for (size_t i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
 		run_place(&places[i]);
 	}
+	run_unmarked();
 	run_reclaim_with_guests();
 	run_merge(REPLUG);
 	run_merge(RENAME_REPLUG);

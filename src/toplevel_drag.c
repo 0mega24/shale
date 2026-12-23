@@ -57,6 +57,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 		return;
 	}
 	entry->moving = false;
+	shale_events_mark_window(top);
 	if (cancelled) {
 		struct shale_desktop *desktop = original_desktop(entry);
 		if ((entry->original_state == NODE_TILED ||
