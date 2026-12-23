@@ -30,7 +30,8 @@
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
  * - lock, unlock: a session lock with a surface on each monitor. Says locked, or lock-finished.
  * - capture NAME: a capture session of any window, frame after frame. Says captured NAME.
- * - look OUTPUT X Y W H: the color of this part of the picture. Says look OUTPUT RRGGBB, or mixed.
+ * - look OUTPUT|WINDOW X Y W H: the color of this part of the picture. Says look OUTPUT RRGGBB, or
+ * mixed.
  * - watch OUTPUT X Y W H: the same for each new picture. Says watch OUTPUT RRGGBB when it changes.
  */
 #define _GNU_SOURCE
@@ -849,37 +850,46 @@ static bool cmd_full(UNUSED int argc, char **argv) {
 	return true;
 }
 
-static bool cmd_look(UNUSED int argc, char **argv) {
+static struct ext_image_capture_source_v1 *source_of(const char *name) {
 	struct monitor *s;
-	wl_display_roundtrip(display); /* a new monitor, */
-	wl_display_roundtrip(display); /* and its name */
 	wl_list_for_each(s, &monitors, link) {
-		if (strcmp(s->name, argv[1]) == 0) {
-			struct capture *c = capture_start(
-			    s->name, ext_output_image_capture_source_manager_v1_create_source(
-					 must(output_source_manager), s->output));
-			for (int i = 0; i < 4; i++) {
-				c->area[i] = atoi(argv[2 + i]);
-			}
-			c->watches = strcmp(argv[0], "watch") == 0;
-			return true;
+		if (strcmp(s->name, name) == 0) {
+			return ext_output_image_capture_source_manager_v1_create_source(
+			    must(output_source_manager), s->output);
 		}
 	}
-	return false;
+	struct listed *l;
+	wl_list_for_each(l, &list, link) {
+		if (strcmp(l->name, name) == 0) {
+			return ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
+			    must(source_manager), l->handle);
+		}
+	}
+	return NULL;
+}
+
+static bool cmd_look(UNUSED int argc, char **argv) {
+	wl_display_roundtrip(display); /* a new monitor, */
+	wl_display_roundtrip(display); /* and its name */
+	struct ext_image_capture_source_v1 *source = source_of(argv[1]);
+	if (source == NULL) {
+		return false;
+	}
+	struct capture *c = capture_start(argv[1], source);
+	for (int i = 0; i < 4; i++) {
+		c->area[i] = atoi(argv[2 + i]);
+	}
+	c->watches = strcmp(argv[0], "watch") == 0;
+	return true;
 }
 
 static bool cmd_capture(UNUSED int argc, char **argv) {
-	struct listed *l;
-	wl_list_for_each(l, &list, link) {
-		if (strcmp(l->name, argv[1]) != 0) {
-			continue;
-		}
-		capture_start(l->name,
-			      ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
-				  must(source_manager), l->handle));
-		return true;
+	struct ext_image_capture_source_v1 *source = source_of(argv[1]);
+	if (source == NULL) {
+		return false;
 	}
-	return false;
+	capture_start(argv[1], source);
+	return true;
 }
 
 static bool cmd_list(UNUSED int argc, UNUSED char **argv) {

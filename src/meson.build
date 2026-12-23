@@ -84,6 +84,7 @@ shale_lib_sources = files(
   'output/private.c',
   'output/vrr.c',
   'output/zoom.c',
+  'output/zoom_motion.c',
   'render/animation.c',
   'render/animation_profile.c',
   'render/blur.c',

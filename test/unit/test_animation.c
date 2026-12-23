@@ -323,7 +323,87 @@ static void test_begin_fields(void) {
 	CHECK(anim.start_ms - before <= shale_now_msec() - before);
 }
 
+static const struct shale_curve curves[] = {
+    {.kind = SHALE_CURVE_LINEAR},
+    {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
+    {.kind = SHALE_CURVE_CUBIC_BEZIER, .x1 = 0.25, .y1 = 0.1, .x2 = 0.25, .y2 = 1},
+};
+
+static double ramp_speed_at(const struct shale_ramp *ramp, uint32_t now) {
+	return shale_ramp_at(ramp, now + 1) - shale_ramp_at(ramp, now);
+}
+
+/* A held key: each target comes while the last one is on its way. */
+static void test_ramp_turn_keeps_place_and_speed(void) {
+	for (size_t i = 0; i < sizeof(curves) / sizeof(curves[0]); i++) {
+		struct shale_ramp ramp = {0};
+		shale_ramp_turn(&ramp, 1, 1000, 200, curves[i]);
+		CHECK_NEAR(shale_ramp_at(&ramp, 1000), 0, 1e-9);
+		CHECK_NEAR(shale_ramp_at(&ramp, 1200), 1, 1e-9);
+		CHECK(shale_ramp_runs(&ramp, 1199) && !shale_ramp_runs(&ramp, 1200));
+		uint32_t now = 1000;
+		for (int step = 2; step < 12; step++) {
+			now += 60;
+			double place = shale_ramp_at(&ramp, now), speed = ramp_speed_at(&ramp, now);
+			shale_ramp_turn(&ramp, step, now, 200, curves[i]);
+			CHECK_NEAR(shale_ramp_at(&ramp, now), place, 1e-6);
+			CHECK_NEAR(ramp_speed_at(&ramp, now), speed, 0.002);
+		}
+		CHECK_NEAR(shale_ramp_at(&ramp, now + 200), 11, 1e-9);
+	}
+}
+
+static void test_ramp_never_passes_its_end(void) {
+	static const double ends[] = {0.51, 0.6, 1, 3, 0.4, 0, -2};
+	for (size_t i = 0; i < sizeof(curves) / sizeof(curves[0]); i++) {
+		for (size_t e = 0; e < sizeof(ends) / sizeof(ends[0]); e++) {
+			struct shale_ramp ramp = {0};
+			shale_ramp_turn(&ramp, 1, 0, 200, curves[i]);
+			shale_ramp_turn(&ramp, ends[e], 100, 200, curves[i]);
+			CHECK_NEAR(shale_ramp_at(&ramp, 300), ends[e], 1e-9);
+			double from = shale_ramp_at(&ramp, 100);
+			for (uint32_t now = 100; now <= 300; now++) {
+				double at = shale_ramp_at(&ramp, now);
+				if (ends[e] > from) {
+					CHECK(at <= ends[e] + 1e-6);
+				} else { /* it turns around, and goes on a little before that */
+					CHECK(at >= ends[e] - 1e-6 && at < 1);
+				}
+			}
+		}
+	}
+}
+
+static void test_ramp_without_a_duration_is_there(void) {
+	struct shale_ramp ramp = {.to = 1};
+	shale_ramp_turn(&ramp, 2, 500, 0, curves[0]);
+	CHECK(!shale_ramp_runs(&ramp, 500));
+	CHECK(shale_ramp_at(&ramp, 500) == 2);
+}
+
+/* 24, 60 and 144 pictures a second show the same way, and none of them swings. */
+static void test_spring_is_the_same_at_each_rate(void) {
+	static const int rates[] = {24, 60, 144, 1000};
+	for (size_t i = 0; i < sizeof(rates) / sizeof(rates[0]); i++) {
+		struct shale_spring spring = {0};
+		double last = 0;
+		for (int frame = 1; frame <= rates[i]; frame++) {
+			shale_spring_step(&spring, 100, 500, 1000.0 / rates[i]);
+			CHECK(spring.at >= last && spring.at <= 100);
+			last = spring.at;
+			if (frame * 2 == rates[i]) {
+				CHECK_NEAR(spring.at, 95, 0.1);
+			}
+		}
+		CHECK_NEAR(spring.at, 99.92, 0.01);
+	}
+}
+
 int main(void) {
+	test_ramp_turn_keeps_place_and_speed();
+	test_ramp_never_passes_its_end();
+	test_ramp_without_a_duration_is_there();
+	test_spring_is_the_same_at_each_rate();
 	test_linear();
 	test_swipe();
 	test_ease_out_smoothstep();

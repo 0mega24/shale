@@ -99,7 +99,7 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		write_stack(server, m, stack);
 		r->stack = stack;
 		stack += size;
-		r->zoom = m->output != NULL ? (float)m->output->zoom : 1;
+		r->zoom = m->output != NULL ? (float)m->output->zoom_to : 1;
 		if (m->output != NULL) {
 			r->box = m->rectangle;
 			r->area = shale_monitor_content_rect(m);

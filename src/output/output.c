@@ -1087,7 +1087,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_output *output = shale_xcalloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
-	output->zoom = 1;
+	output->zoom = output->zoom_to = 1;
 
 	output->frame.notify = output_frame;
 	wl_signal_add(&wlr_output->events.frame, &output->frame);
