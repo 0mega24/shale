@@ -112,6 +112,7 @@ let
         src = ../contrib/plugins/smart_gaps;
         options.gap = 12;
       };
+      overruled.src = ./config-test-plugin;
       left_out = {
         enable = false;
         src = ./no-such-folder;

@@ -271,7 +271,7 @@ in
       type = types.attrsOf plugin;
       default = { };
       example = lib.literalExpression "{ smart_gaps.src = ./plugins/smart_gaps; }";
-      description = "`plugin()`: folders of Lua by name. They load in the order of the names, before the rest of the file, which can overrule them.";
+      description = "`plugin()`: folders of Lua by name. They load in the order of the names. The other options overrule them: `rules` stand above the plugins in the file, the rest below.";
     };
     luaModules = mkOption {
       type = types.attrsOf (types.either types.path types.lines);

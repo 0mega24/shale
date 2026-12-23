@@ -27,7 +27,14 @@ let
 
   init = lib.concatStrings [
     "-- Written by Nix (programs.shale).\n"
-    # First, so that the rest of the file has the last word.
+    # The config overrules a plugin: the first rule that matches wins, and the last value of the rest.
+    (lib.concatMapStrings (
+      r:
+      call "rule" [
+        r.pattern
+        (clean (removeAttrs r [ "pattern" ]))
+      ]
+    ) cfg.rules)
     (each (
       name: p:
       call "plugin" [
@@ -76,13 +83,6 @@ let
         ]
       ) (flat "" s)
     ) cfg.scopes)
-    (lib.concatMapStrings (
-      r:
-      call "rule" [
-        r.pattern
-        (clean (removeAttrs r [ "pattern" ]))
-      ]
-    ) cfg.rules)
     (each (
       keys: b:
       let
