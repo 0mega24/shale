@@ -349,6 +349,7 @@ void shale_desktop_set_current(struct shale_server *server, struct shale_desktop
 		m->desk = d;
 	}
 	server->mon = m;
+	shale_placement_tell_focus(server);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }
 
@@ -635,6 +636,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 		return false;
 	}
 	server->mon = m;
+	shale_placement_tell_focus(server);
 	shale_layer_forget_focus(server);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);

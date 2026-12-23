@@ -249,6 +249,32 @@ static void tell_windows(struct shale_server *server) {
 	free(open);
 }
 
+void shale_placement_tell_focus(struct shale_server *server) {
+	const struct shale_monitor *m = server->mon;
+	if (m != NULL && shale_screen_focus(&server->model, m->screen) && m->desk != NULL) {
+		shale_section_touch(&server->model, m->desk->section);
+	}
+}
+
+struct shale_monitor *shale_placement_last_monitor(struct shale_server *server) {
+	shale_placement_tell_focus(server);
+	return monitor_of(server, shale_screen_find_last(&server->model));
+}
+
+struct shale_desktop *shale_placement_last_desktop(struct shale_server *server) {
+	shale_placement_tell_focus(server);
+	const struct shale_desktop *focused = shale_focused_desktop(server);
+	shale_id last =
+	    shale_section_find_last(&server->model, focused != NULL ? focused->section : 0);
+	struct shale_desktop *d;
+	wl_list_for_each(d, &server->sections, line) {
+		if (last != 0 && d->section == last) {
+			return d;
+		}
+	}
+	return NULL;
+}
+
 /* What can have changed since the last call and has no call of its own. */
 static void tell_state(struct shale_server *server) {
 	const char *want = shale_config_get(server, "monitor.primary");
@@ -260,9 +286,7 @@ static void tell_state(struct shale_server *server) {
 		}
 	}
 	shale_screen_set_primary(&server->model, primary);
-	if (server->mon != NULL) {
-		shale_screen_focus(&server->model, server->mon->screen);
-	}
+	shale_placement_tell_focus(server);
 	tell_windows(server);
 }
 
