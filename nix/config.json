@@ -863,6 +863,11 @@
    ]
   },
   {
+   "key": "above_overview",
+   "type": "bool",
+   "help": "Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches"
+  },
+  {
    "key": "follow",
    "type": "bool",
    "help": "Follow routed window"

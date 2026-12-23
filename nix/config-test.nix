@@ -114,6 +114,7 @@ let
         lua = "if not old then shale.spawn('true') end";
       }
     ];
+    commands.gap = "shale.run('config', 'window_gap', args[1])";
     autostart = [ "latticectl start" ];
     idle = [
       {

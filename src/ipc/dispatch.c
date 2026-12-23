@@ -1840,6 +1840,8 @@ static struct ipc_response exec_subject(struct shale_server *server, const struc
 		return exec_overview(server, &cmd->u.overview);
 	case SUBJ_SCRATCHPAD:
 		return exec_scratchpad(server, &cmd->u.scratchpad);
+	case SUBJ_LUA:
+		return shale_lua_run_command(server, &cmd->u.lua);
 	case SUBJ_SUBSCRIBE:
 		return exec_subscribe(server, &cmd->u.subscribe, conn);
 	}

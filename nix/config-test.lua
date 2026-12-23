@@ -67,6 +67,9 @@ end))
 on("window", (function(new, old)
 if not old then shale.spawn('true') end
 end))
+command("gap", (function(args)
+shale.run('config', 'window_gap', args[1])
+end))
 autostart({
   "latticectl start"
 })

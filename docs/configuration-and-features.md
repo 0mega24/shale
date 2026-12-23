@@ -218,6 +218,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window` or `card`, the `focus`, the `session` or the `overview`: [hooks](#hooks). |
+| `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
@@ -254,7 +255,7 @@ config error that names the line and skips the item; no value is cut. The
 
 ### Functions
 
-`bind`, `gesture` and `on` take a Lua function.
+`bind`, `gesture`, `on` and `command` take a Lua function.
 
 ```lua
 bind("super+Return", function()
@@ -273,6 +274,8 @@ everything else until it returns. These rules keep a mistake from costing the se
   that is no plain file. `os.exit` too. `shale.spawn` starts a program.
 - **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
   while the config loads.
+- **Reading:** `shale.get` has the windows, screens and workspaces. The tree, the input devices and the effects are in
+  `shalec query`, as JSON: Lua has no reader for it, so a program is the better place for them.
 - `ffi`, `jit` and `debug.sethook` are not there, also not in the load: they go around the time limit.
 
 Known gap: the limit counts Lua steps, and one call of a string function is one step. A pattern with
@@ -284,6 +287,28 @@ All functions of one load share their variables, and a reload starts with new on
 function changed, so it always takes the new one, but a bind that a command put on the same keys stays. A `bind` with a
 function that has a mistake in its keys or arguments is dropped until the file is right; one with a command keeps its
 last value.
+
+### Commands
+
+```lua
+-- shalec lua gap 12
+command("gap", function(args)
+    shale.run("config", "window_gap", args[1])
+    return "the gap is " .. args[1]
+end)
+```
+
+`shalec lua NAME ARGS...` calls the function, also from a script, a button of the shell and the
+[event stream](stream.md#commands). `args` is the list of the words after the name, each a text. The text or number that the
+function returns is the answer, and nothing is an empty one.
+
+- **Names:** letters, digits, `_`, `-` and `.`, up to 63 bytes. A second `command` with the same name is a config error, and the
+  first stays. A reload takes the old names away. An unknown name gets an error with the names that there are.
+- **Errors:** the caller gets the error, as from each other command, and shale goes on. It is not in the list of config errors.
+- **From Lua:** `shale.run("lua", NAME, ...)` calls a command of another plugin, inside the 100 ms of the function that
+  asks, and up to 8 deep.
+- **The result of a program:** `shale.spawn("shalec lua weather \"$(curl -s wttr.in?format=1)\"")` does not stop shale while
+  it waits.
 
 ### Hooks
 
@@ -589,6 +614,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `monitor` | selector | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
+| `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |

@@ -26,6 +26,7 @@ enum ipc_subject {
 	SUBJ_WM,
 	SUBJ_OVERVIEW,
 	SUBJ_SCRATCHPAD,
+	SUBJ_LUA,
 	SUBJ_SUBSCRIBE,
 };
 
@@ -290,6 +291,12 @@ struct ipc_scratchpad_command {
 	bool last;
 };
 
+struct ipc_lua_command {
+	const char *name; /* this and args are in the argv of ipc_parse(), not copied */
+	char *const *args;
+	int arg_count;
+};
+
 #define IPC_MAX_EVENT_TYPES 32
 
 struct ipc_subscribe_command {
@@ -312,6 +319,7 @@ struct ipc_command {
 		struct ipc_wm_command wm;
 		struct ipc_overview_command overview;
 		struct ipc_scratchpad_command scratchpad;
+		struct ipc_lua_command lua;
 		struct ipc_subscribe_command subscribe;
 	} u;
 };
@@ -329,6 +337,10 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
 			     struct shale_ipc_connection *conn);
+
+/* lua_commands.c */
+struct ipc_response shale_lua_run_command(struct shale_server *server,
+					  const struct ipc_lua_command *words);
 
 /* An enum value and its IPC word. Each table ends with a NULL name. */
 struct ipc_name {
