@@ -139,7 +139,7 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["S"])')
 	"$SHALEC_BIN" node "$S" -d "$rd_side/4" || fail "reload_desktops: move S failed"
 	rd_is "dock" "1: 1 2 3 4 / 1 2 3 4 / A@1+* F@1+ S@4"
 	remove_monitor
-	rd_is "undock" "1: 1 2 3 4 1 2 3 4 / / A@1+* F@1+ S@1+"
+	rd_is "undock" "1: 1 2 3 4 1 2 3 4 / / A@1+* F@1+ S@4+"
 	rd_reload '"1", "2", "3"' '"1", "2", "3"'
 	add_monitor
 	rd_is "dock with a shorter list" "1: 1 2 3 / 1 2 3 / A@1+* F@1+ S@3"
@@ -150,8 +150,9 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["S"])')
 	rd_is "swapped rings, new list" "1: 1 2 3 4 / 1 2 3 4 / A@1+* F@1+ S@3"
 	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap back failed"
 
-	# Lid closed, dock off: no output is left. Dock on: the dock has its own desktops first and
-	# shows its last one; the laptop's windows are on the dock's desktops of their groups.
+	# Lid closed, dock off: no output is left. Dock on: all is as it was, and the laptop still
+	# parks. A desktop is shown with its group, so the last one of the dock comes with desktop 2
+	# of the laptop when the lid opens.
 	rd_enabled_is() {
 		"$SHALEC_BIN" query -M --json | python3 -c '
 import json, sys
@@ -165,22 +166,21 @@ print(sum(m["enabled"] for m in json.load(sys.stdin)))
 	wait_until "reload_desktops: dock off" 5 rd_enabled_is 0
 	kill -USR2 "$SHALE_PID"
 	wait_until "reload_desktops: dock on" 5 rd_enabled_is 1
-	rd_is "dock on" "3: / 1 2 3 4 1 2 3 4 / A@4 F@4 S@3+*"
+	rd_is "dock on" "3: 1 2 3 4 / 1 2 3 4 / A@1 F@1 S@3+*"
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "reload_desktops: enable failed"
 	wait_until "reload_desktops: lid open" 5 rd_enabled_is 2
-	rd_is "lid open" "3: 1 2 3 4 / 1 2 3 4 / A@1+ F@1+ S@3+*"
+	rd_is "lid open" "3: 1 2 3 4 / 1 2 3 4 / A@1 F@1 S@3+*"
 
-	# No home tag is left: swapped rings take a new list, and the next plain dock cycle shows the
-	# last desktop of the dock.
+	# Swapped rings take a new list, and the next plain dock cycle changes nothing.
 	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap failed"
 	rd_reload "$rd_four"', "5"' "$rd_four"', "5"' moves
-	rd_is "swap after zero outputs" "3: 1 2 3 4 5 / 1 2 3 4 5 / A@1+ F@1+ S@3+*"
+	rd_is "swap after zero outputs" "3: 1 2 3 4 5 / 1 2 3 4 5 / A@1 F@1 S@3+*"
 	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap back failed"
 	"$SHALEC_BIN" node "$S" -d "$rd_side/2" || fail "reload_desktops: move S to 2 failed"
 	"$SHALEC_BIN" desktop -f "$rd_side/2" || fail "reload_desktops: focus side/2 failed"
 	remove_monitor
 	add_monitor
-	rd_is "next plain dock cycle" "1: 1 2 3 4 5 / 1 2 3 4 5 / A@1+* F@1+ S@2+"
+	rd_is "next plain dock cycle" "2: 1 2 3 4 5 / 1 2 3 4 5 / A@1 F@1 S@2+*"
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null

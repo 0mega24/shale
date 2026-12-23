@@ -415,7 +415,7 @@ static void shale_output_update_monitor_rect(struct shale_server *server,
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
 	shale_monitor_set_rect(server, output->monitor, rect);
-	shale_monitor_sort(server, output->monitor);
+	shale_monitor_set_listed(server, output->monitor, true);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
 	output->monitor->usable_rectangle = output->monitor->rectangle;
@@ -452,13 +452,13 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	/* A profile applied by server_new_output also lands here; it restores after the profile. */
 	bool bound_here = output->monitor == NULL;
 	if (bound_here) {
-		shale_monitor_bind_output(server, output, output->wlr_output->name, rect);
+		shale_monitor_attach_output(server, output, output->wlr_output->name, rect);
 	}
 	if (output->monitor == NULL) {
 		return;
 	}
 	if (bound_here) {
-		shale_monitor_restore_home(server, output->monitor);
+		shale_monitor_place(server, output->monitor);
 	}
 	shale_output_update_monitor_rect(server, output);
 }
@@ -1071,7 +1071,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output, output->scene_output);
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
-	shale_monitor_bind_output(server, output, wlr_output->name, rect);
+	shale_monitor_attach_output(server, output, wlr_output->name, rect);
 	char profile_err[256];
 	if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
 					 sizeof(profile_err))) {
@@ -1080,7 +1080,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_fx_blur_output_create(output);
 
 	if (output->monitor != NULL) {
-		shale_monitor_restore_home(server, output->monitor);
+		shale_monitor_place(server, output->monitor);
 	}
 
 	shale_layer_configure_all(server);

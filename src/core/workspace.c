@@ -4,11 +4,11 @@
 
 #include "internal.h"
 
-static void touch_view(struct shale_model *model, shale_id screen, shale_id workspace) {
-	model->clock++;
+void shale_view_touch(struct shale_model *model, shale_id screen, shale_id workspace,
+		      uint64_t shown) {
 	shale_for_each(struct shale_view, view, &model->views) {
 		if (view->screen == screen && view->workspace == workspace) {
-			view->shown = model->clock;
+			view->shown = view->shown > shown ? view->shown : shown;
 			return;
 		}
 	}
@@ -16,7 +16,7 @@ static void touch_view(struct shale_model *model, shale_id screen, shale_id work
 	if (view != NULL) {
 		view->screen = screen;
 		view->workspace = workspace;
-		view->shown = model->clock;
+		view->shown = shown;
 	}
 }
 
@@ -24,7 +24,7 @@ void shale_workspace_touch(struct shale_model *model, shale_id workspace) {
 	shale_for_each(struct shale_section, section, &model->sections) {
 		shale_id screen = model->now.sections[shale_id_row(section->id)].screen;
 		if (section->workspace == workspace && screen != 0) {
-			touch_view(model, screen, workspace);
+			shale_view_touch(model, screen, workspace, ++model->clock);
 		}
 	}
 }

@@ -110,7 +110,9 @@ for fch_row in "$SHALEC_BIN desktop moves -m $fch_name" "$SHALEC_BIN desktop mov
 	done
 	# shellcheck disable=SC2086
 	$fch_row || fail "focus_close_history: '$fch_row' failed"
-	"$SHALEC_BIN" desktop -f moves || fail "focus_close_history: show moves after '$fch_row' failed"
+	fch_desk=moves
+	case "$fch_row" in *" -s other") fch_desk=other ;; esac # the windows are there now
+	"$SHALEC_BIN" desktop -f "$fch_desk" || fail "focus_close_history: show $fch_desk after '$fch_row' failed"
 	for fch_w in C A B; do
 		[ "$(fch_newest)" = "$fch_w" ] ||
 			fail "focus_close_history: '$fch_row': '$(fch_newest)' has focus, not $fch_w"
