@@ -60,7 +60,7 @@ bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *stat
 	wlr_output_state_set_adaptive_sync_enabled(state, output->vrr_wanted);
 	if (wlr_output_test_state(wlr_output, state) &&
 	    wlr_output_commit_state(wlr_output, state)) {
-		shale_events_mark(output->server, SHALE_EVENTS_SCREENS);
+		shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 		shale_output_management_update(output->server);
 		return true;
 	}
@@ -81,6 +81,6 @@ void shale_vrr_set(struct shale_output *output, enum shale_vrr setting) {
 	output->vrr = setting;
 	output->vrr_refused = false;
 	output->mirror_stale = true; /* else a mirror draws no frame */
-	shale_events_mark(output->server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 	wlr_output_schedule_frame(output->wlr_output);
 }

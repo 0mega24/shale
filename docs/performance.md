@@ -32,17 +32,17 @@ Every scene draws in 12 turns, and its fastest turn counts.
 make bench LOWPRIO=0 ARGS=--effects
 ```
 
-About a minute, on the release build. Five tiled windows lie under a floating one, on a screen of 2560x1440. One
+About a minute, on the release build. Five tiled windows lie under a floating one, on a monitor of 2560x1440. One
 window draws, all of it or 8x16 pixels, and the table has a row for each effect, for all of them, and for the usual
 profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind a window that is not opaque, so
 compare the blur rows with the opacity row.
 
-Two more rows record a screen of 3840x2160 with ext-image-copy-capture, one of them while another window has the
+Two more rows record a monitor of 3840x2160 with ext-image-copy-capture, one of them while another window has the
 rule `capture = false`. Shale then copies what changed in each frame, with that window black: the difference of the two
 rows is the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
 
 The [zoom](configuration-and-features.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
-that moves. A frame then has a second pass, which fills the screen with the crop. Compare the first with
+that moves. A frame then has a second pass, which fills the monitor with the crop. Compare the first with
 the row of `nothing`. The second has no such row: without the zoom a moving pointer needs no frame of its own.
 
 | Column | What it is |
@@ -84,7 +84,7 @@ instead of 0.9, so that more of the blur comes through.
 Two runs of #389 with a free clock. The pixels are the same in both. The whole floating window (1280x864) or a whole tile
 (1280x1440) is new:
 
-| Effect | Screen | GPU, ms per frame | Pixels drawn |
+| Effect | Monitor | GPU, ms per frame | Pixels drawn |
 |---|---|---|---|
 | nothing | 2560x1440 | 0.012 and 0.012 | 1105920 |
 | opacity | 2560x1440 | 0.044 and 0.043 | 3317760 |
@@ -95,7 +95,7 @@ Two runs of #389 with a free clock. The pixels are the same in both. The whole f
 | recorded | 3840x2160 | 0.022 and 0.022 | 2488320 |
 | recorded, a window has `capture = false` (#421) | 3840x2160 | 0.048 and 0.049 | 4976640 |
 
-The last row was 0.195 ms and 12234240 pixels before #421, when shale copied the whole screen for each frame.
+The last row was 0.195 ms and 12234240 pixels before #421, when shale copied the whole monitor for each frame.
 
 An 8x16 change of the floating window:
 
@@ -110,7 +110,7 @@ An 8x16 change of the floating window:
 
 **Do not compare the small rows with each other.** The GPU goes to a lower clock when it has little to do (P3, 2.0 to
 2.5 GHz and half the memory clock, instead of P0 and 2.86 GHz). So 8x16 pixels under live blur cost 0.5 to 1.1 ms, and
-nothing finer can be said. The small screen took longer than the big one, 1.5 and 2.1 ms, with a third of the pixels: that
+nothing finer can be said. The small monitor took longer than the big one, 1.5 and 2.1 ms, with a third of the pixels: that
 row does not show that the time follows the area. For small changes, count the pixels.
 
 The [zoom](configuration-and-features.md#zoom), two runs of its own. Level 2 and level 8 cost the same:
@@ -162,7 +162,7 @@ An RTX 5060, 30 hidden windows of 0.4 megapixels on average that draw 880 times 
 for the open Overview, two runs. The context goes back to none after each upload (wlroots alone), or only once so
 many bytes were uploaded:
 
-| The context goes back | Thousand cycles of the main thread per window frame | Memory after 4800 uploads that no screen shows |
+| The context goes back | Thousand cycles of the main thread per window frame | Memory after 4800 uploads that no monitor shows |
 |---|---|---|
 | after each upload | 4421, 4504 | 150, 150 MB |
 | at the end of each turn | 3647, 3844 | 214, 222 MB |

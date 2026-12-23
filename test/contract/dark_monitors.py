@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A screen that is dark, by idle or by a power client, is still in use: it takes each change of its settings,
+"""A monitor that is dark, by idle or by a power client, is still in use: it takes each change of its settings,
 stays dark, and shows the change when it wakes (shale-abk6.32)."""
 import signal
 import sys
@@ -23,11 +23,11 @@ def main():
         init = session.path/'config/shale/init.lua'
         file = {'scale': 1, 'idle': 600000, 'more': ''}
 
-        def screens():
+        def monitors():
             return {m['connector']: m for m in session.query('-M', '--json')}
 
         def lit():
-            return [name for name, m in sorted(screens().items()) if m['enabled']]
+            return [name for name, m in sorted(monitors().items()) if m['enabled']]
 
         def save(**changed):
             file.update(changed)
@@ -37,7 +37,7 @@ def main():
 
         def sleep():
             save(idle=1)
-            session.wait(lambda: lit() == [], 'the screens to be dark')
+            session.wait(lambda: lit() == [], 'the monitors to be dark')
 
         def wake(*names):
             save(idle=600000)
@@ -47,57 +47,57 @@ def main():
             return {w['app_id']: w['subspace']['name'] for w in session.query('--windows')}
 
         def size(name):
-            box = screens()[name]['rectangle']
+            box = monitors()[name]['rectangle']
             return box['width'], box['height']
 
         client = session.client()
         for app, subspace in (('a', 'one'), ('b', 'two')):
             session.ipc('subspace', '-f', subspace)
             client('open', app)
-        assert homes() == {'a': 'one', 'b': 'two'} and size(LEFT) == (1280, 720), screens()
+        assert homes() == {'a': 'one', 'b': 'two'} and size(LEFT) == (1280, 720), monitors()
 
-        # Each change is there at once, but for a mode: a screen that is off has none.
+        # Each change is there at once, but for a mode: a monitor that is off has none.
         for args, dark, awake in ((('--scale', '2'), (640, 360), (640, 360)),
                                   (('--transform', '90'), (360, 640), (360, 640)),
                                   (('--mode', '1000x800', '--transform', 'normal', '--scale', '1'), (1280, 720), (1000, 800)),
                                   (('--enabled', 'true'), (1000, 800), (1000, 800))):
             sleep()
             session.ipc('monitor', LEFT, *args)
-            assert (lit(), size(LEFT)) == ([], dark), (args, screens())
+            assert (lit(), size(LEFT)) == ([], dark), (args, monitors())
             wake(LEFT, RIGHT)
-            assert size(LEFT) == awake and homes() == {'a': 'one', 'b': 'two'}, (args, screens(), homes())
+            assert size(LEFT) == awake and homes() == {'a': 'one', 'b': 'two'}, (args, monitors(), homes())
         sleep()
         save(scale=2)
-        assert lit() == [] and size(LEFT) == (500, 400), screens()
+        assert lit() == [] and size(LEFT) == (500, 400), monitors()
         wake(LEFT, RIGHT)
-        assert size(LEFT) == (500, 400) and homes() == {'a': 'one', 'b': 'two'}, (screens(), homes())
+        assert size(LEFT) == (500, 400) and homes() == {'a': 'one', 'b': 'two'}, (monitors(), homes())
 
-        # It is not a disabled screen, which gets all fields of the file: what a command set stays.
+        # It is not a disabled monitor, which gets all fields of the file: what a command set stays.
         sleep()
         session.ipc('monitor', LEFT, '--scale', '1')
         save(more=', enabled = true')
-        assert lit() == [] and size(LEFT) == (1000, 800), screens()
+        assert lit() == [] and size(LEFT) == (1000, 800), monitors()
         session.ipc('monitor', LEFT, '--scale', '2')
 
-        # A dark screen that is disabled loses its windows, and is lit when it is enabled again.
+        # A dark monitor that is disabled loses its windows, and is lit when it is enabled again.
         sleep()
         session.ipc('monitor', LEFT, '--enabled', 'false')
         try:
             session.ipc('monitor', RIGHT, '--enabled', 'false')
-            raise AssertionError('no screen is left')
+            raise AssertionError('no monitor is left')
         except Failed as error:
             assert 'last enabled output' in str(error), error
         session.ipc('monitor', LEFT, '--enabled', 'true')
-        assert lit() == [LEFT] and size(LEFT) == (500, 400), screens()
+        assert lit() == [LEFT] and size(LEFT) == (500, 400), monitors()
         client('look', LEFT, '0', '0', '1000', '800')
         picture = session.wait(lambda: next((e for e in client.events if e.startswith('look ')), None), 'the picture')
-        assert picture != f'look {LEFT} 000000', 'the screen is black'
+        assert picture != f'look {LEFT} 000000', 'the monitor is black'
         wake(LEFT, RIGHT)
 
-        # One dark screen of two keeps its windows.
+        # One dark monitor of two keeps its windows.
         wire = Wire(session)
         for step in ('bind o wl_output', 'bind m zwlr_output_power_manager_v1', 'm.get_output_power p o',
-                     'bind screens zwlr_output_manager_v1', 'expect screens.head $h', 'expect screens.head $i'):
+                     'bind monitors zwlr_output_manager_v1', 'expect monitors.head $h', 'expect monitors.head $i'):
             wire(*step.split(' '))
 
         def power(mode):
@@ -107,18 +107,18 @@ def main():
         power('0')
         dark, = {LEFT, RIGHT} - set(lit())
         session.ipc('monitor', dark, '--scale', '1.25')
-        assert dark not in lit() and screens()[dark]['scale'] == 1.25 and homes() == before, (screens(), homes(), before)
-        serial = [e for e in wire.events if e.startswith('screens.done ')][-1].split(' ')[1]
-        wire('screens.create_configuration', 'c', serial)  # a display tool sets the scale of all screens
+        assert dark not in lit() and monitors()[dark]['scale'] == 1.25 and homes() == before, (monitors(), homes(), before)
+        serial = [e for e in wire.events if e.startswith('monitors.done ')][-1].split(' ')[1]
+        wire('monitors.create_configuration', 'c', serial)  # a display tool sets the scale of all monitors
         for head in ('$h', '$i'):
             wire('c.enable_head', 'head', head)
             wire('head.set_scale', '1')
         wire('c.apply')
         wire('expect', 'c.succeeded')
-        assert dark not in lit() and homes() == before, (screens(), homes(), before)
+        assert dark not in lit() and homes() == before, (monitors(), homes(), before)
         session.ipc('monitor', dark, '--scale', '1.25')
         power('1')
-        assert lit() == [LEFT, RIGHT] and screens()[dark]['scale'] == 1.25 and homes() == before, (screens(), homes())
+        assert lit() == [LEFT, RIGHT] and monitors()[dark]['scale'] == 1.25 and homes() == before, (monitors(), homes())
 
 
 main()

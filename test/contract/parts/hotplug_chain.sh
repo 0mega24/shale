@@ -1,4 +1,4 @@
-# shale-y9w.11: the sections of screen a go to b, then with those of b to the base. Each monitor that
+# shale-y9w.11: the subspaces of monitor a go to b, then with those of b to the base. Each monitor that
 # returns gets back its own ones, and b also those of a: it is the next choice of their lines. The
 # headless backend unplugs the newest output and replugs the lowest free connector, so b returns first.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then

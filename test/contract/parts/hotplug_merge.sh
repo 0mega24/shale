@@ -1,4 +1,4 @@
-# shale-y9w.1.1: the sections that "any" screen can have go to the primary monitor after an unplug.
+# shale-y9w.1.1: the subspaces that "any" monitor can have go to the primary monitor after an unplug.
 # Its subspaces become hidden guests; the destination keeps its own visible subspace.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor

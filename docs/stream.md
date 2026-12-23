@@ -3,7 +3,7 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-It has the screens, workspaces, sections and windows, the focus, the session and the open Overview.
+It has the monitors, workspaces, subspaces and windows, the focus, the session and the open Overview.
 
 ## Socket
 
@@ -16,48 +16,48 @@ leaves the first one alone. A file that a crash left behind is replaced.
 `shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it or the connection broke.
 
 One JSON object on each line, in valid UTF-8. An invalid byte in a title becomes U+FFFD, and a text is cut
-at 2048 bytes. This is a whole exchange on one screen, and `test/contract/stream_example.py` replays it.
+at 2048 bytes. This is a whole exchange on one monitor, and `test/contract/stream_example.py` replays it.
 Long lines are wrapped here.
 
 ```
-shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
+shale:  {"type":"hello","protocol":2,"version":"0.1.0"}
 client: {"type":"watch"}
-shale:  {"type":"full","revision":1,"screens":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
+shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "workspaces":{"65536":{"id":65536,"name":"1"},"65537":{"id":65537,"name":"2"}},
-         "sections":{"11":{"id":11,"name":"1","workspace":65536,"screen":2,"order":0,"layout":"tiled","shown":true},
-         "12":{"id":12,"name":"2","workspace":65537,"screen":2,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"focus":{"window":null,"screen":2,"section":11},"overview":null,
+         "subspaces":{"11":{"id":11,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
+         "12":{"id":12,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
+         "windows":{},"cards":{},"focus":{"window":null,"monitor":2,"subspace":11},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
-shale:  {"type":"patch","revision":2,"screens":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","role":"","stack":[1],"connected":true,"primary":true,
+shale:  {"type":"patch","revision":2,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","stack":[1],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "windows":{"1":{"id":1,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":11,"screen":2,"node":1,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":11,"monitor":2,"node":1,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
-         "focus":{"window":1,"screen":2,"section":11}}
+         "focus":{"window":1,"monitor":2,"subspace":11}}
 client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":11,"screen":2,"node":1,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":11,"monitor":2,"node":1,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
 # the editor closes
-shale:  {"type":"patch","revision":4,"screens":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
+shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"1":null},"focus":{"window":null,"screen":2,"section":11}}
+         "windows":{"1":null},"focus":{"window":null,"monitor":2,"subspace":11}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
@@ -89,53 +89,53 @@ shale:  {"type":"patch","revision":4,"screens":{"2":{"id":2,"identity":"unknown:
 
 A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 
-| Screen | |
+| Monitor | |
 |---|---|
-| `identity` | make, model and serial, which shale remembers the screen by |
-| `connector`, `name`, `role` | the port, the name for commands, and `""` (roles are gone, and the field leaves with the next `protocol`) |
-| `connected` | `false` for a screen that is unplugged while a section waits for it. It keeps the values of the last time. Without such a section the screen leaves the stream |
+| `identity` | make, model and serial, which shale remembers the monitor by |
+| `connector`, `name` | the port, and the name for commands |
+| `connected` | `false` for a monitor that is unplugged while a subspace waits for it. It keeps the values of the last time. Without such a subspace the monitor leaves the stream |
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, panels and the menus of X11 are not in it |
-| `primary` | the one that `monitor.primary` names, or else the top-left one. A screen that sleeps stays the primary |
-| `box`, `area` | the whole screen, and the part without the underscan |
+| `primary` | the one that `monitor.primary` names, or else the top-left one. A monitor that sleeps stays the primary |
+| `box`, `area` | the whole monitor, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |
-| `zoom` | how much larger the screen shows a part of itself, `1.0` for not. The boxes do not change with it |
+| `zoom` | how much larger the monitor shows a part of itself, `1.0` for not. The boxes do not change with it |
 
 | Workspace | |
 |---|---|
 | `name` | the one in `workspace()` |
 
-| Section | |
+| Subspace | |
 |---|---|
 | `name` | of its workspace, for the commands |
-| `workspace` | the one that it is a part of. A workspace of which no screen is there has no section |
-| `screen` | `null` while it is parked |
-| `order` | its place on its screen, from 0 |
+| `workspace` | the one that it is a part of. A workspace of which no monitor is there has no subspace |
+| `monitor` | `null` while it is parked |
+| `order` | its place on its monitor, from 0 |
 | `layout` | `tiled` or `monocle` |
-| `shown` | its screen shows it now. A connected screen shows one, or more of one workspace side by side, or none when it is blank |
+| `shown` | its monitor shows it now. A connected monitor shows one, or more of one workspace side by side, or none when it is blank |
 
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
-| `section`, `screen` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `screen` is `null` while its section is parked |
+| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while its subspace is parked |
 | `node` | the id that the commands take today. It changes when the window goes to the scratchpad and back, and leaves in stage 6. `null` in the scratchpad |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
 | `fullscreen`, `maximized` | |
-| `visible` | on a screen now, also while the animation of its hide runs. Another window can cover it |
-| `box` | where the window belongs, with its borders. An animation does not change it. While its section is hidden this is the box from the last time that it was shown, also when the screen has changed since (shale-abk6.10) |
+| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it |
+| `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box from the last time that it was shown, also when the monitor has changed since (shale-abk6.10) |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
-| `private` | `true` while shale paints it black in each picture of the screen, by the rule option `capture`. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
+| `private` | `true` while shale paints it black in each picture of the monitor, by the rule option `capture`. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 
 | Focus | |
 |---|---|
 | `window` | the one with the keyboard. `null` when there is none, or when a panel, a menu of X11 or the lock has it |
-| `screen`, `section` | the focused screen, also without a window, and the section that it shows |
+| `monitor`, `subspace` | the focused monitor, also without a window, and the subspace that it shows |
 
 | Session | |
 |---|---|
-| `locked` | `true` from the moment that the lock covers each screen, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a screen changed, it is `false` until each screen is covered again. Wait for it before a sleep |
+| `locked` | `true` from the moment that the lock covers each monitor, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a monitor changed, it is `false` until each monitor is covered again. Wait for it before a sleep |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
 | `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |

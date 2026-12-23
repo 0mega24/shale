@@ -7,8 +7,8 @@ return function(options)
     local stop -- ends the timer; nil while there is no focus time
 
     local function find_later()
-        for id, section in pairs(shale.get("section")) do
-            if section.name == later then
+        for id, subspace in pairs(shale.get("subspace")) do
+            if subspace.name == later then
                 return id
             end
         end
@@ -25,11 +25,11 @@ return function(options)
             shale.run("config", dim, before)
             shale.run("config", "-w", later, dim, "")
         end
-        if shale.get("focus").section == waiting then
+        if shale.get("focus").subspace == waiting then
             shale.run("subspace", "-f", "prev")
         end
         for id, window in pairs(shale.get("window")) do
-            if window.section == waiting then
+            if window.subspace == waiting then
                 shale.run("node", id, "-w", "focused")
             end
         end
@@ -57,7 +57,7 @@ return function(options)
 
     on("window", function(new, old)
         -- A dialog floats and stays.
-        if stop and new and not old and new.visible and new.mode == "tiled" and new.section ~= find_later() then
+        if stop and new and not old and new.visible and new.mode == "tiled" and new.subspace ~= find_later() then
             shale.run("node", new.id, "-w", later)
         end
     end)

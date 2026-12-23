@@ -7,9 +7,9 @@
 
 /* The state records of src/events/, as bits. A window (1 << 3) has a mark of its own. */
 enum shale_events_kind {
-	SHALE_EVENTS_SCREENS = 1 << 0,
+	SHALE_EVENTS_MONITORS = 1 << 0,
 	SHALE_EVENTS_WORKSPACES = 1 << 1,
-	SHALE_EVENTS_SECTIONS = 1 << 2,
+	SHALE_EVENTS_SUBSPACES = 1 << 2,
 	SHALE_EVENTS_FOCUS = 1 << 4,
 	SHALE_EVENTS_SESSION = 1 << 5,
 	SHALE_EVENTS_CARDS = 1 << 6,

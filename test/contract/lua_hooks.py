@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-KINDS = {'screen': 'screens', 'workspace': 'workspaces', 'section': 'sections', 'window': 'windows',
+KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows',
          'focus': 'focus', 'session': 'session', 'card': 'cards', 'overview': 'overview'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
 HEAD = '''
@@ -127,7 +127,7 @@ def timers():
             end = f'end-{next(names)}'
             code = (f'{start} function step(n) shale.after(10, function() if n < 10 then step(n + 1) '
                     f'else shale.run("monitor", "-n", "{end}") end end) end step(1)')
-            lines = ['on("section", function(new) log(new.layout) end)', *lines]
+            lines = ['on("subspace", function(new) log(new.layout) end)', *lines]
             if by_command:
                 hooks.save(*lines, f'command("start", function() {code} end)')
                 session.ipc('lua', 'start')
@@ -136,7 +136,7 @@ def timers():
                 text = '\n'.join([f'LOG = "{hooks.log}"', empty, HEAD, *lines, code])
                 (session.path/'config/shale/init.lua').write_text(text)
                 session.signal(signal.SIGUSR1)
-            session.wait(lambda: end in [screen['name'] for screen in stream.screens.values()], end)
+            session.wait(lambda: end in [monitor['name'] for monitor in stream.monitors.values()], end)
             return hooks.lines(), hooks.errors()
 
         wrong = []
@@ -203,8 +203,8 @@ def main():
                 assert seen[kind] == plain(getattr(stream, name)), (kind, seen[kind], getattr(stream, name))
             last = {call['kind']: call.get('all') for call in calls}  # an earlier turn had another state
             assert last == {kind: seen[kind] for kind in last}, last
-        assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('section', True, True),
-                        ('screen', True, True), ('focus', True, True), ('overview', True, False), ('overview', True, True),
+        assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
+                        ('monitor', True, True), ('focus', True, True), ('overview', True, False), ('overview', True, True),
                         ('overview', False, True), ('card', True, False), ('card', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.

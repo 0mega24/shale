@@ -7,12 +7,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
-# The window, its rule and its box on a screen of 1280x720 that has a bar of 40 at the top
+# The window, its rule and its box on a monitor of 1280x720 that has a bar of 40 at the top
 PLACES = [
     ('a size in px', 'w', 'state=floating size=640x400', (320, 180, 640, 400)),
     ('a size in %', 'w', 'state=floating size=50%x25%', (320, 295, 640, 170)),
     ('px and %', 'w', 'state=floating size=320x100%', (480, 40, 320, 680)),
-    ('a size larger than the screen', 'w', 'state=floating size=9000x200', (0, 280, 1280, 200)),
+    ('a size larger than the monitor', 'w', 'state=floating size=9000x200', (0, 280, 1280, 200)),
     ('an X11 window', 'x', 'state=floating size=640x400', (320, 180, 640, 400)),
     ('a sticky window', 'w', 'sticky=on size=640x400', (320, 180, 640, 400)),
     ('a window of one fixed size', 'w fixed', 'size=640x400', (540, 305, 200, 150)),
@@ -22,7 +22,7 @@ PLACES = [
     ('a position from the left and top', 'w', 'state=floating size=640x400 position=20,30', (20, 70, 640, 400)),
     ('from the right and bottom', 'w', 'state=floating size=640x400 position=-20,-30', (620, 290, 640, 400)),
     ('in %', 'w', 'state=floating size=640x400 position=50%,100%', (320, 320, 640, 400)),
-    ('outside of the screen', 'w', 'state=floating size=640x400 position=5000,-5000', (640, 40, 640, 400)),
+    ('outside of the monitor', 'w', 'state=floating size=640x400 position=5000,-5000', (640, 40, 640, 400)),
     ('with center', 'w', 'state=floating size=640x400 position=0,0 center=on', (0, 40, 640, 400)),
     ('without a size', 'w', 'state=floating position=0,0', (0, 40, 640, 408)),
     ('of an X11 window', 'x', 'state=floating size=640x400 position=0,100%', (0, 320, 640, 400)),
@@ -59,7 +59,7 @@ ASKS = [
      {'': 'focused', 'urgent': 'urgent', 'off': ''}),
     # On a hidden subspace
     ('w: open w; node w -w away; w: activate w', 'w', {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
-    # Before it is on the screen, where a new window gets no focus
+    # Before it is on the monitor, where a new window gets no focus
     ('w: open w; w: unmap w; ipc rule -a w workspace=other; w: activate w; w: open w', 'w',
      {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
     # What locks the session keeps the keyboard

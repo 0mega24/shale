@@ -77,7 +77,7 @@ def main():
                 becomes('chord', None)
             assert want is ... or stream.session['chord'] == want, f'{number}, {step}: {stream.session["chord"]}, not {want}'
 
-        # A lock ends a chord at once. Locked is true later, when each screen shows the lock.
+        # A lock ends a chord at once. Locked is true later, when each monitor shows the lock.
         session.ipc('config', 'bindings.chain_timeout_ms', '600000')
         press(session, 'super+m')
         history = Stream(session)
@@ -89,7 +89,7 @@ def main():
         session.ipc('query', '-M')
         stream.catch_up()
         assert stream.session['locked'] and stream.session['chord'] is None, stream.session
-        locker.kill()  # the screens stay covered
+        locker.kill()  # the monitors stay covered
         locker = session.client()
         locker('lock')
         session.wait(lambda: locker.take('locked'), 'the second lock')
@@ -118,12 +118,12 @@ def main():
         press(session, 'x')
         becomes('idle', None)
 
-        # The screen sleeps, and stays the primary: a bar does not move to another one.
+        # The monitor sleeps, and stays the primary: a bar does not move to another one.
         init.write_text(good + 'config("idle.power_fade_duration_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
         session.signal(signal.SIGUSR1)
-        session.wait(lambda: not session.query('-M', '--json')[0]['enabled'], 'the screen to be off')
+        session.wait(lambda: not session.query('-M', '--json')[0]['enabled'], 'the monitor to be off')
         stream.catch_up()
-        assert [s['primary'] for s in stream.screens.values()] == [True], stream.screens
+        assert [s['primary'] for s in stream.monitors.values()] == [True], stream.monitors
 
 
 main()

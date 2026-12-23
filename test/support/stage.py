@@ -1,4 +1,4 @@
-"""A session with two screens and a hand: it moves the devices, and the clients say what reaches them."""
+"""A session with two monitors and a hand: it moves the devices, and the clients say what reaches them."""
 import os
 import signal
 import time
@@ -63,7 +63,7 @@ class Stage(Session):
 
     # --- the devices; a place is in the layout
     def measure(self):
-        """After a change of the screens."""
+        """After a change of the monitors."""
         boxes = [m['rectangle'] for m in self.query('-M', '--json') if m['enabled']]
         self.width = max(box['x'] + box['width'] for box in boxes)
         self.height = max(box['y'] + box['height'] for box in boxes)
@@ -91,14 +91,14 @@ class Stage(Session):
         os.write(self.pipe, (' '.join(map(str, words)) + '\n').encode())
         self.ipc('query', '-M')
 
-    def refuse(self, screen=''):
-        """No frame reaches this screen, or every screen works again (fail_commit.so)."""
-        Path(self.env['FAIL_COMMIT']).write_text(screen)
+    def refuse(self, monitor=''):
+        """No frame reaches this monitor, or every monitor works again (fail_commit.so)."""
+        Path(self.env['FAIL_COMMIT']).write_text(monitor)
 
-    def screens(self, name, count):
-        """SIGHUP takes the last screen away, SIGUSR2 brings one."""
+    def monitors(self, name, count):
+        """SIGHUP takes the last monitor away, SIGUSR2 brings one."""
         self.signal(getattr(signal, name))
-        self.until(lambda: sum(m['enabled'] for m in self.query('-M', '--json')) == int(count), f'{count} screens')
+        self.until(lambda: sum(m['enabled'] for m in self.query('-M', '--json')) == int(count), f'{count} monitors')
 
     def x(self, what):
         """The X server does nothing from 'stop' to 'go'."""
@@ -147,23 +147,23 @@ class Stage(Session):
         for client in self.named.values():
             client.events.clear()
 
-    def look(self, screen, *area):
-        """The color of a part of the screen, or 'mixed'."""
-        self.hand('look', screen, *map(str, area))
-        start = f'look {screen} '
+    def look(self, monitor, *area):
+        """The color of a part of the monitor, or 'mixed'."""
+        self.hand('look', monitor, *map(str, area))
+        start = f'look {monitor} '
         line = self.wait(lambda: next((e for e in self.hand.events if e.startswith(start)), None),
                          lambda: f'{start}{area}, after {self.hand.events}')
         self.hand.events.remove(line)
         return line.removeprefix(start)
 
-    def in_buffer(self, screen, x, y, w, h):
-        """An area of the layout in the memory of the screen."""
-        monitor = next(m for m in self.query('-M', '--json') if m['connector'] == screen)
-        box, scale = monitor['rectangle'], monitor['scale']
+    def in_buffer(self, monitor, x, y, w, h):
+        """An area of the layout in the memory of the monitor."""
+        found = next(m for m in self.query('-M', '--json') if m['connector'] == monitor)
+        box, scale = found['rectangle'], found['scale']
         x, y, w, h = ((round(n * scale)) for n in (x - box['x'], y - box['y'], w, h))
         width, height = round(box['width'] * scale), round(box['height'] * scale)
         return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
-                '270': (height - y - h, x, h, w)}[monitor['transform']]
+                '270': (height - y - h, x, h, w)}[found['transform']]
 
     def focused(self):
         return next((name for name, w in self.windows().items() if w['focused']), None)
@@ -223,10 +223,10 @@ class Stage(Session):
         """down, motion, up or cancel; the place is a window and a point in it."""
         if place:
             x, y = self.at(place[0], int(place[1]), int(place[2]))
-            screen = next(m for m in self.query('-M', '--json') if m['enabled'] and
+            monitor = next(m for m in self.query('-M', '--json') if m['enabled'] and
                           0 <= x - m['rectangle']['x'] < m['rectangle']['width'])
-            box = screen['rectangle']
-            self.fake('panel', screen['connector'])
+            box = monitor['rectangle']
+            self.fake('panel', monitor['connector'])
             place = (x - box['x']) / box['width'], (y - box['y']) / box['height']
         self.fake('touch', what, finger, *place)
 

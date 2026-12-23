@@ -156,7 +156,7 @@ def main():
         session.watch(stream.socket, stream.catch_up)
 
         def name():
-            return next(iter(stream.screens.values()))['name']
+            return next(iter(stream.monitors.values()))['name']
 
         # A key can start one. The first of a name stays, and a reload takes the names of the old file away.
         save('command("call", function(args) shale.run("monitor", "-n", args[1]) end)',

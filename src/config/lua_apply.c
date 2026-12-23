@@ -390,7 +390,7 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 		    pending, (struct monitor_name){m->identity, m->name, m->connector});
 		if (name != NULL) {
 			snprintf(m->name, sizeof(m->name), "%s", name);
-			shale_events_mark(server, SHALE_EVENTS_SCREENS);
+			shale_events_mark(server, SHALE_EVENTS_MONITORS);
 		}
 	}
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""A walk over dock, undock, lid and reload steps with three outputs (shale-h5c). Each workspace has a section on
+"""A walk over dock, undock, lid and reload steps with three outputs (shale-h5c). Each workspace has a subspace on
 each output, and the lines say where it goes while that is away.
 After each step every window is there, a window is home when its output is on, a visible one is on its
-screen, the rings are right, super+N shows workspace N on every output, and the focus is valid. Windows
+monitor, the rings are right, super+N shows workspace N on every output, and the focus is valid. Windows
 that share a workspace also swap, rotate, float, go fullscreen, move and get a preselection and a new neighbour.
-In one walk any screen will do while the own one is away."""
+In one walk any monitor will do while the own one is away."""
 import json
 import os
 from pathlib import Path
@@ -25,7 +25,7 @@ HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3
 
 
 def config(count, mark, dock):
-    """dock: the laptop keeps its own sections, and takes the others. The external ones take each other's."""
+    """dock: the laptop keeps its own subspaces, and takes the others. The external ones take each other's."""
     lists = (('{"laptop"}', '{"primary", "laptop"}', '{"secondary", "primary", "laptop"}') if dock else
              ('{"laptop", "any"}', '{"primary", "any"}', '{"secondary", "any"}'))
     return f'''
@@ -89,7 +89,7 @@ class Walk:
         wait_until(lambda: self.ipc('config', 'scratchpad.default').strip() == f'm{self.mark}', 5, 'the reload')
 
     def shared(self, state='tiled'):
-        """Windows in this state on the focused subspace, when it is on a screen."""
+        """Windows in this state on the focused subspace, when it is on a monitor."""
         windows = [w for w in self.query('--windows') if w['visible'] and w['state'] == state]
         return [w for w in windows if self.on and w['monitor']['name'] == self.focused()]
 
@@ -147,7 +147,7 @@ class Walk:
             self.home[app] = (n, self.shown)
             self.open(app)
             at = {w['app_id']: w['subspace']['id'] for w in self.query('--windows')}
-            for other in at:  # the subspace of another screen can be here too
+            for other in at:  # the subspace of another monitor can be here too
                 if other != app and at[other] == at[app]:
                     self.home[app] = self.home[other]
 
@@ -201,10 +201,10 @@ class Walk:
                 assert (w['monitor']['name'], w['subspace']['name']) == (live[n]['name'], subspace), where
             if w['visible'] and w['monitor']['name'] in names:
                 x, y, width, height = (w['rectangle'][k] for k in ('x', 'y', 'width', 'height'))
-                screen = next(m['rectangle'] for m in live.values() if m['name'] == w['monitor']['name'])
-                assert screen['x'] <= x + width / 2 < screen['x'] + screen['width'] and \
-                    screen['y'] <= y + height / 2 < screen['y'] + screen['height'], \
-                    f'{where}, at {x},{y}, its screen starts at {screen["x"]},{screen["y"]}'
+                monitor = next(m['rectangle'] for m in live.values() if m['name'] == w['monitor']['name'])
+                assert monitor['x'] <= x + width / 2 < monitor['x'] + monitor['width'] and \
+                    monitor['y'] <= y + height / 2 < monitor['y'] + monitor['height'], \
+                    f'{where}, at {x},{y}, its monitor starts at {monitor["x"]},{monitor["y"]}'
             # A laptop that parks hides its windows, also the ones that merged into it.
             hidden = self.parked and w['monitor']['name'] not in names
             if shown is not None and not hidden:
@@ -238,7 +238,7 @@ class Walk:
         self.check_full()
 
     def check_full(self):
-        """The tiled windows of each screen fill it."""
+        """The tiled windows of each monitor fill it."""
         for m in self.live().values():
             tiled = [w['rectangle'] for w in self.query('--windows') if w['visible'] and w['state'] == 'tiled' and
                      w['monitor']['name'] == m['name']]

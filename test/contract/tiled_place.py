@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from desktop_session import headless_env, start_shale, wait_until, write_config  # noqa: E402
 
-SCREEN = 1280 * 720
+MONITOR = 1280 * 720
 failures = []
 
 
@@ -150,14 +150,14 @@ try:
             if state == 'fullscreen':
                 check(what + ', the others', others, {o: before[o] for o in others})
             else:
-                check(what + ', the area of the others', area(others.values()), SCREEN)
+                check(what + ', the area of the others', area(others.values()), MONITOR)
             check(what + ', query -N', len(ipc('query', '-N').split()), 3)
             check(what + ', query -T', leaves(json.loads(ipc('query', '-T'))['root']), sorted(set('ABC') - {app}))
             action()
             node(app, '-t', 'tiled')
             want = after(before)
             check(what, {o: r for o, r in layout().items() if o in want}, want)
-            check(what + ', the area', area(layout().values()), SCREEN)
+            check(what + ', the area', area(layout().values()), MONITOR)
 
         # The window leaves for good: its space goes to the others.
         for name, action in (('closes', lambda: close('A')), ('moves', lambda: node('A', '-w', 'two')),
@@ -169,11 +169,11 @@ try:
             node('A', '-t', state)
             action()
             rects = {app: rect for app, rect in layout().items() if rect[0] < 1280}
-            check(f'A {state} {name}, the area of the others', (sorted(rects), area(rects.values())), (['B', 'C'], SCREEN))
+            check(f'A {state} {name}, the area of the others', (sorted(rects), area(rects.values())), (['B', 'C'], MONITOR))
             if name.startswith('moves'):  # it is a new window there
                 node('A', '-t', 'tiled')
                 node('A', '-w', 'one')
-                check(f'A {state} moves and returns, the area', area(layout().values()), SCREEN)
+                check(f'A {state} moves and returns, the area', area(layout().values()), MONITOR)
 
         # A preselection beside the place stays, and takes the next window.
         before = fresh()
@@ -185,7 +185,7 @@ try:
         spawn('D')
         rects = layout()
         check(f'B {state}, preselection taken', (rects['B'], rects['D'][0] < rects['C'][0], area(rects.values())),
-              (before['B'], True, SCREEN))
+              (before['B'], True, MONITOR))
 
     # The monitor of its subspace goes and comes back: the tree stays, and the window returns to its place.
     for output in ('HEADLESS-2', 'HEADLESS-3'):
@@ -266,7 +266,7 @@ try:
     spawn('B')
     check('only a place, a new window', layout()['B'], (0, 0, 1280, 720))
     node('A', '-t', 'tiled')
-    check('only a place, both', area(layout().values()), SCREEN)
+    check('only a place, both', area(layout().values()), MONITOR)
     close('B')
     ipc('subspace', '--add-void')
     node('A', '-t', 'floating')
@@ -278,7 +278,7 @@ try:
     node('A', '-t', 'fullscreen')
     spawn('B')
     node('A', '-t', 'tiled')
-    check('a void beside a fullscreen window, a new window', area(layout().values()), SCREEN)
+    check('a void beside a fullscreen window, a new window', area(layout().values()), MONITOR)
     assert server.poll() is None
 finally:
     for client in clients.values():

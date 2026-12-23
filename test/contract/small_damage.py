@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A client that changes a few pixels, as the cursor of a terminal does, makes shale draw only these, whatever
-shale adds to its window (shale-uhce.9). The screen shows the change and nothing else moves. When its tile has grown,
+shale adds to its window (shale-uhce.9). The monitor shows the change and nothing else moves. When its tile has grown,
 a client that draws its old size again comes to the middle."""
 import sys
 import time
@@ -39,7 +39,7 @@ with Session(RULES) as session:
     client = session.client()
 
     def drawn():
-        """The pixels that the screen drew, once it stands still."""
+        """The pixels that the monitor drew, once it stands still."""
         before = None
         while before != (before := session.query('--perf')['damage_px']):
             time.sleep(.1)
@@ -69,8 +69,8 @@ with Session(RULES) as session:
             pictures.append(capture(session.env))
         boxes = changed(pictures[0], pictures[1]), changed(pictures[0], pictures[2])
         if 'blur' not in case and boxes[0][2:] != (8, 16) or boxes[1][2:] != (0, 0):
-            wrong.append(f'{case}: the cursor changes {boxes[0][2:]} pixels of the screen, and {boxes[1][2:]} stay')
-        if 'shadow' in case and boxes[0][:2] != (40, 40):  # the window fills the screen
+            wrong.append(f'{case}: the cursor changes {boxes[0][2:]} pixels of the monitor, and {boxes[1][2:]} stay')
+        if 'shadow' in case and boxes[0][:2] != (40, 40):  # the window fills the monitor
             wrong.append(f'{case}: the cursor is at {boxes[0][:2]}, not 40, 40')
         client('close', window)
 
@@ -85,7 +85,7 @@ with Session(RULES) as session:
     inside = [i for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
     left, right = min(i//3 % width for i in inside), max(i//3 % width for i in inside)
     if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
-        wrong.append(f'a window in a tile that grew is from {left} to {right} on a screen of {width}')
+        wrong.append(f'a window in a tile that grew is from {left} to {right} on a monitor of {width}')
     client('close', 'w0')
     # Each window has its own count, so that a drawing one can be found.
     for window in 'xy':

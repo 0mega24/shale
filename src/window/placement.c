@@ -24,7 +24,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server, const cha
 	snprintf(m->name, sizeof(m->name), "%s", name);
 	m->blank.monitor = m;
 	m->blank.id = UINT32_MAX - m->id; /* far from the ids of the subspaces */
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	return m;
 }
 
@@ -762,7 +762,7 @@ static void show_subspaces(struct shale_server *server) {
 /* The one step that writes which subspace a monitor has and shows. */
 static void apply(struct shale_server *server) {
 	shale_events_mark(server,
-			  SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
+			  SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES | SHALE_EVENTS_WORKSPACES);
 	fill_monitors(server);
 	struct shale_subspace *d;
 	wl_list_for_each(d, &server->subspaces, line) {

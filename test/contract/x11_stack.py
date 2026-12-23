@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The X server has the windows in the order that the screen shows, so a click goes to the window that
+"""The X server has the windows in the order that the monitor shows, so a click goes to the window that
 is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4).
 
 Each X11 window has its own colour. After each change the colours of a capture are compared with the
@@ -186,7 +186,7 @@ def fades():
 
 def slides():
     """A float slides under a still pointer and the one that was there goes, while X is behind. A later click is at
-    the point on the screen."""
+    the point on the monitor."""
     clients = {name: spawn(name) for name in 'PQ'}
     place('P', 200, 200, 300, 200)
     place('Q', 800, 200, 300, 200)
@@ -365,7 +365,7 @@ def place(name, x, y, width, height):
 
 
 def differences():
-    """The points where the window on the screen is not the top X window."""
+    """The points where the window on the monitor is not the top X window."""
     image = session.capture('stack')
     out = subprocess.check_output([session.env['X11_CLIENT_BIN'], 'stack'], env=session.env, text=True)
     stack = [line.split()[1:] for line in out.splitlines() if line.startswith('stack')]
@@ -385,7 +385,7 @@ def same_order(what):
     try:
         wait_until(lambda: last.append(differences()) or not last[-1], 2)
     except AssertionError:
-        print('FAIL: %s: %d points differ, x, y, on the screen, in X: %s' %
+        print('FAIL: %s: %d points differ, x, y, on the monitor, in X: %s' %
               (what, len(last[-1]), last[-1][:3]), file=sys.stderr)
         return False
     return True
@@ -432,7 +432,7 @@ def cases():
 
 
 def walk():
-    """A random walk; X and the screen have the windows in the same order after each step."""
+    """A random walk; X and the monitor have the windows in the same order after each step."""
     ok = True
     for title in 'TNDA':
         spawn(title)

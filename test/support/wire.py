@@ -2,7 +2,7 @@
 is a line of text.
 
   a.set_title hello              the request set_title of the object a; a new object gets the name in its place
-  bind m wp_viewporter           a global, as m; with a number, that one of several (two screens)
+  bind m wp_viewporter           a global, as m; with a number, that one of several (two monitors)
   window a [WIDTH HEIGHT]        a window that is shown: the objects a, a.xdg, a.top and a.buffer
   expect a.top.configure * $w    waits for the event and drops the ones before it. * is any word, $w keeps it
   none f.*                       no such event is there
@@ -253,7 +253,7 @@ class Wire:
         self.show(name, width, height)
 
     def bar(self, name, height='40'):
-        """A layer surface at the top of the first screen, with space of its own."""
+        """A layer surface at the top of the first monitor, with space of its own."""
         self.surface(name)
         self.bind('layers', 'zwlr_layer_shell_v1')
         self('layers.get_layer_surface', f'{name}.xdg', name, 'null', '2', name)

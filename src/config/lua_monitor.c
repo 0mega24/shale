@@ -202,7 +202,7 @@ static int subspace_error(lua_State *L, const struct shale_subspace_line *line, 
 /* Reads one list of monitors at the index: {"a", "b"}, or what each() gives. */
 static void parse_subspace(lua_State *L, int index, struct shale_subspace_line *line) {
 	if (lua_type(L, index) != LUA_TTABLE) {
-		subspace_error(L, line, "a section must be a list of screens");
+		subspace_error(L, line, "a subspace must be a list of monitors");
 	}
 	lua_getfield(L, index, "each");
 	if (!lua_isnil(L, -1)) {
@@ -212,28 +212,28 @@ static void parse_subspace(lua_State *L, int index, struct shale_subspace_line *
 		}
 		line->each_external = true;
 	} else if (!shale_lua_is_list(L, index)) {
-		subspace_error(L, line, "a section must be a list of screens");
+		subspace_error(L, line, "a subspace must be a list of monitors");
 	}
 	lua_pop(L, 1);
 	int count = (int)lua_objlen(L, index);
 	if (count == 0 && !line->each_external) {
-		subspace_error(L, line, "a section needs a screen");
+		subspace_error(L, line, "a subspace needs a monitor");
 	}
 	if (count > SHALE_PREFERENCES_MAX) {
 		subspace_error(L, line,
-			       lua_pushfstring(L, "a section has more than %d screens",
+			       lua_pushfstring(L, "a subspace has more than %d monitors",
 					       SHALE_PREFERENCES_MAX));
 	}
 	for (int i = 0; i < count; i++) {
 		lua_rawgeti(L, index, i + 1);
 		if (lua_type(L, -1) != LUA_TSTRING || lua_objlen(L, -1) == 0) {
-			subspace_error(L, line, "a screen must be a name");
+			subspace_error(L, line, "a monitor must be a name");
 		}
-		STAGE_STR(L, line->monitors[i], lua_tostring(L, -1), "screen name");
+		STAGE_STR(L, line->monitors[i], lua_tostring(L, -1), "monitor name");
 		for (int k = 0; k < i; k++) {
 			if (strcmp(line->monitors[k], line->monitors[i]) == 0) {
 				subspace_error(L, line,
-					       lua_pushfstring(L, "a section has '%s' twice",
+					       lua_pushfstring(L, "a subspace has '%s' twice",
 							       line->monitors[i]));
 			}
 		}
@@ -254,7 +254,7 @@ int shale_lua_call_workspace(lua_State *L) {
 	}
 	int count = lua_gettop(L) - 1;
 	if (count == 0 || count > SHALE_WORKSPACE_SUBSPACES_MAX) {
-		return luaL_error(L, "workspace('%s', ...): needs 1 to %d lists of screens", name,
+		return luaL_error(L, "workspace('%s', ...): needs 1 to %d lists of monitors", name,
 				  SHALE_WORKSPACE_SUBSPACES_MAX);
 	}
 	for (int i = 0; i < count; i++) {
@@ -266,7 +266,7 @@ int shale_lua_call_workspace(lua_State *L) {
 			twice |= shale_subspace_line_same(&all[k].line, line);
 		}
 		if (twice) {
-			return luaL_error(L, "workspace('%s', ...): two sections start with %s",
+			return luaL_error(L, "workspace('%s', ...): two subspaces start with %s",
 					  name, line->each_external ? "each()" : line->monitors[0]);
 		}
 	}
@@ -335,7 +335,7 @@ void shale_lua_warn_unknown_monitors(const struct shale_lua_pending *pending) {
 			char text[768];
 			snprintf(text, sizeof(text),
 				 "%swarning: workspace('%s', ...): no monitor() has the name '%s', "
-				 "and no screen had it so far",
+				 "and no monitor had it so far",
 				 s->where, s->line.workspace, name);
 			if (pending->check) {
 				fprintf(stderr, "%s\n", text);

@@ -119,7 +119,7 @@ with Stage(f'autostart([[{probe}]])\n' + BORDERS + LINES, LD_PRELOAD='') as stag
     steps.end()
     there(stage, yes=False)
 
-    # It belongs to the screen of its centre, also when it moves itself, and stays where it went when subspaces change
+    # It belongs to the monitor of its centre, also when it moves itself, and stays where it went when subspaces change
     steps = Steps(stage, 'map wait move 900 100 wait move 1100 100 wait move 300 100 wait destroy')
     there(stage)
     for x, subspace in (900, 'home'), (1100, 'right'):

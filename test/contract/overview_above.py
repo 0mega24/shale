@@ -13,11 +13,11 @@ CONFIG = '''config("overview.dim_color", "#000000FF")
 rule("titles*", {above_overview = true})
 '''
 ENTER = 28
-HOME = (2500, 700)  # on the second screen, under the bars
+HOME = (2500, 700)  # on the second monitor, under the bars
 
 
 def see(stage, what, *want):
-    """The color of each bar of the second screen, which has no card, from the top."""
+    """The color of each bar of the second monitor, which has no card, from the top."""
     def got():
         return tuple(stage.look('HEADLESS-2', 300, i * HIGH + 10, 600, HIGH - 20) for i in range(len(want)))
     stage.until(lambda: got() == want, lambda: f'{what}: {got()}, not {want}')
@@ -52,7 +52,7 @@ def main():
         stage.ipc('rule', '-a', 'titles', 'above_overview=on')
         see(stage, 'the rule again', BLACK, BLACK, BLACK, BAR)
 
-        # Over the cards of the first screen, and it takes input everywhere.
+        # Over the cards of the first monitor, and it takes input everywhere.
         stage.ipc('monitor', 'HEADLESS-1', '-f')
         stage.ipc('rule', '-a', 'cover', 'above_overview=on')
         cover = stage.start('cover', 'pointer')

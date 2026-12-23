@@ -56,7 +56,7 @@ static void unlink_monitor(struct shale_server *server, struct shale_monitor *m)
 }
 
 void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed) {
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	if (m->listed) {
 		unlink_monitor(server, m);
 	}
@@ -80,7 +80,7 @@ static void cache_output_identity(struct shale_monitor *m, const struct wlr_outp
  * position when it binds, and its profile moves it after that. */
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect) {
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	shale_placement_move_monitor(server, m, rect);
 }
 

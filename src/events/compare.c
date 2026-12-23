@@ -51,14 +51,15 @@ static void free_strings(const struct shale_record_type *type, void *row, void *
 	}
 }
 
-/* The windows of a section go to another screen with it, and nobody marks each of them. */
-static void move_windows(struct shale_events *events, const struct shale_section_record *section) {
+/* The windows of a subspace go to another monitor with it, and nobody marks each of them. */
+static void move_windows(struct shale_events *events,
+			 const struct shale_subspace_record *subspace) {
 	struct shale_records *windows = &events->records[SHALE_RECORD_WINDOW];
 	for (size_t i = 0; i < windows->count; i++) {
 		struct shale_window_record *window = shale_records_row(windows, i);
-		if (window->section == section->head.id && window->screen != section->screen) {
-			window->screen = section->screen;
-			window->head.revision = section->head.revision;
+		if (window->subspace == subspace->head.id && window->monitor != subspace->monitor) {
+			window->monitor = subspace->monitor;
+			window->head.revision = subspace->head.revision;
 		}
 	}
 }
@@ -87,12 +88,12 @@ static void compare_record(struct shale_events *events, enum shale_record_kind k
 	require_mark(marked, type, now->id, what);
 	now->revision = events->revision + 1;
 	events->changed = true;
-	if (kind == SHALE_RECORD_SCREEN) {
-		const struct shale_screen_record *old = (void *)was, *screen = (void *)now;
-		if (screen->primary && (old == NULL || !old->primary)) {
+	if (kind == SHALE_RECORD_MONITOR) {
+		const struct shale_monitor_record *old = (void *)was, *monitor = (void *)now;
+		if (monitor->primary && (old == NULL || !old->primary)) {
 			shale_session_lock_focus_primary(events->server);
 		}
-	} else if (kind == SHALE_RECORD_SECTION) {
+	} else if (kind == SHALE_RECORD_SUBSPACE) {
 		move_windows(events, (void *)now);
 	}
 	if (was != NULL) {
@@ -162,7 +163,7 @@ static bool update_followers(struct shale_server *server) {
 
 /* Before the records are compared: a maximized window takes its new box here. */
 static void update_marked(struct shale_events *events) {
-	if (events->marked & (SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS)) {
+	if (events->marked & (SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES)) {
 		struct shale_toplevel *toplevel;
 		wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
 			shale_toplevel_sync(toplevel);
@@ -191,7 +192,7 @@ static void take_turn(struct shale_events *events) {
 	update_marked(events);
 	update_followed(events);
 	/* These are few, and any other change can move the focus or change a stack. */
-	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_SCREENS;
+	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_MONITORS;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {

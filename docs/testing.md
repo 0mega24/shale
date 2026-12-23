@@ -126,16 +126,16 @@ When `wayland-client` is available, Meson registers:
   A protocol error that the row does not name fails it, and at its end each row destroys all its objects;
 - `repeat`: a binding that repeats while its key is held, one row for each option and each end. An idle timer of
   shale is the clock, so a late machine changes nothing;
-- `capture_hidden`: a captured window goes on when it is hidden, in each way that takes its screen away;
+- `capture_hidden`: a captured window goes on when it is hidden, in each way that takes its monitor away;
 - `capture`, `security_context`;
 - `preview`: a hidden window draws only while the Overview or a recording asks for it;
 - `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
-- `lock`: each way in (key, binding, click, touch, pen, swipe, X11 grab, new window, layer, screen) on the open
-  session and in each state of the lock, with a picture of each screen after it. `test/support/stage.py` moves the
+- `lock`: each way in (key, binding, click, touch, pen, swipe, X11 grab, new window, layer, monitor) on the open
+  session and in each state of the lock, with a picture of each monitor after it. `test/support/stage.py` moves the
   devices; `test/support/fake_input.c` adds a touch panel, a pen, a touchpad and a mouse, and `test/support/fake_libinput.c` their options;
-- `private_PART`: a window with the rule `capture=off` on the screen and in the picture of each capture protocol.
-  `test/support/monitor_memory.c` tells the test where the pixels are that a screen shows;
+- `private_PART`: a window with the rule `capture=off` on the monitor and in the picture of each capture protocol.
+  `test/support/monitor_memory.c` tells the test where the pixels are that a monitor shows;
 - `input_TABLE` for each table of `test/contract/input.py`: what each client gets from the pointer, the keyboard, a
   touch panel, a pen, a touchpad and a drag. A row is a name, the steps and the events. A new case is a new row;
 - `layer_shell`, `cli`.

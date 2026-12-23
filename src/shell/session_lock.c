@@ -343,7 +343,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	clear_lock_input(server);
 	server->session_locked = false;
 	/* The monitors too: no window is suspended any more. */
-	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_MONITORS);
 	shale_session_lock_default_cursor(server);
 	wlr_scene_node_set_enabled(&server->session_lock_tree->node, false);
 	struct shale_output *output;
@@ -382,7 +382,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	shale_drm_lease_lock(server);
 	server->session_lock_acknowledged = false;
 	/* The monitors too: each window is suspended. */
-	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_MONITORS);
 	shale_overview_abort(server);
 	shale_move_chord_cancel(server);
 	clear_lock_input(server);

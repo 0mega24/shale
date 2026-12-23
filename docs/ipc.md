@@ -71,7 +71,7 @@ For `node`, `subspace` and `monitor`, as in bspwm.
 | Form | Meaning |
 |---|---|
 | `focused` | the focused node/subspace/monitor (default if omitted) |
-| `last` | the previously focused one. A subspace or monitor without a screen does not count, and the subspaces of one workspace count as one. Without an earlier one the command fails, as for a name that does not exist |
+| `last` | the previously focused one. A subspace that waits and a monitor without an output do not count, and the subspaces of one workspace count as one. Without an earlier one the command fails, as for a name that does not exist |
 | `newest` | most recently created (node selectors only) |
 | `biggest` | largest by area (node selectors only) |
 | `next` / `prev` | adjacent in the natural ring order |
@@ -90,8 +90,8 @@ The filters are `floating`, `tiled`, `hidden`, `urgent`, `leaf`, `window`, `stic
 scratchpad is in no tree, so no node selector finds it.
 
 A monitor also has its connector (`HDMI-A-1`) and its identity, `<MAKE>:<MODEL>:<SERIAL>`, as selectors. The identity stays
-the same on another port. A screen without a usable EDID is `unknown:unknown:<connector>`, and one without a serial
-`<MAKE>:<MODEL>:<connector>`: on another port these are new screens.
+the same on another port. A monitor without a usable EDID is `unknown:unknown:<connector>`, and one without a serial
+`<MAKE>:<MODEL>:<connector>`: on another port these are new monitors.
 
 ## 5. Commands
 
@@ -100,7 +100,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the subspace of the window is shown and the window gets the focus. A new window that would get the focus counts as a request too. A later `subspace -f` or `monitor -f` takes its place |
-| `-w`, `--to-workspace` | `SEL` | move the node to a workspace: `3`, or `desk/3` for its subspace on that monitor; when `-w`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
+| `-w`, `--to-workspace` | `SEL` | move the node to a workspace: `3`, or `desk/3` for its subspace on that monitor; when `-w`, `-m` or `-n` hides the focused window, a window on screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's subspace |
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
@@ -123,7 +123,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
-A direction starts at the focused window and uses what is on the screen. A window that overlaps the focused one on the
+A direction starts at the focused window and uses what is on the monitor. A window that overlaps the focused one on the
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
 on the subspace, and `.tiled` leaves floating windows out.
 
@@ -145,7 +145,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[SEL]` | focus a subspace. The other screens show the rest of its workspace. One that nobody opened so far opens on the focused screen |
+| `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the subspace's layout mode, or cycle it |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace |
@@ -162,34 +162,34 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--vrr` | `off\|on\|fullscreen` | variable refresh rate: never (default), always, or only while a fullscreen window is on this monitor. See the notes below |
 | `--enabled` | `true\|false` | enable or disable the physical output |
-| `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
-| `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its subspaces migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one screen) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
-| `--zoom` | `+\|-\|N\|off` | show a part of the screen `N` times larger, up to [`zoom.max`](configuration-and-features.md#zoom), or half a level more or less |
+| `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main monitor |
+| `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its subspaces migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one monitor) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
+| `--zoom` | `+\|-\|N\|off` | show a part of the monitor `N` times larger, up to [`zoom.max`](configuration-and-features.md#zoom), or half a level more or less |
 
 - The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
   `--enabled false` goes with no other flag.
-- A screen that idle or an output-power client switched off is not disabled: it takes each change and stays dark. A new
+- A monitor that idle or an output-power client switched off is not disabled: it takes each change and stays dark. A new
   mode shows when it wakes, the rest at once.
 - With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a
   window that only hangs over from another monitor. Without support, `on` and `fullscreen` fail with `<CONNECTOR> has no
-  variable refresh rate`. When the screen refuses the change, it keeps the rate that it has. The log says so once, and the
+  variable refresh rate`. When the monitor refuses the change, it keeps the rate that it has. The log says so once, and the
   next try comes with another setting or mode, or when a fullscreen window comes or goes.
 - A tool of wlr-output-management that turns adaptive sync on or off sets `on` or `off`. One that only changes something
   else leaves `fullscreen` as it is.
 - A disabled output and a mirror keep their name, subspaces and windows, and are found by name, connector or identity. When
   another monitor takes the name in the meantime, the name is of that one.
-- A focus on a monitor without an output (a section that waits for its screen) fails with `monitor has no output`, and so does one on its
+- A focus on a monitor without an output (a subspace that waits for its monitor) fails with `monitor has no output`, and so does one on its
   subspaces and windows.
 - An output that lies over a larger one becomes a mirror of that region. `--pos` moves it away again.
 
-### `workspace` — a workspace on all its screens
+### `workspace` — a workspace on all its monitors
 
 | Flag | Args | Description |
 |---|---|---|
-| `-a`, `--activate` | `NAME` | show the workspace on each screen that has a section of it. The focus stays on its screen, also when that has none |
+| `-a`, `--activate` | `NAME` | show the workspace on each monitor that has a subspace of it. The focus stays on its monitor, also when that has none |
 
-`workspace()` in the [configuration](configuration-and-features.md#workspaces-and-screens) says which workspaces there are
-and on which screens. No command changes that.
+`workspace()` in the [configuration](configuration-and-features.md#workspaces-and-monitors) says which workspaces there are
+and on which monitors. No command changes that.
 
 ### `query` — read the state
 
@@ -201,12 +201,12 @@ and on which screens. No command changes that.
 | `-T`, `--tree` | | dump the selected subtree as JSON |
 | `-H`, `--history` | | dump focus history as JSON |
 | `-S`, `--stack` | | dump stacking order as JSON |
-| `-W`, `--workspaces` | | dump the workspaces as JSON: `name`, and in `members` for each section its `subspace` id, its `monitor` (`null` for none) and `status`: `live`, `parked` (it waits for its screen) or `unopened` |
+| `-W`, `--workspaces` | | dump the workspaces as JSON: `name`, and in `members` for each subspace its `subspace` id, its `monitor` (`null` for none) and `status`: `live`, `parked` (it waits for its monitor) or `unopened` |
 | `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and subspace |
 | `--effects` | | dump the effect settings as JSON |
-| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`screens`) its `frames_rendered`, which stands still while nothing on that output changes. `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a screen awake is the one that counts up |
+| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that output changes. `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
 | `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -w`) as `blur: window 0x… (app) old -> new`. |
 | `--json` | | with `-M`, emit the identity-bearing monitor object array instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
@@ -336,7 +336,7 @@ shalec scratchpad move [PROFILE]
 
 - A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `demote`.
 - One shows at a time, above all other windows. It hides when another window gets the focus.
-- Its dialogs hide with it and come back with it, on the screen where it shows. The one that had the focus gets it again.
+- Its dialogs hide with it and come back with it, on the monitor where it shows. The one that had the focus gets it again.
   One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.

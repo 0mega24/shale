@@ -139,7 +139,7 @@ class EffectScene(Scene):
 
     def turn(self, name, verb):
         """Of the median frame: GPU ms and pixels drawn. Of the mean frame: pixels damaged and main thread ms."""
-        self.change(6, name, verb)  # the buffers of the screen still have the damage of the turn before
+        self.change(6, name, verb)  # the buffers of the monitor still have the damage of the turn before
         (perf, seen), cpu = self.count(), self.cost()[0]
         self.change(EFFECT_DRAWS, name, verb)
         cpu, (after, end) = self.cost()[0] - cpu, self.count()
@@ -214,7 +214,7 @@ def churn():
 
 
 def effects(build):
-    """All scenes draw in turns, and the fastest turn counts. The small screen shows whether the GPU time follows the area."""
+    """All scenes draw in turns, and the fastest turn counts. The small monitor shows whether the GPU time follows the area."""
     use(build)
     big, small, huge, shim = '2560x1440@144', '1280x720@144', '3840x2160@144', build/'test/libgpu_time.so'
     scenes = {(name, big): EffectScene(config, big, shim) for name, config in EFFECTS.items()}
@@ -237,7 +237,7 @@ def effects(build):
             if len(turns) >= 2 and time.monotonic() > end:
                 break
             turns.append(scenes[name, mode].turn(window, verb))
-    print('| Effect | Screen | Changed | GPU, ms per frame | Pixels damaged | Pixels drawn | Main thread, ms per frame |\n'
+    print('| Effect | Monitor | Changed | GPU, ms per frame | Pixels damaged | Pixels drawn | Main thread, ms per frame |\n'
           '|---|---|---|---|---|---|---|')
     for ((name, mode, window), verb), turns in cells.items():
         gpu, pixels, damaged, cpu = (min(column) for column in zip(*turns))

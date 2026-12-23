@@ -3,7 +3,7 @@ import json
 import select
 import socket
 
-KINDS = ('screens', 'workspaces', 'sections', 'windows', 'cards')
+KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'cards')
 SINGLES = ('focus', 'session', 'overview')
 
 
@@ -14,7 +14,7 @@ class Stream:
         self.socket.connect(str(session.path/'shale-stream'))
         self.buffer = b''
         hello = self.read()
-        assert hello['type'] == 'hello' and hello['protocol'] == 1 and hello['version'], hello
+        assert hello['type'] == 'hello' and hello['protocol'] == 2 and hello['version'], hello
         self.windows = None
         self.asked = 0
         if watch:

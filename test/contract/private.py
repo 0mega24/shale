@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A window with the rule capture=off is on the screen and black in each picture of it (shale-t26a.7)."""
+"""A window with the rule capture=off is on the monitor and black in each picture of it (shale-t26a.7)."""
 import os
 import signal
 import subprocess
@@ -20,16 +20,16 @@ workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("r
 '''
 
 
-class Screens(Stage):
+class Monitors(Stage):
     def __init__(self):
         super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='3')
         if FAKES:  # the release build takes no shim: there only the pictures are tested
             self.env['LD_PRELOAD'] += ':' + os.environ['MONITOR_MEMORY_SO']
             self.env['MONITOR_MEMORY'] = str(self.path)
 
-    def shown(self, screen, x, y, w, h):
-        """The color on the screen itself."""
-        path, *numbers = (self.path/screen).read_text().split()
+    def shown(self, monitor, x, y, w, h):
+        """The color on the monitor itself."""
+        path, *numbers = (self.path/monitor).read_text().split()
         offset, stride, _, _ = map(int, numbers)
         try:
             with open(path, 'rb') as memory:
@@ -39,33 +39,33 @@ class Screens(Stage):
         colors = {row[i:i + 3][::-1].hex() for row in rows for i in range(0, w * 4, 4)}
         return colors.pop() if len(colors) == 1 else 'mixed'
 
-    def copied(self, screen, *options):
+    def copied(self, monitor, *options):
         """The color in a picture of wlr-screencopy."""
-        done = subprocess.run([os.environ['SCREENCOPY_CLIENT_BIN'], screen, *map(str, options)], env=self.env,
+        done = subprocess.run([os.environ['SCREENCOPY_CLIENT_BIN'], monitor, *map(str, options)], env=self.env,
                               capture_output=True, text=True, timeout=HANG)
         assert done.returncode == 0, done
         return done.stdout.split()[-1]
 
-    def pictures(self, screen, *area):
-        return {'ext-image-copy-capture': self.look(screen, *area),
-                'wlr-screencopy': self.copied(screen, '--area', *area)}
+    def pictures(self, monitor, *area):
+        return {'ext-image-copy-capture': self.look(monitor, *area),
+                'wlr-screencopy': self.copied(monitor, '--area', *area)}
 
-    def check(self, what, area, picture, shown=None, screen=LEFT):
-        """The color of an area in each picture and on the screen, once the clients have drawn."""
+    def check(self, what, area, picture, shown=None, monitor=LEFT):
+        """The color of an area in each picture and on the monitor, once the clients have drawn."""
         want = shown or picture
-        area = self.in_buffer(screen, *area)
+        area = self.in_buffer(monitor, *area)
         if FAKES:
-            self.until(lambda: self.shown(screen, *area) == want,
-                       lambda: f'{what}: {area} is {self.shown(screen, *area)} on the screen, not {want}')
+            self.until(lambda: self.shown(monitor, *area) == want,
+                       lambda: f'{what}: {area} is {self.shown(monitor, *area)} on the monitor, not {want}')
         else:
-            self.until(lambda: self.look(screen, *area) == picture, f'{what}: {area} to be {picture}')
-        got = self.pictures(screen, *area)
+            self.until(lambda: self.look(monitor, *area) == picture, f'{what}: {area} to be {picture}')
+        got = self.pictures(monitor, *area)
         assert set(got.values()) == {picture}, f'{what}: {area} of the picture is {got}, not {picture}'
 
     def still(self):
-        """No screen draws any more."""
+        """No monitor draws any more."""
         before = None
-        while before != (before := self.query('--perf')['screens']):
+        while before != (before := self.query('--perf')['monitors']):
             time.sleep(.2)
 
     def box(self, name, dx=0, dy=0, w=20, h=20):
@@ -167,7 +167,7 @@ def copies(stage, x):
     stage.check('a menu of another program', menu, WHITE)
     other('close', 'menu')
 
-    # The Overview shows it on the screen
+    # The Overview shows it on the monitor
     middle = 630, 350, 20, 20
     stage.ipc('rule', '-r', 'all')
     stage.ipc('overview', 'open')
@@ -183,7 +183,7 @@ def copies(stage, x):
     stage.check('in a new Overview', middle, BLACK, WHITE)
     stage.ipc('overview', 'close')
 
-    # A mirror. It is no screen for a client, but a recording that ran before can go on
+    # A mirror. It is no monitor for a client, but a recording that ran before can go on
     recorder = stage.client()
     recorder('watch', RIGHT, *map(str, stage.box('x')))
     stage.wait(lambda: recorder.take(f'watch {RIGHT} {GREY}'), 'the recording')
@@ -208,7 +208,7 @@ def copies(stage, x):
     stage.ipc('monitor', RIGHT, '--mirror', 'off')
     recorder.kill()
 
-    # Alone on its screen, without the pointer, a window can be the frame itself. That is no picture for a mirror
+    # Alone on its monitor, without the pointer, a window can be the frame itself. That is no picture for a mirror
     stage.ipc('monitor', RIGHT, '--mirror', LEFT)
     stage.move(stage.width - 100, 300)
     alone = stage.open('alone')
@@ -241,7 +241,7 @@ def neighbours(stage, x):
                                   ('away from it', stage.box('x', 280, 60, 4, 4), False)):
             colors = set(stage.pictures(LEFT, *area).values())
             assert len(colors) == 1 and (colors == {BLACK}) == black, f'glass {what}, xray {xray}: {colors}'
-            assert not FAKES or stage.shown(LEFT, *area) != BLACK, f'glass {what} on the screen'
+            assert not FAKES or stage.shown(LEFT, *area) != BLACK, f'glass {what} on the monitor'
     c('close', 'c')
 
 
@@ -367,5 +367,5 @@ def main(stage, part):
     PARTS[part](stage, x)
 
 
-with Screens() as stage:
+with Monitors() as stage:
     main(stage, sys.argv[1])

@@ -641,7 +641,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 				ipc_value_of(ipc_layouts, act->str, &layout);
 				target->layout = (enum shale_subspace_layout)layout;
 			}
-			shale_events_mark(server, SHALE_EVENTS_SECTIONS);
+			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
 			shale_tree_relayout_monitor(server, target->monitor);
 			break;
 		}
@@ -815,7 +815,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		}
 		case MACT_RENAME:
 			snprintf(m->name, sizeof(m->name), "%s", act->str);
-			shale_events_mark(server, SHALE_EVENTS_SCREENS);
+			shale_events_mark(server, SHALE_EVENTS_MONITORS);
 			shale_placement_update(server); /* a line can name it now */
 			break;
 		case MACT_ZOOM: {
@@ -1180,7 +1180,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			   blur.active, blur.cached);
 		sb_appendf(&sb,
 			   "\"card_rebuilds\":%llu,\"card_textures\":%llu,\"context_returns\":%llu,"
-			   "\"screens\":{",
+			   "\"monitors\":{",
 			   (unsigned long long)server->perf.card_rebuilds,
 			   (unsigned long long)server->perf.card_textures,
 			   (unsigned long long)server->perf.context_returns);

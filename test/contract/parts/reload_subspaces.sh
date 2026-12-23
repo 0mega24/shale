@@ -1,5 +1,5 @@
-# A reload with the same lines moves nothing, and one with a changed line moves only the sections of that
-# line, also while a screen is away. The windows of a dropped section go to one that stays.
+# A reload with the same lines moves nothing, and one with a changed line moves only the subspaces of that
+# line, also while a monitor is away. The windows of a dropped subspace go to one that stays.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	# rd_reload <lua> [moves]: without "moves" the focus history stays.
@@ -9,8 +9,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		[ -n "${2:-}" ] || [ "$("$SHALEC_BIN" query -H)" = "$rd_history" ] ||
 			fail "reload_subspaces: '$1' changed the focus history"
 	}
-	# rd_is <desc> <state>: "focused workspace: first screen / second screen / windows", a window as
-	# app@workspace-screen, + visible, * focused.
+	# rd_is <desc> <state>: "focused workspace: first monitor / second monitor / windows", a window as
+	# app@workspace-monitor, + visible, * focused.
 	rd_is() {
 		rd_got="$("$SHALEC_BIN" query --subspaces -w focused): $("$SHALEC_BIN" query --subspaces -m HEADLESS-1 2>/dev/null | tr '\n' ' ')/ $(
 			"$SHALEC_BIN" query --subspaces -m HEADLESS-2 2>/dev/null | tr '\n' ' ')/ $(
@@ -48,7 +48,7 @@ print(*sorted(w["app_id"] + "@" + w["subspace"]["name"] + w["monitor"]["name"][-
 	rd_reload "$rd_321$rd_side"
 	rd_is "another order, and a next choice" "3: 3 2 1 / s1 s2 / A@2-1 F@3-1+* S@s2-2+"
 	rd_reload "$rd_123"'workspace("s1", {"HEADLESS-2"}) workspace("s2", {"HEADLESS-1"})'
-	rd_is "one line names another screen" "3: 1 2 3 s2 / s1 / A@2-1 F@3-1+* S@s2-1"
+	rd_is "one line names another monitor" "3: 1 2 3 s2 / s1 / A@2-1 F@3-1+* S@s2-1"
 	rd_reload "$rd_123$rd_side"
 	"$SHALEC_BIN" subspace HEADLESS-2/s2 -f || fail "reload_subspaces: show s2 failed"
 	"$SHALEC_BIN" subspace -f HEADLESS-1/3 || fail "reload_subspaces: focus 3 failed"
@@ -64,7 +64,7 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
 	"$SHALEC_BIN" node "$A" -w HEADLESS-1/1 || fail "reload_subspaces: move A to 1 failed"
 	rd_is "a dropped workspace" "3: 1 3 / s1 s2 / A@1-1 F@3-1+* S@s2-2+"
 
-	# A screen is away: the same lines keep what waits for it, new ones apply when it is back.
+	# A monitor is away: the same lines keep what waits for it, new ones apply when it is back.
 	remove_monitor
 	rd_is "unplugged" "3: 1 3 s1 s2 / / A@1-1 F@3-1+* S@s2-1"
 	rd_reload 'workspace("1", {"HEADLESS-1"}) workspace("3", {"HEADLESS-1"}) '"$rd_side"
@@ -76,7 +76,7 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
 	add_monitor
 	rd_is "it is back with new lines" "3: 1 3 / s2 s3 / A@1-1 F@3-1+* S@s2-2+"
 
-	# The workspaces of both screens have the same names: a dock, and a laptop below it.
+	# The workspaces of both monitors have the same names: a dock, and a laptop below it.
 	rd_dock='monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}}) monitor("unknown:unknown:HEADLESS-2", {pos = {1280, 0}})
 for n in ("1234"):gmatch(".") do workspace(n, {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"}) end'
 	S=$("$SHALEC_BIN" query --windows | python3 -c '

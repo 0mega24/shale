@@ -77,7 +77,7 @@ let
     workspaces = [
       {
         name = "2";
-        sections = [
+        subspaces = [
           [ "desk" ]
           [
             "DP-2"
@@ -87,10 +87,10 @@ let
       }
       {
         name = "1";
-        sections = [
+        subspaces = [
           {
             each = "external";
-            screens = [ "desk" ];
+            monitors = [ "desk" ];
           }
         ];
       }
@@ -208,19 +208,19 @@ let
     "a rule without a pattern" = refused { rules = [ { workspace = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
     "a scale that shale does not take" = refused { monitors.a.scale = 9; };
-    "a workspace without a section" = refused {
+    "a workspace without a subspace" = refused {
       workspaces = [
         {
           name = "1";
-          sections = [ ];
+          subspaces = [ ];
         }
       ];
     };
-    "a section without a screen" = refused {
+    "a subspace without a monitor" = refused {
       workspaces = [
         {
           name = "1";
-          sections = [ [ ] ];
+          subspaces = [ [ ] ];
         }
       ];
     };

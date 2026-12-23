@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A screen refuses each frame, and each frame has new damage: shale still answers, waits longer between
-the tries, and draws again when the screen takes a frame. One refused frame is no error: a GPU can be busy."""
+"""A monitor refuses each frame, and each frame has new damage: shale still answers, waits longer between
+the tries, and draws again when the monitor takes a frame. One refused frame is no error: a GPU can be busy."""
 import os
 import sys
 from pathlib import Path
@@ -29,5 +29,5 @@ with Session(WLR_HEADLESS_OUTPUTS='1', FAIL_COMMIT=str(refused), LD_PRELOAD=os.e
         session.query('--windows')
     assert 'frame a' not in client.events, 'a frame came through'
     refused.write_text('')
-    session.wait(lambda: client.take('frame a'), 'a frame after the screen works again')
+    session.wait(lambda: client.take('frame a'), 'a frame after the monitor works again')
     assert failures() <= 64, f'{failures()} tries'

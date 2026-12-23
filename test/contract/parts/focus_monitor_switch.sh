@@ -2,7 +2,7 @@
 # one that never had focus or a floating one, and to no window when the monitor is empty. An open
 # Overview keeps the keyboard focus on an empty monitor.
 add_monitor
-fms_lines() { # fms_lines <the screen of base>
+fms_lines() { # fms_lines <the monitor of base>
 	workspaces "workspace(\"side\", {\"HEADLESS-2\"}) workspace(\"base\", {\"$1\"}) workspace(\"other\", {\"HEADLESS-1\"})"
 }
 fms_lines HEADLESS-1

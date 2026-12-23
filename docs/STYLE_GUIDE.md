@@ -8,10 +8,10 @@ One word for each thing, in code, docs and messages.
 
 | Word | Meaning | Not |
 |---|---|---|
-| screen | A display that shale remembers by its identity, also while unplugged. It has a name | `monitor`, `mon`, `role` |
+| monitor | A display that shale remembers by its identity, also while unplugged. It has a name | `screen`, `mon`, `role` |
 | output | Only the display of wlroots and its settings | |
-| workspace | What a number key shows. It has one section or more | `group` |
-| section | The part of a workspace for one screen, with its own tiled windows | `desktop`, `desk` |
+| workspace | What a number key shows. It has one subspace or more | `group` |
+| subspace | The part of a workspace for one monitor, with its own tiled windows | `section`, `desktop`, `desk` |
 | window | One app window, Wayland or X11 | `toplevel`, `tl` |
 | node | A cell of the split tree, or a split. Nothing else | |
 
@@ -37,9 +37,9 @@ One word for each thing, in code, docs and messages.
 | `for_each` | Calls a function for each object | |
 
 - A public function is `shale_<object>_<verb>`, with a detail after it if needed: `shale_window_set_box`.
-- A static function has no `shale_` and at least two words: `find_section`. One word cannot be searched for.
+- A static function has no `shale_` and at least two words: `find_subspace`. One word cannot be searched for.
 - A value of an enum starts with `SHALE_`.
-- A parameter has the name of its type: `server`, `window`, `section`, `screen`, `node`, `output`.
+- A parameter has the name of its type: `server`, `window`, `subspace`, `monitor`, `node`, `output`.
 
 `make names` holds the "Not" columns above and the first three rules, for `src/core/` and `src/events/`. The other folders
 are older than the rules. Their code gets the new names when it is written again, or it leaves with the

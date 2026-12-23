@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import HANG, Failed, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-SCREEN = 'unknown:unknown:HEADLESS-1'  # "@" in the rows
+MONITOR = 'unknown:unknown:HEADLESS-1'  # "@" in the rows
 HOME = Path(__file__).resolve().parents[2]
 
 # The rest of the file: line 1 comes before the bad line, line 3 after it. AROUND is its picture.
@@ -101,27 +101,27 @@ monitor("G:H:I", {scale=0.25}) --> monitor('G:H:I', ...): scale must be from 0.5
 monitor("G:H:I", {transform="45"}) --> monitor('G:H:I', ...): invalid transform '45'
 monitor("G:H:I", {enabled="false"}) --> monitor('G:H:I', ...): enabled must be a boolean
 monitor("G:H:I", {desktop={"1"}}) --> monitor('G:H:I', ...): no field 'desktop'
-workspace("base", {"@", "any"}) --> workspace('base', ...): two sections start with @
-workspace("x", {"a"}, {"a", "b"}) --> workspace('x', ...): two sections start with a
-workspace("x", each("external"), each("external", "a")) --> workspace('x', ...): two sections start with each()
-workspace("x") --> workspace('x', ...): needs 1 to 16 lists of screens
+workspace("base", {"@", "any"}) --> workspace('base', ...): two subspaces start with @
+workspace("x", {"a"}, {"a", "b"}) --> workspace('x', ...): two subspaces start with a
+workspace("x", each("external"), each("external", "a")) --> workspace('x', ...): two subspaces start with each()
+workspace("x") --> workspace('x', ...): needs 1 to 16 lists of monitors
 workspace() --> bad argument #1 to 'workspace' (string expected, got no value)
 workspace("", {"a"}) --> workspace('', ...): the name is empty, or has a ':' or '/'
 workspace("a:b", {"a"}) --> workspace('a:b', ...): the name is empty, or has a ':' or '/'
 workspace("a/b", {"a"}) --> workspace('a/b', ...): the name is empty, or has a ':' or '/'
-workspace("x", "a") --> workspace('x', ...): a section must be a list of screens
-workspace("x", {"b"}, "a") --> workspace('x', ...): a section must be a list of screens
-workspace("x", {first="a"}) --> workspace('x', ...): a section must be a list of screens
-workspace("x", {}) --> workspace('x', ...): a section needs a screen
-workspace("x", {"a", "b", "c", "d", "e"}) --> workspace('x', ...): a section has more than 4 screens
-workspace("x", {{"a"}}) --> workspace('x', ...): a screen must be a name
-workspace("x", {1}) --> workspace('x', ...): a screen must be a name
-workspace("x", {""}) --> workspace('x', ...): a screen must be a name
-workspace("x", {"a", "a"}) --> workspace('x', ...): a section has 'a' twice
+workspace("x", "a") --> workspace('x', ...): a subspace must be a list of monitors
+workspace("x", {"b"}, "a") --> workspace('x', ...): a subspace must be a list of monitors
+workspace("x", {first="a"}) --> workspace('x', ...): a subspace must be a list of monitors
+workspace("x", {}) --> workspace('x', ...): a subspace needs a monitor
+workspace("x", {"a", "b", "c", "d", "e"}) --> workspace('x', ...): a subspace has more than 4 monitors
+workspace("x", {{"a"}}) --> workspace('x', ...): a monitor must be a name
+workspace("x", {1}) --> workspace('x', ...): a monitor must be a name
+workspace("x", {""}) --> workspace('x', ...): a monitor must be a name
+workspace("x", {"a", "a"}) --> workspace('x', ...): a subspace has 'a' twice
 workspace("x", each("internal")) --> workspace('x', ...): each() takes "external" first
 workspace("x", each()) --> workspace('x', ...): each() takes "external" first
 workspace("x", each(nil, "a")) --> workspace('x', ...): each() takes "external" first
-workspace("x", each("external", {"a"})) --> workspace('x', ...): a screen must be a name
+workspace("x", each("external", {"a"})) --> workspace('x', ...): a monitor must be a name
 workspace(5, {"G:H:I", "b", "c", "any"}) --> ==> 5[+]
 workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[-+]
 workspace("x", {"@"}, each("external", "@")) --> ==> x[+]
@@ -173,7 +173,7 @@ profile("p", s) --> profile(): uses a module that did not load
 profile("p", {open=s.open}) --> profile('p', ...): open must be a table
 profile("p", {open={tracks=s.tracks}}) --> profile('p', ...) open: tracks come from a module that did not load
 workspace("g", s) --> workspace(): uses a module that did not load ==> g[+]
-workspace("g", {s.desk}) --> workspace('g', ...): a screen must be a name ==> g[+]
+workspace("g", {s.desk}) --> workspace('g', ...): a monitor must be a name ==> g[+]
 autostart(s) --> autostart(): uses a module that did not load
 autostart({s}) --> autostart(): commands must be strings
 """
@@ -223,7 +223,7 @@ LIMITS = [
 ]
 
 # A step is the files with their errors and the picture, 'start' for a new start with them, $ and a command, ! and a signal
-# (HUP takes the screen away, USR2 brings it back) or = and the picture.
+# (HUP takes the monitor away, USR2 brings it back) or = and the picture.
 A = 'bind("super+a", "true") '
 OPT = '''bind("super+1", "true")
 return {cmd = "good"}'''
@@ -288,7 +288,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
             "init.lua:7: config: invalid value 'x' for border_width",
             "init.lua:8: config: invalid value 'x' for border_width",
             "init.lua:9: monitor('@', ...): scale must be from 0.5 to 8",
-            "init.lua:10: workspace('w', ...): a screen must be a name",
+            "init.lua:10: workspace('w', ...): a monitor must be a name",
             "init.lua:11: input('Pad: B', ...): invalid value 'x' for input.scroll_speed",
             "init.lua:7: keyboard settings are invalid (layout 'nosuchlayout')"]),
          'border_width=7 keyboard.layout=ru keyboard.variant=phonetic window_gap=3 device:Pad: B:input.scroll_speed=3 HEADLESS-1:border_width=8 b=new/80 a=live/70 '
@@ -297,7 +297,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
         '$ config keyboard.layout ru', '$ config keyboard.variant phonetic',
         (A + 'config("keyboard.layout", "fr") config("keyboard.variant", "")', '', 'keyboard.layout=fr a')]),
     # each starts with a[+] b[+-] c[+]
-    ] + [(f'a refused workspace() keeps its sections and its place: {text or "a file that is refused"}', [
+    ] + [(f'a refused workspace() keeps its subspaces and its place: {text or "a file that is refused"}', [
         ('workspace("a", {"@"}) workspace("b", {"@"}, {"A:B:C"}) workspace("c", {"@"})', '', 'builtin a[+] b[+-] c[+]'),
         (text or 'workspace("a", {"@"}', '*' if text else "init.lua:2: ')' expected (to close '(' at line 1) near '<eof>'", f'builtin {after}')]) for text, after in (
             ('workspace("a", {"@"}) workspace("b", {5}) workspace("c", {"@"})', 'a[+] b[+-] c[+]'),
@@ -307,7 +307,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
     ('a name that comes later in the file', [
         (A + 'config_for("later", "window_gap", 5) workspace("later", {"@"})', '', 'later:window_gap=5 a later[+]'),
         (A + 'config_for("later", "window_gap", 5) monitor("@", {name="later"})', '', 'later:window_gap=5 a later')]),
-    ('config_for and the name of a screen', [
+    ('config_for and the name of a monitor', [
         (A + 'monitor("@", {name="desk"}) config_for("desk", "window_gap", 5)', '', 'desk:window_gap=5 a desk'),
         (A + 'monitor("@", {name=("m"):rep(127)}) config_for(("m"):rep(127), "border_width", 6)\nconfig_for("desk", "window_gap", 5)',
          NO_DESK, f'{"m" * 127}:border_width=6 a {"m" * 127}'),
@@ -322,7 +322,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
          "init.lua:2: config_for('1', ...): no such monitor or workspace", 'a b[+]'),
         ({'init': A + 'monitor("@", {name="new"}) require("stale")\nconfig_for("new", "window_gap", 5)',
           'stale': 'monitor("@", {name="a"})\nerror("boom")'}, 'init.lua:1: stale.lua:2: boom', 'new:window_gap=5 a new')]),
-    ('the last screen stays on', [
+    ('the last monitor stays on', [
         (A + 'monitor("@", {scale=2}) config("border_width", 4)', '', 'border_width=4 a HEADLESS-1*2'),
         ('monitor("@", {enabled=false, scale=3, name="new"}) config("border_width", 6)\nbind("super+b", "true") monitor("A:B:C", {scale=1})',
          'monitor(): cannot disable the last enabled output', 'border_width=6 b new*2'), '!HUP', '!USR2', '= border_width=6 b new*2']),
@@ -407,10 +407,10 @@ CHECKS = [
     ('a loop', '\nwhile true do end', 'init.lua:2: config evaluation exceeded 2 s'),
     ('more errors than wm -d keeps', 'for i = 1, 40 do config("no_such." .. i, 1) end',
      ' && '.join(f"init.lua:1: config: unknown config key 'no_such.{i}'" for i in range(1, 41))),
-    ('a screen that nobody knows can be a port', 'workspace("1", {"desk", "any"}) workspace("2", {"dekc"}, {"desk"})\n'
+    ('a monitor that nobody knows can be a port', 'workspace("1", {"desk", "any"}) workspace("2", {"dekc"}, {"desk"})\n'
      'workspace("3", {"dekc"}) monitor("D:E:F", {name="desk"})',
-     "init.lua:1: warning: workspace('2', ...): no monitor() has the name 'dekc', and no screen had it so far"),
-    ('a screen that is not here', 'config_for("DP-1", "window_gap", 4) assert(#shale.monitors() == 0)', ''),
+     "init.lua:1: warning: workspace('2', ...): no monitor() has the name 'dekc', and no monitor had it so far"),
+    ('a monitor that is not here', 'config_for("DP-1", "window_gap", 4) assert(#shale.monitors() == 0)', ''),
     ('nothing runs', '''autostart("touch ran") idle({{timeout_ms = 0, action = "touch ran"}}) os.execute("touch ran")
 local p = io.popen("touch ran; echo host") assert(p:read("*l") == nil) p:close()''', ''),
 ]
@@ -473,7 +473,7 @@ class Config(Session):
         for file in self.folder.iterdir():
             file.unlink()
         for name, text in files.items():
-            (self.folder/f'{name}.lua').write_text(text.replace('"@"', f'"{SCREEN}"') + '\n')
+            (self.folder/f'{name}.lua').write_text(text.replace('"@"', f'"{MONITOR}"') + '\n')
 
     def save(self, files):
         self.write(files)
@@ -489,11 +489,11 @@ class Config(Session):
         stream.close()
         config = stream.session['config']
         assert len(config['errors']) == min(config['error_count'], 32), config
-        return [error.replace(self.prefix, '').replace(SCREEN, '@') for error in config['errors']]
+        return [error.replace(self.prefix, '').replace(MONITOR, '@') for error in config['errors']]
 
     def picture(self):
-        """All that is not as in an empty session, as one line. A workspace has a mark for each section: + it is on a screen,
-        - it waits for one. When no line names a screen that is here, all are on one."""
+        """All that is not as in an empty session, as one line. A workspace has a mark for each subspace: + it is on a monitor,
+        - it waits for one. When no line names a monitor that is here, all are on one."""
         state, parts = self.dump(), []
         before = self.empty['config']['global']
         parts += [f'{key}={value}' for key, value in state['config']['global'].items() if value != before.get(key)]
@@ -521,7 +521,7 @@ class Config(Session):
                 f'@{box["x"]},{box["y"]}' if box['x'] or box['y'] else '')
             if text or m['name'] != m['connector']:
                 parts.append(m['name'] + text)
-        return ' '.join(parts).replace(SCREEN, '@')
+        return ' '.join(parts).replace(MONITOR, '@')
 
     def empty_session(self):
         self.save({'init': ''})
@@ -532,7 +532,7 @@ class Config(Session):
         env = {k: v for k, v in self.env.items() if k not in ('WAYLAND_DISPLAY', 'DISPLAY', 'XDG_RUNTIME_DIR')}
         run = subprocess.run([os.environ['SHALE_BIN'], '--check-config'], cwd=self.path, env=env, capture_output=True, text=True,
                              timeout=HANG)
-        lines = (run.stdout + run.stderr).replace(self.prefix, '').replace(SCREEN, '@').splitlines()
+        lines = (run.stdout + run.stderr).replace(self.prefix, '').replace(MONITOR, '@').splitlines()
         got = [line for line in lines if '.lua:' in line and ('warning: ' in errors or 'warning: ' not in line)]
         want = errors.split(' && ') if errors else []
         bad = any('warning: ' not in line for line in want)
@@ -713,12 +713,12 @@ class Table:
         assert 'autostart(' in text and 'idle(' in text, text
 
 
-def long_names(screens):
-    """A folder with a long path, a module with a long name, and screens with an identity up to the limit: each part of the
-    file finds the screen, which comes after the load."""
+def long_names(monitors):
+    """A folder with a long path, a module with a long name, and monitors with an identity up to the limit: each part of the
+    file finds the monitor, which comes after the load."""
     with tempfile.TemporaryDirectory() as folder:
         edid = Path(folder)/'edid'
-        shim = {'FAKE_EDID': str(edid), 'LD_PRELOAD': os.environ['FAKE_EDID_SO']} if screens else {}
+        shim = {'FAKE_EDID': str(edid), 'LD_PRELOAD': os.environ['FAKE_EDID_SO']} if monitors else {}
         with Config(WLR_HEADLESS_OUTPUTS='1', XDG_CONFIG_HOME=folder + '/.' * 500, **shim) as stage:
             module = 'm' * 200
             broken = "*init.lua:1: error loading module 'mmm*mmm.lua:1: '=' expected near 'is'"
@@ -726,7 +726,7 @@ def long_names(screens):
             stage.load({'init': init, module: 'bind("super+1", "true") if n then error("boom") end'}, '', '1 2')
             stage.load({'init': init, module: 'this is not lua'}, broken, '1 2')
             stage.load({'init': 'n = 1 ' + init, module: 'this is not lua'}, broken + ' && *mmm.lua (last good):1: boom', '1 2')
-            for length in (1, 63, 64, 118, 119, 246) if screens else ():
+            for length in (1, 63, 64, 118, 119, 246) if monitors else ():
                 name = f'{"x" * length}:E:F'
                 stage.load(f'bind("super+a", "true") monitor("{name}", {{scale=1.5, name="desk"}}) workspace("home", {{"@"}}) workspace("w", {{"{name}"}}) '
                            f'config_for("{name}", "window_gap", 12)', '', 'a home[+] w[-]')

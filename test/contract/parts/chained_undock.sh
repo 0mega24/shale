@@ -3,7 +3,7 @@
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	add_monitor
-	# cu_lines <the list for the third screen>
+	# cu_lines <the list for the third monitor>
 	cu_lines() {
 		workspaces 'for i = 1, 3 do monitor("unknown:unknown:HEADLESS-" .. i, {pos = {(i - 1) * 1280, 0}}) end
 for _, n in ipairs{"3", "4"} do workspace(n, {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"}'"$1"') end'
@@ -57,12 +57,12 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["Floating"])')
 	wait_until "chained_undock: a dragged window left" 3 cu_at HEADLESS-1/3 HEADLESS-3/4
 	"$SHALEC_BIN" node "$cu_floating" -w HEADLESS-3/3 || fail "chained_undock: move failed"
 
-	# A reload without the section: its windows go to another one of the workspace, for good.
+	# A reload without the subspace: its windows go to another one of the workspace, for good.
 	cu_signal HUP 2
 	cu_lines ""
 	cu_signal HUP 1
 	cu_signal USR2 2
-	wait_until "chained_undock: windows of a dropped section" 3 cu_at HEADLESS-1/3 HEADLESS-1/4
+	wait_until "chained_undock: windows of a dropped subspace" 3 cu_at HEADLESS-1/3 HEADLESS-1/4
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A captured window keeps drawing when it is hidden between its commit and the next frame of its screen
+"""A captured window keeps drawing when it is hidden between its commit and the next frame of its monitor
 (shale-abk6.11). It draws as a browser does, one frame for each frame callback, so it stands still for ever when
 nobody answers."""
 import sys
@@ -9,32 +9,32 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import Stage  # noqa: E402
 from wire import Wire  # noqa: E402
 
-BOTH = 'screens SIGUSR2 1; screens SIGUSR2 2; modes'
+BOTH = 'monitors SIGUSR2 1; monitors SIGUSR2 2; modes'
 ROWS = [  # what hides it, the steps, and the steps back
     ('another subspace', 'ipc subspace -f other', 'ipc subspace -f home'),
     ('the hidden flag', 'node a -g hidden=on', 'node a -g hidden=off'),
     ('a move to a hidden subspace', 'node a -w HEADLESS-1/other', 'node a -w HEADLESS-1/home'),
     ('a fullscreen window', 'node cover -t fullscreen', 'node cover -t tiled'),
     ('the scratchpad', 'ipc scratchpad hide', 'ipc scratchpad toggle last'),
-    ('an unplug of all screens', 'screens SIGHUP 1; screens SIGHUP 0', BOTH),
+    ('an unplug of all monitors', 'monitors SIGHUP 1; monitors SIGHUP 0', BOTH),
     ('power off', 'power 0', 'power 1'),
     ('power off with a fade', 'ipc config idle.power_fade_duration_ms 50; power 0',
      'power 1; ipc config idle.power_fade_duration_ms 0'),
-    ('an unplug that parks it', 'screens SIGHUP 1', 'screens SIGUSR2 2; modes'),
-    ('its screen disabled', 'ipc monitor HEADLESS-2 --enabled false', 'ipc monitor HEADLESS-2 --enabled true')]
+    ('an unplug that parks it', 'monitors SIGHUP 1', 'monitors SIGUSR2 2; modes'),
+    ('its monitor disabled', 'ipc monitor HEADLESS-2 --enabled false', 'ipc monitor HEADLESS-2 --enabled true')]
 BEFORE = {'the scratchpad': 'node a -f; ipc scratchpad demote; ipc scratchpad toggle last',
-          'an unplug of all screens': 'ipc scratchpad promote last; node a -t tiled',
+          'an unplug of all monitors': 'ipc scratchpad promote last; node a -t tiled',
           'an unplug that parks it': 'node a -m HEADLESS-2 -f'}
 
 
 class Captured(Stage):
     def modes(self):
-        """A headless screen has no refresh rate until it gets a mode, and then the capture paces the window."""
-        for screen in ('HEADLESS-1', 'HEADLESS-2'):
-            self.ipc('monitor', screen, '--mode', '1280x720@60')
+        """A headless monitor has no refresh rate until it gets a mode, and then the capture paces the window."""
+        for monitor in ('HEADLESS-1', 'HEADLESS-2'):
+            self.ipc('monitor', monitor, '--mode', '1280x720@60')
 
     def power(self, mode):
-        """Of each screen."""
+        """Of each monitor."""
         for power in 'pq':
             self.wire(f'{power}.set_mode', mode)
             self.wire('expect', f'{power}.mode', mode)
@@ -58,7 +58,7 @@ with Captured(WORKSPACES + 'config("idle.power_fade_duration_ms", 0)\n') as stag
     for what, hide, back in ROWS:
         stage.do(BEFORE.get(what, ''))
         if what == 'power off':
-            stage.tool()  # shale gives the power of a screen to one tool only
+            stage.tool()  # shale gives the power of a monitor to one tool only
         for _ in range(4):
             window('draw', 'a')
             stage.do(hide)

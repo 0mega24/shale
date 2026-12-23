@@ -27,7 +27,7 @@ with DesktopSession(input_first=False, config='' if os.environ.get('SHALE_OVERLA
         s.input(text, settle=0)  # each test step waits for its own result
 
     def green_pixels(label, expected):
-        """Capture until the screen shows `expected` green pixels (a new frame may be pending)."""
+        """Capture until the monitor shows `expected` green pixels (a new frame may be pending)."""
         count = []
         def counted():
             image = s.capture(label)

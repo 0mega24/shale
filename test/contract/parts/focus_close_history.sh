@@ -86,7 +86,7 @@ fch_replug() {
 	remove_monitor
 	add_monitor
 }
-fch_lines() { # fch_lines <the screen of moves>
+fch_lines() { # fch_lines <the monitor of moves>
 	workspaces "workspace(\"other\", {\"HEADLESS-1\"}) workspace(\"moves\", {\"$1\", \"any\"})
 workspace(\"rest\", {\"HEADLESS-2\", \"any\"})"
 }

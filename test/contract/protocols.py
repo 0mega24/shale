@@ -80,7 +80,7 @@ ROWS = [
     ('xdg_toplevel_icon', 'bind m xdg_toplevel_icon_manager_v1; expect m.icon_size *; expect m.done; m.create_icon i; '
      'i.set_name terminal; buffer b 32 32; i.add_buffer b 1; m.set_icon a.top i; i.destroy; b.destroy; a.commit; '
      'ipc overview open; m.set_icon a.top null; ipc overview close'),
-    ('ext_idle_notifier and idle_inhibit: only while the window is on the screen', 'bind s wl_seat; '
+    ('ext_idle_notifier and idle_inhibit: only while the window is on the monitor', 'bind s wl_seat; '
      'bind m ext_idle_notifier_v1; bind i zwp_idle_inhibit_manager_v1; i.create_inhibitor x a; '
      'm.get_idle_notification n 1 s; m.get_input_idle_notification all 1 s; expect all.idled; none n.idled; '
      'ipc subspace -f other; expect n.idled; ipc subspace -f home; expect n.resumed; x.destroy; expect n.idled; key 30; '
@@ -128,7 +128,7 @@ ROWS = [
     ('zwlr_output_management: a test changes nothing', f'{HEADS}; configure c 1.5; c.test; expect c.succeeded; '
      'configure d 0.25; d.test; expect d.failed; none $h.*; configure e 1.5; e.apply; expect $h.scale 1.5; '
      'expect m.done $new; expect e.succeeded; configure f 1 $new; f.apply; expect $h.scale 1.0'),
-    ('zwlr_output_management: a screen goes and comes', f'{HEADS}; m.create_configuration c $serial; c.enable_head j $i; '
+    ('zwlr_output_management: a monitor goes and comes', f'{HEADS}; m.create_configuration c $serial; c.enable_head j $i; '
      'c.disable_head $h; c.apply; expect $h.enabled 0; expect m.done $new; expect c.succeeded; configure d 1 $new; '
      'd.apply; expect $h.enabled 1; expect d.succeeded; is a visible True'),
     ('zwp_input_method', f'{TYPING}; v.commit_string stale; v.commit 7; v.set_preedit_string x 0 1; v.commit_string 世界; '
@@ -188,7 +188,7 @@ WINDOWS = [
     # fullscreen
     ('fullscreen, asked twice', 'a.top.set_fullscreen null; a.top.set_fullscreen null; is a state fullscreen; '
      'expect a.top.configure 1280 720 *2*; a.top.unset_fullscreen; a.top.unset_fullscreen; is a state tiled'),
-    ('fullscreen on a screen that the client names', 'keep a; bind o wl_output; bind q wl_output 1; '
+    ('fullscreen on a monitor that the client names', 'keep a; bind o wl_output; bind q wl_output 1; '
      'a.top.set_fullscreen o; on a o; a.top.set_fullscreen q; on a q; a.top.set_fullscreen o; on a o; '
      'a.top.unset_fullscreen; is a state tiled'),
     ('fullscreen before it opens', f'{NEW}; b.top.set_fullscreen null; show b; is b state fullscreen; '
@@ -224,7 +224,7 @@ WINDOWS = [
      'is b state tiled; box b 640 0 640 720'),
     ('a parent after a command: the child stays in its tile', f'{NEW}; show b; node b -r 0.3; {CHILD}; sync; is b state tiled; '
      'box b 384 0 896 720'),
-    ('a child that grows over the screen', f'{NEW}; {CHILD}; show b 80 60; buffer n 1500 900; {DRAW.format("n")}; box b 0 0 1280 720; '
+    ('a child that grows over the monitor', f'{NEW}; {CHILD}; show b 80 60; buffer n 1500 900; {DRAW.format("n")}; box b 0 0 1280 720; '
      'is b state floating'),
     # dialogs
     ('a dialog floats once it is modal', f'{DIALOG}; is a state tiled; d.unset_modal; is a state tiled; d.set_modal; '
@@ -254,7 +254,7 @@ WINDOWS = [
     ('a dialog of the fullscreen window does', 'node a -t fullscreen; window full; ' + NEW + '; b.top.set_parent full.top; '
      'show b; is b focused True'),
     # popups
-    ('a popup at the edge turns to stay on the screen', f'{NEW}; b.top.set_fullscreen null; show b 1280 720; ' + EDGE
+    ('a popup at the edge turns to stay on the monitor', f'{NEW}; b.top.set_fullscreen null; show b 1280 720; ' + EDGE
      + '; popup c b q 240 160; expect c.pop.configure 1028 548 240 160; c.pop.reposition q 42; '
      'expect c.pop.repositioned 42; color b 1030 550 200 100 808080'),
     ('a popup whose parent has lost its role, and one that comes again', EDGE + '; ' + CORNER + '; popup c a q 240 160; '
@@ -272,7 +272,7 @@ WINDOWS = [
      'a.commit; buffer c 200 100; a.attach c 0 0; a.damage_buffer 0 0 200 100; node b -f; a.commit; size a 200 100'),
     ('a new size', 'drop; window b; expect a.top.configure 640 720 *; node a -t floating; drop; '
      'node a -z right 40 0; expect a.top.configure 680 432 *'),
-    # the space of a screen
+    # the space of a monitor
     ('underscan', 'underscan 40 30 45 50; box a 40 30 1195 640; bar bar; box a 40 70 1195 600; bar.xdg.destroy; '
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '
      'box a 0 0 1280 720; refused config -m HEADLESS-1 underscan.left -5; '
@@ -311,18 +311,18 @@ ANIMATIONS = [
 
 
 PARKED = [
-    ('nothing gives the focus to a window whose screen is gone (shale-abk6.7)', f'{TOPLEVEL}; '
+    ('nothing gives the focus to a window whose monitor is gone (shale-abk6.7)', f'{TOPLEVEL}; '
      f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('k') + '; '
-     'node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; screens SIGHUP 1; '
+     'node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; monitors SIGHUP 1; '
      'x.activate $token a; is b focused True; $t.activate s; is b focused True; refused node a -f; is b focused True; '
-     'window c; is c focused True; is c visible True; screens SIGHUP 0; is c focused False; window d; '
-     'is d focused False; screens SIGUSR2 1; is d focused True; is d visible True; is c visible True; screens SIGUSR2 2'),
+     'window c; is c focused True; is c visible True; monitors SIGHUP 0; is c focused False; window d; '
+     'is d focused False; monitors SIGUSR2 1; is d focused True; is d visible True; is c visible True; monitors SIGUSR2 2'),
 ]
 
 
 class Table(Stage):
     def color(self, name, x, y, width, height, want):
-        """A part of the first screen, counted from the corner of a window."""
+        """A part of the first monitor, counted from the corner of a window."""
         x, y = self.at(name, int(x), int(y))
         self.until(lambda: self.look('HEADLESS-1', x, y, width, height) == want, lambda: f'{want} in {name}: {self.windows()[name]}')
 
@@ -356,7 +356,7 @@ class Table(Stage):
         assert time.monotonic_ns() >= self.target, 'a commit is shown before its time'
 
     def apart(self, wire, first, second, least):
-        """Two frames of a screen of 60 Hz."""
+        """Two frames of a monitor of 60 Hz."""
         gap = int(wire.kept[second]) - int(wire.kept[first])
         assert gap >= int(least), f'{gap} ms between two contents'
 
@@ -375,7 +375,7 @@ class Table(Stage):
         wire.kept |= dict(zip(keys, (box['x'] + box['width'] // 2, box['y'] + box['height'] // 2)))
 
     def configure(self, wire, name, scale, serial='$serial'):
-        """A configuration with this scale on the first screen that the client knows, which is the right one."""
+        """A configuration with this scale on the first monitor that the client knows, which is the right one."""
         wire('m.create_configuration', name, serial)
         for i, head in enumerate(('$h', '$i')):
             wire(f'{name}.enable_head', f'{name}.{i}', head)
@@ -394,10 +394,10 @@ class Table(Stage):
         assert self.windows()[name]['rectangle'] != self.kept['rectangle'], self.kept
 
     def on(self, name, output):
-        """The window is on the screen of this wl_output of the client."""
-        screen = [e.split(' ')[1] for e in self.outputs if e.startswith(f'{output}.name ')][-1]
-        box, = [m['rectangle'] for m in self.query('-M', '--json') if m['connector'] == screen]
-        assert self.windows()[name]['rectangle'] == box, f'{self.windows()[name]}, not on {screen}: {box}'
+        """The window is on the monitor of this wl_output of the client."""
+        monitor = [e.split(' ')[1] for e in self.outputs if e.startswith(f'{output}.name ')][-1]
+        box, = [m['rectangle'] for m in self.query('-M', '--json') if m['connector'] == monitor]
+        assert self.windows()[name]['rectangle'] == box, f'{self.windows()[name]}, not on {monitor}: {box}'
 
 
 def main():

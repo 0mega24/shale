@@ -150,7 +150,7 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 		struct shale_monitor *next = monitor->next;
 		if (monitor->session_suspended && monitor->output == NULL) {
 			monitor->session_suspended = false;
-			shale_events_mark(server, SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS);
+			shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_info("session resume: monitor %s did not "
 				       "return; applying "
 				       "disconnect policy",
@@ -1003,7 +1003,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 			monitor->output = NULL;
 			monitor->session_suspended = true;
 			shale_events_mark(output->server,
-					  SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS);
+					  SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_debug("output %s suspended; preserving monitor %s",
 					output->wlr_output->name, monitor->identity);
 		} else {

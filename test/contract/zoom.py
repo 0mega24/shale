@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The zoom of a screen: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
+"""The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
 and the lock ends it (shale-t26a.16)."""
 import sys
 from pathlib import Path
@@ -9,22 +9,22 @@ from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
 BLACK, GREY = '000000', '808080'
-SCREEN, OTHER = 'HEADLESS-1', 'HEADLESS-2'
+MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
 SHAPES = ((1, 'normal'), (1.5, 'normal'), (1, '90'), (1.5, '270'), (1.25, '180'))
 
 
 class Glass(Stage):
-    def zoom(self, level, screen=SCREEN):
-        self.ipc('monitor', screen, '--zoom', str(level))
+    def zoom(self, level, monitor=MONITOR):
+        self.ipc('monitor', monitor, '--zoom', str(level))
 
-    def tap(self, x, y, screen=SCREEN):
+    def tap(self, x, y, monitor=MONITOR):
         """A finger on a pixel of the glass, given in the layout as if nothing was larger."""
-        monitor = next(m for m in self.query('-M', '--json') if m['connector'] == screen)
-        width, height = (round(monitor['rectangle'][k] * monitor['scale']) for k in ('width', 'height'))
-        if monitor['transform'] in ('90', '270'):
+        found = next(m for m in self.query('-M', '--json') if m['connector'] == monitor)
+        width, height = (round(found['rectangle'][k] * found['scale']) for k in ('width', 'height'))
+        if found['transform'] in ('90', '270'):
             width, height = height, width
-        px, py, *_ = self.in_buffer(screen, x, y, 0, 0)
-        self.fake('panel', screen)
+        px, py, *_ = self.in_buffer(monitor, x, y, 0, 0)
+        self.fake('panel', monitor)
         self.fake('touch down', 1, (px + (.5 if px < width else -.5)) / width, (py + (.5 if py < height else -.5)) / height)
         self.fake('touch up', 1)
 
@@ -45,7 +45,7 @@ def shapes(stage):
     stage.open('a', 'touch')
     stage.do('node a -t floating')
     for scale, transform in SHAPES:
-        stage.ipc('monitor', SCREEN, '--scale', str(scale), '--transform', transform)
+        stage.ipc('monitor', MONITOR, '--scale', str(scale), '--transform', transform)
         stage.measure()
         x, y = stage.at('a', 0, 0)
         stage.do(f'node a -v {160 - x} {160 - y}; rest')  # whole pixels at each scale, with room on the glass
@@ -56,15 +56,15 @@ def shapes(stage):
             for dx, dy in ((-8, -8), (-12, -8), (-8, -12), (0, -5)):  # from the pointer, in pixels of the window
                 place, inside = (x + dx * level, y + dy * level), min(dx, dy) > -10
                 what = f'level {level}, scale {scale}, {transform}, {dx} {dy} from the pointer'
-                area = stage.in_buffer(SCREEN, place[0] - 1, place[1] - 1, 2, 2)
+                area = stage.in_buffer(MONITOR, place[0] - 1, place[1] - 1, 2, 2)
                 color = GREY if inside else BLACK
-                stage.until(lambda: stage.look(SCREEN, *area) == color, lambda: f'{what}: {stage.look(SCREEN, *area)}')
+                stage.until(lambda: stage.look(MONITOR, *area) == color, lambda: f'{what}: {stage.look(MONITOR, *area)}')
                 if FAKES:
                     stage.tap(*place)
                     got = stage.reached('a')
                     assert near(got, (10 + dx, 10 + dy)) if inside else got is None, f'{what}: the finger reached {got}'
             stage.zoom('off')
-    stage.ipc('monitor', SCREEN, '--scale', '1', '--transform', 'normal')
+    stage.ipc('monitor', MONITOR, '--scale', '1', '--transform', 'normal')
     stage.measure()
 
 
@@ -82,7 +82,7 @@ def view(stage):
         assert near(got, corner), f'the pointer at {pointer}: the view starts at {got}, not {corner}'
     stage.tap(1280, 720)
     assert near(stage.reached('a'), (1279, 719))
-    # The pointer on the other screen moves nothing, and nothing is larger there
+    # The pointer on the other monitor moves nothing, and nothing is larger there
     b = stage.start('b', 'touch')
     stage.ipc('monitor', OTHER, '-f')
     b('open', 'b')
@@ -96,7 +96,7 @@ def view(stage):
     # A step around the middle of the view
     stage.zoom('-')
     stage.tap(640, 360)
-    assert near(stage.reached('a'), (1097, 617)), 'the view is no more in the middle, at the corner of the screen'
+    assert near(stage.reached('a'), (1097, 617)), 'the view is no more in the middle, at the corner of the monitor'
 
 
 def ends(stage):
@@ -135,11 +135,11 @@ def ends(stage):
     locker.kill()
     level(1, 'after the lock')
     stage.zoom(3)
-    stage.ipc('monitor', SCREEN, '--enabled', 'false')
-    stage.ipc('monitor', SCREEN, '--enabled', 'true', '--pos', '-1280,0')
+    stage.ipc('monitor', MONITOR, '--enabled', 'false')
+    stage.ipc('monitor', MONITOR, '--enabled', 'true', '--pos', '-1280,0')
     stage.do('rest')
     stage.tap(-640, 0)
-    assert near(stage.reached('a'), (640, 0)), 'after the screen was off'
+    assert near(stage.reached('a'), (640, 0)), 'after the monitor was off'
 
 
 with Glass('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:

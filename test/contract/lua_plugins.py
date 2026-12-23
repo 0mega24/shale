@@ -146,8 +146,8 @@ def focus():
         done = session.path/'done'
 
         def places():
-            names = {section['id']: section['name'] for section in stream.sections.values()}
-            return {window['app_id']: names[window['section']] for window in stream.windows.values()}
+            names = {subspace['id']: subspace['name'] for subspace in stream.subspaces.values()}
+            return {window['app_id']: names[window['subspace']] for window in stream.windows.values()}
 
         def state():
             focus = stream.focus['window'] and stream.windows[str(stream.focus['window'])]['app_id']

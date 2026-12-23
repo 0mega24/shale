@@ -95,7 +95,7 @@ let
     on = mkOption {
       type = types.str;
       example = "window";
-      description = "What changes: `screen`, `workspace`, `section`, `window`, `focus` or `session`.";
+      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `focus` or `session`.";
     };
     lua = mkOption {
       type = types.lines;
@@ -161,32 +161,32 @@ let
   };
 
   # At most four names, as in shale.
-  screens =
+  monitors =
     type:
     types.addCheck (types.listOf type) (l: lib.length l <= 4)
     // {
-      description = "list of at most 4 screens";
+      description = "list of at most 4 monitors";
     };
   workspace = fields {
     name = mkOption {
       type = types.str;
       description = "Name of the workspace.";
     };
-    sections = mkOption {
+    subspaces = mkOption {
       type = types.nonEmptyListOf (
-        types.either (types.addCheck (screens types.str) (l: l != [ ])) (fields {
+        types.either (types.addCheck (monitors types.str) (l: l != [ ])) (fields {
           each = mkOption {
             type = types.enum [ "external" ];
-            description = "One section for each external screen that no list names.";
+            description = "One subspace for each external monitor that no list names.";
           };
-          screens = mkOption {
-            type = screens types.str;
+          monitors = mkOption {
+            type = monitors types.str;
             default = [ ];
-            description = "Where a section goes while its own screen is away, best first.";
+            description = "Where a subspace goes while its own monitor is away, best first.";
           };
         })
       );
-      description = "A list of screens for each section, the best first: names of `monitors`, ports, identities or `any`.";
+      description = "A list of monitors for each subspace, the best first: names of `monitors`, ports, identities or `any`.";
     };
   };
 
@@ -276,16 +276,16 @@ in
         [
           {
             name = "1";
-            sections = [
+            subspaces = [
               [ "desk" ]
               {
                 each = "external";
-                screens = [ "desk" ];
+                monitors = [ "desk" ];
               }
             ];
           }
         ]
-        "`workspace()`: the workspaces and their screens, in this order. Without one there are ten that open anywhere.";
+        "`workspace()`: the workspaces and their monitors, in this order. Without one there are ten that open anywhere.";
     rules = list rule [
       {
         pattern = "firefox:*:*";

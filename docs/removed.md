@@ -12,6 +12,38 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The words desktop, group, screen and section
+
+Last commit with them: 1577ec67.
+Lost: the old names. There is one word for each thing now: monitor, workspace, subspace, node
+([style guide](STYLE_GUIDE.md#words)). An old name gives the error for something unknown. The answers in JSON have
+`version` 4, and the stream has `protocol` 2.
+Use instead:
+
+| Before | Now |
+|---|---|
+| `shalec desktop`, or `shalec workspace` with `-f`, `-s`, `-l`, `--add-void` | `shalec subspace` |
+| `shalec group -a NAME` | `shalec workspace -a NAME` |
+| `node -d`, `--to-desktop` | `node -w`, `--to-workspace` |
+| `query -D`, `--desktops` | `query --subspaces` |
+| `query -G`, `--groups` | `query -W`, `--workspaces` |
+| `query -d SEL`, `config -d SEL` | `query -w SEL`, `config -w SEL` |
+| `all-desktops`, `current-desktop` of `overview --filter` and `overview.filter` | `all-workspaces`, `current-workspace` |
+| `overview.section_gap`, `overview.section_label_height` | `overview.subspace_gap`, `overview.subspace_label_height` |
+| `desktop` in `rule()` | `workspace` |
+| `sections` and `screens` of a workspace in the Nix module | `subspaces`, `monitors` |
+| `desktop` of the plugin `focus` | `workspace` |
+| the kinds `screen` and `section` of `on()` and `shale.get()` | `monitor`, `subspace` |
+| `screens`, `sections`, `screen`, `section` in the stream | `monitors`, `subspaces`, `monitor`, `subspace` |
+| `role` of a screen in the stream, always empty | nothing |
+| `desktop` in `query --windows` and in the members of `query -G` | `subspace` |
+| `"type":"group"` in `query -G` | `"type":"workspace"` |
+| `screens` in `query --perf` | `monitors` |
+| `config.desktops`, and `desktops` of a monitor, in `wm -d` | `config.workspaces`, `subspaces` |
+
+Config change: rename them, then `shale --check-config`.
+Names: `shalec desktop` `shalec group` `current-desktop` `section_label_height` `query -D` `query -G` `SHALE_EVENTS_SCREENS` `shale_desktop` `shale_section_record` `shale_screen_record` `scoped_desktop`
+
 ## 2026-12-23 `subscribe`, its events and the status line
 
 Last commit with them: 398f0c3.
@@ -24,14 +56,14 @@ in the config.
 
 | Before | Now |
 |---|---|
-| `monitor_connect`, `monitor_disconnect`, `monitor_geometry`, `monitor_primary` | a screen: `connected`, `box`, `area`, `scale`, `transform`, `primary` |
-| `monitor_focus`, `desktop_focus`, `node_focus` | the focus: `screen`, `section`, `window` |
-| `desktop_layout` | a section: `layout` |
-| `node_add`, `node_remove`, `node_transfer`, `node_swap` | a window that comes, is `null`, or has another `section`, `screen` or `box` |
+| `monitor_connect`, `monitor_disconnect`, `monitor_geometry`, `monitor_primary` | a monitor: `connected`, `box`, `area`, `scale`, `transform`, `primary` |
+| `monitor_focus`, `desktop_focus`, `node_focus` | the focus: `monitor`, `subspace`, `window` |
+| `desktop_layout` | a subspace: `layout` |
+| `node_add`, `node_remove`, `node_transfer`, `node_swap` | a window that comes, is `null`, or has another `subspace`, `monitor` or `box` |
 | `node_geometry`, `node_state`, `node_flag`, `node_stack` | a window: `box`, `mode`, `fullscreen`, `flags`, `layer` |
 | `node_presel` | `query -T`: an empty leaf beside the window, with the `split_ratio` |
 | `config_reload_error`, `idle_state` | the session: `config`, `idle` |
-| `report`, `wm -g` | the sections of each screen by `order`, with `shown` and `layout`. One with windows has a window with its id |
+| `report`, `wm -g` | the subspaces of each monitor by `order`, with `shown` and `layout`. One with windows has a window with its id |
 
 Config change: none. A bar or a script that runs `shalec subscribe` stops working: change it first.
 Names: `shalec subscribe` `ipc_event_types` `shale_ipc_emit` `shale_ipc_build_report` `EVENT_NODE_` `EVENT_CONFIG_RELOAD` `WM_GET_STATUS` `--get-status` `wm -g` `subscribe_ready` `config_reload_error` `node_transfer` `node_geometry` `monitor_geometry`
@@ -43,7 +75,7 @@ Lost: `role()`, `group()` and the `desktop` list of `monitor()`, and each comman
 removed a desktop, a role or a group. The config alone says which workspaces there are and where. Also gone: the
 policy `move_to_fallback`, settings for a role, the events of a role, and the requests of `ext-workspace-v1` to
 create, assign or remove a workspace.
-Use instead: `workspace()`, see [workspaces and screens](configuration-and-features.md#workspaces-and-screens), and a
+Use instead: `workspace()`, see [workspaces and screens](configuration-and-features.md#workspaces-and-monitors), and a
 reload.
 
 | Before | Now |
@@ -57,7 +89,7 @@ reload.
 | `config_for("ROLE", KEY, VALUE)` | the same with the name of the monitor |
 | `shalec config -r ROLE KEY VALUE` | `shalec config -m MONITOR KEY VALUE` |
 | `shalec group -r`, `--policy`, `--fallback`, `-g` | the lines above and a reload |
-| `shalec group -m ROLE MONITOR`, `monitor -s`, `desktop -m` | change the lists and reload. `desktop A -s B` swaps the windows of two |
+| `shalec group -m ROLE MONITOR`, `monitor -s`, `desktop -m` | change the lists and reload. `subspace A -s B` swaps the windows of two |
 | `shalec monitor -d`, `-a`, `-o`, `desktop -n`, `-r` | add, order, name or delete `workspace()` lines and reload |
 | `shalec desktop -R` | close the windows; an empty desktop has no layout to reset |
 | `shalec query -R` | `query -G`, which has the screen and the status of each section |

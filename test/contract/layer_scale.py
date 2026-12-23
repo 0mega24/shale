@@ -14,7 +14,7 @@ PARENT, CHILD = bytes((0x20, 0x48, 0x60)), bytes((0, 255, 0))
 
 
 def boxes(env, path=None):
-    """The (left, top, right, bottom) of the layer surface and of its subsurface on the screen."""
+    """The (left, top, right, bottom) of the layer surface and of its subsurface on the monitor."""
     width, height, pixels = capture(env, path=path)
     found = []
     for colors in ((PARENT, CHILD), (CHILD,)):

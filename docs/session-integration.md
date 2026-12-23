@@ -15,7 +15,7 @@ desktop. It cannot check the polkit agent, because polkit does not list agents.
 
 D-Bus with `dbus-update-activation-environment` and `dbus-run-session`, `xdg-desktop-portal` with its `wlr` and `gtk`
 backends, PipeWire with WirePlumber, Xwayland and polkit. `gnome-keyring` stores secrets, and `slurp` or another chooser
-of xdg-desktop-portal-wlr asks which screen to share. `scripts/install-deps.sh` installs them on Arch, Artix and Debian,
+of xdg-desktop-portal-wlr asks which monitor to share. `scripts/install-deps.sh` installs them on Arch, Artix and Debian,
 and the [NixOS module](building.md#nixos) switches them on.
 
 With a prefix other than `/usr` and `/usr/local`, link these files to where their readers look:
@@ -44,7 +44,7 @@ file dialog, from **gtk**. Inhibit has no backend: browsers then use the idle-in
 `~/.config/xdg-desktop-portal/shale-portals.conf` wins. The chooser is a setting of the portal, `chooser_type` and
 `chooser_cmd` in `~/.config/xdg-desktop-portal-wlr/config`.
 
-OBS, browsers and video calls ask the portal and get a PipeWire stream, of a screen or of one window. A window that is
+OBS, browsers and video calls ask the portal and get a PipeWire stream, of a monitor or of one window. A window that is
 recorded keeps drawing while it is hidden. When the chooser does not appear or the picture stays black, look for a portal
 process of an earlier session, end it and log in again.
 

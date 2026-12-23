@@ -1,4 +1,4 @@
-# shale-y9w.17: a section that goes to a screen with another section of its workspace is beside that
+# shale-y9w.17: a subspace that goes to a monitor with another subspace of its workspace is beside that
 # one, also after the workspace is shown again, and the replug returns tiled and floating windows.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor

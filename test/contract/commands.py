@@ -52,7 +52,7 @@ NODE = [
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),
     ('layers', 'open a; ' + '; '.join(f'node -l {to}; is a layer {to}' for to in ('below', 'normal', 'above'))),
-    # the focus, and what is on the screen
+    # the focus, and what is on the monitor
     ('hidden gives the focus away', f'{AB}; node a -f; focus a; node a -g hidden=on; focus b; node b -g hidden=on; focus -; '
      'node a -g hidden=off; focus -; node b -f; focus b; flags b'),
     ('only a window that is not hidden, on a subspace that is shown, is drawn', f'{AB}; node b -w far; '
@@ -260,7 +260,7 @@ class Commands(Stage):
         stream = Stream(self)
         stream.apply()
         stream.close()
-        got = [section['layout'] for section in stream.sections.values() if section['shown']]
+        got = [subspace['layout'] for subspace in stream.subspaces.values() if subspace['shown']]
         assert got == [want], f'the layout is {got}, not {want}'
 
     def focus(self, want):

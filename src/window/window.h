@@ -136,7 +136,7 @@ struct shale_subspace {
 	struct shale_monitor *monitor, *came_from;
 	struct shale_subspace *prev;
 	struct shale_subspace *next;
-	bool beside;	     /* shown next to monitor->desk: both are of one workspace */
+	bool beside;	     /* shown next to monitor->subspace: both are of one workspace */
 	bool drawn;	     /* its windows are visible */
 	struct wlr_box area; /* its part of the monitor, or empty: all of it */
 };

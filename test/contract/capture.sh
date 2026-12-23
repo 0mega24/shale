@@ -1,5 +1,5 @@
 #!/bin/sh
-# Screen capture smoke tests on one compositor: sustained wlr-screencopy-v1
+# Monitor capture smoke tests on one compositor: sustained wlr-screencopy-v1
 # capture of an idle output, then ext-image-copy of a whole output and of one
 # foreign toplevel.
 #

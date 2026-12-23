@@ -102,7 +102,7 @@ static void set_level(struct shale_output *output, double level) {
 		shale_output_redraw(output);
 	}
 	wlr_output_update_needs_frame(wo);
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 }
 
 const char *shale_zoom_set(struct shale_output *output, double level) {

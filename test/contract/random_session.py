@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random steps on a live shale. After each step, for each window of a client that lives:
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
-screen or on none, a window that somebody records goes on drawing, and a client of the event stream knows
+monitor or on none, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
 get the focus. A scene in which nothing changes draws no frame, also in the overview, under the move hints, with
 a mirror and while it is locked.
@@ -57,16 +57,16 @@ command("hide_later", function(args)
     return shale.get("window")[tonumber(args[1])].app_id
 end)'''
 PORTS = [m.split()[0] for m in MONITORS]
-# No line names the fourth screen: it is blank.
+# No line names the fourth monitor: it is blank.
 FIRST_LINES = [(name, [(port, 'any') for port in PORTS[:3]]) for name in '12']
 
 
 def workspaces(lines):
-    """The Lua lines for each workspace and its lists of screens. A list can start with "each"."""
+    """The Lua lines for each workspace and its lists of monitors. A list can start with "each"."""
     text = ''
     for name, lists in lines:
-        texts = ['each("external"%s)' % ''.join(f', "{s}"' for s in screens[1:]) if screens[0] == 'each' else
-                 '{%s}' % ', '.join(f'"{s}"' for s in screens) for screens in lists]
+        texts = ['each("external"%s)' % ''.join(f', "{s}"' for s in monitors[1:]) if monitors[0] == 'each' else
+                 '{%s}' % ', '.join(f'"{s}"' for s in monitors) for monitors in lists]
         text += f'\nworkspace("{name}", {", ".join(texts)})'
     return text
 
@@ -107,7 +107,7 @@ class Walk:
     def ids(self):
         return {w['app_id']: w['id'] for w in self.listed()}
 
-    def screens(self):
+    def monitors(self):
         return [m for m in self.session.query('-M', '--json') if m['enabled']]
 
     def shown(self):
@@ -131,7 +131,7 @@ class Walk:
         return f'{monitor}/{self.rng.choice(names)}'
 
     def monitor(self):
-        """Any monitor, also one that waits for its screen."""
+        """Any monitor, also one that waits for its monitor."""
         return self.rng.choice(self.session.query('-M', '--json') or [{'name': 'none'}])['name']
 
     def ipc(self, *args):
@@ -178,12 +178,12 @@ class Walk:
         except AssertionError as error:
             raise AssertionError(f'{error}: shale lists {sorted(self.ids())}, not {names}') from None
         listed = self.listed()
-        screens = {m['connector'] for m in self.screens()}
+        monitors = {m['connector'] for m in self.monitors()}
         focused = [w for w in listed if w['focused']]
         assert len(focused) <= 1, f'two windows have the focus: {focused}'
         for w in focused:
             assert w['visible'] and self.on_screen(w), f'the focus is on a window that is not shown: {w}'
-        assert len(screens) == len(self.plugged), f'{screens} for {self.plugged}'
+        assert len(monitors) == len(self.plugged), f'{monitors} for {self.plugged}'
         for w in listed:
             self.check_traits(self.windows[w['app_id']], w['id'])
         # A turn between a query and the look at the stream makes them differ once.
@@ -192,11 +192,11 @@ class Walk:
 
     def queries_say(self):
         """What the stream has too, in its words."""
-        monitors = self.session.query('-M', '--json')
-        live = {m['id'] for m in monitors if m['enabled']}
-        screens = {int(m['id'], 16): (m['connector'], m['rectangle'], m['content_rectangle'], m['scale'], m['transform'],
+        listed = self.session.query('-M', '--json')
+        live = {m['id'] for m in listed if m['enabled']}
+        monitors = {int(m['id'], 16): (m['connector'], m['rectangle'], m['content_rectangle'], m['scale'], m['transform'],
                                      m['primary'])
-                   for m in monitors if m['enabled']}
+                   for m in listed if m['enabled']}
         windows = {}
         focus = None
         for w in self.listed():
@@ -207,46 +207,46 @@ class Walk:
         self.lister.events.clear()
         self.lister('list')
         identifiers = sorted(self.lister.events)
-        # With no screen at all, none has the focus.
+        # With no monitor at all, none has the focus.
         focused = (self.session.query('-M', '-m', 'focused', '--json') or [{'id': '0x0'}])[0]
-        sections = {int(m['id'], 16): self.session.ipc('query', '--subspaces', '-m', m['name']).split()
-                    for m in monitors if m['enabled']}
-        sections = {screen: names for screen, names in sections.items() if names}  # the others are blank
-        on_focused = int(focused['id'], 16) in sections and self.session.ipc('query', '--subspaces', '-w', 'focused').strip()
-        assert focused['id'] in live or not live, f'the focus is on {focused}, a screen that is away'
+        subspaces = {int(m['id'], 16): self.session.ipc('query', '--subspaces', '-m', m['name']).split()
+                    for m in listed if m['enabled']}
+        subspaces = {monitor: names for monitor, names in subspaces.items() if names}  # the others are blank
+        on_focused = int(focused['id'], 16) in subspaces and self.session.ipc('query', '--subspaces', '-w', 'focused').strip()
+        assert focused['id'] in live or not live, f'the focus is on {focused}, a monitor that is away'
         focused = (focused['id'], on_focused or None) if focused['id'] in live else None
         session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
                    'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
-        return screens, sections, windows, scratch, focus, focused, session, identifiers
+        return monitors, subspaces, windows, scratch, focus, focused, session, identifiers
 
     def stream_says(self):
         self.stream.catch_up()
 
         def ref(number):
             return None if number is None else hex(number)
-        screens = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
-                   for s in self.stream.screens.values() if s['connected']}
+        monitors = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
+                   for s in self.stream.monitors.values() if s['connected']}
         windows = {w['app_id']: (ref(w['node']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
                                  w['visible'], w['box'],
-                                 self.stream.sections[str(w['section'])]['name'], ref(w['screen']))
+                                 self.stream.subspaces[str(w['subspace'])]['name'], ref(w['monitor']))
                    for w in self.stream.windows.values() if w['mode'] != 'scratch'}
         scratch = sorted(w['app_id'] for w in self.stream.windows.values() if w['mode'] == 'scratch')
         focus = self.stream.focus
         window = self.stream.windows[str(focus['window'])]['app_id'] if focus['window'] else None
-        sections = {}
-        for s in sorted(self.stream.sections.values(), key=lambda s: s['order']):
+        subspaces = {}
+        for s in sorted(self.stream.subspaces.values(), key=lambda s: s['order']):
             assert str(s['workspace']) in self.stream.workspaces, s
-            if s['screen']:
-                sections.setdefault(s['screen'], []).append(s['name'])
-        shown = {(s['screen'], s['workspace']) for s in self.stream.sections.values() if s['shown']}
-        assert sorted(screen for screen, _ in shown) == sorted(sections), f'the shown workspaces are {shown}'
-        for s in self.stream.sections.values():  # all parts of a workspace that are on its screen
-            assert s['shown'] == ((s['screen'], s['workspace']) in shown), (s, shown)
-        section = self.stream.sections[str(focus['section'])]['name'] if focus['section'] else None
-        focused = (hex(focus['screen']), section) if focus['screen'] else None
+            if s['monitor']:
+                subspaces.setdefault(s['monitor'], []).append(s['name'])
+        shown = {(s['monitor'], s['workspace']) for s in self.stream.subspaces.values() if s['shown']}
+        assert sorted(monitor for monitor, _ in shown) == sorted(subspaces), f'the shown workspaces are {shown}'
+        for s in self.stream.subspaces.values():  # all parts of a workspace that are on its monitor
+            assert s['shown'] == ((s['monitor'], s['workspace']) in shown), (s, shown)
+        subspace = self.stream.subspaces[str(focus['subspace'])]['name'] if focus['subspace'] else None
+        focused = (hex(focus['monitor']), subspace) if focus['monitor'] else None
         identifiers = sorted(f"listed {w['app_id']} {w['identifier']}" for w in self.stream.windows.values()
                              if w['identifier'] or w['mode'] != 'scratch')
-        return screens, sections, windows, scratch, window, focused, self.stream.session, identifiers
+        return monitors, subspaces, windows, scratch, window, focused, self.stream.session, identifiers
 
     def check_rest(self, scene):
         """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""
@@ -259,7 +259,7 @@ class Walk:
             time.sleep(.1)
 
     def on_screen(self, window):
-        return window['monitor'] is not None and any(m['id'] == window['monitor']['id'] for m in self.screens())
+        return window['monitor'] is not None and any(m['id'] == window['monitor']['id'] for m in self.monitors())
 
     def check_traits(self, window, node):
         root = self.session.query('-T', '-n', node)['root']
@@ -331,7 +331,7 @@ class Walk:
         return window.name
 
     def stick(self):
-        """A sticky window is on each subspace of its screen, and also there when that screen goes and comes back."""
+        """A sticky window is on each subspace of its monitor, and also there when that monitor goes and comes back."""
         if not self.shown():
             return False
         window, node = self.pick()
@@ -412,7 +412,7 @@ class Walk:
             f'and {drew or "no window"} committed')
 
     def focus_window(self, window):
-        """A window on a screen gets the focus, and is shown when it was hidden. One of a missing screen
+        """A window on a monitor gets the focus, and is shown when it was hidden. One of a missing monitor
         does not (shale-abk6.7), and none does while the session is locked. Only this shows a window:
         check() sees a hidden one that shale shows on its own."""
         node = self.ids()[window.name]
@@ -427,23 +427,23 @@ class Walk:
         """In the middle of a window, if possible one with others there. The one that is in front gets the focus."""
         if self.locker or not self.windows:
             return False
-        screens = [screen for screen in self.stream.screens.values() if screen['connected']]
+        monitors = [monitor for monitor in self.stream.monitors.values() if monitor['connected']]
         spots = []
-        for screen in screens:
-            stack = [self.stream.windows[str(id)] for id in screen['stack']]
+        for monitor in monitors:
+            stack = [self.stream.windows[str(id)] for id in monitor['stack']]
             for box in [w['box'] for w in stack]:
                 x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
                 there = [w for w in stack if covers(w['box'], x, y)]
                 # A press on a border goes to the window below it.
                 on_border = any(min(x - b['x'], b['x'] + b['width'] - 1 - x, y - b['y'], b['y'] + b['height'] - 1 - y) < 4
                                 for b in (w['box'] for w in there))
-                if covers(screen['box'], x, y) and not on_border:
+                if covers(monitor['box'], x, y) and not on_border:
                     spots.append((x, y, there))
         if not spots:
             return False
         x, y, there = self.rng.choice([spot for spot in spots if len(spot[2]) > 1] or spots)
-        left, top = (min(s['box'][at] for s in screens) for at in 'xy')
-        right, bottom = (max(s['box'][at] + s['box'][size] for s in screens) for at, size in (('x', 'width'), ('y', 'height')))
+        left, top = (min(s['box'][at] for s in monitors) for at in 'xy')
+        right, bottom = (max(s['box'][at] + s['box'][size] for s in monitors) for at, size in (('x', 'width'), ('y', 'height')))
         hand = self.session.client()
         hand('pointer', *map(str, (x - left, y - top, right - left, bottom - top)))
         hand('button', '272', '1')
@@ -461,11 +461,11 @@ class Walk:
         self.try_ipc('subspace', *command)
         return command
 
-    def screen(self):
-        """Any screen gets the focus. On a blank one there is nothing for a command."""
+    def focus_monitor(self):
+        """Any monitor gets the focus. On a blank one there is nothing for a command."""
         name = self.monitor()
         if self.try_ipc('monitor', name, '-f') and not self.session.ipc('query', '--subspaces', '-m', name).split():
-            assert not self.try_ipc('node', '-i'), 'a blank screen takes a receptacle'
+            assert not self.try_ipc('node', '-i'), 'a blank monitor takes a receptacle'
             self.try_ipc('node', '-C', 'forward')
         return name
 
@@ -480,14 +480,14 @@ class Walk:
         return monitor
 
     def arrange(self):
-        """The last screen goes to the left of the others, where it is the primary, and back."""
-        boxes = [(screen['connector'], screen['rectangle']) for screen in self.screens()]
+        """The last monitor goes to the left of the others, where it is the primary, and back."""
+        boxes = [(monitor['connector'], monitor['rectangle']) for monitor in self.monitors()]
         if len(boxes) < 2:
             return False
         name, box = boxes[-1]
         self.session.ipc('monitor', name, '--pos', f"{boxes[0][1]['x'] - box['width']},{box['y']}")
         self.check()
-        for connector, box in boxes:  # all: a screen without a set position gives way to the others
+        for connector, box in boxes:  # all: a monitor without a set position gives way to the others
             self.session.ipc('monitor', connector, '--pos', f"{box['x']},{box['y']}")
         return name
 
@@ -502,12 +502,12 @@ class Walk:
         return self.plugged.pop()
 
     def places(self):
-        """Where each window is on its screen, which can have another position in the layout. Under a
+        """Where each window is on its monitor, which can have another position in the layout. Under a
         fullscreen window the tiled ones keep the size they had, also one that a layout would change, so
         there the rectangle does not count, and not on a hidden workspace (shale-abk6.10)."""
         listed = self.listed()
         full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen' and w['monitor']}
-        corners = {m['id']: m['rectangle'] for m in self.screens()}
+        corners = {m['id']: m['rectangle'] for m in self.monitors()}
         places = {}
         for w in listed:
             box, corner = dict(w['rectangle']), corners.get(w['monitor'] and w['monitor']['id'])
@@ -517,13 +517,13 @@ class Walk:
                                  or w['visible'] and w['monitor']['id'] not in full)
             places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
-        for m in self.screens():
+        for m in self.monitors():
             places[m['connector']] = (self.session.ipc('query', '--subspaces', '-m', m['name']).split(), sorted(
-                s['name'] for s in self.stream.sections.values() if s['screen'] == int(m['id'], 16) and s['shown']))
+                s['name'] for s in self.stream.subspaces.values() if s['monitor'] == int(m['id'], 16) and s['shown']))
         return places
 
     def replug(self):
-        """Some screens go, or all, and come back in any order: every window is where it was. So any screen
+        """Some monitors go, or all, and come back in any order: every window is where it was. So any monitor
         is the last one after it. The release build does not take a fake identity."""
         if not self.plugged or os.environ['BUNDLED']:
             return False
@@ -549,15 +549,15 @@ class Walk:
         return gone, back
 
     def lines(self):
-        """A reload with other sections: a part of the workspaces, each on some screens, with what happens when one goes."""
+        """A reload with other subspaces: a part of the workspaces, each on some monitors, with what happens when one goes."""
         lines = []
         for name in self.rng.sample('1234', self.rng.randint(1, 4)):
             lists = [(port, *self.rng.choice([(), ('any',), tuple(self.rng.sample([p for p in PORTS if p != port], 2))]))
                      for port in self.rng.sample(PORTS, self.rng.randint(0, 3))]
             if not lists or self.rng.random() < 0.2:
                 lists.append(self.rng.choice([('any',), ('each',), ('each', PORTS[0])]))
-            if os.environ['BUNDLED']:  # no fake_edid.so, so no screen has one of these ports
-                lists = [screens if screens[0] == 'each' or 'any' in screens else (*screens, 'any') for screens in lists]
+            if os.environ['BUNDLED']:  # no fake_edid.so, so no monitor has one of these ports
+                lists = [monitors if monitors[0] == 'each' or 'any' in monitors else (*monitors, 'any') for monitors in lists]
             lines.append((name, lists))
         text = workspaces(lines)
         (self.session.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\n' + CONFIG + text)
@@ -565,7 +565,7 @@ class Walk:
         return text.split('\n')[1:]
 
     def workspace(self):
-        """Shows all sections of a workspace at once."""
+        """Shows all subspaces of a workspace at once."""
         name = self.rng.choice(self.session.query('-W', '--json'))['name']
         self.ipc('workspace', '-a', name)
         return name
@@ -600,7 +600,7 @@ class Walk:
         return 'lock'
 
     def finish(self):
-        """Every window is still there for the user: with a screen, shown, it gets the focus."""
+        """Every window is still there for the user: with a monitor, shown, it gets the focus."""
         if self.locker:
             self.lock()
         while self.plug():
@@ -615,7 +615,7 @@ class Walk:
             self.check()
             self.check_refocus(window)
         self.check_rest('a subspace')
-        source, mirror, *_ = (m['name'] for m in self.screens())  # a release build has names of its own
+        source, mirror, *_ = (m['name'] for m in self.monitors())  # a release build has names of its own
         for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
                                   ('a mirror', ('monitor', mirror, '--mirror', source),
                                    ('monitor', mirror, '--mirror', 'off'))):
@@ -630,7 +630,7 @@ class Walk:
 
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
-                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.screen: 2, Walk.plug: 2,
+                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
                 Walk.lock: 1, Walk.record: 3}
 

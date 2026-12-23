@@ -480,9 +480,9 @@ static void destroy_window(struct shale_server *server, struct shale_toplevel *w
 }
 static const struct unmarked unmarked[] = {
     {"nothing", change_nothing, 0, false},
-    {"monitor", change_monitor, SHALE_EVENTS_SCREENS, false},
-    {"workspace", change_workspace, SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_SECTIONS, false},
-    {"subspace", change_subspace, SHALE_EVENTS_SECTIONS, false},
+    {"monitor", change_monitor, SHALE_EVENTS_MONITORS, false},
+    {"workspace", change_workspace, SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_SUBSPACES, false},
+    {"subspace", change_subspace, SHALE_EVENTS_SUBSPACES, false},
     {"box", change_box, 0, true},
     {"title", change_title, 0, true},
     {"window unmapped", unmap_window, 0, true},
