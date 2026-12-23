@@ -1935,8 +1935,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
 bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
-/* For the lid, tablet mode and gestures: they have no part in a chain, and also run in a locked
- * session. */
+/* For the lid, tablet mode and gestures: they have no part in a chain. The lock does not stop them
+ * here; gestures.c lets no gesture through while it is locked. */
 bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym);
 void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym);
 
