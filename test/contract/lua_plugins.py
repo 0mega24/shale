@@ -26,7 +26,7 @@ BAD = [
     ('a path', 'plugin("../bad")', 'return function() bind("F2", "true") end', "'../bad' is no name of a folder"),
     ('a switch that is no boolean', 'plugin("bad", {enabled = 0})', 'return function() bind("F2", "true") end',
      "'enabled' must be a boolean"),
-    ('a file that sets something first', 'plugin("bad")', 'bind("F2", "true") return function() error("boom") end',
+    ('a file that sets something first', 'plugin("bad")', 'bind("F2", "true") command("bad", print) return function() error("boom") end',
      'bad/init.lua:1: boom'),
     ('no name', 'plugin()', None, 'string expected'),
 ]
@@ -63,6 +63,10 @@ def broken():
             wrong.append(f'{name}: {got}')
         if keys(session) != {'F1', 'F3'}:
             wrong.append(f'{name}: the binds are {keys(session)}')
+        connection, _, answer = session.connect('lua', 'bad')
+        connection.close()
+        if answer != "no command 'bad': no command() in the config":
+            wrong.append(f'{name}: {answer}')
 
     for name, line, text, want in BAD:
         session = Session()
