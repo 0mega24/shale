@@ -55,6 +55,7 @@ struct shale_table {
 struct shale_screen {
 	shale_id id;
 	bool connected;
+	bool external;
 	bool by_port; /* another display has the same identity, so the port tells them apart */
 	char identity[SHALE_IDENTITY_SIZE];
 	char port[SHALE_NAME_SIZE];
@@ -77,9 +78,14 @@ struct shale_workspace {
 
 struct shale_section {
 	shale_id id, workspace;
-	shale_id root; /* node */
+	shale_id root;	      /* node */
+	shale_id own_screen;  /* from an "each" line: this screen comes before the preferences */
+	shale_id last_screen; /* for "any": where it opened */
+	uint32_t order;	      /* as in the config */
+	bool dropped;	      /* the config does not have it any more */
 	enum shale_section_layout layout;
 	int preference_count;
+	char key[SHALE_NAME_SIZE];
 	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE]; /* screen names, best first */
 };
 
@@ -113,7 +119,7 @@ struct shale_screen_place {
 
 struct shale_section_place {
 	shale_id screen; /* 0 = parked */
-	int preference;	 /* index of the preference that matched */
+	int preference;	 /* 0 = its best choice; higher is further down its list */
 	bool visible;
 	bool takes_space; /* false: other sections share the screen, and this one has no tile */
 	shale_id monocle; /* the window that monocle shows */
@@ -153,8 +159,20 @@ struct shale_layout_settings {
 	double scratch_width, scratch_height;
 };
 
+/* One line of the config: a section for a workspace. The preferences are screen names, best first,
+ * and "any" is any screen. With "any" first, the section opens on the focused screen when it is
+ * first used, and stays there. */
+struct shale_section_rule {
+	const char *key; /* finds the section again on a reload */
+	const char *workspace;
+	const char *preferences[SHALE_PREFERENCES_MAX]; /* up to the first NULL */
+	bool each_external; /* one for each external screen that no line names, on that screen */
+};
+
 struct shale_model {
 	struct shale_table screens, views, workspaces, sections, windows, nodes;
+	struct shale_rule *rules; /* the config lines */
+	uint32_t rule_count;
 	struct shale_layout_settings layout; /* call shale_model_update after a change */
 	uint64_t clock;
 	shale_id focus;	    /* 0 = the newest focused screen decides */
@@ -167,6 +185,7 @@ struct shale_display {
 	const char *identity, *port;
 	struct shale_box box;
 	struct shale_box area; /* inside the box: the part that panels leave free */
+	bool external;	       /* not the panel of a laptop */
 };
 
 static inline uint32_t shale_id_row(shale_id id) { return id & 0xffff; }
@@ -245,11 +264,14 @@ bool shale_screen_focus(struct shale_model *model, shale_id id);
 shale_id shale_screen_find_toward(const struct shale_model *model, shale_id from,
 				  enum shale_direction direction);
 
-shale_id shale_workspace_add(struct shale_model *model, const char *name);
+/* The first config, or a reload. A section keeps its windows as long as its key is there. The
+ * windows of a dropped one move to the first section of its workspace, or of the workspace before
+ * it. False: a line is wrong, and nothing changed. */
+bool shale_model_configure(struct shale_model *model, const struct shale_section_rule *rules,
+			   uint32_t count);
+
 bool shale_workspace_show(struct shale_model *model, shale_id id);
 
-shale_id shale_section_add(struct shale_model *model, shale_id workspace,
-			   const char *const *preferences, int preference_count);
 /* The section of a workspace that is on the screen, else one that is on another screen, else a
  * parked one. Workspace 0 means all of them. */
 shale_id shale_section_find_for(const struct shale_model *model,

@@ -138,14 +138,22 @@ static void check_sections(const struct shale_model *model) {
 	int cells = 0, windows_with_cell = 0, nodes = 0;
 	long empty_before = empty_cells;
 	shale_for_each(struct shale_section, section, &model->sections) {
-		bool can_show = false;
+		bool can_show = false, any = false;
 		for (int i = 0; i < section->preference_count; i++) {
-			shale_for_each(struct shale_screen, screen, &model->screens) {
-				can_show |= screen->connected &&
-					    strcmp(screen->name, section->preferences[i]) == 0;
+			any |= strcmp(section->preferences[i], "any") == 0;
+		}
+		bool unopened = section->own_screen == 0 && section->last_screen == 0 &&
+				strcmp(section->preferences[0], "any") == 0;
+		shale_for_each(struct shale_screen, screen, &model->screens) {
+			bool fits = (any && !unopened) || section->own_screen == screen->id;
+			for (int i = 0; i < section->preference_count; i++) {
+				fits |= strcmp(screen->name, section->preferences[i]) == 0;
 			}
+			can_show |= fits && screen->connected;
 		}
 		CHECK((model->now.sections[shale_id_row(section->id)].screen != 0) == can_show);
+		CHECK(!unopened || section->root == 0);
+		CHECK(shale_workspace_find(model, section->workspace) != NULL);
 		if (section->root != 0) {
 			const struct shale_node *root = shale_node_find(model, section->root);
 			CHECK(root != NULL && root->parent == 0);
@@ -239,7 +247,8 @@ static bool same_picture(const struct picture *a, const struct picture *b) {
 }
 
 static struct shale_display display_of(const struct shale_screen *screen) {
-	return (struct shale_display){screen->identity, screen->port, screen->box, screen->area};
+	return (struct shale_display){screen->identity, screen->port, screen->box, screen->area,
+				      screen->external};
 }
 
 static void toggle_screen(struct shale_model *model, shale_id id) {
@@ -287,20 +296,31 @@ static void check_round_trip(struct shale_model *model) {
 }
 
 static void add_screen(struct shale_model *model, const char *name, struct shale_box box) {
-	struct shale_display display = {name, name, box, box};
+	struct shale_display display = {name, name, box, box, strcmp(name, "laptop") != 0};
 	display.area.y += 30;
 	display.area.height -= 30;
 	CHECK(shale_screen_set_name(model, shale_screen_connect(model, display), name));
 }
 
-static void add_section(struct shale_model *model, shale_id workspace, const char *first,
-			const char *second) {
-	const char *preferences[] = {first, second};
-	CHECK(shale_section_add(model, workspace, preferences, second == NULL ? 1 : 2) != 0);
+enum { LINES_MAX = 40 };
+
+struct config {
+	struct shale_section_rule lines[LINES_MAX];
+	uint32_t count;
+};
+
+static struct config config;
+static bool reloaded;
+
+static void add_line(const char *key, const char *first, const char *second, bool each) {
+	static const char *const names[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+	config.lines[config.count++] =
+	    (struct shale_section_rule){key, names[key[0] - '0'], {first, second}, each};
 }
 
 /* The two real layouts: workspaces that span the screens, and workspaces that divide them. */
 static void setup(struct shale_model *model, bool laptop) {
+	static char keys[10][4][4];
 	shale_model_init(model);
 	if (laptop) {
 		add_screen(model, "laptop", (struct shale_box){1280, 0, 1920, 1200});
@@ -312,27 +332,29 @@ static void setup(struct shale_model *model, bool laptop) {
 		add_screen(model, "secondary", (struct shale_box){2560, 0, 2560, 1440});
 		add_screen(model, "reference", (struct shale_box){6000, 0, 1463, 914});
 	}
+	config.count = 0;
 	for (int number = 0; number < 10; number++) {
-		shale_id id = shale_workspace_add(model, (char[]){(char)('0' + number), '\0'});
-		CHECK(id != 0);
+		for (int i = 0; i < 4; i++) {
+			snprintf(keys[number][i], sizeof(keys[0][0]), "%d.%d", number, i);
+		}
 		if (laptop) {
-			add_section(model, id, "laptop", NULL);
-			add_section(model, id, "primary", "laptop");
-			add_section(model, id, "secondary", "laptop");
-			add_section(model, id, "tv", "laptop");
+			add_line(keys[number][0], "laptop", NULL, false);
+			add_line(keys[number][1], "laptop", NULL, true);
+			add_line(keys[number][2], "tv", "laptop", false);
 			continue;
 		}
 		bool all = number == 4 || number == 5 || number == 0;
 		if (all || number <= 3) {
-			add_section(model, id, "primary", NULL);
+			add_line(keys[number][0], "primary", NULL, false);
 		}
 		if (all || number == 6) {
-			add_section(model, id, "secondary", "primary");
+			add_line(keys[number][1], "secondary", "primary", false);
 		}
 		if (all || number >= 7) {
-			add_section(model, id, "reference", "primary");
+			add_line(keys[number][2], "reference", "primary", false);
 		}
 	}
+	CHECK(shale_model_configure(model, config.lines, config.count));
 	CHECK(shale_workspace_show(model, pick(&model->workspaces)));
 }
 
@@ -376,6 +398,65 @@ static void change_cell(struct shale_model *model) {
 	default:
 		shale_node_remove_empty(model, node);
 		break;
+	}
+}
+
+/* A reload of the same config may change nothing. Else some lines go, change or swap. */
+static void reload(struct shale_model *model) {
+	static struct picture before, after;
+	static const char *const names[] = {"any",	 "primary", "secondary",
+					    "reference", "laptop",  "tv"};
+	take_picture(model, &before);
+	CHECK(shale_model_configure(model, config.lines, config.count));
+	take_picture(model, &after);
+	CHECK(same_picture(&before, &after));
+	if (below(3) > 0) {
+		return;
+	}
+	struct config changed = {0};
+	for (uint32_t i = 0; i < config.count; i++) {
+		struct shale_section_rule line = config.lines[i];
+		if (below(8) == 0) {
+			line.preferences[below(2)] = names[below(6)];
+		}
+		if (below(16) == 0) {
+			line.each_external = !line.each_external;
+		}
+		uint32_t place = (uint32_t)below((int)++changed.count);
+		changed.lines[changed.count - 1] = changed.lines[place];
+		changed.lines[place] = line;
+		if (below(4) > 0) { /* most lines stay in order */
+			struct shale_section_rule other = changed.lines[changed.count - 1];
+			changed.lines[changed.count - 1] = changed.lines[place];
+			changed.lines[place] = other;
+		}
+		if (below(12) == 0) {
+			changed.count--;
+		}
+	}
+	if (changed.count > 0) {
+		reloaded = true;
+		CHECK(shale_model_configure(model, changed.lines, changed.count));
+	}
+	if (below(2) == 0) {
+		CHECK(shale_model_configure(model, config.lines, config.count));
+	} else if (changed.count > 0) {
+		config = changed;
+	}
+}
+
+/* A screen that shale never saw. */
+static void add_unknown_screen(struct shale_model *model) {
+	static const char *const ports[SCREENS_MAX] = {"P0", "P1", "P2", "P3",
+						       "P4", "P5", "P6", "P7"};
+	int count = 0;
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		count++;
+	}
+	if (count < SCREENS_MAX) {
+		struct shale_box box = {count * 10000, 0, 1000 + below(2000), 1000 + below(2000)};
+		CHECK(shale_screen_connect(model, (struct shale_display){ports[count], ports[count],
+									 box, box, below(2) == 0}));
 	}
 }
 
@@ -454,7 +535,7 @@ static void change_window(struct shale_model *model, shale_id window) {
 /* Returns the change that the step makes to the number of windows. */
 static int random_step(struct shale_model *model) {
 	shale_id window = pick(&model->windows);
-	int action = below(18);
+	int action = below(19);
 	if (window == 0 || (action < 4 && window_count(model) < WINDOWS_MAX)) {
 		shale_id section = below(4) ? 0 : pick(&model->sections);
 		CHECK(shale_window_open(model, section, random_mode()) != 0);
@@ -485,6 +566,11 @@ static int random_step(struct shale_model *model) {
 		toggle_screen(model, pick(&model->screens));
 	} else if (action < 17) {
 		change_cell(model);
+	} else if (action == 17) {
+		if (below(100) == 0) {
+			add_unknown_screen(model);
+		}
+		reload(model);
 	} else {
 		check_round_trip(model);
 	}
@@ -519,10 +605,11 @@ static void run_seed(void) {
 	for (step = 0; step < STEPS_PER_SEED; step++) {
 		size_t count = unplugged_views(&model, before);
 		unsigned connected = connected_screens(&model);
+		reloaded = false;
 		windows += random_step(&model);
 		CHECK(window_count(&model) == windows);
 		check_model(&model);
-		if (connected_screens(&model) == connected) {
+		if (connected_screens(&model) == connected && !reloaded) {
 			/* No step changes the memory of a screen that is away. */
 			CHECK(unplugged_views(&model, after) == count);
 			CHECK(memcmp(before, after, count * sizeof(before[0])) == 0);

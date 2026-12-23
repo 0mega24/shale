@@ -40,17 +40,48 @@ void shale_arrangement_finish(struct shale_arrangement *arrangement) {
 	*arrangement = (struct shale_arrangement){0};
 }
 
+/* For "any": where the section opened, else the first connected screen, which stays the same while
+ * the focus moves. */
+static shale_id place_anywhere(const struct shale_model *model,
+			       const struct shale_section *section) {
+	const struct shale_screen *last = shale_screen_find(model, section->last_screen);
+	if (last != NULL && last->connected) {
+		return last->id;
+	}
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		if (screen->connected && !shale_section_is_unopened(section)) {
+			return screen->id;
+		}
+	}
+	return 0;
+}
+
+static shale_id place_by_name(const struct shale_model *model, const char *name) {
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		if (screen->connected && strcmp(screen->name, name) == 0) {
+			return screen->id;
+		}
+	}
+	return 0;
+}
+
 /* 1. Each section goes to the first connected screen on its list. */
 static void place_section(const struct shale_model *model, const struct shale_section *section,
 			  struct shale_section_place *place) {
-	for (int i = 0; i < section->preference_count; i++) {
-		shale_for_each(struct shale_screen, screen, &model->screens) {
-			if (screen->connected &&
-			    strcmp(screen->name, section->preferences[i]) == 0) {
-				place->screen = screen->id;
-				place->preference = i;
-				return;
-			}
+	const struct shale_screen *own = shale_screen_find(model, section->own_screen);
+	if (own != NULL && own->connected) {
+		place->screen = own->id;
+		return;
+	}
+	for (int i = 0; i < section->preference_count && place->screen == 0; i++) {
+		const char *name = section->preferences[i];
+		place->preference = i + (own != NULL);
+		if (strcmp(name, "any") == 0) {
+			place->screen = place_anywhere(model, section);
+			place->preference +=
+			    place->screen != 0 && place->screen != section->last_screen;
+		} else {
+			place->screen = place_by_name(model, name);
 		}
 	}
 }
@@ -60,12 +91,14 @@ static shale_id shown_workspace(const struct shale_model *model,
 				const struct shale_arrangement *result, shale_id screen) {
 	shale_id shown = 0;
 	uint64_t newest = 0;
+	uint32_t first = 0;
 	shale_for_each(struct shale_section, section, &model->sections) {
 		if (result->sections[shale_id_row(section->id)].screen != screen) {
 			continue;
 		}
-		if (shown == 0) {
+		if (newest == 0 && (shown == 0 || section->order < first)) {
 			shown = section->workspace;
+			first = section->order;
 		}
 		shale_for_each(struct shale_view, view, &model->views) {
 			if (view->screen == screen && view->workspace == section->workspace &&
@@ -110,12 +143,12 @@ static void share_screen(const struct shale_model *model, struct shale_arrangeme
 	place->area = shale_screen_find(model, place->screen)->area;
 	int index = 0, count = 0;
 	shale_for_each(struct shale_section, other, &model->sections) {
-		if (other == section) {
-			index = count;
-		}
 		uint32_t row = shale_id_row(other->id);
-		count += used[row] && other->workspace == section->workspace &&
-			 result->sections[row].screen == place->screen;
+		if (used[row] && other->workspace == section->workspace &&
+		    result->sections[row].screen == place->screen) {
+			index += other->order < section->order;
+			count++;
+		}
 	}
 	place->takes_space = count == 0 || used[shale_id_row(section->id)];
 	if (count == 0 || !place->takes_space) {
@@ -140,18 +173,18 @@ int shale_section_min_size(const struct shale_model *model, struct shale_box are
 	return pixels > share ? pixels : share;
 }
 
-void shale_box_split(struct shale_box box, struct split split, struct shale_box parts[2]) {
+void shale_box_split(struct shale_box box, struct split split, const int cells[2],
+		     struct shale_box parts[2]) {
 	int extent = shale_box_extent(box, split.stacked);
-	int minimum = split.minimum > 1 ? split.minimum : 1;
-	if (extent < minimum * 2) {
-		minimum = extent > 1 ? 1 : 0;
-	}
+	int minimum = extent >= split.minimum * 2 ? split.minimum : 0;
+	int low = minimum > cells[0] ? minimum : cells[0];
+	int high = extent - (minimum > cells[1] ? minimum : cells[1]);
 	int first = (int)lround(extent * split.ratio);
-	if (first < minimum) {
-		first = minimum;
+	if (first < low) {
+		first = low;
 	}
-	if (first > extent - minimum) {
-		first = extent - minimum;
+	if (first > high) {
+		first = high > 0 ? high : 0;
 	}
 	parts[0] = parts[1] = box;
 	if (split.stacked) {
@@ -188,10 +221,11 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 		if (node->preselected) {
 			bool stacked = shale_direction_is_stacked(node->preselect_direction);
 			bool first = shale_direction_is_first(node->preselect_direction);
+			const int cells[2] = {!first, first};
 			shale_box_split(box,
 					(struct split){stacked, node->preselect_ratio,
 						       tiling_minimum(tiling, stacked)},
-					parts);
+					cells, parts);
 			place->preselection = parts[first ? 0 : 1];
 			box = parts[first ? 1 : 0];
 		}
@@ -203,12 +237,13 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	}
 	const struct shale_node_place *nodes = tiling->result->nodes;
 	parts[0] = parts[1] = box;
-	if (nodes[shale_id_row(node->child[0])].cells > 0 &&
-	    nodes[shale_id_row(node->child[1])].cells > 0) {
+	const int cells[2] = {nodes[shale_id_row(node->child[0])].cells,
+			      nodes[shale_id_row(node->child[1])].cells};
+	if (cells[0] > 0 && cells[1] > 0) {
 		shale_box_split(box,
 				(struct split){node->stacked, node->ratio,
 					       tiling_minimum(tiling, node->stacked)},
-				parts);
+				cells, parts);
 	}
 	tile_node(tiling, node->child[0], parts[0]);
 	tile_node(tiling, node->child[1], parts[1]);

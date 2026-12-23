@@ -11,6 +11,7 @@ static const struct shale_window_place *place_of(const struct shale_model *model
 
 static void enter_section(struct shale_model *model, struct shale_window *window,
 			  shale_id section) {
+	shale_section_open(model, section);
 	shale_node_unlink(model, window);
 	window->section = section;
 }
@@ -31,6 +32,7 @@ shale_id shale_window_open(struct shale_model *model, shale_id section,
 	if (section == 0) {
 		section = focused_section;
 	}
+	shale_section_open(model, section);
 	if ((mode != SHALE_WINDOW_SCRATCH && shale_section_find(model, section) == NULL) ||
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return 0;
@@ -83,6 +85,7 @@ bool shale_window_close(struct shale_model *model, shale_id id) {
 
 bool shale_window_focus(struct shale_model *model, shale_id id) {
 	struct shale_window *window = shale_window_find(model, id);
+	shale_section_open(model, window != NULL ? window->section : 0);
 	if (window == NULL || place_of(model, id)->screen == 0) {
 		return false;
 	}
@@ -239,7 +242,7 @@ static bool leave_scratch(struct shale_model *model, struct shale_window *window
 	if (shale_section_find(model, model->now.focus_section) == NULL) {
 		return false;
 	}
-	window->section = model->now.focus_section;
+	enter_section(model, window, model->now.focus_section);
 	window->mode = mode;
 	if (mode != SHALE_WINDOW_FLOATING && !shale_node_insert(model, window, true)) {
 		window->mode = SHALE_WINDOW_FLOATING;

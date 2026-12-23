@@ -40,6 +40,32 @@ static void remove_cell(struct shale_model *model, struct shale_section *section
 	shale_table_remove(&model->nodes, cell->id);
 }
 
+bool shale_node_merge(struct shale_model *model, struct shale_section *from,
+		      struct shale_section *to) {
+	shale_id first = to->root, second = from->root;
+	if (first == 0 || second == 0) {
+		to->root = first != 0 ? first : second;
+		from->root = 0;
+		return true;
+	}
+	struct shale_node *parent = shale_table_add(&model->nodes);
+	if (parent == NULL) {
+		return false;
+	}
+	struct shale_box area = model->now.sections[shale_id_row(to->id)].area;
+	int cells = model->now.nodes[shale_id_row(first)].cells;
+	int all = cells + model->now.nodes[shale_id_row(second)].cells;
+	parent->stacked = area.height > area.width;
+	parent->ratio = all > 0 ? (double)cells / all : 0.5; /* each cell gets the same share */
+	parent->child[0] = first;
+	parent->child[1] = second;
+	shale_node_find(model, first)->parent = parent->id;
+	shale_node_find(model, second)->parent = parent->id;
+	to->root = parent->id;
+	from->root = 0;
+	return true;
+}
+
 void shale_node_unlink(struct shale_model *model, struct shale_window *window) {
 	const struct shale_node *cell = shale_node_find(model, window->node);
 	if (cell != NULL) {
@@ -230,6 +256,7 @@ bool shale_node_is_open_cell(const struct shale_model *model, const struct shale
 
 shale_id shale_section_insert_empty_cell(struct shale_model *model, shale_id section_id,
 					 shale_id beside, bool waits) {
+	shale_section_open(model, section_id);
 	struct shale_section *section = shale_section_find(model, section_id);
 	if (section == NULL || (beside != 0 && shale_node_find_section(model, beside) != section) ||
 	    !shale_table_has_room(&model->nodes, 2)) {

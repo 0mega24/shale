@@ -2,6 +2,8 @@
 #ifndef SHALE_CORE_INTERNAL_H
 #define SHALE_CORE_INTERNAL_H
 
+#include <string.h>
+
 #include "model.h"
 
 /* A zeroed row with a new id, or NULL when the table is full. Rows can move. */
@@ -16,6 +18,23 @@ bool shale_text_copy(char *target, size_t size, const char *text);
  * sees, so that later steps start from it. A plug or an unplug does not: the old focus returns. */
 void shale_model_store_focus(struct shale_model *model);
 
+/* Makes the sections that the config lines give for the screens so far, and drops the others. */
+void shale_rules_apply(struct shale_model *model);
+
+static inline bool shale_section_is_any(const struct shale_section *section) {
+	return section->own_screen == 0 && strcmp(section->preferences[0], "any") == 0;
+}
+
+/* Nobody used it so far, so it is on no screen. */
+static inline bool shale_section_is_unopened(const struct shale_section *section) {
+	return section->last_screen == 0 && shale_section_is_any(section);
+}
+
+/* An unopened section opens on the focused screen. Each command that uses a section calls this. */
+void shale_section_open(struct shale_model *model, shale_id id);
+/* The screen with the focus. While all are away, the last one that had it. */
+shale_id shale_screen_find_newest(const struct shale_model *model);
+
 /* The workspace becomes the newest one on each screen that has a section of it. */
 void shale_workspace_touch(struct shale_model *model, shale_id workspace);
 
@@ -25,7 +44,9 @@ struct split {
 	double ratio;
 	int minimum;
 };
-void shale_box_split(struct shale_box box, struct split split, struct shale_box parts[2]);
+/* Each part has a pixel for each of its cells, also when there is no room for the minimum. */
+void shale_box_split(struct shale_box box, struct split split, const int cells[2],
+		     struct shale_box parts[2]);
 int shale_section_min_size(const struct shale_model *model, struct shale_box area, bool stacked);
 
 static inline bool shale_direction_is_stacked(enum shale_direction direction) {
@@ -66,6 +87,9 @@ bool shale_node_can_insert_beside(const struct shale_model *model,
 /* It can be split and swapped: it is empty, or its window is tiled. */
 bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
 struct shale_section *shale_node_find_section(const struct shale_model *model, shale_id id);
+/* The whole tree of a section goes beside the tree of another one. False: the table is full. */
+bool shale_node_merge(struct shale_model *model, struct shale_section *from,
+		      struct shale_section *to);
 void shale_node_unlink(struct shale_model *model, struct shale_window *window);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
 shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
