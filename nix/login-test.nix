@@ -7,6 +7,20 @@ let
   doctor = pkgs.writeShellScript "doctor-in-session" ''
     xargs -0 -a /proc/$(pgrep -x shale)/environ sh -c 'exec env -i "$@" shale-doctor' _
   '';
+  # Not `systemctl --machine=alice@`: that is a second login, and it starts a locked keyring.
+  systemctl = "su alice -c 'XDG_RUNTIME_DIR=/run/user/$(id -u alice) systemctl --user";
+  # A session that ends shows the login again, and its target never comes.
+  waitForSession = pkgs.writeShellScript "wait-for-session" ''
+    until ${systemctl} is-active shale-session.target'; do
+      if journalctl -b -t greetd -g 'session closed for user alice'; then
+        echo "The session ended at its start."
+        tail -n 50 ~alice/.local/state/shale/shale.log
+        journalctl -b -n 30
+        exit 1
+      fi
+      sleep 1
+    done
+  '';
 in
 {
   name = "shale";
@@ -47,11 +61,9 @@ in
       machine.wait_until_tty_matches("1", "Password")
       machine.send_chars("foobar\n")
 
-      # Not `systemctl --machine=alice@`: that is a second login, and it starts a locked keyring.
-      user = "su alice -c 'XDG_RUNTIME_DIR=/run/user/$(id -u alice) systemctl --user"
-      machine.wait_until_succeeds(f"{user} is-active shale-session.target'")
+      machine.succeed("${waitForSession}")
       # The session's own variables, as the portal gets them from systemd.
-      machine.succeed(f"{user} show-environment' | grep -x XDG_CURRENT_DESKTOP=shale")
+      machine.succeed("${systemctl} show-environment' | grep -x XDG_CURRENT_DESKTOP=shale")
       report = machine.execute("su alice -c ${doctor} 2>&1")[1]
       print(report)
       for line in [
