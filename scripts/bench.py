@@ -108,14 +108,23 @@ class EffectScene(Scene):
         if self.recorded:
             self.client()('watch', 'HEADLESS-1', '0', '0', '1', '1')
 
+    def count(self):
+        """Shale's counters and the number of passes. A recorder can ask for one more frame between the two."""
+        perf = self.query('--perf')
+        while True:
+            passes = len(self.passes.read_text().splitlines())
+            before, perf = perf, self.query('--perf')
+            if before['frames_rendered'] == perf['frames_rendered']:
+                return perf, passes
+
     def turn(self, name, verb):
         """Of the median frame: GPU ms and pixels drawn. Of the mean frame: pixels damaged and main thread ms."""
         self.draw(6, verb, [name])  # the buffers of the screen still have the damage of the turn before
-        perf, cpu, seen = self.query('--perf'), self.cost()[0], len(self.passes.read_text().splitlines())
+        (perf, seen), cpu = self.count(), self.cost()[0]
         self.draw(EFFECT_DRAWS, verb, [name])
-        cpu, after = self.cost()[0] - cpu, self.query('--perf')
+        cpu, (after, end) = self.cost()[0] - cpu, self.count()
         drawn = after['frames_rendered'] - perf['frames_rendered']
-        passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:]]
+        passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:end]]
         each = self.passes_per_frame
         assert len(passes) == drawn * each, f'{len(passes)} render passes in {drawn} frames, not {each} in each'
         gpu, pixels = (sum(statistics.median(p[i] for p in passes[k::each] if p[0] > 0) for k in range(each)) for i in (0, 1))

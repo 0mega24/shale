@@ -30,8 +30,11 @@ class Screens(Stage):
         """The color on the screen itself."""
         path, *numbers = (self.path/screen).read_text().split()
         offset, stride, _, _ = map(int, numbers)
-        with open(path, 'rb') as memory:
-            rows = [os.pread(memory.fileno(), w * 4, offset + row * stride + x * 4) for row in range(y, y + h)]
+        try:
+            with open(path, 'rb') as memory:
+                rows = [os.pread(memory.fileno(), w * 4, offset + row * stride + x * 4) for row in range(y, y + h)]
+        except OSError:
+            return 'gone'  # the first capture rule gives the screen new memory
         colors = {row[i:i + 3][::-1].hex() for row in rows for i in range(0, w * 4, 4)}
         return colors.pop() if len(colors) == 1 else 'mixed'
 
@@ -196,7 +199,7 @@ def copies(stage, x):
     stage.ipc('monitor', RIGHT, '--mirror', LEFT)
     if FAKES:
         stage.until(lambda: stage.shown(RIGHT, *stage.box('x')) == WHITE, 'the mirror to show the window')
-    stage.wait(lambda: recorder.take(f'watch {RIGHT} {BLACK}'), 'the recording of the mirror')
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {BLACK}'), lambda: f'the recording of the mirror, not {recorder.events}')
     assert f'watch {RIGHT} {WHITE}' not in recorder.events, recorder.events
     stage.ipc('rule', '-r', 'all')
     stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the mirror in the recording')
@@ -252,26 +255,65 @@ def neighbours(stage, x):
 
 
 def memory(stage, x):
-    """A client that got the memory of a picture reads it while shale draws later pictures into it."""
+    """A client that got the memory of a picture reads it while shale draws later frames. No private pixel comes into it."""
     a = stage.open('a', fixed=True)
     stage.do('node a -v 300 0')
     recorder = stage.client()
     recorder('watch', LEFT, *map(str, stage.box('a')))
     width, height = (stage.windows()['x']['rectangle'][k] for k in ('width', 'height'))
-    readers = [subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], LEFT, '--export', '--until-changed', '--area',
-                                 *map(str, stage.box('x', 0, 0, width, height))], env=stage.env, stdout=subprocess.PIPE,
-                                text=True) for _ in range(3)]
-    for reader in readers:
-        assert reader.stdout.readline().startswith('captured')
-        assert reader.stdout.readline() == f'color {BLACK}\n'
-    for _ in range(200):
-        a('draw', 'a')
-        stage.wait(lambda: a.take('frame a'), 'a frame')
-    ended = [reader.stdout.readline().strip() for reader in readers if reader.poll() is not None]
-    for reader in readers:
-        reader.kill()
-        reader.wait()
-    assert not ended, f'private pixels in the memory of a picture: {ended}'
+    place = [str(n) for n in stage.box('x', 0, 0, width, height)]
+    home = stage.windows()['x']['desktop']['name']
+    stage.ipc('monitor', LEFT, '-a', 'away')
+
+    def close():
+        x('close', 'x')
+        stage.until(lambda: 'x' not in stage.windows(), 'the end of the window')
+
+    def rule_and_open():
+        stage.ipc('rule', '-a', 'x', 'capture=off')
+        x('open', 'x', 'fixed')
+
+    wrong = []
+    for what, hide, show in (
+            ('it is there', lambda: None, lambda: None),
+            ('it comes to the desktop', lambda: stage.node('x', '-d', 'away'), lambda: stage.node('x', '-d', home)),
+            ('it opens', close, lambda: x('open', 'x', 'fixed')),
+            ('it gets the rule and opens', lambda: (close(), stage.ipc('rule', '-r', 'all')), rule_and_open)):
+        hide()
+        readers = []
+        for _ in range(3):  # a frame between them, so that each can get another memory
+            a('draw', 'a')
+            stage.wait(lambda: a.take('frame a'), 'a frame')
+            readers.append(subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], LEFT, '--export', '--until', WHITE, '--area',
+                                             *place], env=stage.env, stdout=subprocess.PIPE, text=True))
+            assert readers[-1].stdout.readline().startswith('captured')
+            assert readers[-1].stdout.readline().startswith('color')
+        show()
+        stage.until(lambda: stage.windows().get('x', {}).get('visible'), 'the window')
+        for _ in range(100):
+            a('draw', 'a')
+            stage.wait(lambda: a.take('frame a'), 'a frame')
+        wrong += [f'{what}: {reader.stdout.readline().strip()}' for reader in readers if reader.poll() is not None]
+        for reader in readers:
+            reader.kill()
+            reader.wait()
+    assert not wrong, f'private pixels in the memory of a picture: {wrong}'
+
+
+def moves(stage, x):
+    """A recorder gets a copy of only what changed. The window moves while a cursor of 8x16 pixels blinks in another."""
+    a = stage.open('a', fixed=True)
+    stage.do('node a -v -300 -200; node x -f')
+    recorder = stage.client()
+    recorder('watch', LEFT, *map(str, stage.box('a', 40, 40, 8, 16)))
+    for step, (dx, dy) in enumerate(((30, 0), (0, 30), (-30, 30), (0, 0), (0, -60), (0, 0))):
+        color = GREY if step % 2 else WHITE
+        if dx or dy:
+            stage.do(f'node x -v {dx} {dy}')
+        a('blink', 'a')
+        stage.wait(lambda color=color: recorder.take(f'watch {LEFT} {color}'), f'the recording of the cursor to be {color}')
+        stage.check(f'step {step}, the cursor', stage.box('a', 40, 40, 8, 16), color)
+        around(stage, f'step {step}', 'x', BLACK, WHITE)
 
 
 def shapes(stage, x):
@@ -303,7 +345,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, BLACK, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, neighbours, memory, shapes, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, neighbours, memory, moves, shapes, ends)}
 
 
 def main(stage, part):

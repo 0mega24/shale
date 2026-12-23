@@ -350,10 +350,6 @@ static bool start(struct shale_server *server) {
 		shale_add_headless_outputs(server->backend, extra_outputs);
 	}
 
-	if (getenv("SHALE_RENDER_TIMER") != NULL && !wlr_renderer_is_pixman(server->renderer)) {
-		server->render_timer = wlr_render_timer_create(server->renderer);
-	}
-
 	shale_lua_init(server);
 	shale_input_apply_startup_numlock(server);
 	/* The first output to bind took focus; with the config applied, start on the primary. */
@@ -655,9 +651,6 @@ int main(int argc, char *argv[]) {
 	shale_seat_finish(&server);
 	wlr_cursor_destroy(server.cursor);
 	wlr_allocator_destroy(server.allocator);
-	if (server.render_timer != NULL) {
-		wlr_render_timer_destroy(server.render_timer);
-	}
 	wlr_renderer_destroy(server.renderer);
 	/* Remaining wlroots global listeners must be removed before display
 	 * destroy. */

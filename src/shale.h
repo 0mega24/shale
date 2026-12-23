@@ -717,7 +717,6 @@ struct shale_server {
 	struct wlr_backend *backend;
 	struct wlr_session *session;
 	struct wlr_renderer *renderer;
-	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
@@ -980,12 +979,14 @@ struct shale_output {
 	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 
-	/* What a client that takes a picture gets while a private window is on the output. */
+	/* What a client that takes a picture gets while a window rule has capture=off. */
 	struct wlr_swapchain *private_swapchain;
 
 	struct wlr_buffer *private_picture;
 	struct wlr_output_state private_state;
-	bool private_shown; /* the last frame has private pixels */
+	struct wlr_damage_ring private_ring; /* what each picture lacks */
+	pixman_region32_t private_region;    /* what is black in the last picture */
+	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
