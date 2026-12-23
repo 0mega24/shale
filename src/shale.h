@@ -286,16 +286,10 @@ struct shale_node {
 	struct shale_node *parent;
 	struct shale_toplevel *client;
 
-	enum shale_node_state state;
-	enum shale_layer layer;
-	unsigned int flags; /* enum shale_node_flag bitmask */
 	bool accepts_next_client;
 	struct shale_feedback queued;
-	bool skip_open_animation;
-	struct wlr_box saved_geometry; /* retained tiled geometry */
-	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
-	struct shale_node *place;      /* of a window out of the tree: the empty leaf it left */
-	struct shale_node *place_of;   /* of that leaf: the window. Walks over leaves skip it */
+	struct shale_node *place;    /* of a window out of the tree: the empty leaf it left */
+	struct shale_node *place_of; /* of that leaf: the window. Walks over leaves skip it */
 };
 
 #define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
@@ -383,8 +377,6 @@ struct shale_monitor {
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
-	enum shale_layer layer; /* the window has no node here: these go back to it on promote */
-	unsigned int flags;
 	struct wl_list link;
 };
 
@@ -1071,6 +1063,13 @@ struct shale_toplevel {
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct shale_floating_entry *floating_entry;
+
+	enum shale_node_state state; /* these five last from the map to the unmap */
+	enum shale_layer layer;
+	unsigned int flags;	       /* enum shale_node_flag bitmask */
+	struct wlr_box saved_geometry; /* while fullscreen: the box that it returns to */
+	bool fullscreen_from_tiled;    /* and whether that is its place in the tree */
+
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
@@ -1804,9 +1803,9 @@ void shale_scene_restack(struct shale_server *server);
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
-/* The content box that the window would get in the tree of d now, with these node flags. */
+/* The content box that the window would get in the tree of d now. */
 struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
-				   struct shale_desktop *d, unsigned int flags);
+				   struct shale_desktop *d);
 void shale_tree_split(struct shale_desktop *d, struct shale_node *f, struct shale_node *c,
 		      struct shale_node *n, enum shale_dir dir);
 struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_desktop *d,
@@ -1823,6 +1822,8 @@ double shale_tree_leaf_area(struct shale_node *n);
 bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 /* A floating window goes into the tree of its own desktop, any other of the focused one. */
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+/* An empty cell counts as tiled. */
+bool shale_node_is_tiled(const struct shale_node *n);
 /* A window is drawn when a screen shows its desktop and it has no hidden flag. */
 bool shale_node_drawn(const struct shale_desktop *d, const struct shale_node *n);
 bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,

@@ -433,7 +433,7 @@ static bool is_found(struct shale_toplevel *toplevel, const char *search) {
 
 static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	if (node == NULL || node->client == NULL || node->client->scene_tree == NULL ||
-	    (node->flags & NODE_FLAG_HIDDEN) || node->client->scratchpad_entry != NULL ||
+	    (node->client->flags & NODE_FLAG_HIDDEN) || node->client->scratchpad_entry != NULL ||
 	    !app_matches(node->client, ctx->app_id) ||
 	    !is_found(node->client, ctx->server->overview.search)) {
 		return true;

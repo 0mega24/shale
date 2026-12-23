@@ -424,7 +424,7 @@ bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {
 }
 
 static bool toplevel_hidden(struct shale_toplevel *toplevel) {
-	return toplevel->node != NULL && (toplevel->node->flags & NODE_FLAG_HIDDEN);
+	return toplevel->node != NULL && (toplevel->flags & NODE_FLAG_HIDDEN);
 }
 
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
@@ -524,7 +524,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	/* Successful user focus acknowledges attention, including a repeat
 	 * focus request for the already focused surface. Denied focus above
 	 * must leave attention untouched. */
-	if (toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT)) {
+	if (toplevel->node && (toplevel->flags & NODE_FLAG_URGENT)) {
 		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
 	}
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
@@ -873,7 +873,7 @@ static void process_tiled_move(struct shale_server *server) {
 	struct shale_toplevel *other = shale_desktop_toplevel_at(
 	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (other != NULL && other->node != NULL && other->node != current &&
-	    (other->node->state == NODE_TILED || other->node->state == NODE_PSEUDO_TILED)) {
+	    shale_node_is_tiled(other->node)) {
 		struct shale_desktop *dest_d = shale_node_owning_desktop(server, other->node);
 		server->tiled_move_target_node_id = other->node->id;
 		server->tiled_move_target_desktop_id = 0;
@@ -1502,7 +1502,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	shale_modifier_from_name(resolved_modname, &want_mod);
 
 	if (toplevel != NULL && toplevel->node != NULL && want_mod != 0 && mods == want_mod &&
-	    toplevel->node->state != NODE_FULLSCREEN) {
+	    toplevel->state != NODE_FULLSCREEN) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
 		    action == POINTER_ACTION_RESIZE_CORNER) {
@@ -1514,7 +1514,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 			}
 			struct shale_node *n = toplevel->node;
 			if (action == POINTER_ACTION_MOVE) {
-				if (n->state == NODE_FLOATING) {
+				if (toplevel->state == NODE_FLOATING) {
 					shale_begin_interactive(SHALE_CURSOR_MOVE, toplevel, 0);
 				} else {
 					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
@@ -1528,7 +1528,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 				bool corner = action == POINTER_ACTION_RESIZE_CORNER;
 				uint32_t edges = handle_edges_for(n, server->cursor->x,
 								  server->cursor->y, corner);
-				if (n->state == NODE_FLOATING) {
+				if (toplevel->state == NODE_FLOATING) {
 					shale_begin_interactive(SHALE_CURSOR_RESIZE, toplevel,
 								edges);
 				} else {
@@ -1621,7 +1621,7 @@ void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial) {
 	struct shale_server *server = toplevel->server;
 	if (client->seat == server->seat && toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FLOATING &&
+	    toplevel->state == NODE_FLOATING &&
 	    shale_input_claim_press(server, shale_toplevel_surface(toplevel), serial)) {
 		begin_interactive(mode, toplevel, edges);
 	}

@@ -2,8 +2,9 @@
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it, and
  * wayland_input.c has the commands and events of the input devices.
  *
- * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
- * its buffer is 20 pixels larger on each side. Says mapped NAME.
+ * - open NAME [fixed|shadow|gtk]: a window with this app_id; fixed: of one size, so it floats;
+ * shadow: its buffer is 20 pixels larger on each side; gtk: the same, and it draws in a subsurface,
+ * as Firefox does. Says mapped NAME.
  * - open NAME child|modal PARENT: a dialog of the window PARENT.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
@@ -74,6 +75,7 @@ struct capture {
 
 struct wl_display *display;
 struct wl_compositor *compositor;
+static struct wl_subcompositor *subcompositor;
 bool says_states;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
@@ -132,36 +134,47 @@ void surface_draw(struct wl_surface *surface, int width, int height, int grey) {
 }
 
 /* --- windows */
-static void window_draw(struct window *w, bool only_cursor) {
+static void buffer_draw(struct window *w, struct wl_surface *surface, int margin,
+			bool only_cursor) {
 	/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture
 	 * of another width (docs/known-issues.md). */
 	int width = w->drawn_width >= 8 ? w->drawn_width & ~7 : 200;
 	int height = w->drawn_height > 0 ? w->drawn_height : 150;
-	int stride = width + 2 * w->margin, cursor = w->margin + 40;
+	int stride = width + 2 * margin, cursor = margin + 40;
 	uint32_t *pixels;
 	struct wl_buffer *buffer =
-	    make_buffer(stride, height + 2 * w->margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	    make_buffer(stride, height + 2 * margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
 	}
-	munmap(pixels, (size_t)stride * (size_t)(height + 2 * w->margin) * sizeof(*pixels));
+	munmap(pixels, (size_t)stride * (size_t)(height + 2 * margin) * sizeof(*pixels));
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
-	wl_surface_attach(w->surface, buffer, 0, 0);
+	wl_surface_attach(surface, buffer, 0, 0);
 	if (only_cursor) {
-		wl_surface_damage(w->surface, cursor, cursor, 8, 16);
+		wl_surface_damage(surface, cursor, cursor, 8, 16);
 	} else {
-		wl_surface_damage(w->surface, 0, 0, INT32_MAX, INT32_MAX);
+		wl_surface_damage(surface, 0, 0, INT32_MAX, INT32_MAX);
 	}
-	if (w->margin > 0) {
-		xdg_surface_set_window_geometry(w->xdg_surface, w->margin, w->margin, width,
-						height);
+	if (margin > 0) {
+		xdg_surface_set_window_geometry(w->xdg_surface, margin, margin, width, height);
 	}
-	wl_surface_commit(w->surface);
+	wl_surface_commit(surface);
+}
+
+static struct wl_surface *drawn_surface(struct window *w) {
+	return w->content != NULL ? w->content : w->surface;
+}
+
+static void window_draw(struct window *w, bool only_cursor) {
+	buffer_draw(w, drawn_surface(w), w->content != NULL ? 0 : w->margin, only_cursor);
 }
 
 static void window_show(struct window *w) {
 	w->drawn_width = w->width;
 	w->drawn_height = w->height;
+	if (w->content != NULL) {
+		buffer_draw(w, w->surface, w->margin, false);
+	}
 	window_draw(w, false);
 	if (!w->mapped) {
 		w->mapped = true;
@@ -215,6 +228,10 @@ static void window_destroy(struct window *w) {
 		zwlr_layer_surface_v1_destroy(w->layer);
 	}
 	input_forget(w->surface);
+	if (w->content != NULL) {
+		wl_subsurface_destroy(w->inside);
+		wl_surface_destroy(w->content);
+	}
 	wl_surface_destroy(w->surface);
 	wl_list_remove(&w->link);
 	free(w);
@@ -295,8 +312,15 @@ static bool cmd_open(int argc, char **argv) {
 			xdg_dialog_v1_set_modal(
 			    xdg_wm_dialog_v1_get_xdg_dialog(must(dialogs), w->toplevel));
 		}
-	} else if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
+	} else if (argc > 2 && strcmp(argv[2], "fixed") != 0) {
 		w->margin = 20;
+		if (strcmp(argv[2], "gtk") == 0) {
+			w->content = wl_compositor_create_surface(compositor);
+			w->inside = wl_subcompositor_get_subsurface(must(subcompositor), w->content,
+								    w->surface);
+			wl_subsurface_set_position(w->inside, w->margin, w->margin);
+			wl_subsurface_set_desync(w->inside);
+		}
 	} else if (argc > 2) {
 		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
 		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
@@ -434,7 +458,7 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	bool blinks = strcmp(argv[0], "blink") == 0;
 	w->cursor = blinks && !w->cursor;
-	wl_callback_add_listener(wl_surface_frame(w->surface), &frame_listener,
+	wl_callback_add_listener(wl_surface_frame(drawn_surface(w)), &frame_listener,
 				 must(strdup(w->name)));
 	window_draw(w, blinks);
 	return true;
@@ -798,6 +822,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 		void **object;
 	} globals[] = {
 	    {&wl_compositor_interface, 4, (void **)&compositor},
+	    {&wl_subcompositor_interface, 1, (void **)&subcompositor},
 	    {&wl_shm_interface, 1, (void **)&shm},
 	    {&xdg_wm_base_interface, 6, (void **)&wm_base},
 	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},

@@ -366,7 +366,7 @@ void shale_layer_configure_all(struct shale_server *server) {
 			}
 			struct shale_toplevel *top = entry->toplevel;
 			struct wlr_box box = top->node->rectangle;
-			if (top->node->state == NODE_FULLSCREEN) {
+			if (top->state == NODE_FULLSCREEN) {
 				box = full_area;
 			} else if (memcmp(&full_area, &output->monitor->rectangle,
 					  sizeof(full_area)) != 0) {
@@ -492,7 +492,7 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 	}
 
 	if (restore == NULL || restore->node == NULL || restore->scene_tree == NULL ||
-	    !restore->scene_tree->node.enabled || (restore->node->flags & NODE_FLAG_HIDDEN) ||
+	    !restore->scene_tree->node.enabled || (restore->flags & NODE_FLAG_HIDDEN) ||
 	    !toplevel_on_shown_desktop(restore)) {
 		struct shale_desktop *d = shale_focused_desktop(server);
 		restore = d != NULL ? shale_desktop_focus_target(server, d) : NULL;
