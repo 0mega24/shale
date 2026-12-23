@@ -533,7 +533,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
-| `overview.mode` | enum | `expose` | Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental |
+| `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
 | `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
@@ -550,10 +550,6 @@ and animation selection are desktop/monitor/role scope-aware.
 | `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
 | `overview.selection_color` | color | `#5CC4C4FF` | Selected-card outline |
 | `overview.selection_width` | integer px | `4` | Selected-card outline width, clamped to 1–32 |
-| `overview.workspace_gap` | integer px | `20` | Gap between workspace miniatures |
-| `overview.workspace_strip_height` | number | `0.30` | Fraction of each monitor reserved for its workspace strip |
-| `overview.workspace_background_color` | color | `#20242bd9` | Workspace miniature background |
-| `overview.activities_strip_height` | number | `0.16` | Fraction of each monitor reserved for the `activities` mode's workspace strip |
 | `preview.max_fps` | integer | `30` | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |

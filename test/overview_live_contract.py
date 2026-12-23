@@ -53,7 +53,7 @@ def run(name, target, dim, shown):
             if not shown:
                 shalec('monitor', '-a', 'other')
                 shalec('desktop', '-f', 'other')
-            shalec('overview', 'open', '--mode', 'activities')
+            shalec('overview', 'open', '--mode', 'expose')
             wait_until(lambda: card('ffff00') > 60, desc='the card')
             time.sleep(.5)  # the open animation has no observable end
             idle()

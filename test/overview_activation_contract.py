@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Overview activation and dismissal end in the right client and desktop (shale-2cc.2).
 
-Two headless outputs side by side. Monitor 1 has desktops a b c (c empty), monitor 2 has d e
-(e empty); window A is on a, B on b, C on d. Each case drives real keys or the pointer and checks
+Two headless outputs side by side. Monitor 1 has desktops a b c (c empty), monitor 2 has d;
+window A is on a, B on b, C on d. Each case drives real keys or the pointer and checks
 the final focused window, the focused monitor and the desktop each monitor shows, not only that
 IPC returned success.
 """
@@ -106,17 +106,6 @@ def click(x, y):
     send('button 0')
 
 
-def strip_center(monitor_x, count, index, ratio):
-    """Centre of a strip box: the formula of position_workspace_strip with default gaps."""
-    gap = 20
-    available_w = WIDTH - gap * (count + 1)
-    available_h = round(HEIGHT * ratio) - gap * 2
-    scale = min(available_w / (count * WIDTH), available_h / HEIGHT)
-    width, height = round(WIDTH * scale), round(HEIGHT * scale)
-    x = monitor_x + (WIDTH - (width * count + gap * (count - 1))) // 2 + index * (width + gap)
-    return x + width // 2, gap + height // 2
-
-
 def focus(app):
     shalec('node', windows()[app]['id'], '-f')
     wait_for(lambda: focused_app() == app, f'{app} to take focus')
@@ -154,7 +143,7 @@ try:
     wait_for(lambda: len(monitors()) == 2, 'monitor 2 to plug in')
     m1, m2 = (m['name'] for m in monitors())
     shalec('monitor', m1, '-d', 'a', 'b', 'c')
-    shalec('monitor', m2, '-d', 'd', 'e')
+    shalec('monitor', m2, '-d', 'd')
     shalec('desktop', '-f', 'a')
     spawn('A')
     shalec('desktop', '-f', 'b')
@@ -202,41 +191,6 @@ try:
     press('Escape')
     settle()
     expect('C', m2, {m1: 'a', m2: 'd'}, 'switch Escape')
-
-    # Workspaces: Tab walks the global desktop order (a b c d e); Enter jumps to empty e.
-    focus('A')
-    open_overview('--mode', 'workspaces')
-    for _ in range(4):
-        press('Tab')
-    press('Return')
-    wait_for(lambda: focused_monitor() == m2 and shown(m2) == 'e', 'workspaces Enter to e')
-    check(focused_app() is None, f'workspaces Enter on empty e left {focused_app()} focused')
-    check(shown(m1) == 'a', f'workspaces Enter changed {m1} to {shown(m1)}')
-    settle()
-
-    # Workspaces Escape keeps the empty desktop and its monitor.
-    open_overview('--mode', 'workspaces')
-    press('Tab')
-    press('Escape')
-    settle()
-    check(focused_monitor() == m2 and shown(m2) == 'e', 'workspaces Escape must not move')
-
-    # Workspaces click on a miniature with a window: that window, on its desktop.
-    open_overview('--mode', 'workspaces')
-    click(*strip_center(0, 3, 1, 0.30))
-    expect('B', m1, {m1: 'b', m2: None}, 'workspaces click on b')
-
-    # Activities click on an empty strip item jumps to that desktop.
-    open_overview('--mode', 'activities')
-    click(*strip_center(0, 3, 2, 0.16))
-    wait_for(lambda: focused_monitor() == m1 and shown(m1) == 'c', 'activities click on c')
-    check(focused_app() is None, f'activities click on empty c left {focused_app()} focused')
-    settle()
-
-    # Activities Enter activates the selected card, here from the empty desktop c.
-    open_overview('--mode', 'activities')
-    press('Return')
-    expect('A', m1, {m1: 'a', m2: None}, 'activities Return')
 
     # A destroyed selected target: the selection falls back to a live card (the first, A).
     shalec('desktop', '-f', 'd')

@@ -210,8 +210,6 @@ config({
     -- overview
     -- IPC template: Action dispatched after selection; must contain `{}`
     ["overview.action"] = "node -f {}",
-    -- number: Fraction of each monitor reserved for the `activities` mode's workspace strip
-    ["overview.activities_strip_height"] = 0.16,
     -- profile: Open, close, and geometry animation profile
     ["overview.animation"] = "skippy",
     -- boolean: SceneFX backdrop blur behind cards
@@ -230,7 +228,7 @@ config({
     ["overview.max_preview_scale"] = 1.0,
     -- integer px: Preferred readability floor; falls back to 1px to keep every window visible
     ["overview.min_preview_short_edge"] = 48,
-    -- enum: Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental
+    -- enum: Global per-monitor mosaic, or centered `switch` filmstrip
     ["overview.mode"] = "expose",
     -- integer px: Monitor-edge inset
     ["overview.outer_gap"] = 32,
@@ -244,12 +242,6 @@ config({
     ["overview.selection_width"] = 4,
     -- keysym: Release-to-commit key in switch mode
     ["overview.switch_release_key"] = "Super_L",
-    -- color: Workspace miniature background
-    ["overview.workspace_background_color"] = "#20242bd9",
-    -- integer px: Gap between workspace miniatures
-    ["overview.workspace_gap"] = 20,
-    -- number: Fraction of each monitor reserved for its workspace strip
-    ["overview.workspace_strip_height"] = 0.30,
 
     -- preview
     -- integer: Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit

@@ -19,6 +19,16 @@ Use instead: `group -m ROLE MONITOR` for a permanent move.
 Config change: none.
 Names: `EVENT_ROLE_MOVE_TO_FALLBACK` `"role_move_to_fallback` `shale_monitor_hand_over` `shale_monitor_restore_home` `adopt_placeholders`
 
+## 2026-12-23 Overview: the workspace carousel and the Activities view
+
+Decision: roadmap.md, 2026-12-23. Last commit with them: 114063f.
+Lost: `overview.mode` `workspaces` and `activities`, both experimental: the row of miniature workspaces, and a
+click or a key in it that goes to a workspace, also to an empty one. The Overview needs a window to open.
+Use instead: `expose`, which shows the windows of all workspaces, and `desktop -f` or `group -a` for an empty one.
+Config change: a config or a command with one of the two modes gets an error that names `expose` and `switch`.
+Delete the four settings below: a config that still has one gets a reported error, and the rest applies.
+Names: `overview.workspace_gap` `overview.workspace_strip_height` `overview.workspace_background_color` `overview.activities_strip_height` `--mode workspaces` `--mode activities` `workspace carousel` `Activities view` `shale_overview_workspace`
+
 ## 2026-12-23 EasyMotion, cairo and pango
 
 Decision: roadmap.md, 2026-12-08, point 1. Last commit with it: e2c9c55.

@@ -45,6 +45,12 @@ apart when it returns. This replaces the two entries of 2026-12-08 (shale-y9w.7)
 Also new: `desktop -f` shows the whole workspace on all its screens, `desktop -s` swaps the windows and not the
 names, an unlisted screen is blank, and `move_to_fallback` is `collapse` until it leaves.
 
+### 2026-12-23: Overview has two modes (shale-8u6h.3)
+
+`expose` and `switch` stay. The workspace carousel and the Activities view leave: 2026-12-08 called both
+experimental, and stage 7 needs one native mode for all windows, plus the switcher. No strip of
+workspaces moves to the shell for it.
+
 ### 2026-12-22: an X11 click waits for X (owner, shale-89ym, shale-8l6a)
 
 After a layout change a click could reach the wrong X11 window or none, because X takes moves and

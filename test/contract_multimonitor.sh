@@ -106,11 +106,6 @@ out=$("$SHALEC_BIN" query -m focused -D)
 move" ] || fail "query -m focused -D expected left/move, got '$out'"
 out=$("$SHALEC_BIN" query -m next -D)
 [ "$out" = "right" ] || fail "query -m next -D expected right, got '$out'"
-"$SHALEC_BIN" overview open --mode workspaces ||
-	fail "workspace carousel should span both headless monitors"
-"$SHALEC_BIN" overview close || fail "multi-monitor workspace carousel close failed"
-# The overview close animation (~200 ms) has no observable state, so wait out its time.
-sleep 0.3
 out=$("$SHALEC_BIN" query -d right -D)
 [ "$out" = "right" ] || fail "query -d right -D expected right, got '$out'"
 out=$("$SHALEC_BIN" query -m focused -M)
