@@ -185,7 +185,8 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
                             ('A', ('-v', 'east'), (512, 768)), ('root', ('-B',), (0, 640))):
         before = fresh()
         node('C', '-t', 'floating')
-        ids = {a: w['id'] for a, w in windows().items()} | {'root': session.query('-T')['root']['id']}
+        ids = {a: w['id'] for a, w in windows().items()}
+        ids['root'] = ids['A'] + '.parent'
         ipc('node', ids[app], *args)
         rects = layout()
         check(f'{args} beside a place', (rects['A'][0], rects['A'][2]), want)

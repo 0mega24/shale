@@ -40,22 +40,23 @@ def check_answers(session, client):
     for _ in range(10):
         assert stream.do('rule', '-a', 'x' * 250, 'state=floating')['ok']
     assert stream.do('rule', '-l')['output'].count('x' * 250) == 10
-    # A split has a node id, and that number names no window.
-    split = session.query('-T')['root']['id']
-    assert session.ipc('node', split, '-E') == ''
-    assert int(split, 16) not in ids.values() and stream.do('node', split, '-E')['error'] == 'no matching node'
+    # A split has no id: a window of it names it, on both sockets.
+    tree = session.query('-T')['root']
+    split = f"{ids['a']}.parent"
+    assert 'id' not in tree
+    assert {tree['first_child']['id'], tree['second_child']['id']} == {hex(id) for id in ids.values()}, tree
+    assert session.ipc('node', split, '-E') == '' and stream.do('node', split, '-E')['ok']
+    assert stream.do('node', split, '-f')['ok'] is False
     # Each kind of place for a window takes the id of the window.
     assert stream.do('node', '-f', str(ids['a']))['ok'] and stream.focus['window'] == ids['a']
     assert stream.do('node', str(ids['b']), '-f')['ok'] and stream.focus['window'] == ids['b']
     boxes = {name: stream.windows[str(ids[name])]['box'] for name in 'ab'}
     assert stream.do('node', str(ids['a']), '-s', str(ids['b']))['ok']
     assert (stream.windows[str(ids['a'])]['box'], stream.windows[str(ids['b'])]['box']) == (boxes['b'], boxes['a'])
-    # The id is the same after the scratchpad, where no node command reaches a window. The node is another one.
-    node = stream.windows[str(ids['a'])]['node']
+    # The id is the same after the scratchpad, where no node command reaches a window.
     assert stream.do('node', str(ids['a']), '-f')['ok'] and stream.do('scratchpad', 'demote')['ok']
     assert stream.do('node', str(ids['a']), '-c')['error'] == 'no matching node'
     assert stream.do('scratchpad', 'toggle', 'last')['ok'] and stream.do('scratchpad', 'promote', 'last')['ok']
-    assert stream.windows[str(ids['a'])]['node'] != node
     assert stream.do('node', str(ids['a']), '-g', 'marked=on')['ok']
     assert 'marked' in stream.windows[str(ids['a'])]['flags']
     check_locked(session, client, stream)

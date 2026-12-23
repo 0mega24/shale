@@ -106,6 +106,9 @@ struct shale_core_subspace *shale_core_node_find_subspace(const struct shale_mod
 /* The whole tree of a subspace goes beside the tree of another one. False: the table is full. */
 bool shale_core_node_merge(struct shale_model *model, struct shale_core_subspace *from,
 			   struct shale_core_subspace *to);
+/* The cell of a part: the one with the window, or that keeps the space. A node is its own. 0 = the
+ * id finds nothing. */
+shale_id shale_part_node(const struct shale_model *model, shale_id id);
 void shale_core_node_unlink(struct shale_model *model, struct shale_window *window);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
 shale_id shale_core_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,

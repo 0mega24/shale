@@ -28,25 +28,25 @@ shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "workspaces":{"65536":{"id":65536,"name":"1"},"65537":{"id":65537,"name":"2"}},
-         "subspaces":{"11":{"id":11,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
-         "12":{"id":12,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"focus":{"window":null,"monitor":2,"subspace":11},
+         "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
+         "65547":{"id":65547,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
+         "windows":{},"cards":{},"focus":{"window":null,"monitor":2,"subspace":65546},
          "stack":{"windows":[]},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[1],"connected":true,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[65536],"connected":true,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"1":{"id":1,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":11,"monitor":2,"node":1,"mode":"tiled",
+         "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":2,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
-         "focus":{"window":1,"monitor":2,"subspace":11},"stack":{"windows":[1]}}
-client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
-shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":11,"monitor":2,"node":1,"mode":"tiled",
+         "focus":{"window":65536,"monitor":2,"subspace":65546},"stack":{"windows":[65536]}}
+client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
+shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":2,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
@@ -58,14 +58,16 @@ shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"1":null},"focus":{"window":null,"monitor":2,"subspace":11},"stack":{"windows":[]}}
+         "windows":{"65536":null},"focus":{"window":null,"monitor":2,"subspace":65546},"stack":{"windows":[]}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
   that is gone. So a client only sets and deletes keys. The focus, the stack, the session and the Overview are
   one object each, and a patch replaces it.
 - A field that names another object has its id, or `null` for none.
-- The id of a window stays the same for its whole life. Shale does not use it again in the same run.
+- A window has its id from the moment that it opens until it closes, also in the scratchpad, and the commands of
+  `shalec` take the same one. A window that hides itself and comes back is a new one. Ids are in no order, and shale
+  gives an old one to a new window only after more than 16,000 others.
 - `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
   stream, shale sends no patch, so a client sees gaps. A patch can repeat an object that looks the same.
 
@@ -74,8 +76,8 @@ shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown
 `do` runs a command and answers with `done`. `args` are the words of `shalec`, 1 to 64 of them
 ([ipc](ipc.md)). A client that sends no `watch` gets the answers and no state.
 
-- A number that names a window is the `id` of the window, not its `node`. A command for `node` does not reach
-  a window in the scratchpad, `scratchpad` does.
+- A number names a window by its `id`, or an empty cell by the one from `query -T`. A split is `.parent` of a window in
+  it ([selectors](ipc.md#4-selectors)). A command for `node` does not reach a window in the scratchpad, `scratchpad` does.
 - `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
 - `revision` is the state after the command, and the patches up to it come before the answer. For a client that
   reads slowly it can be a newer state, the one of the last patch. It never goes back. What an app does
@@ -121,11 +123,10 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `title`, `app_id` | of an X11 window: its class |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
 | `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while its subspace is parked |
-| `node` | the id that the commands take today. It changes when the window goes to the scratchpad and back, and leaves in stage 6. `null` in the scratchpad |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
 | `fullscreen`, `maximized` | |
 | `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it |
-| `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box from the last time that it was shown, also when the monitor has changed since (shale-abk6.10) |
+| `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
 | `private` | `true` while shale paints it black in each picture of the monitor, by the rule option `capture`. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |

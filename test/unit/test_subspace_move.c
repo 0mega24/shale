@@ -49,10 +49,9 @@ static void add_window(struct shale_server *server, struct shale_toplevel *t,
 	struct shale_subspace *shown = m->subspace;
 	struct shale_monitor *mon = server->mon;
 	shale_placement_focus_subspace(server, d);
-	shale_tree_insert_receptacle(server);
-	*t = (struct shale_toplevel){.server = server, .node = d->root};
-	t->node->client = t;
+	*t = (struct shale_toplevel){.server = server};
 	t->scene_tree = wlr_scene_tree_create(&server->scene->tree);
+	shale_tree_insert_toplevel_on_subspace(server, t, d);
 	if (kind == FLOATING) {
 		CHECK(shale_tree_float_toplevel(server, t));
 	} else if (kind == FULLSCREEN) {
@@ -111,8 +110,8 @@ static void fixture_init(struct fixture *f, const char *monitors) {
 }
 
 static void fixture_finish(struct fixture *f) {
-	shale_tree_remove_floating_toplevel(&f->server, &f->floating);
-	shale_tree_remove_floating_toplevel(&f->server, &f->full);
+	shale_tree_remove_toplevel(&f->server, &f->floating);
+	shale_tree_remove_toplevel(&f->server, &f->full);
 	teardown_server(&f->server);
 }
 
@@ -132,12 +131,12 @@ static void check_side_on(struct fixture *f, struct shale_monitor *m) {
 	CHECK(shown(&f->floating) == (m->subspace == f->b2));
 	CHECK(shown(&f->full) == (m->subspace == f->b3));
 	show(s, f->b1);
-	CHECK(box_inside(f->tiled.node->rectangle, m->rectangle));
+	CHECK(box_inside(f->tiled.box, m->rectangle));
 	show(s, f->b2);
-	CHECK(box_inside(f->floating.node->rectangle, m->rectangle));
+	CHECK(box_inside(f->floating.box, m->rectangle));
 	show(s, f->b3);
 	struct wlr_box full = shale_monitor_content_rect(m);
-	CHECK(wlr_box_equal(&f->full.node->rectangle, &full));
+	CHECK(wlr_box_equal(&f->full.box, &full));
 	CHECK(shale_model_check(s));
 }
 
@@ -207,17 +206,17 @@ static void test_move_and_swap_refit(void) {
 	char err[128] = "";
 	set_side(&f, "C");
 	struct wlr_box full = shale_monitor_content_rect(f.c);
-	CHECK(wlr_box_equal(&f.full.node->rectangle, &full));
-	CHECK(box_inside(f.floating.node->rectangle, f.c->rectangle));
+	CHECK(wlr_box_equal(&f.full.box, &full));
+	CHECK(box_inside(f.floating.box, f.c->rectangle));
 
 	CHECK(shale_subspace_swap(s, f.b3, f.a1, err, sizeof(err)));
 	full = shale_monitor_content_rect(f.a);
-	CHECK(wlr_box_equal(&f.full.node->rectangle, &full));
+	CHECK(wlr_box_equal(&f.full.box, &full));
 
 	shale_toplevel_set_maximized(&f.floating, true);
 	set_side(&f, "B");
 	struct wlr_box usable = shale_subspace_layout_rect(f.b2);
-	CHECK(wlr_box_equal(&f.floating.node->rectangle, &usable));
+	CHECK(wlr_box_equal(&f.floating.box, &usable));
 	fixture_finish(&f);
 }
 
@@ -230,12 +229,12 @@ static void test_saved_geometry_moves_along(void) {
 	shale_tree_set_fullscreen(s, &f.floating, true);
 	shale_monitor_unbind_output(s, f.c);
 	shale_tree_set_fullscreen(s, &f.floating, false);
-	CHECK(box_inside(f.floating.node->rectangle, f.a->rectangle));
+	CHECK(box_inside(f.floating.box, f.a->rectangle));
 
 	shale_toplevel_set_maximized(&f.floating, true);
 	set_side(&f, "B");
 	shale_toplevel_set_maximized(&f.floating, false);
-	CHECK(box_inside(f.floating.node->rectangle, f.b->rectangle));
+	CHECK(box_inside(f.floating.box, f.b->rectangle));
 	fixture_finish(&f);
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What shale promises a script: each row is commands, and what they answer and change. A name in a row stands for the id
-of the window, and `root` for the top split of the tree. A row starts on the empty subspace `home`; `far` is behind it."""
+of the window, also in `a.parent`. A row starts on the empty subspace `home`; `far` is behind it."""
 import json
 import re
 import sys
@@ -30,7 +30,7 @@ NODE = [
      f'refused no_such_node query -T -n newest.!{flag}' for flag in ('urgent', 'sticky', 'locked', 'marked', 'hidden'))),
     ('an id that is no node', f'{AB}; refused no_matching_node node 0xffffff -F horizontal; refused no_matching_node node 0xffffff -B; '
      'refused no_matching_node node 0xffffff -E; refused no_matching_node node 0xffffff -c; refused no_matching_node node 0xffffff -k; '
-     'refused no_matching_node node root+wide -F horizontal; refused no_matching_node node a+wide -g marked=on; '
+     'refused no_matching_node node a+wide.parent -F horizontal; refused no_matching_node node a+wide -g marked=on; '
      'refused no_matching_node node a+x -g marked=on; tree a|b; flags a; flags b'),
     ('floating leaves the tree and returns', f'{ABC}; node a -t floating; is a state floating; tree b/c; '
      'node a -t tiled; is a state tiled; tree a|(b/c)'),
@@ -38,9 +38,21 @@ NODE = [
     ('tiled ends fullscreen', f'{AB}; node a -t fullscreen; node a -t tiled; is a state tiled; tree a|b'),
     # the tree
     ('a ratio', f'{AB}; node -r 0.3; tree a|0.3|b; box a 0 0 384 720; box b 384 0 896 720'),
-    ('mirror, balance and equal parts', f'{ABC}; node c -r 0.3; node root -F vertical; tree (b/0.3/c)|a; node root -F horizontal; '
-     'tree (c/0.7/b)|a; node root -F horizontal; node root -F vertical; tree a|(b/0.3/c); '
-     'node root -B; tree a|0.33|(b/c); node root -E; tree a|(b/c)'),
+    ('mirror, balance and equal parts', f'{ABC}; node c -r 0.3; node a.parent -F vertical; tree (b/0.3/c)|a; node a.parent -F horizontal; '
+     'tree (c/0.7/b)|a; node a.parent -F horizontal; node a.parent -F vertical; tree a|(b/0.3/c); '
+     'node a.parent -B; tree a|0.33|(b/c); node a.parent -E; tree a|(b/c)'),
+    ('the split above a window', f'{ABC}; node c.parent -F horizontal; tree a|(c/b); node b -F horizontal; tree a|(b/c); '
+     'node focused.parent.parent -r 0.3; tree a|0.3|(b/c); node c.parent -r 0.4; tree a|0.3|(b/0.4/c); node b -r 0.6; tree a|0.3|(b/0.6/c); '
+     'node c -E; tree a|0.3|(b/c); node a -B; tree a|0.33|(b/c); node a -E -F vertical; tree (b/c)|a; '
+     'get query -T -n c.parent; has root.type container; has root.rectangle.width 640; node c -p east; node c.parent -r 0.2; '
+     'tree (b/(c|0.2|.))|a; node c.parent -F vertical; tree (b/(.|0.8|c))|a; node c.parent.parent -F horizontal; tree ((.|0.8|c)/b)|a'),
+    ('a split has no id, and few commands take one', f'{ABC}; refused no_matching_node node c.parent.parent.parent -E; '
+     'refused only_-r,_-F,_-E_and_-B node c.parent -f; refused only_-r,_-F,_-E_and_-B node c.parent -c; '
+     'refused no_matching_node_to_swallow node a -n c.parent; refused no_matching_node_to_focus node -f c.parent; '
+     'refused a_split_has_no_id query -N -n c.parent; refused comes_last node c.parent.leaf -E; refused no_such_subspace subspace -f home.parent; '
+     'refused no_such_monitor monitor -f HEADLESS-1.parent; node a -t floating; refused no_matching_node node a.parent -E; tree b/c'),
+    ('a window in no split', f'{AB}; node b -t floating; ' + '; '.join(
+        f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
     ('an empty cell', 'open a; node -i; tree a|.; says a query -N -n newest.window; open b; tree a|b'),
     ('--split', 'open a; node --split east 3; tree a|0.33|(.|.); open b; tree a|0.33|(b|.); node b --split south 2; tree a|0.33|((b/.)|.)'),
@@ -273,11 +285,10 @@ class Commands(Stage):
             known = {'last': line.split(':')[0] for line in self.ipc('rule', '-l').splitlines()}
         else:
             known = {name: w['id'] for name, w in self.windows().items()}
-            root = self.query('-T')['root']
-            known |= {'root': root['id']} if root else {}
         known |= {f'{name}+wide': str(int(node, 0) + 2**32) for name, node in known.items()} | {
             f'{name}+x': node + 'x' for name, node in known.items()}
-        return [known.get(arg, arg) for arg in args]
+        parts = [arg.partition('.') for arg in args]
+        return [known.get(name, name) + dot + rest for name, dot, rest in parts]
 
     def ask(self, *args):
         return self.ipc(*self.ids(args))

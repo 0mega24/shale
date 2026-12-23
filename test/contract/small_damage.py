@@ -94,7 +94,7 @@ with Session(RULES) as session:
     count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
     client('draw', 'y')
     now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
-    x, y = sorted(count, key=int)
+    x, y = (str(int(w['id'], 16)) for name in 'xy' for w in session.query('--windows') if w['app_id'] == name)
     if (now[x] - count[x], now[y] - count[y]) != (0, 1):
         wrong.append(f'one commit of y: {count}, then {now}')
     # NVIDIA frees its copies of the pixels only when the context goes back: once in 16 MB, which is 5 of these windows.

@@ -41,13 +41,12 @@ void *shale_table_add(struct shale_table *table) {
 		table->count++;
 	}
 	table->first_free = row + 1;
-	table->generations[row]++;
-	if (table->generations[row] == 0) {
-		table->generations[row] = 1;
-	}
+	uint16_t last = SHALE_ROW_REUSES_MAX;
+	table->generations[row] =
+	    table->generations[row] == last ? 1 : (uint16_t)(table->generations[row] + 1);
 	void *added = row_at(table, row);
 	memset(added, 0, table->row_size);
-	*(shale_id *)added = (shale_id)table->generations[row] << 16 | row;
+	*(shale_id *)added = table->kind | (shale_id)table->generations[row] << 16 | row;
 	return added;
 }
 

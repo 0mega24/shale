@@ -66,8 +66,8 @@ void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
 static void xwayland_surface_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
-	if (toplevel->node != NULL) {
-		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
+	if (toplevel->subspace != NULL) {
+		shale_overview_mark_dirty(toplevel->server, toplevel->id);
 	}
 }
 
@@ -156,8 +156,8 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		struct wlr_xwayland_surface *x11_parent = toplevel->xwayland_surface->parent;
 		struct shale_toplevel *parent = x11_parent != NULL ? x11_parent->data : NULL;
 		/* A close brings no window to the screen that the user cannot see. */
-		bool visible = parent != NULL &&
-			       (parent->core_window == 0 || shale_placement_is_visible(parent));
+		bool visible =
+		    parent != NULL && (parent->id == 0 || shale_placement_is_visible(parent));
 		if (!visible || !shale_toplevel_activate_visible(parent)) {
 			shale_refocus(server);
 		}
@@ -325,14 +325,14 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		return;
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-	if (x->override_redirect || !toplevel->node) {
+	if (x->override_redirect || !toplevel->subspace) {
 		shale_xwayland_configure_surface(toplevel->server, x, event->x, event->y,
 						 event->width, event->height);
 		return;
 	}
 	if (toplevel->state != NODE_FLOATING || toplevel->maximized) {
 		/* Shale owns this box: tell the one client that asked, with no layout pass. */
-		struct wlr_box box = toplevel->node->rectangle;
+		struct wlr_box box = toplevel->box;
 		int bw = shale_toplevel_border_width(toplevel);
 		shale_toplevel_set_size(toplevel, box.width - 2 * bw, box.height - 2 * bw);
 		return;
@@ -340,7 +340,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	/* X11 geometry and size hints describe client content; Shale stores
 	 * an outer box including its border. Convert before applying hints,
 	 * then restore the outer dimensions exactly once. */
-	struct wlr_box box = toplevel->node->rectangle;
+	struct wlr_box box = toplevel->box;
 	int bw = shale_toplevel_border_width(toplevel);
 	box.width -= 2 * bw;
 	box.height -= 2 * bw;
@@ -360,11 +360,13 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	box.width += 2 * bw;
 	box.height += 2 * bw;
 	struct shale_floating_entry *entry = toplevel->floating_entry;
-	if (entry != NULL && entry->subspace != NULL && entry->subspace->monitor != NULL) {
-		shale_monitor_keep_reachable(toplevel->server, entry->subspace->monitor, &box);
+	if (entry != NULL && entry->toplevel->subspace != NULL &&
+	    entry->toplevel->subspace->monitor != NULL) {
+		shale_monitor_keep_reachable(toplevel->server, entry->toplevel->subspace->monitor,
+					     &box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
-	if (shale_subspace_shown(shale_toplevel_subspace(toplevel))) {
+	if (shale_subspace_shown(toplevel->subspace)) {
 		shale_floating_update_subspace(toplevel); /* a hidden one stays where it is */
 	}
 }
@@ -394,7 +396,7 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 		}
 		family = root == other;
 	}
-	struct shale_subspace *owner = shale_toplevel_subspace(toplevel);
+	struct shale_subspace *owner = toplevel->subspace;
 	bool visible = shale_subspace_shown(owner) && toplevel->scene_tree &&
 		       toplevel->scene_tree->node.enabled;
 	shale_toplevel_apply_activation(toplevel,
@@ -438,11 +440,11 @@ static void xwayland_surface_set_parent(struct wl_listener *listener, void *data
 static void xwayland_surface_size_hints(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_size_hints);
-	if (!top->node || top->state != NODE_FLOATING || top->maximized) {
+	if (!top->subspace || top->state != NODE_FLOATING || top->maximized) {
 		return;
 	}
 	int bw = shale_toplevel_border_width(top);
-	struct wlr_box box = top->node->rectangle;
+	struct wlr_box box = top->box;
 	box.width -= 2 * bw;
 	box.height -= 2 * bw;
 	shale_xwayland_constrain_size(top, &box);
@@ -457,7 +459,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 	if (!top->xwayland_surface) {
 		return;
 	}
-	if (!top->node || top->xwayland_surface->override_redirect) {
+	if (!top->subspace || top->xwayland_surface->override_redirect) {
 		return;
 	}
 	if (top->state == NODE_FLOATING && !top->maximized) {
@@ -465,7 +467,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 		 * pending ConfigureRequests, instead of interpreting the old
 		 * outer box as content. */
 		int old = top->applied_border_width, next = shale_toplevel_border_width(top);
-		struct wlr_box box = top->node->rectangle;
+		struct wlr_box box = top->box;
 		box.x += old - next;
 		box.y += old - next;
 		box.width += 2 * (next - old);
@@ -552,7 +554,7 @@ static void xwayland_surface_geometry(struct wl_listener *listener, void *data) 
 static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_move);
-	if (top->node && top->state == NODE_FLOATING &&
+	if (top->subspace && top->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_MOVE, top, 0);
 	}
@@ -560,7 +562,7 @@ static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 static void xwayland_surface_resize(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *top = wl_container_of(listener, top, request_resize);
 	struct wlr_xwayland_resize_event *event = data;
-	if (top->node && top->state == NODE_FLOATING &&
+	if (top->subspace && top->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_RESIZE, top, event->edges);
 	}
@@ -615,7 +617,6 @@ void shale_xwayland_new_surface(struct wl_listener *listener, void *data) {
 	}
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
-	toplevel->id = ++server->next_window_id;
 	toplevel->server = server;
 	toplevel->xwayland_surface = surface;
 	wl_list_insert(&server->capture_toplevels, &toplevel->capture_link);

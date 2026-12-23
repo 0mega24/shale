@@ -36,16 +36,20 @@ static void card_buffers_clear(struct shale_overview_card *card) {
 	}
 }
 
-/* The window goes on while a card is there; the node changes with the scratchpad. */
 struct shale_toplevel *shale_overview_card_window(struct shale_server *server,
 						  const struct shale_overview_card *card) {
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (toplevel->id == card->window_id) {
-			return toplevel;
+	return shale_placement_window(server, card->window_id);
+}
+
+/* The window unmaps: its id ends. The card goes at the next rebuild. */
+void shale_overview_forget_window(struct shale_toplevel *toplevel) {
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &toplevel->server->overview.cards, link) {
+		if (card->window_id == toplevel->id) {
+			shale_toplevel_demand(toplevel, -1);
+			card->window_id = 0;
 		}
 	}
-	return NULL;
 }
 
 void shale_overview_card_free(struct shale_server *server, struct shale_overview_card *card) {
@@ -285,54 +289,54 @@ static bool is_found(struct shale_toplevel *toplevel, const char *search) {
 	       has_text(shale_toplevel_app_id(toplevel), search);
 }
 
-bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_node *node) {
-	if (node == NULL || node->client == NULL || node->client->scene_tree == NULL ||
-	    node->client->scratchpad_entry != NULL || node->client->hidden_with != 0 ||
-	    !app_matches(node->client, ctx->app_id) ||
-	    !is_found(node->client, ctx->server->overview.search)) {
-		return true;
+void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_toplevel *toplevel) {
+	if (ctx->failed || toplevel == NULL || toplevel->scene_tree == NULL ||
+	    toplevel->scratchpad_entry != NULL || toplevel->hidden_with != 0 ||
+	    !app_matches(toplevel, ctx->app_id) ||
+	    !is_found(toplevel, ctx->server->overview.search)) {
+		return;
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &ctx->server->overview.cards, link) {
-		if (card->node_id == node->id) {
+		if (card->window_id == toplevel->id) {
 			card->seen = true;
 			/* The order is that of a new Overview, also when a card comes back. */
 			wl_list_remove(&card->link);
 			wl_list_insert(ctx->server->overview.cards.prev, &card->link);
 			card->subspace_id = ctx->subspace->id;
 			card->monitor_id = ctx->subspace->monitor->id;
-			card->corner_radius = shale_toplevel_effective_corner_radius(node->client);
-			return true;
+			card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
+			return;
 		}
 	}
 	card = shale_xcalloc(1, sizeof(*card));
 	wl_list_init(&card->buffers);
-	card->node_id = node->id;
 	card->subspace_id = ctx->subspace->id;
 	card->monitor_id = ctx->subspace->monitor->id;
-	card->corner_radius = shale_toplevel_effective_corner_radius(node->client);
+	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
 	card->seen = true;
-	card->source_visible = node->client->scene_tree->node.enabled;
+	card->source_visible = toplevel->scene_tree->node.enabled;
 	card->tree = wlr_scene_tree_create(ctx->server->overview.scene_tree);
 	if (card->tree == NULL) {
 		shale_overview_card_free(ctx->server, card);
-		return false;
+		ctx->failed = true;
+		return;
 	}
 	float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.55f};
 	card->shadow = wlr_scene_shadow_create(card->tree, 1, 1, 12, 18.0f, shadow_color);
 	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, (float[4]){0});
 	if (card->shadow == NULL || card->highlight == NULL ||
-	    !shale_overview_card_capture(card, node->client)) {
+	    !shale_overview_card_capture(card, toplevel)) {
 		shale_overview_card_free(ctx->server, card);
-		return false;
+		ctx->failed = true;
+		return;
 	}
 	card->icon = wlr_scene_buffer_create(card->tree, NULL);
 	wlr_scene_node_set_enabled(&card->highlight->node, false);
 	wl_list_insert(ctx->server->overview.cards.prev, &card->link);
-	card->window_id = node->client->id;
-	shale_private_mark(&card->private_mark, &card->tree->node, node->client->is_private);
-	shale_toplevel_demand(node->client, 1);
-	return true;
+	card->window_id = toplevel->id;
+	shale_private_mark(&card->private_mark, &card->tree->node, toplevel->is_private);
+	shale_toplevel_demand(toplevel, 1);
 }
 
 void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -345,13 +349,6 @@ void shale_overview_mark_private(struct shale_server *server, struct shale_tople
 	}
 }
 
-void shale_overview_collect_leaf(struct shale_node *node, void *data) {
-	struct shale_overview_collect *ctx = data;
-	if (!ctx->failed && !shale_overview_card_add(ctx, node)) {
-		ctx->failed = true;
-	}
-}
-
 void shale_overview_card_apply_box(struct shale_server *server, struct shale_overview_card *card,
 				   struct wlr_box box, double opacity) {
 	if (box.width < 1) {
@@ -361,12 +358,12 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 		box.height = 1;
 	}
 	card->current = box;
-	struct shale_node *node = shale_tree_find_node(server, card->node_id);
+	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
 	struct wlr_buffer *icon_buffer = NULL;
-	if (node && node->client && node->client->icon &&
-	    !wl_list_empty(&node->client->icon->buffers)) {
+	if (toplevel != NULL && toplevel->icon != NULL &&
+	    !wl_list_empty(&toplevel->icon->buffers)) {
 		struct wlr_xdg_toplevel_icon_v1_buffer *icon =
-		    wl_container_of(node->client->icon->buffers.next, icon, link);
+		    wl_container_of(toplevel->icon->buffers.next, icon, link);
 		icon_buffer = icon->buffer;
 	}
 	if (card->icon) {

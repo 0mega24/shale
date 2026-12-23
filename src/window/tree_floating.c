@@ -143,7 +143,7 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
+	if (toplevel == NULL || toplevel->subspace == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
 	if (box.width < 1) {
@@ -176,7 +176,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 
 	shale_xwayland_frame_extents(toplevel, bw);
 	toplevel->applied_border_width = bw;
-	toplevel->node->rectangle = box;
+	toplevel->box = box;
 	shale_events_mark_window(toplevel);
 	struct wlr_box content = box_inset(box, bw);
 	if (!animate) {
@@ -231,7 +231,7 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 	if (toplevel->applied_border_width == width) {
 		return;
 	}
-	if (toplevel->node == NULL) { /* in the scratchpad */
+	if (toplevel->subspace == NULL) { /* in the scratchpad */
 		struct wlr_box content = box_inset(toplevel->scratchpad_box, width);
 		toplevel->applied_border_width = width;
 		shale_toplevel_place_content(toplevel, content);
@@ -239,35 +239,35 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 	} else if (toplevel->xwayland_surface != NULL) {
 		shale_xwayland_reconfigure_decorations(toplevel); /* its content stays */
 	} else {
-		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->node->rectangle);
+		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->box);
 	}
 }
 
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->server == NULL || toplevel->node == NULL ||
+	if (toplevel == NULL || toplevel->server == NULL || toplevel->subspace == NULL ||
 	    toplevel->floating_entry == NULL || toplevel->state != NODE_FLOATING) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
-	struct wlr_box box = toplevel->node->rectangle;
+	struct wlr_box box = toplevel->box;
 	struct shale_subspace *there =
 	    shale_subspace_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
 	struct shale_subspace *d = shale_placement_target(server, there);
 	if (d == NULL || d->monitor != there->monitor) {
 		return;
 	}
-	if (!wlr_box_equal(&box, &toplevel->node->rectangle)) {
+	if (!wlr_box_equal(&box, &toplevel->box)) {
 		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 	}
-	if (toplevel->floating_entry->subspace != d) {
-		toplevel->floating_entry->subspace = d;
+	if (toplevel->subspace != d) {
+		toplevel->subspace = d;
 		shale_events_mark_window(toplevel);
 		shale_placement_tell(toplevel);
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}
-	if (toplevel->core_window == server->model.now.focus) {
+	if (toplevel->id == server->model.now.focus) {
 		shale_focus_sync(server);
 	}
 }

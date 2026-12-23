@@ -85,16 +85,9 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 	return entry;
 }
 static bool urgent(struct shale_server *s, struct shale_subspace *d) {
-	for (struct shale_node *n = shale_first_extrema(d->root); n;
-	     n = shale_next_leaf(n, d->root)) {
-		if (n->client != NULL && (n->client->flags & NODE_FLAG_URGENT)) {
-			return true;
-		}
-	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &s->floating.entries, link) {
-		if (entry->subspace == d && entry->toplevel->node &&
-		    (entry->toplevel->flags & NODE_FLAG_URGENT)) {
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
+		if (toplevel->subspace == d && (toplevel->flags & NODE_FLAG_URGENT)) {
 			return true;
 		}
 	}

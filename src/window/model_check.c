@@ -65,42 +65,15 @@ static bool check_ring(struct shale_monitor *m) {
 	return true;
 }
 
-static bool check_subtree(struct shale_node *n) {
-	if (n->first_child != NULL && n->first_child->parent != n) {
-		shale_log_error("model: node %u first child has another parent", n->id);
-		return false;
-	}
-	if (n->second_child != NULL && n->second_child->parent != n) {
-		shale_log_error("model: node %u second child has another parent", n->id);
-		return false;
-	}
-	if (shale_is_leaf(n) && n->client != NULL && n->client->node != n) {
-		shale_log_error("model: leaf %u toplevel points to another node", n->id);
-		return false;
-	}
-	return (n->first_child == NULL || check_subtree(n->first_child)) &&
-	       (n->second_child == NULL || check_subtree(n->second_child));
-}
-
-static bool check_subspace(struct shale_server *server, struct shale_subspace *d) {
-	if (d->root != NULL && d->root->parent != NULL) {
-		shale_log_error("model: subspace %u root has a parent", d->id);
-		return false;
-	}
-	if (d->root != NULL && !check_subtree(d->root)) {
-		return false;
-	}
-	if (server->subspaces.next != NULL && !shale_tree_is_synced(server, d)) {
-		shale_log_error("model: the tree of subspace %u is not the one of core", d->id);
-		return false;
-	}
-	if (d->focus == NULL) {
-		return true;
-	}
-	if (!shale_is_leaf(d->focus) || shale_node_owning_subspace(server, d->focus) != d) {
-		shale_log_error("model: subspace %u focus %u is not a leaf of it", d->id,
-				d->focus->id);
-		return false;
+static bool check_subspace(struct shale_server *server, const struct shale_subspace *d) {
+	shale_for_each_part(part, server, d) {
+		const struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
+		if (toplevel != NULL && toplevel->subspace != d) {
+			shale_log_error("model: window %u is in the tree of subspace %u, and lives "
+					"in another",
+					toplevel->id, d->id);
+			return false;
+		}
 	}
 	return true;
 }
@@ -119,7 +92,8 @@ static bool subspace_in_ring(struct shale_server *server, struct shale_subspace 
 static bool check_floating(struct shale_server *server) {
 	struct shale_floating_entry *e;
 	wl_list_for_each(e, &server->floating.entries, link) {
-		if (e->subspace != NULL && !subspace_in_ring(server, e->subspace)) {
+		if (e->toplevel->subspace != NULL &&
+		    !subspace_in_ring(server, e->toplevel->subspace)) {
 			shale_log_error("model: floating entry subspace is not in a ring");
 			return false;
 		}
@@ -136,8 +110,8 @@ static bool check_focus(struct shale_server *server) {
 		return false;
 	}
 	const struct shale_toplevel *focused = server->focused_toplevel;
-	if (server->seat != NULL && focused != NULL && focused->core_window != 0 &&
-	    focused->core_window != server->model.now.focus && !server->overview.active &&
+	if (server->seat != NULL && focused != NULL && focused->id != 0 &&
+	    focused->id != server->model.now.focus && !server->overview.active &&
 	    server->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
 		shale_log_error("model: window %u has the keyboard, against core", focused->id);
 		return false;
@@ -158,7 +132,7 @@ static bool check_drawn(struct shale_server *server) {
 	struct shale_toplevel *focus = shale_placement_window(server, server->model.now.focus);
 	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
 		const struct wlr_box *box =
-		    focus->node != NULL ? &focus->node->rectangle : &focus->scratchpad_box;
+		    focus->subspace != NULL ? &focus->box : &focus->scratchpad_box;
 		struct wlr_box part;
 		if (!is_drawn(focus) ||
 		    !wlr_box_intersection(&part, box, &server->mon->rectangle)) {
@@ -169,7 +143,7 @@ static bool check_drawn(struct shale_server *server) {
 	}
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		uint32_t row = shale_id_row(entry->toplevel->core_window);
+		uint32_t row = shale_id_row(entry->toplevel->id);
 		if (is_drawn(entry->toplevel) != server->model.now.windows[row].visible) {
 			shale_log_error("model: scratchpad window %u is %sdrawn, against core",
 					entry->toplevel->id,

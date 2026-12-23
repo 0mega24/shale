@@ -55,7 +55,7 @@ struct shale_overview {
 	bool reverse;
 	bool action_pending;
 	bool pending_by_pointer;
-	uint32_t pending_node_id;
+	uint32_t pending_id;
 	xkb_keysym_t release_key;
 	xkb_keysym_t suppress_release;
 };
@@ -146,7 +146,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 void shale_overview_close(struct shale_server *server);
 void shale_overview_abort(struct shale_server *server);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
-void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
+void shale_overview_forget_window(struct shale_toplevel *toplevel);
+void shale_overview_mark_dirty(struct shale_server *server, shale_id window_id);
 void shale_overview_request_rebuild(struct shale_server *server);
 void shale_overview_handle_title(struct shale_server *server); /* or an app_id: of any window */
 /* What the state records have of it. It is open until it starts to close. A card has the id of its
@@ -167,7 +168,8 @@ bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surfa
 bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
-bool shale_overview_select(struct shale_server *server, uint32_t node_id, char *err, size_t errlen);
+bool shale_overview_select(struct shale_server *server, shale_id window_id, char *err,
+			   size_t errlen);
 bool shale_overview_set_search(struct shale_server *server, const char *search, char *err,
 			       size_t errlen);
 

@@ -140,14 +140,12 @@ class Walk:
         return self.rng.choice(self.session.query('-M', '--json') or [{'name': 'none'}])['name']
 
     def ipc(self, *args):
-        """Over the old socket, or over the stream, where a window goes by its own id."""
+        """Over the old socket, or over the stream. A window has the same id on both."""
         self.stream.catch_up()
-        ids = {hex(w['node']): str(w['id']) for w in self.stream.windows.values() if w['node']}
+        ids = {hex(w['id']) for w in self.stream.windows.values() if w['mode'] != 'scratch'}
         by_stream = self.route.random() < 0.5
         if not by_stream or args[0] == 'node' and args[1] not in ids:  # the stream does not have it yet
             return self.session.ipc(*args)
-        if args[0] == 'node':
-            args = [ids.get(arg, arg) for arg in args]
         done = self.stream.do(*args)
         if not done['ok']:
             raise Failed(f"{args}: {done['error']}")
@@ -242,7 +240,7 @@ class Walk:
             return None if number is None else hex(number)
         monitors = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
                    for s in self.stream.monitors.values() if s['connected']}
-        windows = {w['app_id']: (ref(w['node']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
+        windows = {w['app_id']: (ref(w['id']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
                                  w['visible'], w['box'],
                                  self.stream.subspaces[str(w['subspace'])]['name'], ref(w['monitor']))
                    for w in self.stream.windows.values() if w['mode'] != 'scratch'}
@@ -562,7 +560,7 @@ class Walk:
     def places(self):
         """Where each window is on its monitor, which can have another position in the layout. Under a
         fullscreen window the tiled ones keep the size they had, also one that a layout would change, so
-        there the rectangle does not count, and not on a hidden workspace (shale-abk6.10)."""
+        there the rectangle does not count."""
         listed = self.listed()
         full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen' and w['monitor']}
         corners = {m['id']: m['rectangle'] for m in self.monitors()}
@@ -572,7 +570,7 @@ class Walk:
             if corner:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
             counts = corner and (w['state'] in ('floating', 'fullscreen')
-                                 or w['visible'] and w['monitor']['id'] not in full)
+                                 or w['monitor']['id'] not in full)
             # A sticky window is on the whole workspace, and shale can name another part of it than before.
             subspace = w['subspace']['name' if 'sticky' in self.windows[w['app_id']].flags else 'id']
             places[w['app_id']] = (w['state'], subspace, w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
@@ -635,7 +633,7 @@ class Walk:
         """A window capture, frame after frame. A lock ends it."""
         names = [name for name in self.shown() if self.windows[name].client.program == 'WAYLAND_CLIENT_BIN'
                  and self.windows[name] not in self.recorded]
-        if CELLS or self.locker or not names:
+        if self.locker or not names:
             return False
         self.recorder = self.recorder or self.session.client()
         name = self.rng.choice(names)

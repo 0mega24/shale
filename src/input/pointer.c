@@ -597,8 +597,7 @@ static enum shale_pointer_action pointer_action_for_button(struct shale_server *
 	return POINTER_ACTION_NONE;
 }
 
-static uint32_t handle_edges_for(struct shale_node *n, double lx, double ly, bool corner) {
-	struct wlr_box r = n->rectangle;
+static uint32_t handle_edges_for(struct wlr_box r, double lx, double ly, bool corner) {
 	if (corner) {
 		uint32_t edges = 0;
 		if (lx > r.x + r.width / 2.0) {
@@ -700,7 +699,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	}
 	shale_modifier_from_name(resolved_modname, &want_mod);
 
-	if (toplevel != NULL && toplevel->node != NULL && want_mod != 0 && mods == want_mod &&
+	if (toplevel != NULL && toplevel->subspace != NULL && want_mod != 0 && mods == want_mod &&
 	    toplevel->state != NODE_FULLSCREEN) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
@@ -711,7 +710,6 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 			if (surface != NULL) {
 				wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 			}
-			struct shale_node *n = toplevel->node;
 			if (action == POINTER_ACTION_MOVE) {
 				if (toplevel->state == NODE_FLOATING) {
 					shale_begin_interactive(SHALE_CURSOR_MOVE, toplevel, 0);
@@ -724,13 +722,13 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 				}
 			} else {
 				bool corner = action == POINTER_ACTION_RESIZE_CORNER;
-				uint32_t edges = handle_edges_for(n, server->cursor->x,
+				uint32_t edges = handle_edges_for(toplevel->box, server->cursor->x,
 								  server->cursor->y, corner);
 				if (toplevel->state == NODE_FLOATING) {
 					shale_begin_interactive(SHALE_CURSOR_RESIZE, toplevel,
 								edges);
 				} else {
-					shale_begin_tiled_resize(server, n, edges);
+					shale_begin_tiled_resize(toplevel, edges);
 				}
 			}
 			/* The compositor owns the initiating press during a

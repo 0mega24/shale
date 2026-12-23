@@ -35,10 +35,11 @@ static void test_tiled_configure_request(void) {
 	shale_config_init(&server);
 	shale_rule_init(&server);
 	struct wlr_xwayland_surface surface = {0};
-	struct shale_node node = {.rectangle = {100, 50, 300, 200}};
-	struct shale_toplevel top = {
-	    .server = &server, .xwayland_surface = &surface, .node = &node};
-	node.client = &top;
+	struct shale_subspace subspace = {0};
+	struct shale_toplevel top = {.server = &server,
+				     .xwayland_surface = &surface,
+				     .subspace = &subspace,
+				     .box = {100, 50, 300, 200}};
 	struct wlr_xwayland_surface_configure_event event = {.width = 40, .height = 30};
 	struct wl_signal request;
 	wl_signal_init(&request);

@@ -120,7 +120,6 @@ shale_lib_sources = files(
   'window/scratchpad.c',
   'window/toplevel.c',
   'window/tree.c',
-  'window/tree_copy.c',
   'window/tree_floating.c',
   'window/tree_layout.c',
   'window/window_state.c',

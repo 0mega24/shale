@@ -80,13 +80,13 @@ struct shale_triggers {
 
 struct shale_move_chord {
 	bool active;
-	uint32_t node_id; /* window being moved */
+	shale_id window; /* window being moved */
 
 	/* chosen drop target, 0 before the first key */
-	uint32_t target_id;
+	shale_id target_id;
 
 	/* chosen empty subspace on another monitor */
-	uint32_t target_subspace_id;
+	shale_id target_subspace_id;
 
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
 };
@@ -339,7 +339,7 @@ void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel 
 /* A client asks for a move or resize with the serial of its pointer, touch or pen press. */
 void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial);
-void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
+void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges);
 
 /* protocols.c */
 bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */

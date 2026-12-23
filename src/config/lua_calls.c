@@ -130,7 +130,7 @@ int shale_lua_call_run(lua_State *L) {
 	lua_State *outer = config->caller;
 	config->caller = L;
 	/* The ids are those in the objects of shale.get() and of the event stream. */
-	struct ipc_response response = shale_ipc_run(config->server, argc, argv, true);
+	struct ipc_response response = shale_ipc_run(config->server, argc, argv);
 	config->caller = outer;
 	luaL_where(L, 1);
 	if (response.payload != NULL) {

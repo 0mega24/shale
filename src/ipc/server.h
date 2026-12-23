@@ -35,7 +35,6 @@ struct shale_ipc {
 	char socket_path[256];
 	struct wl_list connections; /* shale_ipc_connection.link */
 	bool check_model; /* SHALE_CHECK_MODEL=1: abort on a broken model after each command */
-	bool window_ids;  /* of the command that runs */
 };
 
 /* names.c */
@@ -57,9 +56,8 @@ const char *ipc_name_of(const struct ipc_name *table, int value, const char *fal
 bool ipc_value_of(const struct ipc_name *table, const char *name, int *value);
 
 /* server.c */
-/* Runs the words of shalec. window_ids: a number names a window by its lasting id, not a node. */
-struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **argv,
-				  bool window_ids);
+/* Runs the words of shalec. */
+struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **argv);
 bool shale_ipc_init(struct shale_server *server);
 void shale_ipc_finish(struct shale_server *server);
 

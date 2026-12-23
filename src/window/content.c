@@ -208,8 +208,8 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	    !wl_list_empty(&now->subsurfaces_below) || !content_is_placed(toplevel)) {
 		shale_effects_apply_toplevel(toplevel);
 	}
-	if (toplevel->node != NULL) {
-		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
+	if (toplevel->subspace != NULL) {
+		shale_overview_mark_dirty(toplevel->server, toplevel->id);
 	}
 	shale_pointer_rebase_if_due(toplevel->server);
 }

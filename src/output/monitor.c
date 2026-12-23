@@ -241,18 +241,8 @@ struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx,
 
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->node == NULL) {
-		return NULL;
-	}
-	struct shale_subspace *d = shale_node_owning_subspace(server, toplevel->node);
-	if (d != NULL) {
-		return d->monitor;
-	}
-	if (toplevel->floating_entry != NULL && toplevel->floating_entry->subspace != NULL) {
-		return toplevel->floating_entry->subspace->monitor;
-	}
-	struct wlr_box r = toplevel->node->rectangle;
-	return shale_monitor_at(server, r.x + r.width / 2.0, r.y + r.height / 2.0);
+	(void)server;
+	return toplevel != NULL && toplevel->subspace != NULL ? toplevel->subspace->monitor : NULL;
 }
 
 /* Insets use transformed, logical output coordinates. Invalid values are
@@ -334,21 +324,21 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 void shale_subspace_set_visible(struct shale_server *server, struct shale_subspace *d,
 				bool visible) {
 	shale_workspace_swipe_stop(server);
-	shale_subspace_feedback_set_visible(d, visible);
-	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
-	     n = shale_next_leaf(n, d->root)) {
-		if (n->client != NULL) {
+	shale_feedback_update(server);
+	shale_for_each_part(part, server, d) {
+		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
+		if (toplevel != NULL) {
 			shale_toplevel_set_visible(
-			    n->client, visible && !(n->client->flags & NODE_FLAG_HIDDEN));
+			    toplevel, visible && !(toplevel->flags & NODE_FLAG_HIDDEN));
 		}
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->subspace != d || entry->toplevel == NULL) {
-			continue;
+		if (entry->toplevel->subspace == d) {
+			shale_toplevel_set_visible(
+			    entry->toplevel,
+			    visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
 		}
-		shale_toplevel_set_visible(entry->toplevel,
-					   visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
 	}
 }
 
@@ -388,7 +378,7 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 		return NULL;
 	}
 	struct shale_monitor *m = NULL;
-	struct shale_subspace *d = shale_toplevel_subspace(t);
+	struct shale_subspace *d = t->subspace;
 	if (t->scratchpad_entry != NULL) {
 		struct wlr_box box = t->scratchpad_box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
@@ -473,11 +463,12 @@ static void swap_floating(struct shale_server *server, struct shale_subspace *a,
 			  struct shale_subspace *b) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel->node == NULL ||
-		    (entry->subspace != a && entry->subspace != b)) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (toplevel->subspace == NULL ||
+		    (toplevel->subspace != a && toplevel->subspace != b)) {
 			continue;
 		}
-		entry->subspace = entry->subspace == a ? b : a;
+		toplevel->subspace = toplevel->subspace == a ? b : a;
 		shale_events_mark_window(entry->toplevel);
 		shale_placement_place(entry->toplevel);
 	}
@@ -485,9 +476,8 @@ static void swap_floating(struct shale_server *server, struct shale_subspace *a,
 
 static void redraw(struct shale_server *server, struct shale_subspace *d) {
 	shale_subspace_set_visible(server, d, d->drawn);
-	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
-	     n = shale_next_leaf(n, d->root)) {
-		shale_events_mark_window(n->client);
+	shale_for_each_part(part, server, d) {
+		shale_events_mark_window(shale_placement_window(server, part.window));
 	}
 	shale_tree_relayout_monitor(server, d->monitor);
 }
@@ -507,7 +497,7 @@ bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		shale_placement_tell(entry->toplevel); /* their boxes, before they move */
 	}
-	shale_core_subspace_swap(&server->model, a->core_subspace, b->core_subspace);
+	shale_core_subspace_swap(&server->model, a->id, b->id);
 	shale_tree_sync(server);
 	swap_floating(server, a, b);
 	redraw(server, a);

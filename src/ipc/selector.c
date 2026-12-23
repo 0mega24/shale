@@ -6,8 +6,9 @@
 
 #define MAX_CANDIDATES 256
 
-static bool node_matches_filters(struct shale_node *n, const struct ipc_selector *sel) {
-	const struct shale_toplevel *window = n->client;
+static bool part_matches(struct shale_server *server, struct shale_part part,
+			 const struct ipc_selector *sel) {
+	const struct shale_toplevel *window = shale_placement_window(server, part.window);
 	unsigned int flags = window != NULL ? window->flags : 0;
 	for (int i = 0; i < sel->filter_count; i++) {
 		bool val;
@@ -16,7 +17,7 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 			val = window != NULL && window->state == NODE_FLOATING;
 			break;
 		case FILT_TILED:
-			val = shale_node_is_tiled(n);
+			val = window == NULL || shale_toplevel_is_tiled(window);
 			break;
 		case FILT_HIDDEN:
 			val = (flags & NODE_FLAG_HIDDEN) != 0;
@@ -25,7 +26,7 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 			val = (flags & NODE_FLAG_URGENT) != 0;
 			break;
 		case FILT_LEAF:
-			val = shale_is_leaf(n);
+			val = part.kind != SHALE_PART_SPLIT;
 			break;
 		case FILT_WINDOW:
 			val = window != NULL;
@@ -52,59 +53,41 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 	return true;
 }
 
-static int gather_candidates(struct shale_server *server, struct shale_node **out, int max) {
+static int gather_candidates(struct shale_server *server, struct shale_part *out, int max) {
 	int n = 0;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
-			     leaf = shale_next_leaf(leaf, d->root)) {
+			shale_for_each_part(part, server, d) {
 				if (n < max) {
-					out[n++] = leaf;
+					out[n++] = part;
 				}
 			}
 		}
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel->node != NULL && n < max) {
-			out[n++] = entry->toplevel->node;
+		if (entry->toplevel->subspace != NULL && n < max) {
+			out[n++] = shale_toplevel_part(entry->toplevel);
 		}
 	}
 	return n;
 }
 
-static struct shale_subspace *node_subspace(struct shale_server *server, struct shale_node *node) {
-	struct shale_subspace *subspace = shale_node_owning_subspace(server, node);
-	if (subspace == NULL && node != NULL && node->client != NULL &&
-	    node->client->floating_entry != NULL) {
-		subspace = node->client->floating_entry->subspace;
-	}
-	return subspace;
+static bool part_is_visible(struct shale_server *server, struct shale_part part) {
+	const struct shale_toplevel *window = shale_placement_window(server, part.window);
+	return window != NULL ? shale_toplevel_drawn(window)
+			      : shale_subspace_shown(shale_part_subspace(server, part));
 }
 
-static bool node_is_visible(struct shale_server *server, struct shale_node *node) {
-	return shale_node_drawn(node_subspace(server, node), node);
+static struct shale_part chosen_part(struct shale_server *server) {
+	const struct shale_subspace *subspace = shale_focused_subspace(server);
+	return shale_core_subspace_find_chosen(&server->model, subspace != NULL ? subspace->id : 0);
 }
 
-static struct shale_node *focused_node(struct shale_server *server, struct shale_node **candidates,
-				       int candidate_count) {
-	if (server->focused_toplevel != NULL && server->focused_toplevel->node != NULL) {
-		return server->focused_toplevel->node;
-	}
-	struct wlr_surface *focused = NULL;
-	if (server->seat != NULL) {
-		focused = server->seat->keyboard_state.focused_surface;
-	}
-	if (focused != NULL) {
-		for (int i = 0; i < candidate_count; i++) {
-			if (candidates[i]->client != NULL &&
-			    shale_toplevel_surface(candidates[i]->client) == focused) {
-				return candidates[i];
-			}
-		}
-	}
-	struct shale_subspace *subspace = shale_focused_subspace(server);
-	return subspace != NULL ? subspace->focus : NULL;
+static struct shale_part focused_part(struct shale_server *server) {
+	const struct shale_toplevel *focused = server->focused_toplevel;
+	return focused != NULL && focused->subspace != NULL ? shale_toplevel_part(focused)
+							    : chosen_part(server);
 }
 
 struct interval {
@@ -123,41 +106,44 @@ static int interval_gap(struct interval a, struct interval b) {
 	return 0;
 }
 
-static struct shale_node *resolve_direction(struct shale_server *server,
-					    const struct ipc_selector *sel,
-					    struct shale_node **candidates, int candidate_count) {
-	struct shale_node *focus = focused_node(server, candidates, candidate_count);
-	if (focus == NULL) {
-		return NULL;
+static struct shale_part resolve_direction(struct shale_server *server,
+					   const struct ipc_selector *sel,
+					   const struct shale_part *candidates,
+					   int candidate_count) {
+	struct shale_part focus = focused_part(server);
+	if (focus.id == 0) {
+		return focus;
 	}
-	struct shale_subspace *focus_subspace = node_subspace(server, focus);
+	struct shale_subspace *focus_subspace = shale_part_subspace(server, focus);
+	struct wlr_box from = shale_part_rect(server, focus);
 	struct shale_monitor *focus_monitor =
 	    focus_subspace != NULL ? focus_subspace->monitor : NULL;
 	bool cross_monitor = shale_config_get_bool_for_subspace(server, focus_subspace,
 								"navigation.cross_monitor", false);
-	int fx = focus->rectangle.x + focus->rectangle.width / 2;
-	int fy = focus->rectangle.y + focus->rectangle.height / 2;
+	int fx = from.x + from.width / 2;
+	int fy = from.y + from.height / 2;
 
-	struct shale_node *best = NULL;
+	struct shale_part best = {0};
 	int best_gap = 0;
 	long best_primary = 0;
 	long best_secondary = 0;
 	for (int i = 0; i < candidate_count; i++) {
-		struct shale_node *candidate = candidates[i];
-		if (candidate == focus || !node_is_visible(server, candidate) ||
-		    !node_matches_filters(candidate, sel)) {
+		struct shale_part candidate = candidates[i];
+		if (candidate.id == focus.id || !part_is_visible(server, candidate) ||
+		    !part_matches(server, candidate, sel)) {
 			continue;
 		}
-		if (sel->local && node_subspace(server, candidate) != focus_subspace) {
+		struct shale_subspace *candidate_subspace = shale_part_subspace(server, candidate);
+		if (sel->local && candidate_subspace != focus_subspace) {
 			continue;
 		}
-		struct shale_subspace *candidate_subspace = node_subspace(server, candidate);
 		if (!cross_monitor && candidate_subspace != NULL &&
 		    candidate_subspace->monitor != focus_monitor) {
 			continue;
 		}
-		int cx = candidate->rectangle.x + candidate->rectangle.width / 2;
-		int cy = candidate->rectangle.y + candidate->rectangle.height / 2;
+		struct wlr_box to = shale_part_rect(server, candidate);
+		int cx = to.x + to.width / 2;
+		int cy = to.y + to.height / 2;
 		bool in_dir;
 		switch (sel->dir) {
 		case DIR_WEST:
@@ -181,20 +167,11 @@ static struct shale_node *resolve_direction(struct shale_server *server,
 		bool horizontal = sel->dir == DIR_WEST || sel->dir == DIR_EAST;
 		long primary = horizontal ? labs((long)cx - fx) : labs((long)cy - fy);
 		long secondary = horizontal ? labs((long)cy - fy) : labs((long)cx - fx);
-		int gap = horizontal
-			      ? interval_gap(
-				    (struct interval){focus->rectangle.y,
-						      focus->rectangle.y + focus->rectangle.height},
-				    (struct interval){candidate->rectangle.y,
-						      candidate->rectangle.y +
-							  candidate->rectangle.height})
-			      : interval_gap(
-				    (struct interval){focus->rectangle.x,
-						      focus->rectangle.x + focus->rectangle.width},
-				    (struct interval){candidate->rectangle.x,
-						      candidate->rectangle.x +
-							  candidate->rectangle.width});
-		bool better = best == NULL;
+		int gap = horizontal ? interval_gap((struct interval){from.y, from.y + from.height},
+						    (struct interval){to.y, to.y + to.height})
+				     : interval_gap((struct interval){from.x, from.x + from.width},
+						    (struct interval){to.x, to.x + to.width});
+		bool better = best.id == 0;
 		if (!better && (gap == 0) != (best_gap == 0)) {
 			better = gap == 0;
 		} else if (!better &&
@@ -222,105 +199,111 @@ bool ipc_parse_id(const char *text, int base, uint32_t *id) {
 	return end != text && *end == '\0' && value <= UINT32_MAX;
 }
 
-/* NULL also for a window in the scratchpad, which is in no subspace. */
-static struct shale_node *find_window(struct shale_server *server, uint32_t id) {
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (toplevel->id == id && toplevel->node != NULL) {
-			return shale_tree_find_node(server, toplevel->node->id);
-		}
-	}
-	return NULL;
+struct shale_part ipc_find_part(struct shale_server *server, shale_id id) {
+	struct shale_part part = shale_part_find(&server->model, id);
+	return shale_part_subspace(server, part) != NULL ? part : (struct shale_part){0};
 }
 
-struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
-					     const struct ipc_selector *sel) {
-	struct shale_node *candidates[MAX_CANDIDATES];
-	int ncand = gather_candidates(server, candidates, MAX_CANDIDATES);
-	struct shale_subspace *focused = shale_focused_subspace(server); /* NULL with no monitor */
-	struct shale_node *result = NULL;
+/* When it came. A preselected space is no newer than its cell. */
+static uint64_t made(const struct shale_model *model, struct shale_part part) {
+	return part.window != 0 ? shale_window_find(model, part.window)->opened
+				: shale_core_node_find(model, part.node)->made;
+}
+
+static struct shale_part find_best(struct shale_server *server, const struct ipc_selector *sel,
+				   const struct shale_part *candidates, int count) {
+	struct shale_part best = {0};
+	double most = -1;
+	for (int i = 0; i < count; i++) {
+		if (!part_matches(server, candidates[i], sel)) {
+			continue;
+		}
+		struct wlr_box box = shale_part_rect(server, candidates[i]);
+		double value = sel->ref == SEL_NEWEST ? (double)made(&server->model, candidates[i])
+						      : (double)box.width * box.height;
+		if (value > most) {
+			most = value;
+			best = candidates[i];
+		}
+	}
+	return best;
+}
+
+/* The leaf beside the chosen one, round the focused subspace. */
+static struct shale_part find_neighbour(struct shale_server *server, bool forward) {
+	const struct shale_subspace *d = shale_focused_subspace(server);
+	struct shale_part chosen = chosen_part(server), before = {0}, last = {0};
+	if (d == NULL) {
+		return chosen;
+	}
+	if (forward) {
+		struct shale_part next =
+		    shale_core_subspace_next_part(&server->model, d->id, chosen.id);
+		return next.id != 0 ? next
+				    : shale_core_subspace_next_part(&server->model, d->id, 0);
+	}
+	shale_for_each_part(part, server, d) {
+		if (part.id == chosen.id) {
+			before = last;
+		}
+		last = part;
+	}
+	return before.id != 0 ? before : last;
+}
+
+struct shale_part ipc_selector_resolve_part(struct shale_server *server,
+					    const struct ipc_selector *sel) {
+	struct shale_part candidates[MAX_CANDIDATES];
+	int count = gather_candidates(server, candidates, MAX_CANDIDATES);
+	struct shale_part result = {0};
 
 	switch (sel->ref) {
-	case SEL_FOCUSED: {
-		result = focused_node(server, candidates, ncand);
+	case SEL_FOCUSED:
+		result = focused_part(server);
 		break;
-	}
 	case SEL_LAST:
-		if (focused != NULL) {
+		if (shale_focused_subspace(server) != NULL) { /* else no monitor is here */
 			const struct shale_window *now =
 			    shale_window_find(&server->model, server->model.now.focus);
 			const struct shale_window *last = shale_window_find_before(
 			    &server->model, now != NULL ? now->focused : 0);
-			result =
-			    last != NULL ? shale_placement_window(server, last->id)->node : NULL;
+			result = shale_part_find(&server->model, last != NULL ? last->id : 0);
 		}
 		break;
-	case SEL_NEWEST: {
-		uint32_t best = 0;
-		for (int i = 0; i < ncand; i++) {
-			if (!node_matches_filters(candidates[i], sel)) {
-				continue;
-			}
-			if (result == NULL || candidates[i]->id > best) {
-				best = candidates[i]->id;
-				result = candidates[i];
-			}
-		}
-		return result;
-	}
-	case SEL_BIGGEST: {
-		double best = -1;
-		for (int i = 0; i < ncand; i++) {
-			if (!node_matches_filters(candidates[i], sel)) {
-				continue;
-			}
-			double area = shale_tree_leaf_area(candidates[i]);
-			if (area > best) {
-				best = area;
-				result = candidates[i];
-			}
-		}
-		return result;
-	}
+	case SEL_NEWEST:
+	case SEL_BIGGEST:
+		result = find_best(server, sel, candidates, count);
+		break;
 	case SEL_NEXT:
-		if (focused == NULL) {
-			break;
-		}
-		result = shale_next_leaf(focused->focus, focused->root);
-		if (result == NULL) {
-			result = shale_first_extrema(focused->root);
-		}
-		break;
 	case SEL_PREV:
-		if (focused == NULL) {
-			break;
-		}
-		result = shale_prev_leaf(focused->focus, focused->root);
-		if (result == NULL) {
-			result = shale_second_extrema(focused->root);
-		}
+		result = find_neighbour(server, sel->ref == SEL_NEXT);
 		break;
 	case SEL_DIR:
-		result = resolve_direction(server, sel, candidates, ncand);
+		result = resolve_direction(server, sel, candidates, count);
 		break;
 	case SEL_NAME: {
 		uint32_t id;
-		if (!ipc_parse_id(sel->name, 0, &id)) {
-			break;
-		}
-		if (server->ipc.window_ids) {
-			result = find_window(server, id);
-		} else {
-			result = shale_tree_find_node(server, id);
+		if (ipc_parse_id(sel->name, 0, &id)) {
+			result = ipc_find_part(server, id);
 		}
 		break;
 	}
 	}
-
-	if (result != NULL && !node_matches_filters(result, sel)) {
-		return NULL;
+	bool matches =
+	    result.id != 0 && result.kind != SHALE_PART_SPLIT && part_matches(server, result, sel);
+	if (!matches) {
+		return (struct shale_part){0};
+	}
+	for (int i = 0; i < sel->parents; i++) {
+		result = shale_part_find_parent(&server->model, result);
 	}
 	return result;
+}
+
+struct shale_part ipc_selector_resolve_node(struct shale_server *server,
+					    const struct ipc_selector *sel) {
+	struct shale_part part = ipc_selector_resolve_part(server, sel);
+	return part.kind != SHALE_PART_SPLIT ? part : (struct shale_part){0};
 }
 
 /* Round the monitors, without server->nowhere. */
@@ -350,6 +333,9 @@ static struct shale_subspace *next_subspace(struct shale_server *server, struct 
 
 struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
 							 const struct ipc_selector *sel) {
+	if (sel->parents > 0) {
+		return NULL; /* only a node has one */
+	}
 	struct shale_monitor *m = shale_focused_monitor(server);
 	switch (sel->ref) {
 	case SEL_FOCUSED:
@@ -460,6 +446,9 @@ struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *se
 
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel) {
+	if (sel->parents > 0) {
+		return NULL; /* only a node has one */
+	}
 	switch (sel->ref) {
 	case SEL_FOCUSED:
 		return shale_focused_monitor(server);
@@ -492,7 +481,7 @@ static bool output_matches_name(struct shale_output *output, const char *name) {
 
 struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 						 const struct ipc_selector *sel) {
-	if (sel->ref == SEL_NAME) {
+	if (sel->ref == SEL_NAME && sel->parents == 0) {
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
 			if (output_matches_name(output, sel->name)) {

@@ -53,7 +53,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	if (s->dnd_toplevel_tree && top && s->dnd_toplevel_tree == top->scene_tree) {
 		s->dnd_toplevel_tree = NULL;
 	}
-	if (!entry->moving || !top || !top->node) {
+	if (!entry->moving || !top || !top->subspace) {
 		return;
 	}
 	entry->moving = false;
@@ -72,10 +72,9 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 			shale_tree_reattach_toplevel_on_subspace(s, top, subspace);
 		} else {
 			if (subspace && top->floating_entry) {
-				top->floating_entry->subspace = subspace;
+				top->subspace = subspace;
 				shale_placement_tell(top);
-				shale_toplevel_set_visible(top,
-							   shale_node_drawn(subspace, top->node));
+				shale_toplevel_set_visible(top, shale_toplevel_drawn(top));
 			}
 			shale_toplevel_apply_outer_box_immediate(top, entry->original_box);
 			if (entry->original_state == NODE_FULLSCREEN) {
@@ -99,13 +98,13 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 			continue;
 		}
 		struct shale_toplevel *top = managed(entry);
-		if (!top || !top->node) {
+		if (!top || !top->subspace) {
 			continue;
 		}
 		if (!entry->moving) {
 			entry->original_state = top->state;
-			entry->original_box = top->node->rectangle;
-			struct shale_subspace *d = shale_toplevel_subspace(top);
+			entry->original_box = top->box;
+			struct shale_subspace *d = top->subspace;
 			entry->original_subspace = d ? d->id : 0;
 			if (top->state == NODE_FULLSCREEN) {
 				shale_tree_set_fullscreen(s, top, false);
@@ -117,7 +116,7 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		}
 		double x, y;
 		shale_dnd_position_for_seat(s, entry->drag->seat, &x, &y);
-		struct wlr_box box = top->node->rectangle;
+		struct wlr_box box = top->box;
 		box.x = (int)(x - entry->x_offset);
 		box.y = (int)(y - entry->y_offset);
 		shale_toplevel_apply_outer_box_immediate(top, box);

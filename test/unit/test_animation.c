@@ -181,7 +181,7 @@ static void test_profile_store_set_overrides_and_resets(struct shale_server *ser
 
 static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_server *server) {
 	/* shale_animation_resolve()'s fullscreen guard strips
-	 * SHALE_ANIM_TRACK_SCALE for OPEN/SHOW/HIDE/CLOSE while a node is
+	 * SHALE_ANIM_TRACK_SCALE for OPEN/SHOW/HIDE/CLOSE while a window is
 	 * NODE_FULLSCREEN (no built-in profile opts in -- scale-animating a
 	 * box the size of the whole output tends to look broken). GEOMETRY
 	 * is a different kind: it's the resize tween that plays *while
@@ -189,9 +189,9 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	 * (shale_toplevel_apply_outer_box(), src/window/tree_floating.c), which is exactly what
 	 * a smooth fullscreen transition needs -- it must stay exempt, or
 	 * fullscreen can never animate at all. */
-	struct shale_node node = {0};
+	struct shale_subspace subspace = {0};
 	struct shale_toplevel toplevel = {
-	    .server = server, .node = &node, .state = NODE_FULLSCREEN};
+	    .server = server, .subspace = &subspace, .state = NODE_FULLSCREEN};
 
 	struct shale_anim_kind_spec geometry =
 	    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, &toplevel);
