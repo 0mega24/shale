@@ -960,6 +960,7 @@ struct shale_output {
 	bool mirror_from_config; /* started by a mirror.<name> key */
 	bool mirror_showing;	 /* last mirror frame showed the source */
 	bool mirror_region;
+	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;

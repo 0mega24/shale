@@ -204,6 +204,7 @@ void shale_output_schedule_all_frames(struct shale_server *server) {
 	}
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
+		output->mirror_stale = true;
 		wlr_output_schedule_frame(output->wlr_output);
 	}
 }
@@ -302,6 +303,7 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 		output->power_animation.active = false;
 		return;
 	}
+	output->mirror_stale = true;
 	wlr_output_schedule_frame(output->wlr_output);
 }
 
