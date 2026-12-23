@@ -1513,6 +1513,7 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 struct wlr_scene *shale_capture_scene_create(void);
 /* Call after a frame of a screen, and when a screen stops having frames. */
 void shale_capture_answer_waiting(struct shale_server *server);
+bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture);
 /* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
@@ -2098,6 +2099,7 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 bool shale_pacing_init(struct shale_server *server);
 void shale_pacing_finish(struct shale_server *server);
 void shale_pacing_latched(struct shale_server *server, struct wlr_output *output);
+bool shale_pacing_waits(struct shale_server *server, struct wlr_surface *surface);
 
 bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);

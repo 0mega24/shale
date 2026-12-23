@@ -190,6 +190,9 @@ if wayland_client.found()
       input: protocol[1], output: protocol[0] + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
+    if protocol[0] == 'fifo-v1'
+      fifo_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
+    endif
     if protocol[0] == 'xdg-decoration-unstable-v1'
       decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
     endif
@@ -529,7 +532,7 @@ if wayland_client.found()
   endif
   # The clients that the new tests share (shale-b8fe.4).
   wayland_test_client = executable('wayland_test_client',
-    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated +
+    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated + fifo_client +
       [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c],
     dependencies: wayland_client)
   if xcb.found()

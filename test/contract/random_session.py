@@ -129,9 +129,10 @@ class Walk:
 
     # --- the rules
     def draw_recorded(self):
-        """Before a step. A step that hides the window must not take the answer away (shale-abk6.11)."""
+        """Before a step. A step that hides the window must not take the answer away (shale-abk6.11), also not
+        from a client that waits for each frame with FIFO."""
         for window in self.recorded:
-            window.client('draw', window.name)
+            window.client(*(['flip', window.name, '3'] if self.opened % 2 else ['draw', window.name]))
         return list(self.recorded)
 
     def check_recorded(self, drawn):
