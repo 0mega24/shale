@@ -11,13 +11,14 @@ RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in
 RULES += ''.join(f'rule("{screen}{i}", {{state = "floating"}})\n' for screen in 'abc' for i in (2, 3))
 ANIMATION = ''.join(f'config("animation.{key}", {value})\n' for key, value in
                     {'profile': '"skippy"', 'move': 250, 'resize': 250}.items())
+SLOW = 'an edge moves by 3 pixels in a second'  # most steps change nothing, and no frame brings the next one
 CHANGES = {  # on the first screen: the least and the most frames that it draws, and the command
     'the focus goes to another tile': (1, 9, 'node', 'a1', '-f'),
     'the focus goes to the window that has it': (0, 0, 'node', 'a1', '-f'),
     'the focus goes to a floating window': (1, 9, 'node', 'a2', '-f'),
     'the focus goes to a floating window that lies below another': (1, 9, 'node', 'a3', '-f'),
     'the focus goes back to a tile': (1, 9, 'node', 'a0', '-f'),
-    'an edge moves by less than a pixel in a frame': (3, 99, 'node', 'a0', '-z', 'right', '3', '0'),
+    SLOW: (5, 99, 'node', 'a0', '-z', 'right', '3', '0'),
     'the tiles swap': (6, 99, 'node', 'a0', '-s', 'a1'),
     'a window floats': (6, 99, 'node', 'a1', '-t', 'floating'),
     'it is a tile again': (6, 99, 'node', 'a1', '-t', 'tiled'),
@@ -44,6 +45,7 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     session.ipc('node', '-f', ids['a0'])
     wrong = []
     for change, (least, most, verb, window, *args) in CHANGES.items():
+        session.ipc('config', 'animation.resize', '1000' if change == SLOW else '250')
         before = frames()
         if verb == 'node':
             session.ipc('node', ids[window], *[ids.get(arg, arg) for arg in args])
