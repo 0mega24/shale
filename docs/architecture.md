@@ -1,46 +1,33 @@
-> Reference only. Current scope, implementation status and plans are kept in bd and `docs/roadmap.md`.
+# Architecture
 
-# Architecture (scenefx-based)
+Shale is one process: it owns the windows, the input, the scene and the sockets. Everything else, a bar,
+a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec` or the event stream.
 
-Everything lives in one process. The compositor owns the tree, the input
-grabs, the render loop, and the IPC socket. External programs affect
-shale exclusively through `shalec`-shaped IPC commands, exactly as
-specified in `docs/ipc.md`.
+| Part | From |
+|---|---|
+| Session, DRM, libinput, xkb, most Wayland protocols, Xwayland | wlroots |
+| Scene graph, damage, direct scanout, blur, rounded corners, shadows | SceneFX, a replacement of `wlr_scene` |
+| Window model, focus, rules, animations, config, IPC, event stream | shale |
 
-## Foundation: what we don't write
+## Folders
 
-| Component | Provider | What it gives us |
-|---|---|---|
-| Session/DRM/KMS, input (libinput), xkbcommon, output management, most Wayland protocol implementations | wlroots | ~50k lines shale doesn't write. |
-| Scene graph, damage tracking, output layout integration, direct scanout | scenefx (`fx_scene`, drop-in `wlr_scene` replacement) | Retained-mode compositing; shale mutates the tree, scenefx repaints. |
-| Blur (dual-kawase), per-window SDF rounded corners | scenefx | Alpha-correct per-window effects, no hand-written shaders. |
-| Xwayland | wlroots xwayland | Wrapped by a thin toplevel-abstraction layer (`src/xwayland.c`) so the same tree/IPC/rule code handles xdg-shell and X11 clients. |
-| Layer shell | wlr-layer-shell | Waybar, wallpaper, notifications, lock-screen layers with no shale-side protocol code beyond wiring layers to scene trees. |
-| Screen capture | wlr-screencopy, ext-image-copy-capture | OBS, grim, slurp. |
-| Output config | wlr-output-management | kanshi, wlr-randr; shale's `monitor` commands write through this. |
-| Session lock | ext-session-lock-v1 | swaylock/hyprlock. |
-| Idle | ext-idle-notify-v1 | swayidle-shape daemons. |
+| Path | Contents |
+|---|---|
+| `src/` | The compositor. `shale.h` declares the server and what the files share |
+| `src/core/` | The window model of stage 6 ([below](#the-core-library)) |
+| `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config.c` has the key table |
+| `src/events/` | State records and the [event stream](stream.md) ([below](#state-records)) |
+| `src/ipc/` | The `shalec` socket: parser, selectors, commands, queries, events ([ipc](ipc.md)) |
+| `shalec/` | The client |
+| `test/` | Tests and their registration ([testing](testing.md)) |
+| `protocol/` | Protocol XML that the build needs |
+| `scripts/` | What the Makefile, Meson and CI call. The head of each file says what it does |
+| `contrib/` | The installed session files ([session](session-integration.md)) the generated `reference-config.lua`, and example plugins |
+| `nix/` | NixOS and home-manager modules, their options and tests |
+| `subprojects/` | Pins of wlroots, SceneFX, wayland-protocols and yyjson. Only the wraps are tracked |
 
-`scenefx` is pinned as a meson subproject, not vendored. It is pre-1.0
-(0.4.x as of this writing) but stable enough to build against — SwayFX and
-mwc ship on it. Expect version bumps during shale development; update
-deliberately, not automatically.
-
-## What shale actually owns
-
-- The BSP tree: nodes, splits, ratios, insertion modes, focus history,
-  receptacles, void spaces, count-split, monocle policy (`src/tree.c`).
-- The per-monitor/per-desktop graph: monitor ring, desktop rings, hot-plug
-  migration (`src/monitor.c`).
-- IPC: socket server, command dispatch, event stream, to the frozen spec
-  (`src/ipc/*.c`).
-- `shalec`: thin CLI client.
-- Rules: pattern matching and effect/placement application (`src/rule.c`).
-- Scratchpad: the separate-list architecture (`src/scratchpad.c`).
-- Config store: key/value with monitor/desktop scoping (`src/config.c`).
-
-Everything in this list is render-backend agnostic except the small
-tree-to-scene translation layer described below.
+`meson.build` defines the build, `flake.nix` the Nix shell, package and checks, and the `Makefile` each
+command (`make help`).
 
 ## The core library
 
@@ -61,9 +48,9 @@ Lua, so its tests need no session.
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each screen, workspace,
-section and window, one for the focus and one for the session (`records.h`), in the words of the [roadmap](roadmap.md). A window has an `id` for its
-whole life, and shale never uses one again in the same run. The node id changes when a window goes
-through the scratchpad.
+section and window, one for the focus and one for the session (`records.h`), in the words of the
+[roadmap](roadmap.md#words). A window has an `id` for its whole life, and shale never uses one again in the
+same run. The node id changes when a window goes through the scratchpad.
 
 - Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section,
   the focus or the session, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
@@ -80,56 +67,66 @@ through the scratchpad.
   once, and its answer gets the revision when the turn ends. Until the answer is out, shale does not read from
   that client. `messages.c` writes the JSON.
 - Last, `end_turn()` calls the hooks of the config with what changed. Their own changes are compared and sent at
-  once, as one more turn that calls no hook. Without a hook this costs one look at an empty list.
+  once, as one more turn that calls no hook: two hooks that answer each other would never end. Without a hook
+  this costs one look at an empty list.
 - With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
   that nobody marked, or when a follower is not where it belongs. The log names the record and the field.
 - A new field needs a line in the struct, a line in its field table, and a mark where it changes.
 
-## Scene-graph structure
+## Scene
 
-```
-fx_scene (root), per output
-├── background_layer_tree   # wlr-layer-shell background
-├── bottom_layer_tree       # wlr-layer-shell bottom
-├── tiling_tree              # BSP-tiled xdg-shell/Xwayland windows
-│   ├── bsp_node_0
-│   │   ├── bsp_node_2
-│   │   │   ├── client_scene_buffer   (window A)
-│   │   │   └── client_scene_buffer   (window B)
-│   │   └── client_scene_buffer       (window C)
-│   └── ...
-├── floating_tree            # floating windows, layer-ordered within
-├── fullscreen_tree          # fullscreen escapes into here
-├── scratchpad_tree           # always the topmost managed group when visible
-├── top_layer_tree           # wlr-layer-shell top (waybar)
-├── overlay_layer_tree       # wlr-layer-shell overlay (notifications)
-├── modal                    # overview
-├── session_lock_tree        # ext-session-lock-v1 surface
-├── drag_icon_tree           # drag-and-drop icons
-└── cursor                   # hardware cursor plane where possible
-```
+`enum shale_fx_layer` in `shale.h` is the stacking order, from the background to the lock: layer-shell
+background and bottom, the blur cache, tiled, floating, scratchpad, layer-shell top, fullscreen, popups,
+fades, layer-shell overlay, shale's own marks (drag icon, drop preview, input-method popup, idle dim), the Overview,
+the lock. `shale_scene_restack` puts the
+windows of a layer in order after each change of focus, state or layout.
 
-Each `client_scene_buffer` is an `fx_scene_buffer` carrying the surface
-texture plus per-window effect state (SDF corner radius, blur region)
-applied through scenefx setters — see `docs/ipc.md` §9.
-scenefx composites: corners are genuinely transparent, so a floating
-rounded window over another window shows the lower window through the
-rounded corners with correct alpha, no punch-out, no manual clip-order
-bookkeeping.
+A change is a write to the scene, not a repaint: SceneFX finds the damage and draws. A scene in which nothing
+changes draws no frame. Even a raise to the place that a node already has makes damage, and the damage makes
+the next frame, so do no such write in `output_frame`. A mirror has no scene: `mirror_stale` says that it must
+draw. The random walk checks this (`check_rest`).
 
-**Stacking order invariant:** layer-shell background/bottom, then tiled
-windows, then floating windows (layer-ordered `below`/`normal`/`above`
-within that group), then scratchpad windows as the topmost managed group
-when visible, then layer-shell top/overlay, then the overview,
-then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
-change, relayout, state/layer change, layer-shell commit/map/unmap,
-session-lock map, and `node -A`.
+A rejected output commit would leave the output without a next frame, so shale asks for one. The debug log has
+the render lock count of the output: a capture that never ends shows there.
 
-Xwayland sends a click to the top X window at that point, so X must have the
-same order. SceneFX's own X restack is off, because it orders only windows that
-overlap inside a damaged region. `shale_xwayland_restack` compares the scene with
-the X stack once after each event that changes the order or the visible windows,
-and moves only the windows that are out of place.
+**Client shadows.** `xdg_surface.geometry` says which part of a buffer is the window; GTK draws its shadow around
+it, and Firefox draws the window in subsurfaces. `scene_effects.c` crops each content buffer to the window and
+multiplies the opacity of the client with that of shale. SceneFX can round a buffer, but not a window: a
+subsurface that covers part of a corner can stay square there.
+
+**Close animations.** After an unmap the buffers belong to the client. Shale copies the scene of the window
+first, on its own close request and on an early unmap listener, and animates the copy.
+
+### Blur
+
+SceneFX keeps one blurred picture of the background for each output. A window that reads it costs little. Live
+blur renders again whatever is below the window, each time that something changes within reach of the kernel:
+a key press in a transparent terminal is enough. `backdrop_path()` in `fx.c` decides for each window:
+
+- A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
+  edge is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
+  and with `"exact"`, the next rule holds.
+- Any other window takes the cache when no node between the background and the window is within reach.
+- A window that two outputs show blurs live: it has one path, but each output has its own cache.
+
+SceneFX repaints the whole output for any damage under an enabled cache, so the cache is on only while a
+visible window reads it. A strength below 10 renders the kernel again. `query --blur` shows the path of each
+window and what blocks the cache.
+
+### Animations
+
+Shale computes opacity, scale and position for each frame; SceneFX only draws them. A kind is `open`, `show`,
+`hide`, `close` or `geometry`. A layout change is real at once, and only the box on the screen moves. The
+profile of a window comes from its rule, else from `animation.profile`; a layer surface has
+`animation.layer.<namespace>`. The old keys `animation.window_open` and so on give a kind without a duration
+one, and never add a track that the profile leaves out. A fullscreen window has no scale track.
+
+### X11 windows
+
+Xwayland sends a click to the top X window at that point, so X must have the same order. SceneFX's own X
+restack is off, because it orders only windows that overlap inside a damaged region.
+`shale_xwayland_restack` compares the scene with the X stack once after each event that changes the order or
+the visible windows, and moves only the windows that are out of place.
 
 X reads moves and restacks from the socket of the xwm, and clicks from the Wayland socket, in no fixed
 order. After each change shale sends the xwm an event of its own; when it comes back, X has done
@@ -138,401 +135,165 @@ buttons, scrolls and keys after it (`shale_xwayland_hold_press`). Shale itself n
 hangs, all of it goes out when the pointer or the keyboard leaves the window, or after 2 s. If the window
 or X goes away, it is dropped.
 
-## Writes are point mutations, not repaints
+A client that asks for no border gets none. Its corners and its shadow stay.
 
-The scene graph is retained-mode. Focusing a node doesn't repaint — it
-mutates the scene tree (update border color node, raise a floating window,
-adjust z-index). scenefx recomputes damage from the mutations; the render
-loop itself is scenefx's frame scheduler per output, not shale's.
+## Windows
 
-A scene in which nothing changes draws no frame. Even a raise to the place that a node already has makes
-damage, and the damage makes the next frame, so do no such write in `output_frame`. A mirror has no
-scene: `mirror_stale` says that it must draw. The random walk checks this (`check_rest`).
+**Place of a window out of the tree.** A tiled window that floats or goes fullscreen leaves an empty leaf in the
+tree (`place`, `place_of`), and returns into it. Open, close, swap, flip and resize change the tree around the
+leaf, so it needs no update. The leaf of a fullscreen window has its space: the others do not redraw twice for
+each video. The leaf of a floating window has none: `apply_layout_edges` gives the split to the other child.
+The walks over the leaves (`shale_first_extrema`, `shale_next_leaf`) skip a place, so no query, selector, focus
+or rotation finds one. What works on the split of a node uses `shale_node_outer`, which goes past the splits
+that do not show. A place is on the desktop of its window. It ends when the window closes, moves to another
+desktop or becomes a scratchpad, and when the role of its monitor parks or collapses. It wins over a
+preselection.
 
-What shale writes for rendering:
+**Maximize.** A maximize request of a client counts only for a floating window: Firefox asks for it before it
+maps, and a tile that got it covered the others. The request still gets its answer. The user decides over the
+client: `node -t` ends maximize, a rule with `state = "floating"` wins, and a taskbar can maximize a tile, which
+goes back to its place after it.
 
-- **scene sync** — after every BSP mutation, walk the tree and set scene
-  node positions/sizes. No separate `tree_scene.c` was split out; this
-  logic lives directly in `src/tree.c`'s relayout path and
-  `src/surface.c`'s `shale_toplevel_apply_outer_box()`. Roughly the size
-  of the old `render.c`'s geometry-sync code, none of its damage/shader
-  logic.
-- **rule-to-effect application** (`src/rule.c` + `src/ipc/dispatch.c`) —
-  after every window map or rule change, read the effective
-  opacity/corner/blur for that window and call scenefx setters on its
-  buffer.
-- **layer-shell wire-up** — on layer-surface commit, attach it to the
-  correct layer tree.
+**Scratchpad.** Its windows are in a list of their own and never in a tree, so a toggle moves no tile. A window
+that shale starts for a profile takes a moment to map. Until then the spawn is pending, or each press of the key
+would start one more. The oldest pending one gets the next window: `sh -c` and `setsid` hide the pid.
 
-Everything else — damage, presentation timing, GL context, effect
-shaders — is scenefx and wlroots. `src/shaders/` does not exist;
-there is nothing for it to hold.
+**Touch.** A client that bound `wl_touch` gets every contact as touch. Any other client gets the first contact as
+a pointer. A contact stays with its surface until it ends. A move or resize that a client starts from an
+emulated press follows the finger or the pen that holds it, and ends with the last such press. A client that has
+`wl_touch` or tablet-v2 asks with the serial of its own press. Shale then ends that press for the client, with a
+touch cancel or a proximity out, and it goes on as an emulated press. Shale refuses while another press is held.
+A touch drag ends when its client loses its contacts in this way or by a cancel of the device: wlroots keeps such
+a drag, and then no window gets the keyboard or a touch.
 
-## BSP tree design notes (carried forward, not reinvented)
+## Unplug and replug
 
-These are real design decisions already made and validated; documented
-here so they're first-class architecture, not "landed ahead of schedule"
-footnotes.
+A connector names a port; make, model and serial name the screen. Shale remembers a screen by that identity
+(`unknown:unknown:<connector>` when it has none), because a monitor is freed at unplug and its id is used again.
+`monitor()` and `config_for()` of the config are stored by identity and apply when the screen connects, on any
+port. Roles and groups have stores of their own, so a role outlives its monitor.
 
-- **Receptacles vs. void spaces.** A receptacle is a placement slot the
-  next matching window may consume. A void space is a deliberate empty
-  region that stays empty until explicitly removed or explicitly focused
-  before the next map. `node --split DIR COUNT` produces queued
-  receptacle-shaped slots consumed in tree order.
-- **Monocle full-surface policy.** `borderless_monocle` and
-  `gapless_monocle` suppress border/gap; corner suppression for monocle
-  (so a client like quickshell can occupy the whole allowable surface with
-  square corners) is config-driven, not a hardcoded special case — the
-  effective corner radius resolves through the same rule/config path as
-  any other window, with monocle mode itself able to zero it.
-- **Monocle stacking.** Entering or cycling monocle keeps the focused
-  window on top; a documented reorder action changes which window is on
-  the visible surface without changing tree shape.
-- **Floating stacking policy.** Tiled windows first, then floating windows
-  (respecting `layer=below/normal/above` within the group). Focusing a
-  tiled window never places it above an existing floating window.
-- **Scratchpad outside the tree.** See `docs/ipc.md` §10. This is an
-  architectural decision, not a feature: it means toggling a scratchpad
-  window is O(1) and can never be perturbed by a tree relayout.
-- **Per-monitor rectangle is the source of truth for that monitor's
-  layout.** No global layout-box union; each monitor's own rectangle
-  drives its own tiling independently, which is what makes hot-plug and
-  independent per-output resize correct.
-- **Monitor identity is EDID-keyed, not connector-keyed.** A connector
-  name (`DP-1`) identifies a port; an EDID make/model/serial identifies
-  the physical screen. `shale_monitor` carries both. Position, mode,
-  desktop ring, and scoped `config` targeted at an identity selector
-  before that monitor is even connected are stored as a pending profile
-  and applied automatically the moment a matching output binds — this is
-  what makes "plug a known monitor into any port and get the right
-  workspaces/position/gaps back" work without an external profile daemon.
-  Full command shape and JSON in `docs/ipc.md` §11. Wallpaper assignment
-  itself stays external (the project roadmap (docs/roadmap.md)); shale's job is only making sure the
-  name a wallpaper spawner targets is identity-stable, not port-stable.
+**VT switch.** wlroots destroys the outputs when the session goes to the background and makes new ones when it
+returns. That is no unplug: the monitors keep their desktops and get their new outputs by identity, after
+every backend has looked again. Only a screen that is still absent then counts as unplugged.
 
-## Module map
+**Guests.** The desktops of an unplugged monitor go to the primary monitor (`shale_monitor_hand_over`), or to
+the focused one when the primary leaves or has no output. Each desktop keeps the identity of its owner in
+`home`, and `home_visible` says if it was the visible one. A chained unplug keeps the first home. A permanent
+move (`move_to_fallback`) does not tag. A desktop is a `guest` until it comes home, is reclaimed, or the user
+moves or swaps it to another monitor.
 
-This reflects the actual tree (`ls src/ src/ipc/`), not the earlier
-design sketch. The sketch called for a standalone `server.c` and `tree_scene.c`;
-neither was split out — `main.c` kept session/seat/backend startup, and
-scene sync lives directly in `tree.c`/`surface.c` (see "Writes are point
-mutations" above). A standalone `util/` directory was never split out
-either; logging/list/string helpers live alongside the modules that use
-them.
+**Return** (`shale_monitor_restore_home`). The monitor drops its empty desktops, takes back every desktop with
+its identity in ring order, and shows the one with `home_visible`. A monitor whose visible desktop leaves shows
+the one that it showed before (`desktop_after`). Then a role gets its merged windows back, and the `desktop`
+list of the profile applies if it changed since the output got it last. The last step is `shale_refocus`.
 
-```
-src/
-├── animation.c              # Animation interpolation math
-├── animation_profile.c      # Runtime animation profile store
-├── child.c                  # Child process spawn and reap helpers
-├── config.c                 # Scoped config values and defaults
-├── constraints.c            # Pointer constraint lifetime and activation
-├── dnd.c                    # Drag icon and data-device drag state
-├── drm_lease.c              # DRM lease protocol wiring
-├── fx.c                     # blur policy, scene geometry and blur telemetry
-├── geometry.h               # Inline integer and double clamp helpers
-├── gestures.c               # Pointer gesture forwarding
-├── history.c                # Focus history of the server
-├── idle.c                   # Idle action timers and dim transitions
-├── input.c                  # Input registration and keyboard policy
-├── input_method.c           # IME grabs and popup placement
-├── ipc.h                    # IPC wire commands, events and shared declarations
-├── keybind.c                # Native bindings, chord and repeat state
-├── layer.c                  # layer protocol lifetime, focus, layout and effects
-├── log.c                    # Log sinks and rotation
-├── log.h                    # Log sinks and rotation
-├── main.c                   # process startup, signals and teardown
-├── meson.build              # Shared library and compositor executable targets
-├── mirror.c                 # Output mirror rendering and lifetime
-├── monitor.c                # Monitor/desktop graph and migration
-├── monitor_profile.c        # Pending monitor identity profiles
-├── move_chord.c             # Keyboard window move/resize mode
-├── output.c                 # output lifetime, mode transactions, power, frame rendering and telemetry
-├── output_management.c      # Output-management protocol adapter
-├── overview.c               # modal UI, capture, actions, layout placement and animations
-├── overview_layout.c        # Pure overview placement algorithms
-├── overview_layout.h        # Pure overview placement algorithms
-├── pacing.c                 # FIFO and commit-timing protocol queues
-├── protocols.c              # protocol globals and assorted state refresh
-├── rule.c                   # Rule storage and match options
-├── scene_effects.c          # Scene-buffer crop, corner and opacity adapter
-├── scratchpad.c             # Scratchpad membership, launch queue and visibility
-├── seat.c                   # keyboard focus, pointer dispatch and interactive grabs
-├── session_environment.c    # Session environment import
-├── session_lock.c           # Session lock lifetime and secure output scenes
-├── shale.h                  # global server, all subsystem structs and APIs
-├── surface.c                # xdg lifetime, effects, snapshots, animation, capture and shell state
-├── syncobj.c                # Explicit-sync buffer lifetime tracking
-├── tablet.c                 # Tablet-v2 input tools and pads
-├── text_input.c             # Text-input focus and IME bridge
-├── toplevel_drag.c          # Native toplevel drag state
-├── touch.c                  # Touch point routing and pointer fallback
-├── transient_seat.c         # Transient seat devices, focus and cursor state
-├── tree.c                   # BSP model, geometry, borders, focus and scene translation
-├── tree_effects.c           # Border rules and Motif hint precedence
-├── tree_floating.c          # Floating box fitting, default placement and outer-box apply
-├── tree_layout.c            # Corner rect geometry for borders and rounded corners
-├── tree_presel.c            # Preselection receptacle split and collapse
-├── window_state.c           # Window minimized/maximized/fullscreen state requests
-├── workspace_group.c        # Role and workspace group state plus migration
-├── workspace_protocol.c     # Workspace protocol publication
-├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
-├── events/                  # state records, compared at the end of an event-loop turn
-│   ├── compare.c
-│   ├── events.h             # what these files share
-│   ├── listen.c             # a socket in the runtime folder, also for ipc/server.c
-│   ├── messages.c           # records as JSON
-│   ├── records.c, records.h
-│   ├── session.c            # the nested parts of the session object
-│   └── stream.c             # the clients of the stream
-├── config/                  # init.lua: load, staged items, apply
-│   ├── lua_api.c            # config(), profile(), autostart(), idle() and the table of all calls
-│   ├── lua_apply.c          # checks of the whole file, then the commit to the live stores
-│   ├── lua_bind.c           # bind() and rule()
-│   ├── lua_errors.c         # error reports, one item at a time
-│   ├── lua_hooks.c          # on() and shale.get()
-│   ├── lua_internal.h       # what these files share
-│   ├── lua_load.c           # the Lua state, startup, reload and --check-config
-│   ├── lua_modules.c        # require() and dofile()
-│   ├── lua_screen.c         # monitor(), role() and group()
-│   └── lua_values.c         # checks of Lua values
-└── ipc/
-    ├── dispatch.c           # Command execution by subject
-    ├── names.c              # Name/value tables for IPC enums
-    ├── parse.c              # CLI token parsing by subject
-    ├── query.c              # JSON queries and event serialization
-    ├── selector.c           # Node/desktop/monitor selectors
-    ├── server.c             # IPC socket transport
-    ├── socket_path.h        # Default IPC socket location, shared with shalec
-    ├── state.c              # State dump and restore
-    ├── strbuf.c             # Growable string buffer and UTF-8 checks
-    ├── strbuf.h             # Growable string buffer and JSON string writer
-    ├── subscribe.c          # Subscriptions, event fanout and reports
-    └── wire.h               # IPC wire limits and byte order
+**Floating windows** can get another place on a smaller monitor. The place at home waits in the floating entry,
+and the window goes back there with its desktop unless the user moved it (`lodge_floating`, `unlodge_floating`).
+They move with the rectangle of their monitor (`shale_monitor_set_rect`): a new output binds at an automatic
+position, and its profile moves it after that.
 
-shalec/
-├── main.c                   # Command-line IPC client
-└── meson.build              # Client build and install target
+**Collapse.** When a role collapses, a desktop that shares a workspace group with a desktop of the destination
+merges into it as one split, so both keep their layout. The root of that split and each moved window have the
+role and desktop name in `home`: names, not pointers, because a monitor or desktop may be gone when they are
+read. The tag moves with a window in a swap or a rotation, and a window that opened inside the split has none, so
+it stays when the split goes home. When a tagged root goes because a window closed, the split in its place gets
+the tag. A reload that renames a role renames its tags. The empty desktop stays as a guest.
 
-contrib/                     # Session/portal integration and the reference config
-```
+**Last output.** When the last output goes away, its monitor stays as a placeholder without an output and keeps
+every window. A role then parks. When the same output returns it binds the placeholder again. Another monitor
+first takes its own desktops from the placeholders (`adopt_placeholders`), then each placeholder hands over its
+ring with the home tag, so its own output gets the desktops back later. A placeholder with a role collapses, also
+a parked one: with the lid closed the dock shows the windows of the laptop.
 
-Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
-(`wm --bind`) or by the `bind()` of `config/lua_bind.c`, both funneling through the same
-`shale_bindings_add()`/`_add_lua()` pair.
+An output that goes away leaves the scene first, before its lock cover, its mirrors and its desktops go
+(`output_destroy`). wlroots drops what a surface holds on an output only through the destroy signal of the
+output, and a surface that enters while that signal runs is not reached: wlroots then aborts.
 
-### Lua evaluation lifecycle
+Tests plug and unplug with signals, only on the headless backend: SIGUSR2 adds an output, SIGHUP removes the
+newest one.
 
-- A fresh LuaJIT `lua_State` is created for every load attempt (startup
-  and every `SIGUSR1` reload). The state of an applied load stays in `server->lua_applied` with its
-  items, for the functions that `bind()` and `on()` got (`config/lua_calls.c`, `config/lua_hooks.c`), and ends when the next load is applied. A failed
-  attempt ends its own state and leaves the old one.
-- `bind()`/`rule()`/`config()`/`config_for()` never touch the live
-  config/rule/bind stores while the script is evaluating; they append to a
-  `struct shale_lua_pending` staging list instead. Each API call runs in its own
-  `lua_pcall` (`l_api`): an error in it is reported and only that item is skipped.
-  After the script ends, `shale_lua_resolve_pending()` stages the last value of skipped
-  items and does the checks that need the whole file. Then `shale_lua_apply_pending()` compares
-  the items with `server->lua_applied`, those of the last load, and applies the differences: a line
-  that did not change touches nothing, so an IPC value, a key chain, a held repeat and the idle time
-  stay. The new items then take the place of `server->lua_applied`.
-- Provenance: `shale_config_entry`/`shale_binding`/`shale_rule` each carry
-  a `bool from_lua`. Anything set directly through `shalec` (IPC) is
-  `from_lua == false`. A reload never removes it, and only a new or changed line of the file
-  replaces it.
-- Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
-  `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
-  default `init.lua` string in `config/lua_load.c`. Errors are logged and kept in
-  `server->config_errors` (`wm -d`). The built-in string runs when no file exists, when the load hit
-  the deadline or ran out of memory, and when it staged no bind; there is no meson `install()`
-  target yet, so the `/etc/xdg` path only ever resolves on a system that
-  ships one out of band.
-- `SIGUSR1` reload only retries the user's own `init.lua` — no fallback to
-  `/etc/xdg`, since that is strictly a first-load safety net. The built-in binds are added when the
-  load staged none. `server->lua_applied` keeps the source of each module too; a
-  reload runs it when the file does not load. A reload with errors emits one `config_reload_error`; an
-  error in `init.lua` itself leaves the live state untouched.
-- Crash isolation: every Lua evaluation runs inside `lua_pcall`, so a
-  script error (or `error()` call) is a normal Lua error return, never a
-  C-level panic into the compositor.
+## Focus rules
 
-### Lua API
+The focused window is the authority: while a live monitor shows it, it keeps the keyboard and its monitor is the
+focused one. Only when it left the screen does the focused monitor pick a window. Every hotplug path and group
+activation ends in `shale_refocus`, which does this. A layer surface that has the keyboard keeps it.
 
-- `profile(name, opts)`: `animation_profile.c` now keeps a runtime,
-  name-keyed store (`server->anim_profiles`) seeded from the six compiled-in
-  definitions instead of a fixed enum table — every resolution path
-  (toplevel animation, layer-shell open fade, `query -T --json`'s
-  `effects.animation.profile`) looks a profile up by name through
-  `shale_anim_profile_resolve_kind()`. `opts` has optional
-  `open`/`show`/`hide`/`close`/`geometry` sub-tables; a field left out keeps
-  whatever the merge base (this run's own earlier call for the same name,
-  else the compiled built-in of that name, else compiled `default`) already had, so overriding
-  a built-in only needs to restate the kinds that actually change.
-- `monitor(identity, opts)` / `config_for(identity, key, value)`:
-  `monitor_profile.c` holds an identity-keyed (`<MAKE>:<MODEL>:<SERIAL>`,
-  docs/ipc.md §11) pending-profile store, entirely Lua-owned (wholesale
-  cleared and rebuilt on every apply). `shale_monitor_profile_apply()` runs
-  right after a fresh connect (`src/output.c`), regardless of port. A reload
-  applies the changed fields to the monitors that are connected. `shale.monitors()` returns the
-  currently connected identities as a plain string array.
-- `autostart{...}`: staged like everything else during evaluation, but only
-  ever copied into the persistent `server->autostart_commands` list from
-  the very first Lua evaluation (`server->autostart_ran` gates this in
-  `shale_lua_apply_pending()`) — main() calls `shale_autostart_run()` once, after
-  `WAYLAND_DISPLAY` is set and the IPC socket is up, which is always before
-  any `SIGUSR1` reload can occur.
-- `idle{{timeout_ms = N, action = "dim" | "off" | "<command>"}, ...}`:
-  `idle.c` re-arms a single `wl_event_source` timer sized to the gap
-  between consecutive (ascending-sorted) entries, all measured from one
-  shared last-activity instant. `shale_idle_notify_activity()` is called
-  alongside every `wlr_idle_notifier_v1_notify_activity()` call site
-  (`src/input.c`, `src/seat.c`). `"dim"` renders as a scene-wide
-  `wlr_scene_rect` overlay sized to the union of connected monitors'
-  rectangles, re-stacked below session-lock surfaces on every entry so it
-  never fights `ext-session-lock-v1` for topmost. Its opacity interpolates
-  with smoothstep over `idle.fade_duration_ms`, reversing from the current
-  opacity on activity. `"off"` fades each enabled output to black before
-  disabling it, then wakes those outputs on activity. Output-power protocol
-  requests use the same per-output fade (`idle.power_fade_duration_ms`),
-  covering lock surfaces as well; they retain external wake ownership.
-  Every other action string
-  spawns through the same `shale_spawn_command()` helper as `autostart{}`
-  and scratchpad. `idle_state` (docs/ipc.md §6) fires on every stage
-  transition, including the return to `"active"`.
-- `shale_spawn_command()` (`src/child.c`) is now the one fork/setsid/exec
-  path shared by the `-s` startup command, scratchpad, `autostart{}`, and
-  `idle{}`'s non-`"dim"` actions.
-- `role(name, opts)` / `group(name, members)`: `workspace_group.c` holds two
-  identity/name-keyed stores — monitor roles (identity → name, missing-monitor
-  policy, optional fallback role) and workspace groups (name → per-role desktop
-  mapping) — both Lua-owned, wholesale cleared and rebuilt on every apply
-  alongside `monitor_profile.c`'s store. `shale_monitor_unbind_output()`
-  branches to park/collapse/move_to_fallback handling for any role-bound
-  monitor before falling through to the normal disconnect path;
-  `server_new_output()` restores a collapsed role's desktops by identity on
-  reconnect. A new `group` IPC subject (`docs/ipc.md` §13) provides full
-  parity with the Lua API.
+"The window of a desktop" below is the one that a switch to it focuses: the floating window when the desktop's
+last focus was floating, else its remembered tile, else the first leaf, else none. A fullscreen window in front
+of that window gets the focus instead.
 
-Reload semantic validation and rollback limits are tracked by TD-07 in
-`docs/roadmap.md`; evaluation staging alone is not a full transaction.
+| Event | Keyboard focus goes to | Focused monitor |
+| --- | --- | --- |
+| A window closes | Its parent, for a dialog or a floating window. Else the newest window of the history on that desktop, tiled or floating. Else the first leaf, or the newest floating window. Else none | Unchanged |
+| Switch to a desktop (IPC, protocol, Overview) | The window of the desktop | The one that has the desktop |
+| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its desktop. An empty monitor clears the focus, but not while the Overview is open or a window is dragged or resized | That one |
+| A workspace group is activated | The members in turn, the desktop on the initiating monitor last | The initiating one |
+| A shown desktop moves or is swapped (`desktop -m`, `-s`, `monitor -s`) | Unchanged while the focused window is on the screen, else the window of the desktop on the focused monitor | The one that now shows the focused window |
+| A window moves (`node -d`, `-m`, `-n`) | The same rule | Unchanged |
+| A monitor is unplugged | The same rule, also when a collapse merged the window. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
+| A monitor returns, or a role is reclaimed (`group -m`) | The same rule | The returning one, when the focused window moved to it or no other has an output |
+| A new window without a rule | The new window, when the focused desktop is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
+| A new window with a rule for another desktop | Unchanged. With `follow`: that desktop, then the window | Unchanged. With `follow`: that of the desktop |
+| A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the desktop | Unchanged. A surface without an output goes to the focused monitor |
+| A window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, and its desktop shows. While an exclusive layer surface has the keyboard, or without a recent input, it is only marked urgent | That of the window |
+| Unlock | The window of the desktop | Unchanged |
+| The pointer moves | Unchanged. With `focus_follows_pointer`: the window that it enters. An empty area changes nothing | Unchanged, or that of the entered window |
+| A click on a window | That window, and its desktop shows | That of the window |
+| A window is dragged to another monitor or desktop | The dragged window | The one that now holds it |
 
-## Repository layout
+- **Hidden windows.** An explicit request (`node -f`, a click in a taskbar, an accepted activation) shows a hidden
+  window first, unless the session is locked or the window has no screen. A choice of shale never takes one.
+- **Exclusive layer surfaces.** While one holds the keyboard, the last request waits until no layer holds it. A
+  scratchpad toggle and a new window that would get the focus count as requests too. A window picker can so choose a
+  window before its panel is gone.
+- **Menus.** A popup with a grab gets all keys from wlroots. It closes when the focus goes to another surface or to
+  none, and stays open when its own window gets the focus.
+- **A held button.** The surface that got the press keeps the pointer until the release, except in a drag and drop
+  and in a menu that opened after the press.
 
-| Path | Contents |
-|---|---|
-| `Makefile` | Every build, test, lint and check target (`make help`). |
-| `.githooks/` | `pre-push` runs `make check`; `make hooks` enables it. |
-| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). `nix/module.nix` is the NixOS module and `nix/login-test.nix` its login test; `nix/home-module.nix` is the home-manager module. Both take `nix/options.nix` (from the generated `nix/config.json`), and `nix/lua.nix` writes `init.lua`. |
-| `src/` | Compositor implementation, shared declarations and library build rules. |
-| `shalec/` | Command-line IPC client and its Meson target. |
-| `test/` | C fixtures, protocol clients, shell/Python drivers and Meson test registration. `contract/` holds shared-session fragments; `protocol/` holds client protocol XML. |
-| `protocol/` | Repository copy of the layer-shell protocol XML. |
-| `scripts/` | Build, launch, reference generation and documentation checks. |
-| `contrib/` | Session and portal integration and the reference Lua configuration. |
-| `subprojects/` | Tracked Meson wrap files for SceneFX, wlroots and wayland-protocols; downloaded source directories are ignored. |
-| `docs/` | Reference docs (see the [index](README.md)) and known issues. |
-| `.github/` | CI workflows and CODEOWNERS rules. |
+The pointer follows the focus in one step, `shale_pointer_follow`, which runs when the current event
+is done: a group activation focuses several windows on the way, and only the result counts. A focus change by
+pointer, touch or pen moves no pointer. Focus by pointer needs a motion that starts outside the window and ends
+in it, both looked up in the current scene. So a window that a layout change or an unlock put under the pointer
+does not take the focus at the next small motion, and the three pointer keys together make no loop.
 
-`meson.build` defines dependencies, protocol generation, subdirectories,
-reference generation and session installation. `flake.nix` and `flake.lock`
-define and pin the Nix development environment. `README.md` is the entry point;
-`CONTRIBUTING.md` gives commit rules; `LICENSE` gives the license terms.
-`.clang-format`, `.clang-tidy` and `.editorconfig` hold tool settings.
-`.gitignore` defines ignored build output and local files.
+A window that moves or changes its size under a still pointer gets the pointer in one step too,
+`shale_pointer_rebase`, however many windows moved. An unlock does the same, so the window under a resting pointer
+has it back at once. It moves no focus. The lookup waits, and the last window keeps
+the pointer, while a button is held, and while the window that will be under the pointer still moves or has not
+drawn its new size: a pointer that stays inside a window gets no leave, which would also end a pointer lock. A
+lookup that waits runs before a press, because the click is for the window on the screen.
 
-### Owner groups
+## Configuration
 
-`.github/CODEOWNERS` assigns all paths to `@0mega24`. The groups below describe
-functional responsibility. A file can serve more than one subsystem; its group
-identifies its main responsibility.
+Each load of `init.lua` gets a new Lua state. The calls of the file (`bind`, `rule`, `config` and so on) write to a
+list of staged items (`struct shale_lua_pending`), never to the live stores, and each call runs in its own `pcall`, so
+an error costs one item. After the script, shale compares the list with that of the last load
+(`server->lua_applied`) and applies only the differences. So a line that did not change touches nothing, and an error
+in `init.lua` itself leaves the session whole. Each config entry, bind and rule says if it is `from_lua`: a reload never
+removes what `shalec` set.
 
-- **Window model:** `history.c`, `monitor.c`, `scratchpad.c`, `tree.c`,
-  `window_state.c`, `workspace_protocol.c`.
-- **Rendering/protocols:** `animation.c`, `drm_lease.c`, `fx.c`, `idle.c`,
-  `layer.c`, `mirror.c`, `output.c`, `output_management.c`, `pacing.c`,
-  `protocols.c`, `scene_effects.c`, `session_lock.c`, `surface.c`,
-  `syncobj.c`, `xwayland.c`.
-- **Input:** `constraints.c`, `dnd.c`, `gestures.c`, `input.c`,
-  `input_method.c`, `keybind.c`, `move_chord.c`, `seat.c`, `tablet.c`,
-  `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
-- **Config/Lua:** `animation_profile.c`, `config.c`, `config/*`,
-  `monitor_profile.c`, `rule.c`, `workspace_group.c`.
-- **Modal UI:** `overview.c`, `overview_layout.c`,
-  `overview_layout.h`.
-- **Runtime/shared:** `child.c`, `log.c`, `log.h`, `main.c`,
-  `session_environment.c`, `shale.h`.
-- **IPC:** `src/ipc/*.c`, `src/ipc/*.h`, `src/ipc.h` and the state records in `src/events/`.
-- **Client shalec:** `shalec/main.c` and `shalec/meson.build`.
+The state of the applied load stays, for the functions of `bind()` and `on()`. They run inside shale: the next key sees
+what the function did. A count hook ends a loop, and what would wait is refused. The JIT is off, because LuaJIT
+calls no hook in compiled code.
 
-### Tests and registration
+`plugin()` is `require()` with a time limit and a module number of its own. Each staged item has the number of the module
+that set it, so after an error exactly those of the plugin go. Its limit of 500 ms is inside that of the load: without
+it, a loop in a plugin would cost the whole config. What a user sees of all this is in the
+[configuration reference](configuration-and-features.md).
 
-`test/meson.build` builds fixtures and clients with `executable()` and
-registers checks with `test(..., suite: ...)`. The top-level `meson.build`
-also registers `reference_drift` in the unit suite. Most C unit fixtures link
-`shale_lib`. Test registration depends on available libraries; inspect a
-configured build with `meson test -C build --list`.
+## Start, children and shutdown
 
-| Suite | Contents | Command |
-|---|---|---|
-| `unit` | Parser, selectors, tree, configuration, input, lifecycle and effects fixtures, plus reference drift. | `meson test -C build --suite shale:unit --print-errorlogs` |
-| `contract` | IPC and Wayland clients, session packaging, CLI behavior and shell/Python session drivers. | `meson test -C build --suite shale:contract --print-errorlogs` |
-| `render` | `blur_render` and `blur_render_large` pixel comparisons. | `meson test -C build --suite shale:render --print-errorlogs` |
+- `shale_spawn_command` starts a program (a bind starts its own, for the key repeat). Both are watched, and every
+  way out reaps them. With `SHALE_SESSION`, shale imports its environment into D-Bus and
+  systemd before the first one ([session](session-integration.md)).
+- At the end the outputs go before the scene: `output_destroy` walks the scene, and the other order is a
+  use after free.
+- Each wlroots global asserts that nobody listens to it any more, so the listeners go before `wl_display_destroy()`.
+- Memory: shale has no way to report a failed allocation through its functions, so the `shale_x*alloc` helpers log
+  and abort.
 
-Wayland client tests are registered in the `wayland-client` block; X11 tests
-use XCB. Protocol XML generates client headers and C code in the build tree.
-Meson supplies binary paths through test environment variables such as
-`SHALE_BIN` and `SHALEC_BIN`. `test/contract_test.sh` sources the fragments of
-`test/contract/` that a family names, in order. Other files in `test/` include manual TTY,
-memory and performance tools; a file's presence does not register a test.
-See [testing](testing.md) for renderer requirements and manual procedures.
-
-### CI gates
-
-`.github/workflows/ci.yml` runs on pushes, pull requests and manual dispatch.
-Its build job configures Meson, checks C formatting, compiles, runs the unit
-suite and runs the IPC verb, user surface and docs link checks. The separate
-headless contract job runs only on manual dispatch. The workflow does not
-select the render suite.
-
-### Scripts and integration
-
-| Script | Purpose |
-|---|---|
-| `scripts/separate-wlroots.sh` | Remove the names from the bundled wlroots that SceneFX defines too. |
-| `scripts/patch-wlroots.sh` | Apply the one wlroots patch to the source of the wrap. |
-| `scripts/check-removed.sh` | Fail when a name from `docs/removed.md` is still in the tree. |
-| `scripts/bench.py` | Measure CPU per frame and wakeups at rest ([performance](performance.md)). |
-| `scripts/check-docs.py` | Check that relative links in the docs resolve. |
-| `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
-| `scripts/reference-page.html` | HTML template for reference generation. |
-| `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
-| `scripts/sync-wayland-catalogue.py` | Write the features.md protocol table from the wayland-protocols.md inventory. |
-
-`contrib/shale-session`, `contrib/shale-doctor`,
-`contrib/wayland-sessions/shale.desktop.in` and
-`contrib/systemd/shale-session.target` are the installed session files.
-`contrib/xdg-desktop-portal/` holds the portal routes. `contrib/reference-config.lua` is the
-generated reference configuration. See the
-[contrib setup notes](../contrib/README.md). The desktop shell and user
-configuration live in a separate shell config.
-
-`docs/` holds the interface and design references listed in the
-[index](README.md), and the known issues of the tools. Status and plans are
-kept in `docs/roadmap.md`.
-
-### Generated and ignored folders
-
-Meson writes binaries, static libraries, generated protocol code and headers,
-reference HTML, test logs and introspection data into the selected build
-folder. `.gitignore` excludes `build/`, `build-*/` and `builddir/`; use these
-ignored names for build folders. `build*` here describes build output, not a
-tracked source subsystem.
-
-`subprojects/*/` contains downloaded dependency sources or package caches and
-is ignored. The three tracked `.wrap` files specify dependencies; generated
-or downloaded dependency trees are not Shale source files. The ignore rules
-also reserve an exception for `subprojects/packagefiles/`.
-
-Local runtime state and tool caches include `.runtime/`, `.cache/`
-and `__pycache__/`. They are ignored and are not part of the repository layout
-above.
+A new binary needs a new login. To keep the session, a parent process would have to hold the seat, the listening
+socket and Xwayland, each toolkit would have to reconnect, and a restart under a lock would have to start locked. That
+is not planned.

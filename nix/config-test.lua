@@ -1,4 +1,16 @@
 -- Written by Nix (programs.shale).
+rule("firefox:*:*", {
+  ["desktop"] = "2",
+  ["follow"] = false
+})
+rule("mpv", {
+  ["blur_xray"] = "auto",
+  ["state"] = "floating"
+})
+plugin("overruled", {})
+plugin("smart_gaps", {
+  ["gap"] = 12
+})
 config({
   ["animation.layer.lattice-*"] = "none",
   ["blur.enabled"] = true,
@@ -36,14 +48,6 @@ group("work", {
   ["primary"] = "1"
 })
 config_for("desk", "window_gap", 12)
-rule("firefox:*:*", {
-  ["desktop"] = "2",
-  ["follow"] = false
-})
-rule("mpv", {
-  ["blur_xray"] = "auto",
-  ["state"] = "floating"
-})
 bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
   ["repeats"] = false

@@ -39,7 +39,7 @@ Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost w
 
 ## Decision record
 
-Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
+Each scope or gate change has a dated entry here. How shale works is in the [architecture](architecture.md).
 
 ### 2026-12-23: Overview has two modes (shale-8u6h.3)
 
@@ -92,7 +92,7 @@ does not block a first release, and that bd gate edges, not code, made the order
    stays. shale-bf9.8 and shale-bf9.32 close with it.
 3. Committed and pending geometry (shale-bf9.10), shale-mux.1, shale-9nc.10 and the comparison
    with sway, swayfx and bspwm (shale-y41.9.2) move after 0.1. The bf9.10 acceptance is an S4
-   cosmetic issue by [triage](triage.md). A wrong frame on real hardware gets its own bug.
+   cosmetic issue ([severity](release-checklist.md#bugs-that-block)). A wrong frame on real hardware gets its own bug.
 4. Overview is frozen as built (shale-2cc.1): all connected monitors, four modes, current
    defaults. The carousel and Activities modes are experimental and can later move to the shell.
 5. Lua evaluation has a count hook with a 2 s deadline, and the JIT is off during config
@@ -158,8 +158,8 @@ compare with. The result is the table "What a reload changes at once" in
 `docs/configuration-and-features.md`. Thirteen gaps have an issue with a proposal; the owner picks which ones to
 close. Closed: shale-0wq (`rule()` `border`), shale-h5c (the desktop list of `monitor()`), shale-tay (borders
 under a changed rule), shale-gb6 (a dropped mirror line), shale-q0h (roles and groups from IPC), shale-niq
-(`xwayland.enabled`). New code without a relogin is not planned; `docs/design-notes.md` says what it would
-need.
+(`xwayland.enabled`). New code without a relogin is not planned; the
+[architecture](architecture.md#start-children-and-shutdown) says what it would need.
 
 ### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
 
@@ -208,7 +208,7 @@ has no candidate. Reason: the owner chose it; it matches what the floating path 
 
 A new window without a rule opens on the focused monitor, not on the pointer's monitor. This is
 what the code does today. Reason: the owner chose it; the keyboard, not the pointer, says where
-the user works. The focus rules are in [design notes](design-notes.md#focus-rules).
+the user works. The rules are in [focus rules](architecture.md#focus-rules).
 
 Three config keys are accepted, each a boolean with default off, which keeps today's behavior
 (shale-fve.7):
@@ -371,7 +371,7 @@ confirmed false positives and for callback signatures that shale does not own.
 
 The old master record moved out of the repository into the private wiki (task shale-tah.1, closed).
 Its current content now lives in these files: status and order in this page,
-feature status in [features](features.md), the hardware matrix in the
+feature status in bd, the hardware matrix in the
 [release checklist](release-checklist.md), and the technical debt in bd tasks.
 MASTER.md is history only. Do not add status or plans to it.
 Earlier scope decisions stay in force: Lua config is core scope, only the `float`

@@ -2,7 +2,7 @@
 # module would actually use -- an identity-bearing monitor query at
 # startup, a live --json event subscription for incremental redraws, and
 # terse one-shot queries for workspace/window text -- and checks the JSON
-# shapes stay stable together, not just in isolation (docs/ipc.md §6/§9).
+# shapes stay stable together, not just in isolation (docs/ipc.md §6).
 # Gated on HEADLESS_CLIENT_BIN like contract/node.sh, since a window needs
 # to map before there's a real node to focus/query.
 #
