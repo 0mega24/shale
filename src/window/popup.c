@@ -51,7 +51,9 @@ static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup
 	int x, y;
 	wlr_scene_node_coords(&tree->node, &x, &y);
 	if (xdg) {
-		content_origin(tree->node.data, &x, &y);
+		struct shale_toplevel *toplevel = tree->node.data;
+		content_origin(toplevel, &x, &y);
+		x -= toplevel->slide.x; /* its client does not place it again for each step */
 		x -= xdg->geometry.x;
 		y -= xdg->geometry.y;
 	}

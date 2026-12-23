@@ -132,6 +132,11 @@ Shale computes opacity, scale and position for each frame; SceneFX only draws th
 profile of a window comes from its rule, else from `animation.profile`; a layer surface has
 `animation.layer.<namespace>`. A fullscreen window has no scale track.
 
+**Swipes that follow the fingers** (`src/render/swipe.c`, `src/render/workspace_swipe.c`). The fingers give a progress in place
+of the clock, and the release goes on with their speed. The windows of both workspaces get a distance to the side (`slide`)
+on top of their place, in the scene alone: a window that comes in is not visible for the stream, the focus or the input. The
+end is the same call as `subspace -f`. A node over the edge of its monitor is cut before each frame, only in a swipe.
+
 ### X11 windows
 
 Xwayland sends a click to the top X window at that point, so X must have the same order. SceneFX's own X

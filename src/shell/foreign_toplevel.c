@@ -15,7 +15,7 @@ static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	struct wlr_foreign_toplevel_handle_v1 *handle = toplevel->foreign_handle;
 	struct wlr_foreign_toplevel_handle_v1_output *entry, *tmp;
 	struct wlr_box box = toplevel->node ? toplevel->node->rectangle : (struct wlr_box){0};
-	bool visible = toplevel->scene_tree && toplevel->scene_tree->node.enabled;
+	bool visible = shale_toplevel_is_visible(toplevel);
 	wl_list_for_each_safe(entry, tmp, &handle->outputs, link) {
 		struct wlr_box ob, intersection;
 		wlr_output_layout_get_box(toplevel->server->output_layout, entry->output, &ob);

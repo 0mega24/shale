@@ -289,6 +289,18 @@ binds. It runs once, when the fingers went 80 units or the pinch changed by a fi
 in a direction that is not bound goes to the window from its start, with all of its movement, and so does a hold. Gestures
 also run in the overview, so the one that opens it can close it.
 
+**Swipes that follow the fingers.** With `gestures.follow` (off by default) three fingers to the side pull the next or the
+previous workspace of the monitor in, one to one:
+
+- It goes on when the fingers let go after the half, or fast; else it comes back. One finger more or less is a release too.
+- After the last workspace comes one that is not open yet, when there is one. Where none is, the windows give a little.
+- The parts of the workspace on other monitors come in at the same time. Sticky windows and scratchpads stay.
+- The focus, the bars and the event stream change once, at the end. A lock, the overview, an unplug or a command that
+  changes the workspace ends the swipe where it began. A key or a click after the release finds the new workspace.
+- With the animation profile `none`, or one that gives `show` no time, the windows still follow the fingers, and are at their
+  place at once at the release.
+- A direction with a `gesture()` of its own runs that, and up and down go to the window.
+
 A button or scroll that no bind waits for does not end a chain. In the overview, in a drag, on the lock and while a window
 has the shortcuts, buttons and scrolls work without binds.
 

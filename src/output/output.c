@@ -770,6 +770,7 @@ static bool wants_tearing(struct shale_output *output) {
 	return false;
 }
 static bool commit_scene(struct shale_output *output) {
+	shale_workspace_swipe_cut(output->server);
 	if (output->zoom > 1) {
 		return shale_zoom_commit(output);
 	}

@@ -43,6 +43,7 @@ struct shale_perf_stats {
 
 struct shale_server {
 	struct shale_gestures *gestures;
+	struct shale_workspace_swipe workspace_swipe;
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;

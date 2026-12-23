@@ -334,23 +334,14 @@ static struct shale_monitor *previous_monitor(const struct shale_server *server)
 /* The subspaces of m in a ring, with those that nobody used so far after them: they open on m. */
 static struct shale_subspace *next_subspace(struct shale_server *server, struct shale_monitor *m,
 					    bool forward) {
-	struct shale_subspace *next = m->subspace == NULL ? NULL
-				      : forward		  ? m->subspace->next
-							  : m->subspace->prev;
-	struct shale_subspace *d, *first = NULL, *last = NULL;
-	for (d = server->nowhere->subspace_head; d != NULL; d = d->next) {
-		if (shale_placement_is_unopened(server, d)) {
-			first = first == NULL ? d : first;
-			last = d;
+	struct shale_subspace *next = shale_subspace_neighbour(server, m->subspace, forward);
+	if (next == NULL && !forward && m != server->nowhere) {
+		for (struct shale_subspace *d = server->nowhere->subspace_head; d != NULL;
+		     d = d->next) {
+			next = shale_placement_is_unopened(server, d) ? d : next;
 		}
 	}
-	if (next != NULL || m == server->nowhere) {
-		return next != NULL ? next : forward ? m->subspace_head : m->subspace_tail;
-	}
-	if (forward) {
-		return first != NULL ? first : m->subspace_head;
-	}
-	return last != NULL ? last : m->subspace_tail;
+	return next != NULL ? next : forward ? m->subspace_head : m->subspace_tail;
 }
 
 struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,

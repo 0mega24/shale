@@ -246,6 +246,14 @@ struct shale_toplevel {
 	struct shale_blur_stats blur_stats;
 
 	struct shale_animation_state anim;
+
+	/* The window moves with its workspace in a swipe, so far to the right of its place. One
+	 * that comes in is hidden for all but the picture. */
+	struct {
+		int x;
+		bool active, comes_in;
+	} slide;
+
 	struct shale_curve animation_curve_override;
 	struct shale_rule_effects rule_effects;
 	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
@@ -514,6 +522,8 @@ bool shale_toplevel_close(struct shale_toplevel *toplevel); /* false: it is lock
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
+/* On the monitor now, also while the animation of its hide runs. */
+bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel);
 /* Shows or hides the window in the scene at once, without an animation. */
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 /* Tell the client, the bars and the popups what changed. The events module calls them at the end of

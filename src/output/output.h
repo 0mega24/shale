@@ -250,6 +250,10 @@ struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 /* A monitor shows it now. Do not compare with monitor->subspace, which is where a new window goes.
  */
 bool shale_subspace_shown(const struct shale_subspace *d);
+/* The next or the previous one of its monitor, or NULL. After the last one, and after NULL, comes
+ * the first one that is not open yet. */
+struct shale_subspace *shale_subspace_neighbour(struct shale_server *server,
+						struct shale_subspace *d, bool forward);
 /* The shown subspace at the point, or NULL. */
 struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_subspace_layout_rect(struct shale_subspace *d);

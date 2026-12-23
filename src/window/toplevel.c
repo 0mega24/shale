@@ -171,7 +171,16 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;
 }
 
+bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel) {
+	return toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled &&
+	       !toplevel->slide.comes_in;
+}
+
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	if (toplevel->slide.active) { /* the next frame of a swipe takes it again */
+		shale_toplevel_set_slide(toplevel, 0);
+		toplevel->slide.active = toplevel->slide.comes_in = false;
+	}
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {
 		/* The end of the hide would disable the window. */
@@ -206,7 +215,11 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (entering) {
 		return;
 	}
-	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	if (toplevel->slide.active) {
+		disable_toplevel_scene(toplevel, NULL); /* the fingers moved it out */
+	} else {
+		shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	}
 	shale_events_mark_window(toplevel); /* it leaves the stack of its monitor */
 	shale_xwayland_restack(toplevel->server);
 	shale_pointer_rebase(toplevel->server);

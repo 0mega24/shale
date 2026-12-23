@@ -129,6 +129,16 @@ struct shale_animation_state {
 	void *on_complete_data;
 };
 
+/* Fingers that move something. All zero but the distance at its start, and `open`. */
+struct shale_swipe {
+	double distance;		     /* what the fingers go from 0 to 1 */
+	bool open;			     /* there is something to go to */
+	bool goes;			     /* since the release: to 1, else back to 0 */
+	double moved, speed;		     /* the speed is progress in a ms */
+	uint32_t time;			     /* of the last movement */
+	struct shale_animation_state settle; /* from the release on */
+};
+
 enum shale_anim_kind {
 	SHALE_ANIM_KIND_OPEN,
 	SHALE_ANIM_KIND_SHOW,
@@ -179,6 +189,38 @@ double shale_animation_progress(const struct shale_animation_state *anim, uint32
 struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t duration_ms,
 						   struct shale_curve curve);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
+
+/* swipe.c */
+void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time);
+/* The fingers let go: `goes` says where to, and it settles there from now on.
+ * `time` is that of the event: a device can have a clock of its own. */
+void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now);
+/* From 0 to 1, and a little more where it gives. */
+double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now);
+bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
+
+/* workspace_swipe.c: a workspace that the fingers pull in (gestures.follow) */
+struct shale_workspace_swipe {
+	bool active;
+	bool forward;	    /* the other one comes in from the right */
+	bool cuts;	    /* there are other monitors: a window ends at the edge of its own */
+	bool hides_covered; /* what the scene did before: it left out what a window covers */
+	uint32_t monitor;
+	uint32_t target; /* a subspace; 0 = there is none, and the picture only gives a little */
+	struct shale_swipe fingers;
+};
+void shale_workspace_swipe_start(struct shale_server *server, bool forward);
+/* The fingers went so far to the right. */
+void shale_workspace_swipe_move(struct shale_server *server, double dx, uint32_t time);
+void shale_workspace_swipe_release(struct shale_server *server, uint32_t time);
+/* All goes back to its place at once: something else decides what the monitors show. */
+void shale_workspace_swipe_stop(struct shale_server *server);
+/* The fingers let go before: it is at its end at once, for what the user does next. */
+void shale_workspace_swipe_finish(struct shale_server *server);
+/* True while it moves by the clock. */
+bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now);
+/* Before a frame: a window that leaves its monitor does not show on the next one. */
+void shale_workspace_swipe_cut(struct shale_server *server);
 
 /* animation_profile.c */
 void shale_anim_profile_store_init(struct shale_server *server);

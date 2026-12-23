@@ -80,10 +80,9 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
  * and last along one on which it shrinks. So it never reaches over its old and its new box, which
  * would draw a frame on the monitor beside it. */
 static struct shale_ipoint resize_position(const struct shale_animation_state *anim,
-					   const struct wlr_scene_node *node,
-					   struct shale_ipoint to) {
-	return (struct shale_ipoint){anim->box_to.width < anim->box_from.width ? node->x : to.x,
-				     anim->box_to.height < anim->box_from.height ? node->y : to.y};
+					   struct shale_ipoint from, struct shale_ipoint to) {
+	return (struct shale_ipoint){anim->box_to.width < anim->box_from.width ? from.x : to.x,
+				     anim->box_to.height < anim->box_from.height ? from.y : to.y};
 }
 
 void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box) {
@@ -99,9 +98,10 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 	if (box.height > bw * 2) {
 		height = box.height - bw * 2;
 	}
+	const struct wlr_scene_node *node = &toplevel->scene_tree->node;
+	struct shale_ipoint from = {node->x - toplevel->slide.x, node->y};
 	struct shale_ipoint to = {box.x + bw, box.y + bw};
-	struct shale_ipoint first =
-	    resize_position(&toplevel->anim, &toplevel->scene_tree->node, to);
+	struct shale_ipoint first = resize_position(&toplevel->anim, from, to);
 	shale_toplevel_set_position(toplevel, first.x, first.y);
 	shale_toplevel_sync_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
@@ -405,8 +405,9 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
-		struct shale_ipoint first =
-		    resize_position(anim, &snap->tree->node, (struct shale_ipoint){box.x, box.y});
+		struct shale_ipoint first = resize_position(
+		    anim, (struct shale_ipoint){snap->tree->node.x, snap->tree->node.y},
+		    (struct shale_ipoint){box.x, box.y});
 		wlr_scene_node_set_position(&snap->tree->node, first.x, first.y);
 		/* Scale all captured buffers around the snapshot's original
 		 * box. */
@@ -470,6 +471,9 @@ bool shale_animation_tick(struct shale_server *server) {
 		close_snapshot_tick(snap, ctx.now, &ctx.any_active);
 	}
 	if (shale_tiled_move_preview_tick(server, ctx.now)) {
+		ctx.any_active = true;
+	}
+	if (shale_workspace_swipe_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
 	if (shale_overview_tick(server, ctx.now)) {
@@ -636,8 +640,8 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 
 /* Capture retained content before unmap tears down the live scene. */
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
-	if (toplevel->scene_tree == NULL) {
-		return false;
+	if (toplevel->scene_tree == NULL || toplevel->slide.active) {
+		return false; /* its picture would stand still in the swipe */
 	}
 	struct shale_anim_kind_spec spec = shale_animation_resolve(SHALE_ANIM_KIND_CLOSE, toplevel);
 	if (spec.duration_ms == 0 || spec.tracks == 0) {
