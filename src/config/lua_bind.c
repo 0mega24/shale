@@ -128,6 +128,20 @@ int shale_lua_call_bind(lua_State *L) {
 	return 0;
 }
 
+/* gesture("swipe:3:left", command or function): a bind with the name of a gesture for its keys. */
+int shale_lua_call_gesture(lua_State *L) {
+	const char *name = luaL_checkstring(L, 1);
+	if (shale_gesture_from_name(name) == XKB_KEY_NoSymbol) {
+		return luaL_error(
+		    L,
+		    "gesture('%s'): no such gesture; swipe:3:left (or right, up, down; 3 to 5 "
+		    "fingers) or pinch:2:in (or out; 2 to 5)",
+		    name);
+	}
+	lua_settop(L, 2);
+	return shale_lua_call_bind(L);
+}
+
 void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern) {
 	struct lua_pending_rule r = {.skipped = true};
 	if (strlen(pattern) < sizeof(r.pattern)) {

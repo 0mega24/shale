@@ -84,7 +84,18 @@ static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t 
 		modifiers |= bit;
 	}
 
-	xkb_keysym_t sym = xkb_keysym_from_name(parts[n - 1], XKB_KEYSYM_CASE_INSENSITIVE);
+	xkb_keysym_t sym = shale_trigger_from_name(parts[n - 1]);
+	if (sym != XKB_KEY_NoSymbol && !shale_trigger_has_release(sym) && flags != 0) {
+		snprintf(err, errlen, "'%s' takes no ~ or @", parts[n - 1]);
+		return false;
+	}
+	if (shale_trigger_is_switch(sym) && modifiers != 0) {
+		snprintf(err, errlen, "'%s' stands alone", parts[n - 1]);
+		return false;
+	}
+	if (sym == XKB_KEY_NoSymbol) {
+		sym = xkb_keysym_from_name(parts[n - 1], XKB_KEYSYM_CASE_INSENSITIVE);
+	}
 	if (sym == XKB_KEY_NoSymbol) {
 		snprintf(err, errlen, "unknown keysym '%s'", parts[n - 1]);
 		return false;
@@ -100,6 +111,13 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%s", combo);
 	out->chord_count = 0;
+	xkb_keysym_t gesture = shale_gesture_from_name(combo);
+	if (gesture != XKB_KEY_NoSymbol) {
+		out->chords[0] = (struct shale_chord){.keysym = gesture};
+		out->chord_count = 1;
+		snprintf(out->combo, sizeof(out->combo), "%s", combo);
+		return true;
+	}
 
 	char *p = buf;
 	while (true) {
@@ -117,6 +135,11 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 			return false;
 		}
 		if (!parse_chord(start, &out->chords[out->chord_count], err, errlen)) {
+			return false;
+		}
+		if (shale_trigger_is_switch(out->chords[out->chord_count].keysym) &&
+		    (out->chord_count > 0 || sep != '\0')) {
+			snprintf(err, errlen, "'%s' stands alone", start);
 			return false;
 		}
 		out->chord_count++;
@@ -467,6 +490,49 @@ char *shale_bindings_list(struct shale_server *server) {
 	}
 	sb_append(&sb, "]");
 	return sb.data;
+}
+
+/* The next chord matches, for its press or its release. A key asks no one: it can also end a chain.
+ */
+bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym) {
+	const struct shale_hkd_state *hkd = &server->hkd;
+	const struct shale_binding *b;
+	wl_list_for_each(b, &hkd->bindings, link) {
+		int next = 0;
+		if (is_candidate(hkd->lock_candidates, hkd->lock_candidate_count, b)) {
+			next = hkd->lock_depth;
+		} else if (is_candidate(hkd->candidates, hkd->candidate_count, b)) {
+			next = hkd->depth;
+		} else if (hkd->depth > 0) {
+			continue;
+		}
+		const struct shale_chord *chord = &b->chords[next];
+		if (chord_matches(chord, modifiers, (chord->flags & CHORD_RELEASE) != 0, keysym)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static struct shale_binding *find_alone(struct shale_server *server, xkb_keysym_t keysym) {
+	struct shale_binding *b;
+	wl_list_for_each(b, &server->hkd.bindings, link) {
+		if (b->chords[0].keysym == keysym) {
+			return b;
+		}
+	}
+	return NULL;
+}
+
+bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym) {
+	return find_alone(server, keysym) != NULL;
+}
+
+void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym) {
+	struct shale_binding *b = find_alone(server, keysym);
+	if (b != NULL) {
+		run_command(server, b);
+	}
 }
 
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,

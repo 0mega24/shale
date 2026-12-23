@@ -76,7 +76,7 @@ static void update_events(struct stream_client *client) {
 }
 
 /* Writes what the socket takes. False when the client was closed. */
-static bool flush(struct stream_client *client) {
+static bool send_waiting(struct stream_client *client) {
 	while (client->out != NULL) {
 		ssize_t n = write(client->fd, client->out + client->out_sent,
 				  client->out_length - client->out_sent);
@@ -104,7 +104,7 @@ static bool send_message(struct stream_client *client, char *message, size_t len
 	client->out = message;
 	client->out_length = length;
 	client->out_sent = 0;
-	return flush(client);
+	return send_waiting(client);
 }
 
 /* What brings the client to the newest state, or NULL. */
@@ -179,7 +179,7 @@ void shale_stream_publish(struct shale_events *events) {
 }
 
 /* The stream of this client is broken. It gets the reason if it has read all before. */
-static void fail(struct stream_client *client, const char *message) {
+static void fail_client(struct stream_client *client, const char *message) {
 	size_t length;
 	char *line = shale_error_message(message, &length);
 	if (client->out == NULL) {
@@ -249,7 +249,7 @@ static bool handle_line(struct stream_client *client, char *line, size_t length)
 	} /* a message of another type is for a later shale */
 	yyjson_doc_free(doc);
 	if (problem != NULL) {
-		fail(client, problem);
+		fail_client(client, problem);
 		return false;
 	}
 	return true;
@@ -268,7 +268,7 @@ static bool handle_lines(struct stream_client *client) {
 	client->in_length = (size_t)(stop - start);
 	memmove(client->in, start, client->in_length);
 	if (client->in_length == MAX_LINE && !has_line(client)) {
-		fail(client, "a line is longer than 65535 bytes");
+		fail_client(client, "a line is longer than 65535 bytes");
 		return false;
 	}
 	return catch_up(client);
@@ -300,7 +300,7 @@ static int handle_client(int fd, uint32_t mask, void *data) {
 		close_client(client);
 		return 0;
 	}
-	if ((mask & WL_EVENT_WRITABLE) && flush(client)) {
+	if ((mask & WL_EVENT_WRITABLE) && send_waiting(client)) {
 		handle_lines(client);
 	}
 	return 0;
@@ -320,7 +320,7 @@ static int handle_connection(int fd, uint32_t mask, void *data) {
 	client->fd = client_fd;
 	wl_list_insert(&events->stream->clients, &client->link);
 	if (++events->stream->client_count > MAX_CLIENTS) {
-		fail(client, "too many clients");
+		fail_client(client, "too many clients");
 		return 0;
 	}
 	client->in = shale_xmalloc(MAX_LINE);
@@ -342,7 +342,7 @@ bool shale_stream_init(struct shale_server *server) {
 	struct shale_events *events = server->events;
 	struct shale_stream *stream = shale_xcalloc(1, sizeof(*stream));
 	wl_list_init(&stream->clients);
-	stream->fd = shale_listen(STREAM_SOCKET_NAME, stream->path, sizeof(stream->path));
+	stream->fd = shale_socket_listen(STREAM_SOCKET_NAME, stream->path, sizeof(stream->path));
 	if (stream->fd < 0) {
 		free(stream);
 		return false;

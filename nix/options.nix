@@ -1,5 +1,5 @@
 # The options that become init.lua, the same for NixOS and home-manager. Settings and rule options come
-# from config.json, which scripts/gen-reference.py writes from the tables in src/config.c.
+# from config.json, which scripts/gen-reference.py writes from the tables of the settings.
 { lib, ... }:
 let
   inherit (lib) mkOption types;
@@ -69,13 +69,22 @@ let
         }
     ) options;
   settings = types.submodule { options = nested settingOptions; };
+  # What input() takes: shale refuses the tablet's screen for one device.
+  input = types.submodule { options = removeAttrs settingOptions.input [ "tablet_output" ]; };
 
   text = types.attrsOf types.str;
   fields = options: types.submodule { inherit options; };
 
-  bind = fields {
+  action = {
     command = optional types.str "Shell command.";
     lua = optional types.lines "Body of a Lua function, in place of a command: `shale.run(\"node\", \"-f\", \"west\")`.";
+  };
+  orCommand = types.coercedTo types.str (command: {
+    inherit command;
+  });
+
+  bind = fields {
+    inherit (action) command lua;
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
@@ -222,6 +231,9 @@ in
     scopes = set settings {
       desk.window_gap = 12;
     } "`config_for()`: settings for one monitor, desktop or role.";
+    inputs = set input {
+      "type:touchpad".disable_while_typing = true;
+    } "`input()`: `settings.input` for one input device, by its name or `type:` and its type.";
     mirrors = set types.str { HDMI-A-1 = "primary"; } "Output that shows the picture of another one.";
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";
@@ -245,9 +257,12 @@ in
         desktop = "2";
       }
     ] "`rule()`: window and layer rules, in this order.";
-    binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
+    binds = set (orCommand bind) {
       "super+Return" = "ghostty";
-    } "`bind()`: a shell command or a Lua function for each key.";
+    } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
+    gestures = set (orCommand (fields action)) {
+      "swipe:3:left" = "shalec desktop -f next";
+    } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
     hooks = list hook [
       {
         on = "session";

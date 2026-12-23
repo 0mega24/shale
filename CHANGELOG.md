@@ -33,7 +33,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - SceneFX effects: blur with a background cache, rounded corners, shadows, opacity and
   inactive dim. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.
-- Overview: Exposé, window switcher, workspace carousel and Activities view with retained previews.
+- Overview: Exposé and window switcher with live previews.
 - Wayland protocols: including session lock, screencopy,
   image-copy capture, DMA-BUF export, security context, xdg-activation, foreign toplevel,
   ext-workspace, tablet, pointer constraints, input methods, DRM lease, tearing control,

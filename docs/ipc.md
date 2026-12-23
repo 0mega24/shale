@@ -221,6 +221,7 @@ shalec group -a 1
 | `-S`, `--stack` | | dump stacking order as JSON |
 | `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON |
 | `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON |
+| `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop |
 | `--effects` | | dump the effect settings as JSON |
@@ -249,10 +250,12 @@ shalec config <KEY> [VALUE]           # get or set, at once
 shalec config -m <SEL> <KEY> [VALUE]  # for one monitor
 shalec config -d <SEL> <KEY> [VALUE]  # for one desktop
 shalec config -r <ROLE> <KEY> [VALUE] # for the screen of a role
+shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
 ```
 
 The keys are in the [configuration reference](configuration-and-features.md#runtime-configuration-keys). A value for a
-desktop wins over one for the monitor, then the role, then the global one.
+desktop wins over one for the monitor, then the role, then the global one. One for the name of an input device wins over
+one for its type, then the global one; the device does not have to be connected.
 
 ### `wm` — shale itself
 
@@ -289,6 +292,29 @@ bind("super+w:l", "shalec node -f east")
 A chain ends after `bindings.chain_timeout_ms` without the next key. `@` before a chord binds the release of the key, with the
 modifiers that are down at that moment. `~` gives the key to the client too; without it the client gets neither the press
 nor the release.
+
+**Mouse, lid and tablet mode.** A chord can end with one of these in place of a key. When a bind takes the event, no
+window gets it:
+
+| Name | When |
+|---|---|
+| `button_left`, `button_right`, `button_middle`, `button_side`, `button_extra`, `button_forward`, `button_back`, `button_task` | The press; `@` and `~` work as for a key |
+| `scroll_up`, `scroll_down`, `scroll_left`, `scroll_right` | Each step of a wheel, or 40 units of a finger scroll. The rest of that finger movement goes to no window either |
+| `lid_open`, `lid_close`, `tablet_mode_on`, `tablet_mode_off` | The change, also in a locked session. They take no modifier and no chain |
+
+```lua
+bind("super+scroll_up", "shalec desktop -f prev")
+bind("button_side", "shalec overview toggle")
+bind("lid_close", "latticectl lock")
+```
+
+**Gestures.** `gesture("swipe:3:left", ...)` and `wm --bind swipe:3:left -- CMD...` are the same: a gesture is in the list of
+binds. It runs once, when the fingers went 80 units or the pinch changed by a fifth; a shorter one runs nothing. A gesture
+in a direction that is not bound goes to the window from its start, with all of its movement, and so does a hold. Gestures
+also run in the overview, so the one that opens it can close it.
+
+A button or scroll that no bind waits for does not end a chain. In the overview, in a drag, on the lock and while a window
+has the shortcuts, buttons and scrolls work without binds.
 
 A bind fires once for a press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
 repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape in a table and a lock end a repeat.

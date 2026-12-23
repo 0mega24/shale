@@ -24,10 +24,13 @@ let
   written = config: (home config).xdg.configFile."shale/init.lua".source;
   refused = config: !(builtins.tryEval (builtins.deepSeq (written config) true)).success;
 
-  # Every setting at its default, so each option takes the value that shale has.
+  # Every setting at its default, so each option takes the value that shale has. An empty one that is no text
+  # is null, "not set".
   parse =
     s:
-    if
+    if s.default == "" && s.type != "string" then
+      null
+    else if
       lib.elem s.type [
         "int"
         "double"
@@ -50,6 +53,10 @@ let
       keyboard.layout = "us";
     };
     scopes.desk.window_gap = 12;
+    inputs."type:touchpad" = {
+      tap_to_click = false;
+      scroll_method = "edge";
+    };
     mirrors.HDMI-A-1 = "primary";
     scratchpads.notes = ''sh -c "echo 'a\\b' ]]"'';
     layerAnimations."lattice-*" = "none";
@@ -90,8 +97,15 @@ let
         command = "latticectl lock";
         repeats = false;
       };
+      "super+scroll_up" = "shalec desktop -f prev";
       "super+w".lua = ''
         shale.run("node", "-f", "west")
+      '';
+    };
+    gestures = {
+      "pinch:2:in" = "shalec overview open";
+      "swipe:3:left".lua = ''
+        shale.run("desktop", "-f", "next")
       '';
     };
     hooks = [
@@ -128,6 +142,7 @@ let
     "an unknown setting in a group" = refused { settings.blur.no_such = true; };
     "a wrong type" = refused { settings.window_gap = "wide"; };
     "a number out of range" = refused { settings.input.accel_speed = 2; };
+    "a setting that is not for one input device" = refused { inputs.pen.tablet_output = "DP-1"; };
     "a word that is no choice of a setting" = refused { settings.overview.mode = "grid"; };
     "a color without #" = refused { settings.focused_border_color = "112233"; };
     "an unknown rule option" = refused {
@@ -147,6 +162,7 @@ let
       ];
     };
     "a bind without a command" = refused { binds.F1.repeats = false; };
+    "a gesture without a command" = refused { gestures."swipe:3:left" = { }; };
     "a bind with a command and Lua" = refused {
       binds.F1 = {
         command = "true";
@@ -178,10 +194,10 @@ pkgs.runCommand "shale-config-test" { nativeBuildInputs = [ shale ]; } ''
   diff ${expected} ${written example}
   diff ${expected} ${(nixos example)."xdg/shale".source}/init.lua
   test -e ${(home example).xdg.configFile."shale/plugins/smart_gaps".source}/init.lua
-  # shale has read every setting at its default, and the file has all of them.
-  test "$(grep -o '\["[a-z_.0-9]*"\] = ' ${
-    written { settings = defaults; }
-  } | wc -l)" = ${toString (lib.length schema.settings)}
+  # shale has read every setting at its default, and the file has all that have one.
+  test "$(grep -o '\["[a-z_.0-9]*"\] = ' ${written { settings = defaults; }} | wc -l)" = ${
+    toString (lib.count (s: parse s != null) schema.settings)
+  }
   # What Nix can not see, shale does: the build of a config with a mistake in its Lua fails.
   mkdir bad && echo 'config("no_such.key", 1)' > bad/init.lua
   ! shale --check-config bad

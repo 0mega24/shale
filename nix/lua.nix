@@ -11,6 +11,15 @@ let
   clean = lib.filterAttrsRecursive (_: v: v != null && v != { });
   function = args: body: lib.mkLuaInline "function(${args})\n${lib.removeSuffix "\n" body}\nend";
   call = name: args: "${name}(${lib.concatMapStringsSep ", " toLua args})\n";
+  # The command or the function of a bind or a gesture.
+  action =
+    option: name: b:
+    if (b.command == null) == (b.lua == null) then
+      throw "programs.shale.${option}.\"${name}\" needs a command or lua, and not both"
+    else if b.lua != null then
+      function "" b.lua
+    else
+      b.command;
   each = f: set: lib.concatStrings (lib.mapAttrsToList f set);
 
   flat =
@@ -43,6 +52,13 @@ let
       ]
     ) plugins)
     (lib.optionalString (config != { }) (call "config" [ config ]))
+    (each (
+      device: s:
+      call "input" [
+        device
+        (clean s)
+      ]
+    ) cfg.inputs)
     (each (
       name: p:
       call "profile" [
@@ -92,22 +108,22 @@ let
             "lua"
           ]
         );
-        action =
-          if (b.command == null) == (b.lua == null) then
-            throw "programs.shale.binds.\"${keys}\" needs a command or lua, and not both"
-          else if b.lua != null then
-            function "" b.lua
-          else
-            b.command;
       in
       call "bind" (
         [
           keys
-          action
+          (action "binds" keys b)
         ]
         ++ lib.optional (repeat != { }) repeat
       )
     ) cfg.binds)
+    (each (
+      name: g:
+      call "gesture" [
+        name
+        (action "gestures" name g)
+      ]
+    ) cfg.gestures)
     (lib.concatMapStrings (
       h:
       call "on" [

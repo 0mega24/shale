@@ -506,7 +506,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
 	bool same_surface = prev_root == root_surface;
-	if (!same_surface && prev_toplevel != NULL) {
+	/* In a drag the seat keeps its surface, also when another window got the focus. */
+	if (prev_toplevel != NULL && (!same_surface || prev_toplevel != toplevel)) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
 	if (toplevel->node == NULL && toplevel->scratchpad_entry == NULL) {
@@ -533,7 +534,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_desktop_note_focus(server, toplevel);
 	shale_pointer_follow(server, false);
 
-	shale_scratchpad_blur(server, prev_surface, root_surface);
+	shale_scratchpad_hide_others(server, toplevel);
 
 	shale_scene_restack(server);
 	/* Pointer and protocol focus must notify workspace bars too, rather
@@ -1437,6 +1438,9 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	shale_pointer_follow(server, true);
 
 	shale_input_activity(server, server->seat);
+	if (shale_trigger_button(server, event)) {
+		return;
+	}
 	if (server->session_locked) {
 		double sx, sy;
 		struct wlr_surface *surface = NULL;
@@ -1475,11 +1479,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    shale_window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (toplevel == NULL) {
-		struct shale_monitor *m =
-		    shale_monitor_at(server, server->cursor->x, server->cursor->y);
-		if (m != NULL) {
-			shale_monitor_focus(server, m);
-		}
+		shale_monitor_press(server, server->cursor->x, server->cursor->y);
 	}
 
 	uint32_t mods = 0;
@@ -1548,8 +1548,13 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
 	shale_input_activity(server, server->seat);
+	if (shale_trigger_axis(server, event)) {
+		return;
+	}
+	double speed = shale_input_scroll_speed(server, event->pointer);
 	wlr_seat_pointer_notify_axis(server->seat, event->time_msec, event->orientation,
-				     event->delta, event->delta_discrete, event->source,
+				     event->delta * speed,
+				     (int32_t)lround(event->delta_discrete * speed), event->source,
 				     event->relative_direction);
 }
 

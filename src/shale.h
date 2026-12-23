@@ -558,6 +558,18 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
+/* What bindings have of a scroll on one axis. */
+struct shale_trigger_scroll {
+	xkb_keysym_t sym;
+	double sum; /* moved since the last step */
+	bool taken; /* a finger movement that no window gets the rest of */
+};
+
+struct shale_triggers {
+	uint32_t buttons; /* held, and no window got the press: bits from BTN_LEFT */
+	struct shale_trigger_scroll scroll[2];
+};
+
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
@@ -572,7 +584,6 @@ struct shale_move_chord {
 };
 
 struct shale_overview_card;
-struct shale_overview_workspace;
 
 struct shale_overview_options {
 	const char *mode;
@@ -600,10 +611,8 @@ struct shale_overview {
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *dim;
-	struct wl_list cards;	   /* shale_overview_card.link */
-	struct wl_list workspaces; /* shale_overview_workspace.link */
+	struct wl_list cards; /* shale_overview_card.link */
 	struct shale_overview_card *selected;
-	struct shale_overview_workspace *selected_workspace;
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
 	uint32_t transition_duration_ms;
@@ -620,7 +629,6 @@ struct shale_overview {
 	bool action_pending;
 	bool pending_by_pointer;
 	uint32_t pending_node_id;
-	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
 	xkb_keysym_t suppress_release;
 };
@@ -800,6 +808,7 @@ struct shale_server {
 
 	struct shale_config config;
 	struct shale_rule_store rules;
+	bool private_rules; /* a rule has the option capture */
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
 	struct shale_move_chord move_chord;
@@ -851,6 +860,7 @@ struct shale_server {
 
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
+	struct shale_triggers triggers;
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
 
@@ -962,6 +972,14 @@ struct shale_output {
 	bool mirror_region;
 	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
+
+	/* What a client that takes a picture gets while a private window is on the output. */
+	struct wlr_swapchain *private_swapchain;
+
+	struct wlr_buffer *private_picture;
+	struct wlr_output_state private_state;
+	bool private_shown; /* the last frame has private pixels */
+	struct wl_listener private_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener needs_frame;
@@ -1049,6 +1067,7 @@ struct shale_toplevel {
 	 * windows and shell surfaces from leaking into a toplevel capture. */
 	struct wlr_scene *image_capture_scene;
 
+	bool is_private; /* capture=off */
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_blur *blur;
@@ -1245,6 +1264,15 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 			 struct shale_output *source, char *err, size_t errlen);
 void shale_output_unmirror(struct shale_server *server, struct shale_output *output);
 void shale_mirror_render(struct shale_output *output);
+void shale_private_output_init(struct shale_output *output);
+void shale_private_output_finish(struct shale_output *output);
+/* After a change of the rules, or of what they match: a title, class, parent or new window. */
+void shale_private_update(struct shale_server *server);
+/* The surface belongs to a private window or to a popup of it. */
+bool shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
+/* For a copy of a window outside its own tree. The mark ends with the node. */
+void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, bool is_private);
+void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel);
 /* Applies `mirror.<connector|identity>` = `primary` or a source monitor
  * name/connector/identity to every connected output. */
 void shale_mirror_reconcile(struct shale_server *server);
@@ -1261,6 +1289,8 @@ void shale_session_lock_output_init(struct shale_output *output);
 void shale_session_lock_output_finish(struct shale_output *output);
 void shale_session_lock_maybe_acknowledge(struct shale_server *server);
 bool shale_session_lock_surface_allowed(struct shale_server *server, struct wlr_surface *surface);
+/* True without a scene when no capture is allowed now: locked, private or without a surface. */
+bool shale_toplevel_capture_create(struct shale_toplevel *toplevel);
 void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked);
 void shale_bindings_cancel(struct shale_server *server);
 void shale_touch_cancel_all(struct shale_server *server);
@@ -1277,6 +1307,7 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 /* Put m back in the top-left-first order after its position changed. */
 void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+void shale_monitor_press(struct shale_server *server, double lx, double ly);
 /* Each place that a floating window has or returns to. */
 void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
 /* A box with no part on a monitor moves onto home. */
@@ -1880,6 +1911,7 @@ void shale_scratchpad_hide_all(struct shale_server *server, const char *profile)
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
+void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,
@@ -1921,6 +1953,33 @@ void shale_binding_chord_text(const struct shale_binding *b, int index, char tex
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
+bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
+/* For the lid, tablet mode and gestures: they have no part in a chain. The lock does not stop them
+ * here; gestures.c lets no gesture through while it is locked. */
+bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym);
+void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym);
+
+/* triggers.c: XKB_KEY_NoSymbol when the name is none. */
+xkb_keysym_t shale_trigger_from_name(const char *name);
+bool shale_trigger_has_release(xkb_keysym_t sym);
+bool shale_trigger_is_switch(xkb_keysym_t sym);
+/* True when a binding took the event, so no window gets it. */
+bool shale_trigger_button(struct shale_server *server,
+			  const struct wlr_pointer_button_event *event);
+bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_axis_event *event);
+void shale_trigger_new_switch(struct shale_server *server, struct wlr_input_device *input);
+enum shale_gesture {
+	SHALE_SWIPE_LEFT,
+	SHALE_SWIPE_RIGHT,
+	SHALE_SWIPE_UP,
+	SHALE_SWIPE_DOWN,
+	SHALE_PINCH_IN,
+	SHALE_PINCH_OUT,
+	SHALE_GESTURES,
+};
+xkb_keysym_t shale_gesture_sym(enum shale_gesture gesture, unsigned fingers);
+/* "swipe:3:left"; XKB_KEY_NoSymbol for anything else. */
+xkb_keysym_t shale_gesture_from_name(const char *name);
 
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
@@ -1967,6 +2026,15 @@ void shale_config_applied(struct shale_server *server, const char *key);
  * none. Returns true if there was one. */
 bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
 				  size_t count);
+/* The key of a setting for one input device. match is its name, or "type:" and its type. */
+void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key);
+struct shale_config_device {
+	const char *name;
+	const char *type; /* or NULL */
+};
+/* The value for the name, else for the type, else the global one. */
+const char *shale_config_get_for_device(struct shale_server *server,
+					struct shale_config_device device, const char *key);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
@@ -2190,6 +2258,9 @@ void shale_protocols_relative_motion_for_seat(struct shale_server *server, struc
 void shale_text_input_refresh(struct shale_server *server);
 
 bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_configure_devices(struct shale_server *server);
+/* The factor for what this pointer scrolls (input.scroll_speed). */
+double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 

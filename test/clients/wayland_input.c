@@ -9,8 +9,8 @@
  * - listen pointer|keyboard|touch|pen|relative|gestures|drag|selection|states: says each event from
  * then on.
  * - move, resize, maximize, restore NAME: asks for it, with the last press.
- * - drag NAME [WINDOW|bad|own]: starts a drag of a text, or of a window; bad: without a press; own:
- * without a source, so only for this client.
+ * - drag NAME [WINDOW|bad|own|icon]: starts a drag of a text, or of a window; bad: without a press;
+ * own: without a source, so only for this client; icon: with a picture of 40x40 at the pointer.
  * - drop-source: the source of the drag goes away.
  * - lock-pointer, confine NAME [X Y W H] [once]: inside that part of the window; free ends it. */
 #define _GNU_SOURCE
@@ -116,7 +116,24 @@ static void pointer_button(UNUSED void *data, UNUSED struct wl_pointer *p, uint3
 }
 
 static void pointer_axis(UNUSED void *data, UNUSED struct wl_pointer *p, UNUSED uint32_t time,
-			 UNUSED uint32_t axis, UNUSED wl_fixed_t value) {}
+			 UNUSED uint32_t axis, wl_fixed_t value) {
+	if (pointed != NULL) {
+		say("scroll %s %g", surface_name(pointed), wl_fixed_to_double(value));
+	}
+}
+
+static void pointer_axis_stop(UNUSED void *data, UNUSED struct wl_pointer *p, UNUSED uint32_t time,
+			      UNUSED uint32_t axis) {
+	if (pointed != NULL) {
+		say("scroll-stop %s", surface_name(pointed));
+	}
+}
+
+static void pointer_frame(UNUSED void *data, UNUSED struct wl_pointer *p) {}
+static void pointer_axis_source(UNUSED void *data, UNUSED struct wl_pointer *p,
+				UNUSED uint32_t from) {}
+static void pointer_axis_discrete(UNUSED void *data, UNUSED struct wl_pointer *p,
+				  UNUSED uint32_t axis, UNUSED int32_t steps) {}
 
 static const struct wl_pointer_listener pointer_listener = {
     .enter = pointer_enter,
@@ -124,6 +141,10 @@ static const struct wl_pointer_listener pointer_listener = {
     .motion = pointer_motion,
     .button = pointer_button,
     .axis = pointer_axis,
+    .frame = pointer_frame,
+    .axis_source = pointer_axis_source,
+    .axis_stop = pointer_axis_stop,
+    .axis_discrete = pointer_axis_discrete,
 };
 
 static void relative_motion(UNUSED void *data, UNUSED struct zwp_relative_pointer_v1 *relative,
@@ -165,12 +186,16 @@ static void keyboard_modifiers(UNUSED void *data, UNUSED struct wl_keyboard *k,
 			       UNUSED uint32_t latched, UNUSED uint32_t locks,
 			       UNUSED uint32_t group) {}
 
+static void keyboard_repeat_info(UNUSED void *data, UNUSED struct wl_keyboard *k,
+				 UNUSED int32_t rate, UNUSED int32_t delay) {}
+
 static const struct wl_keyboard_listener keyboard_listener = {
     .keymap = keyboard_keymap,
     .enter = keyboard_enter,
     .leave = keyboard_leave,
     .key = keyboard_key,
     .modifiers = keyboard_modifiers,
+    .repeat_info = keyboard_repeat_info,
 };
 
 /* --- touch */
@@ -536,15 +561,20 @@ static bool cmd_drag(int argc, char **argv) {
 	wl_data_source_add_listener(source, &source_listener, NULL);
 	wl_data_source_offer(source, "text/plain");
 	wl_data_source_set_actions(source, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-	if (argc > 2 && !bad) {
+	bool with_icon = argc > 2 && strcmp(argv[2], "icon") == 0;
+	if (argc > 2 && !bad && !with_icon) {
 		struct window *window = must(find_window(argv[2]));
 		struct xdg_toplevel_drag_v1 *drag =
 		    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(must(toplevel_drags),
 								       source);
 		xdg_toplevel_drag_v1_attach(drag, window->toplevel, 8, 8);
 	}
-	wl_data_device_start_drag(must(data_device), source, w->surface, NULL,
+	struct wl_surface *icon = with_icon ? wl_compositor_create_surface(must(compositor)) : NULL;
+	wl_data_device_start_drag(must(data_device), source, w->surface, icon,
 				  bad ? 0 : last_serial);
+	if (icon != NULL) {
+		surface_draw(icon, 40, 40, 0x80);
+	}
 	return true;
 }
 
@@ -688,7 +718,7 @@ void input_global(struct wl_registry *registry, uint32_t name, const char *inter
 		uint32_t version;
 		void **object;
 	} globals[] = {
-	    {&wl_seat_interface, 1, (void **)&seat},
+	    {&wl_seat_interface, 5, (void **)&seat},
 	    {&zwlr_virtual_pointer_manager_v1_interface, 1, (void **)&virtual_pointers},
 	    {&zwp_virtual_keyboard_manager_v1_interface, 1, (void **)&virtual_keyboards},
 	    {&zwp_tablet_manager_v2_interface, 1, (void **)&tablets},

@@ -708,6 +708,10 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"input.accel_speed\", 1.5)",
 	    "config(\"input.accel_profile\", \"fast\")",
 	    "config(\"presel_feedback_mode\", \"over\")",
+	    "input(\"type:mouse\", {natural_scroll = true})",
+	    "input(\"A: B Touchpad\", {tablet_output = \"DP-1\"})",
+	    "input(\"A: B Touchpad\", {scroll_speed = 101})",
+	    "input(\"\", {natural_scroll = true})",
 	    "config(\"blur.tiled_backdrop\", \"wallpaper exact\")", /* two of its words */
 	    "config(\"overview.mode\", \"\")",
 	    "config(\"overview.filter\", \"current\")",
@@ -762,7 +766,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config(\"input.accel_speed\", -0)\n"
 		       "config(\"shadow.offset_x\", -4)\n"
-		       "config{[\"overview.mode\"] = \"activities\", pointer_action3 = \"none\"}\n"
+		       "config{[\"overview.mode\"] = \"switch\", pointer_action3 = \"none\"}\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);
