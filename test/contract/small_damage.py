@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A client that changes a few pixels, as the cursor of a terminal does, makes shale draw only these, whatever
-shale adds to its window (shale-uhce.5). The screen shows the change and nothing else moves."""
+shale adds to its window (shale-uhce.9). The screen shows the change and nothing else moves."""
 import sys
 import time
 from pathlib import Path
