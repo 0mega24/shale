@@ -22,6 +22,8 @@ from stream import Stream  # noqa: E402
 SEED = int(os.environ.get('RANDOM_SEED') or sys.argv[1])
 STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 150
 MAX_WINDOWS = 7
+# A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md).
+CELLS = SEED % 2 == 0
 # The name of a window starts with its kind, and the rule goes by the name.
 RULES = {
     'plain': {},
@@ -322,6 +324,28 @@ class Walk:
         self.try_ipc('node', node, *command)
         return window.name, command
 
+    def empty_cells(self):
+        """Of the focused subspace. A preselected space counts too."""
+        def leaves(node):
+            children = [node[k] for k in ('first_child', 'second_child') if node.get(k)]
+            return [leaf for child in children for leaf in leaves(child)] if children else [node]
+        root = self.session.query('-T')['root']
+        return [leaf['id'] for leaf in leaves(root) if not leaf['client']] if root else []
+
+    def cells(self):
+        """Empty cells come, and a window goes to one, or they swap, or one gets the focus."""
+        if not CELLS or not self.shown():
+            return False
+        window, node = self.pick()
+        commands = [('node', '-i'), ('subspace', self.subspace(), '--add-void', node), ('node', node, '--split', 'east', '3'),
+                    ('node', node, '-p', self.rng.choice(['west', 'south']))]
+        if empty := self.empty_cells():
+            cell = self.rng.choice(empty)
+            commands += [('node', node, '-s', cell), ('node', node, '-n', cell), ('node', cell, '-f')] * 2
+        command = self.rng.choice(commands)
+        self.try_ipc(*command)
+        return window.name, command
+
     def hide(self):
         if not self.shown():
             return False
@@ -394,6 +418,8 @@ class Walk:
 
     def check_refocus(self, window):
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
+        if CELLS:
+            return  # the frames of empty cells are drawn again
         def perf():
             return self.session.query('--perf')
         for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus
@@ -515,7 +541,9 @@ class Walk:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
             counts = corner and (w['state'] in ('floating', 'fullscreen')
                                  or w['visible'] and w['monitor']['id'] not in full)
-            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
+            # A sticky window is on the whole workspace, and shale can name another part of it than before.
+            subspace = w['subspace']['name' if 'sticky' in self.windows[w['app_id']].flags else 'id']
+            places[w['app_id']] = (w['state'], subspace, w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.monitors():
             places[m['connector']] = (self.session.ipc('query', '--subspaces', '-m', m['name']).split(), sorted(
@@ -575,7 +603,7 @@ class Walk:
         """A window capture, frame after frame. A lock ends it."""
         names = [name for name in self.shown() if self.windows[name].client.program == 'WAYLAND_CLIENT_BIN'
                  and self.windows[name] not in self.recorded]
-        if self.locker or not names:
+        if CELLS or self.locker or not names:
             return False
         self.recorder = self.recorder or self.session.client()
         name = self.rng.choice(names)
@@ -630,7 +658,7 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
+STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
                 Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
                 Walk.lock: 1, Walk.record: 3}
