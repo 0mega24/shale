@@ -158,7 +158,7 @@ static struct wp_alpha_modifier_v1 *alpha_manager;
 static struct wp_presentation *presentation;
 static struct zxdg_decoration_manager_v1 *decoration_manager;
 static struct org_kde_kwin_server_decoration_manager *kde_manager;
-static uint32_t preferred_scale, decoration_mode, kde_mode;
+static uint32_t preferred_scale, decoration_mode, kde_mode, kde_answers;
 static bool feedback_done, feedback_presented;
 static void scale_preferred(void *d, struct wp_fractional_scale_v1 *o, uint32_t value) {
 	(void)d;
@@ -181,10 +181,15 @@ static void kde_default(void *d, struct org_kde_kwin_server_decoration_manager *
 }
 static const struct org_kde_kwin_server_decoration_manager_listener kde_manager_listener = {
     .default_mode = kde_default};
+/* Like GTK 3: it draws its own title bar and says so after each answer that is another mode. */
 static void kde_configure(void *d, struct org_kde_kwin_server_decoration *o, uint32_t mode) {
 	(void)d;
-	(void)o;
 	kde_mode = mode;
+	kde_answers++;
+	if (mode != ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT) {
+		org_kde_kwin_server_decoration_request_mode(
+		    o, ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT);
+	}
 }
 static const struct org_kde_kwin_server_decoration_listener kde_listener = {.mode = kde_configure};
 static void feedback_output(void *d, struct wp_presentation_feedback *f, struct wl_output *o) {
@@ -2003,8 +2008,12 @@ int main(void) {
 								    NULL);
 			org_kde_kwin_server_decoration_request_mode(
 			    decoration, ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT);
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			REQUIRE(kde_mode == ORG_KDE_KWIN_SERVER_DECORATION_MODE_SERVER);
+			for (int i = 0; i < 10; i++) {
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
+			printf("kde-answers=%u\n", kde_answers);
+			REQUIRE(kde_answers == 2); /* the default, then the wish of the client */
+			REQUIRE(kde_mode == ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT);
 			org_kde_kwin_server_decoration_release(decoration);
 		} else if (!strcmp(command, "foreign-parent\n")) {
 			REQUIRE(foreign_manager);
