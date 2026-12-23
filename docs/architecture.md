@@ -19,7 +19,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `src/window/` | Wayland and X11 windows, the split tree, floating windows, rules, the scratchpad |
 | `src/shell/` | Layer surfaces, the lock, the Overview, idle, the protocols that a bar uses |
 | `src/render/` | Blur, borders, corners, opacity and animations |
-| `src/base/` | What needs no window: log, geometry, child processes, the session environment |
+| `src/base/` | What needs no window and no wlroots: log, geometry, child processes, the session environment |
 | `src/core/` | The window model of stage 6 ([below](#the-core-library)) |
 | `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config/config.c` has the key table |
 | `src/events/` | State records and the [event stream](stream.md) ([below](#state-records)) |
@@ -31,6 +31,10 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `contrib/` | The installed session files ([session](session-integration.md)) the generated `reference-config.lua`, and example plugins |
 | `nix/` | NixOS and home-manager modules, their options and tests |
 | `subprojects/` | Pins of wlroots, SceneFX, wayland-protocols and yyjson. Only the wraps are tracked |
+
+`make includes` (in `make quick`) holds these borders: `src/core/` and `src/base/` include no wlroots, only
+`src/config/` includes Lua, the others use `ipc/server.h` and not `ipc/ipc.h`, and only `src/render/` and
+`src/output/` touch private fields of wlroots and SceneFX.
 
 `meson.build` defines the build, `flake.nix` the Nix shell, package and checks, and the `Makefile` each
 command (`make help`).
