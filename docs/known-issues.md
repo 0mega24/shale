@@ -16,7 +16,7 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 ## wlroots and SceneFX
 
 - **SceneFX after `b96cb6c`** (`248f696`, gradients) moves `wlr_scene_rect.color` into `fill.solid_color`. A newer pin
-  needs `src/render/fx.c` and the idle and session-lock tests changed first.
+  needs `src/render/blur_path.c` and the idle and session-lock tests changed first.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
   (`wake_xwm` in `src/window/xwayland.c`). Remove that when wlroots reads the queue itself.

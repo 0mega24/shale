@@ -9,8 +9,10 @@
 #define wlr_xwayland_surface_configure test_configure
 #define shale_tree_relayout test_relayout
 #include "shale.h"
-/* NOLINTNEXTLINE(bugprone-suspicious-include): includes unit under test */
-#include "window/xwayland.c"
+/* NOLINTBEGIN(bugprone-suspicious-include): includes unit under test */
+#include "window/xwayland_order.c"
+#include "window/xwayland_surface.c"
+/* NOLINTEND(bugprone-suspicious-include) */
 
 static int configures, relayouts;
 static struct wlr_box configured;

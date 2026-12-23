@@ -109,7 +109,7 @@ first, on its own close request and on an early unmap listener, and animates the
 
 SceneFX keeps one blurred picture of the background for each output. A window that reads it costs little. Live
 blur renders again whatever is below the window, each time that something changes within reach of the kernel:
-a key press in a transparent terminal is enough. `backdrop_path()` in `fx.c` decides for each window:
+a key press in a transparent terminal is enough. `backdrop_path()` in `blur_path.c` decides for each window:
 
 - A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
   edge is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
