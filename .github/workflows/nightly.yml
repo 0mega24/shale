@@ -17,3 +17,14 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/ci-phase.sh check-full make check-full
+
+  # Early warning of what the next pin needs. It may fail: the pins still build.
+  newest-deps:
+    runs-on: [self-hosted, nixmox, big]
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: scripts/ci-phase.sh newest-deps make check-deps ARGS=--build
