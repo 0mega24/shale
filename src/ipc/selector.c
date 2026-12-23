@@ -477,3 +477,35 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 		return NULL;
 	}
 }
+
+static bool output_matches_name(struct shale_output *output, const char *name) {
+	if (output->monitor != NULL && strcmp(output->monitor->name, name) == 0) {
+		return true;
+	}
+	if (output->wlr_output->name != NULL && strcmp(output->wlr_output->name, name) == 0) {
+		return true;
+	}
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
+	return strcmp(identity, name) == 0;
+}
+
+struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
+						 const struct ipc_selector *sel) {
+	if (sel->ref == SEL_NAME) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output_matches_name(output, sel->name)) {
+				return output;
+			}
+		}
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->monitor == NULL && strcmp(output->name, sel->name) == 0) {
+				return output;
+			}
+		}
+		return NULL;
+	}
+	struct shale_monitor *monitor = ipc_selector_resolve_monitor_ptr(server, sel);
+	return monitor != NULL ? monitor->output : NULL;
+}

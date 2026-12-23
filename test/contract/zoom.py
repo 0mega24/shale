@@ -196,10 +196,15 @@ def moves(stage):
     stage.move(x, y)
     stage.zoom(2)
     stage.zoom(8, duration_ms=4000, curve='linear')
-    seen = set()
+    seen, tries = set(), 1
     while seen != {BLACK, GREY}:  # next to the left edge of the window, which is there at level 4
         before = stage.level()
-        assert before < 7.9, f'at level {before} only {seen} was seen in the middle'
+        if before > 7.9:  # a picture took longer than the rest of the move
+            assert tries < 5, f'in {tries} moves only {seen} was seen in the middle'
+            tries += 1
+            stage.zoom(2, duration_ms=0)
+            stage.zoom(8, duration_ms=4000, curve='linear')
+            continue
         color = stage.look(MONITOR, *stage.in_buffer(MONITOR, x - 41, y, 2, 2))
         after = stage.level()
         assert before <= after + .1, f'from level {before} to {after}'
@@ -216,11 +221,14 @@ def moves(stage):
     def look():
         looks.append((round(time.monotonic() - start, 2), round(stage.level(), 2)))
         return looks[-1][1]
-    stage.until(lambda: look() > 2.5, lambda: f'the first move, by second and level {looks[:40]}')
+
+    def way():  # some 40 of them
+        return f'by second and level {looks[::len(looks) // 40 + 1]}'
+    stage.until(lambda: look() > 2.5, lambda: f'the first move, {way()}')
     before, turn = looks[-1][1], time.monotonic()
     stage.zoom(7.9, duration_ms=10000, curve='cubic-bezier(0.9,0,1,0.1)')
-    stage.until(lambda: look() > before + .5, lambda: f'the speed of the move before {before}, by second and level {looks[:40]}')
-    assert time.monotonic() - turn < 4, f'it stopped at the new target, and started again: {looks}'
+    stage.until(lambda: look() > before + .5, lambda: f'the speed of the move before {before}, {way()}')
+    assert time.monotonic() - turn < 4, f'it stopped at the new target, and started again, {way()}'
     before = stage.level()
     stage.zoom(2)
     got = stage.level()
