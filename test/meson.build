@@ -359,6 +359,7 @@ if wayland_client.found()
     'SLOW_LISTEN_SO': slow_listen,
     'FAIL_BACKEND_START_SO': fail_backend_start,
     'FAKE_EDID_SO': fake_edid,
+    'HALF_POSITION_SO': shared_library('half_position', 'support/half_position.c', dependencies: [dependency('glesv2')]),
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
@@ -393,6 +394,7 @@ if wayland_client.found()
     {'name': 'three_monitor', 'prog': 'contract/three_monitor.sh', 'bins': headless},
     {'name': 'reference_config', 'prog': 'contract/reference_config.py', 'bins': []},
     {'name': 'border_corner', 'prog': 'contract/border_corner.py', 'bins': headless},
+    {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': headless + ['HALF_POSITION_SO']},
     {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': headless},
     {'name': 'open_fade', 'prog': 'contract/open_fade.py', 'bins': headless},
     {'name': 'overview_live', 'prog': 'contract/overview_live.py', 'bins': headless},
