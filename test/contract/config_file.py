@@ -43,7 +43,7 @@ config("border_width", -1) --> config: -1 for border_width is not from 0 to 1000
 config("border_width", 10001) --> config: 10001 for border_width is not from 0 to 10000
 config("border_width", 1e20) --> config: invalid value '1e+20' for border_width
 config{border_width = "wide"} --> config: invalid value 'wide' for border_width
-config("bindings.chain_timeout_ms", -5) --> config: -5 for bindings.chain_timeout_ms is not from 0 to 2.14748e+09
+config("bindings.chain_timeout_ms", -5) --> config: -5 for bindings.chain_timeout_ms is not from 0 to 2147483647
 config("shadow.offset_x", -10001) --> config: -10001 for shadow.offset_x is not from -10000 to 10000
 config("keyboard.repeat_rate", 1001) --> config: 1001 for keyboard.repeat_rate is not from 0 to 1000
 config("keyboard.layout", "nosuchlayout") --> keyboard settings are invalid (layout 'nosuchlayout')
@@ -79,7 +79,8 @@ rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state
 rule("x", {layer="top"}) --> rule('x', ...): invalid value 'top' for layer, not one of: below normal above ==> x{}
 rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky ==> x{}
 rule("x", {opacity="half"}) --> rule('x', ...): invalid value 'half' for opacity ==> x{}
-rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2.14748e+09 ==> x{}
+rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2147483647 ==> x{}
+rule("x", {center=true, sticky=true}) --> rule('x', ...): no option 'center' ==> x{sticky=true}
 rule("x", {workspace="two words"}) --> rule('x', ...): option 'workspace' has a space in its value ==> x{}
 rule("x", {size="800"}) --> rule('x', ...): invalid value '800' for size ==> x{}
 rule("x", {size="800x"}) --> rule('x', ...): invalid value '800x' for size ==> x{}

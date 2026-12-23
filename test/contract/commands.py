@@ -47,7 +47,7 @@ NODE = [
     ('move to a side', f'{AB}; node b -v west; tree b|a'),
     # the place of a floating window
     ('move and resize', 'ipc config border_width 0; open a; node -t floating; box a 320 144 640 432; '
-     'node -v 15 20; box a 335 164 640 432; node -z left 16 0; box a 351 164 624 432; node -z bottom 0 12; box a 351 164 624 444'),
+     'refused a_number_from_-1000000_to_1000000,_got node -v 2000000 0; node -v 15 20; box a 335 164 640 432; node -z left 16 0; box a 351 164 624 432; node -z bottom 0 12; box a 351 164 624 444'),
     # flags and layers
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),

@@ -370,7 +370,7 @@ static bool check_value(struct shale_config_kv kv, enum config_type type, char *
 	const struct number_range *range = lookup_range(kv.key, type);
 	if (range != NULL && kv.value[0] != '\0' &&
 	    (atof(kv.value) < range->min || atof(kv.value) > range->max)) {
-		snprintf(err, errlen, "%s for %s is not from %g to %g", kv.value, kv.key,
+		snprintf(err, errlen, "%s for %s is not from %.10g to %.10g", kv.value, kv.key,
 			 range->min, range->max);
 		return false;
 	}
