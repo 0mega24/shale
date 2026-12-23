@@ -10,4 +10,6 @@ export TMPDIR=/tmp
 # shellcheck disable=SC2016 # the inner shell expands "$@"
 exec unshare --user --map-current-user --keep-caps --mount --net bash -euc '
 	mount -t tmpfs -o mode=1777 tmpfs /tmp
+	SHALE_TEST_NAMESPACE=$(readlink /proc/self/ns/mnt) # own_processes() of session.py asks for it
+	export SHALE_TEST_NAMESPACE
 	exec setpriv --ambient-caps=-all "$@"' isolate "$@"

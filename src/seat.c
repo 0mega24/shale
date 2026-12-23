@@ -506,7 +506,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
 	bool same_surface = prev_root == root_surface;
-	if (!same_surface && prev_toplevel != NULL) {
+	/* In a drag the seat keeps its surface, also when another window got the focus. */
+	if (prev_toplevel != NULL && (!same_surface || prev_toplevel != toplevel)) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
 	if (toplevel->node == NULL && toplevel->scratchpad_entry == NULL) {

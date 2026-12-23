@@ -584,7 +584,6 @@ struct shale_move_chord {
 };
 
 struct shale_overview_card;
-struct shale_overview_workspace;
 
 struct shale_overview_options {
 	const char *mode;
@@ -612,10 +611,8 @@ struct shale_overview {
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *dim;
-	struct wl_list cards;	   /* shale_overview_card.link */
-	struct wl_list workspaces; /* shale_overview_workspace.link */
+	struct wl_list cards; /* shale_overview_card.link */
 	struct shale_overview_card *selected;
-	struct shale_overview_workspace *selected_workspace;
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
 	uint32_t transition_duration_ms;
@@ -632,7 +629,6 @@ struct shale_overview {
 	bool action_pending;
 	bool pending_by_pointer;
 	uint32_t pending_node_id;
-	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
 	xkb_keysym_t suppress_release;
 };
@@ -2175,8 +2171,9 @@ void shale_syncobj_track_scene(struct shale_server *server);
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
-void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
-					const struct wlr_box *clip);
+void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					struct fx_corner_radii corners);
+bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);

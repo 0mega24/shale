@@ -645,6 +645,19 @@ DRAGS = [
     ('the finger is up, and a later one is down',
      'finger down 7 a 50 50; finger down 8 a 60 50; finger up 7; a: drag a; finger up 8',
      {'a': 'down 7 50 50; down 8 60 50; up 7; drag-cancelled; up 8'}),
+    ('by pen, to another screen: the drag takes the pen as the pointer',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; stylus up s 90 80; '
+     'stylus out s 90 80',
+     {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; leave; drag-dropped; '
+           'drag-finished; drag-cancelled',
+      'b': 'drag-enter 60 60; drag-leave',
+      's': 'drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
+    ('the source goes away under the pen, and the next click is a click',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; a: drop-source; stylus up b 60 60; '
+     'stylus out b 60 60; to a 70 60; press; release',
+     {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; '
+           'enter 70 60; press; release',
+      'b': 'drag-enter 60 60; drag-leave; enter 60 60; leave', 's': 'leave'}),
     ('the client moves the window with the same finger',
      'node a -t floating; settle; forget; finger down 7 a 50 50; a: drag a; a: move a; finger motion 7 a 60 50; '
      'where a; finger up 7',
@@ -692,13 +705,16 @@ DRAGS = [
     ('over nothing it leaves the last window, and the release drops nothing',
      'to a 50 50; press; a: drag a; to b 90 80; move 1500 300; settle; release',
      {'a': 'enter 50 50; press; leave; drag-cancelled', 'b': 'leave; drag-enter 90 80; drag-leave'}),
+    ('the focus goes to another window in a drag and back: only one is active',
+     'to a 50 50; press; a: drag a; node b -f; node a -f; settle; release',
+     {'a': 'enter 50 50; press; leave; drag-cancelled; enter 50 50'}),
 ]
 
 
 def drags():
     with Stage() as stage:
         stage.do('ipc desktop -n home')
-        three(stage, 'pointer', 'keyboard', 'touch', 'drag')
+        three(stage, 'pointer', 'keyboard', 'touch', 'pen', 'drag')
         run(stage, DRAGS)
 
 
@@ -763,12 +779,17 @@ KEYBOARD = [
 
 
 # What is asked while a launcher has the keyboard, and who has it when the launcher closes: the last one asked for.
+# A new window that would get the focus asks for it.
 # h is on a hidden desktop, and d in the scratchpad pad.
 LAUNCHER = [
     ('', 'b'), ('node h -f', 'h'), ('node h -f; ipc desktop -f HEADLESS-1/home', 'b'), ('ipc desktop -f HEADLESS-1/away', 'h'),
     ('ipc monitor -f HEADLESS-2', 's'), ('node h -f; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad', 'd'),
     ('ipc scratchpad hide pad', 'b'), ('ipc scratchpad toggle pad; node h -f', 'h'),
-    ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b'), ('t: open t; node t -f; t: close t', 'b')]
+    ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b'), ('t: open t', 't'),
+    ('t: open t; t: close t', 'b'), ('node h -f; t: open t', 't'), ('t: open t; node h -f', 'h'),
+    ('t: open t; ipc desktop -f HEADLESS-1/away', 'h'), ('node h -f; ipc rule -a t desktop=away; t: open t', 'h'),
+    ('ipc rule -a t desktop=away follow=on; t: open t', 't'), ('ipc rule -a t hidden=on; t: open t', 'b'),
+    ('node b -t fullscreen; t: open t; node b -t tiled', 'b')]
 
 
 # A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
@@ -810,13 +831,15 @@ def launcher(stage):
         # The last request counts until no layer has the keyboard, whichever had it then (shale-abk6.33)
         for opened, closed in ((f'{first}; {requests}', ['bar']), (f'{first}; {requests}; {second}', ['bar', 'card']),
                                (f'{first}; {second}; {requests}', ['card', 'bar'])):
-            stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {opened}')
+            stage.do(f'ipc rule -r all; ipc desktop -f HEADLESS-1/home; node b -f; {opened}')
             for number, layer in enumerate(closed):
                 got, top = typed(), 'card' if 'card' in closed[number:] else 'bar'
                 assert got == [top], f'{opened}, before {layer} of {closed} closes: {got} has the keyboard, not {top}'
                 stage.do(f'{layer}: close {layer}')
             got = typed()
             assert got == [want], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+            if 't' in stage.windows():
+                stage.do('t: close t')
     # A window that gets the keyboard ends the wait: the next launcher does not bring the old request back.
     stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {first}; node h -f; bar: layer bar top 32 demand; '
              'ipc scratchpad toggle pad; bar: close bar')

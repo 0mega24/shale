@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <linux/input-event-codes.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
@@ -171,7 +172,11 @@ static void requested(struct wl_listener *listener, void *data) {
 	    !pointer && allowed &&
 	    wlr_seat_validate_touch_grab_serial(dnd->seat, event->origin, event->serial, &point) &&
 	    point->touch_id == (int32_t)dnd->seat->touch_state.grab_id;
-	if (!pointer && !touch) {
+	/* wlroots has no drag by pen: the pen goes on as the pointer. */
+	bool pen = !pointer && !touch && allowed && dnd->seat == s->seat &&
+		   !shale_input_press_held(s) &&
+		   shale_tablet_claim_press(s, event->origin, event->serial);
+	if (!pointer && !touch && !pen) {
 		if (event->drag->source) {
 			wlr_data_source_destroy(event->drag->source);
 		} else {
@@ -195,8 +200,13 @@ static void requested(struct wl_listener *listener, void *data) {
 			wl_signal_add(&dnd->icon->node.events.destroy, &dnd->icon_destroy);
 		}
 	}
-	if (pointer) {
+	if (pointer || pen) {
 		wlr_seat_start_pointer_drag(dnd->seat, dnd->drag, event->serial);
+		if (pen) {
+			/* Only the drag gets this press: its release is the pen that goes up. */
+			wlr_seat_pointer_notify_button(dnd->seat, shale_now_msec(), BTN_LEFT,
+						       WL_POINTER_BUTTON_STATE_PRESSED);
+		}
 	} else {
 		wlr_seat_start_touch_drag(dnd->seat, dnd->drag, event->serial, point);
 	}

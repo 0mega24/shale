@@ -11,6 +11,8 @@ import tempfile
 import time
 
 
+# Meson ends a test with SIGTERM: leave through __exit__, which stops the programs.
+signal.signal(signal.SIGTERM, lambda *_: sys.exit('ended by SIGTERM'))
 HANG = 20  # s without an answer: far more than a busy machine needs
 
 
@@ -133,8 +135,7 @@ class DesktopSession:
         self.streams.append(stream)
         p = subprocess.Popen(args, env=self.env | (extra or {}), text=True,
                              stdin=subprocess.PIPE if pipe else subprocess.DEVNULL,
-                             stdout=subprocess.PIPE if pipe else stream, stderr=stream,
-                             start_new_session=True)
+                             stdout=subprocess.PIPE if pipe else stream, stderr=stream)
         self.processes.append(p)
         return p, path
 
@@ -188,18 +189,17 @@ class DesktopSession:
         return Image.frombytes('RGB', (width, height), pixels)
 
     def __exit__(self, kind, value, traceback):
-        if kind:
-            for path in self.path.glob('*.log'):
-                print(path.name, path.read_text()[-2000:])
         for p in reversed(self.processes):
-            if p.poll() is None:
-                os.killpg(p.pid, signal.SIGTERM)
+            p.send_signal(signal.SIGKILL if kind else signal.SIGTERM)  # Meson waits half a second, and shale can hang
         for p in reversed(self.processes):
             try:
                 p.wait(timeout=4)
             except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
+                p.kill()
                 p.wait()
+        if kind:
+            for path in self.path.glob('*.log'):
+                print(path.name, path.read_text(errors='replace')[-2000:])
         for stream in self.streams:
             stream.close()
         if self.temporary:

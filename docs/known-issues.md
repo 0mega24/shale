@@ -22,7 +22,8 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button
-  over an empty place.
+  over an empty place. A pen drags as the pointer, and the program hears that the pen is up: Qt 6 ends its drag then,
+  GTK 4 does not.
 
 ## Programs
 
