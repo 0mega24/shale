@@ -68,6 +68,12 @@ void input_forget(struct wl_surface *surface) {
 	for (size_t i = 0; i < FINGERS; i++) {
 		fingers[i] = fingers[i] == surface ? NULL : fingers[i];
 	}
+	if (locked != NULL && zwp_locked_pointer_v1_get_user_data(locked) == surface) {
+		zwp_locked_pointer_v1_set_user_data(locked, NULL);
+	}
+	if (confined != NULL && zwp_confined_pointer_v1_get_user_data(confined) == surface) {
+		zwp_confined_pointer_v1_set_user_data(confined, NULL);
+	}
 }
 
 /* wayland-scanner sets the parameters of the listeners. */

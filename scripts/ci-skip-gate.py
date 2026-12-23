@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-"""Reject test skips in a Meson JSON log, except the allow-listed reasons."""
+"""Reject each test skip in a Meson JSON log: a missing tool or device is a fault of the runner."""
 
 import json
 import sys
-
-DRM_REASON = 'SKIP: no usable DRM render node'
-
-# Test name -> the one SKIP line that is allowed for it. Runners have no DRM device, so
-# wayland_legacy-drm cannot run there. A missing tool (Pillow, grim, slurp, xdotool) is an
-# environment fault: it is not allowed and fails the gate.
-ALLOWED = {
-    'wayland_legacy-drm': DRM_REASON,
-}
 
 
 def main(path):
@@ -24,13 +15,8 @@ def main(path):
             if test['result'] != 'SKIP':
                 continue
             name = test['name'].split(':')[-1]
-            output = test.get('stdout') or ''
-            skips = [s for s in output.splitlines() if s.startswith('SKIP:')]
-            if name in ALLOWED and skips == [ALLOWED[name]]:
-                print(f'Allowed skip: {name}: {ALLOWED[name]}')
-            else:
-                rejected.append(name)
-                print(f'Unexpected skip: {name}: {output.strip()}', file=sys.stderr)
+            rejected.append(name)
+            print(f'Unexpected skip: {name}: {(test.get("stdout") or "").strip()}', file=sys.stderr)
     if not count:
         raise ValueError('test log is empty')
     if rejected:

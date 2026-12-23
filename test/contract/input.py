@@ -717,7 +717,7 @@ DRAGS = [
      {'a': 'enter 50 50; press; leave; drag-cancelled; enter 50 50'}),
     ('a drag out of a menu: it is still one after the drag, and a click on another window closes it',
      'to a 50 50; press; release; a: popup menu a 100 100 40 40 grab; to a 110 110; press; a: drag menu; '
-     'to b 60 60; settle; release; to b 70 60; press; release',
+     'to b 60 60; settle; release; heard a drag-cancelled; to b 70 60; press; release',
      {'a': 'press; release; mapped menu; leave; enter menu 10 10; press menu; leave menu; drag-dropped; '
            'drag-finished; drag-cancelled; closed menu; unfocus',
       'b': 'drag-enter 60 60; drop text/plain; drag-leave; focus; enter 70 60'}),
