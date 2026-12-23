@@ -281,8 +281,8 @@ struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *se
 							 const struct ipc_selector *sel);
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel);
-struct shale_output *shale_output_resolve(struct shale_server *server,
-					  const struct ipc_selector *sel);
+struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
+						 const struct ipc_selector *sel);
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd);
 

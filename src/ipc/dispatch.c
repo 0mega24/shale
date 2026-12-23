@@ -678,7 +678,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_monitor_command *cmd) {
 	struct shale_monitor *m = ipc_selector_resolve_monitor_ptr(server, &cmd->target);
-	struct shale_output *output = shale_output_resolve(server, &cmd->target);
+	struct shale_output *output = ipc_selector_resolve_output(server, &cmd->target);
 	struct shale_output_config config = {0};
 	bool has_output_action = false;
 	bool has_logical_action = false;
@@ -787,9 +787,10 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 					return resp_err("no such output");
 				}
 				shale_output_unmirror(server, output);
-			} else if (!shale_output_mirror(server, output,
-							shale_output_resolve(server, &act->sel),
-							err, sizeof(err))) {
+			} else if (!shale_output_mirror(
+				       server, output,
+				       ipc_selector_resolve_output(server, &act->sel), err,
+				       sizeof(err))) {
 				return resp_err("%s", err);
 			}
 			m = output != NULL ? output->monitor : NULL;
