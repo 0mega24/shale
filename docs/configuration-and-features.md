@@ -578,12 +578,8 @@ The read-only JSON surfaces are:
 - SceneFX/effect state;
 - live performance counters;
 - identity-bearing monitor objects;
-- dumpable runtime state (config, rules, bindings, monitor desktop rings);
+- runtime state (config, rules, bindings, monitor desktop rings);
 - newline-delimited event objects.
-
-The state loader intentionally does not recreate live clients or the BSP tree.
-It restores config, rules, bindings, and monitor desktop rings after validating
-the complete document.
 
 ### Events
 
@@ -603,7 +599,7 @@ all events.
 
 The current inventory, debt, later-stage features and release gates live only in
 `docs/roadmap.md`. This reference specifies available names and values;
-name coverage is checked by `scripts/check-user-surface-coverage.sh`.
+`make docs-check` compares the names with the code.
 
 Unknown keys and semantic value validation remain TD-06. Staging protects
 syntax/runtime evaluation errors, but invalid binding application is not fully

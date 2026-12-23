@@ -7,8 +7,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 cp "$ROOT/Makefile" "$tmp/"
-cat >"$tmp/bin/meson" <<'FAKE'
-#!/usr/bin/env bash
+# The Nix build sandbox has no /usr/bin/env.
+echo "#!$BASH" >"$tmp/bin/meson"
+cat >>"$tmp/bin/meson" <<'FAKE'
 [ "$1" != setup ] || { mkdir -p "$2" && touch "$2/build.ninja"; }
 [ -v PLANTED_PLAIN ] || echo "PLANTED_PLAIN is gone" >>"$FAKE_LOG"
 for name in DOLT_REMOTE_PASSWORD NTFY_TOKEN PLANTED_{TOKEN,PASSWORD,SECRET,KEY}; do

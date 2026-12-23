@@ -116,10 +116,11 @@ lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 typos: ## Spelling in code and docs
 	$(DEV) typos
 
-docs-check: ## Doc links, IPC verb coverage and the user-surface reference
+USERS ?=
+docs-check: ## Doc links, code and docs name the same things, no removed name (USERS="../dots": also there)
 	$(DEV) python3 scripts/check-docs.py
-	$(DEV) bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
-	$(DEV) bash scripts/check-user-surface-coverage.sh
+	$(DEV) python3 scripts/gen-reference.py --check
+	$(DEV) bash scripts/check-removed.sh $(USERS)
 
 shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n

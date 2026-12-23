@@ -427,8 +427,7 @@ select the render suite.
 
 | Script | Purpose |
 |---|---|
-| `scripts/check-ipc-verb-coverage.sh` | Compare documented IPC verbs with parser literals. |
-| `scripts/check-user-surface-coverage.sh` | Check documentation for user-facing names. |
+| `scripts/check-removed.sh` | Fail when a name from `docs/removed.md` is still in the tree. |
 | `scripts/check-docs.py` | Check that relative links in the docs resolve. |
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |
