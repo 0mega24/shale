@@ -63,6 +63,18 @@ With the software renderer the times are those of the CPU: good for a test of th
 **A row that costs nothing extra** can be right: new content does not draw the border or the shadow again, because
 they lie outside of it.
 
+**Does it still look the same?** Draw each effect at scale 1, 1.25, 1.5, 1.75 and 2 before and after the change, and compare:
+
+```sh
+make pictures ARGS=/tmp/before   # 50 pictures in half a minute
+make pictures ARGS=/tmp/after
+scripts/pictures.py --compare /tmp/before /tmp/after   # in the Nix shell
+```
+
+The same build gives the same pixels each time on the software renderer (`WLR_RENDERER_FORCE_SOFTWARE=1`). Each frame is
+a whole one, so a mistake in the damage does not show: `small_damage` is the test for that. The windows have opacity 0.5
+instead of 0.9, so that more of the blur comes through.
+
 ### RTX 5060, 2026-12-23
 
 Two runs of #389 with a free clock. The pixels are the same in both. The whole floating window (1280x864) or a whole tile
@@ -77,10 +89,9 @@ Two runs of #389 with a free clock. The pixels are the same in both. The whole f
 | usual profile | 2560x1440 | 0.694 and 0.747 | 11183305 |
 | usual profile, a tile | 2560x1440 | 0.537 and 0.525 | 10089245 |
 | recorded | 3840x2160 | 0.022 and 0.022 | 2488320 |
-| recorded, a window has `capture = false` | 3840x2160 | 0.195 and 0.195 | 12234240 |
+| recorded, a window has `capture = false` (#421) | 3840x2160 | 0.048 and 0.049 | 4976640 |
 
-The last row is from before the copy took only what changed. It draws 4976640 pixels now, and with an 8x16 change 256
-instead of 8294528. The GPU time of that is not measured yet.
+The last row was 0.195 ms and 12234240 pixels before #421, when shale copied the whole screen for each frame.
 
 An 8x16 change of the floating window:
 
@@ -90,6 +101,8 @@ An 8x16 change of the floating window:
 | opacity, live blur | 1.012 and 1.051 | 846658 |
 | usual profile | 0.656 and 0.507 | 852790 |
 | all | 0.536 and 1.086 | 910131 |
+| recorded, 3840x2160 (#421) | 0.004 and 0.004 | 128 |
+| recorded, a window has `capture = false`, 3840x2160 (#421) | 0.010 and 0.010 | 256 |
 
 **Do not compare the small rows with each other.** The GPU goes to a lower clock when it has little to do (P3, 2.0 to
 2.5 GHz and half the memory clock, instead of P0 and 2.86 GHz). So 8x16 pixels under live blur cost 0.5 to 1.1 ms, and
