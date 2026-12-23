@@ -189,9 +189,9 @@ def check_stuck(session, changes):
 
 
 def check_socket(session):
-    path = session.path/'shale-stream'
-    mode = path.stat().st_mode
-    assert stat.S_ISSOCK(mode) and stat.S_IMODE(mode) == 0o600, oct(mode)
+    for name in ('shale-stream', 'shale-socket'):
+        mode = (session.path/name).stat().st_mode
+        assert stat.S_ISSOCK(mode) and stat.S_IMODE(mode) == 0o600, (name, oct(mode))
     # A second shale in the same runtime folder takes its own name and leaves the first alone.
     second, _ = session.start([session.env['SHALE_BIN'], '-s', 'echo "$SHALE_STREAM" > "$XDG_RUNTIME_DIR/second"'], 'second')
     own = session.path/f'shale-stream-{second.pid}'
