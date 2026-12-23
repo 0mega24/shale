@@ -843,6 +843,7 @@ struct shale_server {
 	struct shale_dpoint hold_told; /* the place of the pointer that a held surface knows */
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
+	bool pointer_was_locked; /* until the next motion or press: the keyboard left the lock */
 	bool cursor_hidden;
 	struct wl_event_source *pointer_follow_idle;
 	const struct shale_toplevel *pointer_follow_toplevel;

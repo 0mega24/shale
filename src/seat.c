@@ -393,6 +393,8 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	struct wlr_seat *seat = server->seat;
 	struct wlr_xdg_popup *menu = open_menu(server);
 	struct wlr_surface *owner = menu != NULL ? shale_popup_owner(menu->base->surface) : NULL;
+	double dx = 0, dy = 0;
+	server->pointer_was_locked |= !shale_constraints_motion(server, &dx, &dy);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
@@ -893,6 +895,9 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy) {
 	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
+	if (surface != server->seat->pointer_state.focused_surface) {
+		server->pointer_was_locked = false;
+	}
 	if (surface == NULL) {
 		shale_xwayland_end_hold(server);
 		wlr_seat_pointer_notify_clear_focus(server->seat);
@@ -1060,12 +1065,16 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 		shale_pointer_enter(server, shale_toplevel_surface(search.next), point.x, point.y);
 		return;
 	}
+	server->pointer_was_locked &= !press;
 	if (!server->pointer_rebase_due) {
 		return;
 	}
 	bool settles = search.next != NULL || (x11 && shale_xwayland_behind(server));
 	if (settles && search.focused_shown && !press) {
 		return;
+	}
+	if (x11 && server->pointer_was_locked && surface == focused) {
+		return; /* A game can still hold the pointer, and takes a point for a motion. */
 	}
 	server->pointer_rebase_due = settles;
 	/* The same surface gets no new enter, so tell it the new point. */
@@ -1251,6 +1260,7 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
 				  struct shale_dpoint from) {
+	server->pointer_was_locked = false;
 	shale_zoom_follow(server);
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
