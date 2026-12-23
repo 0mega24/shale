@@ -23,9 +23,12 @@ struct window {
 	struct zwlr_layer_surface_v1 *layer;
 	int width, height; /* of the last configure; 0: the client chooses */
 	int drawn_width, drawn_height;
-	int margin;    /* of the buffer around the window */
-	bool cursor;   /* blink drew it */
-	bool no_alpha; /* the pixels have a color and alpha 0 */
+	int margin;	  /* of the buffer around the window */
+	bool cursor;	  /* blink drew it */
+	bool no_alpha;	  /* the pixels have a color and alpha 0 */
+	bool gpu, linear; /* wayland_gpu.c draws it */
+	struct wl_egl_window *egl_window;
+	void *egl_surface;
 	bool suspended;
 	bool mapped;
 	bool frozen;	 /* answers no configure until it thaws */
@@ -47,6 +50,13 @@ struct window *find_window(const char *name);
 /* "-" for a surface that is gone. */
 const char *surface_name(struct wl_surface *surface);
 void surface_draw(struct wl_surface *surface, int width, int height, int grey);
+
+/* wayland_gpu.c */
+extern struct zwp_linux_dmabuf_v1 *linux_dmabuf;
+/* False: the server takes no such buffer, and the window stays as it was. */
+bool gpu_start(struct window *w, bool linear);
+void gpu_draw(struct window *w, struct wl_surface *surface, int width, int height);
+void gpu_forget(struct window *w);
 
 void input_global(struct wl_registry *registry, uint32_t name, const char *interface);
 struct wl_seat *input_seat(void);

@@ -168,6 +168,7 @@ if wayland_client.found()
     'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
     'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
     'xdg-toplevel-drag-v1': wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml',
+    'linux-dmabuf-v1': wl_protocol_dir / 'stable/linux-dmabuf/linux-dmabuf-v1.xml',
     'fifo-v1': wl_protocol_dir / 'staging/fifo/fifo-v1.xml',
     'virtual-keyboard-unstable-v1': meson.project_source_root() / 'protocol/virtual-keyboard-unstable-v1.xml',
     'wlr-virtual-pointer-unstable-v1': wlr_protocol_dir / 'wlr-virtual-pointer-unstable-v1.xml',
@@ -438,11 +439,11 @@ if wayland_client.found()
   endif
   # The clients that the new tests share (shale-b8fe.4).
   wayland_test_client = executable('wayland_test_client',
-    files('clients/wayland_client.c', 'clients/wayland_input.c', 'clients/client_loop.c') +
+    files('clients/wayland_client.c', 'clients/wayland_gpu.c', 'clients/wayland_input.c', 'clients/client_loop.c') +
       ext_capture_client_generated + desktop_protocol_generated +
       [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c,
        constraint_client_h, constraint_client_c, relative_client_h, relative_client_c, gesture_client_h, gesture_client_c],
-    dependencies: [wayland_client, xkbcommon])
+    dependencies: [wayland_client, xkbcommon, dependency('wayland-egl'), dependency('egl'), dependency('glesv2')])
   shared_library('gpu_time', 'support/gpu_time.c', dependencies: [dependency('egl'), dependency('glesv2')]) # make bench ARGS=--effects
   if xcb.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),

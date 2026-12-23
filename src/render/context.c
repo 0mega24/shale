@@ -7,6 +7,7 @@
 #include "shale.h"
 
 #include <GLES3/gl3.h>
+#include <inttypes.h>
 #include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <string.h>
 #include <wlr/render/egl.h>
@@ -54,6 +55,13 @@ static void surface_alpha_update(struct uploading_surface *entry, struct wlr_sur
 	const char *version = (const char *)glGetString(GL_VERSION);
 	if (!attribs.has_alpha || version == NULL || strncmp(version, "OpenGL ES 2", 11) == 0) {
 		return;
+	}
+	if (!entry->ignores_alpha) {
+		struct wlr_dmabuf_attributes dmabuf = {0};
+		bool gpu = wlr_buffer_get_dmabuf(&surface->buffer->base, &dmabuf);
+		shale_log_debug("alpha reads as 1: texture %s, %s, modifier 0x%" PRIx64,
+				attribs.target == GL_TEXTURE_2D ? "2D" : "EXTERNAL_OES",
+				gpu ? "dmabuf" : "shared memory", dmabuf.modifier);
 	}
 	entry->ignores_alpha = true;
 	glBindTexture(attribs.target, attribs.tex);

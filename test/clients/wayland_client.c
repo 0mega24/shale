@@ -23,6 +23,8 @@
  * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
  * - alpha NAME opaque|clear: from the next draw on the pixels have a color and alpha 0, and the
  * opaque region is the whole window or empty.
+ * - gpu NAME [linear]: from the next draw on EGL draws the window, with alpha 0; linear: it is a
+ * linear dmabuf in the memory of the CPU. Says no-dmabuf NAME when the server takes none.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -47,6 +49,7 @@
 #include "ext-session-lock-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
 #include "idle-inhibit-unstable-v1-client-protocol.h"
+#include "linux-dmabuf-v1-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
@@ -150,6 +153,10 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 	 * of another width (docs/known-issues.md). */
 	int width = w->drawn_width >= 8 ? w->drawn_width & ~7 : 200;
 	int height = w->drawn_height > 0 ? w->drawn_height : 150;
+	if (w->gpu) {
+		gpu_draw(w, surface, width, height);
+		return;
+	}
 	int stride = width + 2 * margin, cursor = margin + 40;
 	uint32_t *pixels;
 	struct wl_buffer *buffer = make_buffer(
@@ -242,6 +249,7 @@ static void window_destroy(struct window *w) {
 		zwlr_layer_surface_v1_destroy(w->layer);
 	}
 	input_forget(w->surface);
+	gpu_forget(w);
 	if (w->content != NULL) {
 		wl_subsurface_destroy(w->inside);
 		wl_surface_destroy(w->content);
@@ -522,6 +530,13 @@ static bool cmd_alpha(UNUSED int argc, char **argv) {
 	wl_surface_set_opaque_region(drawn_surface(w), region);
 	wl_region_destroy(region);
 	w->no_alpha = true;
+	return true;
+}
+
+static bool cmd_gpu(int argc, char **argv) {
+	if (!gpu_start(must(find_window(argv[1])), argc > 2)) {
+		say("no-dmabuf %s", argv[1]);
+	}
 	return true;
 }
 
@@ -904,6 +919,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&ext_output_image_capture_source_manager_v1_interface, 1,
 	     (void **)&output_source_manager},
 	    {&ext_image_copy_capture_manager_v1_interface, 1, (void **)&capture_manager},
+	    {&zwp_linux_dmabuf_v1_interface, 3, (void **)&linux_dmabuf},
 	};
 	for (size_t i = 0; i < sizeof(globals) / sizeof(globals[0]); i++) {
 		if (strcmp(interface, globals[i].interface->name) == 0) {
@@ -975,8 +991,7 @@ static const struct command commands[] = {
     {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
     {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
-    {"full", 2, cmd_full},
-    {"alpha", 3, cmd_alpha},
+    {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},	{"gpu", 2, cmd_gpu},
 };
 
 static bool run_command(int argc, char **argv) {
