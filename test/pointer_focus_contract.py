@@ -22,8 +22,8 @@ WIDTH, HEIGHT = 1280, 720
 KEYS = ('focus_follows_pointer', 'pointer_follows_focus', 'pointer_follows_monitor')
 
 session = DesktopSession('config("border_width", 0)\n'
-                         'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}, '
-                         'close = {duration_ms = 3000}})\n')
+                         'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}, '
+                         'open = {duration_ms = 0}, geometry = {duration_ms = 0}, close = {duration_ms = 600000}})\n')
 session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
 failures = []
 
@@ -238,7 +238,7 @@ with session:
     # The content is 100x100 in the center of the window, the popup is at its corner.
     popup = center['C'][0] - 40, center['C'][1] - 40
     session.wait(lambda: session.capture('menu').getpixel(popup) == (192, 192, 192))
-    session.ipc('config', 'animation.profile', 'slow')
+    session.ipc('config', 'animation.profile', 'stands')
     for old, new, want, (x, y) in ((home, 'void', None, center['C']), (home, 'other', 'D', center['C']),
                                    ('menu', 'void', None, popup)):
         for act in ('motion', 'click'):
@@ -248,7 +248,6 @@ with session:
             move(100 if act == 'motion' else x, y)
             keys('focus_follows_pointer')
             session.ipc('desktop', '-f', f'{east}/{new}')
-            start = time.monotonic()
             if act == 'motion':
                 move(x, y)
             else:
@@ -257,20 +256,6 @@ with session:
             shown = session.ipc('query', '-D', '-d', 'focused').strip()
             check(focused() == want and shown == new,
                   f'{act} over {old} that fades out to {new}: the focus is {focused()} on {shown}')
-            assert time.monotonic() - start < 3, 'the fade was over before the ' + act
-    # A closed window that fades out over C takes no input either.
-    session.ipc('desktop', '-f', f'{east}/{home}')
-    client_e = spawn('E')
-    # Floating: C keeps its size when E closes, and is drawn below its center.
-    session.ipc('node', windows()['E']['id'], '-t', 'floating')
-    focus('A')
-    move(100, 100)
-    close('E', client_e)
-    start = time.monotonic()
-    focus('A')
-    move(*center['C'])
-    expect_focus('C', 'motion over a closed window that fades out')
-    assert time.monotonic() - start < 3, 'the fade was over before the motion'
     session.ipc('config', 'animation.profile', profile)
     close('D', client_d)
     menu.kill()
@@ -393,6 +378,22 @@ with session:
         session.input(button)
     focus('C')
     expect_pointer(*center['C'], 'focus change after a repeated press')
+
+    # Last, because its picture stands: a closed window that fades out over G takes no input.
+    # G draws at its size, so only the lookup below E finds it, and it keeps its size when E closes.
+    session.ipc('config', 'animation.profile', 'stands')
+    session.ipc('desktop', '-f', f'{east}/void')
+    keys('focus_follows_pointer')
+    spawn('G', SHALE_HEADLESS_POINTER='log')
+    client_e = spawn('E')
+    session.ipc('node', windows()['E']['id'], '-t', 'floating')
+    session.wait(lambda: windows()['G']['content_size'] == {'width': WIDTH, 'height': HEIGHT})
+    focus('A')
+    move(100, 100)
+    close('E', client_e)
+    focus('A')
+    move(*center['C'])
+    expect_focus('G', 'motion over a closed window that fades out')
 
 if failures:
     sys.exit(1)
