@@ -176,6 +176,7 @@ goes to its default in the same way.
 | `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up (shale-zv2) |
 | `bind()`, `bindings.*` | Next key press |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
+| `preview.max_fps` | At once |
 | `easymotion.*` | Next open; labels that are shown stay as they are |
 | `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
 | `scratch.*_ratio` | Next time a scratchpad is shown |
@@ -489,6 +490,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `overview.workspace_strip_height` | number | `0.30` | Fraction of each monitor reserved for its workspace strip |
 | `overview.workspace_background_color` | color | `#20242bd9` | Workspace miniature background |
 | `overview.activities_strip_height` | number | `0.16` | Fraction of each monitor reserved for the `activities` mode's workspace strip |
+| `preview.max_fps` | integer | `30` | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |
 | `monitor.primary` | monitor name | empty | Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary |

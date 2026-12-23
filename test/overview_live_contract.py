@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """shale-2cc.3: with the Overview open, the card of a window on screen follows what its client draws, also
-when the client draws in a subsurface or the Overview covers the window. A hidden client gets no frames, and
-without a change shale draws nothing."""
+when the client draws in a subsurface, or the Overview or another workspace covers the window. Without a change
+shale draws nothing."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -18,6 +18,7 @@ CASES = {
     'subsurface': ('sub', '#000000A0', True),
     'covered': ('root', '#000000FF', True),
     'hidden': ('root', '#000000A0', False),
+    'hidden subsurface': ('sub', '#000000A0', False),
 }
 
 
@@ -59,10 +60,6 @@ def run(name, target, dim, shown):
             for color in COLORS:
                 client.stdin.write(f'{target} {color}\n')
                 client.stdin.flush()
-                if not shown:
-                    time.sleep(1)
-                    assert 'painted' not in log.read_text(), 'a hidden client got a frame'
-                    return
                 wait_until(lambda: card(color) > 60, 3, f'{color} on the card')
                 wait_until(lambda: f'painted {color}' in log.read_text(), 3, f'the frame callback of {color}')
             time.sleep(.1)
