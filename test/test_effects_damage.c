@@ -50,10 +50,12 @@ static void run_case(int margin, double opacity) {
 	shale_config_init(&server);
 	shale_config_set(&server, "border_width", "0");
 	shale_config_set(&server, "corner.radius", "0");
-	shale_monitor_init_single(&server);
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.floating.entries);
+	shale_monitor_profile_store_init(&server);
+	shale_workspace_group_store_init(&server);
 	shale_scratchpad_init(&server);
+	shale_monitor_init_single(&server);
 	server.scene = wlr_scene_create();
 	assert(shale_fx_scene_init(&server));
 
@@ -149,8 +151,7 @@ static void run_case(int margin, double opacity) {
 	pixman_region32_fini(&surface.buffer_damage);
 	wlr_backend_destroy(backend);
 	wl_display_destroy(display);
-	free(server.mon->desk);
-	free(server.mon);
+	shale_placement_finish(&server);
 	struct shale_config_entry *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &server.config.entries, link) {
 		wl_list_remove(&entry->link);

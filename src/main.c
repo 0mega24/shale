@@ -601,11 +601,11 @@ int main(int argc, char *argv[]) {
 	shale_overview_init(&server);
 	wl_list_init(&server.floating.entries);
 	wl_list_init(&server.capture_toplevels);
+	shale_scratchpad_init(&server);
 	shale_monitor_init_single(&server);
 	shale_events_init(&server);
 	shale_output_init(&server);
 	shale_output_management_init(&server);
-	shale_scratchpad_init(&server);
 	shale_layer_shell_init(&server);
 	shale_session_lock_init(&server);
 	shale_surface_init(&server);

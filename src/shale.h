@@ -22,6 +22,11 @@
 
 #include "log.h"
 
+/* Core has its own struct shale_node. The one below leaves with the old tree (shale-h52t.10). */
+#define shale_node shale_core_node
+#include "core/model.h"
+#undef shale_node
+
 /* Small value types that stand in for adjacent same-typed parameters. */
 struct shale_config_kv {
 	const char *key;
@@ -280,13 +285,6 @@ struct shale_node {
 	struct shale_node *parent;
 	struct shale_toplevel *client;
 
-	/* A subtree root or floating window that a collapse moved: the role and desktop name it
-	 * returns to. Plain names, so nothing dangles. Empty role = at home. */
-	struct shale_node_home {
-		char role[64];
-		char desktop[64];
-	} home;
-
 	enum shale_node_state state;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
@@ -327,6 +325,7 @@ struct shale_history {
 	struct shale_history *next;
 };
 
+/* A section of core, until core has the tree too. Only src/placement.c writes the second part. */
 struct shale_desktop {
 	uint32_t id;
 	char name[64];
@@ -334,26 +333,23 @@ struct shale_desktop {
 	struct shale_node *root;
 	struct shale_node *focus;
 	bool focus_floating; /* the last focus here was a floating window, so it wins over focus */
-	struct shale_monitor *monitor;
+	struct shale_monitor *home; /* the one that it belongs to, also while that is away */
+	char role[64];		    /* of the monitor that it was reclaimed from, or empty */
+	struct wl_list line;	    /* server->sections, in the order of the config */
+
+	shale_id section;
+	struct shale_monitor *monitor, *came_from;
 	struct shale_desktop *prev;
 	struct shale_desktop *next;
-	uint64_t left_seq; /* order of the last switch away from it; 0 = none */
-	uint32_t left_on;  /* ring of the monitor of that switch */
-	char role[64];	   /* empty = not part of a role's ring */
-
-	bool guest; /* came with the ring of another monitor; see shale_desktop_is_guest() */
-
-	/* While a guest: the identity of the monitor that owns it. Empty at home. */
-	char home[SHALE_MONITOR_IDENTITY_SIZE];
-
-	bool home_visible;  /* it was the visible desktop of its home monitor */
-	uint32_t home_ring; /* ring of its home monitor */
+	bool beside;	     /* shown next to monitor->desk: both are of one workspace */
+	bool drawn;	     /* its windows are visible */
+	struct wlr_box area; /* its part of the screen, or empty: all of it */
 };
 
+/* It stays when its output leaves, with its id and its settings. */
 struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
-	uint32_t ring; /* names its desktops as a set, through a monitor swap and a replug */
 	char name[128];
 	char connector[64];
 	char make[64];
@@ -365,13 +361,22 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output;
 	bool session_suspended;
+	bool placed;   /* it got its first desktops */
+	bool left;     /* its output was here before */
+	char role[64]; /* empty = no role bound to this monitor */
+	struct shale_monitor_profile_value *desktop_list; /* the last one from the config */
 
-	struct shale_desktop *desk;
+	shale_id screen;      /* of core; 0 = before the first output */
+	struct wl_list known; /* server->known_monitors */
+	bool listed;	      /* in server->mon_head: it is live, or has desktops */
+	bool stranger;	      /* it was new, and came while no other one was here */
+	bool shares;	      /* it shows more than one desktop */
+	bool rearranged;
+	struct shale_desktop *desk; /* where a new window goes. NULL: the screen is blank */
 	struct shale_desktop *desk_head;
 	struct shale_desktop *desk_tail;
 	struct shale_monitor *prev;
 	struct shale_monitor *next;
-	char role[64]; /* empty = no role bound to this monitor */
 };
 
 struct shale_scratchpad_entry {
@@ -451,7 +456,6 @@ enum shale_event_type {
 	EVENT_IDLE_STATE,
 	EVENT_ROLE_PARK,
 	EVENT_ROLE_COLLAPSE,
-	EVENT_ROLE_MOVE_TO_FALLBACK,
 	EVENT_ROLE_RESTORE,
 	EVENT_MONITOR_PRIMARY,
 	EVENT_MONITOR_GEOMETRY,
@@ -793,7 +797,9 @@ struct shale_server {
 	struct shale_monitor *mon;
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
-	uint64_t desktop_switches;
+	struct wl_list known_monitors; /* shale_monitor.known, also the ones that are away */
+	struct wl_list sections;       /* shale_desktop.line */
+	struct shale_model model;      /* only src/placement.c changes it */
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
 	uint32_t next_monitor_id;
@@ -819,7 +825,6 @@ struct shale_server {
 
 	struct wl_list anim_profiles;
 	struct wl_list monitor_profiles;
-	struct wl_list applied_desktops; /* desktop list each output got last */
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
@@ -1052,6 +1057,7 @@ struct shale_toplevel {
 	struct wl_list capture_link;
 	struct shale_server *server;
 	uint32_t id; /* of the window, for its whole life; a node id can change */
+	shale_id core_window;
 	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
@@ -1265,6 +1271,39 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 			 struct shale_output *source, char *err, size_t errlen);
 void shale_output_unmirror(struct shale_server *server, struct shale_output *output);
 void shale_mirror_render(struct shale_output *output);
+/* The first config names some screens: the other ones are blank, except when nothing else is left.
+ */
+void shale_monitor_drop_unnamed(struct shale_server *server);
+
+/* src/placement.c */
+void shale_placement_init(struct shale_server *server);
+/* Frees the monitors and desktops, but no window or tree. */
+void shale_placement_finish(struct shale_server *server);
+/* The screen of core for an output with the identity, connector and box of `seen`. */
+shale_id shale_placement_connect(struct shale_server *server, const struct shale_monitor *seen);
+/* The one that has the screen, else the one from before the first output, else NULL. */
+struct shale_monitor *shale_placement_monitor(struct shale_server *server, shale_id screen);
+void shale_placement_disconnect(struct shale_server *server, struct shale_monitor *m);
+/* After a change of the desktops, roles or groups. */
+void shale_placement_update(struct shale_server *server);
+/* What each of the two showed before, for shale_monitor_swap_desktops. */
+void shale_placement_swap_history(struct shale_server *server, const struct shale_monitor *a,
+				  const struct shale_monitor *b);
+/* d belongs to home from now on. shale_placement_update moves it. */
+void shale_placement_settle_on(struct shale_server *server, struct shale_desktop *d,
+			       struct shale_monitor *home);
+/* Each screen that has a part of the workspace of d shows it. The keyboard focus does not move. */
+void shale_placement_show(struct shale_server *server, struct shale_desktop *d);
+void shale_placement_show_workspace(struct shale_server *server, const char *name);
+/* The desktop for a new window on m. A blank one opens a workspace that no screen shows. */
+struct shale_desktop *shale_placement_open_blank(struct shale_server *server,
+						 struct shale_monitor *m);
+/* Before a layout: the desktops that m shows side by side get their part of it. */
+void shale_placement_share(struct shale_server *server, struct shale_monitor *m);
+/* The newest focused monitor that has an output, or NULL. */
+struct shale_monitor *shale_placement_focused(struct shale_server *server);
+bool shale_placement_check(struct shale_server *server);
+
 void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
@@ -1302,11 +1341,8 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
 struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 						 struct shale_monitor *from, enum shale_dir dir);
-struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
-					     struct shale_monitor *removed);
-void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
-/* Put m back in the top-left-first order after its position changed. */
-void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
+/* In server->mon_head, top left first, or not. Also after its position changed. */
+void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 /* Each place that a floating window has or returns to. */
 void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
@@ -1324,12 +1360,19 @@ struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 						struct shale_monitor *m, const char *name);
+/* An output came. It gets its old monitor back, which shows nothing until shale_monitor_place. */
+struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
+						  struct shale_output *output, const char *name,
+						  struct wlr_box rect);
+/* With the size and the name from the config: m gets its desktops. */
+void shale_monitor_place(struct shale_server *server, struct shale_monitor *m);
+/* Both. */
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect);
-/* d came from an unplugged output and waits for its return or a reclaim. */
-bool shale_desktop_is_guest(const struct shale_desktop *d);
-/* Matches the ring by name. Windows of a desktop that is not in names go to the one before it. */
+void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
+/* Matches the desktops of m by name. Windows of a desktop that is not in names go to the one before
+ * it. */
 void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_monitor *m,
 				      const char names[][64], int count);
 bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_monitor *m,
@@ -1347,21 +1390,12 @@ void shale_refocus(struct shale_server *server);
 void shale_refocus_hidden(struct shale_server *server);
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 				 struct shale_monitor *b, char *err, size_t errlen);
-void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
-/* Each desktop of m belongs to m; only m->desk is shown. */
-void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
-/* Move m's whole ring onto the end of dest's as hidden guests and keep m's floating windows on
- * dest. restorable tags each untagged desktop with m as its home. The caller unlinks and frees m,
- * then calls shale_refocus. */
-void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
-			     struct shale_monitor *dest, bool restorable);
-/* Move the desktops of other monitors whose home is `home` or whose role is `role` (NULL: no
- * match) onto m in ring order. Each source shows a desktop again and m relayouts. With `home`, m
- * shows the desktop it showed when it left. The caller calls shale_refocus. */
-void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
-				 const char *home, const char *role);
-/* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
-void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m);
+/* The windows of a desktop, not its borders in the tree. */
+void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop *d, bool visible);
+/* The focus is on this shown desktop, and new windows go there. */
+void shale_desktop_set_current(struct shale_server *server, struct shale_desktop *d);
+/* d has another monitor. Its floating windows go along, and find their old place at home. */
+void shale_monitor_carry_floating(struct shale_server *server, struct shale_desktop *d);
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);
@@ -1441,7 +1475,8 @@ bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monit
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
 /* Gives m the desktop list of its profile, unless m has that list already. */
 void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m);
-void shale_monitor_profile_forget_desktops(struct shale_server *server, const char *identity);
+/* The config lists desktops for some monitor. */
+bool shale_monitor_profile_has_desktops(struct shale_server *server);
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config);
 
@@ -1471,7 +1506,8 @@ struct shale_monitor_role *shale_monitor_role_find_by_name(struct shale_server *
 							   const char *name);
 enum shale_monitor_role_policy shale_monitor_role_get_policy(const struct shale_monitor_role *role);
 const char *shale_monitor_role_get_name(const struct shale_monitor_role *role);
-bool shale_monitor_role_is_collapsed(const struct shale_monitor_role *role);
+bool shale_monitor_role_is_collapsed(struct shale_server *server,
+				     const struct shale_monitor_role *role);
 bool shale_monitor_role_set_policy(struct shale_server *server, const char *name,
 				   enum shale_monitor_role_policy policy,
 				   const char *fallback_role);
@@ -1490,9 +1526,11 @@ shale_workspace_group_declare(struct shale_server *server, const char *name,
 struct shale_workspace_group *shale_workspace_group_find(struct shale_server *server,
 							 const char *name);
 const char *shale_workspace_group_get_name(const struct shale_workspace_group *group);
-uint32_t shale_workspace_group_get_id(const struct shale_workspace_group *group);
-/* The id of the group that d is a part of, or of d itself. The two never collide. */
+
+/* Of core. */
 uint32_t shale_desktop_workspace(struct shale_server *server, const struct shale_desktop *d);
+const char *shale_desktop_workspace_name(struct shale_server *server,
+					 const struct shale_desktop *d);
 void shale_workspace_group_for_each(struct shale_server *server,
 				    void (*fn)(struct shale_workspace_group *group, void *data),
 				    void *data);
@@ -1505,14 +1543,6 @@ void shale_workspace_group_member_for_each(struct shale_workspace_group *group,
 						      void *data),
 					   void *data);
 
-void shale_workspace_role_park(struct shale_server *server, struct shale_monitor *m);
-void shale_workspace_role_collapse(struct shale_server *server, struct shale_monitor *m,
-				   bool permanent);
-/* Ends a collapse: clears the flag and emits role_restore. */
-void shale_workspace_role_restore(struct shale_server *server, struct shale_monitor_role *role,
-				  struct shale_monitor *reconnected);
-/* Append d to dest's ring and clear its home tag. The caller unlinks it first. */
-void shale_desktop_splice_onto(struct shale_monitor *dest, struct shale_desktop *d);
 bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_name,
 				  struct shale_monitor *dest, char *err, size_t errlen);
 bool shale_workspace_group_activate(struct shale_server *server,
@@ -1729,7 +1759,7 @@ bool shale_node_has_space(struct shale_node *n);
 /* n or the highest split above it that n fills. Its parent is the split that shows beside n. */
 struct shale_node *shale_node_outer(struct shale_node *n);
 /* End the places of the windows that are on another desktop now, and all on m (NULL: none). */
-void shale_tree_drop_places(struct shale_server *server, struct shale_monitor *m);
+void shale_tree_drop_places(struct shale_server *server);
 struct shale_node *shale_first_extrema(struct shale_node *n);
 struct shale_node *shale_second_extrema(struct shale_node *n);
 struct shale_node *shale_next_leaf(struct shale_node *n, const struct shale_node *r);
@@ -1859,8 +1889,6 @@ double desktop_effective_opacity(struct shale_server *server, struct shale_deskt
 struct shale_node *shale_make_node(struct shale_server *server);
 void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
 			      struct shale_node *r);
-void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
-			     struct shale_node *r);
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);

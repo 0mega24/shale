@@ -109,23 +109,12 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 	}
 }
 
-static void add_workspace(struct shale_workspace_group *group, void *data) {
-	struct shale_workspace_record *r =
-	    shale_records_add(data, shale_workspace_group_get_id(group));
-	r->name = shale_workspace_group_get_name(group);
-}
-
 static void collect_workspaces(struct shale_server *server, const struct shale_records *was,
 			       struct shale_records *now) {
 	(void)was;
-	shale_workspace_group_for_each(server, add_workspace, now);
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			if (shale_desktop_workspace(server, d) == d->id) {
-				struct shale_workspace_record *r = shale_records_add(now, d->id);
-				r->name = d->name;
-			}
-		}
+	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
+		struct shale_workspace_record *r = shale_records_add(now, workspace->id);
+		r->name = workspace->name;
 	}
 }
 

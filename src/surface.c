@@ -2034,17 +2034,22 @@ static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 }
 
-/* The desktop where the window opens. */
-static struct shale_desktop *map_desktop(struct shale_toplevel *toplevel) {
-	struct shale_desktop *dest = shale_focused_desktop(toplevel->server);
+static struct shale_monitor *map_monitor(struct shale_toplevel *toplevel) {
 	char monitor[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "monitor", monitor,
 				    sizeof(monitor))) {
-		struct shale_monitor *dest_m = rule_monitor(toplevel->server, monitor);
-		if (dest_m != NULL && dest_m->desk != NULL) {
-			dest = dest_m->desk;
+		struct shale_monitor *m = rule_monitor(toplevel->server, monitor);
+		if (m != NULL) {
+			return m;
 		}
 	}
+	return shale_focused_monitor(toplevel->server);
+}
+
+/* The desktop where the window opens. NULL on a blank screen. */
+static struct shale_desktop *map_desktop(struct shale_toplevel *toplevel) {
+	const struct shale_monitor *m = map_monitor(toplevel);
+	struct shale_desktop *dest = m != NULL ? m->desk : NULL;
 	char desktop[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "desktop", desktop,
 				    sizeof(desktop))) {
@@ -2103,6 +2108,13 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 
 	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
 	struct shale_desktop *dest = map_desktop(toplevel);
+	if (dest == NULL) {
+		struct shale_monitor *blank = map_monitor(toplevel);
+		dest = shale_placement_open_blank(toplevel->server, blank);
+		if (blank == shale_focused_monitor(toplevel->server)) {
+			mapped_from = dest;
+		}
+	}
 	bool floating = shale_rule_match_state(toplevel->server, toplevel, "floating");
 	bool transient = toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel);
 	bool allow_focus = true;

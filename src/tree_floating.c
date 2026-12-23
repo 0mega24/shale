@@ -170,13 +170,11 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	if (toplevel->floating_entry->desktop != d) {
 		toplevel->floating_entry->desktop = d;
 		shale_events_mark_window(toplevel);
-		shale_tree_drop_places(server, NULL);
-		toplevel->node->home = (struct shale_node_home){0}; /* the user moved it */
+		shale_tree_drop_places(server);
 		/* Its old desktop may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->node->flags & NODE_FLAG_HIDDEN));
 	}
 	if (server->focused_toplevel == toplevel) {
-		server->mon = d->monitor;
-		shale_events_mark(server, SHALE_EVENTS_FOCUS);
+		shale_desktop_set_current(server, d);
 	}
 }

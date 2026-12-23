@@ -41,7 +41,7 @@ def layout(stream):
     return workspaces, {screen: ''.join(names) for screen, names in order.items()}
 
 
-def check(roles, away, empty):
+def check(roles, away):
     edid = Path(os.environ['TMPDIR'], 'edid')
     first, *others = roles
     edid.write_text(f'DP-1 Acme {first} 1')
@@ -53,7 +53,7 @@ def check(roles, away, empty):
         stream = Stream(session)
         stream.apply()
         workspaces, order = layout(stream)
-        want = {name: {role: name for role, (_, names) in roles.items() if name in names} for name in ALL} | empty
+        want = {name: {role: name for role, (_, names) in roles.items() if name in names} for name in ALL}
         assert workspaces == want, f'{workspaces}, not {want}'
         assert order == {role: names for role, (_, names) in roles.items()}, order
         # One key shows a workspace on each of its screens, and leaves the others alone.
@@ -69,5 +69,5 @@ def check(roles, away, empty):
 
 if os.environ['BUNDLED']:
     sys.exit(77)  # the names of the monitors come from a preload, which needs the shared wlroots
-check(LAPTOP, ['role("crt", {identity = "Acme:crt:1", policy = "park"})', 'group("11", {crt = "11"})'], {'11': {}})
-check(WORKSTATION, [], {})
+check(LAPTOP, ['role("crt", {identity = "Acme:crt:1", policy = "park"})', 'group("11", {crt = "11"})'])
+check(WORKSTATION, [])
