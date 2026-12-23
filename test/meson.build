@@ -496,6 +496,8 @@ if wayland_client.found()
     {'name': 'blur_cache_commits', 'prog': 'blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'capture_smoke', 'prog': 'capture_smoke.sh',
      'bins': headless + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
+    {'name': 'capture_hidden', 'prog': 'capture_hidden.sh',
+     'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
   if xcb.found()

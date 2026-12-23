@@ -439,6 +439,7 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
+	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
