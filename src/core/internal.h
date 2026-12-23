@@ -58,6 +58,8 @@ struct split {
 /* Each part has a pixel for each of its cells, also when there is no room for the minimum. */
 void shale_box_split(struct shale_box box, struct split split, const int cells[2],
 		     struct shale_box parts[2]);
+/* Not larger than the area, and inside it. */
+struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
 int shale_section_min_size(const struct shale_model *model, struct shale_box area, bool stacked);
 
 static inline bool shale_direction_is_stacked(enum shale_direction direction) {
