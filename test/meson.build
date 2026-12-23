@@ -452,6 +452,7 @@ if wayland_client.found()
     contract_tests += {'name': 'other_monitors', 'prog': 'contract/other_monitors.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
+    contract_tests += {'name': 'opaque_alpha', 'prog': 'contract/opaque_alpha.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'small_damage', 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there

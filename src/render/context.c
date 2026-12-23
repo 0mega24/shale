@@ -6,6 +6,9 @@
  * numbers. */
 #include "shale.h"
 
+#include <GLES3/gl3.h>
+#include <scenefx/render/fx_renderer/fx_renderer.h>
+#include <string.h>
 #include <wlr/render/egl.h>
 #include <wlr/render/swapchain.h>
 #include <wlr/xwayland.h>
@@ -15,6 +18,7 @@
 struct uploading_surface {
 	struct shale_server *server;
 	struct wl_listener commit, destroy;
+	bool ignores_alpha; /* a texture of it did once */
 };
 
 static void give_back(void *data) {
@@ -30,11 +34,39 @@ static void give_back(void *data) {
 	}
 }
 
+/* A client can say that all of its surface is opaque and leave alpha below 1 in the pixels, as
+ * Minecraft does. SceneFX then draws nothing below it, but blends a window with round corners, so
+ * it would blend with the last frame. Such a texture reads alpha as 1. The client uses its buffers
+ * again, so each commit says it for its own. */
+static void surface_alpha_update(struct uploading_surface *entry, struct wlr_surface *surface) {
+	struct wlr_texture *texture = wlr_surface_get_texture(surface);
+	pixman_box32_t all = {.x2 = surface->current.width, .y2 = surface->current.height};
+	bool opaque =
+	    pixman_region32_contains_rectangle(&surface->opaque_region, &all) == PIXMAN_REGION_IN;
+	/* shortcut: without a context it waits for the next commit, a list of the surfaces for
+	 * shale_context_keep if a still window ever shows it. */
+	if (texture == NULL || (!opaque && !entry->ignores_alpha) ||
+	    eglGetCurrentContext() == EGL_NO_CONTEXT) {
+		return;
+	}
+	struct fx_texture_attribs attribs;
+	fx_texture_get_attribs(texture, &attribs);
+	const char *version = (const char *)glGetString(GL_VERSION);
+	if (!attribs.has_alpha || version == NULL || strncmp(version, "OpenGL ES 2", 11) == 0) {
+		return;
+	}
+	entry->ignores_alpha = true;
+	glBindTexture(attribs.target, attribs.tex);
+	glTexParameteri(attribs.target, GL_TEXTURE_SWIZZLE_A, opaque ? GL_ONE : GL_ALPHA);
+	glBindTexture(attribs.target, 0);
+}
+
 static void surface_commit(struct wl_listener *listener, void *data) {
 	struct uploading_surface *entry = wl_container_of(listener, entry, commit);
 	struct wlr_surface *surface = data;
 	struct shale_uploads *uploads = &entry->server->uploads;
 	struct wlr_shm_attributes shm;
+	surface_alpha_update(entry, surface);
 	if (!(surface->current.committed & WLR_SURFACE_STATE_BUFFER) || surface->buffer == NULL) {
 		return;
 	}

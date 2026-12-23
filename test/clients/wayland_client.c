@@ -21,6 +21,8 @@
  * cursor of a terminal.
  * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
  * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
+ * - alpha NAME opaque|clear: from the next draw on the pixels have a color and alpha 0, and the
+ * opaque region is the whole window or empty.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -150,8 +152,12 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 	int height = w->drawn_height > 0 ? w->drawn_height : 150;
 	int stride = width + 2 * margin, cursor = margin + 40;
 	uint32_t *pixels;
-	struct wl_buffer *buffer =
-	    make_buffer(stride, height + 2 * margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	struct wl_buffer *buffer = make_buffer(
+	    stride, height + 2 * margin,
+	    w->no_alpha ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	for (int i = 0; w->no_alpha && i < stride * (height + 2 * margin); i++) {
+		pixels[i] = 0x808080;
+	}
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
 	}
@@ -504,6 +510,18 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	wl_callback_add_listener(wl_surface_frame(drawn_surface(w)), &frame_listener,
 				 must(strdup(w->name)));
 	window_draw(w, blinks);
+	return true;
+}
+
+static bool cmd_alpha(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	struct wl_region *region = wl_compositor_create_region(compositor);
+	if (strcmp(argv[2], "opaque") == 0) {
+		wl_region_add(region, 0, 0, INT32_MAX, INT32_MAX);
+	}
+	wl_surface_set_opaque_region(drawn_surface(w), region);
+	wl_region_destroy(region);
+	w->no_alpha = true;
 	return true;
 }
 
@@ -958,6 +976,7 @@ static const struct command commands[] = {
     {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
     {"full", 2, cmd_full},
+    {"alpha", 3, cmd_alpha},
 };
 
 static bool run_command(int argc, char **argv) {
