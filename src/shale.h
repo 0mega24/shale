@@ -612,6 +612,7 @@ struct shale_overview {
 	char filter[32];
 	char layout[16];
 	char app_id[256];
+	char search[256]; /* a part of the title or app_id of each card; empty: no search */
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *dim;
@@ -1099,6 +1100,13 @@ struct shale_toplevel {
 
 	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
 	int content_pad_x, content_pad_y;
+
+	/* The client's geometry and the content box when the content was placed; no box: place it
+	 * again at the next commit. */
+	struct shale_placed_content {
+		struct wlr_box geometry;
+		struct shale_isize box;
+	} placed;
 
 	/* A window that opened in a tile: that tile, its own box, and when. */
 	struct shale_opened {
@@ -2031,6 +2039,18 @@ void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
 void shale_overview_send_frame_done(struct shale_output *output);
 bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface);
 void shale_overview_request_rebuild(struct shale_server *server);
+void shale_overview_handle_title(struct shale_server *server); /* or an app_id: of any window */
+bool shale_overview_select(struct shale_server *server, uint32_t node_id, char *err, size_t errlen);
+bool shale_overview_set_search(struct shale_server *server, const char *search, char *err,
+			       size_t errlen);
+/* What the state records have of it. It is open until it starts to close. A card has the id of its
+ * window and the place where it rests. */
+bool shale_overview_is_open(const struct shale_server *server);
+uint32_t shale_overview_get_selected(struct shale_server *server); /* 0 = none */
+void shale_overview_for_each_card(struct shale_server *server,
+				  void (*call)(uint32_t window, const struct wlr_box *box,
+					       void *data),
+				  void *data);
 
 void shale_child_reset_signals(void);
 void shale_child_watch(struct shale_server *server, pid_t pid);
@@ -2132,6 +2152,7 @@ void shale_lua_run_bind(struct shale_server *server, const struct shale_binding 
 /* Calls the functions of on() for what changed in the last turn. call = false: only takes note of
  * it. */
 void shale_lua_run_hooks(struct shale_server *server, bool call);
+bool shale_lua_has_hook(struct shale_server *server, unsigned int kinds); /* shale_events_kind */
 /* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
 void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
@@ -2207,6 +2228,8 @@ enum shale_events_kind {
 	SHALE_EVENTS_SECTIONS = 1 << 2,
 	SHALE_EVENTS_FOCUS = 1 << 4,
 	SHALE_EVENTS_SESSION = 1 << 5,
+	SHALE_EVENTS_CARDS = 1 << 6,
+	SHALE_EVENTS_OVERVIEW = 1 << 7,
 };
 void shale_events_init(struct shale_server *server);
 void shale_events_finish(struct shale_server *server);

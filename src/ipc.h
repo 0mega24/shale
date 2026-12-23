@@ -256,6 +256,8 @@ enum ipc_overview_verb {
 	OVERVIEW_OPEN,
 	OVERVIEW_CLOSE,
 	OVERVIEW_TOGGLE,
+	OVERVIEW_SELECT,
+	OVERVIEW_SEARCH,
 };
 
 struct ipc_overview_command {
@@ -265,6 +267,8 @@ struct ipc_overview_command {
 	char layout[16];
 	char action[512];
 	bool reverse;
+	struct ipc_selector target; /* of SELECT */
+	char search[256];
 };
 
 enum ipc_scratchpad_verb {
