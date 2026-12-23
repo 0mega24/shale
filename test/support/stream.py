@@ -70,6 +70,8 @@ class Stream:
         while (message := self.apply())['type'] != 'done':
             pass
         assert message['id'] == self.asked, (self.asked, message)
+        while b'\n' in self.buffer:  # it came together with the answer, so the socket does not become readable for it
+            self.apply()
         return message
 
     def until(self, condition):
