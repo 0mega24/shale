@@ -35,9 +35,9 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 	}
 
 	if (shale_is_leaf(n)) {
-		struct shale_desktop *d = config_desktop_for_node(server, n);
-		int outer = shale_config_get_int_for_desktop(server, d, "window_gap", 0);
-		int inner = shale_config_get_int_for_desktop(server, d, "window_gap_inner", 0);
+		struct shale_subspace *d = config_subspace_for_node(server, n);
+		int outer = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
+		int inner = shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0);
 		int gap_left = inner / 2;
 		if (edges & LAYOUT_EDGE_LEFT) {
 			gap_left = outer;
@@ -78,7 +78,7 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 	}
 	struct wlr_box first_rect, second_rect;
 	unsigned first_edges, second_edges;
-	struct shale_desktop *d = config_desktop_for_node(server, n);
+	struct shale_subspace *d = config_subspace_for_node(server, n);
 	if (n->split_type == TYPE_VERTICAL) {
 		int min_width = min_layout_width(server, d);
 		int fence = (int)(rect.width * n->split_ratio);
@@ -112,27 +112,27 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 
 struct relayout_ctx {
 	struct shale_server *server;
-	struct shale_desktop *d;
+	struct shale_subspace *d;
 };
 
-static struct wlr_box monocle_box(struct shale_server *server, struct shale_desktop *d) {
+static struct wlr_box monocle_box(struct shale_server *server, struct shale_subspace *d) {
 	int gap = 0;
-	if (!shale_config_get_bool_for_desktop(server, d, "gapless_monocle", true)) {
-		gap = shale_config_get_int_for_desktop(server, d, "window_gap", 0);
+	if (!shale_config_get_bool_for_subspace(server, d, "gapless_monocle", true)) {
+		gap = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
 	}
-	struct wlr_box rect = shale_desktop_layout_rect(d);
+	struct wlr_box rect = shale_subspace_layout_rect(d);
 	int w = positive_or_one(rect.width - gap * 2);
 	int h = positive_or_one(rect.height - gap * 2);
 	return (struct wlr_box){rect.x + gap, rect.y + gap, w, h};
 }
 
-struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_desktop *d,
+struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_subspace *d,
 				   const struct shale_node *leaf) {
-	if (d->layout == DESKTOP_MONOCLE) {
+	if (d->layout == SUBSPACE_MONOCLE) {
 		return monocle_box(server, d);
 	}
 	struct leaf_search find = {.leaf = leaf};
-	apply_layout_edges(server, d->root, shale_desktop_layout_rect(d), LAYOUT_EDGES_ALL, &find);
+	apply_layout_edges(server, d->root, shale_subspace_layout_rect(d), LAYOUT_EDGES_ALL, &find);
 	return find.box;
 }
 
@@ -142,17 +142,17 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	place_leaf(n, monocle_box(server, ctx->d));
 }
 
-void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
+void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 			 struct shale_feedback *feedback, struct wlr_box box) {
 	box.width = positive_or_one(box.width);
 	box.height = positive_or_one(box.height);
 
 	float outline_color[4];
-	shale_config_get_color_for_desktop(server, d, "presel_feedback_color", outline_color);
-	double opacity = desktop_effective_opacity(server, d);
+	shale_config_get_color_for_subspace(server, d, "presel_feedback_color", outline_color);
+	double opacity = subspace_effective_opacity(server, d);
 	scene_rect_color_apply_opacity(outline_color, opacity);
 	double fill_alpha =
-	    shale_config_get_double_for_desktop(server, d, "presel_feedback_fill_alpha", 0.12);
+	    shale_config_get_double_for_subspace(server, d, "presel_feedback_fill_alpha", 0.12);
 	float fill_color[4] = {
 	    outline_color[0] * (float)fill_alpha,
 	    outline_color[1] * (float)fill_alpha,
@@ -162,10 +162,10 @@ void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
 
 	int half = positive_or_one((box.width < box.height ? box.width : box.height) / 2);
 	/* A preselection stays visible when windows have no border. */
-	int bw = shale_desktop_border_width(server, d);
+	int bw = shale_subspace_border_width(server, d);
 	bw = clamp_int(bw > 0 ? bw : BORDER_WIDTH, 1, half);
 	int radius =
-	    clamp_int(shale_config_get_int_for_desktop(server, d, "corner.radius", 0), 0, half);
+	    clamp_int(shale_config_get_int_for_subspace(server, d, "corner.radius", 0), 0, half);
 
 	if (feedback->fill == NULL) {
 		struct wlr_scene_tree *layer = shale_fx_layer(server, SHALE_FX_UI);
@@ -183,12 +183,12 @@ void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
 	wlr_scene_rect_set_corner_radius(feedback->fill, radius);
 	wlr_scene_node_set_position(&feedback->fill->node, box.x, box.y);
 	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, outline_color);
-	bool shown = shale_desktop_shown(d);
+	bool shown = shale_subspace_shown(d);
 	shale_feedback_apply(feedback, shown ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE);
 	shale_feedback_apply(feedback, SHALE_RECTS_RAISE);
 }
 
-static void update_queued_feedback(struct shale_server *server, struct shale_desktop *d,
+static void update_queued_feedback(struct shale_server *server, struct shale_subspace *d,
 				   struct shale_node *n) {
 	if (!n->accepts_next_client || n->client != NULL || server->scene == NULL) {
 		shale_feedback_apply(&n->queued, SHALE_RECTS_DESTROY);
@@ -208,13 +208,13 @@ static void feedback_apply_leaf(struct shale_node *n, void *data) {
 static void raise_all_feedback(struct shale_server *server) {
 	enum shale_rects_op op = SHALE_RECTS_RAISE;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
 		}
 	}
 }
 
-void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible) {
+void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible) {
 	if (d == NULL || d->root == NULL) {
 		return;
 	}
@@ -223,7 +223,7 @@ void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible) {
 }
 
 /* A preselection update can free or make the parent and the brother of its leaf, not the leaf. */
-static void update_borders(struct shale_server *server, struct shale_desktop *d) {
+static void update_borders(struct shale_server *server, struct shale_subspace *d) {
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
 		update_queued_feedback(server, d, n);
@@ -320,10 +320,10 @@ static void raise_tiled(struct wl_array *pile, struct shale_node *n, enum shale_
 	}
 }
 
-static void restack_desktop(struct wl_array *pile, struct shale_desktop *d,
-			    enum shale_layer layer) {
+static void restack_subspace(struct wl_array *pile, struct shale_subspace *d,
+			     enum shale_layer layer) {
 	struct shale_node *monocle_focus = NULL;
-	if (d->layout == DESKTOP_MONOCLE) {
+	if (d->layout == SUBSPACE_MONOCLE) {
 		monocle_focus = d->focus;
 	}
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
@@ -340,9 +340,9 @@ static void restack_desktop(struct wl_array *pile, struct shale_desktop *d,
 static void restack_tiled(struct shale_server *server, struct wl_array *pile,
 			  enum shale_layer layer) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			if (shale_desktop_shown(d)) {
-				restack_desktop(pile, d, layer);
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+			if (shale_subspace_shown(d)) {
+				restack_subspace(pile, d, layer);
 			}
 		}
 	}
@@ -375,14 +375,14 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel) {
-	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		struct shale_toplevel *top = entry->toplevel;
-		/* It covers the whole screen, also the desktops beside its own. */
-		bool here = entry->desktop == d || (d != NULL && shale_desktop_shown(d) &&
-						    shale_desktop_shown(entry->desktop) &&
-						    entry->desktop->monitor == d->monitor);
+		/* It covers the whole monitor, also the subspaces beside its own. */
+		bool here = entry->subspace == d || (d != NULL && shale_subspace_shown(d) &&
+						     shale_subspace_shown(entry->subspace) &&
+						     entry->subspace->monitor == d->monitor);
 		if (!here || top->node == NULL || top->state != NODE_FULLSCREEN ||
 		    (top->flags & NODE_FLAG_HIDDEN)) {
 			continue;
@@ -471,27 +471,27 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_xwayland_restack(server);
 }
 
-static void relayout_desktop(struct shale_server *server, struct shale_desktop *d) {
+static void relayout_subspace(struct shale_server *server, struct shale_subspace *d) {
 	if (d->root == NULL) {
 		return;
 	}
 	struct relayout_ctx ctx = {server, d};
-	if (d->layout == DESKTOP_MONOCLE) {
+	if (d->layout == SUBSPACE_MONOCLE) {
 		shale_tree_for_each_leaf(d->root, monocle_leaf, &ctx);
 	} else {
-		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
+		shale_apply_layout(server, d->root, shale_subspace_layout_rect(d));
 	}
 	update_borders(server, d);
 }
 
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
-	if (m == NULL || m->desk == NULL) {
+	if (m == NULL || m->subspace == NULL) {
 		return;
 	}
 	shale_placement_share(server, m);
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		if (shale_desktop_shown(d)) {
-			relayout_desktop(server, d);
+	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		if (shale_subspace_shown(d)) {
+			relayout_subspace(server, d);
 		}
 	}
 	shale_scene_restack(server);
@@ -504,6 +504,6 @@ void shale_tree_relayout(struct shale_server *server) {
 }
 
 void shale_tree_relayout_node(struct shale_server *server, struct shale_node *n) {
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	struct shale_subspace *d = shale_node_owning_subspace(server, n);
 	shale_tree_relayout_monitor(server, d != NULL ? d->monitor : NULL);
 }

@@ -32,8 +32,8 @@ trap cleanup EXIT INT TERM
 
 shale_start "$SHALE_BIN"
 
-# Fragments run in the order given: daily_bugs and group create their own desktops, so they go
-# after the fragments that assume the fixed desktop ring, and config leaves its settings, so it is last.
+# Fragments run in the order given: daily_bugs and workspace create their own subspaces, so they go
+# after the fragments that assume the fixed subspace ring, and config leaves its settings, so it is last.
 for fragment in "$@"; do
 	. "$SCRIPT_DIR/parts/$fragment.sh"
 done

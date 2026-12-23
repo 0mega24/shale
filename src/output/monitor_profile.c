@@ -231,7 +231,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 		switch (a->v.field) {
 		case MON_PROFILE_NAME:
 			snprintf(m->name, sizeof(m->name), "%s", a->v.str);
-			shale_events_mark(server, SHALE_EVENTS_SCREENS);
+			shale_events_mark(server, SHALE_EVENTS_MONITORS);
 			break;
 		case MON_PROFILE_CONFIG:
 			shale_config_set_for_monitor(
@@ -261,13 +261,14 @@ void shale_monitor_profile_apply_logical(struct shale_server *server, struct sha
 	if (m == NULL || output->name[0] == '\0') {
 		return;
 	}
-	/* Back from a mirror or from off, with the name it had, unless another screen took that. */
+	/* Back from a mirror or from off, with the name it had, unless another monitor took that.
+	 */
 	bool taken = false;
 	for (struct shale_monitor *other = server->mon_head; other != NULL; other = other->next) {
 		taken = taken || (other != m && strcmp(other->name, output->name) == 0);
 	}
 	if (!taken) {
 		snprintf(m->name, sizeof(m->name), "%s", output->name);
-		shale_events_mark(server, SHALE_EVENTS_SCREENS);
+		shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	}
 }

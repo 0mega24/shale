@@ -1,5 +1,5 @@
-/* shale-y9w.6: when the last output leaves, each section and window stays, whatever its line says,
- * and the outputs that come back take their sections again. */
+/* shale-y9w.6: when the last output leaves, each subspace and window stays, whatever its line says,
+ * and the outputs that come back take their subspaces again. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,8 +46,8 @@ static void setup_server(struct shale_server *server) {
 
 static void teardown_server(struct shale_server *server) {
 	CHECK(shale_model_check(server));
-	struct shale_desktop *d;
-	wl_list_for_each(d, &server->sections, line) {
+	struct shale_subspace *d;
+	wl_list_for_each(d, &server->subspaces, line) {
 		free_tree(d->root);
 	}
 	shale_placement_finish(server);
@@ -56,13 +56,13 @@ static void teardown_server(struct shale_server *server) {
 	shale_config_finish(server);
 }
 
-/* A tiled window on the desktop m shows. */
+/* A tiled window on the subspace m shows. */
 static void add_window(struct shale_server *server, struct shale_toplevel *t,
 		       struct shale_monitor *m) {
 	struct shale_monitor *mon = server->mon;
 	server->mon = m;
 	shale_tree_insert_receptacle(server);
-	*t = (struct shale_toplevel){.server = server, .node = m->desk->focus};
+	*t = (struct shale_toplevel){.server = server, .node = m->subspace->focus};
 	t->node->client = t;
 	t->scene_tree = wlr_scene_tree_create(&server->scene->tree);
 	server->mon = mon;
@@ -88,21 +88,21 @@ static void check_focused_monitor(struct shale_server *s) {
 	}
 }
 
-/* What the lines say after the own screen of a section. */
+/* What the lines say after the own monitor of a subspace. */
 static const struct row {
 	const char *name;
 	const char *lines;
-	bool parks; /* no other screen takes them */
+	bool parks; /* no other monitor takes them */
 } rows[] = {
-    {"only its own screen", "1 A; 2 B", true},
+    {"only its own monitor", "1 A; 2 B", true},
     {"then any", "1 A,any; 2 B,any", false},
     {"then the other one", "1 A,B; 2 B,A", false},
-    {"a section for each external screen", "1 @any", false},
+    {"a subspace for each external monitor", "1 @any", false},
 };
 
 static const char *const names[3] = {"A", "B", "C"}; /* no line names C */
 
-/* Bind output i, which gives it its sections. */
+/* Bind output i, which gives it its subspaces. */
 static struct shale_monitor *plug(struct shale_server *s, struct shale_output *out, int i) {
 	*out = (struct shale_output){0};
 	return shale_monitor_bind_output(
@@ -150,7 +150,8 @@ static void run(const struct row *row, int first, bool stranger) {
 		for (int i = 0; i < 2; i++) {
 			CHECK(shale_toplevel_monitor(&s, &t[i]) == c);
 		}
-		CHECK(c->desk != NULL && c->desk->root != NULL && c->desk->root->client != NULL);
+		CHECK(c->subspace != NULL && c->subspace->root != NULL &&
+		      c->subspace->root->client != NULL);
 	}
 	for (int k = 0; k < 2; k++) {
 		plug(&s, &out[order[k]], order[k]);
@@ -166,7 +167,7 @@ static void run(const struct row *row, int first, bool stranger) {
 	teardown_server(&s);
 }
 
-/* A desktop that comes to the screen of another part of its workspace is shown beside it. Each
+/* A subspace that comes to the monitor of another part of its workspace is shown beside it. Each
  * keeps its own tree, so the replug takes it back as it was. */
 enum then { REPLUG, SWAP_REPLUG, RELOAD_REPLUG };
 static void run_beside(enum then then) {
@@ -180,8 +181,8 @@ static void run_beside(enum then then) {
 	for (int i = 0; i < 2; i++) {
 		m[i] = plug(&s, &out[i], i);
 	}
-	struct shale_desktop *other = shale_placement_find(&s, "2");
-	struct shale_desktop *main1 = m[0]->desk, *side1 = m[1]->desk;
+	struct shale_subspace *other = shale_placement_find(&s, "2");
+	struct shale_subspace *main1 = m[0]->subspace, *side1 = m[1]->subspace;
 	add_window(&s, &t[0], m[0]);
 	add_window(&s, &t[1], m[1]);
 	add_window(&s, &t[2], m[1]);
@@ -191,29 +192,29 @@ static void run_beside(enum then then) {
 	shale_monitor_unbind_output(&s, out[1].monitor);
 	CHECK(shale_model_check(&s));
 	CHECK(main1->monitor == m[0] && side1->monitor == m[0] && other->monitor == m[0]);
-	CHECK(shale_desktop_shown(main1) && shale_desktop_shown(side1) &&
-	      !shale_desktop_shown(other));
-	CHECK(m[0]->desk == main1 && side1->root == root && main1->root == t[0].node);
-	/* Each has the half of the screen, and a point there finds it. */
+	CHECK(shale_subspace_shown(main1) && shale_subspace_shown(side1) &&
+	      !shale_subspace_shown(other));
+	CHECK(m[0]->subspace == main1 && side1->root == root && main1->root == t[0].node);
+	/* Each has the half of the monitor, and a point there finds it. */
 	CHECK(main1->area.width == 200 && side1->area.width == 200 && side1->area.x == 200);
 	CHECK(t[1].node->rectangle.x >= 200 && t[0].node->rectangle.x < 200);
-	CHECK(shale_desktop_at(&s, 10, 10) == main1 && shale_desktop_at(&s, 390, 10) == side1);
+	CHECK(shale_subspace_at(&s, 10, 10) == main1 && shale_subspace_at(&s, 390, 10) == side1);
 
-	if (then == SWAP_REPLUG) { /* the windows change places, the sections stay */
+	if (then == SWAP_REPLUG) { /* the windows change places, the subspaces stay */
 		char err[64];
-		CHECK(shale_desktop_swap(&s, main1, side1, err, sizeof(err)));
+		CHECK(shale_subspace_swap(&s, main1, side1, err, sizeof(err)));
 		CHECK(main1->root == root && side1->root == t[0].node);
 		CHECK(t[1].node->rectangle.x < 200 && t[0].node->rectangle.x >= 200);
 	} else if (then == RELOAD_REPLUG) {
 		set_lines(&s, lines);
-		CHECK(shale_desktop_shown(main1) && shale_desktop_shown(side1));
+		CHECK(shale_subspace_shown(main1) && shale_subspace_shown(side1));
 		CHECK(side1->root == root && main1->root == t[0].node);
 	}
 	out[1] = (struct shale_output){0};
 	CHECK(plug(&s, &out[1], 1) == m[1]);
 	CHECK(shale_model_check(&s));
 	CHECK(side1->monitor == m[1] && main1->monitor == m[0]);
-	CHECK(shale_desktop_shown(main1) && m[1]->desk == side1);
+	CHECK(shale_subspace_shown(main1) && m[1]->subspace == side1);
 	CHECK((then == SWAP_REPLUG ? main1 : side1)->root == root);
 	CHECK(wlr_box_empty(&main1->area) && wlr_box_empty(&side1->area));
 	teardown_server(&s);
@@ -229,7 +230,7 @@ static const struct place_row {
 	struct wlr_box
 	    changed; /* what the client or the user makes of the box on A; empty: nothing */
 	struct wlr_box after;
-	bool swap; /* start is parked, and a swap brings the desktop of the window */
+	bool swap; /* start is parked, and a swap brings the subspace of the window */
 } places[] = {
     {"nothing changed", 1, 1, {100, 50, 100, 100}, {0}, {100, 50, 100, 100}, false},
     {"the client took another size",
@@ -249,7 +250,7 @@ static const struct place_row {
      {60, 0, 100, 100},
      false},
     {"a third monitor, the same share", 2, 0, {0}, {0}, {100, 0, 100, 100}, false},
-    {"swapped to its desktop, the same share", 2, 1, {0}, {0}, {75, 0, 100, 100}, true},
+    {"swapped to its subspace, the same share", 2, 1, {0}, {0}, {75, 0, 100, 100}, true},
 };
 
 static void run_place(const struct place_row *row) {
@@ -267,8 +268,8 @@ static void run_place(const struct place_row *row) {
 	s.mon = host;
 	shale_config_set(&s, "monitor.primary", host->name);
 	t.scene_tree = wlr_scene_tree_create(&s.scene->tree);
-	shale_tree_add_floating_toplevel_on_desktop(
-	    &s, &t, start->desk, (struct wlr_box){start->rectangle.x + 50, 0, 100, 100}, false);
+	shale_tree_add_floating_toplevel_on_subspace(
+	    &s, &t, start->subspace, (struct wlr_box){start->rectangle.x + 50, 0, 100, 100}, false);
 	if (t.node == NULL) {
 		CHECK(!"the window is missing");
 		return;
@@ -276,12 +277,12 @@ static void run_place(const struct place_row *row) {
 	if (row->swap) {
 		char err[64];
 		shale_monitor_unbind_output(&s, start);
-		CHECK(shale_desktop_swap(&s, start->desk, home->desk, err, sizeof(err)));
+		CHECK(shale_subspace_swap(&s, start->subspace, home->subspace, err, sizeof(err)));
 		CHECK(shale_toplevel_monitor(&s, &t) == home);
 	} else if (start != home) {
 		shale_monitor_unbind_output(&s, start);
 		CHECK(shale_toplevel_monitor(&s, &t) == host);
-		CHECK(shale_tree_move_toplevel_to_desktop(&s, &t, home->desk));
+		CHECK(shale_tree_move_toplevel_to_subspace(&s, &t, home->subspace));
 	}
 	struct wlr_box *box = &t.node->rectangle;
 	if (!wlr_box_empty(&row->before)) {
@@ -308,7 +309,7 @@ static void run_place(const struct place_row *row) {
 }
 
 /* shale-y9w.3.1: a dock gives a monitor another connector after a replug. The EDID (make, model,
- * serial) names the monitor, so its windows, shown section and focus come home. */
+ * serial) names the monitor, so its windows, shown subspace and focus come home. */
 struct replug {
 	const char *name;
 	bool serials;
@@ -331,7 +332,7 @@ static struct shale_monitor *plug_edid(struct shale_server *s, struct shale_outp
 	return shale_monitor_bind_output(s, out, wlr->name, (struct wlr_box){i * 400, 0, 400, 300});
 }
 
-/* The lines name the identities of the screens. With `shared` the three have sections of the same
+/* The lines name the identities of the monitors. With `shared` the three have subspaces of the same
  * two workspaces, else each has its own two. */
 static void set_replug_lines(struct shale_server *s, const struct row *row, bool shared,
 			     char identities[3][256]) {
@@ -359,7 +360,7 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 	struct wlr_output wlr[3];
 	struct shale_toplevel t[3][2];
 	struct shale_monitor *m[3];
-	struct shale_desktop *shown[3];
+	struct shale_subspace *shown[3];
 	char identities[3][256];
 	setup_server(&s);
 	for (int i = 0; i < 3; i++) {
@@ -377,11 +378,11 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 		m[i] = plug_edid(&s, &out[i], &wlr[i], i);
 	}
 	for (int i = 0; i < 3; i++) {
-		shale_placement_show(&s, m[i]->desk_head);
+		shale_placement_show(&s, m[i]->subspace_head);
 		add_window(&s, &t[i][0], m[i]);
 	}
 	for (int i = 0; i < 3; i++) {
-		shown[i] = m[i]->desk_head->next;
+		shown[i] = m[i]->subspace_head->next;
 		shale_placement_show(&s, shown[i]);
 		add_window(&s, &t[i][1], m[i]);
 	}
@@ -407,7 +408,7 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 		CHECK(strcmp(m[i]->name, named && i == 2 ? "mine" : r->back[i - 1]) == 0);
 	}
 	for (int i = 1; i < 3; i++) {
-		/* A monitor with another identity is a new one: the sections wait for the old one,
+		/* A monitor with another identity is a new one: the subspaces wait for the old one,
 		 * until the lines name the new one. */
 		if (!r->serials && r->home[i - 1] == NULL && row->parks) {
 			CHECK(shale_toplevel_monitor(&s, &t[i][0])->output == NULL);
@@ -425,7 +426,7 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 			}
 		}
 		if (r->serials) {
-			CHECK(m[i]->desk == shown[i] && shown[i]->focus == t[i][1].node);
+			CHECK(m[i]->subspace == shown[i] && shown[i]->focus == t[i][1].node);
 		}
 	}
 	if (r->serials) {
@@ -447,17 +448,17 @@ static void change_nothing(struct shale_server *server, struct shale_toplevel *w
 	(void)server;
 	(void)window;
 }
-static void change_screen(struct shale_server *server, struct shale_toplevel *window) {
+static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
 	snprintf(server->mon->name, sizeof(server->mon->name), "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name), "renamed");
+	snprintf(server->mon->subspace->name, sizeof(server->mon->subspace->name), "renamed");
 }
-static void change_section(struct shale_server *server, struct shale_toplevel *window) {
+static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	server->mon->desk->layout = DESKTOP_MONOCLE;
+	server->mon->subspace->layout = SUBSPACE_MONOCLE;
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
@@ -479,9 +480,9 @@ static void destroy_window(struct shale_server *server, struct shale_toplevel *w
 }
 static const struct unmarked unmarked[] = {
     {"nothing", change_nothing, 0, false},
-    {"screen", change_screen, SHALE_EVENTS_SCREENS, false},
-    {"workspace", change_workspace, SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_SECTIONS, false},
-    {"section", change_section, SHALE_EVENTS_SECTIONS, false},
+    {"monitor", change_monitor, SHALE_EVENTS_MONITORS, false},
+    {"workspace", change_workspace, SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_SUBSPACES, false},
+    {"subspace", change_subspace, SHALE_EVENTS_SUBSPACES, false},
     {"box", change_box, 0, true},
     {"title", change_title, 0, true},
     {"window unmapped", unmap_window, 0, true},
@@ -522,7 +523,7 @@ static void run_unmarked(void) {
 	window.id = 1;
 	window.xdg_toplevel = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
-	struct wlr_box bounds = shale_desktop_layout_rect(s.mon->desk);
+	struct wlr_box bounds = shale_subspace_layout_rect(s.mon->subspace);
 	window.last_bounds_width = bounds.width;
 	window.last_bounds_height = bounds.height;
 	wl_list_init(&s.popups);
@@ -567,7 +568,7 @@ int main(void) {
 			}
 		}
 	}
-	/* Without the line for each screen: that one is for ports, not for identities. */
+	/* Without the line for each monitor: that one is for ports, not for identities. */
 	for (size_t n = 0; n < 60; n++) {
 		const struct row *row = &rows[n / 20];
 		const struct replug *replug = &replugs[n % 5];

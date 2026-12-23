@@ -17,7 +17,7 @@ static void test_modal_states(void) {
 		enum shale_overview_phase phase;
 		bool modal;
 	} rows[] = {
-	    {"desktop", false, SHALE_OVERVIEW_HIDDEN, false},
+	    {"subspace", false, SHALE_OVERVIEW_HIDDEN, false},
 	    {"locked", true, SHALE_OVERVIEW_HIDDEN, true},
 	    {"overview opening", false, SHALE_OVERVIEW_OPENING, true},
 	    {"overview open", false, SHALE_OVERVIEW_ACTIVE, true},

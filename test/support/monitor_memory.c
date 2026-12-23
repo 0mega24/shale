@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim: tells where the pixels are that a screen shows now, so a test can compare them
- * with what a capture client gets. $SCREEN_MEMORY/NAME has the path of the memory, its offset,
+/* LD_PRELOAD shim: tells where the pixels are that a monitor shows now, so a test can compare them
+ * with what a capture client gets. $MONITOR_MEMORY/NAME has the path of the memory, its offset,
  * the stride, the width and the height. It needs the udmabuf buffers of the software renderer. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -17,7 +17,7 @@ bool wlr_output_commit_state(struct wlr_output *output, const struct wlr_output_
 	if (!commit(output, state)) {
 		return false;
 	}
-	const char *directory = getenv("SCREEN_MEMORY");
+	const char *directory = getenv("MONITOR_MEMORY");
 	struct wlr_shm_attributes shm;
 	if (directory == NULL || !(state->committed & WLR_OUTPUT_STATE_BUFFER) ||
 	    !wlr_buffer_get_shm(state->buffer, &shm)) {

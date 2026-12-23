@@ -55,7 +55,7 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 static int gather_candidates(struct shale_server *server, struct shale_node **out, int max) {
 	int n = 0;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
 			     leaf = shale_next_leaf(leaf, d->root)) {
 				if (n < max) {
@@ -73,17 +73,17 @@ static int gather_candidates(struct shale_server *server, struct shale_node **ou
 	return n;
 }
 
-static struct shale_desktop *node_desktop(struct shale_server *server, struct shale_node *node) {
-	struct shale_desktop *desktop = shale_node_owning_desktop(server, node);
-	if (desktop == NULL && node != NULL && node->client != NULL &&
+static struct shale_subspace *node_subspace(struct shale_server *server, struct shale_node *node) {
+	struct shale_subspace *subspace = shale_node_owning_subspace(server, node);
+	if (subspace == NULL && node != NULL && node->client != NULL &&
 	    node->client->floating_entry != NULL) {
-		desktop = node->client->floating_entry->desktop;
+		subspace = node->client->floating_entry->subspace;
 	}
-	return desktop;
+	return subspace;
 }
 
 static bool node_is_visible(struct shale_server *server, struct shale_node *node) {
-	return shale_node_drawn(node_desktop(server, node), node);
+	return shale_node_drawn(node_subspace(server, node), node);
 }
 
 static struct shale_node *focused_node(struct shale_server *server, struct shale_node **candidates,
@@ -103,8 +103,8 @@ static struct shale_node *focused_node(struct shale_server *server, struct shale
 			}
 		}
 	}
-	struct shale_desktop *desktop = shale_focused_desktop(server);
-	return desktop != NULL ? desktop->focus : NULL;
+	struct shale_subspace *subspace = shale_focused_subspace(server);
+	return subspace != NULL ? subspace->focus : NULL;
 }
 
 struct interval {
@@ -130,10 +130,11 @@ static struct shale_node *resolve_direction(struct shale_server *server,
 	if (focus == NULL) {
 		return NULL;
 	}
-	struct shale_desktop *focus_desktop = node_desktop(server, focus);
-	struct shale_monitor *focus_monitor = focus_desktop != NULL ? focus_desktop->monitor : NULL;
-	bool cross_monitor = shale_config_get_bool_for_desktop(server, focus_desktop,
-							       "navigation.cross_monitor", false);
+	struct shale_subspace *focus_subspace = node_subspace(server, focus);
+	struct shale_monitor *focus_monitor =
+	    focus_subspace != NULL ? focus_subspace->monitor : NULL;
+	bool cross_monitor = shale_config_get_bool_for_subspace(server, focus_subspace,
+								"navigation.cross_monitor", false);
 	int fx = focus->rectangle.x + focus->rectangle.width / 2;
 	int fy = focus->rectangle.y + focus->rectangle.height / 2;
 
@@ -147,12 +148,12 @@ static struct shale_node *resolve_direction(struct shale_server *server,
 		    !node_matches_filters(candidate, sel)) {
 			continue;
 		}
-		if (sel->local && node_desktop(server, candidate) != focus_desktop) {
+		if (sel->local && node_subspace(server, candidate) != focus_subspace) {
 			continue;
 		}
-		struct shale_desktop *candidate_desktop = node_desktop(server, candidate);
-		if (!cross_monitor && candidate_desktop != NULL &&
-		    candidate_desktop->monitor != focus_monitor) {
+		struct shale_subspace *candidate_subspace = node_subspace(server, candidate);
+		if (!cross_monitor && candidate_subspace != NULL &&
+		    candidate_subspace->monitor != focus_monitor) {
 			continue;
 		}
 		int cx = candidate->rectangle.x + candidate->rectangle.width / 2;
@@ -221,7 +222,7 @@ bool ipc_parse_id(const char *text, int base, uint32_t *id) {
 	return end != text && *end == '\0' && value <= UINT32_MAX;
 }
 
-/* NULL also for a window in the scratchpad, which is in no section. */
+/* NULL also for a window in the scratchpad, which is in no subspace. */
 static struct shale_node *find_window(struct shale_server *server, uint32_t id) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
@@ -236,7 +237,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel) {
 	struct shale_node *candidates[MAX_CANDIDATES];
 	int ncand = gather_candidates(server, candidates, MAX_CANDIDATES);
-	struct shale_desktop *focused = shale_focused_desktop(server); /* NULL with no monitor */
+	struct shale_subspace *focused = shale_focused_subspace(server); /* NULL with no monitor */
 	struct shale_node *result = NULL;
 
 	switch (sel->ref) {
@@ -318,7 +319,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	return result;
 }
 
-/* Round the monitors, without the one that is no screen. */
+/* Round the monitors, without server->nowhere. */
 static struct shale_monitor *next_monitor(const struct shale_server *server) {
 	struct shale_monitor *m = server->mon != NULL ? server->mon->next : NULL;
 	return m != NULL && m != server->nowhere ? m : server->mon_head;
@@ -330,53 +331,53 @@ static struct shale_monitor *previous_monitor(const struct shale_server *server)
 	return m == server->nowhere && m != NULL && m->prev != NULL ? m->prev : m;
 }
 
-/* The desktops of m in a ring, with those that nobody used so far after them: they open on m. */
-static struct shale_desktop *next_desktop(struct shale_server *server, struct shale_monitor *m,
-					  bool forward) {
-	struct shale_desktop *next = m->desk == NULL ? NULL
-				     : forward	     ? m->desk->next
-						     : m->desk->prev;
-	struct shale_desktop *d, *first = NULL, *last = NULL;
-	for (d = server->nowhere->desk_head; d != NULL; d = d->next) {
+/* The subspaces of m in a ring, with those that nobody used so far after them: they open on m. */
+static struct shale_subspace *next_subspace(struct shale_server *server, struct shale_monitor *m,
+					    bool forward) {
+	struct shale_subspace *next = m->subspace == NULL ? NULL
+				      : forward		  ? m->subspace->next
+							  : m->subspace->prev;
+	struct shale_subspace *d, *first = NULL, *last = NULL;
+	for (d = server->nowhere->subspace_head; d != NULL; d = d->next) {
 		if (shale_placement_is_unopened(server, d)) {
 			first = first == NULL ? d : first;
 			last = d;
 		}
 	}
 	if (next != NULL || m == server->nowhere) {
-		return next != NULL ? next : forward ? m->desk_head : m->desk_tail;
+		return next != NULL ? next : forward ? m->subspace_head : m->subspace_tail;
 	}
 	if (forward) {
-		return first != NULL ? first : m->desk_head;
+		return first != NULL ? first : m->subspace_head;
 	}
-	return last != NULL ? last : m->desk_tail;
+	return last != NULL ? last : m->subspace_tail;
 }
 
-struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
-						       const struct ipc_selector *sel) {
+struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
+							 const struct ipc_selector *sel) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	switch (sel->ref) {
 	case SEL_FOCUSED:
-		return shale_focused_desktop(server);
+		return shale_focused_subspace(server);
 	case SEL_LAST:
-		return shale_placement_last_desktop(server);
+		return shale_placement_last_subspace(server);
 	case SEL_NEXT:
 	case SEL_PREV:
-		return m != NULL ? next_desktop(server, m, sel->ref == SEL_NEXT) : NULL;
+		return m != NULL ? next_subspace(server, m, sel->ref == SEL_NEXT) : NULL;
 	case SEL_NAME: {
-		/* A desktop name is only globally unique by convention.  Accept
-		 * MONITOR/DESKTOP so duplicate names in per-monitor rings
+		/* A subspace name is only globally unique by convention.  Accept
+		 * MONITOR/SUBSPACE so duplicate names in per-monitor rings
 		 * remain addressable, including relative focused/next/prev
 		 * monitors. */
-		const char *desktop_name = sel->name;
-		/* `0x<id>` reaches a guest desktop that shares its name after an
+		const char *subspace_name = sel->name;
+		/* `0x<id>` reaches a guest subspace that shares its name after an
 		 * unplug.  Names stay decimal-safe: only the 0x prefix is an id. */
 		if (strncmp(sel->name, "0x", 2) == 0) {
 			char *end;
 			unsigned long id = strtoul(sel->name, &end, 0);
 			for (struct shale_monitor *mon = server->mon_head;
 			     mon != NULL && *end == '\0'; mon = mon->next) {
-				for (struct shale_desktop *d = mon->desk_head; d != NULL;
+				for (struct shale_subspace *d = mon->subspace_head; d != NULL;
 				     d = d->next) {
 					if (d->id == id) {
 						return d;
@@ -393,7 +394,7 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 			}
 			memcpy(monitor_name, sel->name, len);
 			monitor_name[len] = '\0';
-			desktop_name = slash + 1;
+			subspace_name = slash + 1;
 			if (strcmp(monitor_name, "focused") == 0) {
 				m = shale_focused_monitor(server);
 			} else if (strcmp(monitor_name, "next") == 0) {
@@ -429,16 +430,16 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 			m = NULL;
 		}
 
-		if (desktop_name[0] == '^') {
+		if (subspace_name[0] == '^') {
 			char *end;
-			unsigned long index = strtoul(desktop_name + 1, &end, 10);
+			unsigned long index = strtoul(subspace_name + 1, &end, 10);
 			if (index == 0 || *end != '\0') {
 				return NULL;
 			}
 			unsigned long i = 1;
-			struct shale_desktop *d = NULL;
+			struct shale_subspace *d = NULL;
 			if (m != NULL) {
-				d = m->desk_head;
+				d = m->subspace_head;
 			}
 			for (; d != NULL; d = d->next, i++) {
 				if (i == index) {
@@ -448,10 +449,10 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 			return NULL;
 		}
 		if (m == NULL) {
-			return shale_placement_find(server, desktop_name);
+			return shale_placement_find(server, subspace_name);
 		}
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			if (strcmp(desktop_name, d->name) == 0) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+			if (strcmp(subspace_name, d->name) == 0) {
 				return d;
 			}
 		}

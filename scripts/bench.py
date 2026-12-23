@@ -23,7 +23,7 @@ from session import Session  # noqa: E402
 IDLE_SECONDS = 60
 TURNS = 12  # of each scene
 DRAWS = 40  # in a turn
-WINDOWS_PER_DESKTOP = 5
+WINDOWS_PER_SUBSPACE = 5
 CONFIG = 'config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n'
 
 PLAIN = {'border_width': 0}
@@ -48,24 +48,23 @@ EFFECT_DRAWS = 20  # in a turn
 
 
 class Scene(Session):
-    """Windows on all outputs in turn, five to a desktop; the first desktop of each output is shown."""
+    """Windows on all outputs in turn, five to a subspace; the first subspace of each output is shown."""
 
     def __init__(self, outputs, windows, config=CONFIG, **env):
-        places = [(i % outputs + 1, i // outputs // WINDOWS_PER_DESKTOP + 1) for i in range(windows)]
-        rules = ''.join(f'rule("w{i}", {{desktop = "o{output}d{desktop}", blur = true}})\n'
-                        for i, (output, desktop) in enumerate(places))
-        super().__init__(config + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0', **env)
+        places = [(i % outputs + 1, i // outputs // WINDOWS_PER_SUBSPACE + 1) for i in range(windows)]
+        rules = ''.join(f'rule("w{i}", {{workspace = "o{output}d{subspace}", blur = true}})\n'
+                        for i, (output, subspace) in enumerate(places))
+        lines = ''.join(f'workspace("o{output}d{subspace}", {{"HEADLESS-{output}"}})\n'
+                        for output, subspace in sorted(set(places)))
+        super().__init__(config + lines + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0', **env)
         self.outputs, self.windows, self.places = outputs, windows, places
 
     def fill(self):
-        for output in range(1, self.outputs + 1):
-            desktops = sorted({f'o{o}d{d}' for o, d in self.places if o == output})
-            self.ipc('monitor', f'HEADLESS-{output}', '-d', *desktops)
         self.drawer = self.client()
         for i in range(self.windows):
             self.drawer('open', f'w{i}')
         shown = sum(w['visible'] for w in self.query('--windows'))
-        assert shown == sum(desktop == 1 for _, desktop in self.places), f'{shown} windows are shown'
+        assert shown == sum(subspace == 1 for _, subspace in self.places), f'{shown} windows are shown'
         frames = None
         while frames != (frames := self.query('--perf')['frames']):  # until nothing draws
             time.sleep(.5)
@@ -96,7 +95,7 @@ class EffectScene(Scene):
         config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in effects.items())
         config += 'config("xwayland.enabled", false)\nrule("top", {state = "floating", blur = true})\n'
         config += 'rule("w1", {capture = false})\n' if private else ''
-        super().__init__(1, WINDOWS_PER_DESKTOP, config, LD_PRELOAD=str(shim))
+        super().__init__(1, WINDOWS_PER_SUBSPACE, config, LD_PRELOAD=str(shim))
         self.passes = self.path/'gpu_time'
         self.env['GPU_TIME_FILE'] = str(self.passes)
         self.mode, self.recorded, self.zoom, self.steps = mode, recorded, zoom, 0
@@ -139,7 +138,7 @@ class EffectScene(Scene):
 
     def turn(self, name, verb):
         """Of the median frame: GPU ms and pixels drawn. Of the mean frame: pixels damaged and main thread ms."""
-        self.change(6, name, verb)  # the buffers of the screen still have the damage of the turn before
+        self.change(6, name, verb)  # the buffers of the monitor still have the damage of the turn before
         (perf, seen), cpu = self.count(), self.cost()[0]
         self.change(EFFECT_DRAWS, name, verb)
         cpu, (after, end) = self.cost()[0] - cpu, self.count()
@@ -214,7 +213,7 @@ def churn():
 
 
 def effects(build):
-    """All scenes draw in turns, and the fastest turn counts. The small screen shows whether the GPU time follows the area."""
+    """All scenes draw in turns, and the fastest turn counts. The small monitor shows whether the GPU time follows the area."""
     use(build)
     big, small, huge, shim = '2560x1440@144', '1280x720@144', '3840x2160@144', build/'test/libgpu_time.so'
     scenes = {(name, big): EffectScene(config, big, shim) for name, config in EFFECTS.items()}
@@ -237,7 +236,7 @@ def effects(build):
             if len(turns) >= 2 and time.monotonic() > end:
                 break
             turns.append(scenes[name, mode].turn(window, verb))
-    print('| Effect | Screen | Changed | GPU, ms per frame | Pixels damaged | Pixels drawn | Main thread, ms per frame |\n'
+    print('| Effect | Monitor | Changed | GPU, ms per frame | Pixels damaged | Pixels drawn | Main thread, ms per frame |\n'
           '|---|---|---|---|---|---|---|')
     for ((name, mode, window), verb), turns in cells.items():
         gpu, pixels, damaged, cpu = (min(column) for column in zip(*turns))

@@ -39,7 +39,7 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 		toplevel->node->rectangle.x = x;
 		toplevel->node->rectangle.y = y;
 		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->node->rectangle);
-		shale_floating_update_desktop(toplevel);
+		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
 }
@@ -84,7 +84,7 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 		toplevel->node->rectangle =
 		    (struct wlr_box){new_left, new_top, new_width, new_height};
 		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->node->rectangle);
-		shale_floating_update_desktop(toplevel);
+		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
 }

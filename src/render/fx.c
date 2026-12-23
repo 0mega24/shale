@@ -47,9 +47,9 @@ static struct wlr_scene_buffer *surface_buffer(struct wlr_scene_tree *tree,
 	return search.buffer;
 }
 
-static float configured_strength(struct shale_server *server, struct shale_desktop *desktop) {
+static float configured_strength(struct shale_server *server, struct shale_subspace *subspace) {
 	double strength =
-	    shale_config_get_double_for_desktop(server, desktop, "blur.strength", -1.0);
+	    shale_config_get_double_for_subspace(server, subspace, "blur.strength", -1.0);
 	return strength < 0.0 ? 1.0f : (float)clamp_double(strength / 10.0, 0.0, 1.0);
 }
 
@@ -58,8 +58,8 @@ static float configured_strength(struct shale_server *server, struct shale_deskt
  * re-blur its backdrop every frame (and widen damage by the full kernel)
  * instead of reusing the cached blur, so the common uniform case must land
  * on exactly 1.0. */
-float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desktop *desktop) {
-	float wanted = configured_strength(server, desktop);
+float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace) {
+	float wanted = configured_strength(server, subspace);
 	float kernel = server->blur_kernel_strength;
 	/* A zero kernel has no passes, so SceneFX skips the blur regardless;
 	 * 1.0 also keeps an unconfigured scene on the cached path. */
@@ -72,7 +72,7 @@ float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desk
 static float strongest_configured_strength(struct shale_server *server) {
 	float strongest = configured_strength(server, NULL);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			float s = configured_strength(server, d);
 			if (s > strongest) {
 				strongest = s;
@@ -228,9 +228,9 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
 		return;
 	}
-	struct shale_desktop *desktop =
-	    toplevel->node != NULL ? shale_node_owning_desktop(toplevel->server, toplevel->node)
-				   : shale_focused_desktop(toplevel->server);
+	struct shale_subspace *subspace =
+	    toplevel->node != NULL ? shale_node_owning_subspace(toplevel->server, toplevel->node)
+				   : shale_focused_subspace(toplevel->server);
 	float opacity = (float)clamp_double(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
@@ -240,7 +240,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 	    toplevel->blur,
 	    shale_toplevel_effective_blur_xray(toplevel) || toplevel->blur_automatic_cache);
 	wlr_scene_blur_set_strength(toplevel->blur,
-				    shale_fx_blur_node_strength(toplevel->server, desktop));
+				    shale_fx_blur_node_strength(toplevel->server, subspace));
 	/* Alpha fades the result without changing the kernel. In particular,
 	 * xray blur at full strength can keep using its preblurred backdrop. */
 	wlr_scene_blur_set_alpha(toplevel->blur, opacity);
@@ -404,7 +404,8 @@ static int blur_reach(struct shale_output *output) {
 	return (int)ceil((float)blur_data_calc_size(&data) / output->wlr_output->scale);
 }
 
-/* A part outside of all screens is not drawn. A window on two screens has one path but two caches.
+/* A part outside of all monitors is not drawn. A window on two monitors has one path but two
+ * caches.
  */
 static bool on_other_output(struct shale_output *output, const struct wlr_box *box) {
 	struct shale_output *other;
@@ -443,9 +444,9 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	const char *mode = shale_config_get(output->server, "blur.tiled_backdrop");
 	bool tiled =
 	    top->node && !top->scratchpad_entry && !top->floating_entry && top->state == NODE_TILED;
-	struct shale_desktop *desktop =
-	    tiled ? shale_node_owning_desktop(output->server, top->node) : NULL;
-	bool stacked = desktop != NULL && desktop->layout == DESKTOP_MONOCLE;
+	struct shale_subspace *subspace =
+	    tiled ? shale_node_owning_subspace(output->server, top->node) : NULL;
+	bool stacked = subspace != NULL && subspace->layout == SUBSPACE_MONOCLE;
 	if (tiled && !stacked && (mode == NULL || strcmp(mode, "exact") != 0)) {
 		return SHALE_BLUR_PATH_CACHED;
 	}

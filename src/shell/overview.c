@@ -177,10 +177,10 @@ static bool layout_items(struct shale_server *server, struct shale_overview_layo
 	    .bounds = {bounds.x, bounds.y, bounds.width, bounds.height},
 	    .outer_gap = clamp_int(shale_config_get_int(server, "overview.outer_gap", 32), 0, 4096),
 	    .inner_gap = clamp_int(shale_config_get_int(server, "overview.inner_gap", 20), 0, 4096),
-	    .section_gap =
-		clamp_int(shale_config_get_int(server, "overview.section_gap", 32), 0, 4096),
-	    .section_label_height = clamp_int(
-		shale_config_get_int(server, "overview.section_label_height", 0), 0, 4096),
+	    .subspace_gap =
+		clamp_int(shale_config_get_int(server, "overview.subspace_gap", 32), 0, 4096),
+	    .subspace_label_height = clamp_int(
+		shale_config_get_int(server, "overview.subspace_label_height", 0), 0, 4096),
 	    .min_preview_short_edge = clamp_int(
 		shale_config_get_int(server, "overview.min_preview_short_edge", 48), 0, 4096),
 	    .max_preview_scale = shale_config_get_double(server, "overview.max_preview_scale", 1.0),
@@ -215,7 +215,7 @@ static bool build_layout(struct shale_server *server, struct shale_monitor *moni
 		wl_list_for_each(card, &server->overview.cards, link) {
 			items[i++] = (struct shale_overview_layout_item){
 			    .id = card->node_id,
-			    .section_id = 0,
+			    .subspace_id = 0,
 			    .source = {card->source.x, card->source.y, card->source.width,
 				       card->source.height}};
 		}
@@ -240,7 +240,7 @@ static bool build_layout(struct shale_server *server, struct shale_monitor *moni
 				}
 				items[i++] = (struct shale_overview_layout_item){
 				    .id = card->node_id,
-				    .section_id = card->desktop_id,
+				    .subspace_id = card->subspace_id,
 				    .source = {card->source.x, card->source.y, card->source.width,
 					       card->source.height}};
 			}
@@ -393,7 +393,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		mode = "expose";
 	}
 	if (filter == NULL || filter[0] == '\0') {
-		filter = "all-desktops";
+		filter = "all-workspaces";
 	}
 	if (action == NULL || action[0] == '\0') {
 		action = DEFAULT_ACTION;
@@ -484,17 +484,17 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		if (!monitor_available(candidate)) {
 			continue;
 		}
-		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
-		     desktop = desktop->next) {
-			if (strcmp(filter, "current-desktop") == 0 &&
-			    !shale_desktop_shown(desktop)) {
+		for (struct shale_subspace *subspace = candidate->subspace_head; subspace != NULL;
+		     subspace = subspace->next) {
+			if (strcmp(filter, "current-workspace") == 0 &&
+			    !shale_subspace_shown(subspace)) {
 				continue;
 			}
-			ctx.desktop = desktop;
-			shale_tree_for_each_leaf(desktop->root, shale_overview_collect_leaf, &ctx);
+			ctx.subspace = subspace;
+			shale_tree_for_each_leaf(subspace->root, shale_overview_collect_leaf, &ctx);
 			struct shale_floating_entry *floating;
 			wl_list_for_each(floating, &server->floating.entries, link) {
-				if (floating->desktop == desktop && floating->toplevel != NULL &&
+				if (floating->subspace == subspace && floating->toplevel != NULL &&
 				    !shale_overview_card_add(&ctx, floating->toplevel->node)) {
 					ctx.failed = true;
 				}
@@ -580,17 +580,17 @@ bool shale_overview_reconcile_cards(struct shale_server *server) {
 		if (!monitor_available(candidate)) {
 			continue;
 		}
-		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
-		     desktop = desktop->next) {
-			if (strcmp(server->overview.filter, "current-desktop") == 0 &&
-			    !shale_desktop_shown(desktop)) {
+		for (struct shale_subspace *subspace = candidate->subspace_head; subspace != NULL;
+		     subspace = subspace->next) {
+			if (strcmp(server->overview.filter, "current-workspace") == 0 &&
+			    !shale_subspace_shown(subspace)) {
 				continue;
 			}
-			ctx.desktop = desktop;
-			shale_tree_for_each_leaf(desktop->root, shale_overview_collect_leaf, &ctx);
+			ctx.subspace = subspace;
+			shale_tree_for_each_leaf(subspace->root, shale_overview_collect_leaf, &ctx);
 			struct shale_floating_entry *floating;
 			wl_list_for_each(floating, &server->floating.entries, link) {
-				if (floating->desktop == desktop && floating->toplevel != NULL &&
+				if (floating->subspace == subspace && floating->toplevel != NULL &&
 				    !shale_overview_card_add(&ctx, floating->toplevel->node)) {
 					ctx.failed = true;
 				}

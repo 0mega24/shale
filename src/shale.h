@@ -147,17 +147,17 @@ struct shale_server {
 	struct shale_monitor *mon_tail;
 	struct wl_list known_monitors; /* shale_monitor.known, also the ones that are away */
 
-	/* Has the sections that are on no screen and have none to go back to. In mon_head while it
-	 * has some, as the last one, and never in what a client gets. */
+	/* Has the subspaces that are on no monitor and have none to go back to. In mon_head while
+	 * it has some, as the last one, and never in what a client gets. */
 	struct shale_monitor *nowhere;
 
-	struct wl_list sections;  /* shale_desktop.line */
+	struct wl_list subspaces; /* shale_subspace.line */
 	struct shale_model model; /* only src/window/placement.c changes it */
-	struct shale_section_line *lines;
+	struct shale_subspace_line *lines;
 	size_t line_count;
 	uint32_t next_line_key;
 	uint32_t next_node_id;
-	uint32_t next_desktop_id;
+	uint32_t next_subspace_id;
 	uint32_t next_monitor_id;
 	uint32_t next_window_id;
 	uint32_t animation_tick_ms;
@@ -252,7 +252,7 @@ struct shale_server {
 	struct wlr_box tiled_move_preview_box;
 	float tiled_move_preview_color[4];
 	uint32_t tiled_move_target_node_id;
-	uint32_t tiled_move_target_desktop_id;
+	uint32_t tiled_move_target_subspace_id;
 	enum shale_tiled_drop_zone tiled_move_target_zone;
 
 	struct wlr_output_layout *output_layout;

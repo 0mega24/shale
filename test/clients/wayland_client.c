@@ -7,14 +7,14 @@
  * as Firefox does. Says mapped NAME.
  * - open NAME child|modal PARENT: a dialog of the window PARENT.
  * - parent NAME [PARENT]: the window becomes a dialog of PARENT, or of none.
- * - unmap NAME: takes the window off the screen; open shows it again.
+ * - unmap NAME: takes the window off the monitor; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
  * - inhibit NAME: the window keeps the session awake until it closes.
  * - activate NAME [press]: asks for the focus, with the last press as the reason or with none.
  * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
- * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the screen, or with height
- * 0 over all of it; again: another keyboard mode.
+ * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the monitor, or with
+ * height 0 over all of it; again: another keyboard mode.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
@@ -23,7 +23,7 @@
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
- * - lock, unlock: a session lock with a surface on each screen. Says locked, or lock-finished.
+ * - lock, unlock: a session lock with a surface on each monitor. Says locked, or lock-finished.
  * - capture NAME: a capture session of any window, frame after frame. Says captured NAME.
  * - look OUTPUT X Y W H: the color of this part of the picture. Says look OUTPUT RRGGBB, or mixed.
  * - watch OUTPUT X Y W H: the same for each new picture. Says watch OUTPUT RRGGBB when it changes.
@@ -50,7 +50,7 @@
 #include "xdg-dialog-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
-struct screen {
+struct monitor {
 	struct wl_list link;
 	uint32_t global;
 	char name[32];
@@ -94,7 +94,7 @@ static struct ext_session_lock_v1 *lock;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1 *source_manager;
 static struct ext_output_image_capture_source_manager_v1 *output_source_manager;
 static struct ext_image_copy_capture_manager_v1 *capture_manager;
-static struct wl_list windows, screens, list;
+static struct wl_list windows, monitors, list;
 
 void *must(void *object) {
 	if (object == NULL) {
@@ -294,7 +294,7 @@ static void window_xdg(struct window *w) {
 static bool window_map(struct window *w, const char *name) {
 	w->frozen = false;
 	wl_surface_commit(w->surface);
-	/* The server can close a popup before it is on the screen. */
+	/* The server can close a popup before it is on the monitor. */
 	while ((w = find_window(name)) != NULL && !w->mapped) {
 		if (wl_display_roundtrip(display) < 0) {
 			return false;
@@ -533,7 +533,7 @@ static bool cmd_flip(UNUSED int argc, char **argv) {
 /* --- session lock */
 static void lock_surface_configure(void *data, struct ext_session_lock_surface_v1 *lock_surface,
 				   uint32_t serial, uint32_t width, uint32_t height) {
-	struct screen *s = data;
+	struct monitor *s = data;
 	ext_session_lock_surface_v1_ack_configure(lock_surface, serial);
 	surface_draw(s->surface, (int)width, (int)height, 0x40);
 }
@@ -542,13 +542,13 @@ static const struct ext_session_lock_surface_v1_listener lock_surface_listener =
     .configure = lock_surface_configure,
 };
 
-static void lock_screen(struct screen *s) {
+static void lock_monitor(struct monitor *s) {
 	s->surface = wl_compositor_create_surface(compositor);
 	s->lock_surface = ext_session_lock_v1_get_lock_surface(lock, s->surface, s->output);
 	ext_session_lock_surface_v1_add_listener(s->lock_surface, &lock_surface_listener, s);
 }
 
-static void unlock_screen(struct screen *s) {
+static void unlock_monitor(struct monitor *s) {
 	if (s->lock_surface != NULL) {
 		ext_session_lock_surface_v1_destroy(s->lock_surface);
 		wl_surface_destroy(s->surface);
@@ -570,9 +570,9 @@ static const struct ext_session_lock_v1_listener lock_listener = {
 static bool cmd_lock(UNUSED int argc, UNUSED char **argv) {
 	lock = ext_session_lock_manager_v1_lock(must(lock_manager));
 	ext_session_lock_v1_add_listener(lock, &lock_listener, NULL);
-	struct screen *s;
-	wl_list_for_each(s, &screens, link) {
-		lock_screen(s);
+	struct monitor *s;
+	wl_list_for_each(s, &monitors, link) {
+		lock_monitor(s);
 	}
 	return true;
 }
@@ -580,9 +580,9 @@ static bool cmd_lock(UNUSED int argc, UNUSED char **argv) {
 static bool cmd_unlock(UNUSED int argc, UNUSED char **argv) {
 	ext_session_lock_v1_unlock_and_destroy(must(lock));
 	lock = NULL;
-	struct screen *s;
-	wl_list_for_each(s, &screens, link) {
-		unlock_screen(s);
+	struct monitor *s;
+	wl_list_for_each(s, &monitors, link) {
+		unlock_monitor(s);
 	}
 	return true;
 }
@@ -772,7 +772,7 @@ static void output_scale(UNUSED void *data, UNUSED struct wl_output *output,
 			 UNUSED int32_t factor) {}
 
 static void output_name(void *data, UNUSED struct wl_output *output, const char *name) {
-	struct screen *s = data;
+	struct monitor *s = data;
 	snprintf(s->name, sizeof(s->name), "%s", name);
 }
 
@@ -809,10 +809,10 @@ static struct capture *capture_start(const char *name, struct ext_image_capture_
 }
 
 static bool cmd_look(UNUSED int argc, char **argv) {
-	struct screen *s;
-	wl_display_roundtrip(display); /* a new screen, */
+	struct monitor *s;
+	wl_display_roundtrip(display); /* a new monitor, */
 	wl_display_roundtrip(display); /* and its name */
-	wl_list_for_each(s, &screens, link) {
+	wl_list_for_each(s, &monitors, link) {
 		if (strcmp(s->name, argv[1]) == 0) {
 			struct capture *c = capture_start(
 			    s->name, ext_output_image_capture_source_manager_v1_create_source(
@@ -893,23 +893,23 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 		    wl_registry_bind(registry, name, &ext_foreign_toplevel_list_v1_interface, 1),
 		    &list_listener, NULL);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
-		struct screen *s = must(calloc(1, sizeof(*s)));
+		struct monitor *s = must(calloc(1, sizeof(*s)));
 		s->global = name;
 		s->output = wl_registry_bind(registry, name, &wl_output_interface, 4);
 		wl_output_add_listener(s->output, &output_listener, s);
-		wl_list_insert(&screens, &s->link);
+		wl_list_insert(&monitors, &s->link);
 		if (lock != NULL) {
-			lock_screen(s);
+			lock_monitor(s);
 		}
 	}
 }
 
 static void registry_global_remove(UNUSED void *data, UNUSED struct wl_registry *registry,
 				   uint32_t name) {
-	struct screen *s, *tmp;
-	wl_list_for_each_safe(s, tmp, &screens, link) {
+	struct monitor *s, *tmp;
+	wl_list_for_each_safe(s, tmp, &monitors, link) {
 		if (s->global == name) {
-			unlock_screen(s);
+			unlock_monitor(s);
 			wl_output_destroy(s->output);
 			wl_list_remove(&s->link);
 			free(s);
@@ -964,7 +964,7 @@ static bool run_command(int argc, char **argv) {
 
 int main(void) {
 	wl_list_init(&windows);
-	wl_list_init(&screens);
+	wl_list_init(&monitors);
 	wl_list_init(&list);
 	display = wl_display_connect(NULL);
 	if (display == NULL) {

@@ -360,7 +360,8 @@ void shale_layer_configure_all(struct shale_server *server) {
 		output->monitor->usable_rectangle = usable_area;
 		struct shale_floating_entry *entry;
 		wl_list_for_each(entry, &server->floating.entries, link) {
-			if (entry->desktop == NULL || entry->desktop->monitor != output->monitor ||
+			if (entry->subspace == NULL ||
+			    entry->subspace->monitor != output->monitor ||
 			    entry->toplevel == NULL || entry->toplevel->node == NULL) {
 				continue;
 			}
@@ -370,7 +371,7 @@ void shale_layer_configure_all(struct shale_server *server) {
 		shale_tree_relayout_monitor(server, output->monitor);
 	}
 	shale_scene_restack(server);
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 }
 
 static bool layer_arrangement_changed(struct shale_layer_surface *surface) {
@@ -441,10 +442,10 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	shale_layer_focus_exclusive(surface->server);
 }
 
-/* A desktop switch can still be animating the old windows out, so they are
- * enabled and not HIDDEN yet; check the owning desktop is actually shown. */
-static bool toplevel_on_shown_desktop(struct shale_toplevel *top) {
-	return shale_desktop_shown(shale_toplevel_desktop(top));
+/* A subspace switch can still be animating the old windows out, so they are
+ * enabled and not HIDDEN yet; check the owning subspace is actually shown. */
+static bool toplevel_on_shown_subspace(struct shale_toplevel *top) {
+	return shale_subspace_shown(shale_toplevel_subspace(top));
 }
 
 static void restore_layer_focus(struct shale_layer_surface *surface) {
@@ -466,9 +467,9 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 
 	if (restore == NULL || restore->node == NULL || restore->scene_tree == NULL ||
 	    !restore->scene_tree->node.enabled || (restore->flags & NODE_FLAG_HIDDEN) ||
-	    !toplevel_on_shown_desktop(restore)) {
-		struct shale_desktop *d = shale_focused_desktop(server);
-		restore = d != NULL ? shale_desktop_focus_target(server, d) : NULL;
+	    !toplevel_on_shown_subspace(restore)) {
+		struct shale_subspace *d = shale_focused_subspace(server);
+		restore = d != NULL ? shale_subspace_focus_target(server, d) : NULL;
 	}
 	if (restore != NULL) {
 		shale_focus_toplevel(restore, shale_toplevel_surface(restore));

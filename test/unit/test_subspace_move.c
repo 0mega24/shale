@@ -1,4 +1,4 @@
-/* A section brings its tiled, floating and fullscreen windows along when it goes to a screen of
+/* A subspace brings its tiled, floating and fullscreen windows along when it goes to a monitor of
  * another size: its own one left or came back, or its line changed. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,8 +44,8 @@ static void setup_server(struct shale_server *server) {
 
 static void teardown_server(struct shale_server *server) {
 	CHECK(shale_model_check(server));
-	struct shale_desktop *d;
-	wl_list_for_each(d, &server->sections, line) {
+	struct shale_subspace *d;
+	wl_list_for_each(d, &server->subspaces, line) {
 		free_tree(d->root);
 	}
 	shale_placement_finish(server);
@@ -56,11 +56,11 @@ static void teardown_server(struct shale_server *server) {
 
 enum kind { TILED, FLOATING, FULLSCREEN };
 
-/* A window of the given kind on desktop d. */
+/* A window of the given kind on subspace d. */
 static void add_window(struct shale_server *server, struct shale_toplevel *t,
-		       struct shale_desktop *d, enum kind kind) {
+		       struct shale_subspace *d, enum kind kind) {
 	struct shale_monitor *m = d->monitor;
-	struct shale_desktop *shown = m->desk;
+	struct shale_subspace *shown = m->subspace;
 	struct shale_monitor *mon = server->mon;
 	shale_placement_show(server, d);
 	server->mon = m;
@@ -92,15 +92,15 @@ struct fixture {
 	struct shale_server server;
 	struct shale_output out[3];
 	struct shale_monitor *a, *b, *c;
-	struct shale_desktop *a1, *b1, *b2, *b3;
+	struct shale_subspace *a1, *b1, *b2, *b3;
 	struct shale_toplevel ta, tiled, floating, full;
 };
 
-/* b1 to b3 are on the first screen of the list that is there. */
-static void set_side(struct fixture *f, const char *screens) {
+/* b1 to b3 are on the first monitor of the list that is there. */
+static void set_side(struct fixture *f, const char *monitors) {
 	char text[256];
-	snprintf(text, sizeof(text), "a1 A,any; b1 %s; b2 %s; b3 %s; c1 C,any", screens, screens,
-		 screens);
+	snprintf(text, sizeof(text), "a1 A,any; b1 %s; b2 %s; b3 %s; c1 C,any", monitors, monitors,
+		 monitors);
 	set_lines(&f->server, text);
 	f->a1 = shale_placement_find(&f->server, "a1");
 	f->b1 = shale_placement_find(&f->server, "b1");
@@ -108,14 +108,14 @@ static void set_side(struct fixture *f, const char *screens) {
 	f->b3 = shale_placement_find(&f->server, "b3");
 }
 
-static void fixture_init(struct fixture *f, const char *screens) {
+static void fixture_init(struct fixture *f, const char *monitors) {
 	*f = (struct fixture){0};
 	struct shale_server *s = &f->server;
 	setup_server(s);
 	f->a = shale_monitor_bind_output(s, &f->out[0], "A", (struct wlr_box){0, 0, 400, 300});
 	f->b = shale_monitor_bind_output(s, &f->out[1], "B", (struct wlr_box){400, 0, 300, 200});
 	f->c = shale_monitor_bind_output(s, &f->out[2], "C", (struct wlr_box){700, 0, 200, 150});
-	set_side(f, screens);
+	set_side(f, monitors);
 	add_window(s, &f->ta, f->a1, TILED);
 	add_window(s, &f->tiled, f->b1, TILED);
 	add_window(s, &f->floating, f->b2, FLOATING);
@@ -130,19 +130,19 @@ static void fixture_finish(struct fixture *f) {
 	teardown_server(&f->server);
 }
 
-/* Show desktop d on its monitor, as 'desktop -f' does without the keyboard. */
-static void show(struct shale_server *s, struct shale_desktop *d) { shale_placement_show(s, d); }
+/* Show subspace d on its monitor, as 'subspace -f' does without the keyboard. */
+static void show(struct shale_server *s, struct shale_subspace *d) { shale_placement_show(s, d); }
 
-/* The side windows sit on m, and show only on the desktop m shows. */
+/* The side windows sit on m, and show only on the subspace m shows. */
 static void check_side_on(struct fixture *f, struct shale_monitor *m) {
 	struct shale_server *s = &f->server;
 	CHECK(f->b1->monitor == m && f->b2->monitor == m && f->b3->monitor == m);
 	CHECK(shale_toplevel_monitor(s, &f->tiled) == m);
 	CHECK(shale_toplevel_monitor(s, &f->floating) == m);
 	CHECK(shale_toplevel_monitor(s, &f->full) == m);
-	CHECK(shown(&f->tiled) == (m->desk == f->b1));
-	CHECK(shown(&f->floating) == (m->desk == f->b2));
-	CHECK(shown(&f->full) == (m->desk == f->b3));
+	CHECK(shown(&f->tiled) == (m->subspace == f->b1));
+	CHECK(shown(&f->floating) == (m->subspace == f->b2));
+	CHECK(shown(&f->full) == (m->subspace == f->b3));
 	show(s, f->b1);
 	CHECK(box_inside(f->tiled.node->rectangle, m->rectangle));
 	show(s, f->b2);
@@ -153,8 +153,8 @@ static void check_side_on(struct fixture *f, struct shale_monitor *m) {
 	CHECK(shale_model_check(s));
 }
 
-/* The line changes while its screen is away. The screen that showed one of its sections shows its
- * own one again, and the windows are hidden on the new one. */
+/* The line changes while its monitor is away. The monitor that showed one of its subspaces shows
+ * its own one again, and the windows are hidden on the new one. */
 static void test_line_changes_while_away(bool parked) {
 	struct fixture f;
 	fixture_init(&f, parked ? "B" : "B,any");
@@ -167,19 +167,19 @@ static void test_line_changes_while_away(bool parked) {
 		show(s, f.b1);
 		CHECK(!shown(&f.ta) && shown(&f.tiled));
 	}
-	struct shale_desktop *c1 = f.c->desk;
+	struct shale_subspace *c1 = f.c->subspace;
 	show(s, c1);
 	set_side(&f, "C");
 	CHECK(shale_model_check(s));
 	CHECK(s->mon_head == f.a && f.a->next == f.c && f.c->next == NULL);
-	CHECK(f.a->desk == f.a1 && f.a->desk_head == f.a1 && f.a->desk_tail == f.a1);
+	CHECK(f.a->subspace == f.a1 && f.a->subspace_head == f.a1 && f.a->subspace_tail == f.a1);
 	CHECK(shown(&f.ta));
-	CHECK(f.c->desk == c1);
+	CHECK(f.c->subspace == c1);
 	check_side_on(&f, f.c);
 	fixture_finish(&f);
 }
 
-/* Collapse and replug: the windows go home and the source shows its own desktop again. */
+/* Collapse and replug: the windows go home and the source shows its own subspace again. */
 static void test_restore_collapsed_fixes_source(void) {
 	struct fixture f;
 	fixture_init(&f, "B,any");
@@ -190,9 +190,9 @@ static void test_restore_collapsed_fixes_source(void) {
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(s, &out, "B", (struct wlr_box){400, 0, 300, 200});
 	CHECK(shale_model_check(s));
-	CHECK(f.a->desk == f.a1 && f.a->desk_tail == f.a1);
+	CHECK(f.a->subspace == f.a1 && f.a->subspace_tail == f.a1);
 	CHECK(shown(&f.ta));
-	CHECK(b->desk == f.b1 && b->desk_head == f.b1 && b->desk_tail == f.b3);
+	CHECK(b->subspace == f.b1 && b->subspace_head == f.b1 && b->subspace_tail == f.b3);
 	check_side_on(&f, b);
 	fixture_finish(&f);
 }
@@ -210,7 +210,7 @@ static void test_collapse_without_destination(void) {
 	fixture_finish(&f);
 }
 
-/* shale-laz: a changed line and 'desktop -s' refit fullscreen and maximized windows and bring
+/* shale-laz: a changed line and 'subspace -s' refit fullscreen and maximized windows and bring
  * floating windows along. */
 static void test_move_and_swap_refit(void) {
 	struct fixture f;
@@ -222,13 +222,13 @@ static void test_move_and_swap_refit(void) {
 	CHECK(wlr_box_equal(&f.full.node->rectangle, &full));
 	CHECK(box_inside(f.floating.node->rectangle, f.c->rectangle));
 
-	CHECK(shale_desktop_swap(s, f.b3, f.a1, err, sizeof(err)));
+	CHECK(shale_subspace_swap(s, f.b3, f.a1, err, sizeof(err)));
 	full = shale_monitor_content_rect(f.a);
 	CHECK(wlr_box_equal(&f.full.node->rectangle, &full));
 
 	shale_toplevel_set_maximized(&f.floating, true);
 	set_side(&f, "B");
-	struct wlr_box usable = shale_desktop_layout_rect(f.b2);
+	struct wlr_box usable = shale_subspace_layout_rect(f.b2);
 	CHECK(wlr_box_equal(&f.floating.node->rectangle, &usable));
 	fixture_finish(&f);
 }

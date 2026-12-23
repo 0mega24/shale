@@ -4,7 +4,7 @@
  * - open NAME [fixed|menu]: a window with this class; fixed: of one size, so it floats; menu:
  * override-redirect. Says mapped NAME.
  * - open NAME child PARENT: a dialog of the window PARENT (WM_TRANSIENT_FOR).
- * - unmap NAME: takes the window off the screen; open shows it again.
+ * - unmap NAME: takes the window off the monitor; open shows it again.
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
  * - activate NAME: asks for the focus.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
@@ -28,7 +28,7 @@ struct window {
 };
 
 static xcb_connection_t *connection;
-static xcb_screen_t *screen;
+static xcb_screen_t *monitor;
 static struct window *windows;
 static xcb_atom_t protocols, delete_window, active_window;
 static bool listening;
@@ -70,14 +70,14 @@ static void window_create(const char *name, const xcb_window_t *parent, const ch
 	w->next = windows;
 	windows = w;
 	const uint32_t values[] = {
-	    screen->white_pixel, kind[0] == 'm',
+	    monitor->white_pixel, kind[0] == 'm',
 	    XCB_EVENT_MASK_STRUCTURE_NOTIFY |
 		(listening ? XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
 				 XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
 				 XCB_EVENT_MASK_FOCUS_CHANGE
 			   : 0)};
-	xcb_create_window(connection, XCB_COPY_FROM_PARENT, w->id, screen->root, 40, 50, 200, 150,
-			  0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	xcb_create_window(connection, XCB_COPY_FROM_PARENT, w->id, monitor->root, 40, 50, 200, 150,
+			  0, XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT | XCB_CW_EVENT_MASK, values);
 	/* WM_CLASS is the instance and the class, each with its end. */
 	char class[2 * sizeof(w->name)];
@@ -135,7 +135,7 @@ static bool run_command(int argc, char **argv) {
 						    .window = (*w)->id,
 						    .type = active_window,
 						    .data.data32 = {1}};
-		xcb_send_event(connection, 0, screen->root,
+		xcb_send_event(connection, 0, monitor->root,
 			       XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY |
 				   XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
 			       (const char *)&event);
@@ -149,7 +149,7 @@ static bool run_command(int argc, char **argv) {
 	} else if (strcmp(argv[0], "turn") == 0) {
 		xcb_pixmap_t blank = xcb_generate_id(connection);
 		xcb_cursor_t cursor = xcb_generate_id(connection);
-		xcb_create_pixmap(connection, 1, blank, screen->root, 1, 1);
+		xcb_create_pixmap(connection, 1, blank, monitor->root, 1, 1);
 		xcb_gcontext_t gc = xcb_generate_id(connection);
 		xcb_create_gc(connection, gc, blank, XCB_GC_FOREGROUND, (uint32_t[]){0});
 		xcb_poly_fill_rectangle(connection, blank, gc, 1, &(xcb_rectangle_t){0, 0, 1, 1});
@@ -241,7 +241,7 @@ int main(void) {
 	if (xcb_connection_has_error(connection)) {
 		fail("no X11 display");
 	}
-	screen = xcb_setup_roots_iterator(xcb_get_setup(connection)).data;
+	monitor = xcb_setup_roots_iterator(xcb_get_setup(connection)).data;
 	protocols = atom("WM_PROTOCOLS");
 	delete_window = atom("WM_DELETE_WINDOW");
 	active_window = atom("_NET_ACTIVE_WINDOW");

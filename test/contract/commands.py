@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What shale promises a script: each row is commands, and what they answer and change. A name in a row stands for the id
-of the window, and `root` for the top split of the tree. A row starts on the empty desktop `home`; `far` is behind it."""
+of the window, and `root` for the top split of the tree. A row starts on the empty subspace `home`; `far` is behind it."""
 import json
 import sys
 from fnmatch import fnmatchcase
@@ -13,12 +13,12 @@ from stream import Stream  # noqa: E402
 
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
-RULE = ('desktop=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on center=on opacity=0.8 '
+RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on center=on opacity=0.8 '
         'corner=6 blur=on')
 
 NODE = [
     ('selectors', f'{ABC}; node b -f; says b query -N -n focused; says b query -N -n focused.window; says b query -N -n focused.tiled; '
-     'says b query -N -n focused.leaf.!hidden; says b query -N -m focused -d focused -n focused; says c query -N -n last; '
+     'says b query -N -n focused.leaf.!hidden; says b query -N -m focused -w focused -n focused; says c query -N -n last; '
      'says c query -N -n newest; says c query -N -n newest.local; says c query -N -n next; says a query -N -n prev; '
      'says a query -N -n west; says c query -N -n south; says a query -N -n biggest; refused no_such_node query -T -n focused.floating; '
      'refused no_such_node query -T -n focused.!leaf; refused no_such_node query -T -n focused.~tiled; '
@@ -52,20 +52,20 @@ NODE = [
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),
     ('layers', 'open a; ' + '; '.join(f'node -l {to}; is a layer {to}' for to in ('below', 'normal', 'above'))),
-    # the focus, and what is on the screen
+    # the focus, and what is on the monitor
     ('hidden gives the focus away', f'{AB}; node a -f; focus a; node a -g hidden=on; focus b; node b -g hidden=on; focus -; '
      'node a -g hidden=off; focus -; node b -f; focus b; flags b'),
-    ('only a window that is not hidden, on a desktop that is shown, is drawn', f'{AB}; node b -d far; '
+    ('only a window that is not hidden, on a subspace that is shown, is drawn', f'{AB}; node b -w far; '
      'is b visible False; node b -g hidden=on; is b visible False; node b -g hidden=off; is b visible False; '
      'node a -t floating; is a visible True; node a -g hidden=on; is a visible False; node a -t tiled; is a visible False; '
-     'node b -d home; is b visible True; node a -D b east; is a visible False; node a -g hidden=off; is a visible True'),
-    ('a move that hides the focused window', f'{AB}; node b -d far; node a -f; focus a; node a -n b; focus -; '
-     'node a -d home; focus a; node b -d home; focus a; node a -d far; focus b; node a -d home; focus b; node b -d far; focus a'),
-    ('swap with a hidden desktop', f'{AB}; node a -d far; node a -s b; is a visible True; is b visible False; on home a; '
+     'node b -w home; is b visible True; node a -D b east; is a visible False; node a -g hidden=off; is a visible True'),
+    ('a move that hides the focused window', f'{AB}; node b -w far; node a -f; focus a; node a -n b; focus -; '
+     'node a -w home; focus a; node b -w home; focus a; node a -w far; focus b; node a -w home; focus b; node b -w far; focus a'),
+    ('swap with a hidden subspace', f'{AB}; node a -w far; node a -s b; is a visible True; is b visible False; on home a; '
      'on far b'),
-    ('to a desktop', 'open a; node -d far; tree -; on home -; ipc desktop -f far; tree a; node -d home; tree -; '
-     'ipc desktop -f home; tree a; refused no_such_desktop node -d none; node -m focused; refused no_such_monitor node -m none'),
-    ] + [(f'{state} stays on its desktop', f'open a; node a -t {state}; on home a; on far -; ipc desktop -f far; '
+    ('to a subspace', 'open a; node -w far; tree -; on home -; ipc subspace -f far; tree a; node -w home; tree -; '
+     'ipc subspace -f home; tree a; refused no_such_workspace node -w none; node -m focused; refused no_such_monitor node -m none'),
+    ] + [(f'{state} stays on its subspace', f'open a; node a -t {state}; on home a; on far -; ipc subspace -f far; '
           'on home a; on far -; is a visible False') for state in ('floating', 'fullscreen')] + [
     # close
     ('close and kill', f'{ABC}; node b -c; gone b; tree a|c; node newest.window -k; gone c; tree a'),
@@ -84,39 +84,39 @@ NODE = [
      'refused node_is_the_space_of_a_preselection node west -p ~west; refused no_matching_node node west -C forward -p west'),
     ('a new window takes the space with the focus', f'{AB}; node -p west; node -f west; open c; tree a|(c|b); node -k; gone c; '
      'tree a|b'),
-    ('a void beside the space', f'{AB}; node -p west; node -f west; ipc desktop --add-void b; tree a|(.|b); open c; tree a|((./c)|b)'),
+    ('a void beside the space', f'{AB}; node -p west; node -f west; ipc subspace --add-void b; tree a|(.|b); open c; tree a|((./c)|b)'),
     ('no preselection for a floating window', 'open a; node -t floating; refused node_is_not_tiled node -p west; '
      'refused node_is_not_tiled node -o 0.3'),
     ] + [(f'after {action} the next action is for the same window', f'{AB}; node a -f; node {action} -g marked=on; flags a marked; flags b')
          for action in ('-v east', '-s last', '-D last')]
 
 CLOSED = 'refused the_overview_is_not_open overview select newest'
-DESKTOP = [
-    ('desktops', 'says home,far query -D; says home query -D -d focused; ipc desktop -f far; says far query -D -d focused; '
-     'ipc desktop -f last; says home query -D -d focused; ipc desktop -f focused; says home query -D -d focused; '
-     'refused no_such_desktop desktop -f none'),
-    ('layouts', 'open a; layout tiled; ipc desktop -l monocle; layout monocle; ipc desktop -l next; layout tiled; ipc desktop -l prev; '
-     'layout monocle; ipc desktop -l tiled; layout tiled'),
-    ('empty leaves', 'ipc desktop --add-void; tree .; ipc desktop --add-void focused; tree .|.; open a; tree (./a)|.; node a -c; gone a; '
+SUBSPACE = [
+    ('subspaces', 'says home,far query --subspaces; says home query --subspaces -w focused; ipc subspace -f far; says far query --subspaces -w focused; '
+     'ipc subspace -f last; says home query --subspaces -w focused; ipc subspace -f focused; says home query --subspaces -w focused; '
+     'refused no_such_subspace subspace -f none'),
+    ('layouts', 'open a; layout tiled; ipc subspace -l monocle; layout monocle; ipc subspace -l next; layout tiled; ipc subspace -l prev; '
+     'layout monocle; ipc subspace -l tiled; layout tiled'),
+    ('empty leaves', 'ipc subspace --add-void; tree .; ipc subspace --add-void focused; tree .|.; open a; tree (./a)|.; node a -c; gone a; '
      'tree .|.'),
-    ('swap', f'{AB}; ipc desktop home -s far; says home,far query -D; tree -; on far a,b; ipc desktop -s far; tree a|b; '
-     'ipc desktop -s focused; tree a|b; refused no_such_desktop desktop -s none'),
+    ('swap', f'{AB}; ipc subspace home -s far; says home,far query --subspaces; tree -; on far a,b; ipc subspace -s far; tree a|b; '
+     'ipc subspace -s focused; tree a|b; refused no_such_subspace subspace -s none'),
     ('one monitor', 'ipc monitor -f focused; refused no_such_monitor monitor -f none'),
     ('the overview', 'refused no_eligible_windows overview open; refused not_one_of overview open --mode gird; '
-     'refused not_one_of overview open --filter app; open a; '
+     'refused not_one_of overview open --filter all-desktops; open a; '
      'ipc overview open; ipc overview open; ipc overview select newest; ipc overview close; ipc overview close; '
      f'{CLOSED}; ipc overview toggle; ipc overview select newest; ipc overview toggle; {CLOSED}; '
-     'ipc overview open --mode expose --filter current-desktop; ipc overview select newest; ipc overview close; '
+     'ipc overview open --mode expose --filter current-workspace; ipc overview select newest; ipc overview close; '
      f'{CLOSED}; ipc overview open --mode switch --reverse; ipc overview select newest; ipc overview close; {CLOSED}')]
 
 QUERY = [
-    ('nothing there', 'says {"version":3,"type":"tree","root":null} query -T; says - query -N; says HEADLESS-1 query -M; says [] query -H; '
-     'says [] query -S; says [] query --windows; says home,far query -m focused -D; says home query -d focused -D; '
-     'says home query -m focused -d focused -D; says HEADLESS-1 query -m focused -M; refused no_such_monitor query -m none -N; '
-     'refused no_such_desktop query -d none -D; refused no_such_node query -n focused -T'),
-    ('a monitor', 'get query -M --json; has 0.version 3; has 0.type monitor; has 0.name HEADLESS-1; has 0.connector HEADLESS-1; '
+    ('nothing there', 'says {"version":4,"type":"tree","root":null} query -T; says - query -N; says HEADLESS-1 query -M; says [] query -H; '
+     'says [] query -S; says [] query --windows; says home,far query -m focused --subspaces; says home query -w focused --subspaces; '
+     'says home query -m focused -w focused --subspaces; says HEADLESS-1 query -m focused -M; refused no_such_monitor query -m none -N; '
+     'refused no_such_workspace query -w none --subspaces; refused no_such_node query -n focused -T'),
+    ('a monitor', 'get query -M --json; has 0.version 4; has 0.type monitor; has 0.name HEADLESS-1; has 0.connector HEADLESS-1; '
      'has 0.identity.make *; has 0.identity.model *; has 0.identity.serial *; has 0.rectangle.width 1280; has 0.rectangle.height 720'),
-    ('the effects', 'get query --effects; has version 3; has type effects; has renderer gles2; has opacity.enabled true; '
+    ('the effects', 'get query --effects; has version 4; has type effects; has renderer gles2; has opacity.enabled true; '
      'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; has blur.exclude ; has blur.excluded 0; '
      'has corner.configured_radius 0; has animation.enabled false; ipc config opacity.default 0.75; ipc config corner.radius 8; '
      'ipc config blur.enabled true; ipc config blur.strength 5; ipc config blur.exclude app_id=a; ipc config animation.window_open 100; '
@@ -126,7 +126,7 @@ QUERY = [
      'has animation.window_close 110; has animation.move 120; has animation.resize 130'),
     ('text in JSON', 'open a; ipc config blur.exclude a"\\\x01; ipc config animation.profile x"y; get query --effects; '
      'has blur.exclude a"\\\x01; has animation.profile x"y; get query -T; get query --windows'),
-    ('the state', 'open a; get wm -d; has version 3; has type state; has tree *; has config *; has rules *; has bindings *; has monitors *')]
+    ('the state', 'open a; get wm -d; has version 4; has type state; has tree *; has config *; has rules *; has bindings *; has monitors *')]
 
 RULES = [
     ('the list', 'ipc rule -a a state=floating; says *a*state=floating rule -l; refused no_such_rule rule -r last+wide; '
@@ -145,8 +145,8 @@ RULES = [
     ('blur.exclude', 'ipc rule -a a blur=on; ipc config blur.enabled true; ipc config blur.exclude app_id=a; open a; effects a 1.0 0 False'),
     ('effects of a window that is there', 'open a; effects a 1.0 0 False; ipc rule -a a opacity=0.7 corner=5 blur=on; effects a 0.7 5 False; '
      'ipc config blur.enabled true; effects a 0.7 5 True; ipc rule -r all; effects a 1.0 0 False'),
-    ('desktop', 'ipc rule -a a desktop=far; open a; on home -; on far a; says home query -D -d focused'),
-    ('desktop and follow', 'ipc rule -a a desktop=far follow=on; open a; on far a; says far query -D -d focused; focus a')]
+    ('subspace', 'ipc rule -a a workspace=far; open a; on home -; on far a; says home query --subspaces -w focused'),
+    ('subspace and follow', 'ipc rule -a a workspace=far follow=on; open a; on far a; says far query --subspaces -w focused; focus a')]
 
 HIDDEN = 'refused focused_window_is_not_a_visible_scratchpad_window scratchpad promote'
 SCRATCHPAD = [
@@ -174,22 +174,22 @@ layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.mi
 pointer_action1 move focus pointer_action2 resize_side focus pointer_action3 resize_corner focus opacity.enabled true false
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 blur.exclude - app_id=a floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5 animation.window_open 0 125 animation.window_close 0 125 animation.move 0 125 animation.resize 0 125""".split()
-LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a desktop
+LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace
 CONFIG = [
     ] + [(key, f'says {default} config {key}; ipc config {key} {other}; says {other} config {key}; '
           f'ipc config {key} {default if default != "-" else ""}; says {default} config {key}')
          for key, default, other in zip(KEYS[::3], KEYS[1::3], KEYS[2::3])] + [
-    ('for a monitor or a desktop', 'ipc config border_width 7; says 7 config -m focused border_width; ipc config -m focused border_width 9; '
-     'says 9 config -m focused border_width; says 7 config border_width; says 9 config -d focused border_width; '
-     'ipc config -d focused border_width 11; says 11 config -d focused border_width; says 9 config -m focused border_width; '
+    ('for a monitor or a subspace', 'ipc config border_width 7; says 7 config -m focused border_width; ipc config -m focused border_width 9; '
+     'says 9 config -m focused border_width; says 7 config border_width; says 9 config -w focused border_width; '
+     'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; '
      'refused cannot_be_scoped config -m focused xwayland.enabled false'),
     ('a mistake', 'ipc config border_width 7; ' + '; '.join(
         [f"refused unknown_config_key_'{key}' config {scope}{key}{value}" for scope, key, value in (
-            ('', 'no_such.key', ' 5'), ('', 'no_such.key', ''), ('', 'foo:border_width', ' 5'), ('-m focused ', 'no_such.key', ' 5'))] +
+            ('', 'overview.section_gap', ' 5'), ('', 'no_such.key', ''), ('', 'foo:border_width', ' 5'), ('-m focused ', 'no_such.key', ' 5'))] +
         [f"refused invalid_value_'{value}'_for_{key} config {scope}{key} {value}" for scope, key, value in (
             ('', 'border_width', 'banana'), ('', 'border_width', '5px'), ('', 'split_ratio', 'nan'), ('', 'split_ratio', '0.5x'),
             ('', 'blur.enabled', 'maybe'), ('', 'focused_border_color', '#12345'), ('-m focused ', 'border_width', 'wide'))] +
-        [f'refused invalid_input_configuration config {scope} focused {LONG} x' for scope in ('-m', '-d')]) +
+        [f'refused invalid_input_configuration config {scope} focused {LONG} x' for scope in ('-m', '-w')]) +
      '; says 7 config border_width; says 7 config -m focused border_width')]
 
 WM = [
@@ -244,7 +244,7 @@ class Commands(Stage):
         assert fnmatchcase(value, want), f'{path} is {value}, not {want}: {self.answer}'
 
     def tree(self, want):
-        """The tree of the desktop: a|b side by side, a/b above each other, . for an empty leaf, a|0.3|b for a ratio."""
+        """The tree of the subspace: a|b side by side, a/b above each other, . for an empty leaf, a|0.3|b for a ratio."""
         def draw(node, inner=True):
             if node['type'] == 'leaf':
                 return node['client']['app_id'] if node['client'] else '.'
@@ -260,7 +260,7 @@ class Commands(Stage):
         stream = Stream(self)
         stream.apply()
         stream.close()
-        got = [section['layout'] for section in stream.sections.values() if section['shown']]
+        got = [subspace['layout'] for subspace in stream.subspaces.values() if subspace['shown']]
         assert got == [want], f'the layout is {got}, not {want}'
 
     def focus(self, want):
@@ -278,9 +278,9 @@ class Commands(Stage):
     def gone(self, *names):
         self.wait(lambda: not set(names) & set(self.windows()), f'{names} to go')
 
-    def on(self, desktop, want):
-        got = ','.join(sorted(w['app_id'] for w in self.query('-d', desktop, '--windows'))) or '-'
-        assert got == want, f'{got} on {desktop}, not {want}'
+    def on(self, subspace, want):
+        got = ','.join(sorted(w['app_id'] for w in self.query('-w', subspace, '--windows'))) or '-'
+        assert got == want, f'{got} on {subspace}, not {want}'
 
     def step(self, step):
         word, *args = step.split(' ')
@@ -308,12 +308,12 @@ class Commands(Stage):
         self.named.clear()
         self.wait(lambda: not self.windows(), 'the windows to go')
         self.ipc('rule', '-r', 'all')
-        self.ipc('desktop', '-f', 'home')
+        self.ipc('subspace', '-f', 'home')
         return not self.query('-T')['root'] and self.settings() == self.first
 
 
 def main():
-    rows = [row for row in NODE + DESKTOP + QUERY + RULES + SCRATCHPAD + CONFIG + WM
+    rows = [row for row in NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM
             if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
     failed = 0
     while rows:

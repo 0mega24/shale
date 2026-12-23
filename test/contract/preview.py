@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A window on a hidden workspace draws only while something asks for it (shale-8u6h.2). The Overview asks
-for each card, on all screens, and gets at most preview.max_fps frames, also from a client that paces itself
+for each card, on all monitors, and gets at most preview.max_fps frames, also from a client that paces itself
 with FIFO. A recording asks too and has no such limit. While the session is locked nobody can ask."""
 import sys
 import time
@@ -11,7 +11,7 @@ from session import Failed, Session  # noqa: E402
 
 FPS = 20
 HIDDEN = {'b': 'HEADLESS-1', 'd': 'HEADLESS-2'}  # workspace, and its window of the same name
-CONFIG = f'config("preview.max_fps", {FPS})\n' + ''.join(f'rule("{d}", {{desktop = "{d}"}})\n' for d in 'abcd')
+CONFIG = f'config("preview.max_fps", {FPS})\n' + ''.join(f'rule("{d}", {{workspace = "{d}"}})\n' for d in 'abcd')
 CONFIG += ''.join(f'workspace("{name}", {{"HEADLESS-{i}"}})\n' for i, names in ((1, 'ab'), (2, 'cd')) for name in names)
 
 with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
@@ -24,21 +24,21 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
         session.wait(lambda: client.take(f'frame {name}'), f'a frame of {name}: {why}')
 
     def drawn():
-        """The frames of the screens, once they stand still."""
+        """The frames of the monitors, once they stand still."""
         before = None
         while before != (before := session.query('--perf')['frames']):
             time.sleep(.1)
         return before
 
     def asleep(why):
-        """New content of a hidden window gets no answer, and no screen draws for it."""
+        """New content of a hidden window gets no answer, and no monitor draws for it."""
         before = drawn()
         for name in HIDDEN:
             client('draw', name)
         time.sleep(.5)
         client('sync')
         assert not any(client.take(f'frame {name}') for name in HIDDEN), f'a hidden window draws {why}'
-        assert drawn() == before, f'a screen draws for a hidden window {why}'
+        assert drawn() == before, f'a monitor draws for a hidden window {why}'
 
     def overview(verb):
         session.ipc('overview', verb)

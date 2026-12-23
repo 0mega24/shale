@@ -62,9 +62,10 @@ static bool toplevel_visible(struct shale_toplevel *toplevel) {
 	if (surface == NULL || !surface->mapped || toplevel->scene_tree == NULL) {
 		return false;
 	}
-	struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
-	if (desktop != NULL && (!shale_desktop_shown(desktop) || desktop->monitor->output == NULL ||
-				!desktop->monitor->output->wlr_output->enabled)) {
+	struct shale_subspace *subspace = shale_toplevel_subspace(toplevel);
+	if (subspace != NULL &&
+	    (!shale_subspace_shown(subspace) || subspace->monitor->output == NULL ||
+	     !subspace->monitor->output->wlr_output->enabled)) {
 		return false;
 	}
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;

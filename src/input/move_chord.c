@@ -114,14 +114,14 @@ static void fill(struct wlr_scene_tree *tree, struct wlr_box box, int radius,
 }
 
 /* A rounded patch in the drag-preview colour, matching the preview itself. */
-static void hint_fill(struct shale_server *server, struct shale_desktop *d, int radius,
+static void hint_fill(struct shale_server *server, struct shale_subspace *d, int radius,
 		      struct wlr_box box, float alpha) {
 	struct wlr_scene_tree *tree = server->move_chord.hints;
 	if (tree == NULL || box.width < 1 || box.height < 1 || alpha <= 0) {
 		return;
 	}
 	float color[4];
-	shale_config_get_color_for_desktop(server, d, "pointer_move_preview_color", color);
+	shale_config_get_color_for_subspace(server, d, "pointer_move_preview_color", color);
 	color[3] *= alpha;
 	for (int i = 0; i < 3; i++) {
 		color[i] *= color[3]; /* scene colours are premultiplied */
@@ -188,8 +188,8 @@ static void badge(struct shale_server *server, int cx, int cy, const struct wlr_
 	shale_output_schedule_all_frames(server);
 }
 
-static int desktop_radius(struct shale_server *server, struct shale_desktop *d) {
-	int radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
+static int subspace_radius(struct shale_server *server, struct shale_subspace *d) {
+	int radius = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
 	return radius > 0 ? radius : 0;
 }
 
@@ -224,28 +224,28 @@ static struct wlr_box edge_bar(struct wlr_box r, enum shale_tiled_drop_zone zone
 	return b;
 }
 
-/* Stage one: every window (or empty desktop) a direction key would pick. */
+/* Stage one: every window (or empty subspace) a direction key would pick. */
 static void show_targets(struct shale_server *server, struct shale_toplevel *moving) {
 	if (hints_tree(server) == NULL) {
 		return;
 	}
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
-		struct shale_desktop *empty = NULL;
+		struct shale_subspace *empty = NULL;
 		struct shale_node *target =
 		    shale_tree_drop_target_toward(server, moving, all_dirs[i], &empty);
-		struct shale_desktop *d = empty;
+		struct shale_subspace *d = empty;
 		struct wlr_box box;
 		float alpha = 0.12f;
 		if (target != NULL) {
-			d = shale_node_owning_desktop(server, target);
+			d = shale_node_owning_subspace(server, target);
 			box = target->rectangle;
 			alpha = 0.2f;
 		} else if (empty != NULL) {
-			box = shale_desktop_layout_rect(empty);
+			box = shale_subspace_layout_rect(empty);
 		} else {
 			continue;
 		}
-		hint_fill(server, d, desktop_radius(server, d), box, alpha);
+		hint_fill(server, d, subspace_radius(server, d), box, alpha);
 		badge(server, box.x + box.width / 2, box.y + box.height / 2, NULL,
 		      dir_key(all_dirs[i]));
 	}
@@ -260,9 +260,9 @@ static void show_zones(struct shale_server *server, struct shale_toplevel *movin
 	}
 	/* Edge badges straddle their bar; keep them clear of the border so
 	 * none pokes past the window. */
-	struct shale_desktop *d = shale_node_owning_desktop(server, target);
+	struct shale_subspace *d = shale_node_owning_subspace(server, target);
 	struct wlr_box r = target->rectangle;
-	struct wlr_box inner = box_inset(r, shale_desktop_border_width(server, d));
+	struct wlr_box inner = box_inset(r, shale_subspace_border_width(server, d));
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
 		enum shale_tiled_drop_zone zone = dir_zone(all_dirs[i]);
 		if (!shale_tree_can_move_toplevel_to_edge(server, moving, target, zone)) {
@@ -292,10 +292,10 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 	if (moving == NULL) {
 		return false;
 	}
-	struct shale_desktop *empty = NULL;
+	struct shale_subspace *empty = NULL;
 	struct shale_node *target = shale_tree_drop_target_toward(server, moving, dir, &empty);
 	if (target != NULL) {
-		struct shale_desktop *d = shale_node_owning_desktop(server, target);
+		struct shale_subspace *d = shale_node_owning_subspace(server, target);
 		struct wlr_box preview;
 		struct wlr_box r = target->rectangle;
 		/* A small centred patch reads as "this window" while leaving
@@ -311,18 +311,18 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		preview.x = r.x + (r.width - preview.width) / 2;
 		preview.y = r.y + (r.height - preview.height) / 2;
 		chord->target_id = target->id;
-		chord->target_desktop_id = 0;
+		chord->target_subspace_id = 0;
 		shale_tiled_move_preview_show(server, d, preview, false);
 		show_zones(server, moving, target);
 		return true;
 	}
 	if (empty != NULL) {
-		double scale = shale_config_get_double_for_desktop(
+		double scale = shale_config_get_double_for_subspace(
 		    server, empty, "pointer_move_preview_empty_scale", 0.72);
 		chord->target_id = 0;
-		chord->target_desktop_id = empty->id;
+		chord->target_subspace_id = empty->id;
 		struct wlr_box box =
-		    shale_tiled_empty_drop_box(shale_desktop_layout_rect(empty), scale);
+		    shale_tiled_empty_drop_box(shale_subspace_layout_rect(empty), scale);
 		shale_tiled_move_preview_show(server, empty, box, true);
 		if (hints_tree(server) != NULL) {
 			badge(server, box.x + box.width / 2, box.y + box.height / 2, NULL, ' ');
@@ -344,10 +344,10 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 		struct shale_node *target = shale_tree_find_node(server, chord.target_id);
 		moved = target != NULL && shale_tree_drop_toplevel(server, moving, target, zone);
 	} else {
-		struct shale_desktop *dest =
-		    shale_desktop_find_by_id(server, chord.target_desktop_id);
+		struct shale_subspace *dest =
+		    shale_subspace_find_by_id(server, chord.target_subspace_id);
 		moved = dest != NULL && shale_first_extrema(dest->root) == NULL &&
-			shale_tree_move_toplevel_to_desktop(server, moving, dest);
+			shale_tree_move_toplevel_to_subspace(server, moving, dest);
 	}
 	if (moved) {
 		shale_focus_moved_toplevel(server, moving);
@@ -357,7 +357,7 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen) {
 	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
-	if (n == NULL || !shale_node_is_tiled(n) || shale_node_owning_desktop(server, n) == NULL) {
+	if (n == NULL || !shale_node_is_tiled(n) || shale_node_owning_subspace(server, n) == NULL) {
 		snprintf(err, errlen, "chord moves need a tiled window");
 		return false;
 	}
@@ -394,7 +394,7 @@ bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 		shale_move_chord_cancel(server);
 		return false;
 	}
-	bool targeted = chord->target_id != 0 || chord->target_desktop_id != 0;
+	bool targeted = chord->target_id != 0 || chord->target_subspace_id != 0;
 	enum shale_dir dir;
 	if (sym == XKB_KEY_Escape) {
 		shale_move_chord_cancel(server);
@@ -417,7 +417,7 @@ bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 		}
 	} else if (sym == XKB_KEY_BackSpace && targeted) {
 		chord->target_id = 0;
-		chord->target_desktop_id = 0;
+		chord->target_subspace_id = 0;
 		shale_tiled_move_preview_hide(server);
 		show_targets(server, mover(server));
 	}

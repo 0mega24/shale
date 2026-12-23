@@ -99,8 +99,8 @@ static void pointer_motion(struct transient_seat *seat, uint32_t time) {
 	shale_dnd_update(s);
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
-	shale_desktop_toplevel_at_for_seat(s, seat->seat, seat->cursor->x, seat->cursor->y,
-					   &surface, &sx, &sy);
+	shale_subspace_toplevel_at_for_seat(s, seat->seat, seat->cursor->x, seat->cursor->y,
+					    &surface, &sx, &sy);
 	if (surface) {
 		wlr_seat_pointer_notify_enter(seat->seat, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(seat->seat, time, sx, sy);

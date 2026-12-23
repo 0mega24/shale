@@ -32,9 +32,9 @@ def check_answers(session, client):
         assert done == {'type': 'done', 'id': 1, 'ok': False, 'error': error, 'revision': stream.revision}, (args, done)
     # The id is any JSON value of the client, and one that is missing is null.
     for sent, back in (('"id":"a",', 'a'), ('"id":{"b":[1.5]},', {'b': [1.5]}), ('', None)):
-        stream.send(b'{"type":"do",%s"args":["query","-D"]}\n' % sent.encode())
+        stream.send(b'{"type":"do",%s"args":["query","--subspaces"]}\n' % sent.encode())
         done = stream.apply()
-        assert done == {'type': 'done', 'id': back, 'ok': True, 'output': session.ipc('query', '-D'),
+        assert done == {'type': 'done', 'id': back, 'ok': True, 'output': session.ipc('query', '--subspaces'),
                         'revision': stream.revision}, done
     # A long output comes whole. A field of the state is cut at 2048 bytes.
     whole = stream.do('wm', '--dump-state')['output']

@@ -1,7 +1,7 @@
 # shale-bf9.24: when a focused monitor is unplugged and its workspace is only for that one, the focus
 # goes to a live monitor. The parked window loses it and is hidden; a new one opens on the live monitor.
 side_parked() {
-	"$SHALEC_BIN" query -G | grep -q '"name":"side".*"status":"parked"'
+	"$SHALEC_BIN" query -W | grep -q '"name":"side".*"status":"parked"'
 }
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
@@ -47,18 +47,18 @@ assert w["ParkB"]["visible"], w["ParkB"]
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: second SIGHUP failed"
 	wait_until "hotplug_park: side never parked again" 5 side_parked
 
-	# A blank screen that has the focus keeps it when somebody asks for the parked workspace.
+	# A blank monitor that has the focus keeps it when somebody asks for the parked workspace.
 	workspaces 'workspace("base", {"any"})'
 	add_monitor
 	add_monitor
 	workspaces 'workspace("base", {"HEADLESS-1"}) workspace("side", {"HEADLESS-3"})'
-	"$SHALEC_BIN" monitor -f HEADLESS-2 || fail "hotplug_park: focus of the blank screen failed"
+	"$SHALEC_BIN" monitor -f HEADLESS-2 || fail "hotplug_park: focus of the blank monitor failed"
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: third SIGHUP failed"
-	wait_until "hotplug_park: side never parked beside a blank screen" 5 side_parked
+	wait_until "hotplug_park: side never parked beside a blank monitor" 5 side_parked
 	EXPECT_FAIL_CONTAINS='monitor has no output'
-	expect_fail "hotplug_park: a parked workspace" "$SHALEC_BIN" desktop -f side
+	expect_fail "hotplug_park: a parked workspace" "$SHALEC_BIN" subspace -f side
 	out=$("$SHALEC_BIN" query -M -m focused)
-	[ "$out" = HEADLESS-2 ] || fail "hotplug_park: the focus went from the blank screen to '$out'"
+	[ "$out" = HEADLESS-2 ] || fail "hotplug_park: the focus went from the blank monitor to '$out'"
 	workspaces 'workspace("base", {"any"})'
 	remove_monitor
 

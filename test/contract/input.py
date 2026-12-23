@@ -16,7 +16,7 @@ from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
-HOME = (1290, 470)  # on the second screen, beside its window
+HOME = (1290, 470)  # on the second monitor, beside its window
 
 
 def run(stage, rows):
@@ -42,10 +42,10 @@ def pointer(stage, place, name, at):
 
 
 def touch(stage, place, name, at):
-    screen = 'HEADLESS-1' if place[0] < 1280 else 'HEADLESS-2'
-    box = next(m['rectangle'] for m in stage.query('-M', '--json') if m['connector'] == screen)
+    monitor = 'HEADLESS-1' if place[0] < 1280 else 'HEADLESS-2'
+    box = next(m['rectangle'] for m in stage.query('-M', '--json') if m['connector'] == monitor)
     x, y = (place[0] - box['x']) / box['width'], (place[1] - box['y']) / box['height']
-    stage.fake('panel', screen)
+    stage.fake('panel', monitor)
     stage.fake('touch down', 7, x, y)
     stage.fake('touch up', 7)
     return f'down{name or ""} 7 {at}; up{name or ""} 7'
@@ -60,7 +60,7 @@ def pen(stage, place, name, at):
 
 DEVICES = [pointer, touch, pen] if FAKES else [pointer]
 LISTEN = ('pointer', 'touch', 'pen')
-WORKSPACES = ''.join(f'workspace("{name}", {{"{screen}"}})\n' for screen, names in
+WORKSPACES = ''.join(f'workspace("{name}", {{"{monitor}"}})\n' for monitor, names in
                      (('HEADLESS-1', 'home away empty unseen'), ('HEADLESS-2', 'side reuse void')) for name in names.split())
 
 
@@ -106,7 +106,7 @@ def targets():
             stage.expect(f'{device.__name__} in the overview')
             stage.do('ipc overview close')
         stage.forget()
-        # A screen that turns, and one that a fullscreen window fills.
+        # A monitor that turns, and one that a fullscreen window fills.
         stage.node('b', '-t', 'fullscreen', '-f')
         stage.forget()  # until it draws its new size, the others still show beside it
         for device in DEVICES:
@@ -245,11 +245,11 @@ def stays():
                     assert not got, f'{what}, animation {profile}, {held}: {got}'
 
 
-# --- the rest: a and b on the first screen, and s, which has the focus, on the second
+# --- the rest: a and b on the first monitor, and s, which has the focus, on the second
 def three(stage, *listen, b=None):
     stage.move(5, 700)
-    for screen, names in (('HEADLESS-1', 'ab'), ('HEADLESS-2', 's')):
-        stage.ipc('monitor', screen, '-f')
+    for monitor, names in (('HEADLESS-1', 'ab'), ('HEADLESS-2', 's')):
+        stage.ipc('monitor', monitor, '-f')
         for name in names:
             stage.open(name, *(b if name == 'b' and b else listen))
     stage.rest()
@@ -258,7 +258,7 @@ def three(stage, *listen, b=None):
 
 # --- holds: what gets a press keeps the pointer until the last release
 HOLDS = [
-    ('a hold goes on over a neighbour and another screen, and the focus stays',
+    ('a hold goes on over a neighbour and another monitor, and the focus stays',
      'to a 50 50; press; to b 60 90; to s 90 80',
      {'a': 'motion 50 50; focus; selection; press; motion 700 90; motion 1370 80',
       's': 'unfocus'}),
@@ -313,7 +313,7 @@ HOLDS = [
      {'a': 'press; leave; drag-enter 51 50; closed menu; drag-leave; drag-cancelled; enter 51 50'}),
     ('the next click gives the focus', 'to b 50 50; press; release',
      {'a': 'leave; unfocus', 'b': 'enter 50 50; focus; selection; press; release'}),
-    ('the screen under a held pointer goes: the pointer jumps to the other one, and its window knows where it is',
+    ('the monitor under a held pointer goes: the pointer jumps to the other one, and its window knows where it is',
      'to a 50 50; press; to s 90 80; ipc monitor HEADLESS-2 --mirror HEADLESS-1; measure; to a 60 60; release; '
      'ipc monitor HEADLESS-2 --mirror off; measure',
      {'a': 'enter 50 50; focus; selection; press; motion 1370 80; motion 60 60; release', 'b': 'leave; unfocus'}),
@@ -331,13 +331,13 @@ FOCUS = [
     ('by default the pointer gives no focus', 'to a 100 100', {'a': 'motion 100 100'}),
     ('by default the focus does not move the pointer', 'node b -f; ipc monitor HEADLESS-2 -f',
      {'b': 'focus; unfocus', 's': 'unfocus; focus'}),
-    ('a new layer goes to the screen with the focus, not to the one with the pointer',
+    ('a new layer goes to the monitor with the focus, not to the one with the pointer',
      'bar: layer bar top 32; rest; move 1300 10; bar: close bar; rest; to a 100 100',
      {'a': 'leave; enter 100 100', 's': 'enter 20 10; leave', 'bar': 'mapped; enter 20 10; closed'}),
     # focus_follows_pointer
     ('a motion inside a window gives no focus', f'{policy(FFP)}; to a 110 110', {'a': 'motion 110 110'}),
     ('a motion into a window does', 'to b 60 100', {'a': 'leave', 'b': 'enter 60 100; focus', 's': 'unfocus'}),
-    ('and on another screen', 'to s 100 100', {'b': 'leave; unfocus', 's': 'enter 100 100; focus'}),
+    ('and on another monitor', 'to s 100 100', {'b': 'leave; unfocus', 's': 'enter 100 100; focus'}),
     ('not with a button held', 'press; to b 60 100; release',
      {'b': 'enter 60 100', 's': 'press; motion -580 100; release; leave'}),
     ('not in the overview', 'ipc overview open; to a 100 100; ipc overview close',
@@ -354,7 +354,7 @@ FOCUS = [
     ('to b', 'to b 60 100; node s -f', None),
     ('b goes, a gets its space', 'b: close b', None),
     ('a small motion after a window closed', 'pointer_by 4 0', {'a': 'motion 704 100'}),
-    ('b again, and two windows on the other screen', 'node a -f; b: open b; node s -f; t: open t; to t 580 100',
+    ('b again, and two windows on the other monitor', 'node a -f; b: open b; node s -f; t: open t; to t 580 100',
      None),
     ('a window gets the space of a closed one and has not drawn there: a small motion',
      's: freeze s; t: close t; node a -f; pointer_by 4 0',
@@ -365,7 +365,7 @@ FOCUS = [
     ('the focus by pointer does not move the pointer', f'{policy(FFP, PFF)}; to a 100 100',
      {'a': 'enter 100 100; focus', 's': 'leave; unfocus'}),
     ('to another window', f'{policy(PFF)}; node b -f', {'a': 'unfocus; leave', 'b': 'focus; enter 320 360'}),
-    ('to another screen', 'node s -f', {'b': 'unfocus; leave', 's': 'focus; enter 640 360'}),
+    ('to another monitor', 'node s -f', {'b': 'unfocus; leave', 's': 'focus; enter 640 360'}),
     ('a click does not move the pointer', 'to b 60 100; press; release',
      {'b': 'enter 60 100; focus; press; release', 's': 'leave; unfocus'}),
     ('nor does a change with a button held', 'press; node s -f; release',
@@ -373,7 +373,7 @@ FOCUS = [
     ('nor one in the overview', 'ipc overview open; node a -f; ipc overview close',
      {'a': 'focus', 'b': 'leave; enter 60 100', 's': 'unfocus'}),
     ('nor a click in the overview',
-     'ipc overview open --mode expose --filter current-desktop; to s 700 420; press; release',
+     'ipc overview open --mode expose --filter current-workspace; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
     ('nor Escape, after a move of the choice', 'ipc overview open --mode expose; key 15; key 1',
      {'s': 'leave; enter 700 420'}),
@@ -382,20 +382,20 @@ FOCUS = [
      {'s': 'leave; enter 700 420'}),
     ('a key in the overview does', 'ipc overview open --mode expose; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
-    ('a new window in the place of a closed one, on a desktop of its own',
-     'ipc desktop -f reuse; move 10 10; t: open t',
+    ('a new window in the place of a closed one, on a subspace of its own',
+     'ipc subspace -f reuse; move 10 10; t: open t',
      {'a': 'unfocus; motion 10 10; leave', 't': 'mapped; focus; enter 640 360'}),
     ('again', 't: close t; move 10 10; t: open t',
      {'a': 'enter 10 10; leave', 't': 'closed; mapped; focus; enter 640 360'}),
     ('back', 't: close t; node s -f', None),
     # pointer_follows_monitor
-    ('to the first screen', f'{policy(PFM)}; ipc monitor HEADLESS-1 -f',
+    ('to the first monitor', f'{policy(PFM)}; ipc monitor HEADLESS-1 -f',
      {'a': 'focus', 'b': 'enter 0 360', 's': 'unfocus; leave'}),
-    ('to the second screen', 'ipc monitor HEADLESS-2 -f',
+    ('to the second monitor', 'ipc monitor HEADLESS-2 -f',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 640 360'}),
-    ('an empty desktop on it', 'move 10 10; ipc monitor HEADLESS-1 -f; ipc desktop -f reuse; settle; pointer_by 1 0',
+    ('an empty subspace on it', 'move 10 10; ipc monitor HEADLESS-1 -f; ipc subspace -f reuse; settle; pointer_by 1 0',
      {'a': 'enter 10 10; focus; leave; unfocus', 'b': 'enter 0 360; leave', 's': 'leave; unfocus'}),
-    ('another window of the same screen', 'node s -f; to a 100 100; node s -f; node b -f; to a 100 100; node a -f',
+    ('another window of the same monitor', 'node s -f; to a 100 100; node s -f; node b -f; to a 100 100; node a -f',
      {'a': 'enter 100 100; leave; enter 100 100; focus',
       'b': 'focus; enter 0 360; leave; unfocus',
       's': 'focus; enter 641 360; leave; unfocus'}),
@@ -413,8 +413,8 @@ FOCUS = [
     ('a press that the device sent twice counts as one',
      f'{policy(PFF)}; node a -f; press; press; release; node s -f',
      {'a': 'focus; motion 320 360; press; unfocus; leave', 's': 'unfocus; focus; enter 640 360'}),
-    ('two windows on a hidden desktop of the other screen, b had the focus last',
-     f'{policy()}; t: open t; node t -d unseen; node b -d unseen; node b -f; '
+    ('two windows on a hidden subspace of the other monitor, b had the focus last',
+     f'{policy()}; t: open t; node t -w unseen; node b -w unseen; node b -f; '
      'node a -f; node s -f', None),
     ('the other one gets it without a detour over b', 'node t -f', {'s': 'unfocus', 't': 'focus'}),
 ]
@@ -444,7 +444,7 @@ TOUCH = [
      {'a': 'enter 25 50', 'b': 'press; motion -615 50; release; leave'}),
     ('a finger on no window sends nothing, also when it gets to one',
      'finger down 7 a 0 900; finger motion 7 a 25 50; finger up 7', {}),
-    ('a panel of a screen that is not there', 'fake panel DP-9; fake touch down 8 .25 .5; fake touch up 8', {}),
+    ('a panel of a monitor that is not there', 'fake panel DP-9; fake touch down 8 .25 .5; fake touch up 8', {}),
     ('the focus does not take the pointer from a finger that presses',
      'ipc config pointer_follows_focus true; finger down 4 b 10 50; finger motion 4 b 300 50; node a -f; finger up 4',
      {'a': 'leave', 'b': 'enter 10 50; motion 300 50; press; release; leave'}),
@@ -523,7 +523,7 @@ def touch_and_pen():
 
 
 def panels():
-    """A touch panel that names no screen belongs to the only screen, or to the only one inside the case."""
+    """A touch panel that names no monitor belongs to the only monitor, or to the only one inside the case."""
     for first, seconds in (('DP-1', {None: 1, 'DP-2': 0, 'eDP-1': 2, 'LVDS-1': 2, 'DSI-1': 2}),
                            ('eDP-1', {'DP-2': 1, 'DSI-1': 0})):
         with tempfile.NamedTemporaryFile('w+') as names:
@@ -582,13 +582,13 @@ GAMES = [
     ('and comes back', 'node a -f; pointer_by 5 0', {'a': 'locked-pointer; relative 5 0'}),
     ('the window hides', 'node a -g hidden=on', {'a': 'unlocked-pointer; leave'}),
     ('it shows', 'node a -g hidden=off; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer'}),
-    ('it goes to another desktop', 'node a -d away',
+    ('it goes to another subspace', 'node a -w away',
      {'a': 'unlocked-pointer; leave', 'b': 'enter 30 30'}),
-    ('it comes back', 'node a -d home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer', 'b': 'leave'}),
-    ('it goes beside a window of another desktop', 'node b -d away; node a -n b', {'a': 'unlocked-pointer; leave'}),
-    ('both come back', 'node a -d home; node b -d home; node a -f; rest; to a 30 30', None),
-    ('another desktop comes', 'ipc desktop -f away', {'a': 'unlocked-pointer; leave'}),
-    ('and goes', 'ipc desktop -f home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer'}),
+    ('it comes back', 'node a -w home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer', 'b': 'leave'}),
+    ('it goes beside a window of another subspace', 'node b -w away; node a -n b', {'a': 'unlocked-pointer; leave'}),
+    ('both come back', 'node a -w home; node b -w home; node a -f; rest; to a 30 30', None),
+    ('another subspace comes', 'ipc subspace -f away', {'a': 'unlocked-pointer; leave'}),
+    ('and goes', 'ipc subspace -f home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer'}),
     ('the overview', 'ipc overview open; ipc overview close; to a 30 30',
      {'a': 'leave; unlocked-pointer; enter 30 30; locked-pointer'}),
     ('ctrl, alt and escape', 'hand: modifiers 12; key 1; hand: modifiers 0; pointer_by 5 0',
@@ -678,7 +678,7 @@ DRAGS = [
     ('the finger is up, and a later one is down',
      'finger down 7 a 50 50; finger down 8 a 60 50; finger up 7; a: drag a; finger up 8',
      {'a': 'down 7 50 50; down 8 60 50; up 7; drag-cancelled; up 8'}),
-    ('by pen, to another screen: the drag takes the pen as the pointer',
+    ('by pen, to another monitor: the drag takes the pen as the pointer',
      'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; settle; '
      'stylus up s 90 80; stylus out s 90 80',
      {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; leave; drag-dropped; '
@@ -710,26 +710,26 @@ DRAGS = [
       's': 'drag-enter 90 80; drop text/plain; drag-leave'}),
     ('it is where it was dropped', 'where a tab; pointer_by 5 0', {'a': 'at 1362 72; motion tab 13 8'}),
     ('on nothing',
-     'node s -d away; to a 50 50; press; a: drag a tab; move 1500 300; where a tab; settle; release; where a tab',
+     'node s -w away; to a 50 50; press; a: drag a tab; move 1500 300; where a tab; settle; release; where a tab',
      {'a': 'leave tab; enter 50 50; press; leave; at 1492 292; drag-dropped; drag-cancelled; enter tab 8 8; '
            'at 1492 292'}),
-    ('the source goes away, on another desktop',
-     'to a 50 50; press; a: drag a tab; ipc desktop -f away; a: drop-source; pointer_by 5 0; where a tab; settle; '
+    ('the source goes away, on another subspace',
+     'to a 50 50; press; a: drag a tab; ipc subspace -f away; a: drop-source; pointer_by 5 0; where a tab; settle; '
      'release',
      {'a': 'leave tab; enter 50 50; press; leave; unfocus; at 1492 292', 's': 'focus; enter 55 50'}),
-    ('it is on its own desktop still', 'ipc desktop -f home; to a 50 50; where a tab',
+    ('it is on its own subspace still', 'ipc subspace -f home; to a 50 50; where a tab',
      {'a': 'focus; enter 55 50; motion 50 50; at 1492 292', 's': 'unfocus; leave'}),
-    ('it goes to another desktop in the drag, and the source goes away',
-     'press; a: drag a tab; node tab -d away; ipc desktop -f away; a: drop-source; pointer_by 5 0; where a tab; '
-     'release; ipc desktop -f home',
+    ('it goes to another subspace in the drag, and the source goes away',
+     'press; a: drag a tab; node tab -w away; ipc subspace -f away; a: drop-source; pointer_by 5 0; where a tab; '
+     'release; ipc subspace -f home',
      {'a': 'press; leave; unfocus; at 1492 292; focus; enter 55 50', 's': 'focus; enter 55 50; unfocus; leave'}),
     ('the focus goes to another window in the drag',
-     'node tab -d home; node a -f; to a 50 50; press; a: drag a tab; node b -f; to b 90 80; settle; release; '
+     'node tab -w home; node a -f; to a 50 50; press; a: drag a tab; node b -f; to b 90 80; settle; release; '
      'settle; where a tab',
      {'a': 'motion 50 50; press; leave; drag-dropped; unfocus; enter tab 8 8; drag-finished; drag-cancelled; '
            'at 722 72',
       'b': 'drag-enter 90 80; drop text/plain; drag-leave; focus'}),
-    ('it is not on the screen', 'a: unmap tab; to a 50 50; press; a: drag a tab; a: close tab; release',
+    ('it is not on the monitor', 'a: unmap tab; to a 50 50; press; a: drag a tab; a: close tab; release',
      {'a': 'leave tab; enter 50 50; focus; press; leave; closed tab; drag-cancelled; enter 50 50',
       'b': 'enter 90 80; leave; unfocus'}),
     ('a drag still works', 'to a 50 50; press; a: drag a; to b 90 80; settle; release',
@@ -762,16 +762,16 @@ KEYBOARD = [
     ('a window opens a menu', f'node b -f; to a 50 50; press; release; {MENU}',
      {'a': 'motion 50 50; focus; press; release; mapped menu', 'b': 'focus; unfocus', 's': 'unfocus'}),
     ('it stays when its window gets the focus again', 'node a -f', {}),
-    ('and when a window opens on a desktop that is not on the screen', 'ipc rule -a t desktop=away; t: open t',
+    ('and when a window opens on a subspace that is not on the monitor', 'ipc rule -a t workspace=away; t: open t',
      {'t': 'mapped'}),
     ('and when the pointer goes over the window and over the menu',
      'ipc config focus_follows_pointer true; to a 5 5; to a 110 110; ipc config focus_follows_pointer false',
      {'a': 'motion 5 5; leave; enter menu 10 10'}),
     ('a click on the menu', 'press; release', {'a': 'press menu; release menu'}),
-    ('it closes when an empty desktop comes', 'ipc desktop -f empty', {'a': 'closed menu; unfocus'}),
-    ('back', f'ipc desktop -f home; to a 50 50; press; release; {MENU}',
+    ('it closes when an empty subspace comes', 'ipc subspace -f empty', {'a': 'closed menu; unfocus'}),
+    ('back', f'ipc subspace -f home; to a 50 50; press; release; {MENU}',
      {'a': 'focus; enter 110 110; motion 50 50; press; release; mapped menu'}),
-    ('when a desktop with a window comes', 'ipc desktop -f away; ipc desktop -f home',
+    ('when a subspace with a window comes', 'ipc subspace -f away; ipc subspace -f home',
      {'a': 'closed menu; unfocus; leave; focus; enter 50 50', 't': 'focus; enter 50 50; unfocus; leave'}),
     ('when another window gets the focus', f'to a 50 50; press; release; {MENU}; node b -f',
      {'a': 'press; release; mapped menu; closed menu; unfocus', 'b': 'focus'}),
@@ -818,19 +818,19 @@ KEYBOARD = [
 
 # What is asked while a launcher has the keyboard, and who has it when the launcher closes: the last one asked for.
 # A new window that would get the focus asks for it.
-# h is on a hidden desktop, and d in the scratchpad pad.
+# h is on a hidden subspace, and d in the scratchpad pad.
 LAUNCHER = [
-    ('', 'b'), ('node h -f', 'h'), ('node h -f; ipc desktop -f HEADLESS-1/home', 'b'), ('ipc desktop -f HEADLESS-1/away', 'h'),
+    ('', 'b'), ('node h -f', 'h'), ('node h -f; ipc subspace -f HEADLESS-1/home', 'b'), ('ipc subspace -f HEADLESS-1/away', 'h'),
     ('ipc monitor -f HEADLESS-2', 's'), ('node h -f; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad', 'd'),
     ('ipc scratchpad hide pad', 'b'), ('ipc scratchpad toggle pad; node h -f', 'h'),
     ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b'), ('t: open t', 't'),
     ('t: open t; t: close t', 'b'), ('node h -f; t: open t', 't'), ('t: open t; node h -f', 'h'),
-    ('t: open t; ipc desktop -f HEADLESS-1/away', 'h'), ('node h -f; ipc rule -a t desktop=away; t: open t', 'h'),
-    ('ipc rule -a t desktop=away follow=on; t: open t', 't'), ('ipc rule -a t hidden=on; t: open t', 'b'),
+    ('t: open t; ipc subspace -f HEADLESS-1/away', 'h'), ('node h -f; ipc rule -a t workspace=away; t: open t', 'h'),
+    ('ipc rule -a t workspace=away follow=on; t: open t', 't'), ('ipc rule -a t hidden=on; t: open t', 'b'),
     ('node b -t fullscreen; t: open t; node b -t tiled', 'b'),
     # A press on the layer: a capture tool takes its picture with it
     ('ipc scratchpad toggle pad; move 100 10; press; release', 'd'),
-    ('ipc scratchpad toggle pad; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad; ipc desktop -f HEADLESS-1/empty', None)]
+    ('ipc scratchpad toggle pad; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad; ipc subspace -f HEADLESS-1/empty', None)]
 if FAKES:
     LAUNCHER += [('ipc scratchpad toggle pad; fake panel HEADLESS-1; fake touch down 7 0.1 0.01; fake touch up 7', 'd')]
 
@@ -868,13 +868,13 @@ def launcher(stage):
         got = [name for name, events in stage.news().items() if 'key 48 1' in events]
         stage.forget()
         return got
-    stage.do('d: open d; ipc scratchpad move pad; h: open h; node h -d HEADLESS-1/away')
+    stage.do('d: open d; ipc scratchpad move pad; h: open h; node h -w HEADLESS-1/away')
     first, second = 'bar: layer bar top 32 exclusive', 'card: layer card overlay 32 exclusive'
     for requests, want in LAUNCHER:
         # The last request counts until no layer has the keyboard, whichever had it then (shale-abk6.33)
         for opened, closed in ((f'{first}; {requests}', ['bar']), (f'{first}; {requests}; {second}', ['bar', 'card']),
                                (f'{first}; {second}; {requests}', ['card', 'bar'])):
-            stage.do(f'ipc rule -r all; ipc desktop -f HEADLESS-1/home; node b -f; {opened}')
+            stage.do(f'ipc rule -r all; ipc subspace -f HEADLESS-1/home; node b -f; {opened}')
             for number, layer in enumerate(closed):
                 got, top = typed(), 'card' if 'card' in closed[number:] else 'bar'
                 assert got == [top], f'{opened}, before {layer} of {closed} closes: {got} has the keyboard, not {top}'
@@ -889,7 +889,7 @@ def launcher(stage):
             if 't' in stage.windows():
                 stage.do('t: close t')
     # A window that gets the keyboard ends the wait: the next launcher does not bring the old request back.
-    stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {first}; node h -f; bar: layer bar top 32 demand; '
+    stage.do(f'ipc subspace -f HEADLESS-1/home; node b -f; {first}; node h -f; bar: layer bar top 32 demand; '
              'ipc scratchpad toggle pad; bar: close bar')
     assert typed() == ['d'], 'the scratchpad did not get the keyboard'
     stage.do(f'{first}; bar: close bar')
@@ -1037,7 +1037,7 @@ FAMILY = [
     ('a hidden dialog gets the focus', 'pad: close late; ipc scratchpad hide pad; node second -f', 'second', ALL),
     ('a hidden dialog asks for the focus', 'ipc scratchpad hide pad; node a -f; pad: activate second', 'a', 'second!'),
     ('and a rule allows it', 'ipc rule -a second activation=focus; pad: activate second', 'second', ALL),
-    ('on the other screen', 'ipc rule -r all; ipc scratchpad hide pad; ipc monitor HEADLESS-2 -f; ipc scratchpad toggle pad', 'second', ALL),
+    ('on the other monitor', 'ipc rule -r all; ipc scratchpad hide pad; ipc monitor HEADLESS-2 -f; ipc scratchpad toggle pad', 'second', ALL),
     ('and on the first one', 'ipc scratchpad hide pad; ipc monitor HEADLESS-1 -f; node a -f; ipc scratchpad toggle pad', 'second', ALL),
     ('the dialog of the dialog closes', 'pad: close second', 'dialog', 'dialog pad'),
     ('the dialog closes', 'pad: close dialog', 'pad', 'pad'),
@@ -1070,9 +1070,9 @@ def dialogs(program, kind):
             names = {int(key): w['app_id'] for key, w in stream.windows.items()}
             family = {w['app_id'] + '!' * (not w['visible']): w for w in stream.windows.values()
                       if w['app_id'] not in ('a', 'b', 's', 'other') and (w['visible'] or 'urgent' in w['flags'])}
-            # A window of the scratchpad has no screen: it shows on the focused one, and so must its dialogs.
-            screens = {'the focus': stream.focus['screen']} | {name: w['screen'] for name, w in family.items() if w['screen']}
-            away = [name for name, there in screens.items() if stream.screens[str(there)]['name'] != screen]
+            # A window of the scratchpad has no monitor: it shows on the focused one, and so must its dialogs.
+            monitors = {'the focus': stream.focus['monitor']} | {name: w['monitor'] for name, w in family.items() if w['monitor']}
+            away = [name for name, there in monitors.items() if stream.monitors[str(there)]['name'] != monitor]
             return names.get(stream.focus['window']), ' '.join(sorted(family)), away
 
         def above():
@@ -1088,20 +1088,20 @@ def dialogs(program, kind):
             stage.do('ipc scratchpad toggle pad')
             stage.until(lambda: stage.look('HEADLESS-1', 330, 290, 20, 20) != below, 'the first picture of the window')
             stage.do('ipc scratchpad hide pad')
-        screen = 'HEADLESS-1'
+        monitor = 'HEADLESS-1'
         for what, steps, focus, shown in FAMILY:
             if program[0] == 'X' and 'pad: parent' in steps:
                 continue
             shown = (ALL if kind == 'modal' else '') if shown == KEPT else shown
             want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
             steps, *look = steps.split('; above')
-            screen = ([word for word in steps.split() if word.startswith('HEADLESS')] or [screen])[-1]
+            monitor = ([word for word in steps.split() if word.startswith('HEADLESS')] or [monitor])[-1]
             stage.do(steps.format(kind=kind))
             end = time.monotonic() + 2  # X11 clients hear of the focus later
             while (got := state()) != want and time.monotonic() < end:
                 stage.settle()
             if got != want:
-                wrong.append(f'{what}: (focus, shown, on another screen) is {got}, not {want}')
+                wrong.append(f'{what}: (focus, shown, on another monitor) is {got}, not {want}')
             if focus == 'other':
                 stage.settle()
                 if 'focus a' in stage.named['a'].events:
@@ -1291,15 +1291,15 @@ def fades():
         three(stage, 'pointer', 'keyboard')
         for name in 'ed':
             stage.start(name, 'pointer', 'keyboard')
-        stage.do('ipc desktop -f reuse; d: open d; ipc desktop -f side; s: popup menu s 100 100 60 60')
+        stage.do('ipc subspace -f reuse; d: open d; ipc subspace -f side; s: popup menu s 100 100 60 60')
         for new, there in (('void', None), ('reuse', 'd')):
             for place in ('600 300', '120 120'):  # in the window, and in its popup
                 for act in ('move', 'press; release'):
-                    stage.do(f'{policy()}; ipc config animation.profile none; ipc desktop -f side; '
+                    stage.do(f'{policy()}; ipc config animation.profile none; ipc subspace -f side; '
                              f'to s {place if act != "move" else "20 20"}; {policy(FFP)}; '
                              'ipc config animation.profile slow')
                     x, y = stage.at('s', *map(int, place.split()))
-                    stage.do(f'ipc desktop -f {new}')
+                    stage.do(f'ipc subspace -f {new}')
                     stage.forget()
                     stage.do(act if act != 'move' else f'move {x} {y}')
                     stage.settle()
@@ -1307,16 +1307,16 @@ def fades():
                     got = {name: events for name, events in stage.news().items() if name != 'd'}
                     assert not got, f'{what}: {got}'
                     assert stage.focused() == there, f'{what}: the focus is on {stage.focused()}'
-        # A desktop slides in: a click is for its window, not for the one that leaves
-        stage.do('ipc config animation.profile none; ipc desktop -f side; to s 600 300; ipc desktop -f reuse; '
-                 'node d -t floating; ipc desktop -f side; ipc config animation.profile slide; forget; ipc desktop -f reuse; '
+        # A subspace slides in: a click is for its window, not for the one that leaves
+        stage.do('ipc config animation.profile none; ipc subspace -f side; to s 600 300; ipc subspace -f reuse; '
+                 'node d -t floating; ipc subspace -f side; ipc config animation.profile slide; forget; ipc subspace -f reuse; '
                  'press; release')
         stage.settle()
         pressed = [name for name, events in stage.news().items() if 'press' in events]
         assert pressed == ['d'], f'the click in a slide goes to {pressed}'
         stage.forget()
         # A closed window that fades out over another one
-        stage.do('ipc config animation.profile none; ipc desktop -f side; ipc monitor HEADLESS-1 -f; e: open e; node e -t floating; '
+        stage.do('ipc config animation.profile none; ipc subspace -f side; ipc monitor HEADLESS-1 -f; e: open e; node e -t floating; '
                  'node a -f; to a 100 100; ipc config animation.profile slow; e: close e; node a -f')
         stage.forget()
         stage.do('to s 640 360')

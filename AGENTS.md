@@ -9,7 +9,7 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 |---|---|
 | `src/` | compositor: `main.c`, and `shale.h` with the server; each folder has a header for the others |
 | `src/input/` | seat, keyboard, binds, gestures, touch, pen, drags, input methods |
-| `src/output/` | screens and their roles, frames, mirrors, what a recording gets |
+| `src/output/` | monitors and their roles, frames, mirrors, what a recording gets |
 | `src/window/` | Wayland and X11 windows, the split tree, rules, scratchpad |
 | `src/shell/` | layer surfaces, lock, Overview, idle, protocols for bars |
 | `src/render/` | blur, borders, corners, animations |

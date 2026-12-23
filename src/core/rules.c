@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The config lines, and the sections that they give. */
+/* The config lines, and the subspaces that they give. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,7 +13,7 @@ struct shale_rule {
 	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE];
 };
 
-static bool copy_rule(struct shale_rule *rule, const struct shale_section_rule *line) {
+static bool copy_rule(struct shale_rule *rule, const struct shale_core_subspace_rule *line) {
 	*rule = (struct shale_rule){.each_external = line->each_external};
 	while (rule->preference_count < SHALE_PREFERENCES_MAX &&
 	       line->preferences[rule->preference_count] != NULL) {
@@ -27,7 +27,7 @@ static bool copy_rule(struct shale_rule *rule, const struct shale_section_rule *
 	       (rule->preference_count > 0 || rule->each_external);
 }
 
-static bool copy_rules(struct shale_rule *rules, const struct shale_section_rule *lines,
+static bool copy_rules(struct shale_rule *rules, const struct shale_core_subspace_rule *lines,
 		       uint32_t count) {
 	for (uint32_t i = 0; i < count; i++) {
 		if (!copy_rule(&rules[i], &lines[i])) {
@@ -42,11 +42,11 @@ static bool copy_rules(struct shale_rule *rules, const struct shale_section_rule
 	return true;
 }
 
-static bool is_named(const struct shale_model *model, const struct shale_screen *screen) {
+static bool is_named(const struct shale_model *model, const struct shale_core_monitor *monitor) {
 	for (uint32_t i = 0; i < model->rule_count; i++) {
 		const struct shale_rule *rule = &model->rules[i];
 		for (int j = 0; !rule->each_external && j < rule->preference_count; j++) {
-			if (strcmp(rule->preferences[j], screen->name) == 0) {
+			if (strcmp(rule->preferences[j], monitor->name) == 0) {
 				return true;
 			}
 		}
@@ -68,113 +68,113 @@ static shale_id workspace_named(struct shale_model *model, const char *name) {
 	return workspace->id;
 }
 
-bool shale_screen_is_listed(const struct shale_model *model, shale_id id) {
-	const struct shale_screen *screen = shale_screen_find(model, id);
+bool shale_core_monitor_is_listed(const struct shale_model *model, shale_id id) {
+	const struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
 	bool each = false;
 	for (uint32_t i = 0; i < model->rule_count; i++) {
 		each |= model->rules[i].each_external;
 	}
-	return screen != NULL && (is_named(model, screen) || (each && screen->external));
+	return monitor != NULL && (is_named(model, monitor) || (each && monitor->external));
 }
 
-static struct shale_section *find_section(const struct shale_model *model, const char *key,
-					  shale_id own_screen) {
-	shale_for_each(struct shale_section, section, &model->sections) {
-		if (section->own_screen == own_screen && strcmp(section->key, key) == 0) {
-			return section;
+static struct shale_core_subspace *find_subspace(const struct shale_model *model, const char *key,
+						 shale_id own_monitor) {
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		if (subspace->own_monitor == own_monitor && strcmp(subspace->key, key) == 0) {
+			return subspace;
 		}
 	}
 	return NULL;
 }
 
-/* The section has another workspace now. Each screen that showed the old one shows the new one. On
- * its own screen the new one is newer, for when another section of the old one comes there. */
-static void copy_views(struct shale_model *model, const struct shale_section *section,
+/* The subspace has another workspace now. Each monitor that showed the old one shows the new one.
+ * On its own monitor the new one is newer, for when another subspace of the old one comes there. */
+static void copy_views(struct shale_model *model, const struct shale_core_subspace *subspace,
 		       shale_id to) {
-	shale_id from = section->workspace;
-	shale_id home = model->now.sections[shale_id_row(section->id)].screen;
+	shale_id from = subspace->workspace;
+	shale_id home = model->now.subspaces[shale_id_row(subspace->id)].monitor;
 	for (uint32_t row = 0; row < model->views.count; row++) {
 		struct shale_view *view = (struct shale_view *)model->views.rows + row;
 		if (view->id != 0 && view->workspace == from && view->shown > 0) {
-			shale_id screen = view->screen;
+			shale_id monitor = view->monitor;
 			uint64_t shown = view->shown;
-			view->shown -= screen == home;
-			shale_view_touch(model, screen, to, shown);
+			view->shown -= monitor == home;
+			shale_view_touch(model, monitor, to, shown);
 		}
 	}
 }
 
-/* The section of a line, new or as it was. */
-static void put_section(struct shale_model *model, const struct shale_rule *rule,
-			shale_id own_screen, uint32_t order) {
+/* The subspace of a line, new or as it was. */
+static void put_subspace(struct shale_model *model, const struct shale_rule *rule,
+			 shale_id own_monitor, uint32_t order) {
 	shale_id workspace = workspace_named(model, rule->workspace);
-	struct shale_section *section = find_section(model, rule->key, own_screen);
-	bool is_new = section == NULL;
+	struct shale_core_subspace *subspace = find_subspace(model, rule->key, own_monitor);
+	bool is_new = subspace == NULL;
 	if (is_new && workspace != 0) {
-		section = shale_table_add(&model->sections);
+		subspace = shale_table_add(&model->subspaces);
 	}
-	if (workspace == 0 || section == NULL) {
+	if (workspace == 0 || subspace == NULL) {
 		return;
 	}
-	bool was_any = shale_section_is_any(section);
-	memcpy(section->key, rule->key, sizeof(section->key));
-	memcpy(section->preferences, rule->preferences, sizeof(section->preferences));
-	section->preference_count = rule->preference_count;
-	if (!is_new && section->workspace != workspace) {
-		copy_views(model, section, workspace);
+	bool was_any = shale_core_subspace_is_any(subspace);
+	memcpy(subspace->key, rule->key, sizeof(subspace->key));
+	memcpy(subspace->preferences, rule->preferences, sizeof(subspace->preferences));
+	subspace->preference_count = rule->preference_count;
+	if (!is_new && subspace->workspace != workspace) {
+		copy_views(model, subspace, workspace);
 	}
-	section->workspace = workspace;
-	section->own_screen = own_screen;
-	section->order = order;
-	section->dropped = false;
-	if (!is_new && !was_any && shale_section_is_any(section)) {
+	subspace->workspace = workspace;
+	subspace->own_monitor = own_monitor;
+	subspace->order = order;
+	subspace->dropped = false;
+	if (!is_new && !was_any && shale_core_subspace_is_any(subspace)) {
 		/* It is in use, so it stays where it is. */
-		section->last_screen = model->now.sections[shale_id_row(section->id)].screen;
-		if (section->last_screen == 0) {
-			section->last_screen = shale_screen_find_newest(model);
+		subspace->last_monitor = model->now.subspaces[shale_id_row(subspace->id)].monitor;
+		if (subspace->last_monitor == 0) {
+			subspace->last_monitor = shale_core_monitor_find_newest(model);
 		}
 	}
-	if (!shale_section_is_any(section) &&
-	    (was_any || shale_screen_is_listed(model, section->last_screen))) {
-		section->last_screen = 0;
+	if (!shale_core_subspace_is_any(subspace) &&
+	    (was_any || shale_core_monitor_is_listed(model, subspace->last_monitor))) {
+		subspace->last_monitor = 0;
 	}
 }
 
-/* The first section of the same workspace, else of the workspace before it, else of all. */
-static struct shale_section *find_heir(const struct shale_model *model,
-				       const struct shale_section *dropped) {
-	const struct shale_section *before = NULL;
-	struct shale_section *same = NULL, *first = NULL;
-	shale_for_each(struct shale_section, section, &model->sections) {
-		if (section->dropped) {
+/* The first subspace of the same workspace, else of the workspace before it, else of all. */
+static struct shale_core_subspace *find_heir(const struct shale_model *model,
+					     const struct shale_core_subspace *dropped) {
+	const struct shale_core_subspace *before = NULL;
+	struct shale_core_subspace *same = NULL, *first = NULL;
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		if (subspace->dropped) {
 			continue;
 		}
-		if (section->workspace == dropped->workspace &&
-		    (same == NULL || section->order < same->order)) {
-			same = section;
+		if (subspace->workspace == dropped->workspace &&
+		    (same == NULL || subspace->order < same->order)) {
+			same = subspace;
 		}
-		if (first == NULL || section->order < first->order) {
-			first = section;
+		if (first == NULL || subspace->order < first->order) {
+			first = subspace;
 		}
-		if (section->order < dropped->order &&
-		    (before == NULL || section->order > before->order)) {
-			before = section;
+		if (subspace->order < dropped->order &&
+		    (before == NULL || subspace->order > before->order)) {
+			before = subspace;
 		}
 	}
 	if (same != NULL || before == NULL) {
 		return same != NULL ? same : first;
 	}
 	first = NULL;
-	shale_for_each(struct shale_section, section, &model->sections) {
-		if (!section->dropped && section->workspace == before->workspace &&
-		    (first == NULL || section->order < first->order)) {
-			first = section;
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		if (!subspace->dropped && subspace->workspace == before->workspace &&
+		    (first == NULL || subspace->order < first->order)) {
+			first = subspace;
 		}
 	}
 	return first;
 }
 
-/* A screen that showed the old workspace shows the one that got its windows. */
+/* A monitor that showed the old workspace shows the one that got its windows. */
 static void move_views(struct shale_model *model, shale_id from, shale_id to) {
 	shale_for_each(struct shale_view, view, &model->views) {
 		if (view->workspace != from) {
@@ -182,7 +182,7 @@ static void move_views(struct shale_model *model, shale_id from, shale_id to) {
 		}
 		struct shale_view *known = NULL;
 		shale_for_each(struct shale_view, other, &model->views) {
-			if (other->screen == view->screen && other->workspace == to) {
+			if (other->monitor == view->monitor && other->workspace == to) {
 				known = other;
 			}
 		}
@@ -197,26 +197,26 @@ static void move_views(struct shale_model *model, shale_id from, shale_id to) {
 	}
 }
 
-static void drop_section(struct shale_model *model, struct shale_section *section) {
-	struct shale_section *heir = find_heir(model, section);
-	bool had_cells = section->root != 0;
-	if (heir == NULL || !shale_node_merge(model, section, heir)) {
+static void drop_subspace(struct shale_model *model, struct shale_core_subspace *subspace) {
+	struct shale_core_subspace *heir = find_heir(model, subspace);
+	bool had_cells = subspace->root != 0;
+	if (heir == NULL || !shale_core_node_merge(model, subspace, heir)) {
 		return;
 	}
 	bool used = heir->root != 0, moved = had_cells;
 	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->section == section->id) {
-			window->section = heir->id;
+		if (window->subspace == subspace->id) {
+			window->subspace = heir->id;
 			used = moved = true;
 		}
 	}
-	/* When nothing moved, a screen that showed it shows what it showed before. */
-	if (moved && heir->workspace != section->workspace) {
-		move_views(model, section->workspace, heir->workspace);
+	/* When nothing moved, a monitor that showed it shows what it showed before. */
+	if (moved && heir->workspace != subspace->workspace) {
+		move_views(model, subspace->workspace, heir->workspace);
 	}
-	shale_table_remove(&model->sections, section->id);
+	shale_table_remove(&model->subspaces, subspace->id);
 	if (used) {
-		shale_section_open(model, heir->id);
+		shale_core_subspace_open(model, heir->id);
 	}
 	shale_model_update(model);
 }
@@ -224,8 +224,8 @@ static void drop_section(struct shale_model *model, struct shale_section *sectio
 static void remove_unused_workspaces(struct shale_model *model) {
 	shale_for_each(struct shale_workspace, workspace, &model->workspaces) {
 		bool used = false;
-		shale_for_each(struct shale_section, section, &model->sections) {
-			used |= section->workspace == workspace->id;
+		shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+			used |= subspace->workspace == workspace->id;
 		}
 		if (used) {
 			continue;
@@ -240,38 +240,38 @@ static void remove_unused_workspaces(struct shale_model *model) {
 }
 
 void shale_rules_apply(struct shale_model *model) {
-	shale_for_each(struct shale_section, section, &model->sections) {
-		section->dropped = true;
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		subspace->dropped = true;
 	}
 	for (uint32_t i = 0; i < model->rule_count; i++) {
 		const struct shale_rule *rule = &model->rules[i];
 		uint32_t order = i * SHALE_ROWS_MAX;
 		if (!rule->each_external) {
-			put_section(model, rule, 0, order);
+			put_subspace(model, rule, 0, order);
 			continue;
 		}
-		shale_for_each(struct shale_screen, screen, &model->screens) {
-			if (screen->external && !is_named(model, screen)) {
-				put_section(model, rule, screen->id,
-					    order + shale_id_row(screen->id));
+		shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+			if (monitor->external && !is_named(model, monitor)) {
+				put_subspace(model, rule, monitor->id,
+					     order + shale_id_row(monitor->id));
 			}
 		}
 	}
-	/* A merge reads the boxes of the new sections. */
+	/* A merge reads the boxes of the new subspaces. */
 	shale_model_update(model);
-	shale_for_each(struct shale_section, section, &model->sections) {
-		if (section->dropped) {
-			drop_section(model, section);
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		if (subspace->dropped) {
+			drop_subspace(model, subspace);
 		}
 	}
 	remove_unused_workspaces(model);
 	shale_model_update(model);
 }
 
-bool shale_model_configure(struct shale_model *model, const struct shale_section_rule *rules,
+bool shale_model_configure(struct shale_model *model, const struct shale_core_subspace_rule *rules,
 			   uint32_t count) {
 	if (count == 0 || !shale_table_has_room(&model->workspaces, count) ||
-	    !shale_table_has_room(&model->sections, count)) {
+	    !shale_table_has_room(&model->subspaces, count)) {
 		return false;
 	}
 	struct shale_rule *copies = shale_xcalloc(count, sizeof(*copies));

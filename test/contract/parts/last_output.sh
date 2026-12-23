@@ -36,20 +36,20 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	kill -HUP "$SHALE_PID" || fail "last_output: first SIGHUP failed"
 	wait_until "last_output: first unplug" 5 lo_enabled_is 1
 	wait_until "last_output: focus after the first unplug" 3 focus_valid
-	"$SHALEC_BIN" desktop -f 2 || fail "last_output: desktop -f failed"
+	"$SHALEC_BIN" subspace -f 2 || fail "last_output: subspace -f failed"
 	kill -HUP "$SHALE_PID" || fail "last_output: last SIGHUP failed"
 	wait_until "last_output: last unplug" 5 lo_enabled_is 0
 	wait_until "last_output: focus after the last unplug" 3 focus_valid
 	# The placeholder stays in query -M, disabled.
 	monitor_count_is 1 || fail "last_output: $(monitor_count) monitors with no output"
-	# The file drops the shown workspace with no screen: the other one is the shown one then.
+	# The file drops the shown workspace with no monitor: the other one is the shown one then.
 	workspaces 'workspace("1", {"any"})'
 	wait_until "last_output: window gone with the last output" 3 lo_kept
-	# A window that opens with no screen waits for one: then it has the keyboard (shale-abk6.7).
+	# A window that opens with no monitor waits for one: then it has the keyboard (shale-abk6.7).
 	SHALE_HEADLESS_APP_ID=Dark "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 	CLIENT_PID2=$!
 	wait_for_mapped_client "$CLIENT_LOG2"
-	keyboard_on none || fail "last_output: Dark has the keyboard with no screen"
+	keyboard_on none || fail "last_output: Dark has the keyboard with no monitor"
 
 	kill -USR2 "$SHALE_PID" || fail "last_output: SIGUSR2 failed"
 	wait_until "last_output: new output" 5 lo_enabled_is 1
@@ -85,7 +85,7 @@ print([m["name"] for m in json.load(sys.stdin) if m["connector"] == "HEADLESS-2"
 	wait_until "last_output: window stranded on the placeholder" 5 lo_on Stranded HEADLESS-1
 	wait_until "last_output: Stranded has no focus on HEADLESS-1" 3 keyboard_on Stranded
 
-	# The placeholder's own output comes back and takes its desktop home (#95).
+	# The placeholder's own output comes back and takes its subspace home (#95).
 	kill -USR2 "$SHALE_PID" || fail "last_output: SIGUSR2 for HEADLESS-2 failed"
 	wait_until "last_output: window not home on HEADLESS-2" 5 lo_on Stranded HEADLESS-2
 	wait_until "last_output: focus after the return" 3 focus_valid

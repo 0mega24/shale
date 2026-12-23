@@ -7,7 +7,7 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - `no DRM FD available`, in a sandbox for example: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
 - The software renderer can crash in Mesa when it records a window whose width is no multiple of 8 pixels: the udmabuf
   allocator of wlroots does not align the rows, and llvmpipe reads them with aligned instructions. A test that records a
-  window gives it such a width. A screen whose height is no multiple of 4 crashes it too.
+  window gives it such a width. A monitor whose height is no multiple of 4 crashes it too.
 - `test/support/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
   function of shale.
 - `.gitignore` hides `.claude/`, `/prd-*.md` and `/plan-*.md`, so `git status` does not show them.
@@ -35,6 +35,6 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 
 ## Programs
 
-- **Firefox can stay too wide** in a narrow tile after quick moves to a screen with scale 2 (162.0.1, 5 of 18 runs): it
+- **Firefox can stay too wide** in a narrow tile after quick moves to a monitor with scale 2 (162.0.1, 5 of 18 runs): it
   answers the new size while its own minimum is still too high, and does not shrink when that drops. The tile clips it.
   Its next size repairs it: resize the tile or move the window.

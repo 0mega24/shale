@@ -318,8 +318,8 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 	if (toplevel->animation_profile_override[0] != '\0') {
 		return toplevel->animation_profile_override;
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
-	const char *name = shale_config_get_for_desktop(toplevel->server, d, "animation.profile");
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	const char *name = shale_config_get_for_subspace(toplevel->server, d, "animation.profile");
 	if (name != NULL && name[0] != '\0') {
 		return name;
 	}
@@ -342,9 +342,9 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 	if (toplevel->animation_curve_override_set) {
 		spec.curve = toplevel->animation_curve_override;
 	} else {
-		struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
+		struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
 		const char *curve_text =
-		    shale_config_get_for_desktop(toplevel->server, d, "animation.curve");
+		    shale_config_get_for_subspace(toplevel->server, d, "animation.curve");
 		struct shale_curve parsed;
 		if (curve_text != NULL && curve_text[0] != '\0' &&
 		    shale_curve_parse(curve_text, &parsed)) {

@@ -18,20 +18,20 @@ static int failures = 0;
 
 /* One of each verb and argument form in docs/ipc.md. A space ends an argument. */
 static const char *const commands[] = {
-    "node -f next.local -d ^2 -m eDP-1 -n biggest -s 0x12",
+    "node -f next.local -w ^2 -m eDP-1 -n biggest -s 0x12",
     "node 7 -g sticky=on -g urgent -l above -t floating -p ~west -o 0.3 -r 0.7",
     "node last.!hidden -v 10 -20 -v north -z left -5 5 -F horizontal -E -B -C forward",
     "node -i --split east 4 --chord south -D next center -c -k",
-    "desktop ^2/3 -f next -s DP-1/web -l monocle",
-    "workspace focused/^1 --add-void DP-1/web",
+    "subspace ^2/3 -f next -s DP-1/web -l monocle",
+    "subspace focused/^1 --add-void DP-1/web",
     "monitor DP-1 -f -n desk --primary",
     "monitor --mode 1920x1080@59.94Hz --scale 1.5 --pos -1920,0 --transform 90 --vrr on",
     "monitor DEL:U2720Q:ABC123 --enabled false --mirror off --mirror HDMI-A-1",
     "monitor --zoom + --zoom - --zoom 2.5 --zoom off",
-    "group -a work -a mail",
-    "query -N -D -M -T -H -S -G --windows --effects --perf --blur --json",
-    "query -T -m focused -d ^1 -n newest.window",
-    "rule -a firefox state=floating desktop=^2 opacity=0.9",
+    "workspace -a work -a mail",
+    "query -N --subspaces -M -T -H -S -W --windows --effects --perf --blur --json",
+    "query -T -m focused -w ^1 -n newest.window",
+    "rule -a firefox state=floating workspace=^2 opacity=0.9",
     "rule -r 3",
     "config -m DP-1 window_gap 12",
     "wm --bind super+j --repeat-delay 200 --repeat-interval 30 -- shalec node -f west",
@@ -57,8 +57,8 @@ static const char *const selectors[] = {
 };
 
 static const char *const documents[] = {
-    "{\"version\": 2, \"type\": \"state\", \"tree\": {\"root\": null, \"focused\": false},\n"
-    " \"config\": {\"global\": {\"border_width\": \"2\"}, \"desktops\": {\"DP-1/web\": {}}},\n"
+    "{\"version\": 4, \"type\": \"state\", \"tree\": {\"root\": null, \"focused\": false},\n"
+    " \"config\": {\"global\": {\"border_width\": \"2\"}, \"workspaces\": {\"web\": {}}},\n"
     " \"rules\": [{\"pattern\": \"fire\\\"fox\\u00e9\\ud83d\\ude00\", \"options\": \"a=b\\n\"}],\n"
     " \"numbers\": [0, -1.5e+3, 12, 0.25, 1E-2], \"flags\": [true, false, null, []]}",
 };
@@ -185,8 +185,8 @@ static void setup_server(void) {
 				   .second_child = &right};
 	left = (struct shale_node){.id = 2, .rectangle = {0, 0, 100, 100}, .parent = &root};
 	right = (struct shale_node){.id = 3, .rectangle = {100, 0, 100, 100}, .parent = &root};
-	server.mon->desk->root = &root;
-	server.mon->desk->focus = &left;
+	server.mon->subspace->root = &root;
+	server.mon->subspace->focus = &left;
 }
 
 static bool run_selector(const struct input *in, char *err, size_t errlen) {
@@ -197,7 +197,7 @@ static bool run_selector(const struct input *in, char *err, size_t errlen) {
 		return false;
 	}
 	ipc_selector_resolve_node(&server, &cmd.u.query.n_sel);
-	ipc_selector_resolve_desktop_ptr(&server, &cmd.u.query.n_sel);
+	ipc_selector_resolve_subspace_ptr(&server, &cmd.u.query.n_sel);
 	ipc_selector_resolve_monitor_ptr(&server, &cmd.u.query.n_sel);
 	return true;
 }

@@ -14,10 +14,10 @@ CONFIG = '''workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) wo
 monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 '''
 # A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
-# screens are left and right, and a window and a section go by their name. The workspaces do not change here.
+# monitors are left and right, and a window and a subspace go by their name. The workspaces do not change here.
 OPENS = {'title': '', 'mode': 'tiled', 'fullscreen': False, 'maximized': False, 'layer': 'normal', 'flags': [],
-         'private': False, 'visible': True, 'screen': 'left', 'section': 'one'}
-SCRATCH = {'mode': 'scratch', 'section': None, 'screen': None, 'visible': False}
+         'private': False, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
+SCRATCH = {'mode': 'scratch', 'subspace': None, 'monitor': None, 'visible': False}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
     # A rule makes a window private at once, and a title in the same patch (shale-toh8). Here no other window can
@@ -28,39 +28,39 @@ ROWS = [
     ('client title a secret', {'a': {'title': 'secret', 'private': True}}),
     ('client title a plain', {'a': {'title': 'plain', 'private': False}}),
     ('client open b', {'b': {'app_id': 'b', **OPENS}, 'focus': {'window': 'b'}}),
-    # A desktop remembers its focused window, also when that starts or stops floating (shale-fmem).
+    # A subspace remembers its focused window, also when that starts or stops floating (shale-fmem).
     ('node {b} -t floating', {'b': {'mode': 'floating'}}),
-    ('desktop two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
-                        'focus': {'window': None, 'section': 'two'}}),
-    ('desktop one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': True},
-                        'focus': {'window': 'b', 'section': 'one'}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
+                        'focus': {'window': None, 'subspace': 'two'}}),
+    ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': True},
+                        'focus': {'window': 'b', 'subspace': 'one'}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled'}}),
     ('node {a} -t floating', {'a': {'mode': 'floating'}}),
-    ('desktop two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
-                        'focus': {'window': None, 'section': 'two'}}),
-    ('desktop one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': True},
-                        'focus': {'window': 'b', 'section': 'one'}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
+                        'focus': {'window': None, 'subspace': 'two'}}),
+    ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': True},
+                        'focus': {'window': 'b', 'subspace': 'one'}}),
     ('node {a} -t tiled', {'a': {'mode': 'tiled'}}),
     ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),
     ('node {b} -t pseudo_tiled', {'b': {'mode': 'pseudo_tiled', 'fullscreen': False}}),
     ('node {b} -l above', {'b': {'layer': 'above'}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
-    # A sticky window floats, and comes along to each desktop of its screen. It does not take the focus there.
+    # A sticky window floats, and comes along to each subspace of its monitor. It does not take the focus there.
     ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
-    ('desktop two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'section': 'two'},
-                        'focus': {'window': None, 'section': 'two'}}),
-    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),  # it stays, and belongs to this desktop
-    ('desktop one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
-                        'focus': {'window': 'a', 'section': 'one'}}),
-    ('node {b} -t floating', {'b': {'fullscreen': False, 'visible': True, 'section': 'one'}}),
-    ('desktop two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'section': 'two'},
-                        'focus': {'window': 'b', 'section': 'two'}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'subspace': 'two'},
+                        'focus': {'window': None, 'subspace': 'two'}}),
+    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),  # it stays, and belongs to this subspace
+    ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
+                        'focus': {'window': 'a', 'subspace': 'one'}}),
+    ('node {b} -t floating', {'b': {'fullscreen': False, 'visible': True, 'subspace': 'one'}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'subspace': 'two'},
+                        'focus': {'window': 'b', 'subspace': 'two'}}),
     ('node {b} -g sticky=off', {'b': {'flags': ['marked']}}),
-    ('desktop one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
-                        'focus': {'window': 'a', 'section': 'one'}}),
-    ('node {b} -g sticky=on', {'b': {'flags': ['sticky', 'marked'], 'visible': True, 'section': 'one'}}),
-    ('desktop three -f', {'focus': {'window': None, 'screen': 'right', 'section': 'three'}}),  # not on another screen
-    ('desktop one -f', {'focus': {'window': 'a', 'screen': 'left', 'section': 'one'}}),
+    ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
+                        'focus': {'window': 'a', 'subspace': 'one'}}),
+    ('node {b} -g sticky=on', {'b': {'flags': ['sticky', 'marked'], 'visible': True, 'subspace': 'one'}}),
+    ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),  # not on another monitor
+    ('subspace one -f', {'focus': {'window': 'a', 'monitor': 'left', 'subspace': 'one'}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled', 'flags': ['marked']}}),
     ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),
     ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
@@ -70,9 +70,9 @@ ROWS = [
     ('node {b} -g hidden=off', {'b': {'flags': ['marked'], 'visible': True}}),
     ('node {b} -f', {'focus': {'window': 'b'}}),
     ('scratchpad demote', {'b': SCRATCH, 'focus': {'window': 'a'}}),
-    ('desktop one -l monocle', {'one': {'layout': 'monocle'}}),
-    ('desktop one -l next', {'one': {'layout': 'tiled'}}),
-    ('desktop one -l prev', {'one': {'layout': 'monocle'}}),
+    ('subspace one -l monocle', {'one': {'layout': 'monocle'}}),
+    ('subspace one -l next', {'one': {'layout': 'tiled'}}),
+    ('subspace one -l prev', {'one': {'layout': 'monocle'}}),
     ('monitor HEADLESS-2 -n far', {'right': {'name': 'far'}}),
     ('config zoom.max 4', {}),
     ('monitor far --zoom 2.5', {'right': {'zoom': 2.5}}),
@@ -83,29 +83,29 @@ ROWS = [
     ('monitor far --pos -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),
     ('monitor far --pos 1280,0', {'left': {'primary': True}, 'right': {'primary': False}}),
     ('monitor far --primary', {'left': {'primary': False}, 'right': {'primary': True}}),
-    ('desktop three -f', {'focus': {'window': None, 'screen': 'right', 'section': 'three'}}),
-    ('desktop two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False},
-                        'focus': {'screen': 'left', 'section': 'two'}}),
+    ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False},
+                        'focus': {'monitor': 'left', 'subspace': 'two'}}),
     ('signal SIGHUP', {'left': {'primary': True}, 'right': {'connected': False, 'primary': False},
-                       'three': {'screen': None, 'shown': False}}),
-    # No screen shows a window that goes to a parked one (shale-abk6.9).
-    ('client open c', {'c': {'app_id': 'c', **OPENS, 'section': 'two'}, 'focus': {'window': 'c'}}),
-    ('node {c} -m far', {'c': {'section': 'three', 'screen': None, 'visible': False}, 'focus': {'window': None}}),
-    ('client open d', {'d': {'app_id': 'd', **OPENS, 'section': 'two'}, 'focus': {'window': 'd'}}),
+                       'three': {'monitor': None, 'shown': False}}),
+    # No monitor shows a window that goes to a parked one (shale-abk6.9).
+    ('client open c', {'c': {'app_id': 'c', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'c'}}),
+    ('node {c} -m far', {'c': {'subspace': 'three', 'monitor': None, 'visible': False}, 'focus': {'window': None}}),
+    ('client open d', {'d': {'app_id': 'd', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'd'}}),
     ('node {d} -t floating', {'d': {'mode': 'floating'}}),
-    ('node {d} -m far', {'d': {'section': 'three', 'screen': None, 'visible': False}, 'focus': {'window': None}}),
+    ('node {d} -m far', {'d': {'subspace': 'three', 'monitor': None, 'visible': False}, 'focus': {'window': None}}),
     ('rule -a e capture=off', {}),
-    ('client open e', {'e': {'app_id': 'e', **OPENS, 'section': 'two', 'private': True}, 'focus': {'window': 'e'}}),
+    ('client open e', {'e': {'app_id': 'e', **OPENS, 'subspace': 'two', 'private': True}, 'focus': {'window': 'e'}}),
     ('client close a', {'a': None}),
 ]
-# The windows of the left screen after a step, the front one first.
+# The windows of the left monitor after a step, the front one first.
 STACKS = [
     ('client open a', 'a'), ('client open b', 'b a'), ('client open c', 'c b a'),
     ('node {a} -t floating', 'a c b'), ('node {b} -t floating', 'b a c'), ('node {c} -f', 'b a c'),
     ('node {a} -f', 'a b c'), ('node {b} -l above', 'b a c'), ('node {b} -l normal', 'a b c'),
     ('node {c} -t fullscreen', 'c a b'), ('node {c} -t tiled', 'a b c'), ('node {b} -g hidden=on', 'a c'),
     ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad demote', 'a b'),
-    ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('desktop two -f', ''), ('desktop one -f', 'a b'),
+    ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('subspace two -f', ''), ('subspace one -f', 'a b'),
 ]
 LEFT_OUT = ('stack', 'node', 'id', 'identifier')
 
@@ -126,10 +126,10 @@ def loads(count):
 FILES = {'scaled': '''monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}, scale = 2})
 config_for("unknown:unknown:HEADLESS-1", "underscan.left", 20)''',
          'more': f'{CONFIG}config("border_width", 0) workspace("four", {{"HEADLESS-1"}})'}
-SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2', 'role': '',
+SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2',
           'connected': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
           'vrr': {'supported': False, 'setting': 'off', 'active': False}}
-SCREENS = [  # one screen, no window
+MONITORS = [  # one monitor, no window
     ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480)}),
     ('monitor HEADLESS-1 --mode 640x480', {}),
     ('monitor HEADLESS-1 --scale 2 --transform 90', {'left': place(0, 0, 240, 320, scale=2.0, transform='90')}),
@@ -140,7 +140,7 @@ SCREENS = [  # one screen, no window
     ('config underscan.top 17', {}),
     ('config border_width 5', {}),
     ('config underscan.top 0', {'left': {'area': box(0, 0, 1280, 720)}}),
-    # The automatic place of a new screen follows the one on its left.
+    # The automatic place of a new monitor follows the one on its left.
     ('signal SIGUSR2', {'right': place(1280, 0, 1280, 720, **SECOND)}),
     ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480), 'right': place(640, 0, 1280, 720)}),
     ('reload scaled', {'left': place(0, 0, 320, 240, area=(20, 0, 300, 240), scale=2.0), 'right': place(320, 0, 1280, 720),
@@ -151,36 +151,36 @@ SCREENS = [  # one screen, no window
     ('signal SIGHUP', {'right': None}),
     ('signal SIGUSR2', {'right': place(320, 0, 1280, 720, **SECOND)}),
 ]
-# What a command does to a window that the focus is not on: b, on a hidden workspace and on the other screen.
+# What a command does to a window that the focus is not on: b, on a hidden workspace and on the other monitor.
 SHOW_ONE = {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
-            'focus': {'window': 'a', 'section': 'one'}}
+            'focus': {'window': 'a', 'subspace': 'one'}}
 SHOW_TWO = {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': True},
-            'focus': {'window': 'b', 'section': 'two'}}
+            'focus': {'window': 'b', 'subspace': 'two'}}
 AWAY = [  # no border: the client draws its width in steps of 8, and a floating window takes that
     ('client open a', {'a': {'app_id': 'a', **OPENS, 'box': box(0, 0, 1280, 720)}, 'focus': {'window': 'a'}}),
     ('client open b', {'b': {'app_id': 'b', **OPENS, 'box': box(640, 0, 640, 720)}, 'a': {'box': box(0, 0, 640, 720)},
                        'focus': {'window': 'b'}}),
     ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}, 'a': {'box': box(0, 0, 1280, 720)}}),
-    ('node {b} -d two', {'b': {'section': 'two', 'visible': False}, 'focus': {'window': 'a'}}),
+    ('node {b} -w two', {'b': {'subspace': 'two', 'visible': False}, 'focus': {'window': 'a'}}),
     ('node {b} -f', SHOW_TWO),
     ('node {b} -t tiled', {'b': {'mode': 'tiled', 'box': box(0, 0, 1280, 720)}}),
-    ('desktop one -f', SHOW_ONE),
+    ('subspace one -f', SHOW_ONE),
     ('node {b} -f', SHOW_TWO),
-    ('desktop one -f', SHOW_ONE),
+    ('subspace one -f', SHOW_ONE),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),
     ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}}),
     ('node {b} -v 5 5', {'b': {'box': box(325, 149, 640, 432)}}),
     ('node {b} -z right 16 0', {'b': {'box': box(325, 149, 656, 432)}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled'}}),  # its box comes when the workspace is shown
-    ('node {b} -d three', {'b': {'section': 'three', 'screen': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
+    ('node {b} -w three', {'b': {'subspace': 'three', 'monitor': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),
     ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(1536, 115, 512, 345)}}),
     ('node {b} -v 5 5', {'b': {'box': box(1541, 120, 512, 345)}}),
     ('node {b} -z right 16 0', {'b': {'box': box(1541, 120, 528, 345)}}),
     ('client close b', {'b': None}),
-    ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'screen': 'left', 'order': 2, 'layout': 'tiled',
+    ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'monitor': 'left', 'order': 2, 'layout': 'tiled',
                               'shown': False}, 'workspace four': {'name': 'four'}, **loads(2)}),
     ('reload more', loads(3)),
 ]
@@ -188,15 +188,15 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
 
 def state(stream, boxes):
     """The objects of the stream by name, without what the table leaves out."""
-    screens = {s['id']: {'HEADLESS-1': 'left', 'HEADLESS-2': 'right'}[s['connector']] for s in stream.screens.values()}
-    sections = {s['id']: s['name'] for s in stream.sections.values()}
+    monitors = {s['id']: {'HEADLESS-1': 'left', 'HEADLESS-2': 'right'}[s['connector']] for s in stream.monitors.values()}
+    subspaces = {s['id']: s['name'] for s in stream.subspaces.values()}
     objects = {w['app_id']: w for w in stream.windows.values()}
-    objects |= {s['name']: s for s in stream.sections.values()}
+    objects |= {s['name']: s for s in stream.subspaces.values()}
     objects |= {f"workspace {w['name']}": w for w in stream.workspaces.values()}
-    objects |= {screens[s['id']]: s for s in stream.screens.values()}
+    objects |= {monitors[s['id']]: s for s in stream.monitors.values()}
     windows = {w['id']: w['app_id'] for w in stream.windows.values()}
     workspaces = {w['id']: w['name'] for w in stream.workspaces.values()}
-    names = {'screen': screens, 'workspace': workspaces, 'section': sections, 'window': windows}
+    names = {'monitor': monitors, 'workspace': workspaces, 'subspace': subspaces, 'window': windows}
 
     def named(value):
         return {key: names[key].get(field) if key in names else field for key, field in value.items()
@@ -220,7 +220,7 @@ def check_stacks(session, stream, client):
             stream.catch_up()
         else:
             assert (done := stream.do(program, *words))['ok'], (step, done)
-        left = next(s for s in stream.screens.values() if s['connector'] == 'HEADLESS-1')
+        left = next(s for s in stream.monitors.values() if s['connector'] == 'HEADLESS-1')
         names = ' '.join(stream.windows[str(id)]['app_id'] for id in left['stack'])
         assert names == want, f'{step}: {names}, not {want}'
 
@@ -239,7 +239,7 @@ def check(session, rows, boxes=False):
         else:
             if program == 'client':
                 client(*words)
-            elif program == 'signal':  # SIGHUP takes the last screen away, SIGUSR2 brings one
+            elif program == 'signal':  # SIGHUP takes the last monitor away, SIGUSR2 brings one
                 session.signal(signal.Signals[words[0]])
             else:
                 (session.path/'config/shale/init.lua').write_text(FILES[words[0]])
@@ -260,8 +260,8 @@ def main():
             stream = Stream(session)
             stream.apply()
             check_stacks(session, stream, session.client())
-    for config, screens, rows in ((CONFIG, '2', ROWS), ('', '1', SCREENS), (f'{CONFIG}config("border_width", 0)\n', '2', AWAY)):
-        with Session(config, WLR_HEADLESS_OUTPUTS=screens) as session:
+    for config, monitors, rows in ((CONFIG, '2', ROWS), ('', '1', MONITORS), (f'{CONFIG}config("border_width", 0)\n', '2', AWAY)):
+        with Session(config, WLR_HEADLESS_OUTPUTS=monitors) as session:
             check(session, rows, boxes=rows is not ROWS)
 
 

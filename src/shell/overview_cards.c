@@ -90,7 +90,7 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, w, h);
 	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
-	/* Ignore the source's live opacity: hidden-desktop toplevels have it
+	/* Ignore the source's live opacity: hidden-subspace toplevels have it
 	 * permanently baked to 0 by their hide animation, and the overview has
 	 * its own opacity animation (source_visible fade, open/close
 	 * transitions) layered on top in shale_overview_card_apply_box(). Capturing at full
@@ -278,8 +278,8 @@ bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_no
 			/* The order is that of a new Overview, also when a card comes back. */
 			wl_list_remove(&card->link);
 			wl_list_insert(ctx->server->overview.cards.prev, &card->link);
-			card->desktop_id = ctx->desktop->id;
-			card->monitor_id = ctx->desktop->monitor->id;
+			card->subspace_id = ctx->subspace->id;
+			card->monitor_id = ctx->subspace->monitor->id;
 			card->corner_radius = shale_toplevel_effective_corner_radius(node->client);
 			return true;
 		}
@@ -287,8 +287,8 @@ bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_no
 	card = shale_xcalloc(1, sizeof(*card));
 	wl_list_init(&card->buffers);
 	card->node_id = node->id;
-	card->desktop_id = ctx->desktop->id;
-	card->monitor_id = ctx->desktop->monitor->id;
+	card->subspace_id = ctx->subspace->id;
+	card->monitor_id = ctx->subspace->monitor->id;
 	card->corner_radius = shale_toplevel_effective_corner_radius(node->client);
 	card->seen = true;
 	card->source_visible = node->client->scene_tree->node.enabled;
@@ -472,8 +472,8 @@ static void arm_previews(struct shale_server *server) {
 				     since < interval ? (int)(interval - since) : 1);
 }
 
-/* The scene paces only what shows on a screen, but the Overview can cover a window, and has cards
- * of hidden ones. A frame of the screen with the card is the time to go on: at rest there is none.
+/* The scene paces only what shows on a monitor, but the Overview can cover a window, and has cards
+ * of hidden ones. A frame of the monitor with the card is the time to go on: at rest there is none.
  */
 void shale_overview_send_frame_done(struct shale_output *output) {
 	struct shale_server *server = output->server;

@@ -23,12 +23,12 @@ static int config_item(lua_State *L) {
 		STAGE_STR(L, c.scope_name, scope, "device name");
 		checked = lua_pushfstring(L, "%s:%s", scope, key);
 	} else if (scope != NULL) {
-		c.scope_kind = PENDING_CONFIG_MONITOR_OR_DESKTOP;
+		c.scope_kind = PENDING_CONFIG_MONITOR_OR_SUBSPACE;
 		STAGE_STR(L, c.scope_name, scope, "config_for scope");
 		if (strcmp(key, "xwayland.enabled") == 0) {
 			return luaL_error(L, "xwayland.enabled cannot be scoped");
 		}
-		/* The stored key is "desktop:<name>:<key>"; a 63-byte workspace name leaves 55 of
+		/* The stored key is "workspace:<name>:<key>"; a 63-byte workspace name leaves 55 of
 		 * the 127. */
 		if (strlen(key) > 55) {
 			return luaL_error(L, "config_for key is longer than 55 bytes");

@@ -17,7 +17,7 @@ struct surface_form {
 	pixman_region32_t opaque;
 };
 
-/* What is on the screen. */
+/* What is on the monitor. */
 struct shown_form {
 	int x, y, width, height;
 	struct wlr_fbox source;
@@ -90,8 +90,8 @@ static bool take_form(struct surface_form *form, struct wlr_surface *surface) {
 /* At each commit the scene helper of wlroots puts back the size, the crop and the opacity of the
  * client, and shale sets its own again. Each of these steps redraws the whole window, also when
  * only a cursor blinks. So when the client keeps its form, the helper finds its own values here and
- * changes nothing but the pixels, and after_commit puts back what is on the screen. That writes the
- * fields and not the setters: the setters are what redraws. */
+ * changes nothing but the pixels, and after_commit puts back what is on the monitor. That writes
+ * the fields and not the setters: the setters are what redraws. */
 static void before_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct buffer_effects *effects = wl_container_of(listener, effects, before_commit);
@@ -179,7 +179,7 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	return effects;
 }
 
-/* Whether the last commit left the form of the window on the screen as it was. */
+/* Whether the last commit left the form of the window on the monitor as it was. */
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer) { return get_effects(buffer)->kept; }
 
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity) {

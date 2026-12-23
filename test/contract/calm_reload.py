@@ -11,13 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Keyboard, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-SCREEN = 'unknown:unknown:HEADLESS-1'
+MONITOR = 'unknown:unknown:HEADLESS-1'
 LINES = {
     'other': 'config("scratchpad.spawn_command", "one")',
     'timeout': 'config("bindings.chain_timeout_ms", 600000)',
     'border': 'config("border_width", 3)',
-    'scoped': f'config_for("{SCREEN}", "window_gap", 4)',
-    'screen': f'monitor("{SCREEN}", {{scale = 1.5, name = "desk"}})',
+    'scoped': f'config_for("{MONITOR}", "window_gap", 4)',
+    'monitor': f'monitor("{MONITOR}", {{scale = 1.5, name = "desk"}})',
     'workspaces': 'workspace("main", {"any"}) workspace("side", {"any"})',
     'chain': 'bind("super+w;h", "true")',
     'table': 'bind("super+m:x", "true")',
@@ -66,8 +66,8 @@ def main():
             assert stream.session['config']['errors'] == [], stream.session['config']
             return patches
 
-        def screen():
-            return next(iter(stream.screens.values()))
+        def monitor():
+            return next(iter(stream.monitors.values()))
 
         def keys():
             return stream.session['chord'] and stream.session['chord']['keys']
@@ -89,14 +89,14 @@ def main():
             'a started chain': (lambda: tap('w', SUPER), lambda: keys() == ['super+w']),
             'a locked table': (lambda: (tap('m', SUPER), tap('x')), lambda: keys() == ['super+m']),
             'a held repeat': (lambda: send(f'modifiers {SUPER}', f'key {KEYS["r"]} 1'), fires),
-            'a dimmed screen': (lambda: session.wait(lambda: stream.session['idle'], 'the dim'),
+            'a dimmed monitor': (lambda: session.wait(lambda: stream.session['idle'], 'the dim'),
                                 lambda: stream.session['idle'] == 'dim'),
             'a config value': (ipc('config', 'border_width', '9'), lambda: session.ipc('config', 'border_width') == '9'),
-            'a scoped value': (ipc('config', '-m', SCREEN, 'window_gap', '8'),
-                               lambda: session.ipc('config', '-m', SCREEN, 'window_gap') == '8'),
-            'a scale': (ipc('monitor', '--scale', '2'), lambda: screen()['scale'] == 2),
-            'a name': (ipc('monitor', '-n', 'mine'), lambda: screen()['name'] == 'mine'),
-            'a workspace': (ipc('desktop', '-f', 'side'), lambda: session.ipc('query', '-D', '-d', 'focused').strip() == 'side'),
+            'a scoped value': (ipc('config', '-m', MONITOR, 'window_gap', '8'),
+                               lambda: session.ipc('config', '-m', MONITOR, 'window_gap') == '8'),
+            'a scale': (ipc('monitor', '--scale', '2'), lambda: monitor()['scale'] == 2),
+            'a name': (ipc('monitor', '-n', 'mine'), lambda: monitor()['name'] == 'mine'),
+            'a workspace': (ipc('subspace', '-f', 'side'), lambda: session.ipc('query', '--subspaces', '-w', 'focused').strip() == 'side'),
             'a bind': (ipc('wm', '--bind', 'super+t', '--', 'mine'), lambda: binds()['super+t'] == 'mine'),
             'no bind': (ipc('wm', '--unbind', 'super+g'), lambda: 'super+g' not in binds()),
             'no rule': (ipc('rule', '-r', 'all'), lambda: 'calm-rule' not in session.ipc('rule', '-l')),
@@ -118,7 +118,7 @@ def main():
                 parts = {key for patch in patches for key in patch} - {'type', 'revision', 'session'}
                 if parts and not changed:
                     lost.append(f'{name}: {what} changed the {parts}')
-                if name == 'a dimmed screen' and not all(patch['session']['idle'] for patch in patches):
+                if name == 'a dimmed monitor' and not all(patch['session']['idle'] for patch in patches):
                     lost.append(f'{name}: {what} woke it')
                 try:
                     assert holds()
@@ -128,13 +128,13 @@ def main():
         assert not lost, '\n' + '\n'.join(lost)
 
         # A line that changed wins over the value of a command.
-        save(border='config("border_width", 5)', scoped=f'config_for("{SCREEN}", "window_gap", 6)',
-             screen=f'monitor("{SCREEN}", {{scale = 1.25, name = "new"}})', taken='bind("super+t", "file")',
+        save(border='config("border_width", 5)', scoped=f'config_for("{MONITOR}", "window_gap", 6)',
+             monitor=f'monitor("{MONITOR}", {{scale = 1.25, name = "new"}})', taken='bind("super+t", "file")',
              rule='rule("calm-rule", {state = "tiled"})', workspaces='workspace("side", {"any"}) workspace("other", {"any"})')
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['5', '6'], values
-        assert (screen()['scale'], screen()['name']) == (1.25, 'new'), screen()
-        assert session.ipc('query', '-D').split() == ['side', 'other']
+        assert (monitor()['scale'], monitor()['name']) == (1.25, 'new'), monitor()
+        assert session.ipc('query', '--subspaces').split() == ['side', 'other']
         assert binds()['super+t'] == '/bin/sh -c file'
         assert 'state=tiled' in session.ipc('rule', '-l')
         # A dropped line goes to the default, but not over the value of a command.
@@ -142,37 +142,37 @@ def main():
         save(border=None, scoped=None, taken=None, rule=None, workspaces=None)
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['9', '0'], values
-        assert session.ipc('query', '-D').split() == list('1234567890')
+        assert session.ipc('query', '--subspaces').split() == list('1234567890')
         assert 'super+t' not in binds() and 'calm-rule' not in session.ipc('rule', '-l')
 
         send.close()
 
 
 def dropped_monitor_fields():
-    """A field of monitor() that the file drops takes the value of a new screen again."""
+    """A field of monitor() that the file drops takes the value of a new monitor again."""
     side = 'unknown:unknown:HEADLESS-2'
     with Session(WLR_HEADLESS_OUTPUTS='2') as session:
         def save(fields=''):
             line = f'monitor("{side}", {{{fields}}})\n' if fields else ''
             (session.path/'config/shale/init.lua').write_text(line)
             session.signal(signal.SIGUSR1)
-            for screen in json.loads(session.ipc('query', '-M', '--json')):
-                if screen['connector'] == 'HEADLESS-2':
-                    return {key: screen[key] for key in ('name', 'scale', 'transform', 'mirror_of', 'rectangle')}
+            for monitor in json.loads(session.ipc('query', '-M', '--json')):
+                if monitor['connector'] == 'HEADLESS-2':
+                    return {key: monitor[key] for key in ('name', 'scale', 'transform', 'mirror_of', 'rectangle')}
 
         start = save()
         lost = []
         every = 'name = "side", scale = 2, transform = "90", pos = {0, 900}'
-        # The last two are a mirror of the first screen and a screen that is off.
+        # The last two are a mirror of the first monitor and a monitor that is off.
         for fields in ('name = "side"', 'scale = 2', 'transform = "90"', 'pos = {0, 900}', every,
                        'name = "side", pos = {9, 9}, scale = 2', every + ', enabled = false'):
             assert save(fields) != start, fields
             back = save()
             if back != start:
-                lost.append(f'{fields}: dropped, but the screen is {back}')
+                lost.append(f'{fields}: dropped, but the monitor is {back}')
         assert not lost, '\n' + '\n'.join(lost)
 
-        # A screen that a reload turns on has all fields of the file, also those that did not change.
+        # A monitor that a reload turns on has all fields of the file, also those that did not change.
         on = save(every)
         for away in ('enabled = false', 'enabled = false, ' + every):
             save(away)

@@ -67,8 +67,8 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	};
 	/* A window that grows itself gets the limit of its map: the buttons of a dialog are often
 	 * at its edges. A window that the user made larger stays so. */
-	struct wlr_box bounds = shale_desktop_layout_rect(
-	    toplevel->floating_entry != NULL ? toplevel->floating_entry->desktop : NULL);
+	struct wlr_box bounds = shale_subspace_layout_rect(
+	    toplevel->floating_entry != NULL ? toplevel->floating_entry->subspace : NULL);
 	if (bounds.width > 0 && ((want_w > bounds.width && want_w > n->rectangle.width) ||
 				 (want_h > bounds.height && want_h > n->rectangle.height))) {
 		box = fit_box_to_bounds(box, bounds);
@@ -144,9 +144,9 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&
 	    (server->user_actions == 0 ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
-		struct shale_desktop *d = shale_node_owning_desktop(server, top->node);
+		struct shale_subspace *d = shale_node_owning_subspace(server, top->node);
 		struct wlr_box box =
-		    fit_box_to_bounds(top->opened.box, shale_desktop_layout_rect(d));
+		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(d));
 		shale_tree_float_toplevel(server, top);
 		shale_toplevel_apply_outer_box_immediate(top, box);
 		shale_toplevel_ask_dialog_size(top);

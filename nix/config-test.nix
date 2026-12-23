@@ -77,7 +77,7 @@ let
     workspaces = [
       {
         name = "2";
-        sections = [
+        subspaces = [
           [ "desk" ]
           [
             "DP-2"
@@ -87,10 +87,10 @@ let
       }
       {
         name = "1";
-        sections = [
+        subspaces = [
           {
             each = "external";
-            screens = [ "desk" ];
+            monitors = [ "desk" ];
           }
         ];
       }
@@ -98,7 +98,7 @@ let
     rules = [
       {
         pattern = "firefox:*:*";
-        desktop = "2";
+        workspace = "2";
         follow = false;
       }
       {
@@ -115,7 +115,7 @@ let
         command = "latticectl lock";
         repeats = false;
       };
-      "super+scroll_up" = "shalec desktop -f prev";
+      "super+scroll_up" = "shalec subspace -f prev";
       "super+w".lua = ''
         shale.run("node", "-f", "west")
       '';
@@ -123,7 +123,7 @@ let
     gestures = {
       "pinch:2:in" = "shalec overview open";
       "swipe:3:left".lua = ''
-        shale.run("desktop", "-f", "next")
+        shale.run("subspace", "-f", "next")
       '';
     };
     hooks = [
@@ -205,22 +205,22 @@ let
         lua = "";
       };
     };
-    "a rule without a pattern" = refused { rules = [ { desktop = "1"; } ]; };
+    "a rule without a pattern" = refused { rules = [ { workspace = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
     "a scale that shale does not take" = refused { monitors.a.scale = 9; };
-    "a workspace without a section" = refused {
+    "a workspace without a subspace" = refused {
       workspaces = [
         {
           name = "1";
-          sections = [ ];
+          subspaces = [ ];
         }
       ];
     };
-    "a section without a screen" = refused {
+    "a subspace without a monitor" = refused {
       workspaces = [
         {
           name = "1";
-          sections = [ [ ] ];
+          subspaces = [ [ ] ];
         }
       ];
     };

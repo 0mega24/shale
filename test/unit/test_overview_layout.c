@@ -11,8 +11,8 @@ static const struct shale_overview_layout_options base_options = {
     .bounds = {0, 0, 1920, 1080},
     .outer_gap = 32,
     .inner_gap = 20,
-    .section_gap = 32,
-    .section_label_height = 24,
+    .subspace_gap = 32,
+    .subspace_label_height = 24,
     .min_preview_short_edge = 48,
     .max_preview_scale = 1.0,
 };
@@ -56,7 +56,7 @@ static void test_natural_preserves_spatial_order(void) {
 	assert(items[0].target.y < items[2].target.y);
 }
 
-static void test_desktop_sections(void) {
+static void test_subspace_subspaces(void) {
 	struct shale_overview_layout_item items[] = {
 	    {10, 2, {900, 0, 1020, 1080}, {0}},
 	    {11, 1, {0, 0, 900, 1080}, {0}},
@@ -65,7 +65,7 @@ static void test_desktop_sections(void) {
 	};
 	assert(shale_overview_layout_natural(items, 4, &base_options));
 	assert_valid(items, 4, &base_options, true);
-	/* Section order follows first appearance: 2, then 1, then 3. */
+	/* Subspace order follows first appearance: 2, then 1, then 3. */
 	assert(items[0].target.y < items[1].target.y);
 	assert(items[1].target.y < items[3].target.y);
 }
@@ -123,7 +123,7 @@ static void test_randomized_invariants(void) {
 		struct shale_overview_layout_item items[20] = {0};
 		for (size_t i = 0; i < count; i++) {
 			items[i].id = (uint32_t)i + 1;
-			items[i].section_id = 1 + next_random() % 3;
+			items[i].subspace_id = 1 + next_random() % 3;
 			items[i].source = (struct shale_overview_rect){
 			    .x = (int)(next_random() % 1920),
 			    .y = (int)(next_random() % 1080),
@@ -145,7 +145,7 @@ static void test_hundred_card_stress(void) {
 	struct shale_overview_layout_item items[100] = {0};
 	for (size_t i = 0; i < 100; i++) {
 		items[i].id = (uint32_t)i + 1;
-		items[i].section_id = 1 + (uint32_t)(i % 3);
+		items[i].subspace_id = 1 + (uint32_t)(i % 3);
 		items[i].source = (struct shale_overview_rect){
 		    .x = (int)(next_random() % 1920),
 		    .y = (int)(next_random() % 1080),
@@ -161,7 +161,7 @@ static void test_hundred_card_stress(void) {
 
 int main(void) {
 	test_natural_preserves_spatial_order();
-	test_desktop_sections();
+	test_subspace_subspaces();
 	test_deterministic();
 	test_filmstrip();
 	test_impossible_readability_floor();

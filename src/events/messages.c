@@ -9,8 +9,8 @@
 
 /* The kinds that a client gets, in the order of the message. */
 static const enum shale_record_kind sent_kinds[] = {
-    SHALE_RECORD_SCREEN, SHALE_RECORD_WORKSPACE, SHALE_RECORD_SECTION,	SHALE_RECORD_WINDOW,
-    SHALE_RECORD_CARD,	 SHALE_RECORD_FOCUS,	 SHALE_RECORD_OVERVIEW, SHALE_RECORD_SESSION};
+    SHALE_RECORD_MONITOR, SHALE_RECORD_WORKSPACE, SHALE_RECORD_SUBSPACE, SHALE_RECORD_WINDOW,
+    SHALE_RECORD_CARD,	  SHALE_RECORD_FOCUS,	  SHALE_RECORD_OVERVIEW, SHALE_RECORD_SESSION};
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
 
@@ -34,7 +34,7 @@ static yyjson_mut_val *start_message(yyjson_mut_doc *doc, const char *type) {
 char *shale_hello_message(size_t *length) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
 	yyjson_mut_val *root = start_message(doc, "hello");
-	yyjson_mut_obj_add_uint(doc, root, "protocol", 1);
+	yyjson_mut_obj_add_uint(doc, root, "protocol", 2);
 	yyjson_mut_obj_add_str(doc, root, "version", SHALE_VERSION);
 	return finish_message(doc, length);
 }

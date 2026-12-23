@@ -116,7 +116,7 @@ class Walk:
             for _ in range(self.rng.choice([1, 3, 100])):
                 window = str(self.rng.randint(1, self.opened + 1))
                 watcher.ask(*self.rng.choice([
-                    ('node', window, '-g', 'marked'), ('node', window, '-f'), ('desktop', self.rng.choice(['one', 'two']), '-f'),
+                    ('node', window, '-g', 'marked'), ('node', window, '-f'), ('subspace', self.rng.choice(['one', 'two']), '-f'),
                     ('query', '-T'), ('nonsense',)]))
 
     def window(self):
@@ -175,7 +175,7 @@ def main():
     with Session('workspace("one", {"any"}) workspace("two", {"any"})', ASAN_OPTIONS=options,
                  LSAN_OPTIONS='exitcode=0') as session:
         walk = Walk(session, rng)
-        assert session.ipc('query', '-D').split() == ['one', 'two']
+        assert session.ipc('query', '--subspaces').split() == ['one', 'two']
         before = sockets(session)
         try:
             for _ in range(3):

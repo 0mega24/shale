@@ -78,8 +78,8 @@ struct shale_move_chord {
 	/* chosen drop target, 0 before the first key */
 	uint32_t target_id;
 
-	/* chosen empty desktop on another monitor */
-	uint32_t target_desktop_id;
+	/* chosen empty subspace on another monitor */
+	uint32_t target_subspace_id;
 
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
 };
@@ -166,24 +166,24 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *server,
 						   double *sx, double *sy);
 
 /* focus.c */
-void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_subspace_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
 /* Moves focus off a window that is leaving view to the most recently focused
  * visible window on the focused workspace, or clears keyboard focus. */
 void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
-/* Most recent window of the history on the desktop that can take focus. */
+/* Most recent window of the history on the subspace that can take focus. */
 struct shale_toplevel *shale_focus_history(struct shale_server *server,
-					   struct shale_desktop *desktop,
+					   struct shale_subspace *subspace,
 					   struct shale_toplevel *leaving, bool tiled_only);
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
-/* False: its screen is disconnected, and shale_focus_toplevel leaves the focus where it is. */
-bool shale_toplevel_has_screen(struct shale_toplevel *toplevel);
+/* False: its monitor is disconnected, and shale_focus_toplevel leaves the focus where it is. */
+bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel);
 /* Before an explicit request for the focus. False: a layer surface holds the keyboard, and the
  * request is done when it lets go. A choice of shale itself never shows a hidden window, and
  * shale_focus_toplevel leaves the focus where it is. */
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
-struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint32_t id);
+struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, uint32_t id);
 struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
 
 /* gestures.c */
@@ -290,16 +290,16 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer);
 /* Tells the surface with the pointer its point, also when it is the last one: X may have moved the
  * window since then. */
 void shale_pointer_send_point(struct shale_server *server, double sx, double sy);
-struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
-						 struct wlr_surface **surface, double *sx,
-						 double *sy);
+struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, double lx, double ly,
+						  struct wlr_surface **surface, double *sx,
+						  double *sy);
 /* The window at the point; where nothing is drawn, the one that has still to draw there. */
 struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
 				       struct wlr_surface **surface, double *sx, double *sy);
-struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
-							  struct wlr_seat *seat, double lx,
-							  double ly, struct wlr_surface **surface,
-							  double *sx, double *sy);
+struct shale_toplevel *shale_subspace_toplevel_at_for_seat(struct shale_server *server,
+							   struct wlr_seat *seat, double lx,
+							   double ly, struct wlr_surface **surface,
+							   double *sx, double *sy);
 void shale_cursor_handle_motion(struct wl_listener *listener, void *data);
 void shale_cursor_handle_motion_absolute(struct wl_listener *listener, void *data);
 void shale_cursor_handle_button(struct wl_listener *listener, void *data);
@@ -360,7 +360,7 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx
 bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
 /* The drop-preview rectangle shared by pointer drags and keyboard chords. */
 void shale_tiled_move_preview_begin(struct shale_server *server);
-void shale_tiled_move_preview_show(struct shale_server *server, struct shale_desktop *d,
+void shale_tiled_move_preview_show(struct shale_server *server, struct shale_subspace *d,
 				   struct wlr_box box, bool empty_target);
 void shale_tiled_move_preview_hide(struct shale_server *server);
 void shale_tiled_move_preview_end(struct shale_server *server);

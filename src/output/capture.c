@@ -15,7 +15,7 @@ bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *captu
 	struct wlr_surface_output *shown;
 	wl_list_for_each(shown, &surface->current_outputs, link) {
 		if (shown->output != capture && !shown->WLR_PRIVATE.suspended) {
-			return false; /* the next frame of that screen answers */
+			return false; /* the next frame of that monitor answers */
 		}
 	}
 	return true;
@@ -42,8 +42,8 @@ static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, in
 	}
 }
 
-/* wlroots schedules the answer to a frame callback at the commit, on the screen that shows the
- * surface then. When no screen shows it any more, the capture has to answer, also a FIFO client.
+/* wlroots schedules the answer to a frame callback at the commit, on the monitor that shows the
+ * surface then. When no monitor shows it any more, the capture has to answer, also a FIFO client.
  * Each frame has to ask, as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
 	if (server->demand == 0) {

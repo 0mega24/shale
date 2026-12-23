@@ -269,8 +269,8 @@ static void xwayland_surface_associate(struct wl_listener *listener, void *data)
 
 /* wlroots has already flipped override_redirect when this fires, and shale picks the tree or the
  * unmanaged path by that flag: leave the old role with the old flag, then enter the new one.
- * shortcut: the new role starts like a first map (rules, desktop, focus); a shared detach path
- * (shale-tzy.6.5) would keep the desktop. */
+ * shortcut: the new role starts like a first map (rules, subspace, focus); a shared detach path
+ * (shale-tzy.6.5) would keep the subspace. */
 static void xwayland_surface_set_override_redirect(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, set_override_redirect);
@@ -365,12 +365,12 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	box.width += 2 * bw;
 	box.height += 2 * bw;
 	struct shale_floating_entry *entry = toplevel->floating_entry;
-	if (entry != NULL && entry->desktop != NULL && entry->desktop->monitor != NULL) {
-		shale_monitor_keep_reachable(toplevel->server, entry->desktop->monitor, &box);
+	if (entry != NULL && entry->subspace != NULL && entry->subspace->monitor != NULL) {
+		shale_monitor_keep_reachable(toplevel->server, entry->subspace->monitor, &box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
-	if (shale_desktop_shown(shale_toplevel_desktop(toplevel))) {
-		shale_floating_update_desktop(toplevel); /* a hidden one stays where it is */
+	if (shale_subspace_shown(shale_toplevel_subspace(toplevel))) {
+		shale_floating_update_subspace(toplevel); /* a hidden one stays where it is */
 	}
 }
 
@@ -379,7 +379,7 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 	(void)data;
 	/* wlroots does not expose a validated input token for this request.
 	 * Permit focus within the already foreground transient family (Wine
-	 * palettes depend on it), but never switch desktops or activate a
+	 * palettes depend on it), but never switch subspaces or activate a
 	 * background application merely because it sent _NET_ACTIVE_WINDOW. */
 	struct shale_toplevel *focused = toplevel->server->focused_toplevel;
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
@@ -399,8 +399,8 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 		}
 		family = root == other;
 	}
-	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
-	bool visible = shale_desktop_shown(owner) && toplevel->scene_tree &&
+	struct shale_subspace *owner = shale_toplevel_subspace(toplevel);
+	bool visible = shale_subspace_shown(owner) && toplevel->scene_tree &&
 		       toplevel->scene_tree->node.enabled;
 	shale_toplevel_apply_activation(toplevel,
 					shale_toplevel_find_activation(toplevel, family && visible),

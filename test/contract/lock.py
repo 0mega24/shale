@@ -11,8 +11,8 @@ from stage import FAKES, Stage  # noqa: E402
 
 WINDOW, LOCK, BLACK = '808080', '404040', '000000'
 KEY_A, KEY_B = 30, 48
-HOME = (1900, 600)  # on the second screen, which has no window
-AREA = (0, 500, 280, 150)  # of each screen: without the pointer and the X11 window
+HOME = (1900, 600)  # on the second monitor, which has no window
+AREA = (0, 500, 280, 150)  # of each monitor: without the pointer and the X11 window
 
 
 def click(name):
@@ -77,8 +77,8 @@ def bar(stage):
     stage.named['new']('close', 'bar')
 
 
-def screen(stage):
-    """A third screen comes, gets a window and goes again (shale-ib0). The window is then on a hidden workspace of the first one."""
+def monitor(stage):
+    """A third monitor comes, gets a window and goes again (shale-ib0). The window is then on a hidden workspace of the first one."""
     stage.signal(signal.SIGUSR2)
     stage.ipc('monitor', 'HEADLESS-3', '-f')
     stage.named['new']('open', 'new')
@@ -90,11 +90,11 @@ def screen(stage):
 
 
 def shape(stage):
-    for screen, change, back in (('HEADLESS-1', ('--scale', '2'), ('--scale', '1')),
+    for monitor, change, back in (('HEADLESS-1', ('--scale', '2'), ('--scale', '1')),
                                  ('HEADLESS-1', ('--transform', '270'), ('--transform', 'normal')),
                                  ('HEADLESS-2', ('--enabled', 'false'), ('--enabled', 'true'))):
         for step in (change, back):
-            stage.ipc('monitor', screen, *step)
+            stage.ipc('monitor', monitor, *step)
             yield 'HEADLESS-1'
     stage.move(*HOME)
 
@@ -111,7 +111,7 @@ WAYS = {
     'a new window': (window, {'a': 'unfocus; focus', 'new': NEW}, {'new': 'mapped; closed'}),
     'a new layer': (bar, {'a': 'unfocus; focus', 'new': 'mapped bar; focus bar; closed bar'},
                     {'new': 'mapped bar; closed bar'}),
-    'a new screen': (screen, {'a': 'unfocus; focus', 'new': 'mapped; focus; unfocus; closed'}, {'new': 'mapped; closed'}),
+    'a new monitor': (monitor, {'a': 'unfocus; focus', 'new': 'mapped; focus; unfocus; closed'}, {'new': 'mapped; closed'}),
     'a new shape': (shape, None, {}),
 }
 if FAKES:
@@ -122,13 +122,13 @@ if FAKES:
     }
 
 
-def see(stage, what, screen, color):
+def see(stage, what, monitor, color):
     """The client draws again after a new size: the picture comes with a later frame."""
-    stage.until(lambda: stage.look(screen, *AREA) == color, f'{screen} to be {color}: {what}')
+    stage.until(lambda: stage.look(monitor, *AREA) == color, f'{monitor} to be {color}: {what}')
 
 
 def try_all(stage, state, color):
-    """color: of each screen at rest, or None on the open session."""
+    """color: of each monitor at rest, or None on the open session."""
     stage.opened = color is None
     for name, (way, opened, locked) in WAYS.items():
         what = f'{name}, {state}'
@@ -184,7 +184,7 @@ def lock_in_a_hold(stage):
     see(stage, 'the lock', 'HEADLESS-1', LOCK)
     if FAKES:
         locker('sync')
-        assert 'locked' not in locker.events, 'locked, and one screen still shows the windows'
+        assert 'locked' not in locker.events, 'locked, and one monitor still shows the windows'
     stage.refuse()
     stage.wait(lambda: locker.take('locked'), 'the lock')
     stage.wait(lambda: recorder.take('capture-stopped a'), 'the end of the capture')

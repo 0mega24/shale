@@ -7,12 +7,12 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-/* "desktop:<name>:<key>" or "monitor:<id>:<key>". The name points into the text. */
+/* "workspace:<name>:<key>" or "monitor:<id>:<key>". The name points into the text. */
 static bool split_scoped_key(const char *full_key, int *name_len, const char **subkey) {
-	if (strncmp(full_key, "desktop:", 8) != 0 && strncmp(full_key, "monitor:", 8) != 0) {
+	if (strncmp(full_key, "workspace:", 10) != 0 && strncmp(full_key, "monitor:", 8) != 0) {
 		return false;
 	}
-	const char *colon = strchr(full_key + 8, ':');
+	const char *colon = strchr(strchr(full_key, ':') + 1, ':');
 	if (colon == NULL) {
 		return false;
 	}
@@ -46,7 +46,7 @@ static struct strbuf collect_scoped_entries(struct shale_server *server, const c
 	return entries;
 }
 
-static void append_config_section(struct strbuf *sb, struct shale_server *server) {
+static void append_config_part(struct strbuf *sb, struct shale_server *server) {
 	sb_append(sb, "\"config\":{\"global\":{");
 	bool first = true;
 	struct shale_config_entry *e;
@@ -83,18 +83,18 @@ static void append_config_section(struct strbuf *sb, struct shale_server *server
 		}
 		free(entries.data);
 	}
-	sb_append(sb, "},\"desktops\":{");
+	sb_append(sb, "},\"workspaces\":{");
 
-	bool desk_first = true;
+	bool subspace_first = true;
 	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
-		char scope[sizeof(workspace->name) + 8];
-		snprintf(scope, sizeof(scope), "desktop:%s", workspace->name);
+		char scope[sizeof(workspace->name) + 10];
+		snprintf(scope, sizeof(scope), "workspace:%s", workspace->name);
 		struct strbuf entries = collect_scoped_entries(server, scope);
 		if (entries.len > 0) {
-			if (!desk_first) {
+			if (!subspace_first) {
 				sb_append(sb, ",");
 			}
-			desk_first = false;
+			subspace_first = false;
 			json_escape_append(sb, workspace->name);
 			sb_append(sb, ":{");
 			sb_append(sb, entries.data);
@@ -105,7 +105,7 @@ static void append_config_section(struct strbuf *sb, struct shale_server *server
 	sb_append(sb, "}}");
 }
 
-static void append_rules_section(struct strbuf *sb, struct shale_server *server) {
+static void append_rules_part(struct strbuf *sb, struct shale_server *server) {
 	sb_append(sb, "\"rules\":[");
 	bool first = true;
 	struct shale_rule *rule;
@@ -123,7 +123,7 @@ static void append_rules_section(struct strbuf *sb, struct shale_server *server)
 	sb_append(sb, "]");
 }
 
-static void append_bindings_section(struct strbuf *sb, struct shale_server *server) {
+static void append_bindings_part(struct strbuf *sb, struct shale_server *server) {
 	sb_append(sb, "\"bindings\":[");
 	bool first = true;
 	struct shale_binding *b;
@@ -153,7 +153,7 @@ static void append_bindings_section(struct strbuf *sb, struct shale_server *serv
 	sb_append(sb, "]");
 }
 
-static void append_monitors_section(struct strbuf *sb, struct shale_server *server) {
+static void append_monitors_part(struct strbuf *sb, struct shale_server *server) {
 	sb_append(sb, "\"monitors\":[");
 	bool first = true;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -166,9 +166,9 @@ static void append_monitors_section(struct strbuf *sb, struct shale_server *serv
 		first = false;
 		sb_append(sb, "{\"name\":");
 		json_escape_append(sb, m->name);
-		sb_append(sb, ",\"desktops\":[");
+		sb_append(sb, ",\"subspaces\":[");
 		bool dfirst = true;
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			if (!dfirst) {
 				sb_append(sb, ",");
 			}
@@ -194,19 +194,19 @@ void ipc_json_append_config_errors(struct strbuf *sb, const struct shale_config_
 char *shale_wm_dump_state(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
-	sb_append(&sb, "{\"version\":3,\"type\":\"state\",\"tree\":");
-	struct shale_desktop *focused = shale_focused_desktop(server);
+	sb_append(&sb, "{\"version\":4,\"type\":\"state\",\"tree\":");
+	struct shale_subspace *focused = shale_focused_subspace(server);
 	char *tree_json = ipc_json_tree(server, focused != NULL ? focused->root : NULL);
 	sb_append(&sb, tree_json);
 	free(tree_json);
 	sb_append(&sb, ",");
-	append_config_section(&sb, server);
+	append_config_part(&sb, server);
 	sb_append(&sb, ",");
-	append_rules_section(&sb, server);
+	append_rules_part(&sb, server);
 	sb_append(&sb, ",");
-	append_bindings_section(&sb, server);
+	append_bindings_part(&sb, server);
 	sb_append(&sb, ",");
-	append_monitors_section(&sb, server);
+	append_monitors_part(&sb, server);
 	sb_append(&sb, ",\"config_error\":");
 	if (server->config_errors.count > 0) {
 		json_escape_append(&sb, server->config_errors.text[0]);

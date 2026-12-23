@@ -10,16 +10,16 @@ dl_lines "d1 d2 d3 d4 d5" ""
 add_monitor
 dl_lines "d1 d2 d3 d4 d5" "s1 s2"
 
-dl_show() { # dl_show <desktop>...: show them in turn
+dl_show() { # dl_show <subspace>...: show them in turn
 	for dl_desk in "$@"; do
-		"$SHALEC_BIN" desktop -f "$dl_desk" || fail "desktop_leaves: desktop -f $dl_desk failed"
+		"$SHALEC_BIN" subspace -f "$dl_desk" || fail "subspace_leaves: subspace -f $dl_desk failed"
 	done
 }
-dl_expect() { # dl_expect <desktop> <what> [monitor]
+dl_expect() { # dl_expect <subspace> <what> [monitor]
 	dl_on=${3:-$dl_name}
-	"$SHALEC_BIN" monitor -f "$dl_on" || fail "desktop_leaves: monitor -f $dl_on failed"
-	dl_out=$("$SHALEC_BIN" query -D -d focused)
-	[ "$dl_out" = "$1" ] || fail "desktop_leaves: $2: $dl_on shows '$dl_out', not $1"
+	"$SHALEC_BIN" monitor -f "$dl_on" || fail "subspace_leaves: monitor -f $dl_on failed"
+	dl_out=$("$SHALEC_BIN" query --subspaces -w focused)
+	[ "$dl_out" = "$1" ] || fail "subspace_leaves: $2: $dl_on shows '$dl_out', not $1"
 }
 dl_show d4
 dl_lines "d1 d2 d3 d5" "s1 s2 d4"
@@ -55,11 +55,11 @@ add_monitor
 dl_lines "d1 d2 s3" "s1 s2"
 dl_expect s1 "after a replug" "$dl_side"
 
-# Each action is for the desktop it names, which is not the focused one here (shale-1pw).
+# Each action is for the subspace it names, which is not the focused one here (shale-1pw).
 dl_lines "d1 d2" "s1 s2"
 dl_show s1 d1
-dl_rects() { # dl_rects <desktop>: how many leaves, with how many different rectangles
-	"$SHALEC_BIN" query -T -d "$1" | python3 -c '
+dl_rects() { # dl_rects <subspace>: how many leaves, with how many different rectangles
+	"$SHALEC_BIN" query -T -w "$1" | python3 -c '
 import json, sys
 def leaves(n):
     return [] if n is None else [n["rectangle"]] if n["type"] == "leaf" else leaves(n["first_child"]) + leaves(n["second_child"])
@@ -68,14 +68,14 @@ print(len(found), len({(r["x"], r["y"], r["width"], r["height"]) for r in found}
 }
 for dl_step in "--add-void:1 1" "--add-void:2 2" "-l monocle:2 1" "-l next:2 2"; do
 	# shellcheck disable=SC2086
-	"$SHALEC_BIN" desktop s1 ${dl_step%:*} || fail "desktop_leaves: desktop s1 ${dl_step%:*} failed"
+	"$SHALEC_BIN" subspace s1 ${dl_step%:*} || fail "subspace_leaves: subspace s1 ${dl_step%:*} failed"
 	dl_out=$(dl_rects s1)
-	[ "$dl_out" = "${dl_step#*:}" ] || fail "desktop_leaves: desktop s1 ${dl_step%:*} left '$dl_out' on s1"
+	[ "$dl_out" = "${dl_step#*:}" ] || fail "subspace_leaves: subspace s1 ${dl_step%:*} left '$dl_out' on s1"
 done
-[ "$(dl_rects d1)" = "0 0" ] || fail "desktop_leaves: an action for s1 changed d1"
-EXPECT_FAIL_CONTAINS="no such desktop"
+[ "$(dl_rects d1)" = "0 0" ] || fail "subspace_leaves: an action for s1 changed d1"
+EXPECT_FAIL_CONTAINS="no such subspace"
 for dl_action in "-l monocle" "-s d1" "--add-void"; do
 	# shellcheck disable=SC2086
-	expect_fail "desktop nosuch $dl_action" "$SHALEC_BIN" desktop nosuch $dl_action
+	expect_fail "subspace nosuch $dl_action" "$SHALEC_BIN" subspace nosuch $dl_action
 done
-dl_expect d1 "after actions for other desktops"
+dl_expect d1 "after actions for other subspaces"

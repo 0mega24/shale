@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What happens on one screen draws no frame on the others (shale-uhce.3), and an animation goes on when a step
+"""What happens on one monitor draws no frame on the others (shale-uhce.3), and an animation goes on when a step
 changes no pixel. A window is told its size when it has to change it, and only then."""
 import sys
 import time
@@ -9,16 +9,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from desktop_session import capture  # noqa: E402
 from session import HANG, Session  # noqa: E402
 
-RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(5))
-RULES += ''.join(f'rule("{screen}{i}", {{state = "floating"}})\n' for screen in 'abc' for i in (2, 3))
-RULES += ''.join(f'workspace("{screen}", {{"HEADLESS-{i}"}})\n' for i, screen in enumerate('abc', 1))
+RULES = ''.join(f'rule("{monitor}{i}", {{workspace = "{monitor}"}})\n' for monitor in 'abc' for i in range(5))
+RULES += ''.join(f'rule("{monitor}{i}", {{state = "floating"}})\n' for monitor in 'abc' for i in (2, 3))
+RULES += ''.join(f'workspace("{monitor}", {{"HEADLESS-{i}"}})\n' for i, monitor in enumerate('abc', 1))
 PROFILE = 'config("animation.profile", "skippy")\nprofile("skippy", {geometry = {duration_ms = %d}})\n'
-# On the screen beside it, an animation draws no frame of its own steps, about 30. What can reach over the edge is
+# On the monitor beside it, an animation draws no frame of its own steps, about 30. What can reach over the edge is
 # its start, its end, and each commit of a client: wlroots sets the size back until shale scales it again. The most
 # commits are 4, when a window opens: two of the new one, and one of each tile that makes room.
 BESIDE = 1 + 1 + 4
 # An animation follows the clock: when a client gets no CPU, only the start and the end are left.
-CHANGES = {  # on the first screen: the least and the most frames that it draws, and the command
+CHANGES = {  # on the first monitor: the least and the most frames that it draws, and the command
     'the focus goes to another tile': (1, 9, 'node', 'a1', '-f'),
     'the focus goes to the window that has it': (0, 0, 'node', 'a1', '-f'),
     'the focus goes to a floating window': (1, 9, 'node', 'a2', '-f'),
@@ -35,18 +35,18 @@ CHANGES = {  # on the first screen: the least and the most frames that it draws,
 
 
 def frames(session, still=.2):
-    """Of each screen, once they stand still for so many seconds."""
+    """Of each monitor, once they stand still for so many seconds."""
     before = None
-    while before != (before := session.query('--perf')['screens']):
+    while before != (before := session.query('--perf')['monitors']):
         time.sleep(still)
-    return [before[screen]['frames_rendered'] for screen in sorted(before)]
+    return [before[monitor]['frames_rendered'] for monitor in sorted(before)]
 
 
 with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + PROFILE % 500 + RULES, WLR_HEADLESS_OUTPUTS='3') as session:
     client = session.client()
-    for screen in 'cba':
+    for monitor in 'cba':
         for i in range(4):
-            client('open', f'{screen}{i}')
+            client('open', f'{monitor}{i}')
 
     ids = {w['app_id']: w['id'] for w in session.query('--windows')}
     session.ipc('node', '-f', ids['a0'])
@@ -62,8 +62,8 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
         before = now
         beside = BESIDE if least > 1 else 0
         if not least <= drawn[0] <= most or drawn[1] > beside or drawn[2]:
-            wrong.append(f'{change}: the screens draw {drawn} frames, not {least} to {most}, {beside} and 0')
-    # The close draws the screens once without the cards, and nothing after that.
+            wrong.append(f'{change}: the monitors draw {drawn} frames, not {least} to {most}, {beside} and 0')
+    # The close draws the monitors once without the cards, and nothing after that.
     session.ipc('config', 'overview.animation', 'none')
     session.ipc('overview', 'open')
     before = frames(session)
@@ -73,14 +73,14 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     while 0 in (drawn := [now - then for now, then in zip(frames(session), before)]) and time.monotonic() < end:
         pass
     if drawn != [1, 1, 1]:
-        wrong.append(f'Escape in the overview: the screens draw {drawn} frames, not one each')
+        wrong.append(f'Escape in the overview: the monitors draw {drawn} frames, not one each')
     assert not wrong, '\n'.join(wrong)
     client.kill()
 
 # A window that left the size that it was told, by itself, is told again when shale wants that size (#412).
 AGAIN = {  # the state of the window, and what gives it its size back
     'a floating window': ('floating', ['node w -v LEFT UP', 'node w -z right WIDTH 0', 'node w -z bottom 0 HEIGHT']),
-    'a tile, in a layout with the same tile': ('tiled', ['desktop -l monocle']),
+    'a tile, in a layout with the same tile': ('tiled', ['subspace -l monocle']),
     'a tile that floats in the same box': ('tiled', ['node w -t floating']),
     'in the scratchpad': ('scratch', ['scratchpad toggle w', 'scratchpad toggle w']),
 }
@@ -113,7 +113,7 @@ for case, (state, back) in AGAIN.items():
 
 # An edge moves by a pixel each 50 ms: most steps change nothing, and no frame brings the next one. The timer for that
 # makes a step each 4 ms: about 50 frames. Without it there are 3, and 16 with only the timer that looks each 200 ms.
-# The screen is small and has no effects, so that a busy machine draws each pixel too.
+# The monitor is small and has no effects, so that a busy machine draws each pixel too.
 with Session('monitor("HEADLESS-1", {mode = "640x360@60"})\n' + PROFILE % 2000) as session:
     client = session.client()
     for window in 'ab':

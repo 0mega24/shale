@@ -201,7 +201,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 		return;
 	}
 	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
-	shale_events_mark_window(toplevel); /* it leaves the stack of its screen */
+	shale_events_mark_window(toplevel); /* it leaves the stack of its monitor */
 	shale_xwayland_restack(toplevel->server);
 	shale_pointer_rebase(toplevel->server);
 }

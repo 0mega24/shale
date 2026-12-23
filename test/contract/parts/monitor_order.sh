@@ -18,12 +18,12 @@ print(" ".join(m["name"] for m in json.load(sys.stdin) if m.get("primary")))
 
 	kill -HUP "$SHALE_PID" || fail "monitor_order: SIGHUP failed"
 	mo_parked() {
-		"$SHALEC_BIN" query -G | grep -q '"name":"side".*"status":"parked"'
+		"$SHALEC_BIN" query -W | grep -q '"name":"side".*"status":"parked"'
 	}
 	wait_until "monitor_order: side never parked" 5 mo_parked
 	kill -USR2 "$SHALE_PID" || fail "monitor_order: SIGUSR2 failed"
 	mo_live() {
-		"$SHALEC_BIN" query -G | grep -q '"name":"side".*"status":"live"'
+		"$SHALEC_BIN" query -W | grep -q '"name":"side".*"status":"live"'
 	}
 	wait_until "monitor_order: side never came back" 5 mo_live
 	mo_rects=$("$SHALEC_BIN" query -M --json | python3 -c '

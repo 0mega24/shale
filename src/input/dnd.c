@@ -106,7 +106,7 @@ bool shale_dnd_touch_motion(struct shale_server *s, uint32_t time, struct shale_
 	struct wlr_drag *drag = s->dnd->drag;
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
-	shale_desktop_toplevel_at(s, lx, ly, &surface, &sx, &sy);
+	shale_subspace_toplevel_at(s, lx, ly, &surface, &sx, &sy);
 	if (drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_TOUCH && drag->grab_touch_id == id) {
 		s->dnd->x = lx;
 		s->dnd->y = ly;

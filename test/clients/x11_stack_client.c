@@ -174,12 +174,12 @@ static void configure_and_wait(xcb_connection_t *c, xcb_window_t win, uint16_t m
 	exit(4);
 }
 
-static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
+static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *monitor,
 				    xcb_window_t parent) {
 	xcb_window_t tool = xcb_generate_id(c);
 	uint32_t attributes[] = {0x00ff00, XCB_EVENT_MASK_STRUCTURE_NOTIFY};
-	xcb_create_window(c, XCB_COPY_FROM_PARENT, tool, screen->root, 80, 90, 196, 116, 0,
-			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	xcb_create_window(c, XCB_COPY_FROM_PARENT, tool, monitor->root, 80, 90, 196, 116, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attributes);
 	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool, XCB_ATOM_WM_TRANSIENT_FOR,
 			    XCB_ATOM_WINDOW, 32, 1, &parent);
@@ -401,11 +401,11 @@ static bool requests_worked(xcb_connection_t *c) {
 }
 
 /* Runs steps on one new window, so an X11 scenario needs no client of its own. */
-static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char **argv) {
+static int run_steps(xcb_connection_t *c, xcb_screen_t *monitor, int argc, char **argv) {
 	xcb_window_t win = xcb_generate_id(c);
-	uint32_t background = screen->black_pixel;
-	xcb_create_window(c, XCB_COPY_FROM_PARENT, win, screen->root, 40, 50, 200, 120, 0,
-			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, XCB_CW_BACK_PIXEL,
+	uint32_t background = monitor->black_pixel;
+	xcb_create_window(c, XCB_COPY_FROM_PARENT, win, monitor->root, 40, 50, 200, 120, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual, XCB_CW_BACK_PIXEL,
 			  &background);
 	const char wm_class[] = "XStep\0XStep";
 	xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8,
@@ -424,11 +424,11 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			printf("window %u\n", win);
 		} else if (strcmp(step, "maximize") == 0) {
 			send_state(c, (struct state_request){
-					  screen->root, win,
+					  monitor->root, win,
 					  atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
 		} else if (strcmp(step, "maximized-is") == 0) {
 			ok = wait_state(
-			    c, (struct state_request){screen->root, win,
+			    c, (struct state_request){monitor->root, win,
 						      atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"),
 						      strcmp(a, "on") == 0});
 			i++;
@@ -447,7 +447,7 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 		} else if (strcmp(step, "press") == 0) {
 			ok = wait_press(c, win);
 		} else if (strcmp(step, "stack") == 0) {
-			ok = print_stack(c, screen->root);
+			ok = print_stack(c, monitor->root);
 		} else if (strcmp(step, "unmap") == 0) {
 			xcb_unmap_window(c, win);
 		} else if (strcmp(step, "destroy") == 0) {
@@ -535,10 +535,10 @@ int main(int argc, char **argv) {
 	signal(SIGTERM, handle_signal);
 	signal(SIGINT, handle_signal);
 
-	int screen_num = 0;
+	int monitor_num = 0;
 	xcb_connection_t *conn = NULL;
 	for (int i = 0; i < 500; i++) {
-		conn = xcb_connect(NULL, &screen_num);
+		conn = xcb_connect(NULL, &monitor_num);
 		if (conn != NULL && !xcb_connection_has_error(conn)) {
 			break;
 		}
@@ -555,20 +555,20 @@ int main(int argc, char **argv) {
 
 	const xcb_setup_t *setup = xcb_get_setup(conn);
 	xcb_screen_iterator_t iter = xcb_setup_roots_iterator(setup);
-	for (int i = 0; i < screen_num; i++) {
+	for (int i = 0; i < monitor_num; i++) {
 		xcb_screen_next(&iter);
 	}
-	xcb_screen_t *screen = iter.data;
+	xcb_screen_t *monitor = iter.data;
 	if (argc > 1) {
-		return run_steps(conn, screen, argc - 1, argv + 1);
+		return run_steps(conn, monitor, argc - 1, argv + 1);
 	}
 	xcb_window_t win = xcb_generate_id(conn);
 	uint32_t values[] = {
-	    screen->black_pixel,
+	    monitor->black_pixel,
 	    XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY,
 	};
-	xcb_create_window(conn, XCB_COPY_FROM_PARENT, win, screen->root, 40, 50, 200, 120, 0,
-			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	xcb_create_window(conn, XCB_COPY_FROM_PARENT, win, monitor->root, 40, 50, 200, 120, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
 
 	set_string_property(conn, win, XCB_ATOM_WM_NAME, "xwayland-contract");
@@ -581,21 +581,21 @@ int main(int argc, char **argv) {
 
 	usleep(300000);
 	/* A tiled window is not maximized; the fullscreen answer comes after that one. */
-	struct state_request maximize = {screen->root, win,
+	struct state_request maximize = {monitor->root, win,
 					 atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true};
 	send_state(conn, maximize);
-	request_state(conn, (struct state_request){screen->root, win,
+	request_state(conn, (struct state_request){monitor->root, win,
 						   atom(conn, "_NET_WM_STATE_FULLSCREEN"), true});
 	maximize.enable = false;
 	if (!wait_state(conn, maximize)) {
 		return 3;
 	}
-	request_state(conn, (struct state_request){screen->root, win,
+	request_state(conn, (struct state_request){monitor->root, win,
 						   atom(conn, "_NET_WM_STATE_FULLSCREEN"), false});
 	xcb_window_t menu = xcb_generate_id(conn);
-	uint32_t popup_values[] = {screen->white_pixel, 1};
-	xcb_create_window(conn, XCB_COPY_FROM_PARENT, menu, screen->root, 10, 15, 80, 60, 0,
-			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	uint32_t popup_values[] = {monitor->white_pixel, 1};
+	xcb_create_window(conn, XCB_COPY_FROM_PARENT, menu, monitor->root, 10, 15, 80, 60, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT, popup_values);
 	xcb_map_window(conn, menu);
 	xcb_flush(conn);
@@ -606,7 +606,7 @@ int main(int argc, char **argv) {
 	usleep(50000);
 	xcb_destroy_window(conn, menu);
 	xcb_flush(conn);
-	check_floating_geometry(conn, screen, win);
+	check_floating_geometry(conn, monitor, win);
 	printf("x11 fullscreen round trips and override-redirect "
 	       "lifecycle passed\n");
 	printf("mapped\n");

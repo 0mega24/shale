@@ -8,7 +8,7 @@
 
 void shale_tiled_move_preview_end(struct shale_server *server) {
 	server->tiled_move_target_node_id = 0;
-	server->tiled_move_target_desktop_id = 0;
+	server->tiled_move_target_subspace_id = 0;
 	server->tiled_move_target_zone = SHALE_DROP_CENTER;
 	server->tiled_move_preview_anim.active = false;
 	server->tiled_move_preview_fade_anim.active = false;
@@ -20,7 +20,7 @@ void shale_tiled_move_preview_end(struct shale_server *server) {
 
 void shale_tiled_move_preview_hide(struct shale_server *server) {
 	server->tiled_move_target_node_id = 0;
-	server->tiled_move_target_desktop_id = 0;
+	server->tiled_move_target_subspace_id = 0;
 	server->tiled_move_target_zone = SHALE_DROP_CENTER;
 	server->tiled_move_preview_anim.active = false;
 	server->tiled_move_preview_fade_anim.active = false;
@@ -110,18 +110,18 @@ bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now) {
 	return geometry->active || fade->active;
 }
 
-void shale_tiled_move_preview_show(struct shale_server *server, struct shale_desktop *d,
+void shale_tiled_move_preview_show(struct shale_server *server, struct shale_subspace *d,
 				   struct wlr_box box, bool empty_target) {
 	if (server->tiled_move_preview == NULL || box.width < 1 || box.height < 1) {
 		return;
 	}
 
 	float color[4];
-	shale_config_get_color_for_desktop(server, d, "pointer_move_preview_color", color);
+	shale_config_get_color_for_subspace(server, d, "pointer_move_preview_color", color);
 	const char *alpha_key = empty_target ? "pointer_move_preview_empty_fill_alpha"
 					     : "pointer_move_preview_fill_alpha";
 	double alpha =
-	    shale_config_get_double_for_desktop(server, d, alpha_key, empty_target ? 0.14 : 0.35);
+	    shale_config_get_double_for_subspace(server, d, alpha_key, empty_target ? 0.14 : 0.35);
 	if (alpha < 0.0) {
 		alpha = 0.0;
 	} else if (alpha > 1.0) {
@@ -139,7 +139,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 					    ? server->tiled_move_preview_anim.box_to
 					    : server->tiled_move_preview_box;
 	if (!was_visible) {
-		int fade_duration = shale_config_get_int_for_desktop(
+		int fade_duration = shale_config_get_int_for_subspace(
 		    server, d, "pointer_move_preview_fade_duration_ms", 100);
 		if (fade_duration < 0) {
 			fade_duration = 0;
@@ -160,7 +160,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 		};
 		tiled_move_preview_apply(server, box, fade_duration > 0 ? 0.0f : 1.0f);
 	} else if (!wlr_box_equal(&current_target, &box)) {
-		int duration = shale_config_get_int_for_desktop(
+		int duration = shale_config_get_int_for_subspace(
 		    server, d, "pointer_move_preview_duration_ms", 120);
 		if (duration < 0) {
 			duration = 0;
@@ -185,7 +185,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 			}
 		}
 	}
-	int radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
+	int radius = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
 	if (radius < 0) {
 		radius = 0;
 	}
@@ -303,13 +303,13 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
-	struct shale_toplevel *other = shale_desktop_toplevel_at(
+	struct shale_toplevel *other = shale_subspace_toplevel_at(
 	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (other != NULL && other->node != NULL && other->node != current &&
 	    shale_node_is_tiled(other->node)) {
-		struct shale_desktop *dest_d = shale_node_owning_desktop(server, other->node);
+		struct shale_subspace *dest_d = shale_node_owning_subspace(server, other->node);
 		server->tiled_move_target_node_id = other->node->id;
-		server->tiled_move_target_desktop_id = 0;
+		server->tiled_move_target_subspace_id = 0;
 		struct wlr_box preview;
 		server->tiled_move_target_zone = shale_tiled_drop_box(
 		    other->node->rectangle, server->cursor->x, server->cursor->y, &preview);
@@ -323,17 +323,18 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 		return;
 	}
 
-	/* An empty desktop uses its complete layout area as the drop target. */
-	struct shale_desktop *dest = shale_desktop_at(server, server->cursor->x, server->cursor->y);
+	/* An empty subspace uses its complete layout area as the drop target. */
+	struct shale_subspace *dest =
+	    shale_subspace_at(server, server->cursor->x, server->cursor->y);
 	if (dest != NULL && shale_first_extrema(dest->root) == NULL &&
-	    dest != shale_node_owning_desktop(server, current)) {
+	    dest != shale_node_owning_subspace(server, current)) {
 		server->tiled_move_target_node_id = 0;
-		server->tiled_move_target_desktop_id = dest->id;
+		server->tiled_move_target_subspace_id = dest->id;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
-		double scale = shale_config_get_double_for_desktop(
+		double scale = shale_config_get_double_for_subspace(
 		    server, dest, "pointer_move_preview_empty_scale", 0.72);
 		struct wlr_box preview =
-		    shale_tiled_empty_drop_box(shale_desktop_layout_rect(dest), scale);
+		    shale_tiled_empty_drop_box(shale_subspace_layout_rect(dest), scale);
 		shale_tiled_move_preview_show(server, dest, preview, true);
 		return;
 	}
@@ -351,10 +352,10 @@ void shale_tiled_move_finish(struct shale_server *server) {
 	if (target != NULL) {
 		shale_tree_drop_toplevel(server, dragged, target, server->tiled_move_target_zone);
 	} else {
-		struct shale_desktop *dest =
-		    shale_desktop_find_by_id(server, server->tiled_move_target_desktop_id);
+		struct shale_subspace *dest =
+		    shale_subspace_find_by_id(server, server->tiled_move_target_subspace_id);
 		if (dest != NULL && shale_first_extrema(dest->root) == NULL) {
-			shale_tree_move_toplevel_to_desktop(server, dragged, dest);
+			shale_tree_move_toplevel_to_subspace(server, dragged, dest);
 		}
 	}
 
@@ -362,7 +363,7 @@ void shale_tiled_move_finish(struct shale_server *server) {
 }
 
 void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved) {
-	struct shale_desktop *owner = shale_node_owning_desktop(server, moved->node);
+	struct shale_subspace *owner = shale_node_owning_subspace(server, moved->node);
 	if (owner != NULL && owner->monitor != NULL) {
 		shale_monitor_focus(server, owner->monitor);
 	}

@@ -34,7 +34,7 @@ assert w["CollapseA"]["focused"] and w["CollapseA"]["visible"], w["CollapseA"]
 	}
 	wait_until "hotplug_collapse" 3 collapse_windows_ok
 
-	# The replugged monitor shows the collapsed desktop again, then collapses again for the cleanup.
+	# The replugged monitor shows the collapsed subspace again, then collapses again for the cleanup.
 	add_monitor
 	collapse_replug_ok() {
 		"$SHALEC_BIN" query --windows | python3 -c '

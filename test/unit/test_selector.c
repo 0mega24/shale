@@ -55,8 +55,8 @@ static void build_grid(struct shale_server *server) {
 	static struct shale_output output;
 	output = (struct shale_output){0};
 	shale_monitor_bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
-	server->mon->desk->root = root;
-	server->mon->desk->focus = nw;
+	server->mon->subspace->root = root;
+	server->mon->subspace->focus = nw;
 }
 
 static void free_tree(struct shale_node *n) {
@@ -69,8 +69,8 @@ static void free_tree(struct shale_node *n) {
 }
 
 static void teardown(struct shale_server *server) {
-	struct shale_desktop *d;
-	wl_list_for_each(d, &server->sections, line) {
+	struct shale_subspace *d;
+	wl_list_for_each(d, &server->subspaces, line) {
 		free_tree(d->root);
 	}
 	shale_placement_finish(server);
@@ -122,7 +122,7 @@ static void test_directional_uses_actual_focused_window(void) {
 	server.focused_toplevel = &focused;
 
 	/* A client swap moves the focused window to a different leaf.
-	 * Directional navigation must follow that window, not the desktop's
+	 * Directional navigation must follow that window, not the subspace's
 	 * stale leaf cache. */
 	struct ipc_selector west = sel_dir(DIR_WEST);
 	struct shale_node *n = ipc_selector_resolve_node(&server, &west);
@@ -147,7 +147,7 @@ static void test_directional_filter_is_applied_during_search(void) {
 	};
 	struct shale_floating_entry entry = {
 	    .toplevel = &floating_toplevel,
-	    .desktop = server.mon->desk,
+	    .subspace = server.mon->subspace,
 	};
 	floating_node.client = &floating_toplevel;
 	floating_toplevel.floating_entry = &entry;
@@ -172,10 +172,10 @@ static void test_directional_crosses_active_monitors(void) {
 	struct shale_monitor *monitor_b =
 	    shale_monitor_bind_output(&server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
 	struct shale_node *east = make_leaf(5, (struct wlr_box){200, 0, 200, 200});
-	monitor_b->desk->root = east;
-	monitor_b->desk->focus = east;
+	monitor_b->subspace->root = east;
+	monitor_b->subspace->focus = east;
 	server.mon = monitor_a;
-	server.mon->desk->focus = shale_tree_find_node(&server, 2);
+	server.mon->subspace->focus = shale_tree_find_node(&server, 2);
 
 	struct ipc_selector selector = sel_dir(DIR_EAST);
 	struct shale_node *n = ipc_selector_resolve_node(&server, &selector);
@@ -248,69 +248,69 @@ static void test_name_lookup_by_id(void) {
 	teardown(&server);
 }
 
-static void test_desktop_monitor_selectors(void) {
+static void test_subspace_monitor_selectors(void) {
 	struct shale_server server;
 	build_grid(&server);
 
 	struct ipc_selector focused = sel_ref(SEL_FOCUSED);
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &focused));
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &focused));
 	CHECK(ipc_selector_resolve_monitor_ptr(&server, &focused));
 	struct ipc_selector newest = sel_ref(SEL_NEWEST); /* only of a node */
-	CHECK(!ipc_selector_resolve_desktop_ptr(&server, &newest));
+	CHECK(!ipc_selector_resolve_subspace_ptr(&server, &newest));
 	CHECK(!ipc_selector_resolve_monitor_ptr(&server, &newest));
 	CHECK(shale_focused_monitor(&server) == server.mon);
-	CHECK(shale_focused_desktop(&server) == server.mon->desk);
-	CHECK(server.mon->desk->monitor == server.mon);
+	CHECK(shale_focused_subspace(&server) == server.mon->subspace);
+	CHECK(server.mon->subspace->monitor == server.mon);
 
 	struct ipc_selector by_name = {0};
 	by_name.present = true;
 	by_name.ref = SEL_NAME;
 	snprintf(by_name.name, sizeof(by_name.name), "main");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &by_name));
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &by_name));
 
 	struct ipc_selector wrong_name = {0};
 	wrong_name.present = true;
 	wrong_name.ref = SEL_NAME;
 	snprintf(wrong_name.name, sizeof(wrong_name.name), "nonexistent");
-	CHECK(!ipc_selector_resolve_desktop_ptr(&server, &wrong_name));
+	CHECK(!ipc_selector_resolve_subspace_ptr(&server, &wrong_name));
 	teardown(&server);
 }
 
-static void test_desktop_index_selector(void) {
+static void test_subspace_index_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_desktop *first = server.mon->desk_head;
-	struct shale_desktop *second = shale_placement_find(&server, "two");
+	struct shale_subspace *first = server.mon->subspace_head;
+	struct shale_subspace *second = shale_placement_find(&server, "two");
 
 	struct ipc_selector one = {0};
 	one.present = true;
 	one.ref = SEL_NAME;
 	snprintf(one.name, sizeof(one.name), "^1");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &one) == first);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &one) == first);
 
 	struct ipc_selector two = {0};
 	two.present = true;
 	two.ref = SEL_NAME;
 	snprintf(two.name, sizeof(two.name), "^2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &two) == second);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &two) == second);
 
 	struct ipc_selector missing = {0};
 	missing.present = true;
 	missing.ref = SEL_NAME;
 	snprintf(missing.name, sizeof(missing.name), "^3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &missing) == NULL);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &missing) == NULL);
 	teardown(&server);
 }
 
-static void test_monitor_qualified_desktop_selector(void) {
+static void test_monitor_qualified_subspace_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_monitor *left = server.mon;
 	struct shale_output out_right = {0};
 	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
 								(struct wlr_box){200, 0, 200, 200});
-	struct shale_desktop *right_two = right->desk;
-	snprintf(left->desk->name, sizeof(left->desk->name), "3");
+	struct shale_subspace *right_two = right->subspace;
+	snprintf(left->subspace->name, sizeof(left->subspace->name), "3");
 	snprintf(right_two->name, sizeof(right_two->name), "2");
 
 	struct ipc_selector qualified = {
@@ -318,19 +318,19 @@ static void test_monitor_qualified_desktop_selector(void) {
 	    .ref = SEL_NAME,
 	};
 	snprintf(qualified.name, sizeof(qualified.name), "desk-right/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &qualified) == right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "next/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &qualified) == right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "focused/3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &qualified) == left->subspace);
 	snprintf(qualified.name, sizeof(qualified.name), "^2/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &qualified) == right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "^1/3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &qualified) == left->subspace);
 
 	/* .local must disambiguate duplicate names in favor of the focused
 	 * monitor rather than returning the first global match. */
-	snprintf(left->desk->name, sizeof(left->desk->name), "2");
+	snprintf(left->subspace->name, sizeof(left->subspace->name), "2");
 	server.mon = right;
 	struct ipc_selector local = {
 	    .present = true,
@@ -338,21 +338,21 @@ static void test_monitor_qualified_desktop_selector(void) {
 	    .local = true,
 	};
 	snprintf(local.name, sizeof(local.name), "2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &local) == right_two);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &local) == right_two);
 	teardown(&server);
 }
 
-/* All outputs gone: relative desktop selectors resolve to nothing instead of crashing. */
-static void test_next_prev_desktop_without_monitor(void) {
+/* All outputs gone: relative subspace selectors resolve to nothing instead of crashing. */
+static void test_next_prev_subspace_without_monitor(void) {
 	struct shale_server server;
 	memset(&server, 0, sizeof(server));
 	struct ipc_selector next = sel_ref(SEL_NEXT);
 	struct ipc_selector prev = sel_ref(SEL_PREV);
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &next) == NULL);
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &prev) == NULL);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &next) == NULL);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &prev) == NULL);
 }
 
-/* All outputs gone: commands on the focused desktop fail, and the state dump shows an empty tree.
+/* All outputs gone: commands on the focused subspace fail, and the state dump shows an empty tree.
  */
 static void test_commands_without_monitor(void) {
 	struct shale_server server;
@@ -366,7 +366,7 @@ static void test_commands_without_monitor(void) {
 		int argc;
 		enum ipc_status status;
 	} cases[] = {
-	    {{"desktop", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
+	    {{"subspace", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "last"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "next"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "prev"}, 3, IPC_EXEC_ERROR},
@@ -406,10 +406,10 @@ int main(void) {
 	test_biggest_with_filter();
 	test_negated_filter();
 	test_name_lookup_by_id();
-	test_desktop_monitor_selectors();
-	test_desktop_index_selector();
-	test_monitor_qualified_desktop_selector();
-	test_next_prev_desktop_without_monitor();
+	test_subspace_monitor_selectors();
+	test_subspace_index_selector();
+	test_monitor_qualified_subspace_selector();
+	test_next_prev_subspace_without_monitor();
 	test_commands_without_monitor();
 
 	if (failures > 0) {

@@ -22,7 +22,7 @@ BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per 
 RULES = '''rule("borderless", {border = false})
 rule("floats", {state = "floating"})
 rule("full", {state = "fullscreen"})
-rule("far", {desktop = "far"})
+rule("far", {workspace = "far"})
 for _, name in ipairs{"1", "first-frames", "far"} do workspace(name, {"any"}) end
 rule("scratch", {state = "scratch"})
 '''
@@ -32,7 +32,7 @@ FIRST_FRAMES = {
     'preselected': [('node', '-p', 'west'), ('node', '-o', '0.3')],
     'overlay': [('config', 'presel_feedback_mode', 'overlay'), ('node', '-p', 'north'), ('node', '-o', '0.7')],
     'receptacle': [('node', '-i')],
-    'borderless': [], 'floats': [], 'full': [], 'far': [], 'scratch': [], 'monocle': [('desktop', '-l', 'monocle')],
+    'borderless': [], 'floats': [], 'full': [], 'far': [], 'scratch': [], 'monocle': [('subspace', '-l', 'monocle')],
 }
 
 with DesktopSession('config("border_width", 0)\n' + RULES) as session:
@@ -116,7 +116,7 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
 
     session.ipc('config', 'border_width', '3')
     session.ipc('config', 'window_gap', '10')
-    session.ipc('desktop', '-f', 'first-frames')
+    session.ipc('subspace', '-f', 'first-frames')
     wrong = []
     for app, before in FIRST_FRAMES.items():
         for command in before:
@@ -133,7 +133,7 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
             continue
         session.wait(lambda: window(app))
         if app == 'far':
-            session.ipc('desktop', '-f', 'far')
+            session.ipc('subspace', '-f', 'far')
         time.sleep(.2)  # nothing more may come
         got = {line for line in sizes.read_text().splitlines() if line.startswith('size ')}
         if got != {'size {width} {height}'.format(**window(app)['content_size'])} or len(got) != 1:
@@ -142,7 +142,7 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
             session.ipc('node', window(app)['id'], '-c')
             session.wait(lambda: not window(app))
         if app == 'far':
-            session.ipc('desktop', '-f', 'first-frames')
+            session.ipc('subspace', '-f', 'first-frames')
     assert not wrong, '\n'.join(wrong)
     session.ipc('node', window()['id'], '-f')
 

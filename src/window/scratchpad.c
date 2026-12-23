@@ -74,12 +74,12 @@ void shale_scratchpad_init(struct shale_server *server) {
 
 struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct wlr_box box = shale_desktop_layout_rect(d);
+	struct shale_subspace *d = shale_focused_subspace(server);
+	struct wlr_box box = shale_subspace_layout_rect(d);
 	double width_ratio =
-	    shale_config_get_double_for_desktop(server, d, "scratch.width_ratio", 0.5);
+	    shale_config_get_double_for_subspace(server, d, "scratch.width_ratio", 0.5);
 	double height_ratio =
-	    shale_config_get_double_for_desktop(server, d, "scratch.height_ratio", 0.5);
+	    shale_config_get_double_for_subspace(server, d, "scratch.height_ratio", 0.5);
 	struct wlr_box centered =
 	    box_center_in((struct wlr_box){.width = (int)(box.width * width_ratio),
 					   .height = (int)(box.height * height_ratio)},
@@ -135,15 +135,15 @@ static void hide_entry(struct shale_server *server, struct shale_toplevel *tople
 
 /* d: where they come back, or NULL for where they were. */
 static void show_dialogs(struct shale_server *server, struct shale_toplevel *toplevel,
-			 struct shale_desktop *d) {
+			 struct shale_subspace *d) {
 	struct shale_toplevel *dialog;
 	wl_list_for_each(dialog, &server->capture_toplevels, capture_link) {
 		if (dialog->hidden_with != toplevel->id) {
 			continue;
 		}
 		dialog->hidden_with = 0;
-		if (d != NULL && shale_toplevel_desktop(dialog) != d) {
-			shale_tree_move_toplevel_to_desktop(server, dialog, d);
+		if (d != NULL && shale_toplevel_subspace(dialog) != d) {
+			shale_tree_move_toplevel_to_subspace(server, dialog, d);
 		}
 		shale_tree_set_flag(dialog, NODE_FLAG_HIDDEN, false);
 	}
@@ -268,7 +268,7 @@ static void show_entry(struct shale_server *server, struct shale_toplevel *tople
 	position_entry(toplevel, true);
 	shale_toplevel_set_visible(toplevel, true);
 	server->scratchpad.last_shown = toplevel;
-	show_dialogs(server, toplevel, shale_focused_desktop(server));
+	show_dialogs(server, toplevel, shale_focused_subspace(server));
 }
 
 static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {

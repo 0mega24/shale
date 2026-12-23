@@ -7,12 +7,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
-# The window, its rule and its box on a screen of 1280x720 that has a bar of 40 at the top
+# The window, its rule and its box on a monitor of 1280x720 that has a bar of 40 at the top
 PLACES = [
     ('a size in px', 'w', 'state=floating size=640x400', (320, 180, 640, 400)),
     ('a size in %', 'w', 'state=floating size=50%x25%', (320, 295, 640, 170)),
     ('px and %', 'w', 'state=floating size=320x100%', (480, 40, 320, 680)),
-    ('a size larger than the screen', 'w', 'state=floating size=9000x200', (0, 280, 1280, 200)),
+    ('a size larger than the monitor', 'w', 'state=floating size=9000x200', (0, 280, 1280, 200)),
     ('an X11 window', 'x', 'state=floating size=640x400', (320, 180, 640, 400)),
     ('a sticky window', 'w', 'sticky=on size=640x400', (320, 180, 640, 400)),
     ('a window of one fixed size', 'w fixed', 'size=640x400', (540, 305, 200, 150)),
@@ -22,7 +22,7 @@ PLACES = [
     ('a position from the left and top', 'w', 'state=floating size=640x400 position=20,30', (20, 70, 640, 400)),
     ('from the right and bottom', 'w', 'state=floating size=640x400 position=-20,-30', (620, 290, 640, 400)),
     ('in %', 'w', 'state=floating size=640x400 position=50%,100%', (320, 320, 640, 400)),
-    ('outside of the screen', 'w', 'state=floating size=640x400 position=5000,-5000', (640, 40, 640, 400)),
+    ('outside of the monitor', 'w', 'state=floating size=640x400 position=5000,-5000', (640, 40, 640, 400)),
     ('with center', 'w', 'state=floating size=640x400 position=0,0 center=on', (0, 40, 640, 400)),
     ('without a size', 'w', 'state=floating position=0,0', (0, 40, 640, 408)),
     ('of an X11 window', 'x', 'state=floating size=640x400 position=0,100%', (0, 320, 640, 400)),
@@ -34,11 +34,11 @@ PLACES = [
 
 # The rule, and steps with what follows: is the session held awake. b has no rule.
 IDLES = [
-    ('no rule', '', [('w: open w; w: inhibit w', True), ('node w -d away', False)]),
+    ('no rule', '', [('w: open w; w: inhibit w', True), ('node w -w away', False)]),
     ('off', 'w idle_inhibit=off', [('w: open w; w: inhibit w', False), ('ipc rule -r all', True)]),
     ('visible', 'w idle_inhibit=visible', [
-        ('w: open w; node b -f', True), ('node w -d away', False), ('ipc desktop -f HEADLESS-1/away', True),
-        ('ipc desktop -f HEADLESS-1/home', False), ('node w -d home', True), ('ipc rule -r all', False),
+        ('w: open w; node b -f', True), ('node w -w away', False), ('ipc subspace -f HEADLESS-1/away', True),
+        ('ipc subspace -f HEADLESS-1/home', False), ('node w -w home', True), ('ipc rule -r all', False),
         ('ipc rule -a w idle_inhibit=visible', True), ('b: lock; heard b locked', False), ('b: unlock', True), ('w: close w', False)]),
     ('visible, X11', 'x idle_inhibit=visible', [('x: open x', True), ('x: unmap x', False)]),
     ('visible, scratchpad', 'w idle_inhibit=visible', [
@@ -46,8 +46,8 @@ IDLES = [
         ('ipc scratchpad toggle pad; w: close w', False)]),
     ('focus', 'w idle_inhibit=focus', [('w: open w; node w -f', True), ('node b -f', False), ('node w -f', True)]),
     ('fullscreen', 'w idle_inhibit=fullscreen', [
-        ('w: open w; node w -f', False), ('node w -t fullscreen', True), ('node w -d away', False),
-        ('ipc desktop -f HEADLESS-1/away', True), ('node w -t tiled', False)]),
+        ('w: open w; node w -f', False), ('node w -t fullscreen', True), ('node w -w away', False),
+        ('ipc subspace -f HEADLESS-1/away', True), ('node w -t tiled', False)]),
 ]
 
 # Steps after which another window has the focus, the window that then asks for it, and what it gets with each rule.
@@ -57,10 +57,10 @@ ASKS = [
     # After a press in another window of the same client
     ('w: open w; node main -f; to main 9 9; press; release; w: activate w press', 'w',
      {'': 'focused', 'urgent': 'urgent', 'off': ''}),
-    # On a hidden desktop
-    ('w: open w; node w -d away; w: activate w', 'w', {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
-    # Before it is on the screen, where a new window gets no focus
-    ('w: open w; w: unmap w; ipc rule -a w desktop=other; w: activate w; w: open w', 'w',
+    # On a hidden subspace
+    ('w: open w; node w -w away; w: activate w', 'w', {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
+    # Before it is on the monitor, where a new window gets no focus
+    ('w: open w; w: unmap w; ipc rule -a w workspace=other; w: activate w; w: open w', 'w',
      {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
     # What locks the session keeps the keyboard
     ('w: open w; node b -f; b: lock; heard b locked; w: activate w; settle; b: unlock', 'w',
@@ -88,7 +88,7 @@ def places(stage):
         stage.named[name]('open', name, *more)
         stream.until(lambda _: box(name))
         stage.rest()
-        stream.do('query', '-D')
+        stream.do('query', '--subspaces')
         assert box(name) == want, f'{what}: {box(name)}, not {want}'
         stage.named[name]('close', name)
         stream.until(lambda _: not box(name))
@@ -96,7 +96,7 @@ def places(stage):
     rule(stage, 'w', 'size=640x400')
     for floats in ('node w -t floating', 'w: parent w main'):
         stage.do(f'w: open w; {floats}; rest')
-        stream.do('query', '-D')
+        stream.do('query', '--subspaces')
         assert box('w') == (320, 180, 640, 400), f'{floats}: {box("w")}'
         stage.do('w: close w')
 
@@ -108,7 +108,7 @@ def idles(stage):
 
     stage.start('b')('open', 'b')
     for what, options, steps in IDLES:
-        stage.ipc('desktop', '-f', 'HEADLESS-1/home')
+        stage.ipc('subspace', '-f', 'HEADLESS-1/home')
         rule(stage, *options.split())
         for step, want in steps:
             stage.do(step)
@@ -127,12 +127,12 @@ def asks(stage):
     stage.start('b')('open', 'b')
     for steps, name, results in ASKS:
         for value, want in results.items():
-            stage.ipc('desktop', '-f', 'HEADLESS-1/home')
+            stage.ipc('subspace', '-f', 'HEADLESS-1/home')
             rule(stage, *([name, f'activation={value}'] if value else []))
             stage.named['b'].events.clear()
             stage.do(steps)
             stage.settle()
-            stream.do('query', '-D')
+            stream.do('query', '--subspaces')
             window = next(w for w in stream.windows.values() if w['app_id'] == name)
             got = ' '.join(['focused'] * (stream.focus['window'] == window['id']) + ['urgent'] * ('urgent' in window['flags']))
             assert got == want, f'activation={value}: {steps}: {got or "nothing"}'

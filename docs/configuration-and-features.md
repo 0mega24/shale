@@ -11,7 +11,7 @@ workspace -> monitor -> global
 name of an input device -> its type -> global
 ```
 
-`config()` sets the global value and `config_for()` one for a monitor or a workspace, also for a screen that is not
+`config()` sets the global value and `config_for()` one for a monitor or a workspace, also for a monitor that is not
 connected, by its identity. `shalec config` changes a running session, and the change ends with it.
 `xwayland.enabled` is only global.
 
@@ -151,13 +151,13 @@ goes to its default in the same way. A line that is the same as before does noth
 | `input.*`, `input()` | At once for each device (not tested on hardware) |
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
-| `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
+| `monitor()` fields | At once. A dropped field or call goes back to what a new monitor has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark monitor stays dark and gets a new mode when it wakes |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `capture` | At once, also over IPC, for a recording that runs too |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
-| `rule()` state, desktop, flags and the other options | Next window |
-| `workspace()` | At once ([see below](#workspaces-and-screens)) |
-| `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up |
+| `rule()` state, workspace, flags and the other options | Next window |
+| `workspace()` | At once ([see below](#workspaces-and-monitors)) |
+| `idle()` | At once. The idle time starts again, and a dimmed or dark monitor lights up |
 | `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
 | `preview.max_fps` | At once |
@@ -167,7 +167,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `focus_follows_pointer`, `pointer_*`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
 | `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
-| `zoom.max` | At once: a screen with a higher level goes down to it |
+| `zoom.max` | At once: a monitor with a higher level goes down to it |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run |
@@ -201,8 +201,8 @@ runs in a Nix build. libxkbcommon can add its own lines about a keyboard layout.
 `io.popen` returns an empty stream. `os.exit` is an error, because it would end the session. All other Lua code runs as usual, also code that writes files.
 
 It cannot find an error that needs a real output: a mode that the monitor refuses, or a `config_for`
-name that is no monitor or workspace. A screen in `workspace()` that no `monitor()` names is only a warning, because it can be
-the port of a screen that is not there. `shale.monitors()` returns an empty list.
+name that is no monitor or workspace. A monitor in `workspace()` that no `monitor()` names is only a warning, because it can be
+the port of a monitor that is not there. `shale.monitors()` returns an empty list.
 
 ### Global API
 
@@ -210,7 +210,7 @@ the port of a screen that is not there. `shale.monitors()` returns an empty list
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window` or `card`, the `focus`, the `session` or the `overview`: [hooks](#hooks). |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window` or `card`, the `focus`, the `session` or the `overview`: [hooks](#hooks). |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -219,8 +219,8 @@ the port of a screen that is not there. `shale.monitors()` returns an empty list
 | `input` | `input(device, {option=value, ...})` | Sets `input.*` settings, without the `input.` in the name, for one [input device](#keyboard-and-input-devices): its name, or `type:` and its type. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
-| `workspace` | `workspace(name, {screen, ...}, ...)` | Declares a workspace and the screens for each of its sections: [workspaces](#workspaces-and-screens). |
-| `each` | `each("external"[, screen, ...])` | In place of a list of screens in `workspace()`: one section for each external screen that no line names. |
+| `workspace` | `workspace(name, {monitor, ...}, ...)` | Declares a workspace and the monitors for each of its subspaces: [workspaces](#workspaces-and-monitors). |
+| `each` | `each("external"[, monitor, ...])` | In place of a list of monitors in `workspace()`: one subspace for each external monitor that no line names. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
@@ -241,10 +241,10 @@ config error that names the line and skips the item; no value is cut. The
 | `config` key, `config_for` scope | 127 |
 | `config_for` key | 55 |
 | `input` device and option, together | 113 |
-| `monitor` identity and `name`, a screen in `workspace`, animation `curve` | 127 |
+| `monitor` identity and `name`, a monitor in `workspace`, animation `curve` | 127 |
 | `monitor` `mode` | 63 |
 | `profile` and `workspace` names | 63 |
-| `workspace` | 16 lists, 4 screens in each |
+| `workspace` | 16 lists, 4 monitors in each |
 | `idle` stages | 16 entries |
 
 ### Functions
@@ -268,7 +268,7 @@ everything else until it returns. These rules keep a mistake from costing the se
   that is no plain file. `os.exit` too. `shale.spawn` starts a program.
 - **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
   while the config loads.
-- **Reading:** `shale.get` has the windows, screens and workspaces. The tree, the input devices and the effects are in
+- **Reading:** `shale.get` has the windows, monitors and workspaces. The tree, the input devices and the effects are in
   `shalec query`, as JSON: Lua has no reader for it, so a program is the better place for them.
 - `ffi`, `jit` and `debug.sethook` are not there, also not in the load: they go around the time limit.
 
@@ -307,7 +307,7 @@ function returns is the answer, and nothing is an empty one.
 ### Hooks
 
 ```lua
--- The music stops when the screen locks, and a video fills the screen from the start.
+-- The music stops when the session locks, and a video is fullscreen from the start.
 on("session", function(new, old)
     if new.locked and not old.locked then
         shale.spawn("playerctl pause")
@@ -380,46 +380,46 @@ plugin("terminal", {program = "ghostty"})
 Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
 `src`, `options` and `enable`.
 
-- `smart_gaps`: no gap around a window that is alone on its desktop. It uses `on`.
+- `smart_gaps`: no gap around a window that is alone on its subspace. It uses `on`.
 - `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
   25 minutes. A new window waits on the workspace `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
-  a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `desktop` (`"later"`, the name of that workspace) and
+  a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `workspace` (`"later"`, the name of that workspace) and
   `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
   brings the windows back.
 
-### Workspaces and screens
+### Workspaces and monitors
 
-A workspace is what a number key shows. It has one section or more, and each section is on one screen at a time.
-`workspace()` has a list of screens for each section, and the first one that is there gets it:
+A workspace is what a number key shows. It has one subspace or more, and each subspace is on one monitor at a time.
+`workspace()` has a list of monitors for each subspace, and the first one that is there gets it:
 
 ```lua
--- One screen: it waits until that is back.
+-- One monitor: it waits until that is back.
 workspace("mail", {"laptop"})
--- One section. On the desk while that is plugged in, else on the laptop.
+-- One subspace. On the desk while that is plugged in, else on the laptop.
 workspace("web", {"desk", "laptop"})
--- Two sections, on two screens at once. Without the desk they are side by side on the laptop.
+-- Two subspaces, on two monitors at once. Without the desk they are side by side on the laptop.
 workspace("code", {"laptop"}, {"desk", "laptop"})
--- One section on the laptop, and one on each other external screen that no line names.
+-- One subspace on the laptop, and one on each other external monitor that no line names.
 workspace("music", {"laptop"}, each("external", "laptop"))
 ```
 
-A screen is the `name` that `monitor()` gave it, its port, its identity, or `any`. Without a `workspace()` line there are the
+A monitor is the `name` that `monitor()` gave it, its port, its identity, or `any`. Without a `workspace()` line there are the
 workspaces `1` to `9` and `0`, each `{"any"}`.
 
-- **`any`** is each screen. When it stands first, the workspace has no place until somebody opens it. It then opens on the
-  focused screen and stays there.
-- **An unplug** changes no list. The sections of the screen go to the next one of their list, and home when the screen is
-  back. A section without a next one waits, and `desktop -f` refuses it.
-- **Side by side:** only sections of the same workspace share a screen. An empty one takes no space.
-- **A screen that no line names** is blank until somebody opens a workspace there. The first window takes a hidden
-  workspace without windows. When only such screens are connected, each list acts as if it ends with `any`, so a laptop at a
+- **`any`** is each monitor. When it stands first, the workspace has no place until somebody opens it. It then opens on the
+  focused monitor and stays there.
+- **An unplug** changes no list. The subspaces of the monitor go to the next one of their list, and home when the monitor is
+  back. A subspace without a next one waits, and `subspace -f` refuses it.
+- **Side by side:** only subspaces of the same workspace share a monitor. An empty one takes no space.
+- **A monitor that no line names** is blank until somebody opens a workspace there. The first window takes a hidden
+  workspace without windows. When only such monitors are connected, each list acts as if it ends with `any`, so a laptop at a
   foreign projector with a closed lid shows its windows.
-- **`each("external", ...)`** is for the screens on each port but eDP, LVDS and DSI. One that a line names gets no section
+- **`each("external", ...)`** is for the monitors on each port but eDP, LVDS and DSI. One that a line names gets no subspace
   from it: the `desk` above has none of `music`.
 - **The order** of the lines is the order of the workspaces.
-- **The same name twice** adds sections. Two sections of a workspace that start with the same screen are an error.
-- **A reload** matches a section by its workspace and the text of its first screen, and keeps the windows, the layout and the
-  place. The windows of a section that is gone go to another one of its workspace, else to the workspace before it.
+- **The same name twice** adds subspaces. Two subspaces of a workspace that start with the same monitor are an error.
+- **A reload** matches a subspace by its workspace and the text of its first monitor, and keeps the windows, the layout and the
+  place. The windows of a subspace that is gone go to another one of its workspace, else to the workspace before it.
 
 ### Structured Lua values
 
@@ -430,7 +430,7 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 | `pos` | `{x, y}` | Integer layout coordinates |
 | `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
-| `vrr` | string | Variable refresh rate: `off` (default), `on`, or `fullscreen`, only while a fullscreen window is on the screen. A screen without support gets a line in the log and no error. See `--vrr` in [the IPC page](ipc.md) |
+| `vrr` | string | Variable refresh rate: `off` (default), `on`, or `fullscreen`, only while a fullscreen window is on the monitor. A monitor without support gets a line in the log and no error. See `--vrr` in [the IPC page](ipc.md) |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
 | `name` | string | Stable logical output name |
@@ -481,7 +481,7 @@ monitor("DEL:U2720Q:ABC123", {
 workspace("1", {"desk"}, each("external", "desk"))
 workspace("2", {"desk", "any"})
 
-rule("firefox:*:*", {desktop = "2", follow = true})
+rule("firefox:*:*", {workspace = "2", follow = true})
 bind("super+Return", common.terminal)
 autostart({"waybar", "swaybg -i ~/wallpaper.png"})
 idle({
@@ -547,7 +547,7 @@ Ranges are still applied by the consumer through clamping.
 | `pointer_action3` | enum | `resize_corner` | Modifier + button 3, the same words |
 | `pointer_move_preview_color` | color | `#5CC4C4` | Tiled drag/drop preview color |
 | `pointer_move_preview_fill_alpha` | number | `0.35` | Occupied-target preview alpha, clamped to 0–1 |
-| `pointer_move_preview_empty_fill_alpha` | number | `0.14` | Empty-desktop preview alpha, clamped to 0–1 |
+| `pointer_move_preview_empty_fill_alpha` | number | `0.14` | Empty-subspace preview alpha, clamped to 0–1 |
 | `pointer_move_preview_empty_scale` | number | `0.72` | Empty target size, clamped to 0.1–1 |
 | `pointer_move_preview_fade_duration_ms` | integer ms | `100` | Initial preview fade, clamped to 0–500 |
 | `pointer_move_preview_duration_ms` | integer ms | `120` | Preview geometry transition, clamped to 0–500 |
@@ -615,7 +615,7 @@ and animation selection can be for a monitor or a workspace.
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
-| `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
+| `overview.filter` | enum | `all-workspaces` | `all-workspaces`, `current-workspace`, or `current-app` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
@@ -623,8 +623,8 @@ and animation selection can be for a monitor or a workspace.
 | `overview.action` | IPC template | `node -f {}` | Action dispatched after selection; must contain `{}` |
 | `overview.outer_gap` | integer px | `32` | Monitor-edge inset |
 | `overview.inner_gap` | integer px | `20` | Gap between previews |
-| `overview.section_gap` | integer px | `32` | Gap between desktop sections |
-| `overview.section_label_height` | integer px | `0` | Reserved section-label space |
+| `overview.subspace_gap` | integer px | `32` | Gap between the subspaces |
+| `overview.subspace_label_height` | integer px | `0` | Space for the label of a subspace |
 | `overview.min_preview_short_edge` | integer px | `48` | Preferred readability floor; falls back to 1px to keep every window visible |
 | `overview.max_preview_scale` | number | `1.0` | Maximum preview scale; positive values cap upscaling |
 | `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
@@ -663,21 +663,21 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 
 | Option | Values | Effect |
 | --- | --- | --- |
-| `desktop` | selector | Initial desktop |
+| `workspace` | selector | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
 | `monitor` | selector | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
-| `sticky` | boolean | The window floats, and is on each desktop that its output shows |
+| `sticky` | boolean | The window floats, and is on each subspace that its output shows |
 | `hidden`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `locked` | boolean | The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
-| `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
-| `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center` |
-| `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the screen, has the focus, or is fullscreen on the screen. `off`: not even when the window asks for it. A locked session is never held |
-| `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden desktop; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
+| `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the subspace without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
+| `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same subspace. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the subspace. It wins over `center` |
+| `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the monitor, has the focus, or is fullscreen on the monitor. `off`: not even when the window asks for it. A locked session is never held |
+| `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden subspace; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
-| `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
+| `capture` | boolean | `false`: the window is on the monitor, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
@@ -701,7 +701,7 @@ rule("org.keepassxc.KeePassXC", {capture = false})
 rule("firefox:*:*Private Browsing*", {capture = false})
 ```
 
-Such a window looks normal on the screen, in the Overview and on a mirror. In each picture of a screen
+Such a window looks normal on the monitor, in the Overview and on a mirror. In each picture of a monitor
 (wlr-screencopy, ext-image-copy-capture) it is black, and so are its popups and X11 menus,
 the popup of an input method, what is dragged out of it, its last picture while it fades out, and the live
 blur of it in other windows. A capture of the window alone gets no picture, and one that runs ends when the
@@ -717,7 +717,7 @@ window gets the rule. A mirror is black as a whole in a recording while its sour
 
 ## Zoom
 
-A screen can show a part of itself larger. It is off until `zoom.max` is more than 1:
+A monitor can show a part of itself larger. It is off until `zoom.max` is more than 1:
 
 ```lua
 config("zoom.max", 8)
@@ -727,16 +727,16 @@ bind("super+z", "shalec monitor --zoom off")
 ```
 
 - What is under the pointer stays there, and the view moves when the pointer comes near its edge. The command takes the
-  focused screen, or the one that you name. Other screens do not change.
+  focused monitor, or the one that you name. Other monitors do not change.
 - The cursor is part of the picture. Clicks and touches reach what the picture shows. A pen moves the pointer over the
-  whole screen, so on a pen display the tip is not at the pointer while the screen is larger.
+  whole monitor, so on a pen display the tip is not at the pointer while the monitor is larger.
 - A window keeps its size and does not know of it, so text gets larger and not sharper.
 - A screenshot, a recording and a mirror show the larger picture. A [private window](#private-windows) stays black in it.
-- The lock turns it off, and so does a screen that is disabled or becomes a mirror.
+- The lock turns it off, and so does a monitor that is disabled or becomes a mirror.
 
 ## CRT underscan
 
-`underscan.*` keeps the edges of an output free, for a screen that does not show them. The values are logical pixels.
+`underscan.*` keeps the edges of an output free, for a monitor that does not show them. The values are logical pixels.
 They can be for a monitor, not for a workspace, and a pair that is too large leaves one pixel.
 
 ```lua
@@ -747,5 +747,5 @@ end
 ```
 
 Try one edge live with `shalec config -m crt underscan.left 48`. Windows, also maximized and fullscreen ones, and layer
-surfaces stay inside. The pointer and the lock use the whole screen. The picture is not scaled.
+surfaces stay inside. The pointer and the lock use the whole monitor. The picture is not scaled.
 `query -M --json` has the inner area as `content_rectangle`.

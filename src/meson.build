@@ -36,7 +36,7 @@ shale_lib_sources = files(
   'config/lua_hooks.c',
   'config/lua_load.c',
   'config/lua_modules.c',
-  'config/lua_screen.c',
+  'config/lua_monitor.c',
   'config/lua_timers.c',
   'config/lua_values.c',
   'events/compare.c',

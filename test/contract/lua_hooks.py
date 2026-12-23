@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-KINDS = {'screen': 'screens', 'workspace': 'workspaces', 'section': 'sections', 'window': 'windows',
+KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows',
          'focus': 'focus', 'session': 'session', 'card': 'cards', 'overview': 'overview'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
 HEAD = '''
@@ -75,8 +75,8 @@ TIMERS = [
     ('slow ones, never three in a row', 'for i = 1, 6 do shale.after(10 * i, function() while i % 3 > 0 do end log(i) end) end',
      [3, 6]),
     ('64 at once', 'for i = 1, 63 do shale.after(10, function() log(1) end) end', [1] * 63),
-    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") '
-     'shale.after(10, function() shale.run("desktop", "-l", "tiled") end) end)', ['monocle', 'tiled']),
+    ('a hook', 'shale.after(10, function() shale.run("subspace", "-l", "monocle") '
+     'shale.after(10, function() shale.run("subspace", "-l", "tiled") end) end)', ['monocle', 'tiled']),
 ]
 
 
@@ -127,7 +127,7 @@ def timers():
             end = f'end-{next(names)}'
             code = (f'{start} function step(n) shale.after(10, function() if n < 10 then step(n + 1) '
                     f'else shale.run("monitor", "-n", "{end}") end end) end step(1)')
-            lines = ['on("section", function(new) log(new.layout) end)', *lines]
+            lines = ['on("subspace", function(new) log(new.layout) end)', *lines]
             if by_command:
                 hooks.save(*lines, f'command("start", function() {code} end)')
                 session.ipc('lua', 'start')
@@ -136,7 +136,7 @@ def timers():
                 text = '\n'.join([f'LOG = "{hooks.log}"', empty, HEAD, *lines, code])
                 (session.path/'config/shale/init.lua').write_text(text)
                 session.signal(signal.SIGUSR1)
-            session.wait(lambda: end in [screen['name'] for screen in stream.screens.values()], end)
+            session.wait(lambda: end in [monitor['name'] for monitor in stream.monitors.values()], end)
             return hooks.lines(), hooks.errors()
 
         wrong = []
@@ -180,7 +180,7 @@ def main():
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
         told = set()
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
-                     lambda: session.ipc('desktop', '-l', 'monocle'), lambda: session.ipc('desktop', '-f', '2'),
+                     lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
                      lambda: session.ipc('overview', 'close')):
@@ -203,8 +203,8 @@ def main():
                 assert seen[kind] == plain(getattr(stream, name)), (kind, seen[kind], getattr(stream, name))
             last = {call['kind']: call.get('all') for call in calls}  # an earlier turn had another state
             assert last == {kind: seen[kind] for kind in last}, last
-        assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('section', True, True),
-                        ('screen', True, True), ('focus', True, True), ('overview', True, False), ('overview', True, True),
+        assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
+                        ('monitor', True, True), ('focus', True, True), ('overview', True, False), ('overview', True, True),
                         ('overview', False, True), ('card', True, False), ('card', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.
@@ -241,9 +241,9 @@ def main():
         client('open', 'second')
         client('open', 'third')
         hooks.save('on("window", function(new) log(new.app_id) while true do end end)')
-        session.ipc('desktop', '-l', 'monocle')
+        session.ipc('subspace', '-l', 'monocle')
         assert len(hooks.lines()) == 1 and len(hooks.errors()) == 1
-        session.ipc('desktop', '-l', 'tiled')
+        session.ipc('subspace', '-l', 'tiled')
         client('close', 'third')
         client('close', 'second')
 

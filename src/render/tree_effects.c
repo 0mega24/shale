@@ -20,16 +20,16 @@ static double clamp_opacity(double opacity) {
 	return opacity;
 }
 
-struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n) {
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+struct shale_subspace *config_subspace_for_node(struct shale_server *server, struct shale_node *n) {
+	struct shale_subspace *d = shale_node_owning_subspace(server, n);
 	if (d != NULL) {
 		return d;
 	}
 	if (n != NULL && n->client != NULL && n->client->floating_entry != NULL) {
-		return n->client->floating_entry->desktop;
+		return n->client->floating_entry->subspace;
 	}
-	/* A scratchpad entry has no desktop; it shows on the focused one. */
-	return shale_focused_desktop(server);
+	/* A scratchpad entry has no subspace; it shows on the focused one. */
+	return shale_focused_subspace(server);
 }
 
 static bool node_in_borderless_monocle(struct shale_server *server, struct shale_node *n) {
@@ -37,9 +37,9 @@ static bool node_in_borderless_monocle(struct shale_server *server, struct shale
 	if (n->client != NULL && n->client->state == NODE_FLOATING) {
 		return false;
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	return d != NULL && d->layout == DESKTOP_MONOCLE &&
-	       shale_config_get_bool_for_desktop(server, d, "borderless_monocle", true);
+	struct shale_subspace *d = config_subspace_for_node(server, n);
+	return d != NULL && d->layout == SUBSPACE_MONOCLE &&
+	       shale_config_get_bool_for_subspace(server, d, "borderless_monocle", true);
 }
 
 /* Explicit border rules take precedence over the client's Motif preference.
@@ -62,7 +62,7 @@ bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
 	       !(top->xwayland_surface->decorations & WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER);
 }
 
-/* A window without a node (a scratchpad entry) takes the focused desktop's width. */
+/* A window without a node (a scratchpad entry) takes the focused subspace's width. */
 int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || !shale_toplevel_server_decorations(toplevel)) {
 		return 0;
@@ -73,33 +73,33 @@ int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
 	     toplevel->state == NODE_FULLSCREEN || (toplevel->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
-	struct shale_desktop *d = config_desktop_for_node(toplevel->server, n);
-	return shale_desktop_border_width(toplevel->server, d);
+	struct shale_subspace *d = config_subspace_for_node(toplevel->server, n);
+	return shale_subspace_border_width(toplevel->server, d);
 }
 
-struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel) {
+struct shale_subspace *shale_toplevel_config_subspace(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return NULL;
 	}
 	if (toplevel->node != NULL) {
-		return config_desktop_for_node(toplevel->server, toplevel->node);
+		return config_subspace_for_node(toplevel->server, toplevel->node);
 	}
-	return shale_focused_desktop(toplevel->server);
+	return shale_focused_subspace(toplevel->server);
 }
 
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return 1.0;
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
-	if (!shale_config_get_bool_for_desktop(toplevel->server, d, "opacity.enabled", true)) {
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	if (!shale_config_get_bool_for_subspace(toplevel->server, d, "opacity.enabled", true)) {
 		return 1.0;
 	}
 	if (toplevel->rule_effects.opacity_set) {
 		return clamp_opacity(toplevel->rule_effects.opacity);
 	}
 	return clamp_opacity(
-	    shale_config_get_double_for_desktop(toplevel->server, d, "opacity.default", 1.0));
+	    shale_config_get_double_for_subspace(toplevel->server, d, "opacity.default", 1.0));
 }
 
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
@@ -114,16 +114,16 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
 	if (toplevel->rule_effects.corner_radius_set) {
 		return positive_or_zero(toplevel->rule_effects.corner_radius);
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
 	return positive_or_zero(
-	    shale_config_get_int_for_desktop(toplevel->server, d, "corner.radius", 0));
+	    shale_config_get_int_for_subspace(toplevel->server, d, "corner.radius", 0));
 }
 
 static bool blur_wanted(struct shale_toplevel *toplevel) {
 	return toplevel != NULL && toplevel->rule_effects.blur &&
-	       shale_config_get_bool_for_desktop(toplevel->server,
-						 shale_toplevel_config_desktop(toplevel),
-						 "blur.enabled", false);
+	       shale_config_get_bool_for_subspace(toplevel->server,
+						  shale_toplevel_config_subspace(toplevel),
+						  "blur.enabled", false);
 }
 
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel) {
@@ -131,8 +131,8 @@ bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel) {
 	if (!blur_wanted(toplevel) || toplevel->node == NULL) {
 		return false;
 	}
-	const char *exclude = shale_config_get_for_desktop(
-	    toplevel->server, shale_toplevel_config_desktop(toplevel), "blur.exclude");
+	const char *exclude = shale_config_get_for_subspace(
+	    toplevel->server, shale_toplevel_config_subspace(toplevel), "blur.exclude");
 	if (exclude == NULL || exclude[0] == '\0') {
 		return false;
 	}
@@ -174,8 +174,8 @@ bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel) {
 	if (toplevel->rule_effects.blur_xray_set) {
 		return toplevel->rule_effects.blur_xray;
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
-	return shale_config_get_bool_for_desktop(toplevel->server, d, "blur.xray", false);
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	return shale_config_get_bool_for_subspace(toplevel->server, d, "blur.xray", false);
 }
 
 bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *toplevel) {
@@ -185,18 +185,18 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 	if (toplevel->rule_effects.blur_ignore_transparent_set) {
 		return toplevel->rule_effects.blur_ignore_transparent;
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
-	return shale_config_get_bool_for_desktop(toplevel->server, d, "blur.ignore_transparent",
-						 false);
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	return shale_config_get_bool_for_subspace(toplevel->server, d, "blur.ignore_transparent",
+						  false);
 }
 
 static double toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
 	if (toplevel->rule_effects.dim_inactive_set) {
 		return clamp_opacity(toplevel->rule_effects.dim_inactive);
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
 	return clamp_opacity(
-	    shale_config_get_double_for_desktop(toplevel->server, d, "dim_inactive.default", 0.0));
+	    shale_config_get_double_for_subspace(toplevel->server, d, "dim_inactive.default", 0.0));
 }
 
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
@@ -206,8 +206,8 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	if (toplevel->node != NULL && toplevel->state == NODE_FULLSCREEN) {
 		return false;
 	}
-	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
-	return shale_config_get_bool_for_desktop(toplevel->server, d, "shadow.enabled", false);
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	return shale_config_get_bool_for_subspace(toplevel->server, d, "shadow.enabled", false);
 }
 
 static int clamp_duration(int duration) { return positive_or_zero(duration); }
@@ -218,21 +218,21 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 	if (server == NULL || n == NULL) {
 		return animation;
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	animation.window_open =
-	    clamp_duration(shale_config_get_int_for_desktop(server, d, "animation.window_open", 0));
+	struct shale_subspace *d = config_subspace_for_node(server, n);
+	animation.window_open = clamp_duration(
+	    shale_config_get_int_for_subspace(server, d, "animation.window_open", 0));
 	animation.window_close = clamp_duration(
-	    shale_config_get_int_for_desktop(server, d, "animation.window_close", 0));
+	    shale_config_get_int_for_subspace(server, d, "animation.window_close", 0));
 	animation.move =
-	    clamp_duration(shale_config_get_int_for_desktop(server, d, "animation.move", 0));
+	    clamp_duration(shale_config_get_int_for_subspace(server, d, "animation.move", 0));
 	animation.resize =
-	    clamp_duration(shale_config_get_int_for_desktop(server, d, "animation.resize", 0));
+	    clamp_duration(shale_config_get_int_for_subspace(server, d, "animation.resize", 0));
 	return animation;
 }
 
 /* Parts of shale_border_update_box(); it alone passes bw and radius, in this order. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
-static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_desktop *d,
+static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_subspace *d,
 				 struct wlr_box r, int bw, int radius) {
 	struct shale_server *server = toplevel->server;
 	/* Lazily create effects; restack_toplevel_effects() restores their
@@ -248,17 +248,17 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_d
 	bool shadow_enabled = shale_toplevel_effective_shadow(toplevel);
 	wlr_scene_node_set_enabled(&toplevel->shadow->node, shadow_enabled);
 	if (shadow_enabled) {
-		float shadow_blur_sigma = (float)shale_config_get_double_for_desktop(
+		float shadow_blur_sigma = (float)shale_config_get_double_for_subspace(
 		    server, d, "shadow.blur_sigma", 20.0);
 		if (shadow_blur_sigma < 0.0f) {
 			shadow_blur_sigma = 0.0f;
 		}
 		int shadow_offset_x =
-		    shale_config_get_int_for_desktop(server, d, "shadow.offset_x", 0);
+		    shale_config_get_int_for_subspace(server, d, "shadow.offset_x", 0);
 		int shadow_offset_y =
-		    shale_config_get_int_for_desktop(server, d, "shadow.offset_y", 0);
+		    shale_config_get_int_for_subspace(server, d, "shadow.offset_y", 0);
 		float shadow_color[4];
-		shale_config_get_color_for_desktop(server, d, "shadow.color", shadow_color);
+		shale_config_get_color_for_subspace(server, d, "shadow.color", shadow_color);
 		scene_rect_color_apply_opacity(shadow_color,
 					       shale_toplevel_render_opacity(toplevel));
 
@@ -299,7 +299,7 @@ static void border_nodes_create(struct shale_toplevel *toplevel, const float col
 	}
 }
 
-static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_desktop *d,
+static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_subspace *d,
 			       struct wlr_box r, int bw, int radius, bool focused, bool urgent) {
 	struct shale_server *server = toplevel->server;
 	if (toplevel->dim_overlay == NULL) {
@@ -314,7 +314,7 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_des
 		dim_color_key = "dim_inactive.urgent_color";
 	}
 	float dim_color[4];
-	shale_config_get_color_for_desktop(server, d, dim_color_key, dim_color);
+	shale_config_get_color_for_subspace(server, d, dim_color_key, dim_color);
 	double dim_alpha = focused ? 0.0 : toplevel_effective_dim_inactive(toplevel);
 	dim_color[3] = (float)(dim_color[3] * dim_alpha);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
@@ -397,8 +397,8 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	if (focused) {
 		color_key = "focused_border_color";
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
-	shale_config_get_color_for_desktop(server, d, color_key, color);
+	struct shale_subspace *d = config_subspace_for_node(server, toplevel->node);
+	shale_config_get_color_for_subspace(server, d, color_key, color);
 	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
 	int bw = shale_toplevel_border_width(toplevel);
 	hide = hide || bw == 0;

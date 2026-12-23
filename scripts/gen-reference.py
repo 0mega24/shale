@@ -173,7 +173,7 @@ def config_doc_names(heading, cell):
 
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 GETTER = re.compile(r'\bshale_config_get(?:_(?P<type>int|bool|double|color))?'
-                    r'(?:_for_(?P<scope>desktop|monitor))?\s*\(')
+                    r'(?:_for_(?P<scope>subspace|monitor))?\s*\(')
 
 
 def split_args(text, start):

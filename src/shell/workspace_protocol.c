@@ -26,9 +26,9 @@ struct shale_workspaces {
 	struct wl_listener commit;
 	struct wl_event_source *idle;
 };
-static struct shale_desktop *desktop(struct shale_server *s, uint32_t id) {
+static struct shale_subspace *subspace(struct shale_server *s, uint32_t id) {
 	for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d; d = d->next) {
 			if (d->id == id) {
 				return d;
 			}
@@ -73,7 +73,7 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 	entry = shale_xcalloc(1, sizeof(*entry));
 	entry->id = id;
 	char stable_id[64];
-	snprintf(stable_id, sizeof(stable_id), "shale-desktop-%u", id);
+	snprintf(stable_id, sizeof(stable_id), "shale-subspace-%u", id);
 	entry->handle = wlr_ext_workspace_handle_v1_create(
 	    state->manager, stable_id, EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE);
 	if (!entry->handle) {
@@ -84,7 +84,7 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 	wl_list_insert(&state->workspaces, &entry->link);
 	return entry;
 }
-static bool urgent(struct shale_server *s, struct shale_desktop *d) {
+static bool urgent(struct shale_server *s, struct shale_subspace *d) {
 	for (struct shale_node *n = shale_first_extrema(d->root); n;
 	     n = shale_next_leaf(n, d->root)) {
 		if (n->client != NULL && (n->client->flags & NODE_FLAG_URGENT)) {
@@ -93,7 +93,7 @@ static bool urgent(struct shale_server *s, struct shale_desktop *d) {
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &s->floating.entries, link) {
-		if (entry->desktop == d && entry->toplevel->node &&
+		if (entry->subspace == d && entry->toplevel->node &&
 		    (entry->toplevel->flags & NODE_FLAG_URGENT)) {
 			return true;
 		}
@@ -112,7 +112,7 @@ static void update(void *data) {
 		entry->seen = false;
 	}
 	for (struct shale_monitor *m = state->server->mon_head; m; m = m->next) {
-		/* The workspaces that are on no screen have no group. */
+		/* The workspaces that are on no monitor have no group. */
 		group = m != state->server->nowhere ? get_group(state, m->id) : NULL;
 		if (!group && m != state->server->nowhere) {
 			continue;
@@ -136,7 +136,7 @@ static void update(void *data) {
 			}
 		}
 		uint32_t index = 0;
-		for (struct shale_desktop *d = m->desk_head; d; d = d->next, index++) {
+		for (struct shale_subspace *d = m->subspace_head; d; d = d->next, index++) {
 			entry = get_workspace(state, d->id);
 			if (!entry) {
 				continue;
@@ -147,7 +147,7 @@ static void update(void *data) {
 			wlr_ext_workspace_handle_v1_set_name(entry->handle, d->name);
 			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &index, 1);
 			wlr_ext_workspace_handle_v1_set_active(entry->handle,
-							       shale_desktop_shown(d));
+							       shale_subspace_shown(d));
 			wlr_ext_workspace_handle_v1_set_urgent(entry->handle,
 							       urgent(state->server, d));
 		}
@@ -176,10 +176,10 @@ void shale_workspaces_schedule(struct shale_server *s) {
 		    wl_display_get_event_loop(s->wl_display), update, s->workspaces);
 	}
 }
-static struct shale_desktop *from_handle(struct shale_server *s,
-					 struct wlr_ext_workspace_handle_v1 *handle) {
+static struct shale_subspace *from_handle(struct shale_server *s,
+					  struct wlr_ext_workspace_handle_v1 *handle) {
 	struct workspace *entry = handle ? handle->data : NULL;
-	return entry ? desktop(s, entry->id) : NULL;
+	return entry ? subspace(s, entry->id) : NULL;
 }
 static void committed(struct wl_listener *listener, void *data) {
 	struct shale_workspaces *state = wl_container_of(listener, state, commit);
@@ -190,12 +190,12 @@ static void committed(struct wl_listener *listener, void *data) {
 	}
 	struct wlr_ext_workspace_v1_request *request;
 	wl_list_for_each(request, event->requests, link) {
-		struct shale_desktop *d;
+		struct shale_subspace *d;
 		switch (request->type) {
 		case WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE:
 			d = from_handle(s, request->activate.workspace);
 			if (d) {
-				shale_desktop_focus(s, d);
+				shale_subspace_focus(s, d);
 			}
 			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_CREATE_WORKSPACE:

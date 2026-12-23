@@ -2,7 +2,7 @@
 # one that never had focus or a floating one, and to no window when the monitor is empty. An open
 # Overview keeps the keyboard focus on an empty monitor.
 add_monitor
-fms_lines() { # fms_lines <the screen of base>
+fms_lines() { # fms_lines <the monitor of base>
 	workspaces "workspace(\"side\", {\"HEADLESS-2\"}) workspace(\"base\", {\"$1\"}) workspace(\"other\", {\"HEADLESS-1\"})"
 }
 fms_lines HEADLESS-1
@@ -60,10 +60,10 @@ fms_switch "$fms_side" SwitchA
 # shale-lg0: the focused workspace is swapped with a hidden one, or its line gives it a monitor that
 # does not show it: its window loses the keyboard.
 fms_switch "$fms_base" SwitchA
-"$SHALEC_BIN" desktop base -s other || fail "focus_monitor_switch: desktop -s failed"
-fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -s, hidden: $fms_out"
-"$SHALEC_BIN" desktop other -s base || fail "focus_monitor_switch: desktop -s failed"
-fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: desktop -s, shown: $fms_out"
+"$SHALEC_BIN" subspace base -s other || fail "focus_monitor_switch: subspace -s failed"
+fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: subspace -s, hidden: $fms_out"
+"$SHALEC_BIN" subspace other -s base || fail "focus_monitor_switch: subspace -s failed"
+fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: subspace -s, shown: $fms_out"
 fms_lines HEADLESS-2
 fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: a new line, hidden: $fms_out"
 

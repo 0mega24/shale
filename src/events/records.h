@@ -5,7 +5,7 @@
 #include "shale.h"
 
 /* What shale tells others about its state, in the words of docs/roadmap.md: one record for each
- * screen, workspace, section, window and card of the Overview, and one for the focus, the session
+ * monitor, workspace, subspace, window and card of the Overview, and one for the focus, the session
  * and the open Overview. The strings of a new record are borrowed from the live state. */
 
 /* Each record starts with it. */
@@ -14,9 +14,9 @@ struct shale_record {
 	uint64_t revision; /* of the turn that changed the record last */
 };
 
-struct shale_screen_record {
+struct shale_monitor_record {
 	struct shale_record head;
-	const char *identity, *connector, *name, *role;
+	const char *identity, *connector, *name;
 	const char *stack; /* the ids of its shown windows with a comma between them, front first */
 	bool connected, primary;
 	struct wlr_box box, area; /* of the last time that it was connected, as the next line */
@@ -26,19 +26,19 @@ struct shale_screen_record {
 	float zoom;
 };
 
-/* A group, or a desktop that is in no group. */
+/* What a number key shows. */
 struct shale_workspace_record {
 	struct shale_record head;
 	const char *name;
 };
 
-struct shale_section_record {
+struct shale_subspace_record {
 	struct shale_record head;
 	uint32_t workspace;
-	uint32_t screen; /* 0 = parked */
-	uint32_t order;	 /* on its screen */
+	uint32_t monitor; /* 0 = parked */
+	uint32_t order;	  /* on its monitor */
 	const char *name;
-	enum shale_desktop_layout layout;
+	enum shale_subspace_layout layout;
 	bool shown;
 };
 
@@ -51,9 +51,9 @@ enum shale_window_record_mode {
 
 struct shale_window_record {
 	struct shale_record head;
-	uint32_t section; /* 0 = scratch */
-	uint32_t screen;  /* 0 = scratch, or its section is parked */
-	uint32_t node;	  /* what a command takes, until stage 6; 0 = scratch */
+	uint32_t subspace; /* 0 = scratch */
+	uint32_t monitor;  /* 0 = scratch, or its subspace is parked */
+	uint32_t node;	   /* what a command takes, until stage 6; 0 = scratch */
 	const char *title, *app_id, *identifier;
 	enum shale_window_record_mode mode;
 	bool fullscreen, maximized;
@@ -61,14 +61,14 @@ struct shale_window_record {
 	struct wlr_box box;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag */
-	bool private;	    /* black in each picture of the screen */
+	bool private;	    /* black in each picture of the monitor */
 };
 
 /* There is always one. Its id is 1. */
 struct shale_focus_record {
 	struct shale_record head;
 	uint32_t window; /* 0 = none, or a layer surface has the keyboard */
-	uint32_t screen, section;
+	uint32_t monitor, subspace;
 };
 
 /* There is always one, as for the focus. session.c writes the last three from the live state. */
@@ -94,9 +94,9 @@ struct shale_overview_record {
 };
 
 enum shale_record_kind {
-	SHALE_RECORD_SCREEN,
+	SHALE_RECORD_MONITOR,
 	SHALE_RECORD_WORKSPACE,
-	SHALE_RECORD_SECTION,
+	SHALE_RECORD_SUBSPACE,
 	SHALE_RECORD_WINDOW,
 	SHALE_RECORD_FOCUS,
 	SHALE_RECORD_SESSION,

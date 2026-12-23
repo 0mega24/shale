@@ -1,5 +1,5 @@
 #!/bin/sh
-# Screen capture smoke tests on one compositor: sustained wlr-screencopy-v1
+# Monitor capture smoke tests on one compositor: sustained wlr-screencopy-v1
 # capture of an idle output, then ext-image-copy of a whole output and of one
 # foreign toplevel.
 #
@@ -77,7 +77,7 @@ case "$out" in
 	*) fail "expected an isolated 100x100 window frame, got: $out" ;;
 esac
 
-# shale-2cc.13: a window on a hidden desktop is suspended, except while a capture session holds
+# shale-2cc.13: a window on a hidden subspace is suspended, except while a capture session holds
 # it. The client draws as browsers do: one frame per frame callback, none while suspended.
 kill "$CLIENT_PID"
 wait "$CLIENT_PID" 2>/dev/null
@@ -88,7 +88,7 @@ SHALE_HEADLESS_APP_ID=hidden-target SHALE_HEADLESS_BENCHMARK=1 SHALE_HEADLESS_BE
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
 echo "animate 10000 1" >&3
-"$SHALEC_BIN" desktop -f 2 || fail "desktop -f 2 failed"
+"$SHALEC_BIN" subspace -f 2 || fail "subspace -f 2 failed"
 wait_until "hidden window: not suspended without a capture" 5 count_matches "$CLIENT_LOG" '^suspended$' 1
 
 out=$(WAYLAND_DISPLAY=wayland-0 timeout 10 "$EXT_IMAGE_COPY_CLIENT_BIN" hidden-target --frames 10 2>&1) ||

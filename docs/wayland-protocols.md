@@ -1,6 +1,6 @@
 # Wayland protocols
 
-Shale has these globals. A client in a sandbox (`security-context-v1`) does not see the ones that capture the screen,
+Shale has these globals. A client in a sandbox (`security-context-v1`) does not see the ones that capture monitors,
 inject input, read the clipboard or control windows and outputs.
 
 | Area | Protocols |

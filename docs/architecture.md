@@ -15,7 +15,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 |---|---|
 | `src/` | The compositor. `main.c` starts it, `shale.h` declares the server and includes the header of each folder, such as `window/window.h` |
 | `src/input/` | Seat, keyboard, binds, gestures, touch, pen, drags, input methods |
-| `src/output/` | Screens with their profiles and roles, frames, mirrors, what a recording gets |
+| `src/output/` | Monitors with their profiles and roles, frames, mirrors, what a recording gets |
 | `src/window/` | Wayland and X11 windows, the split tree, floating windows, rules, the scratchpad |
 | `src/shell/` | Layer surfaces, the lock, the Overview, idle, the protocols that a bar uses |
 | `src/render/` | Blur, borders, corners, opacity and animations |
@@ -37,30 +37,30 @@ command (`make help`).
 
 ## The core library
 
-`src/core/` is the window model of [stage 6](roadmap.md#stages): screens, workspaces, sections,
-windows and split trees. The compositor does not use it yet. It has no wlroots, SceneFX, wayland or
-Lua, so its tests need no session.
+`src/core/` is the window model of [stage 6](roadmap.md#stages): monitors, workspaces, subspaces,
+windows and split trees. It has no wlroots, SceneFX, wayland or Lua, so its tests need no session.
+In a name `core_` is the model, and without it is the live object: `struct shale_core_monitor` and `struct shale_monitor`.
 
 - `src/core/model.h` is the header for users of the library, `src/core/internal.h` for its own files.
 - Flat tables hold what is stored. A record names another one by a checked id, never by a pointer.
 - `shale_arrangement_resolve()` calculates where everything is from the tables. No stored fact says
-  where a section is now, so an unplug changes one flag, and a replug gives the old picture back.
-- `shale_model_configure()` takes the config lines, at the start and on a reload. A section is found again
-  by its key, so a config that did not change moves nothing. A screen that no line lists is blank until
-  the user opens a workspace there. When only such screens are connected, they get all sections.
-- Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
-  list of a section. A command that would pass a limit is refused.
+  where a subspace is now, so an unplug changes one flag, and a replug gives the old picture back.
+- `shale_model_configure()` takes the config lines, at the start and on a reload. A subspace is found again
+  by its key, so a config that did not change moves nothing. A monitor that no line lists is blank until
+  the user opens a workspace there. When only such monitors are connected, they get all subspaces.
+- Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 monitors in the
+  list of a subspace. A command that would pass a limit is refused.
 
 ## State records
 
-`src/events/` holds what shale tells others about its state: one record for each screen, workspace,
-section, window and card of the Overview, and one for the focus, the session and the open Overview
+`src/events/` holds what shale tells others about its state: one record for each monitor, workspace,
+subspace, window and card of the Overview, and one for the focus, the session and the open Overview
 (`records.h`), in the words of the [roadmap](roadmap.md#words). A window has an `id` for its whole life, and shale never uses one again in the
 same run. The node id changes when a window goes through the scratchpad.
 
-- Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section,
-  a card, the Overview, the focus or the session, or `shale_events_mark_window()`. When a section goes
-  to another screen, the compare step gives its windows the new screen. A mark costs nothing more until the turn of the event loop
+- Code that changes something in a record calls `shale_events_mark()` for a monitor, a workspace, a subspace,
+  a card, the Overview, the focus or the session, or `shale_events_mark_window()`. When a subspace goes
+  to another monitor, the compare step gives its windows the new monitor. A mark costs nothing more until the turn of the event loop
   ends.
 - The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
   gets the full state at the end of the turn, when these are there.
@@ -124,7 +124,7 @@ window and what blocks the cache.
 ### Animations
 
 Shale computes opacity, scale and position for each frame; SceneFX only draws them. A kind is `open`, `show`,
-`hide`, `close` or `geometry`. A layout change is real at once, and only the box on the screen moves. The
+`hide`, `close` or `geometry`. A layout change is real at once, and only the box on screen moves. The
 profile of a window comes from its rule, else from `animation.profile`; a layer surface has
 `animation.layer.<namespace>`. The old keys `animation.window_open` and so on give a kind without a duration
 one, and never add a track that the profile leaves out. A fullscreen window has no scale track.
@@ -153,8 +153,8 @@ leaf, so it needs no update. The leaf of a fullscreen window has its space: the 
 each video. The leaf of a floating window has none: `apply_layout_edges` gives the split to the other child.
 The walks over the leaves (`shale_first_extrema`, `shale_next_leaf`) skip a place, so no query, selector, focus
 or rotation finds one. What works on the split of a node uses `shale_node_outer`, which goes past the splits
-that do not show. A place is on the desktop of its window. It ends when the window closes, moves to another
-desktop or becomes a scratchpad. It wins over a
+that do not show. A place is on the subspace of its window. It ends when the window closes, moves to another
+subspace or becomes a scratchpad. It wins over a
 preselection.
 
 **Maximize.** A maximize request of a client counts only for a floating window: Firefox asks for it before it
@@ -176,51 +176,51 @@ a drag, and then no window gets the keyboard or a touch.
 
 ## Unplug and replug
 
-A connector names a port; make, model and serial name the screen. Shale remembers a screen by that identity
+A connector names a port; make, model and serial name the monitor. Shale remembers a monitor by that identity
 (`unknown:unknown:<connector>` when it has none), because the port can be another one.
-`monitor()` and `config_for()` of the config are stored by identity and apply when the screen connects, on any
+`monitor()` and `config_for()` of the config are stored by identity and apply when the monitor connects, on any
 port.
 
 **VT switch.** wlroots destroys the outputs when the session goes to the background and makes new ones when it
-returns. That is no unplug: the monitors keep their desktops and get their new outputs by identity, after
-every backend has looked again. Only a screen that is still absent then counts as unplugged.
+returns. That is no unplug: the monitors keep their subspaces and get their new outputs by identity, after
+every backend has looked again. Only a monitor that is still absent then counts as unplugged.
 
-**Where a desktop is.** Core decides, and nothing else moves a desktop. A desktop is a section of core.
+**Where a subspace is.** Core decides, and nothing else moves a subspace.
 `src/window/placement.c` gives core the `workspace()` lines (`server->lines`), and copies the answer to the monitors:
 
-- A section goes to the first screen of its list that is here. With none it waits.
-- One whose list starts with `any` has no screen until somebody opens it. Until then its desktop is on
+- A subspace goes to the first monitor of its list that is here. With none it waits.
+- One whose list starts with `any` has no monitor until somebody opens it. Until then it is on
   `server->nowhere`, a monitor that no client sees.
-- The parts of the shown workspace that are on one screen are side by side, each with its own tree (`beside`, `area`).
+- The parts of the shown workspace that are on one monitor are side by side, each with its own tree (`beside`, `area`).
   An empty one takes no space.
-- A line keeps its section in a reload when its workspace and the text of its first screen are the same (`key`).
-- A screen on which nobody opened anything shows the first workspace that is at home there, and a guest only
+- A line keeps its subspace in a reload when its workspace and the text of its first monitor are the same (`key`).
+- A monitor on which nobody opened anything shows the first workspace that is at home there, and a guest only
   without one.
 
-Nothing keeps a history of where a desktop was. So each unplug and replug, in any order, ends at the same place,
+Nothing keeps a history of where a subspace was. So each unplug and replug, in any order, ends at the same place,
 and no step has to return something. A monitor stays in memory for good (`server->known_monitors`) with its id,
-desktops and what it showed last. `home` is the screen that a desktop goes back to. With
+subspaces and what it showed last. `home` is the monitor that a subspace goes back to. With
 `SHALE_CHECK_MODEL=1` each turn compares the monitors with core (`shale_placement_check`).
 
-**Only screens that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody
+**Only monitors that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody
 would see the windows of a laptop with a closed lid.
 
-**Blank screens.** A screen that no line names is blank, and its `desk` is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
+**Blank monitors.** A monitor that no line names is blank, and its `subspace` is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
 
-**Floating windows.** Core has one box for each, stored with the size of the screen where the user or the client gave
-it (`shale_window_set_box`). On a screen of another size it is scaled and pulled into view, and at home it is the
+**Floating windows.** Core has one box for each, stored with the size of the monitor where the user or the client gave
+it (`shale_window_set_box`). On a monitor of another size it is scaled and pulled into view, and at home it is the
 stored one again. `src/window/placement.c` keeps the box that core gave last (`placed`): when the window has another one, the
-user or the client chose it, and core gets it before the next change of a screen (`tell_box`). Then each window takes
+user or the client chose it, and core gets it before the next change of a monitor (`tell_box`). Then each window takes
 its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
 and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.
 
-A sticky window belongs to one section in core. While its screen shows another one, its floating entry is on that desktop
-(`visits`), so each part of the shell sees it there, and core keeps the old section until the window stops being sticky.
+A sticky window belongs to one subspace in core. While its monitor shows another one, its floating entry is on that subspace
+(`visits`), so each part of the shell sees it there, and core keeps the old subspace until the window stops being sticky.
 
-**Last output.** When the last output goes away, each desktop stays on the monitor that it is on, with every
+**Last output.** When the last output goes away, each subspace stays on the monitor that it is on, with every
 window. The next output decides as each other one.
 
-An output that goes away leaves the scene first, before its lock cover, its mirrors and its desktops go
+An output that goes away leaves the scene first, before its lock cover, its mirrors and its subspaces go
 (`output_destroy`). wlroots drops what a surface holds on an output only through the destroy signal of the
 output, and a surface that enters while that signal runs is not reached: wlroots then aborts.
 
@@ -230,34 +230,34 @@ newest one.
 ## Focus rules
 
 The focused window is the authority: while a live monitor shows it, it keeps the keyboard and its monitor is the
-focused one. Only when it left the screen does the focused monitor pick a window. Every hotplug path and `group -a`
+focused one. Only when it is not on screen any more does the focused monitor pick a window. Every hotplug path and `workspace -a`
 ends in `shale_refocus`, which does this. A layer surface that has the keyboard keeps it.
 
-"The window of a desktop" below is the one that a switch to it focuses: the floating window when the desktop's
+"The window of a subspace" below is the one that a switch to it focuses: the floating window when the subspace's
 last focus was floating, else its remembered tile, else the first leaf, else none. A fullscreen window in front
 of that window gets the focus instead.
 
 | Event | Keyboard focus goes to | Focused monitor |
 | --- | --- | --- |
-| A window closes | Its parent, for a dialog or a floating window. Else the newest window of the history on that desktop, tiled or floating. Else the first leaf, or the newest floating window. Else none | Unchanged |
-| Switch to a desktop (IPC, protocol, Overview) | The window of the desktop | The one that has the desktop |
-| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its desktop. An empty monitor clears the focus, but not while the Overview is open or a window is dragged or resized | That one |
-| `group -a` | The window of the desktop on the focused monitor | Unchanged |
-| A shown desktop moves or is swapped (`desktop -s`, a reload) | Unchanged while the focused window is on the screen, else the window of the desktop on the focused monitor | The one that now shows the focused window |
-| A window moves (`node -d`, `-m`, `-n`) | The same rule | Unchanged |
+| A window closes | Its parent, for a dialog or a floating window. Else the newest window of the history on that subspace, tiled or floating. Else the first leaf, or the newest floating window. Else none | Unchanged |
+| Switch to a subspace (IPC, protocol, Overview) | The window of the subspace | The one that has the subspace |
+| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, but not while the Overview is open or a window is dragged or resized | That one |
+| `workspace -a` | The window of the subspace on the focused monitor | Unchanged |
+| A shown subspace moves or is swapped (`subspace -s`, a reload) | Unchanged while the focused window is on screen, else the window of the subspace on the focused monitor | The one that now shows the focused window |
+| A window moves (`node -w`, `-m`, `-n`) | The same rule | Unchanged |
 | A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
 | A monitor returns | The same rule | The returning one, when the focused window moved to it or no other has an output |
-| A new window without a rule | The new window, when the focused desktop is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
-| A new window with a rule for another desktop | Unchanged. With `follow`: that desktop, then the window | Unchanged. With `follow`: that of the desktop |
-| A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the desktop | Unchanged. A surface without an output goes to the focused monitor |
-| A window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, and its desktop shows. While an exclusive layer surface has the keyboard, or without a recent input, it is only marked urgent | That of the window |
-| Unlock | The window of the desktop | Unchanged |
+| A new window without a rule | The new window, when the focused subspace is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
+| A new window with a rule for another subspace | Unchanged. With `follow`: that subspace, then the window | Unchanged. With `follow`: that of the subspace |
+| A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the subspace | Unchanged. A surface without an output goes to the focused monitor |
+| A window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, and its subspace shows. While an exclusive layer surface has the keyboard, or without a recent input, it is only marked urgent | That of the window |
+| Unlock | The window of the subspace | Unchanged |
 | The pointer moves | Unchanged. With `focus_follows_pointer`: the window that it enters. An empty area changes nothing | Unchanged, or that of the entered window |
-| A click on a window | That window, and its desktop shows | That of the window |
-| A window is dragged to another monitor or desktop | The dragged window | The one that now holds it |
+| A click on a window | That window, and its subspace shows | That of the window |
+| A window is dragged to another monitor or subspace | The dragged window | The one that now holds it |
 
 - **Hidden windows.** An explicit request (`node -f`, a click in a taskbar, an accepted activation) shows a hidden
-  window first, unless the session is locked or the window has no screen. A choice of shale never takes one.
+  window first, unless the session is locked or the window has no monitor. A choice of shale never takes one.
 - **Exclusive layer surfaces.** While one holds the keyboard, the last request waits until no layer holds it. A
   scratchpad toggle and a new window that would get the focus count as requests too. A window picker can so choose a
   window before its panel is gone.
@@ -277,7 +277,7 @@ A window that moves or changes its size under a still pointer gets the pointer i
 has it back at once. It moves no focus. The lookup waits, and the last window keeps
 the pointer, while a button is held, and while the window that will be under the pointer still moves or has not
 drawn its new size: a pointer that stays inside a window gets no leave, which would also end a pointer lock. A
-lookup that waits runs before a press, because the click is for the window on the screen.
+lookup that waits runs before a press, because the click is for the window on screen.
 
 ## Configuration
 

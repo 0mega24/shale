@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The variable refresh rate of a screen. A change goes with a frame: a commit of its own would cost
- * the screen one. */
+/* The variable refresh rate of a monitor. A change goes with a frame: a commit of its own would
+ * cost the monitor one. */
 #include <wlr/types/wlr_output.h>
 
 #include "ipc/ipc.h"
@@ -19,7 +19,7 @@ struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output) {
 					.active = shale_vrr_is_active(output)};
 }
 
-/* The home of the window counts: one that hangs over from the next screen is not in front here. */
+/* The home of the window counts: one that hangs over from the next monitor is not in front here. */
 static bool has_fullscreen(struct shale_server *server, const struct shale_monitor *m) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
@@ -60,7 +60,7 @@ bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *stat
 	wlr_output_state_set_adaptive_sync_enabled(state, output->vrr_wanted);
 	if (wlr_output_test_state(wlr_output, state) &&
 	    wlr_output_commit_state(wlr_output, state)) {
-		shale_events_mark(output->server, SHALE_EVENTS_SCREENS);
+		shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 		shale_output_management_update(output->server);
 		return true;
 	}
@@ -81,6 +81,6 @@ void shale_vrr_set(struct shale_output *output, enum shale_vrr setting) {
 	output->vrr = setting;
 	output->vrr_refused = false;
 	output->mirror_stale = true; /* else a mirror draws no frame */
-	shale_events_mark(output->server, SHALE_EVENTS_SCREENS);
+	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 	wlr_output_schedule_frame(output->wlr_output);
 }

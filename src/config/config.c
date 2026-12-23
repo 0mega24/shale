@@ -116,7 +116,7 @@ static const struct default_kv defaults[] = {
     {"bindings.repeat_interval_ms", "40", CONFIG_INT},
     {"navigation.cross_monitor", "false", CONFIG_BOOL},
     {"overview.mode", "expose", CONFIG_CHOICE},
-    {"overview.filter", "all-desktops", CONFIG_CHOICE},
+    {"overview.filter", "all-workspaces", CONFIG_CHOICE},
     {"overview.animation", "skippy", CONFIG_STRING},
     {"overview.blur", "false", CONFIG_BOOL},
     {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
@@ -124,8 +124,8 @@ static const struct default_kv defaults[] = {
     {"overview.action", "node -f {}", CONFIG_STRING},
     {"overview.outer_gap", "32", CONFIG_INT},
     {"overview.inner_gap", "20", CONFIG_INT},
-    {"overview.section_gap", "32", CONFIG_INT},
-    {"overview.section_label_height", "0", CONFIG_INT},
+    {"overview.subspace_gap", "32", CONFIG_INT},
+    {"overview.subspace_label_height", "0", CONFIG_INT},
     {"overview.min_preview_short_edge", "48", CONFIG_INT},
     {"overview.max_preview_scale", "1.0", CONFIG_DOUBLE},
     {"overview.dim_color", "#000000A0", CONFIG_COLOR},
@@ -188,7 +188,7 @@ static const struct choice {
     {"presel_feedback_mode", "retile overlay"},
     {"blur.tiled_backdrop", "wallpaper exact"},
     {"overview.mode", "expose switch"},
-    {"overview.filter", "all-desktops current-desktop current-app"},
+    {"overview.filter", "all-workspaces current-workspace current-app"},
     {"pointer_modifier", "super hyper mod4 alt mod1 ctrl control shift mod3 mod5"},
     {"pointer_action1", "move resize_side resize_corner focus none"},
     {"pointer_action2", "move resize_side resize_corner focus none"},
@@ -204,7 +204,7 @@ static const struct rule_option {
 	const char *key;
 	enum config_type type;
 } rule_options[] = {
-    {"desktop", CONFIG_STRING},
+    {"workspace", CONFIG_STRING},
     {"monitor", CONFIG_STRING},
     {"state", CONFIG_CHOICE},
     {"layer", CONFIG_CHOICE},
@@ -424,9 +424,9 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 			 sizeof(entry->key) - 1, sizeof(entry->value) - 1);
 		return false;
 	}
-	/* A scoped key is "desktop:<workspace>:key" or "monitor:<id>:key". The key
+	/* A scoped key is "workspace:<workspace>:key" or "monitor:<id>:key". The key
 	 * itself may hold ':' (mirror.MAKE:MODEL:SERIAL), so strip only these prefixes. */
-	static const char *const scopes[] = {"desktop:", "monitor:"};
+	static const char *const scopes[] = {"workspace:", "monitor:"};
 	const char *base = key;
 	for (size_t i = 0; i < sizeof(scopes) / sizeof(scopes[0]); i++) {
 		size_t len = strlen(scopes[i]);
@@ -461,8 +461,8 @@ static uint32_t key_hash(const char *key) {
 }
 
 static unsigned *scope_counter(struct shale_config *config, const char *key) {
-	if (strncmp(key, "desktop:", 8) == 0) {
-		return &config->scoped_desktop;
+	if (strncmp(key, "workspace:", 10) == 0) {
+		return &config->scoped_subspace;
 	}
 	if (strncmp(key, "monitor:", 8) == 0) {
 		return &config->scoped_monitor;
@@ -576,7 +576,7 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 		return false;
 	}
 	if (strcmp(key, "monitor.primary") == 0) {
-		shale_events_mark(server, SHALE_EVENTS_SCREENS);
+		shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	}
 	if (strncmp(key, "mirror.", 7) == 0) {
 		shale_mirror_reconcile(server);
@@ -673,13 +673,13 @@ const char *shale_config_get_for_monitor(struct shale_server *server, struct sha
 	return shale_config_get(server, key);
 }
 
-const char *shale_config_get_for_desktop(struct shale_server *server, struct shale_desktop *d,
-					 const char *key) {
+const char *shale_config_get_for_subspace(struct shale_server *server, struct shale_subspace *d,
+					  const char *key) {
 	if (d != NULL) {
 		char scoped[256];
 		const char *v = NULL;
-		if (server->config.scoped_desktop > 0) {
-			scoped_key_name(scoped, sizeof(scoped), "desktop", d->name, key);
+		if (server->config.scoped_subspace > 0) {
+			scoped_key_name(scoped, sizeof(scoped), "workspace", d->name, key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -700,13 +700,13 @@ bool shale_config_set_for_monitor(struct shale_server *server, struct shale_moni
 	return config_set(server, scoped, from_lua, kv.value);
 }
 
-bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desktop *d,
-				  struct shale_config_kv kv, bool from_lua) {
+bool shale_config_set_for_subspace(struct shale_server *server, struct shale_subspace *d,
+				   struct shale_config_kv kv, bool from_lua) {
 	if (d == NULL) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key_name(scoped, sizeof(scoped), "desktop", d->name, kv.key);
+	scoped_key_name(scoped, sizeof(scoped), "workspace", d->name, kv.key);
 	return config_set(server, scoped, from_lua, kv.value);
 }
 
@@ -726,15 +726,15 @@ bool shale_config_parse_bool(const char *text, bool *value) {
 }
 
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
-	return shale_config_get_double_for_desktop(server, NULL, key, fallback);
+	return shale_config_get_double_for_subspace(server, NULL, key, fallback);
 }
 
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback) {
-	return shale_config_get_int_for_desktop(server, NULL, key, fallback);
+	return shale_config_get_int_for_subspace(server, NULL, key, fallback);
 }
 
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback) {
-	return shale_config_get_bool_for_desktop(server, NULL, key, fallback);
+	return shale_config_get_bool_for_subspace(server, NULL, key, fallback);
 }
 
 static void parse_color_value(const char *value, float out[4]) {
@@ -755,27 +755,27 @@ void shale_config_get_color(struct shale_server *server, const char *key, float 
 	parse_color_value(shale_config_get(server, key), out);
 }
 
-double shale_config_get_double_for_desktop(struct shale_server *server, struct shale_desktop *d,
-					   const char *key, double fallback) {
-	const char *v = shale_config_get_for_desktop(server, d, key);
+double shale_config_get_double_for_subspace(struct shale_server *server, struct shale_subspace *d,
+					    const char *key, double fallback) {
+	const char *v = shale_config_get_for_subspace(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
 	return atof(v);
 }
 
-int shale_config_get_int_for_desktop(struct shale_server *server, struct shale_desktop *d,
-				     const char *key, int fallback) {
-	const char *v = shale_config_get_for_desktop(server, d, key);
+int shale_config_get_int_for_subspace(struct shale_server *server, struct shale_subspace *d,
+				      const char *key, int fallback) {
+	const char *v = shale_config_get_for_subspace(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
 	return atoi(v);
 }
 
-bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale_desktop *d,
-				       const char *key, bool fallback) {
-	const char *v = shale_config_get_for_desktop(server, d, key);
+bool shale_config_get_bool_for_subspace(struct shale_server *server, struct shale_subspace *d,
+					const char *key, bool fallback) {
+	const char *v = shale_config_get_for_subspace(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
@@ -784,12 +784,12 @@ bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale
 	return value;
 }
 
-int shale_desktop_border_width(struct shale_server *server, struct shale_desktop *d) {
-	int width = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
+int shale_subspace_border_width(struct shale_server *server, struct shale_subspace *d) {
+	int width = shale_config_get_int_for_subspace(server, d, "border_width", BORDER_WIDTH);
 	return width > 0 ? width : 0;
 }
 
-void shale_config_get_color_for_desktop(struct shale_server *server, struct shale_desktop *d,
-					const char *key, float out[4]) {
-	parse_color_value(shale_config_get_for_desktop(server, d, key), out);
+void shale_config_get_color_for_subspace(struct shale_server *server, struct shale_subspace *d,
+					 const char *key, float out[4]) {
+	parse_color_value(shale_config_get_for_subspace(server, d, key), out);
 }

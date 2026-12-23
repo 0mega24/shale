@@ -41,7 +41,7 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 
 static const char *text_or_empty(const char *s) { return s != NULL ? s : ""; }
 
-static uint32_t live_screen(const struct shale_monitor *m) {
+static uint32_t live_monitor(const struct shale_monitor *m) {
 	if (!shale_monitor_live(m)) {
 		return 0;
 	}
@@ -68,26 +68,25 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 	}
 }
 
-static void collect_screens(struct shale_server *server, const struct shale_records *was,
-			    struct shale_records *now) {
+static void collect_monitors(struct shale_server *server, const struct shale_records *was,
+			     struct shale_records *now) {
 	const struct shale_monitor *primary = shale_primary_monitor(server);
-	/* Space for each screen to have all windows. The records borrow it until the next turn. */
+	/* Space for each monitor to have all windows. The records borrow it until the next turn. */
 	size_t size = ((size_t)wl_list_length(&server->capture_toplevels) + 1) * STACK_ENTRY;
-	size_t screens = 0;
+	size_t monitors = 0;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		screens++;
+		monitors++;
 	}
 	char *stack = server->events->stacks =
-	    shale_xrealloc(server->events->stacks, (screens + 1) * size);
+	    shale_xrealloc(server->events->stacks, (monitors + 1) * size);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m == server->nowhere) {
 			continue;
 		}
-		struct shale_screen_record *r = shale_records_add(now, m->id);
+		struct shale_monitor_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
 		r->connector = m->connector;
 		r->name = m->name;
-		r->role = "";
 		r->connected = shale_monitor_live(m);
 		r->primary = m == primary;
 		write_stack(server, m, stack);
@@ -102,7 +101,7 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 			r->vrr = shale_vrr_get_state(m->output);
 			continue;
 		}
-		const struct shale_screen_record *old = was->rows;
+		const struct shale_monitor_record *old = was->rows;
 		for (size_t i = 0; i < was->count; i++) {
 			if (old[i].head.id == m->id) {
 				r->box = old[i].box;
@@ -123,19 +122,19 @@ static void collect_workspaces(struct shale_server *server, const struct shale_r
 	}
 }
 
-static void collect_sections(struct shale_server *server, const struct shale_records *was,
-			     struct shale_records *now) {
+static void collect_subspaces(struct shale_server *server, const struct shale_records *was,
+			      struct shale_records *now) {
 	(void)was;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		uint32_t order = 0;
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			struct shale_section_record *r = shale_records_add(now, d->id);
-			r->workspace = shale_desktop_workspace(server, d);
-			r->screen = live_screen(m);
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+			struct shale_subspace_record *r = shale_records_add(now, d->id);
+			r->workspace = shale_subspace_workspace(server, d);
+			r->monitor = live_monitor(m);
 			r->order = order++;
 			r->name = d->name;
 			r->layout = d->layout;
-			r->shown = shale_desktop_shown(d) && r->screen != 0;
+			r->shown = shale_subspace_shown(d) && r->monitor != 0;
 		}
 	}
 }
@@ -177,9 +176,9 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 		r->box = toplevel->scratchpad_box;
 		return true;
 	}
-	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
-	r->section = d != NULL ? d->id : 0;
-	r->screen = live_screen(shale_toplevel_monitor(toplevel->server, toplevel));
+	const struct shale_subspace *d = shale_toplevel_subspace(toplevel);
+	r->subspace = d != NULL ? d->id : 0;
+	r->monitor = live_monitor(shale_toplevel_monitor(toplevel->server, toplevel));
 	r->node = n->id;
 	r->mode = mode_of(toplevel);
 	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
@@ -208,9 +207,9 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	if (toplevel != NULL && (toplevel->node != NULL || toplevel->scratchpad_entry != NULL)) {
 		r->window = toplevel->id;
 	}
-	r->screen = live_screen(server->mon);
-	if (r->screen != 0 && server->mon->desk != NULL) {
-		r->section = server->mon->desk->id;
+	r->monitor = live_monitor(server->mon);
+	if (r->monitor != 0 && server->mon->subspace != NULL) {
+		r->subspace = server->mon->subspace->id;
 	}
 }
 
@@ -268,38 +267,31 @@ static const struct ipc_name modes[] = {
 	{name, offsetof(struct shale_##record##_record, member),                                   \
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
-static const struct shale_record_field screen_fields[] = {
-    FIELD(screen, identity, TEXT),
-    FIELD(screen, connector, TEXT),
-    FIELD(screen, name, TEXT),
-    FIELD(screen, role, TEXT),
-    FIELD(screen, stack, IDS),
-    FIELD(screen, connected, BOOL),
-    FIELD(screen, primary, BOOL),
-    FIELD(screen, box, BOX),
-    FIELD(screen, area, BOX),
-    FIELD(screen, scale, SCALE),
-    FIELD(screen, transform, TRANSFORM),
-    FIELD(screen, vrr, VRR),
-    FIELD(screen, zoom, SCALE),
+static const struct shale_record_field monitor_fields[] = {
+    FIELD(monitor, identity, TEXT),  FIELD(monitor, connector, TEXT),
+    FIELD(monitor, name, TEXT),	     FIELD(monitor, stack, IDS),
+    FIELD(monitor, connected, BOOL), FIELD(monitor, primary, BOOL),
+    FIELD(monitor, box, BOX),	     FIELD(monitor, area, BOX),
+    FIELD(monitor, scale, SCALE),    FIELD(monitor, transform, TRANSFORM),
+    FIELD(monitor, vrr, VRR),	     FIELD(monitor, zoom, SCALE),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),
 };
-static const struct shale_record_field section_fields[] = {
-    FIELD(section, name, TEXT),
-    FIELD(section, workspace, ID),
-    FIELD(section, screen, ID),
-    FIELD(section, order, NUMBER),
-    WORDS(section, layout, WORD, ipc_layouts),
-    FIELD(section, shown, BOOL),
+static const struct shale_record_field subspace_fields[] = {
+    FIELD(subspace, name, TEXT),
+    FIELD(subspace, workspace, ID),
+    FIELD(subspace, monitor, ID),
+    FIELD(subspace, order, NUMBER),
+    WORDS(subspace, layout, WORD, ipc_layouts),
+    FIELD(subspace, shown, BOOL),
 };
 static const struct shale_record_field window_fields[] = {
     FIELD(window, title, TEXT),
     FIELD(window, app_id, TEXT),
     FIELD(window, identifier, TEXT),
-    FIELD(window, section, ID),
-    FIELD(window, screen, ID),
+    FIELD(window, subspace, ID),
+    FIELD(window, monitor, ID),
     FIELD(window, node, ID),
     WORDS(window, mode, WORD, modes),
     FIELD(window, fullscreen, BOOL),
@@ -312,8 +304,8 @@ static const struct shale_record_field window_fields[] = {
 };
 static const struct shale_record_field focus_fields[] = {
     FIELD(focus, window, ID),
-    FIELD(focus, screen, ID),
-    FIELD(focus, section, ID),
+    FIELD(focus, monitor, ID),
+    FIELD(focus, subspace, ID),
 };
 
 static const struct shale_record_field session_fields[] = {
@@ -337,9 +329,9 @@ static const struct shale_record_field overview_fields[] = {
 	 single,	collect}
 
 const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
-    [SHALE_RECORD_SCREEN] = TYPE(screen, false, collect_screens),
+    [SHALE_RECORD_MONITOR] = TYPE(monitor, false, collect_monitors),
     [SHALE_RECORD_WORKSPACE] = TYPE(workspace, false, collect_workspaces),
-    [SHALE_RECORD_SECTION] = TYPE(section, false, collect_sections),
+    [SHALE_RECORD_SUBSPACE] = TYPE(subspace, false, collect_subspaces),
     [SHALE_RECORD_WINDOW] = TYPE(window, false, collect_windows),
     [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
     [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),

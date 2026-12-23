@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* A private window has the rule option capture=off: it is on the screen, and black in every picture
- * of the screen. Each client that takes a picture (wlr-screencopy, ext-image-copy-capture) reads
- * the buffer of the commit event of the output. The listener here comes
- * before theirs and gives them a copy of that buffer with the private pixels painted over. Only
- * what changed is copied. If that fails they get no buffer. A capture of the window alone has no
- * source: see shale_toplevel_capture_create. */
+/* A private window has the rule option capture=off: it is on the monitor, and black in every
+ * picture of the monitor. Each client that takes a picture (wlr-screencopy, ext-image-copy-capture)
+ * reads the buffer of the commit event of the output. The listener here comes before theirs and
+ * gives them a copy of that buffer with the private pixels painted over. Only what changed is
+ * copied. If that fails they get no buffer. A capture of the window alone has no source: see
+ * shale_toplevel_capture_create. */
 #include <scenefx/types/fx/blur_data.h>
 #include <wlr/render/pass.h>
 #include <wlr/render/swapchain.h>
@@ -262,7 +262,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	pixman_region32_t region;
 	find_pixels(output, frame, &region);
 	output->private_shown = pixman_region32_not_empty(&region);
-	/* Each client that takes a picture holds this lock, and so does a mirror of this screen.
+	/* Each client that takes a picture holds this lock, and so does a mirror of this monitor.
 	 * The zoom holds one too, and reads nothing. */
 	if (output->private_shown &&
 	    output->wlr_output->attach_render_locks > (output->zoom > 1 ? 1 : 0)) {

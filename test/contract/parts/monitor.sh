@@ -1,9 +1,9 @@
 # monitor subject: workspaces, rename, scale and pos for the current monitor. The commands table has the focus and the swap.
 
-"$SHALEC_BIN" monitor -n eDP-1 || fail "monitor -n eDP-1 before bspwm desktop ring failed"
+"$SHALEC_BIN" monitor -n eDP-1 || fail "monitor -n eDP-1 before bspwm subspace ring failed"
 # A line takes the name that a command gave.
 workspaces 'for n in ("1234567890"):gmatch(".") do workspace(n, {"eDP-1"}) end'
-out=$("$SHALEC_BIN" query -D)
+out=$("$SHALEC_BIN" query --subspaces)
 [ "$out" = "1
 2
 3
@@ -13,18 +13,18 @@ out=$("$SHALEC_BIN" query -D)
 7
 8
 9
-0" ] || fail "query -D after bspwm desktop ring expected 1..0, got '$out'"
+0" ] || fail "query --subspaces after bspwm subspace ring expected 1..0, got '$out'"
 workspace_1_tree=$("$SHALEC_BIN" query -T)
-"$SHALEC_BIN" workspace -f 2 || fail "workspace -f 2 failed"
+"$SHALEC_BIN" subspace -f 2 || fail "subspace -f 2 failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":3,"type":"tree","root":null}' ] ||
+[ "$out" = '{"version":4,"type":"tree","root":null}' ] ||
 	fail "workspace 2 should have an independent empty tree, got '$out'"
-"$SHALEC_BIN" workspace -f 1 || fail "workspace -f 1 failed"
+"$SHALEC_BIN" subspace -f 1 || fail "subspace -f 1 failed"
 out=$("$SHALEC_BIN" query -T)
 [ "$out" = "$workspace_1_tree" ] \
 	|| fail "workspace 1 should keep its own BSP tree after switching away, got '$out'"
 workspaces 'workspace("phase3", {"any"})'
-"$SHALEC_BIN" desktop --add-void || fail "desktop --add-void (for the sizes) failed"
+"$SHALEC_BIN" subspace --add-void || fail "subspace --add-void (for the sizes) failed"
 
 "$SHALEC_BIN" monitor -n mon0 || fail "monitor -n mon0 failed"
 out=$("$SHALEC_BIN" query -M)

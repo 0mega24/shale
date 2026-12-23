@@ -8,8 +8,8 @@
 #include <unistd.h>
 #include <xcb/xcb.h>
 int main(void) {
-	int screen_number;
-	xcb_connection_t *c = xcb_connect(NULL, &screen_number);
+	int monitor_number;
+	xcb_connection_t *c = xcb_connect(NULL, &monitor_number);
 	assert(!xcb_connection_has_error(c));
 	xcb_screen_t *s = xcb_setup_roots_iterator(xcb_get_setup(c)).data;
 	bool menu_mode = getenv("SHALE_OVERLAY_MENU") != NULL;

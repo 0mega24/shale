@@ -18,24 +18,24 @@ bool shale_text_copy(char *target, size_t size, const char *text);
  * sees, so that later steps start from it. A plug or an unplug does not: the old focus returns. */
 void shale_model_store_focus(struct shale_model *model);
 
-/* Makes the sections that the config lines give for the screens so far, and drops the others. */
+/* Makes the subspaces that the config lines give for the monitors so far, and drops the others. */
 void shale_rules_apply(struct shale_model *model);
 
-/* The screen with the focus. While all are away, the last one that had it. */
-shale_id shale_screen_find_newest(const struct shale_model *model);
+/* The monitor with the focus. While all are away, the last one that had it. */
+shale_id shale_core_monitor_find_newest(const struct shale_model *model);
 
 /* The window, or the parent of a parent of it. */
 bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
 			       shale_id ancestor);
 
-/* A line names the screen, or gives it a section with "each". */
-bool shale_screen_is_listed(const struct shale_model *model, shale_id id);
+/* A line names the monitor, or gives it a subspace with "each". */
+bool shale_core_monitor_is_listed(const struct shale_model *model, shale_id id);
 
-/* The workspace becomes the newest one on each screen that has a section of it. */
+/* The workspace becomes the newest one on each monitor that has a subspace of it. */
 void shale_workspace_touch(struct shale_model *model, shale_id workspace);
 
-/* The screen showed the workspace at that time, or later. */
-void shale_view_touch(struct shale_model *model, shale_id screen, shale_id workspace,
+/* The monitor showed the workspace at that time, or later. */
+void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id workspace,
 		      uint64_t shown);
 
 /* The first part of a split box. */
@@ -49,7 +49,8 @@ void shale_box_split(struct shale_box box, struct split split, const int cells[2
 		     struct shale_box parts[2]);
 /* Not larger than the area, and inside it. */
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
-int shale_section_min_size(const struct shale_model *model, struct shale_box area, bool stacked);
+int shale_core_subspace_min_size(const struct shale_model *model, struct shale_box area,
+				 bool stacked);
 
 static inline bool shale_direction_is_stacked(enum shale_direction direction) {
 	return direction == SHALE_NORTH || direction == SHALE_SOUTH;
@@ -64,7 +65,7 @@ static inline int shale_box_extent(struct shale_box box, bool stacked) {
 	return stacked ? box.height : box.width;
 }
 
-static inline bool shale_node_is_empty(const struct shale_node *node) {
+static inline bool shale_core_node_is_empty(const struct shale_core_node *node) {
 	return node->window == 0 && node->child[0] == 0;
 }
 
@@ -78,28 +79,31 @@ static inline bool shale_window_is_tiled(const struct shale_window *window) {
 	return shale_window_has_space(window) && window->fullscreen == 0;
 }
 
-/* Tree. The windows of a section that have no cell are not in it. */
+/* Tree. The windows of a subspace that have no cell are not in it. */
 /* A window that opens takes a waiting cell, and false means that no cell has room for two. */
-bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool opens);
-bool shale_node_insert_beside(struct shale_model *model, struct shale_window *window,
-			      shale_id target, enum shale_direction side);
+bool shale_core_node_insert(struct shale_model *model, struct shale_window *window, bool opens);
+bool shale_core_node_insert_beside(struct shale_model *model, struct shale_window *window,
+				   shale_id target, enum shale_direction side);
 /* The cell is open and has room for a new cell beside it. */
-bool shale_node_takes_neighbor(const struct shale_model *model, const struct shale_section *section,
-			       shale_id cell);
-bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *window,
-			       shale_id cell);
-bool shale_node_can_insert_beside(const struct shale_model *model,
-				  const struct shale_window *window,
-				  const struct shale_window *target, enum shale_direction side);
+bool shale_core_node_takes_neighbor(const struct shale_model *model,
+				    const struct shale_core_subspace *subspace, shale_id cell);
+bool shale_core_node_insert_next_to(struct shale_model *model, struct shale_window *window,
+				    shale_id cell);
+bool shale_core_node_can_insert_beside(const struct shale_model *model,
+				       const struct shale_window *window,
+				       const struct shale_window *target,
+				       enum shale_direction side);
 /* It can be split and swapped: it is empty, or its window is tiled. */
-bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
-struct shale_section *shale_node_find_section(const struct shale_model *model, shale_id id);
-/* The whole tree of a section goes beside the tree of another one. False: the table is full. */
-bool shale_node_merge(struct shale_model *model, struct shale_section *from,
-		      struct shale_section *to);
-void shale_node_unlink(struct shale_model *model, struct shale_window *window);
+bool shale_core_node_is_open_cell(const struct shale_model *model,
+				  const struct shale_core_node *node);
+struct shale_core_subspace *shale_core_node_find_subspace(const struct shale_model *model,
+							  shale_id id);
+/* The whole tree of a subspace goes beside the tree of another one. False: the table is full. */
+bool shale_core_node_merge(struct shale_model *model, struct shale_core_subspace *from,
+			   struct shale_core_subspace *to);
+void shale_core_node_unlink(struct shale_model *model, struct shale_window *window);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
-shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
-			      bool forward);
+shale_id shale_core_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
+				   bool forward);
 
 #endif

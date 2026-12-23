@@ -23,7 +23,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # shale-dsz.3: startup focus goes to the primary monitor, not the first output that binds.
-# tm_lines <the screens of the third section>
+# tm_lines <the monitors of the third subspace>
 tm_lines() {
 	echo "config({[\"monitor.primary\"] = \"HEADLESS-3\"}) workspace(\"alpha\", {\"HEADLESS-1\"})
 workspace(\"beta\", {\"HEADLESS-2\"}) workspace(\"gamma\", {$1}) workspace(\"gamma-extra\", {$1})"
@@ -43,13 +43,13 @@ focused=$("$SHALEC_BIN" query -M -m focused)
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to second monitor failed"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to third monitor failed"
 
-out=$("$SHALEC_BIN" query -m focused -D)
+out=$("$SHALEC_BIN" query -m focused --subspaces)
 [ "$out" = "gamma
-gamma-extra" ] || fail "third monitor desktop ring expected gamma/gamma-extra, got '$out'"
-out=$("$SHALEC_BIN" query -m prev -D)
-[ "$out" = "beta" ] || fail "second monitor desktop ring expected beta, got '$out'"
-out=$("$SHALEC_BIN" query -m next -D)
-[ "$out" = "alpha" ] || fail "wrapped first monitor desktop ring expected alpha, got '$out'"
+gamma-extra" ] || fail "third monitor subspace ring expected gamma/gamma-extra, got '$out'"
+out=$("$SHALEC_BIN" query -m prev --subspaces)
+[ "$out" = "beta" ] || fail "second monitor subspace ring expected beta, got '$out'"
+out=$("$SHALEC_BIN" query -m next --subspaces)
+[ "$out" = "alpha" ] || fail "wrapped first monitor subspace ring expected alpha, got '$out'"
 
 # shale-y9w.3.2: repeated cycles keep every window reachable, with a line that names only the side
 # monitor (its windows wait) and with one that names the first monitor too. SIGHUP removes the side one,
@@ -88,7 +88,7 @@ for rc_policy in park collapse; do
 		[ -n "$(rc_state RcMain)" ] || fail "$rc_tag: RcMain lost"
 		wait_until "$rc_tag: focus after the unplug" 3 focus_valid
 		if [ "$rc_policy" = park ]; then
-			# A parked monitor has no screen: focus on it is rejected.
+			# A parked monitor has no monitor: focus on it is rejected.
 			"$SHALEC_BIN" monitor -f "$rc_side" 2>/dev/null &&
 				fail "$rc_tag: focus of a parked monitor was accepted"
 			[ "$("$SHALEC_BIN" query -M -m focused)" != "$rc_side" ] ||
