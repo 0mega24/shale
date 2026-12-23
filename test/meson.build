@@ -529,7 +529,7 @@ if wayland_client.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
-    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard']
+    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
       input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif
