@@ -337,6 +337,7 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 /* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
 	shale_history_add(server, toplevel->node);
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
 		if (d == NULL) {
@@ -397,6 +398,7 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	struct wlr_seat *seat = server->seat;
 	struct wlr_xdg_popup *menu = open_menu(server);
 	struct wlr_surface *owner = menu != NULL ? shale_popup_owner(menu->base->surface) : NULL;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
 	}

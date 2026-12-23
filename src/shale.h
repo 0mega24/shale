@@ -2045,11 +2045,12 @@ bool shale_workspaces_init(struct shale_server *server);
 void shale_workspaces_finish(struct shale_server *server);
 void shale_workspaces_schedule(struct shale_server *server);
 
-/* The state records of src/events/, as bits. A window has a mark of its own. */
+/* The state records of src/events/, as bits. A window (1 << 3) has a mark of its own. */
 enum shale_events_kind {
 	SHALE_EVENTS_SCREENS = 1 << 0,
 	SHALE_EVENTS_WORKSPACES = 1 << 1,
 	SHALE_EVENTS_SECTIONS = 1 << 2,
+	SHALE_EVENTS_FOCUS = 1 << 4,
 };
 void shale_events_init(struct shale_server *server);
 void shale_events_finish(struct shale_server *server);

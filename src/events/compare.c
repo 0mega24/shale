@@ -11,7 +11,7 @@ static char **string_of(const struct shale_record_field *field, void *row) {
 /* The new record gets its own strings, the old one's where they are equal: after this, two records
  * are equal when their bytes are. */
 static void own_strings(const struct shale_record_type *type, void *was, void *now) {
-	for (size_t i = 0; i < type->field_count && type->fields[i].string; i++) {
+	for (size_t i = 0; i < type->field_count && type->fields[i].kind == SHALE_FIELD_TEXT; i++) {
 		char **to = string_of(&type->fields[i], now);
 		if (was != NULL && strcmp(*string_of(&type->fields[i], was), *to) == 0) {
 			*to = *string_of(&type->fields[i], was);
@@ -42,7 +42,7 @@ static const char *difference(const struct shale_record_type *type, const char *
 
 /* Frees the strings of a record, but not those that the new one took over. */
 static void free_strings(const struct shale_record_type *type, void *row, void *now) {
-	for (size_t i = 0; i < type->field_count && type->fields[i].string; i++) {
+	for (size_t i = 0; i < type->field_count && type->fields[i].kind == SHALE_FIELD_TEXT; i++) {
 		char *string = *string_of(&type->fields[i], row);
 		if (now == NULL || *string_of(&type->fields[i], now) != string) {
 			free(string);
@@ -62,6 +62,18 @@ static void send_geometry(struct shale_server *server, const struct shale_screen
 				.geometry = now->box,
 				.content = now->area};
 	shale_ipc_emit(server, &e);
+}
+
+/* The windows of a section go to another screen with it, and nobody marks each of them. */
+static void move_windows(struct shale_events *events, const struct shale_section_record *section) {
+	struct shale_records *windows = &events->records[SHALE_RECORD_WINDOW];
+	for (size_t i = 0; i < windows->count; i++) {
+		struct shale_window_record *window = shale_records_row(windows, i);
+		if (window->section == section->head.id && window->screen != section->screen) {
+			window->screen = section->screen;
+			window->head.revision = section->head.revision;
+		}
+	}
 }
 
 static void require_mark(bool marked, const struct shale_record_type *type, uint32_t id,
@@ -90,6 +102,8 @@ static void compare_record(struct shale_events *events, enum shale_record_kind k
 	events->changed = true;
 	if (kind == SHALE_RECORD_SCREEN) {
 		send_geometry(events->server, (void *)was, (void *)now);
+	} else if (kind == SHALE_RECORD_SECTION) {
+		move_windows(events, (void *)now);
 	}
 	if (was != NULL) {
 		free_strings(type, was, now);
@@ -145,7 +159,8 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 
 static void end_turn(void *data) {
 	struct shale_events *events = data;
-	unsigned int marked = events->marked;
+	/* The focus is one small record, and a turn that marks something else can move it too. */
+	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {

@@ -97,7 +97,7 @@ class Session:
             key.data()
 
     def wait(self, condition, what):
-        """Returns the first true value of condition()."""
+        """Returns the first true value of condition(). what: a text, or a function that gives it."""
         end = time.monotonic() + HANG
         while True:
             self.poll()
@@ -105,7 +105,7 @@ class Session:
             if value:
                 return value
             left = end - time.monotonic()
-            assert left > 0, f'hang: waited {HANG} s for {what}'
+            assert left > 0, f'hang: waited {HANG} s for {what() if callable(what) else what}'
             assert self.server.poll() is None, f'shale ended with status {self.server.returncode}'
             self.poll(left)
 

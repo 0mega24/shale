@@ -182,5 +182,6 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	}
 	if (server->focused_toplevel == toplevel) {
 		server->mon = monitor;
+		shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	}
 }

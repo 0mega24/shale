@@ -5,9 +5,11 @@
 #include <yyjson.h>
 
 #include "events/events.h"
+#include "ipc.h"
 
 /* The kinds that a client gets, in the order of the message. */
-static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_WINDOW};
+static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN, SHALE_RECORD_WINDOW,
+						    SHALE_RECORD_FOCUS};
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
 
@@ -100,14 +102,66 @@ static yyjson_mut_val *text_value(yyjson_mut_doc *doc, const char *text) {
 	return yyjson_mut_strncpy(doc, valid, used);
 }
 
+static yyjson_mut_val *box_value(yyjson_mut_doc *doc, const struct wlr_box *box) {
+	yyjson_mut_val *object = yyjson_mut_obj(doc);
+	yyjson_mut_obj_add_int(doc, object, "x", box->x);
+	yyjson_mut_obj_add_int(doc, object, "y", box->y);
+	yyjson_mut_obj_add_int(doc, object, "width", box->width);
+	yyjson_mut_obj_add_int(doc, object, "height", box->height);
+	return object;
+}
+
+static yyjson_mut_val *flags_value(yyjson_mut_doc *doc, const struct ipc_name *words,
+				   unsigned int flags) {
+	yyjson_mut_val *list = yyjson_mut_arr(doc);
+	for (const struct ipc_name *word = words; word->name != NULL; word++) {
+		if (flags & (unsigned int)word->value) {
+			yyjson_mut_arr_add_str(doc, list, word->name);
+		}
+	}
+	return list;
+}
+
+static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_record_field *field,
+				   const void *at) {
+	switch (field->kind) {
+	case SHALE_FIELD_TEXT:
+		return text_value(doc, *(const char *const *)at);
+	case SHALE_FIELD_ID:
+		if (*(const uint32_t *)at == 0) {
+			return yyjson_mut_null(doc);
+		}
+		return yyjson_mut_uint(doc, *(const uint32_t *)at);
+	case SHALE_FIELD_NUMBER:
+		return yyjson_mut_uint(doc, *(const uint32_t *)at);
+	case SHALE_FIELD_SCALE:
+		return yyjson_mut_float(doc, *(const float *)at);
+	case SHALE_FIELD_BOOL:
+		return yyjson_mut_bool(doc, *(const bool *)at);
+	case SHALE_FIELD_BOX:
+		return box_value(doc, at);
+	case SHALE_FIELD_TRANSFORM:
+		return yyjson_mut_str(
+		    doc, shale_output_transform_name(*(const enum wl_output_transform *)at));
+	case SHALE_FIELD_WORD:
+		return yyjson_mut_str(doc, ipc_name_of(field->words, *(const int *)at, ""));
+	case SHALE_FIELD_FLAGS:
+		return flags_value(doc, field->words, *(const unsigned int *)at);
+	}
+	return NULL;
+}
+
 static yyjson_mut_val *record_value(yyjson_mut_doc *doc, const struct shale_record_type *type,
 				    const struct shale_record *record) {
 	yyjson_mut_val *object = yyjson_mut_obj(doc);
-	yyjson_mut_obj_add_uint(doc, object, "id", record->id);
-	for (size_t i = 0; i < type->field_count && type->fields[i].string; i++) {
+	if (!type->single) {
+		yyjson_mut_obj_add_uint(doc, object, "id", record->id);
+	}
+	for (size_t i = 0; i < type->field_count; i++) {
 		const struct shale_record_field *field = &type->fields[i];
-		const char *text = *(const char *const *)((const char *)record + field->offset);
-		yyjson_mut_obj_add_val(doc, object, field->name, text_value(doc, text));
+		yyjson_mut_obj_add_val(
+		    doc, object, field->name,
+		    field_value(doc, field, (const char *)record + field->offset));
 	}
 	return object;
 }
@@ -120,8 +174,14 @@ static void add_entry(yyjson_mut_doc *doc, yyjson_mut_val *map, uint32_t id,
 	yyjson_mut_obj_add(map, yyjson_mut_strcpy(doc, key), value);
 }
 
-static void add_map(yyjson_mut_doc *doc, yyjson_mut_val *root, const struct shale_record_type *type,
-		    yyjson_mut_val *map) {
+/* The map of a kind, or its one record. */
+static void add_kind(yyjson_mut_doc *doc, yyjson_mut_val *root,
+		     const struct shale_record_type *type, yyjson_mut_val *map) {
+	if (type->single) {
+		yyjson_mut_obj_add(root, yyjson_mut_str(doc, type->name),
+				   yyjson_mut_obj_get(map, "1"));
+		return;
+	}
 	char key[32];
 	snprintf(key, sizeof(key), "%ss", type->name);
 	yyjson_mut_obj_add(root, yyjson_mut_strcpy(doc, key), map);
@@ -139,7 +199,7 @@ char *shale_full_message(const struct shale_events *events, size_t *length) {
 			const struct shale_record *record = shale_records_row(records, i);
 			add_entry(doc, map, record->id, record_value(doc, type, record));
 		}
-		add_map(doc, root, type, map);
+		add_kind(doc, root, type, map);
 	}
 	return end(doc, length);
 }
@@ -168,7 +228,7 @@ char *shale_patch_message(const struct shale_events *events, uint64_t since,
 			}
 		}
 		if (yyjson_mut_obj_size(map) > 0) {
-			add_map(doc, root, type, map);
+			add_kind(doc, root, type, map);
 			empty = false;
 		}
 	}
