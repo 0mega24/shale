@@ -7,17 +7,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 
-RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(4))
+RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(5))
 RULES += ''.join(f'rule("{screen}{i}", {{state = "floating"}})\n' for screen in 'abc' for i in (2, 3))
-CHANGES = {  # on the first screen, and the window that gets the focus
-    'the focus goes to another tile': 'a1',
-    'the focus goes to the window that has it': 'a1',
-    'the focus goes to a floating window': 'a2',
-    'the focus goes to a floating window that lies below another': 'a3',
-    'the focus goes back to a tile': 'a0',
+ANIMATION = ''.join(f'config("animation.{key}", {value})\n' for key, value in
+                    {'profile': '"skippy"', 'move': 250, 'resize': 250}.items())
+SLOW = 'an edge moves by 3 pixels in a second'  # most steps change nothing, and no frame brings the next one
+CHANGES = {  # on the first screen: the least and the most frames that it draws, and the command
+    'the focus goes to another tile': (1, 9, 'node', 'a1', '-f'),
+    'the focus goes to the window that has it': (0, 0, 'node', 'a1', '-f'),
+    'the focus goes to a floating window': (1, 9, 'node', 'a2', '-f'),
+    'the focus goes to a floating window that lies below another': (1, 9, 'node', 'a3', '-f'),
+    'the focus goes back to a tile': (1, 9, 'node', 'a0', '-f'),
+    SLOW: (5, 99, 'node', 'a0', '-z', 'right', '3', '0'),
+    'the tiles swap': (6, 99, 'node', 'a0', '-s', 'a1'),
+    'a window floats': (6, 99, 'node', 'a1', '-t', 'floating'),
+    'it is a tile again': (6, 99, 'node', 'a1', '-t', 'tiled'),
+    'a window opens': (6, 99, 'open', 'a4'),
+    'a window closes': (6, 99, 'close', 'a4'),
 }
 
-with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + RULES, WLR_HEADLESS_OUTPUTS='3') as session:
+with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + ANIMATION + RULES, WLR_HEADLESS_OUTPUTS='3') as session:
     for i, screen in enumerate('abc', 1):
         session.ipc('monitor', f'HEADLESS-{i}', '-d', screen)
     client = session.client()
@@ -34,11 +43,20 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
 
     ids = {w['app_id']: w['id'] for w in session.query('--windows')}
     session.ipc('node', '-f', ids['a0'])
-    for change, window in CHANGES.items():
+    wrong = []
+    for change, (least, most, verb, window, *args) in CHANGES.items():
+        session.ipc('config', 'animation.resize', '1000' if change == SLOW else '250')
         before = frames()
-        session.ipc('node', '-f', ids[window])
+        if verb == 'node':
+            session.ipc('node', ids[window], *[ids.get(arg, arg) for arg in args])
+        else:
+            client(verb, window)
         time.sleep(.1)
         drawn = [now - then for now, then in zip(frames(), before)]
-        assert drawn[1:] == [0, 0], f'{change}: the screens draw {drawn} frames'
-        assert (drawn[0] > 0) == ('has it' not in change), f'{change}: the first screen draws {drawn[0]} frames'
+        # When a client commits, wlroots sets its size back until shale scales it again, which can reach
+        # over the edge: a frame for the new size of each of two windows.
+        beside = 2 if least > 1 else 0
+        if not least <= drawn[0] <= most or drawn[1] > beside or drawn[2]:
+            wrong.append(f'{change}: the screens draw {drawn} frames, not {least} to {most}, {beside} and 0')
+    assert not wrong, '\n'.join(wrong)
     client.kill()
