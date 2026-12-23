@@ -86,7 +86,7 @@ static void *must(void *object) {
 
 /* A new buffer of one grey, with a white cursor if its place is not 0; the server keeps the memory
  * until it releases it. */
-static struct wl_buffer *make_buffer(int width, int height, uint32_t format, int cursor) {
+static struct wl_buffer *make_buffer(int width, int height, int cursor, uint32_t format) {
 	int size = width * height * 4;
 	int fd = memfd_create("shale-test", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, size) != 0) {
@@ -114,7 +114,7 @@ static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
 static const struct wl_buffer_listener buffer_listener = {.release = buffer_release};
 
 static void draw(struct wl_surface *surface, int width, int height) {
-	struct wl_buffer *buffer = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888, 0);
+	struct wl_buffer *buffer = make_buffer(width, height, 0, WL_SHM_FORMAT_XRGB8888);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, width, height);
@@ -128,7 +128,7 @@ static void window_draw(struct window *w, bool only_cursor) {
 	int width = w->width >= 8 ? w->width & ~7 : 200, height = w->height > 0 ? w->height : 150;
 	int cursor = w->margin + 40;
 	struct wl_buffer *buffer = make_buffer(width + 2 * w->margin, height + 2 * w->margin,
-					       WL_SHM_FORMAT_XRGB8888, w->cursor ? cursor : 0);
+					       w->cursor ? cursor : 0, WL_SHM_FORMAT_XRGB8888);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_surface_attach(w->surface, buffer, 0, 0);
 	if (only_cursor) {
@@ -458,7 +458,7 @@ static void session_done(void *data, UNUSED struct ext_image_copy_capture_sessio
 	if (!first) {
 		wl_buffer_destroy(c->buffer);
 	}
-	c->buffer = make_buffer(c->width, c->height, c->format, 0);
+	c->buffer = make_buffer(c->width, c->height, 0, c->format);
 	if (first) {
 		capture_next(c);
 	}

@@ -2621,6 +2621,13 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.request_fullscreen, &toplevel->request_fullscreen);
 }
 
+/* Where the content of the window starts, whatever its size in the tile. */
+static void content_origin(const struct shale_toplevel *toplevel, int *x, int *y) {
+	wlr_scene_node_coords(&toplevel->scene_tree->node, x, y);
+	*x += toplevel->content_pad_x;
+	*y += toplevel->content_pad_y;
+}
+
 static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup,
 			     struct wlr_box *box) {
 	struct wlr_surface *root = popup->parent;
@@ -2643,6 +2650,7 @@ static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup
 	int x, y;
 	wlr_scene_node_coords(&tree->node, &x, &y);
 	if (xdg) {
+		content_origin(tree->node.data, &x, &y);
 		x -= xdg->geometry.x;
 		y -= xdg->geometry.y;
 	}
@@ -2692,8 +2700,7 @@ static bool popup_sync_tree(struct shale_popup *popup) {
 	if (visible) {
 		struct shale_toplevel *toplevel = popup->tree->node.data;
 		if (toplevel != NULL) {
-			x += toplevel->content_pad_x;
-			y += toplevel->content_pad_y;
+			content_origin(toplevel, &x, &y);
 		}
 		wlr_scene_node_set_position(&popup->tree->node, x, y);
 	}
