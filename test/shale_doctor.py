@@ -7,10 +7,11 @@ import subprocess
 import sys
 import tempfile
 
-BUSCTL = '''#!/bin/sh
+BUSCTL = r'''#!/bin/sh
 case "$*" in
 *AvailableSourceTypes) [ -n "$SOURCES" ] && echo "u $SOURCES" ;;
-*Locked) [ -n "$LOCKED" ] && echo "b $LOCKED" ;;
+*introspect*org.freedesktop.Secret.Collection)
+	[ -n "$LOCKED" ] && printf '.Label property s "Login" emits-change\n.Locked property b %s emits-change\n' "$LOCKED" ;;
 *list*) [ -z "$NO_BUS" ] && for name in $NAMES; do echo "$name 42 stub user :1.1 - - -"; done ;;
 *) exit 1 ;;
 esac
