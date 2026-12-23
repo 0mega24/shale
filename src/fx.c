@@ -206,6 +206,11 @@ bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel) {
 	}
 	toplevel->blur->node.data = toplevel;
 	wlr_scene_node_set_enabled(&toplevel->blur->node, false);
+	toplevel->backdrop = wlr_scene_optimized_blur_create(toplevel->scene_tree, 0, 0);
+	if (toplevel->backdrop == NULL) {
+		return false;
+	}
+	wlr_scene_node_set_enabled(&toplevel->backdrop->node, false);
 	return true;
 }
 
@@ -475,6 +480,9 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 					if (child == &top->blur->node) {
 						return SHALE_BLUR_PATH_CACHED;
 					}
+					if (child == &top->backdrop->node) {
+						continue;
+					}
 					if (backdrop_intersects(child, x - top->blur->node.x,
 								y - top->blur->node.y, &box)) {
 						stats->blocker = child;
@@ -649,6 +657,218 @@ static void enable_cache(struct shale_output *output, bool used) {
 	}
 }
 
+/* --- the cached backdrop of one window */
+struct backdrop_walk {
+	const struct wlr_scene_node *end;
+	struct wlr_box sample;
+	uint64_t hash;
+	bool is_private; /* a recorder must not get its colors */
+};
+
+static void hash_bytes(uint64_t *hash, const void *data, size_t size) {
+	for (const unsigned char *at = data, *end = at + size; at < end; at++) {
+		*hash = (*hash ^ *at) * 0x100000001b3;
+	}
+}
+
+#define HASH(walk, value) hash_bytes(&(walk)->hash, &(value), sizeof(value))
+/* All that a rectangle, a shadow or a blur is made of comes after its node. */
+#define HASH_BODY(walk, item)                                                                      \
+	hash_bytes(&(walk)->hash, (const char *)(item) + sizeof((item)->node),                     \
+		   sizeof(*(item)) - sizeof((item)->node))
+
+static void hash_leaf(struct shale_server *server, struct backdrop_walk *walk,
+		      struct wlr_scene_node *node) {
+	switch (node->type) {
+	case WLR_SCENE_NODE_BUFFER: {
+		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+		struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(buffer);
+		if (surface != NULL) {
+			HASH(walk, surface->surface->current.seq);
+			walk->is_private |= shale_private_surface(server, surface->surface);
+		}
+		HASH(walk, buffer->buffer);
+		HASH(walk, buffer->opacity);
+		HASH(walk, buffer->corners);
+		HASH(walk, buffer->src_box);
+		HASH(walk, buffer->dst_width);
+		HASH(walk, buffer->dst_height);
+		HASH(walk, buffer->transform);
+		break;
+	}
+	case WLR_SCENE_NODE_RECT:
+		HASH_BODY(walk, wlr_scene_rect_from_node(node));
+		break;
+	case WLR_SCENE_NODE_SHADOW:
+		HASH_BODY(walk, wlr_scene_shadow_from_node(node));
+		break;
+	case WLR_SCENE_NODE_BLUR:
+		HASH_BODY(walk, wlr_scene_blur_from_node(node));
+		break;
+	default:
+		break;
+	}
+}
+
+/* Goes up through the scene to the end node; true when it is there. */
+static bool hash_backdrop(struct shale_server *server, struct backdrop_walk *walk,
+			  struct wlr_scene_node *node, int x, int y) {
+	if (node == walk->end) {
+		return true;
+	}
+	if (!node->enabled) {
+		return false;
+	}
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			if (hash_backdrop(server, walk, child, x + node->x, y + node->y)) {
+				return true;
+			}
+		}
+	} else if (node->type != WLR_SCENE_NODE_OPTIMIZED_BLUR &&
+		   backdrop_intersects(node, x, y, &walk->sample)) {
+		int at[] = {x + node->x, y + node->y};
+		HASH(walk, at);
+		hash_leaf(server, walk, node);
+	}
+	return false;
+}
+
+/* The screen has one cache picture. In the box of a window it holds the backdrop of that window, so
+ * nothing else there may read the picture of the background. */
+static bool background_read_in(struct shale_output *output, const struct wlr_box *box) {
+	struct wlr_box part;
+	int x, y;
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &output->server->capture_toplevels, capture_link) {
+		if (top != output->backdrop_owner && top->blur != NULL &&
+		    top->blur->should_only_blur_bottom_layer &&
+		    wlr_scene_node_coords(&top->blur->node, &x, &y) &&
+		    wlr_box_intersection(
+			&part, box, &(struct wlr_box){x, y, top->blur->width, top->blur->height})) {
+			return true;
+		}
+	}
+	struct shale_layer_surface *layer;
+	wl_list_for_each(layer, &output->server->layer_surfaces, link) {
+		if (layer->blur != NULL && layer->blur->should_only_blur_bottom_layer &&
+		    wlr_scene_node_coords(&layer->blur->node, &x, &y) &&
+		    wlr_box_intersection(
+			&part, box,
+			&(struct wlr_box){x, y, layer->blur->width, layer->blur->height})) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void release_backdrop(struct shale_output *output) {
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &output->server->capture_toplevels, capture_link) {
+		if (top == output->backdrop_owner) {
+			wlr_scene_node_set_enabled(&top->backdrop->node, false);
+			top->blur_automatic_cache = false;
+			wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur, false);
+		}
+	}
+	output->backdrop_owner = NULL;
+}
+
+/* Whether all under the window is as in the last frame, and nothing of it is private. */
+static bool backdrop_same(struct shale_output *output, struct shale_toplevel *top,
+			  const struct wlr_box *box) {
+	int reach = blur_reach(output);
+	struct backdrop_walk walk = {
+	    .end = &top->blur->node,
+	    .sample = {box->x - reach, box->y - reach, box->width + 2 * reach,
+		       box->height + 2 * reach},
+	    .hash = 0xcbf29ce484222325,
+	};
+	HASH(&walk, *box);
+	HASH(&walk, output->wlr_output->width);
+	HASH(&walk, output->wlr_output->height);
+	HASH(&walk, output->wlr_output->scale);
+	HASH(&walk, output->wlr_output->transform);
+	hash_backdrop(output->server, &walk, &output->server->scene->tree.node, 0, 0);
+	bool same = walk.hash == top->backdrop_hash && !walk.is_private;
+	top->backdrop_hash = walk.hash;
+	return same;
+}
+
+/* The first cached frame blurs the whole window, about what this many live frames of 8x16 pixels
+ * cost. So a window over something that moves too stays live. */
+#define BACKDROP_FRAMES 8
+
+/* Gives the cache to a window with live blur that draws while nothing under it changes. After the
+ * loop that chose the path of each blur. */
+static void update_backdrops(struct shale_output *output) {
+	struct wlr_scene_optimized_blur *background = output->optimized_blur;
+	if (background == NULL) {
+		return;
+	}
+	bool kept = false;
+	struct shale_toplevel *top, *next = NULL;
+	struct wlr_box next_box = {0};
+	wl_list_for_each(top, &output->server->capture_toplevels, capture_link) {
+		int x, y;
+		if (top->blur == NULL || !top->blur->node.enabled ||
+		    top->blur_stats.path != SHALE_BLUR_PATH_LIVE_BACKDROP ||
+		    top->blur->strength < 1.0f ||
+		    !wlr_scene_node_coords(&top->blur->node, &x, &y)) {
+			continue;
+		}
+		struct wlr_box part, box = {x, y, top->blur->width, top->blur->height};
+		if (!wlr_box_intersection(&part, &box, &output->monitor->rectangle)) {
+			continue;
+		}
+		if (background_read_in(output, &box) || !backdrop_same(output, top, &box)) {
+			top->backdrop_frames = 0;
+			continue;
+		}
+		if (top == output->backdrop_owner) {
+			kept = true;
+		} else if (frame_damage_reaches(output, box) &&
+			   ++top->backdrop_frames >= BACKDROP_FRAMES) {
+			next = top;
+			next_box = box;
+		}
+	}
+	if (!kept) {
+		release_backdrop(output);
+		if (next != NULL) {
+			output->backdrop_owner = next;
+			output->backdrop_box = next_box;
+			next->blur_automatic_cache = true;
+			wlr_scene_node_set_enabled(&next->backdrop->node, true);
+			wlr_scene_optimized_blur_set_size(next->backdrop, next_box.width,
+							  next_box.height);
+			wlr_scene_optimized_blur_mark_dirty(next->backdrop);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(next->blur, true);
+		}
+	}
+	if (!wlr_box_empty(&output->backdrop_box) &&
+	    background_read_in(output, &output->backdrop_box)) {
+		wlr_scene_optimized_blur_mark_dirty(background);
+	}
+}
+
+/* After the choice for the cache of the background, which draws over all of the picture. */
+static void renew_backdrop(struct shale_output *output) {
+	if (output->optimized_blur == NULL || !output->optimized_blur->node.enabled ||
+	    !output->optimized_blur->dirty) {
+		return;
+	}
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &output->server->capture_toplevels, capture_link) {
+		if (top == output->backdrop_owner) {
+			wlr_scene_optimized_blur_mark_dirty(top->backdrop);
+			return;
+		}
+	}
+	output->backdrop_box = (struct wlr_box){0};
+}
+
 void shale_fx_blur_prepare_output(struct shale_output *output) {
 	if (!output->monitor) {
 		return;
@@ -677,10 +897,11 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		if (xray) {
 			top->blur_stats.blocker = NULL;
 		}
-		top->blur_automatic_cache = path == SHALE_BLUR_PATH_CACHED;
+		bool owner = top == output->backdrop_owner && path == SHALE_BLUR_PATH_LIVE_BACKDROP;
+		top->blur_automatic_cache = path == SHALE_BLUR_PATH_CACHED || owner;
 		wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur,
 								 xray || top->blur_automatic_cache);
-		cache_used |= top->blur->should_only_blur_bottom_layer;
+		cache_used |= top->blur->should_only_blur_bottom_layer && !owner;
 		if (!shale_blur_path_is_live(path) && top->blur->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
@@ -724,7 +945,9 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			       &layer->blur_stats, path, old_blocker != layer->blur_stats.blocker);
 		account_blur_frame(output, layer->blur, x, y, &layer->blur_stats);
 	}
+	update_backdrops(output);
 	enable_cache(output, cache_used);
+	renew_backdrop(output);
 }
 
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {

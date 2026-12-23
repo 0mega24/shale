@@ -1149,7 +1149,8 @@ static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
 static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	struct wlr_scene_node *anchor = NULL;
 	if (toplevel->blur != NULL) {
-		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
+		wlr_scene_node_lower_to_bottom(&toplevel->backdrop->node);
+		wlr_scene_node_place_above(&toplevel->blur->node, &toplevel->backdrop->node);
 		anchor = &toplevel->blur->node;
 	}
 	if (toplevel->shadow != NULL) {

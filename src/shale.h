@@ -950,6 +950,12 @@ struct shale_output {
 	/* Frames rendered, and those that rebuilt the blurred background. */
 	uint64_t blur_frames, blur_cache_rebuilds;
 
+	/* The window whose backdrop is in the cache too, or NULL. Only compared: it can be gone. */
+	const struct shale_toplevel *backdrop_owner;
+
+	/* Where the cache holds the backdrop of a window, not the background. */
+	struct wlr_box backdrop_box;
+
 	struct shale_monitor *monitor;
 
 	/* The name that the monitor had when a mirror or a disabled output lost it. */
@@ -1143,6 +1149,15 @@ struct shale_toplevel {
 
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
+
+	/* Right under the blur: makes the cached blur of what lies under this window. */
+	struct wlr_scene_optimized_blur *backdrop;
+
+	/* Of all that lay under the window in the last frame. */
+	uint64_t backdrop_hash;
+
+	/* How often the window drew since that last changed. */
+	int backdrop_frames;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
 	bool has_outer_box;
