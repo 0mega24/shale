@@ -2560,6 +2560,7 @@ static void test_floating_workspace_transfer(void) {
 	struct shale_output output = {0};
 	setup_server(&server, 400, 300);
 	server.scene = wlr_scene_create();
+	wl_list_init(&server.rules.rules);
 	shale_monitor_bind_output(&server, &output, "A", server.mon->rectangle);
 	shale_tree_insert_receptacle(&server);
 	struct shale_desktop *src = server.mon->desk;

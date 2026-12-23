@@ -33,6 +33,8 @@ let
       double = if s ? range then types.numbers.between low high else types.number;
       cursor_size = types.ints.between 8 256;
       choice = types.enum s.choices;
+      size = types.strMatching "[1-9][0-9]*%?x[1-9][0-9]*%?";
+      position = types.strMatching "(-?[0-9]+|[0-9]+%),(-?[0-9]+|[0-9]+%)";
       inherit color;
       # shale --check-config reads the curve.
       curve = types.str;

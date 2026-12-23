@@ -16,17 +16,6 @@
 #include "shale.h"
 
 /* --- which windows */
-static bool has_capture_rule(struct shale_server *server) {
-	struct shale_rule *rule;
-	char value[8];
-	wl_list_for_each(rule, &server->rules.rules, link) {
-		if (shale_rule_option_value(rule->options, value, sizeof(value), "capture")) {
-			return true;
-		}
-	}
-	return false;
-}
-
 /* A value that is no boolean hides the window too: a mistake must not show it. */
 static bool rule_hides(struct shale_toplevel *toplevel) {
 	char value[32];
@@ -72,7 +61,7 @@ static void redraw_all(struct shale_server *server) {
 
 void shale_private_update(struct shale_server *server) {
 	bool had_rule = server->private_rules;
-	server->private_rules = has_capture_rule(server);
+	server->private_rules = shale_rule_has_option(server, "capture");
 	if (!server->private_rules && !had_rule) {
 		return;
 	}

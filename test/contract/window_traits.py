@@ -76,7 +76,6 @@ with DesktopSession(CONFIG, input_first=False) as session:
     run(['node', 'a', '-f'])
     for command in ('demote', 'toggle', 'promote'):
         run(['scratchpad', command, 'pad'])
-    want['a'] = {**want['a'], 'flags': ['locked', *want['a']['flags']]}  # promote locks the window
     if traits() != want:
         failures.append(f"scratchpad and back: a has {traits()['a']}, not {want['a']}")
     # A window that opens in the scratchpad has its first cell only after promote.
@@ -93,7 +92,7 @@ with DesktopSession(CONFIG, input_first=False) as session:
 
     wait_until(shown_and_promoted, desc=app)
     got = traits()[app]
-    if (got['layer'], got['flags']) != ('above', ['locked', 'marked', 'borderless']):
+    if (got['layer'], got['flags']) != ('above', ['marked', 'borderless']):
         failures.append(f'opens in the scratchpad: {got}')
     # The capture client picks the window from the list that a taskbar reads.
     for name in ('b', app):

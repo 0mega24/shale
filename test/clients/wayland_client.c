@@ -2,12 +2,16 @@
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it, and
  * wayland_input.c has the commands and events of the input devices.
  *
- * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
- * its buffer is 20 pixels larger on each side. Says mapped NAME.
+ * - open NAME [fixed|shadow|gtk]: a window with this app_id; fixed: of one size, so it floats;
+ * shadow: its buffer is 20 pixels larger on each side; gtk: the same, and it draws in a subsurface,
+ * as Firefox does. Says mapped NAME.
  * - open NAME child|modal PARENT: a dialog of the window PARENT.
+ * - parent NAME PARENT: the window becomes a dialog of PARENT.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
+ * - inhibit NAME: the window keeps the session awake until it closes.
+ * - activate NAME [press]: asks for the focus, with the last press as the reason or with none.
  * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
  * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the screen, or with height
  * 0 over all of it; again: another keyboard mode.
@@ -38,8 +42,10 @@
 #include "ext-image-copy-capture-v1-client-protocol.h"
 #include "ext-session-lock-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
+#include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#include "xdg-activation-v1-client-protocol.h"
 #include "xdg-dialog-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -73,10 +79,13 @@ struct capture {
 
 struct wl_display *display;
 struct wl_compositor *compositor;
+static struct wl_subcompositor *subcompositor;
 bool says_states;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
+static struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
+static struct xdg_activation_v1 *activation;
 static struct zwlr_layer_shell_v1 *layer_shell;
 static struct xdg_wm_dialog_v1 *dialogs;
 static struct ext_session_lock_manager_v1 *lock_manager;
@@ -131,36 +140,47 @@ void surface_draw(struct wl_surface *surface, int width, int height, int grey) {
 }
 
 /* --- windows */
-static void window_draw(struct window *w, bool only_cursor) {
+static void buffer_draw(struct window *w, struct wl_surface *surface, int margin,
+			bool only_cursor) {
 	/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture
 	 * of another width (docs/known-issues.md). */
 	int width = w->drawn_width >= 8 ? w->drawn_width & ~7 : 200;
 	int height = w->drawn_height > 0 ? w->drawn_height : 150;
-	int stride = width + 2 * w->margin, cursor = w->margin + 40;
+	int stride = width + 2 * margin, cursor = margin + 40;
 	uint32_t *pixels;
 	struct wl_buffer *buffer =
-	    make_buffer(stride, height + 2 * w->margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	    make_buffer(stride, height + 2 * margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
 	}
-	munmap(pixels, (size_t)stride * (size_t)(height + 2 * w->margin) * sizeof(*pixels));
+	munmap(pixels, (size_t)stride * (size_t)(height + 2 * margin) * sizeof(*pixels));
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
-	wl_surface_attach(w->surface, buffer, 0, 0);
+	wl_surface_attach(surface, buffer, 0, 0);
 	if (only_cursor) {
-		wl_surface_damage(w->surface, cursor, cursor, 8, 16);
+		wl_surface_damage(surface, cursor, cursor, 8, 16);
 	} else {
-		wl_surface_damage(w->surface, 0, 0, INT32_MAX, INT32_MAX);
+		wl_surface_damage(surface, 0, 0, INT32_MAX, INT32_MAX);
 	}
-	if (w->margin > 0) {
-		xdg_surface_set_window_geometry(w->xdg_surface, w->margin, w->margin, width,
-						height);
+	if (margin > 0) {
+		xdg_surface_set_window_geometry(w->xdg_surface, margin, margin, width, height);
 	}
-	wl_surface_commit(w->surface);
+	wl_surface_commit(surface);
+}
+
+static struct wl_surface *drawn_surface(struct window *w) {
+	return w->content != NULL ? w->content : w->surface;
+}
+
+static void window_draw(struct window *w, bool only_cursor) {
+	buffer_draw(w, drawn_surface(w), w->content != NULL ? 0 : w->margin, only_cursor);
 }
 
 static void window_show(struct window *w) {
 	w->drawn_width = w->width;
 	w->drawn_height = w->height;
+	if (w->content != NULL) {
+		buffer_draw(w, w->surface, w->margin, false);
+	}
 	window_draw(w, false);
 	if (!w->mapped) {
 		w->mapped = true;
@@ -214,6 +234,10 @@ static void window_destroy(struct window *w) {
 		zwlr_layer_surface_v1_destroy(w->layer);
 	}
 	input_forget(w->surface);
+	if (w->content != NULL) {
+		wl_subsurface_destroy(w->inside);
+		wl_surface_destroy(w->content);
+	}
 	wl_surface_destroy(w->surface);
 	wl_list_remove(&w->link);
 	free(w);
@@ -278,6 +302,11 @@ static bool window_map(struct window *w, const char *name) {
 	return true;
 }
 
+static struct xdg_toplevel *find_toplevel(const char *name) {
+	struct window *w = must(find_window(name));
+	return must(w->toplevel);
+}
+
 static bool cmd_open(int argc, char **argv) {
 	struct window *w = find_window(argv[1]);
 	if (w == NULL) {
@@ -294,13 +323,25 @@ static bool cmd_open(int argc, char **argv) {
 			xdg_dialog_v1_set_modal(
 			    xdg_wm_dialog_v1_get_xdg_dialog(must(dialogs), w->toplevel));
 		}
-	} else if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
+	} else if (argc > 2 && strcmp(argv[2], "fixed") != 0) {
 		w->margin = 20;
+		if (strcmp(argv[2], "gtk") == 0) {
+			w->content = wl_compositor_create_surface(compositor);
+			w->inside = wl_subcompositor_get_subsurface(must(subcompositor), w->content,
+								    w->surface);
+			wl_subsurface_set_position(w->inside, w->margin, w->margin);
+			wl_subsurface_set_desync(w->inside);
+		}
 	} else if (argc > 2) {
 		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
 		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
 	}
 	return window_map(w, argv[1]);
+}
+
+static bool cmd_parent(UNUSED int argc, char **argv) {
+	xdg_toplevel_set_parent(find_toplevel(argv[1]), find_toplevel(argv[2]));
+	return true;
 }
 
 /* --- popups and layer surfaces */
@@ -421,6 +462,31 @@ static bool cmd_title(UNUSED int argc, char **argv) {
 	return true;
 }
 
+static bool cmd_inhibit(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	zwp_idle_inhibit_manager_v1_create_inhibitor(must(idle_inhibit_manager), w->surface);
+	return true;
+}
+
+static void token_done(void *data, struct xdg_activation_token_v1 *token, const char *value) {
+	xdg_activation_v1_activate(activation, value, data);
+	xdg_activation_token_v1_destroy(token);
+}
+
+static const struct xdg_activation_token_v1_listener token_listener = {.done = token_done};
+
+static bool cmd_activate(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	struct xdg_activation_token_v1 *token =
+	    xdg_activation_v1_get_activation_token(must(activation));
+	xdg_activation_token_v1_add_listener(token, &token_listener, w->surface);
+	if (argc > 2) {
+		xdg_activation_token_v1_set_serial(token, input_serial(), input_seat());
+	}
+	xdg_activation_token_v1_commit(token);
+	return wl_display_roundtrip(display) >= 0;
+}
+
 static void frame_done(void *data, struct wl_callback *callback, UNUSED uint32_t time) {
 	say("frame %s", (char *)data);
 	free(data);
@@ -433,7 +499,7 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	bool blinks = strcmp(argv[0], "blink") == 0;
 	w->cursor = blinks && !w->cursor;
-	wl_callback_add_listener(wl_surface_frame(w->surface), &frame_listener,
+	wl_callback_add_listener(wl_surface_frame(drawn_surface(w)), &frame_listener,
 				 must(strdup(w->name)));
 	window_draw(w, blinks);
 	return true;
@@ -790,12 +856,15 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 		void **object;
 	} globals[] = {
 	    {&wl_compositor_interface, 4, (void **)&compositor},
+	    {&wl_subcompositor_interface, 1, (void **)&subcompositor},
 	    {&wl_shm_interface, 1, (void **)&shm},
 	    {&xdg_wm_base_interface, 6, (void **)&wm_base},
 	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},
 	    {&xdg_wm_dialog_v1_interface, 1, (void **)&dialogs},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
+	    {&zwp_idle_inhibit_manager_v1_interface, 1, (void **)&idle_inhibit_manager},
+	    {&xdg_activation_v1_interface, 1, (void **)&activation},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
 	     (void **)&source_manager},
 	    {&ext_output_image_capture_source_manager_v1_interface, 1,
@@ -865,12 +934,13 @@ static void receive(void) { check(wl_display_dispatch(display)); }
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},   {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
-    {"popup", 7, cmd_popup}, {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
-    {"thaw", 2, cmd_freeze}, {"draw", 2, cmd_draw},	{"blink", 2, cmd_draw},
-    {"lock", 1, cmd_lock},   {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
-    {"look", 6, cmd_look},   {"watch", 6, cmd_look},	{"list", 1, cmd_list},
-    {"flip", 3, cmd_flip},   {"title", 3, cmd_title},
+    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
+    {"popup", 7, cmd_popup},	 {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
+    {"thaw", 2, cmd_freeze},	 {"draw", 2, cmd_draw},		{"blink", 2, cmd_draw},
+    {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock},	{"capture", 2, cmd_capture},
+    {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
+    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 3, cmd_parent},
+    {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
 };
 
 static bool run_command(int argc, char **argv) {

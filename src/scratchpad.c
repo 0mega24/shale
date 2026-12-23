@@ -72,21 +72,23 @@ void shale_scratchpad_init(struct shale_server *server) {
 	server->scratchpad.last_shown = NULL;
 }
 
-struct wlr_box shale_scratchpad_box(struct shale_server *server) {
+struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
 	struct shale_desktop *d = shale_focused_desktop(server);
 	struct wlr_box box = shale_desktop_layout_rect(d);
 	double width_ratio =
 	    shale_config_get_double_for_desktop(server, d, "scratch.width_ratio", 0.5);
 	double height_ratio =
 	    shale_config_get_double_for_desktop(server, d, "scratch.height_ratio", 0.5);
-	return box_center_in((struct wlr_box){.width = (int)(box.width * width_ratio),
-					      .height = (int)(box.height * height_ratio)},
-			     box);
+	struct wlr_box centered =
+	    box_center_in((struct wlr_box){.width = (int)(box.width * width_ratio),
+					   .height = (int)(box.height * height_ratio)},
+			  box);
+	return shale_rule_place(toplevel, centered, box);
 }
 
-static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
-			   bool focused) {
-	struct wlr_box box = shale_scratchpad_box(server);
+static void position_entry(struct shale_toplevel *toplevel, bool focused) {
+	struct wlr_box box = shale_scratchpad_box(toplevel);
 	toplevel->scratchpad_box = box;
 	shale_events_mark_window(toplevel);
 	struct wlr_box content = box_inset(box, shale_toplevel_border_width(toplevel));
@@ -155,7 +157,7 @@ static void add_entry(struct shale_server *server, struct shale_toplevel *toplev
 	toplevel->scratchpad_entry = entry;
 
 	wl_list_insert(&server->scratchpad.entries, &entry->link);
-	position_entry(server, toplevel, false);
+	position_entry(toplevel, false);
 	shale_toplevel_apply_rule_effects(toplevel);
 }
 
@@ -253,7 +255,7 @@ static struct shale_toplevel *last_focus(struct shale_server *server,
 
 static void show_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
 	/* Resolve the target before the show animation captures its box. */
-	position_entry(server, toplevel, true);
+	position_entry(toplevel, true);
 	shale_toplevel_set_visible(toplevel, true);
 	server->scratchpad.last_shown = toplevel;
 	show_dialogs(server, toplevel, shale_focused_desktop(server));
@@ -474,7 +476,6 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile, 
 	shale_scratchpad_remove(toplevel);
 	shale_toplevel_set_visible(toplevel, true);
 	toplevel->flags &= ~NODE_FLAG_HIDDEN; /* only a shown window gets here */
-	toplevel->flags |= NODE_FLAG_LOCKED;
 	shale_tree_insert_toplevel(server, toplevel);
 	if (toplevel->node == NULL) {
 		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");

@@ -210,6 +210,8 @@ WINDOWS = [
      'a.top.unset_fullscreen; back b'),
     ('a taskbar shows a window that the hidden flag hides (shale-fhid)', f'{TOPLEVEL}; node a -g hidden=on; '
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
+    ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '
+     'node a -g locked=off; $t.close; expect a.top.close'),
     # dialogs
     ('a dialog floats once it is modal', f'{DIALOG}; is a state tiled; d.unset_modal; is a state tiled; d.set_modal; '
      'is a state floating; d.unset_modal; d.destroy'),
