@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop_session import DesktopSession, wait_until  # noqa: E402
 
 CONFIG = '''
+workspace("shown", {"any"}) workspace("hidden", {"any"})
 config("blur.enabled", true)
 rule("a", {opacity = 0.4, corner = 9, border = "off", layer = "above"})
 rule("b", {blur = "on", opacity = 0.7})
@@ -53,7 +54,6 @@ with DesktopSession(CONFIG, input_first=False) as session:
         ids = {app: w['id'] for app, w in windows().items()}
         session.ipc(*[ids.get(arg, arg) for arg in args])
 
-    session.ipc('monitor', '-d', 'shown', 'hidden')
     for app in 'abc':
         session.start([os.environ['HEADLESS_CLIENT_BIN']], app, extra={'SHALE_HEADLESS_APP_ID': app})
         wait_until(lambda app=app: app in windows(), desc=app)

@@ -173,39 +173,43 @@ a drag, and then no window gets the keyboard or a touch.
 A connector names a port; make, model and serial name the screen. Shale remembers a screen by that identity
 (`unknown:unknown:<connector>` when it has none), because the port can be another one.
 `monitor()` and `config_for()` of the config are stored by identity and apply when the screen connects, on any
-port. Roles and groups have stores of their own, so a role outlives its monitor.
+port.
 
 **VT switch.** wlroots destroys the outputs when the session goes to the background and makes new ones when it
 returns. That is no unplug: the monitors keep their desktops and get their new outputs by identity, after
 every backend has looked again. Only a screen that is still absent then counts as unplugged.
 
-**Where a desktop is.** Core decides, and nothing else moves a desktop. `src/placement.c` gives core one line for
-each desktop, a list of screens with the best one first, and copies the answer to the monitors:
+**Where a desktop is.** Core decides, and nothing else moves a desktop. A desktop is a section of core.
+`src/placement.c` gives core the `workspace()` lines (`server->lines`), and copies the answer to the monitors:
 
-- First its own monitor (`home`), then those of the fallback roles, then any, the primary first. With the policy
-  `park` only its own.
-- The group of a desktop is its workspace. Without a group it has its own name as workspace. The parts of the shown
-  workspace that are on one screen are side by side, each with its own tree (`beside`, `area`). An empty one takes
-  no space.
+- A section goes to the first screen of its list that is here. With none it waits.
+- One whose list starts with `any` has no screen until somebody opens it. Until then its desktop is on
+  `server->nowhere`, a monitor that no client sees.
+- The parts of the shown workspace that are on one screen are side by side, each with its own tree (`beside`, `area`).
+  An empty one takes no space.
+- A line keeps its section in a reload when its workspace and the text of its first screen are the same (`key`).
 - A screen on which nobody opened anything shows the first workspace that is at home there, and a guest only
   without one.
 
 Nothing keeps a history of where a desktop was. So each unplug and replug, in any order, ends at the same place,
 and no step has to return something. A monitor stays in memory for good (`server->known_monitors`) with its id,
-desktops and what it showed last. `monitor -s`, `desktop -m` and `group -m` change `home`. With
+desktops and what it showed last. `home` is the screen that a desktop goes back to. With
 `SHALE_CHECK_MODEL=1` each turn compares the monitors with core (`shale_placement_check`).
 
-**Unknown screens.** A screen that shale does not know and that comes while no other one is live is a `stranger`.
-While only strangers are here, `park` does not count: nobody would see the windows of a laptop with a closed lid. A
-known dock that goes for a moment shows nothing of a parked laptop.
+**Only screens that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody
+would see the windows of a laptop with a closed lid.
 
-**Blank screens.** When the config names desktops for a screen, one that it does not name is blank, and its `desk`
-is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
+**Blank screens.** A screen that no line names is blank, and its `desk` is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
 
-**Floating windows** go with their desktop to the same place on the other screen, moved in where that is smaller.
-The place at home waits in the floating entry, and the window goes back there unless the user moved it
-(`shale_monitor_carry_floating`). They move with the rectangle of their monitor (`shale_monitor_set_rect`): a new
-output binds at an automatic position, and its profile moves it after that.
+**Floating windows.** Core has one box for each, stored with the size of the screen where the user or the client gave
+it (`shale_window_set_box`). On a screen of another size it is scaled and pulled into view, and at home it is the
+stored one again. `src/placement.c` keeps the box that core gave last (`placed`): when the window has another one, the
+user or the client chose it, and core gets it before the next change of a screen (`tell_box`). Then each window takes
+its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
+and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.
+
+A sticky window belongs to one section in core. While its screen shows another one, its floating entry is on that desktop
+(`visits`), so each part of the shell sees it there, and core keeps the old section until the window stops being sticky.
 
 **Last output.** When the last output goes away, each desktop stays on the monitor that it is on, with every
 window. The next output decides as each other one.
@@ -220,8 +224,8 @@ newest one.
 ## Focus rules
 
 The focused window is the authority: while a live monitor shows it, it keeps the keyboard and its monitor is the
-focused one. Only when it left the screen does the focused monitor pick a window. Every hotplug path and group
-activation ends in `shale_refocus`, which does this. A layer surface that has the keyboard keeps it.
+focused one. Only when it left the screen does the focused monitor pick a window. Every hotplug path and `group -a`
+ends in `shale_refocus`, which does this. A layer surface that has the keyboard keeps it.
 
 "The window of a desktop" below is the one that a switch to it focuses: the floating window when the desktop's
 last focus was floating, else its remembered tile, else the first leaf, else none. A fullscreen window in front
@@ -232,11 +236,11 @@ of that window gets the focus instead.
 | A window closes | Its parent, for a dialog or a floating window. Else the newest window of the history on that desktop, tiled or floating. Else the first leaf, or the newest floating window. Else none | Unchanged |
 | Switch to a desktop (IPC, protocol, Overview) | The window of the desktop | The one that has the desktop |
 | Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its desktop. An empty monitor clears the focus, but not while the Overview is open or a window is dragged or resized | That one |
-| A workspace group is activated | The members in turn, the desktop on the initiating monitor last | The initiating one |
-| A shown desktop moves or is swapped (`desktop -m`, `-s`, `monitor -s`) | Unchanged while the focused window is on the screen, else the window of the desktop on the focused monitor | The one that now shows the focused window |
+| `group -a` | The window of the desktop on the focused monitor | Unchanged |
+| A shown desktop moves or is swapped (`desktop -s`, a reload) | Unchanged while the focused window is on the screen, else the window of the desktop on the focused monitor | The one that now shows the focused window |
 | A window moves (`node -d`, `-m`, `-n`) | The same rule | Unchanged |
 | A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
-| A monitor returns, or a role is reclaimed (`group -m`) | The same rule | The returning one, when the focused window moved to it or no other has an output |
+| A monitor returns | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused desktop is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
 | A new window with a rule for another desktop | Unchanged. With `follow`: that desktop, then the window | Unchanged. With `follow`: that of the desktop |
 | A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the desktop | Unchanged. A surface without an output goes to the focused monitor |
@@ -257,7 +261,7 @@ of that window gets the focus instead.
   and in a menu that opened after the press.
 
 The pointer follows the focus in one step, `shale_pointer_follow`, which runs when the current event
-is done: a group activation focuses several windows on the way, and only the result counts. A focus change by
+is done: one command can focus several windows on the way, and only the result counts. A focus change by
 pointer, touch or pen moves no pointer. Focus by pointer needs a motion that starts outside the window and ends
 in it, both looked up in the current scene. So a window that a layout change or an unlock put under the pointer
 does not take the focus at the next small motion, and the three pointer keys together make no loop.

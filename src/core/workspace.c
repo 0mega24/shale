@@ -70,7 +70,14 @@ void shale_workspace_fill_blank(struct shale_model *model) {
 	shale_id screen = model->now.focus_screen;
 	if (screen != 0 && model->now.screens[shale_id_row(screen)].workspace == 0 &&
 	    !shale_screen_is_listed(model, screen)) {
-		shale_workspace_show(model, find_hidden(model));
+		shale_id workspace = find_hidden(model);
+		struct shale_section *section = shale_section_find(
+		    model, shale_section_find_for(model, &model->now, workspace, screen));
+		if (section != NULL && shale_section_is_any(section)) {
+			section->last_screen = screen; /* also when it was a guest elsewhere */
+			shale_model_update(model);
+		}
+		shale_workspace_show(model, workspace);
 	}
 }
 

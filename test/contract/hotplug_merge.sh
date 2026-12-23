@@ -1,11 +1,10 @@
-# shale-y9w.1.1: an unplugged monitor with no role hands its whole ring to the primary monitor.
+# shale-y9w.1.1: the sections that "any" screen can have go to the primary monitor after an unplug.
 # Its desktops become hidden guests; the destination keeps its own visible desktop.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	hm_base=$("$SHALEC_BIN" query -M | head -n1)
 	hm_side=$("$SHALEC_BIN" query -M | tail -n1)
-	"$SHALEC_BIN" monitor "$hm_base" -d 1 2 3 || fail "hotplug_merge: base -d failed"
-	"$SHALEC_BIN" monitor "$hm_side" -d 1 2 3 || fail "hotplug_merge: side -d failed"
+	workspaces 'for n in ("123"):gmatch(".") do workspace(n, {"HEADLESS-1"}, {"HEADLESS-2", "any"}) end'
 	"$SHALEC_BIN" desktop -f "$hm_side/1" || fail "hotplug_merge: focus side/1 failed"
 	SHALE_HEADLESS_APP_ID=GuestOne "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
@@ -48,7 +47,8 @@ assert w["visible"] and w["focused"], w
 	add_monitor
 	hm_mid=$("$SHALEC_BIN" query -M | sed -n 2p)
 	hm_last=$("$SHALEC_BIN" query -M | sed -n 3p)
-	"$SHALEC_BIN" monitor "$hm_last" -d 7 8 || fail "hotplug_merge: last -d failed"
+	workspaces 'workspace("1", {"HEADLESS-1"}) workspace("2", {"HEADLESS-2", "any"})
+workspace("7", {"HEADLESS-3", "any"}) workspace("8", {"HEADLESS-3", "any"})'
 	"$SHALEC_BIN" monitor -f "$hm_mid" || fail "hotplug_merge: focus $hm_mid failed"
 	remove_monitor
 	hm_base_ring=$("$SHALEC_BIN" query -D -m "$hm_base" | tr '\n' ' ')
@@ -60,13 +60,12 @@ assert w["visible"] and w["focused"], w
 	# When the primary leaves, its guests go to the first monitor that is connected.
 	add_monitor
 	hm_last=$("$SHALEC_BIN" query -M | sed -n 3p)
-	"$SHALEC_BIN" monitor "$hm_last" -d 5 6 || fail "hotplug_merge: last -d failed"
 	"$SHALEC_BIN" monitor "$hm_last" --primary || fail "hotplug_merge: $hm_last --primary failed"
 	"$SHALEC_BIN" monitor -f "$hm_mid" || fail "hotplug_merge: focus $hm_mid failed"
 	remove_monitor
 	hm_base_ring=$("$SHALEC_BIN" query -D -m "$hm_base" | tr '\n' ' ')
 	case "$hm_base_ring" in
-		*" 5 6 ") ;;
+		*" 7 8 ") ;;
 		*) fail "hotplug_merge: primary's guests not on $hm_base: '$hm_base_ring'" ;;
 	esac
 	"$SHALEC_BIN" monitor "$hm_base" --primary || fail "hotplug_merge: $hm_base --primary failed"

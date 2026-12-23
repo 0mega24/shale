@@ -2,6 +2,10 @@
 # one that never had focus or a floating one, and to no window when the monitor is empty. An open
 # Overview keeps the keyboard focus on an empty monitor.
 add_monitor
+fms_lines() { # fms_lines <the screen of base>
+	workspaces "workspace(\"side\", {\"HEADLESS-2\"}) workspace(\"base\", {\"$1\"}) workspace(\"other\", {\"HEADLESS-1\"})"
+}
+fms_lines HEADLESS-1
 fms_base=$("$SHALEC_BIN" query -M | head -n1)
 fms_side=$("$SHALEC_BIN" query -M | tail -n1)
 fms_switch() { # fms_switch <monitor> <app_id|none>
@@ -53,19 +57,15 @@ fms_switch "$fms_base" SwitchA
 fms_switch "$fms_side" SwitchA
 "$SHALEC_BIN" overview close || fail "focus_monitor_switch: overview close failed"
 
-# shale-lg0: the focused desktop is swapped with a hidden one, or moves to a monitor that does not
-# show it: its window loses the keyboard.
+# shale-lg0: the focused workspace is swapped with a hidden one, or its line gives it a monitor that
+# does not show it: its window loses the keyboard.
 fms_switch "$fms_base" SwitchA
-fms_desk=$("$SHALEC_BIN" query -D -d focused)
-"$SHALEC_BIN" monitor "$fms_base" -a fms-other || fail "focus_monitor_switch: monitor -a failed"
-"$SHALEC_BIN" desktop "$fms_desk" -s fms-other || fail "focus_monitor_switch: desktop -s failed"
+"$SHALEC_BIN" desktop base -s other || fail "focus_monitor_switch: desktop -s failed"
 fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -s, hidden: $fms_out"
-"$SHALEC_BIN" desktop fms-other -s "$fms_desk" || fail "focus_monitor_switch: desktop -s failed"
+"$SHALEC_BIN" desktop other -s base || fail "focus_monitor_switch: desktop -s failed"
 fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: desktop -s, shown: $fms_out"
-# With another name than the desktop that comes: two of one name are one workspace, side by side.
-"$SHALEC_BIN" monitor "$fms_side" -d fms-side || fail "focus_monitor_switch: monitor -d failed"
-"$SHALEC_BIN" desktop "$fms_desk" -m "$fms_side" || fail "focus_monitor_switch: desktop -m failed"
-fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -m, hidden: $fms_out"
+fms_lines HEADLESS-2
+fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: a new line, hidden: $fms_out"
 
 kill "$CLIENT_PID" 2>/dev/null
 CLIENT_PID=""

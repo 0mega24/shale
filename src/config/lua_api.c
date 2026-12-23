@@ -28,10 +28,10 @@ static int config_item(lua_State *L) {
 		if (strcmp(key, "xwayland.enabled") == 0) {
 			return luaL_error(L, "xwayland.enabled cannot be scoped");
 		}
-		/* The stored key is "role:<name>:<key>"; a 63-byte role name leaves 58 of the 127.
-		 */
-		if (strlen(key) > 58) {
-			return luaL_error(L, "config_for key is longer than 58 bytes");
+		/* The stored key is "desktop:<name>:<key>"; a 63-byte workspace name leaves 55 of
+		 * the 127. */
+		if (strlen(key) > 55) {
+			return luaL_error(L, "config_for key is longer than 55 bytes");
 		}
 	}
 	char err[384];
@@ -377,8 +377,7 @@ static const struct lua_api {
     {"input", l_input, shale_lua_keep_input},
     {"profile", l_profile, keep_profile},
     {"monitor", shale_lua_call_monitor, shale_lua_keep_monitor},
-    {"role", shale_lua_call_role, shale_lua_keep_role},
-    {"group", shale_lua_call_group, shale_lua_keep_group},
+    {"workspace", shale_lua_call_workspace, shale_lua_keep_workspace},
     {"autostart", l_autostart, NULL},
     {"idle", l_idle, shale_lua_keep_idle},
 };
@@ -431,6 +430,8 @@ void shale_lua_register_api(lua_State *L) {
 		lua_pushcclosure(L, l_api, 1);
 		lua_setglobal(L, lua_apis[i].name);
 	}
+	lua_pushcfunction(L, shale_lua_call_each);
+	lua_setglobal(L, "each");
 	lua_newtable(L);
 	lua_pushcfunction(L, shale_lua_call_monitors);
 	lua_setfield(L, -2, "monitors");

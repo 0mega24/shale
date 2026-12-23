@@ -1,21 +1,10 @@
-# shale-y9w.17: a collapse shows the desktop beside the one of the fallback that it shares a group
-# with, also after a group activation, and the replug returns tiled and floating windows.
+# shale-y9w.17: a section that goes to a screen with another section of its workspace is beside that
+# one, also after the workspace is shown again, and the replug returns tiled and floating windows.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
-	cm_monitors=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-m = json.load(sys.stdin)
-ident = lambda x: "%(make)s:%(model)s:%(serial)s" % x["identity"]
-print(m[0]["name"], ident(m[0]), m[1]["name"], ident(m[1]))
-')
-	set -- $cm_monitors
-	cm_base=$1
-	cm_side=$3
-	"$SHALEC_BIN" group -r cm-base "$2" || fail "collapse_merge: group -r cm-base failed"
-	"$SHALEC_BIN" group -r cm-side "$4" || fail "collapse_merge: group -r cm-side failed"
-	"$SHALEC_BIN" group --policy cm-side collapse --fallback cm-side cm-base ||
-		fail "collapse_merge: policy failed"
-	"$SHALEC_BIN" group -g cmg cm-base:cm1 cm-side:cm1 || fail "collapse_merge: group -g failed"
+	cm_base=HEADLESS-1
+	cm_side=HEADLESS-2
+	workspaces 'workspace("other", {"HEADLESS-1"}) workspace("cmg", {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"})'
 	"$SHALEC_BIN" group -a cmg || fail "collapse_merge: group -a failed"
 
 	"$SHALEC_BIN" monitor -f "$cm_base" || fail "collapse_merge: focus base failed"

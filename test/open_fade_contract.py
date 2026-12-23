@@ -18,7 +18,7 @@ SLIDE = f'profile("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "
 NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
 PLACE = f'profile("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
 FULLSCREEN = ['node', 'ID', '-t', 'fullscreen']
-BACK = ['desktop', '-f', 'first']
+BACK = ['desktop', '-f', '1']
 MOVE = ['node', 'ID', '-v', '20', '0']
 # name: profile, state of the window, change in the open fade, changes after a switch of the desktop
 # (None waits for the end of the hide), the desktop that then has the window (it is visible only on
@@ -26,13 +26,13 @@ MOVE = ['node', 'ID', '-v', '20', '0']
 CASES = {
     'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
     'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
-    'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], 'first'),
-    'sent': (FADE, 'tiled', None, [['node', 'ID', '-d', 'other']], 'other'),
-    'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-d', 'other']], 'other'),
-    'floating, no animation': (NONE, 'floating', None, [MOVE], 'first'),
-    'fullscreen': (FADE, 'floating', FULLSCREEN, [['node', 'ID', '-t', 'floating']], 'first'),
-    'fullscreen in the hide, back': (PLACE, 'floating', None, [FULLSCREEN, BACK], 'first'),
-    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['desktop', '-f', 'other'], None, BACK], 'first'),
+    'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], '1'),
+    'sent': (FADE, 'tiled', None, [['node', 'ID', '-d', '2']], '2'),
+    'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-d', '2']], '2'),
+    'floating, no animation': (NONE, 'floating', None, [MOVE], '1'),
+    'fullscreen': (FADE, 'floating', FULLSCREEN, [['node', 'ID', '-t', 'floating']], '1'),
+    'fullscreen in the hide, back': (PLACE, 'floating', None, [FULLSCREEN, BACK], '1'),
+    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['desktop', '-f', '2'], None, BACK], '1'),
 }
 
 
@@ -75,7 +75,6 @@ def run(slower, name, profile, state, change, late, owner):
             def act(command):
                 shalec(*(str(window()['id']) if arg == 'ID' else arg for arg in command))
 
-            shalec('desktop', '-n', 'first')
             client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
                                       stdout=subprocess.DEVNULL)
             wait_until(lambda: json.loads(shalec('query', '--windows')), desc='the window')
@@ -90,8 +89,7 @@ def run(slower, name, profile, state, change, late, owner):
             wait_until(lambda: shown()[0] == (0, 255, 0), wait, lambda: f'full opacity, last {shown()}')
             if not late:
                 return
-            shalec('monitor', 'HEADLESS-1', '-a', 'other')
-            shalec('desktop', '-f', 'other')
+            shalec('desktop', '-f', '2')
             if profile != NONE:
                 in_fade(wait_until(lambda: 255 - shown()[0][1], desc='the hide'))
             for command in late:
@@ -99,7 +97,7 @@ def run(slower, name, profile, state, change, late, owner):
                     act(command)
                 else:
                     wait_until(lambda: (colors := capture(env)[2])[::3] == colors[1::3], wait, 'the end of the hide')  # only the white cursor is left
-            color = (0, 255, 0) if owner == 'other' or BACK in late else (0, 0, 0)
+            color = (0, 255, 0) if owner == '2' or BACK in late else (0, 0, 0)
             wait_until(lambda: shown()[0] == color, wait, lambda: f'{color} on {owner}, last {shown()}')
             if BACK in late:  # the client draws 100x100, which stays in the center of the window
                 wait_until(lambda: around() == [(0, 0, 0), color, color, (0, 0, 0)], 3, lambda: f'the new box, last {around()}')

@@ -14,6 +14,7 @@ PLACES = [
     ('px and %', 'w', 'state=floating size=320x100%', (480, 40, 320, 680)),
     ('a size larger than the screen', 'w', 'state=floating size=9000x200', (0, 280, 1280, 200)),
     ('an X11 window', 'x', 'state=floating size=640x400', (320, 180, 640, 400)),
+    ('a sticky window', 'w', 'sticky=on size=640x400', (320, 180, 640, 400)),
     ('a window of one fixed size', 'w fixed', 'size=640x400', (540, 305, 200, 150)),
     ('a dialog', 'w child main', 'size=640x400', (320, 180, 640, 400)),
     ('a tiled window', 'w', 'size=640x400', (640, 40, 640, 680)),
@@ -140,9 +141,8 @@ def asks(stage):
     stage.do('b: close b')
 
 
-with Stage(args=['-d']) as stage:  # the debug log says when the session is held
-    stage.ipc('monitor', 'HEADLESS-1', '-d', 'home', 'away')
-    stage.ipc('monitor', 'HEADLESS-2', '-d', 'other')
+LINES = 'workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("other", {"HEADLESS-2"})\n'
+with Stage(LINES, args=['-d']) as stage:  # the debug log says when the session is held
     stage.x11_display()
     stage.start('w', 'pointer')('open', 'main')
     stage.start('x', program='X11_TEST_CLIENT_BIN')

@@ -8,7 +8,7 @@ esac
 
 out=$("$SHALEC_BIN" wm -d)
 case "$out" in
-	*'"version":2'*'"type":"state"'*'"tree"'*'"config"'*'"rules"'*'"bindings"'*'"monitors"'*) ;;
+	*'"version":3'*'"type":"state"'*'"tree"'*'"config"'*'"rules"'*'"bindings"'*'"monitors"'*) ;;
 	*) fail "wm -d expected a full state JSON object, got '$out'" ;;
 esac
 

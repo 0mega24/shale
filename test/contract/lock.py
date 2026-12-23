@@ -78,7 +78,7 @@ def bar(stage):
 
 
 def screen(stage):
-    """A third screen comes, gets a window and goes again (shale-ib0). The window is then beside a, with the focus."""
+    """A third screen comes, gets a window and goes again (shale-ib0). The window is then on a hidden workspace of the first one."""
     stage.signal(signal.SIGUSR2)
     stage.ipc('monitor', 'HEADLESS-3', '-f')
     stage.named['new']('open', 'new')
@@ -111,7 +111,7 @@ WAYS = {
     'a new window': (window, {'a': 'unfocus; focus', 'new': NEW}, {'new': 'mapped; closed'}),
     'a new layer': (bar, {'a': 'unfocus; focus', 'new': 'mapped bar; focus bar; closed bar'},
                     {'new': 'mapped bar; closed bar'}),
-    'a new screen': (screen, {'a': 'unfocus; focus', 'new': NEW}, {'new': 'mapped; closed'}),
+    'a new screen': (screen, {'a': 'unfocus; focus', 'new': 'mapped; focus; unfocus; closed'}, {'new': 'mapped; closed'}),
     'a new shape': (shape, None, {}),
 }
 if FAKES:

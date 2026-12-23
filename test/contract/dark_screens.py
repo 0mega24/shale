@@ -11,8 +11,9 @@ from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''config("idle.power_fade_duration_ms", 0)
-monitor("unknown:unknown:HEADLESS-1", {{desktop = {{"one"}}, pos = {{0, 0}}, scale = {scale}{more}}})
-monitor("unknown:unknown:HEADLESS-2", {{desktop = {{"two"}}, pos = {{4000, 0}}}})
+workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-2"}})
+monitor("unknown:unknown:HEADLESS-1", {{pos = {{0, 0}}, scale = {scale}{more}}})
+monitor("unknown:unknown:HEADLESS-2", {{pos = {{4000, 0}}}})
 idle({{{{timeout_ms = {idle}, action = "off"}}}})
 '''
 

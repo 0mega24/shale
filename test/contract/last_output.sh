@@ -36,15 +36,14 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	kill -HUP "$SHALE_PID" || fail "last_output: first SIGHUP failed"
 	wait_until "last_output: first unplug" 5 lo_enabled_is 1
 	wait_until "last_output: focus after the first unplug" 3 focus_valid
-	"$SHALEC_BIN" monitor -a lo-spare || fail "last_output: monitor -a failed"
-	"$SHALEC_BIN" desktop -f lo-spare || fail "last_output: desktop -f failed"
+	"$SHALEC_BIN" desktop -f 2 || fail "last_output: desktop -f failed"
 	kill -HUP "$SHALE_PID" || fail "last_output: last SIGHUP failed"
 	wait_until "last_output: last unplug" 5 lo_enabled_is 0
 	wait_until "last_output: focus after the last unplug" 3 focus_valid
 	# The placeholder stays in query -M, disabled.
 	monitor_count_is 1 || fail "last_output: $(monitor_count) monitors with no output"
-	# The shown desktop leaves with no screen: the other one is the shown one then.
-	"$SHALEC_BIN" desktop lo-spare -r || fail "last_output: desktop -r failed with no screen"
+	# The file drops the shown workspace with no screen: the other one is the shown one then.
+	workspaces 'workspace("1", {"any"})'
 	wait_until "last_output: window gone with the last output" 3 lo_kept
 	# A window that opens with no screen waits for one: then it has the keyboard (shale-abk6.7).
 	SHALE_HEADLESS_APP_ID=Dark "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
@@ -69,6 +68,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	# take the lowest free number, so HEADLESS-1 is disabled (not destroyed) first and comes
 	# back after HEADLESS-2, the placeholder, is gone.
 	add_monitor
+	workspaces 'workspace("1", {"HEADLESS-1"}, {"HEADLESS-2", "any"})'
 	lo_side=$("$SHALEC_BIN" query -M --json | python3 -c '
 import json, sys
 print([m["name"] for m in json.load(sys.stdin) if m["connector"] == "HEADLESS-2"][0])

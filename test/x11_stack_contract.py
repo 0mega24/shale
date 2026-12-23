@@ -34,7 +34,8 @@ WIDTH, HEIGHT, BORDER = 1280, 720, 2
 HOLD = 2  # seconds: a press waits so long for X (HOLD_LIMIT_MS)
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
-session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})\n'
+session = DesktopSession(STILL + 'workspace("one", {"any"}) workspace("two", {"any"})\n'
+                         'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})\n'
                          'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env.update(WLR_HEADLESS_OUTPUTS='1', WAYLAND_DEBUG='server')
@@ -466,5 +467,4 @@ def walk():
 
 PARTS = {'swaps': lambda: swaps(SWAPS or 200), 'cases': cases, 'walk': walk}  # each one is a test of its own
 with session:
-    ipc('monitor', '-d', 'one', 'two')
     assert PARTS[sys.argv[1]]()

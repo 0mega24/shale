@@ -82,15 +82,15 @@ CLIENT_PID=""
 
 # shale-b56h.2: a node event names the monitor and the desktop of its window, also when the focus is
 # elsewhere. Each row is an event and the "node" command that sends it.
-"$SHALEC_BIN" monitor HEADLESS-1 -a events-hidden || fail "node events: monitor -a failed"
-"$SHALEC_BIN" monitor HEADLESS-2 -a events-far || fail "node events: monitor -a failed"
+workspaces 'for n, screen in pairs{near = 1, ["events-hidden"] = 1, far = 2, ["events-far"] = 2} do workspace(n, {"HEADLESS-" .. screen}) end'
+"$SHALEC_BIN" desktop -f near || fail "node events: desktop -f near failed"
 SHALE_HEADLESS_APP_ID=events-a "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG" 10
 SHALE_HEADLESS_APP_ID=events-b "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 CLIENT_PID2=$!
 wait_for_mapped_client "$CLIENT_LOG2" 10
-"$SHALEC_BIN" desktop -f events-hidden && "$SHALEC_BIN" desktop -f Desktop || fail "node events: desktop -f failed"
+"$SHALEC_BIN" desktop -f events-hidden && "$SHALEC_BIN" desktop -f near || fail "node events: desktop -f failed"
 # place_of <app>: "<monitor> <desktop> <node>" as the events write it
 place_of() {
 	"$SHALEC_BIN" query --windows | python3 -c '

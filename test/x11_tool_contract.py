@@ -111,12 +111,11 @@ with s:
     assert_client_frame(0)
     tool_window = next(w for w in json.loads(ipc('query', '--windows')) if w['id'] != parent['id'])
     owner = tool_window['monitor']['name'] + '/' + tool_window['desktop']['name']
-    ipc('monitor', tool_window['monitor']['name'], '-a', 'background')
-    ipc('desktop', '-f', 'background')
-    assert ipc('query', '-d', 'focused', '-D').strip() == 'background', ipc('query', '--windows')
+    ipc('desktop', '-f', '2')
+    assert ipc('query', '-d', 'focused', '-D').strip() == '2', ipc('query', '--windows')
     subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
     time.sleep(.15)  # nothing happens: the activation must not steal focus, so there is no state to wait for
-    assert ipc('query', '-d', 'focused', '-D').strip() == 'background', ('background X11 activation stole focus', ipc('query', '--windows'))
+    assert ipc('query', '-d', 'focused', '-D').strip() == '2', ('background X11 activation stole focus', ipc('query', '--windows'))
     assert 'urgent' in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags']
     # A desktop switch rebases pointer focus, so the cursor now shows; keep it off the palette.
     command('move 600 400 3840 720')

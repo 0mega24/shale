@@ -417,9 +417,9 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 			 sizeof(entry->key) - 1, sizeof(entry->value) - 1);
 		return false;
 	}
-	/* A scoped key is "desktop:<id>:key", "monitor:<id>:key" or "role:<name>:key". The key
+	/* A scoped key is "desktop:<workspace>:key" or "monitor:<id>:key". The key
 	 * itself may hold ':' (mirror.MAKE:MODEL:SERIAL), so strip only these prefixes. */
-	static const char *const scopes[] = {"desktop:", "monitor:", "role:"};
+	static const char *const scopes[] = {"desktop:", "monitor:"};
 	const char *base = key;
 	for (size_t i = 0; i < sizeof(scopes) / sizeof(scopes[0]); i++) {
 		size_t len = strlen(scopes[i]);
@@ -459,9 +459,6 @@ static unsigned *scope_counter(struct shale_config *config, const char *key) {
 	}
 	if (strncmp(key, "monitor:", 8) == 0) {
 		return &config->scoped_monitor;
-	}
-	if (strncmp(key, "role:", 5) == 0) {
-		return &config->scoped_role;
 	}
 	return NULL;
 }
@@ -588,22 +585,6 @@ bool shale_config_set_lua(struct shale_server *server, const char *key, const ch
 	return config_set(server, key, true, value);
 }
 
-void shale_config_rename_role(struct shale_server *server, const char *from, const char *to) {
-	char prefix[128];
-	scoped_key_name(prefix, sizeof(prefix), "role", from, "");
-	size_t len = strlen(prefix);
-	struct shale_config_entry *e, *tmp;
-	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
-		if (strncmp(e->key, prefix, len) == 0) {
-			char key[272];
-			scoped_key_name(key, sizeof(key), "role", to, e->key + len);
-			if (config_set(server, key, e->from_lua, e->value)) {
-				entry_destroy(server, e);
-			} /* else the key is too long now: it waits for the old name */
-		}
-	}
-}
-
 void shale_config_applied(struct shale_server *server, const char *key) {
 	/* A set key reconciles by itself; only a reload can drop one. */
 	if (key == NULL) {
@@ -647,19 +628,6 @@ bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHAL
 	return cleared;
 }
 
-const char *shale_config_get_for_role(struct shale_server *server, const char *role_name,
-				      const char *key) {
-	if (role_name != NULL && role_name[0] != '\0' && server->config.scoped_role > 0) {
-		char scoped[256];
-		scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
-		const char *v = shale_config_get(server, scoped);
-		if (v != NULL) {
-			return v;
-		}
-	}
-	return shale_config_get(server, key);
-}
-
 void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key) {
 	snprintf(out, SHALE_SCOPED_KEY_SIZE, DEVICE_SCOPE "%s:%s", match, key);
 }
@@ -691,9 +659,6 @@ const char *shale_config_get_for_monitor(struct shale_server *server, struct sha
 		if (v != NULL) {
 			return v;
 		}
-		if (m->role[0] != '\0') {
-			return shale_config_get_for_role(server, m->role, key);
-		}
 	}
 	return shale_config_get(server, key);
 }
@@ -704,7 +669,7 @@ const char *shale_config_get_for_desktop(struct shale_server *server, struct sha
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_desktop > 0) {
-			scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
+			scoped_key_name(scoped, sizeof(scoped), "desktop", d->name, key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -731,17 +696,7 @@ bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desk
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "desktop", d->id, kv.key);
-	return config_set(server, scoped, from_lua, kv.value);
-}
-
-bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
-			       struct shale_config_kv kv, bool from_lua) {
-	if (role_name == NULL || role_name[0] == '\0') {
-		return false;
-	}
-	char scoped[256];
-	scoped_key_name(scoped, sizeof(scoped), "role", role_name, kv.key);
+	scoped_key_name(scoped, sizeof(scoped), "desktop", d->name, kv.key);
 	return config_set(server, scoped, from_lua, kv.value);
 }
 

@@ -1,28 +1,20 @@
-# shale-bf9.24: unplugging a focused monitor whose role parks moves focus to a live monitor.
-# The parked window loses focus and is hidden; a new window opens on the live monitor.
-role_parked() {
-	"$SHALEC_BIN" query -R --json | grep -q '"name":"park-focus".*"status":"parked"'
+# shale-bf9.24: when a focused monitor is unplugged and its workspace is only for that one, the focus
+# goes to a live monitor. The parked window loses it and is hidden; a new one opens on the live monitor.
+side_parked() {
+	"$SHALEC_BIN" query -G | grep -q '"name":"side".*"status":"parked"'
 }
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
-	park_monitor=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-m = json.load(sys.stdin)[-1]
-i = m["identity"]
-print(m["name"], "%s:%s:%s" % (i["make"], i["model"], i["serial"]))
-')
-	park_name=${park_monitor%% *}
-	park_identity=${park_monitor#* }
-	"$SHALEC_BIN" group -r park-focus "$park_identity" || fail "group -r park-focus failed"
-	"$SHALEC_BIN" group --policy park-focus park || fail "group --policy park-focus park failed"
+	workspaces 'workspace("base", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})'
+	park_name=$("$SHALEC_BIN" query -M | tail -n1)
 	"$SHALEC_BIN" monitor -f "$park_name" || fail "monitor -f $park_name failed"
 	SHALE_HEADLESS_APP_ID=ParkB "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
 
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: SIGHUP failed"
-	wait_until "hotplug_park: role park-focus never parked" 5 role_parked
+	wait_until "hotplug_park: side never parked" 5 side_parked
 	out=$("$SHALEC_BIN" query -M -m focused)
 	[ "$out" != "$park_name" ] || fail "hotplug_park: focus stayed on parked monitor $park_name"
 
@@ -53,16 +45,25 @@ assert w["ParkB"]["visible"], w["ParkB"]
 	wait_until "hotplug_park: replug" 3 park_replug_ok
 	wait_until "hotplug_park: focus after replug" 3 focus_valid
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: second SIGHUP failed"
-	wait_until "hotplug_park: role park-focus never parked again" 5 role_parked
+	wait_until "hotplug_park: side never parked again" 5 side_parked
+
+	# A blank screen that has the focus keeps it when somebody asks for the parked workspace.
+	workspaces 'workspace("base", {"any"})'
+	add_monitor
+	add_monitor
+	workspaces 'workspace("base", {"HEADLESS-1"}) workspace("side", {"HEADLESS-3"})'
+	"$SHALEC_BIN" monitor -f HEADLESS-2 || fail "hotplug_park: focus of the blank screen failed"
+	kill -HUP "$SHALE_PID" || fail "hotplug_park: third SIGHUP failed"
+	wait_until "hotplug_park: side never parked beside a blank screen" 5 side_parked
+	EXPECT_FAIL_CONTAINS='monitor has no output'
+	expect_fail "hotplug_park: a parked workspace" "$SHALEC_BIN" desktop -f side
+	out=$("$SHALEC_BIN" query -M -m focused)
+	[ "$out" = HEADLESS-2 ] || fail "hotplug_park: the focus went from the blank screen to '$out'"
+	workspaces 'workspace("base", {"any"})'
+	remove_monitor
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	CLIENT_PID=""
 	CLIENT_PID2=""
-	live_identity=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-i = json.load(sys.stdin)[0]["identity"]
-print("%s:%s:%s" % (i["make"], i["model"], i["serial"]))
-')
-	"$SHALEC_BIN" group -m park-focus "$live_identity" || fail "hotplug_park: reclaim failed"
 fi

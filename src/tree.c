@@ -78,15 +78,24 @@ int min_layout_height(struct shale_server *server, struct shale_desktop *d) {
 			     "layout.min_window_height_ratio", 0.10);
 }
 
+/* The tile of the leaf. A pseudo-tiled window does not fill it. */
+static struct wlr_box cell_of(struct shale_server *server, struct shale_desktop *d,
+			      const struct shale_node *n) {
+	return n->client != NULL && n->client->state == NODE_PSEUDO_TILED
+		   ? shale_layout_box_of(server, d, n)
+		   : n->rectangle;
+}
+
 static bool node_has_split_room(struct shale_server *server, struct shale_desktop *d,
 				enum shale_split_type split_type, struct shale_node *n, int count) {
 	if (n == NULL || !shale_is_leaf(n) || count < 2) {
 		return false;
 	}
+	struct wlr_box cell = cell_of(server, d, n);
 	if (split_type == TYPE_VERTICAL) {
-		return n->rectangle.width >= min_layout_width(server, d) * count;
+		return cell.width >= min_layout_width(server, d) * count;
 	}
-	return n->rectangle.height >= min_layout_height(server, d) * count;
+	return cell.height >= min_layout_height(server, d) * count;
 }
 
 struct shale_node *shale_brother_tree(struct shale_node *n) {
@@ -306,17 +315,19 @@ static struct shale_node *first_accepting_empty_leaf(struct shale_desktop *d) {
 	return NULL;
 }
 
-static enum shale_split_type insertion_split_type(struct shale_node *n) {
+static enum shale_split_type insertion_split_type(struct shale_server *server,
+						  struct shale_desktop *d, struct shale_node *n) {
 	if (n != NULL && n->presel != NULL) {
 		if (n->presel->split_dir == DIR_EAST || n->presel->split_dir == DIR_WEST) {
 			return TYPE_VERTICAL;
 		}
 		return TYPE_HORIZONTAL;
 	}
-	if (n != NULL && n->rectangle.width < n->rectangle.height) {
-		return TYPE_HORIZONTAL;
+	if (n == NULL) {
+		return TYPE_VERTICAL;
 	}
-	return TYPE_VERTICAL;
+	struct wlr_box cell = cell_of(server, d, n);
+	return cell.width < cell.height ? TYPE_HORIZONTAL : TYPE_VERTICAL;
 }
 
 static struct shale_node *first_splittable_leaf(struct shale_server *server,
@@ -492,7 +503,8 @@ static void replace_node(struct shale_desktop *d, struct shale_node *old, struct
 }
 
 /* Take the window out of the tree and keep its place. Its state is set before, because that says
- * whether the place has space. */
+ * whether the place has space. The caller lays the monitor out again once the window is in the
+ * floating list, because core looks for it there. */
 static void leave_place(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
@@ -509,7 +521,6 @@ static void leave_place(struct shale_server *server, struct shale_toplevel *topl
 		struct shale_toplevel *recent = shale_focus_history(server, d, toplevel, true);
 		d->focus = recent != NULL ? recent->node : shale_first_extrema(d->root);
 	}
-	shale_tree_relayout_monitor(server, d->monitor);
 }
 
 static void drop_place(struct shale_server *server, struct shale_node *n) {
@@ -601,14 +612,13 @@ void shale_tree_split(struct shale_desktop *d, struct shale_node *f, struct shal
 }
 
 /* The side of f that the next window gets. */
-static enum shale_dir insertion_side(struct shale_node *f) {
+static enum shale_dir insertion_side(struct shale_server *server, struct shale_desktop *d,
+				     struct shale_node *f) {
 	if (f->presel != NULL) {
 		return f->presel->split_dir;
 	}
-	if (f->rectangle.width >= f->rectangle.height) {
-		return DIR_EAST;
-	}
-	return DIR_SOUTH;
+	struct wlr_box cell = cell_of(server, d, f);
+	return cell.width >= cell.height ? DIR_EAST : DIR_SOUTH;
 }
 
 static void insert_node_into_tree(struct shale_server *server, struct shale_desktop *d,
@@ -621,7 +631,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 		d->root = n;
 	} else {
 		struct shale_node *c = shale_make_node(server);
-		enum shale_dir side = insertion_side(f);
+		enum shale_dir side = insertion_side(server, d, f);
 		if (f->presel != NULL) {
 			c->split_ratio = f->presel->split_ratio;
 			/* This can free the parent of f, so it comes before the links are read. */
@@ -661,8 +671,9 @@ static enum next_place next_place(struct shale_server *server, struct shale_desk
 		return PLACE_FILL;
 	}
 	*leaf = f;
-	if (f != NULL && !node_has_split_room(server, d, insertion_split_type(f), f, 2)) {
-		*leaf = first_splittable_leaf(server, d, insertion_split_type(f));
+	if (f != NULL &&
+	    !node_has_split_room(server, d, insertion_split_type(server, d, f), f, 2)) {
+		*leaf = first_splittable_leaf(server, d, insertion_split_type(server, d, f));
 		if (*leaf == NULL) {
 			return PLACE_FLOAT;
 		}
@@ -695,7 +706,7 @@ struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_top
 		if (f->presel != NULL) {
 			split.split_ratio = f->presel->split_ratio;
 		}
-		shale_tree_split(d, f, &split, &window, insertion_side(f));
+		shale_tree_split(d, f, &split, &window, insertion_side(server, d, f));
 		put = &split;
 	}
 	struct wlr_box box = shale_layout_box_of(server, d, &window);
@@ -833,6 +844,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	if (owner != NULL && server->focused_toplevel == toplevel) {
 		owner->focus_floating = true;
 	}
+	shale_tree_relayout_monitor(server, owner != NULL ? owner->monitor : NULL);
 	shale_scene_restack(server);
 	return true;
 }
@@ -866,6 +878,16 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 void shale_tree_insert_receptacle(struct shale_server *server) {
 	struct shale_node *n = shale_make_node(server);
 	insert_node_into_tree(server, shale_focused_desktop(server), n);
+}
+
+void shale_tree_free_cells(struct shale_server *server, struct shale_desktop *d) {
+	struct shale_node *n;
+	while ((n = shale_first_extrema(d->root)) != NULL) {
+		release_receptacle(server, d, n);
+		shale_unlink_from_tree(server, d, n);
+		shale_history_remove(server, n);
+		free(n);
+	}
 }
 
 bool shale_tree_insert_void(struct shale_server *server, struct shale_desktop *d,
@@ -970,6 +992,7 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 		return false;
 	}
 	shale_events_mark_window(toplevel);
+	toplevel->flags &= ~(unsigned int)NODE_FLAG_STICKY; /* only a floating window is */
 
 	struct shale_node *place = n->place;
 	if (place != NULL && shale_node_owning_desktop(server, place) == desktop) {
@@ -1018,42 +1041,34 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	if (n == NULL || dest == NULL) {
 		return false;
 	}
+	dest = shale_placement_target(server, dest);
 
 	struct shale_floating_entry *floating = toplevel->floating_entry;
 	struct shale_desktop *src =
 	    floating != NULL ? floating->desktop : shale_node_owning_desktop(server, n);
-	if (src == NULL) {
+	if (src == NULL || dest == NULL) {
 		return false;
 	}
 	if (src == dest) {
 		return true;
 	}
+	shale_placement_open(server, dest);
 	shale_events_mark_window(toplevel);
 
 	if (floating != NULL) {
+		shale_placement_tell(toplevel);
 		floating->desktop = dest;
-		floating->home[0] = '\0'; /* the same for the monitor it came from */
 		shale_tree_drop_places(server);
-		struct wlr_box src_box = shale_desktop_layout_rect(src);
-		struct wlr_box dest_box = shale_desktop_layout_rect(dest);
-		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-		shale_floating_boxes(toplevel, boxes);
-		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-			boxes[i]->x += dest_box.x - src_box.x;
-			boxes[i]->y += dest_box.y - src_box.y;
-			*boxes[i] = fit_box_to_bounds(*boxes[i], dest_box);
-		}
-		struct wlr_box box = n->rectangle;
 		if (toplevel->state == NODE_FULLSCREEN) {
-			box = shale_desktop_full_rect(dest);
-		} else if (toplevel->maximized) {
-			box = dest_box;
+			/* One that was a tile keeps the space of its desktop. */
+			shale_tree_relayout_monitor(server, src->monitor);
+			shale_tree_relayout_monitor(server, dest->monitor);
 		}
-		shale_toplevel_apply_outer_box_immediate(toplevel, box);
-		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
+		shale_placement_place(toplevel);
 		shale_effects_apply_toplevel(toplevel);
 		if (toplevel->scene_tree != NULL) {
-			shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, n));
+			shale_toplevel_set_enabled(toplevel,
+						   shale_node_drawn(floating->desktop, n));
 		}
 		shale_scene_restack(server);
 		shale_pointer_rebase(server);
@@ -1427,7 +1442,11 @@ struct shale_node *shale_tree_drop_target_toward(struct shale_server *server,
 		}
 	}
 	struct shale_monitor *m = shale_monitor_in_direction(server, d->monitor, dir);
-	if (m == NULL || m->desk == NULL || m->desk == d) {
+	if (m == NULL || m->desk == d) {
+		return NULL;
+	}
+	if (m->desk == NULL) {
+		*empty = &m->blank;
 		return NULL;
 	}
 	if (shale_first_extrema(m->desk->root) == NULL) {
@@ -1484,7 +1503,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	shale_events_mark_window(toplevel);
 
 	if (enable) {
-		toplevel->saved_geometry = n->rectangle;
+		shale_placement_tell(toplevel);
 		bool was_tiled = toplevel->floating_entry == NULL;
 		struct shale_desktop *d = was_tiled ? shale_node_owning_desktop(server, n)
 						    : toplevel->floating_entry->desktop;
@@ -1500,11 +1519,15 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 			entry->desktop = d;
 			wl_list_insert(server->floating.entries.prev, &entry->link);
 			toplevel->floating_entry = entry;
+			shale_tree_relayout_monitor(server, d != NULL ? d->monitor : NULL);
 		}
 		struct wlr_box box = shale_desktop_full_rect(d);
 		shale_toplevel_apply_outer_box(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 		shale_effects_apply_toplevel(toplevel);
+		if (toplevel->flags & NODE_FLAG_STICKY) {
+			shale_placement_tell(toplevel); /* it stays on this desktop for now */
+		}
 		shale_scene_restack(server);
 		return;
 	}
@@ -1527,10 +1550,13 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	}
 
 	toplevel->state = NODE_FLOATING;
-	struct wlr_box box = toplevel->saved_geometry;
+	struct wlr_box box = shale_placement_box(toplevel);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	shale_effects_apply_toplevel(toplevel);
+	if (toplevel->flags & NODE_FLAG_STICKY) {
+		shale_placement_place(toplevel); /* its screen can show another desktop now */
+	}
 	shale_scene_restack(server);
 }
 
@@ -1558,6 +1584,21 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	if (toplevel->node == NULL) {
 		return;
+	}
+	if (bit == NODE_FLAG_STICKY && changed) {
+		bool restore =
+		    value && toplevel->state == NODE_FULLSCREEN && toplevel->fullscreen_from_tiled;
+		if (restore) {
+			shale_tree_set_fullscreen(toplevel->server, toplevel, false);
+		}
+		if (value && toplevel->state != NODE_FULLSCREEN) {
+			shale_tree_float_toplevel(toplevel->server, toplevel);
+			toplevel->flags |= bit; /* its place in the tree took it */
+		}
+		if (restore) {
+			shale_tree_set_fullscreen(toplevel->server, toplevel, true);
+		}
+		shale_placement_place(toplevel);
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
 		struct shale_desktop *d = shale_toplevel_desktop(toplevel);

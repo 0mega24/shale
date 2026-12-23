@@ -46,7 +46,6 @@ shale_lib_sources = files(
   'monitor.c',
   'monitor_profile.c',
   'placement.c',
-  'workspace_group.c',
   'tree.c',
   'model_check.c',
   'events/compare.c',

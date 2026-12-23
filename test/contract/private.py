@@ -16,6 +16,7 @@ LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
        ["blur.radius"] = 4, ["blur.noise"] = 0}
+workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2"})
 '''
 
 
@@ -257,8 +258,7 @@ def appears(stage, x):
     """Two recordings run while a private window comes. It is in no picture, also not in the first one that has it."""
     a = stage.open('a', fixed=True)
     stage.do('node a -v 300 0')
-    place, home = [str(n) for n in stage.box('x')], stage.windows()['x']['desktop']['name']
-    stage.ipc('monitor', LEFT, '-a', 'away')
+    place = [str(n) for n in stage.box('x')]
 
     def close():
         x('close', 'x')
@@ -269,7 +269,7 @@ def appears(stage, x):
         x('open', 'x', 'fixed')
 
     for what, hide, show in (
-            ('it comes to the desktop', lambda: stage.node('x', '-d', 'away'), lambda: stage.node('x', '-d', home)),
+            ('it comes to the desktop', lambda: stage.node('x', '-d', 'away'), lambda: stage.node('x', '-d', 'home')),
             ('it opens', close, lambda: x('open', 'x', 'fixed')),
             ('it gets the rule and opens', lambda: (close(), stage.ipc('rule', '-r', 'all')), rule_and_open)):
         hide()

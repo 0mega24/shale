@@ -50,18 +50,18 @@ bytes  payload   (present only when length > 0)
 
 | Value | Limit in bytes |
 |---|---|
-| role, group, desktop, monitor and scratchpad profile name; `monitor --mode`; `desktop -l` | 63 |
+| workspace, monitor and scratchpad profile name; `monitor --mode`; `desktop -l` | 63 |
 | selector | 255, 127 for each name in it, 11 parts between dots |
-| `group -r` identity; `config` key | 127 |
+| `config` key | 127 |
 | `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
 | `rule -a` options, joined with spaces; `overview --action` | 511 |
 | `overview --filter`; `overview --mode`; `rule -r` | 31; 15; 15 |
 
-At most 32 desktop names for `monitor -d`, `-a` and `-o`, 32 members for `group -g`, and 16 arguments for `--bind`.
+At most 16 arguments for `--bind`.
 
 ## 3. Version
 
-Each JSON answer has `version`, now **2**. It goes up when a field, a flag or the framing leaves or changes its meaning. A
+Each JSON answer has `version`, now **3**. It goes up when a field, a flag or the framing leaves or changes its meaning. A
 new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
@@ -106,7 +106,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
-| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. |
+| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent (0.0-1.0) |
@@ -127,7 +127,13 @@ A direction starts at the focused window and uses what is on the screen. A windo
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
 on the desktop, and `.tiled` leaves floating windows out.
 
-A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre.
+A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre. When its
+output goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
+unless it was moved.
+
+A `sticky` window floats, and is on each desktop that its output shows. It takes the focus on another desktop only from
+the user. While it is fullscreen it stays on its desktop. `sticky=off` leaves it on the desktop where it is, and a state
+with a tile ends sticky.
 
 A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`desktop --add-void`) stays empty until it is
 focused or removed.
@@ -139,13 +145,9 @@ focused or removed.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[SEL]` | focus a desktop. The other screens show the rest of its group |
-| `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor; the source monitor then shows the desktop it showed before |
+| `-f`, `--focus` | `[SEL]` | focus a desktop. The other screens show the rest of its workspace. One that nobody opened so far opens on the focused screen |
 | `-s`, `--swap` | `SEL` | swap the windows of two desktops. The names, the order and the layout modes stay |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the desktop's layout mode, or cycle it |
-| `-n`, `--rename` | `NAME` | rename the desktop |
-| `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
-| `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf of the desktop |
 
 ### `monitor` — outputs
@@ -153,10 +155,6 @@ focused or removed.
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a monitor |
-| `-d`, `--reset-desktops` | `NAME...` | replace the monitor's desktop ring: the names go to its desktops in order, more names add desktops, and the rest is removed (an error when one is not empty). The monitor shows the same desktop as before; when that one is removed, the one it showed last |
-| `-a`, `--add-desktops` | `NAME...` | append desktops to the ring |
-| `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
-| `-s`, `--swap` | `SEL` | swap the desktops of two monitors for good, without guests |
 | `-n`, `--rename` | `NAME` | rename the monitor |
 | `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `--scale` | `FACTOR` | set output scale |
@@ -172,40 +170,18 @@ focused or removed.
   mode shows when it wakes, the rest at once.
 - A disabled output and a mirror keep their name, desktops and windows, and are found by name, connector or identity. When
   another monitor takes the name in the meantime, the name is of that one.
-- A focus on a monitor without an output (a role that parks) fails with `monitor has no output`, and so does one on its
+- A focus on a monitor without an output (a section that waits for its screen) fails with `monitor has no output`, and so does one on its
   desktops and windows.
 - An output that lies over a larger one becomes a mirror of that region. `--pos` moves it away again.
 
-### `group` — workspace groups and monitor roles
+### `group` — a workspace on all its screens
 
 | Flag | Args | Description |
 |---|---|---|
-| `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy). Another `NAME` for the same identity renames the role: it keeps its policy and fallback, the groups, fallbacks and `config -r` settings that name it follow, and windows that wait for its monitor still go home. Fails with `role '<NAME>' is already bound to another monitor` when another identity holds `NAME`; the role is unchanged. `NAME` cannot contain `:`, which separates the parts of `role:desktop` |
-| `--policy` | `NAME POLICY` | set a role's missing-monitor policy: `park` or `collapse`. `move_to_fallback` is the same as `collapse` |
-| `--fallback` | `NAME ROLE` | set the role to collapse/move onto when its monitor disconnects (combines with a preceding `--policy` for the same role in one command) |
-| `-g`, `--group` | `NAME MEMBER...` | declare/replace a workspace group, each `MEMBER` is `role:desktop` |
-| `-a`, `--activate` | `NAME` | activate a group: the monitor of each live member role shows its desktop. The focus stays on its monitor |
-| `-m`, `--move` | `ROLE MONITOR_SEL` | move the desktops of a role to a live monitor for good |
+| `-a`, `--activate` | `NAME` | show the workspace on each screen that has a section of it. The focus stays on its screen, also when that has none |
 
-A role is a name for a screen, by identity. A group is a set of `role:desktop` pairs that one command shows together. A
-desktop that does not exist yet is made, and a role whose screen is not there is skipped. When the screen of a role leaves:
-
-| Policy | The desktops of the role |
-|---|---|
-| `park` | wait, and nothing shows them, until the screen returns. This does not count while only screens are here that shale did not know and that came when no other one was live: else nobody would see the windows |
-| `collapse` | go to the screen of the fallback role, or of its fallback, else to the primary monitor, else to any. The desktops of a screen without a role do the same. When the screen returns, all of them go home |
-
-A desktop that is away from home and shares a group with one there is shown beside it. The two divide the screen, and
-each keeps its windows and layout. `group -m` gives the desktops of a role another home: they stay there when the
-screen of the role returns.
-
-```sh
-shalec group -r desk DEL:U2720Q:ABC123
-shalec group -r laptop AUO:B140HAN:0
-shalec group --policy desk collapse --fallback desk laptop
-shalec group -g 1 desk:1 laptop:1
-shalec group -a 1
-```
+`workspace()` in the [configuration](configuration-and-features.md#workspaces-and-screens) says which workspaces there are
+and on which screens. No command changes that.
 
 ### `query` — read the state
 
@@ -217,8 +193,7 @@ shalec group -a 1
 | `-T`, `--tree` | | dump the selected subtree as JSON |
 | `-H`, `--history` | | dump focus history as JSON |
 | `-S`, `--stack` | | dump stacking order as JSON |
-| `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON |
-| `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON |
+| `-G`, `--groups` | | dump the workspaces as JSON: `name`, and in `members` for each section its `desktop` id, its `monitor` (`null` for none) and `status`: `live`, `parked` (it waits for its screen) or `unopened` |
 | `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop |
@@ -247,12 +222,11 @@ the border also change windows that are open.
 shalec config <KEY> [VALUE]           # get or set, at once
 shalec config -m <SEL> <KEY> [VALUE]  # for one monitor
 shalec config -d <SEL> <KEY> [VALUE]  # for one desktop
-shalec config -r <ROLE> <KEY> [VALUE] # for the screen of a role
 shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
 ```
 
 The keys are in the [configuration reference](configuration-and-features.md#runtime-configuration-keys). A value for a
-desktop wins over one for the monitor, then the role, then the global one. One for the name of an input device wins over
+desktop wins over one for the monitor, then the global one. It is for the workspace with that name. One for the name of an input device wins over
 one for its type, then the global one; the device does not have to be connected.
 
 ### `wm` — shale itself
@@ -515,9 +489,6 @@ pointer_action 0x2 0xa 0x1c move_begin
 report WMWLMmMFfff:LT:TT:G
 config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
 idle_state dim
-role_park 0x2 laptop
-role_collapse 0x2 laptop
-role_restore 0x2 laptop
 ```
 
 With `--json`:
@@ -536,7 +507,7 @@ With `--json`:
 - `monitor_geometry` comes once for each enabled monitor whose `rectangle`, `content_rectangle`, scale or transform
   changed, from any source, after the answer to the command. Query the scale and the transform. The space of a panel is
   not part of it. A monitor that is disabled, or that returns as it was, sends none.
-- `desktop_focus` also comes when a changed `desktop` list of `monitor()` applies.
+- `desktop_focus` also comes when a reload applies changed `workspace()` lines.
 - `node_state ... floating on` also comes for a new window that floats because no tile has room for it
   (`layout.min_window_*`).
 - `report` is the status line of bspwm. It comes last, after every change. The order of the other events of one change is

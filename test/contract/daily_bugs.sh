@@ -1,8 +1,8 @@
 # Regression for the daily-use reports from 2026-10-15. Use real surfaces,
 # command-target syntax (as sent by Quickshell), and report subscriptions.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	workspaces 'for _, n in ipairs{"main", "daily-bugs-a", "daily-bugs-b"} do workspace(n, {"any"}) end'
 	original_desktop=$("$SHALEC_BIN" query -D -d focused)
-	"$SHALEC_BIN" monitor -a daily-bugs-a daily-bugs-b || fail "create daily bug workspaces"
 	"$SHALEC_BIN" desktop -f daily-bugs-a || fail "focus daily-bugs-a"
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
@@ -67,6 +67,4 @@ PY
 	}
 	wait_until "daily-bugs-b still has windows after the client exited" 5 b_empty
 	"$SHALEC_BIN" desktop -f "$original_desktop" || fail "restore original workspace"
-	"$SHALEC_BIN" desktop daily-bugs-a -r || fail "remove daily-bugs-a"
-	"$SHALEC_BIN" desktop daily-bugs-b -r || fail "remove daily-bugs-b"
 fi

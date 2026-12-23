@@ -21,17 +21,6 @@ void shale_model_store_focus(struct shale_model *model);
 /* Makes the sections that the config lines give for the screens so far, and drops the others. */
 void shale_rules_apply(struct shale_model *model);
 
-static inline bool shale_section_is_any(const struct shale_section *section) {
-	return section->own_screen == 0 && strcmp(section->preferences[0], "any") == 0;
-}
-
-/* Nobody used it so far, so it is on no screen. */
-static inline bool shale_section_is_unopened(const struct shale_section *section) {
-	return section->last_screen == 0 && shale_section_is_any(section);
-}
-
-/* An unopened section opens on the focused screen. Each command that uses a section calls this. */
-void shale_section_open(struct shale_model *model, shale_id id);
 /* The screen with the focus. While all are away, the last one that had it. */
 shale_id shale_screen_find_newest(const struct shale_model *model);
 
@@ -58,6 +47,8 @@ struct split {
 /* Each part has a pixel for each of its cells, also when there is no room for the minimum. */
 void shale_box_split(struct shale_box box, struct split split, const int cells[2],
 		     struct shale_box parts[2]);
+/* Not larger than the area, and inside it. */
+struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
 int shale_section_min_size(const struct shale_model *model, struct shale_box area, bool stacked);
 
 static inline bool shale_direction_is_stacked(enum shale_direction direction) {

@@ -44,9 +44,9 @@ def lua(value):
 
 CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
-# The third one is smaller than the others, as a laptop beside a dock. The fourth has no desktop of its own: it is blank.
-CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s%s})' % (':'.join(m.split()[1:]), scale, desktops)
-                  for m, scale, desktops in zip(MONITORS, (1, 1, 1.5, 1), [', desktop = {"1", "2"}'] * 3 + ['']))
+# The third one is smaller than the others, as a laptop beside a dock.
+CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
+                  for m, scale in zip(MONITORS, (1, 1, 1.5, 1)))
 CONFIG += '''
 command("hide", function(args)
     shale.run("node", args[1], "-g", "hidden")
@@ -56,6 +56,19 @@ command("hide_later", function(args)
     shale.after(10, function() shale.run("lua", "hide", args[1]) end)
     return shale.get("window")[tonumber(args[1])].app_id
 end)'''
+PORTS = [m.split()[0] for m in MONITORS]
+# No line names the fourth screen: it is blank.
+FIRST_LINES = [(name, [(port, 'any') for port in PORTS[:3]]) for name in '12']
+
+
+def workspaces(lines):
+    """The Lua lines for each workspace and its lists of screens. A list can start with "each"."""
+    text = ''
+    for name, lists in lines:
+        texts = ['each("external"%s)' % ''.join(f', "{s}"' for s in screens[1:]) if screens[0] == 'each' else
+                 '{%s}' % ', '.join(f'"{s}"' for s in screens) for screens in lists]
+        text += f'\nworkspace("{name}", {", ".join(texts)})'
+    return text
 
 
 class Window:
@@ -111,13 +124,15 @@ class Walk:
         ids = [w['desktop']['id'] for w in self.listed()]
         if ids and self.rng.random() < 0.5:
             return self.rng.choice(ids)
+        if self.rng.random() < 0.3:  # also one that nobody opened so far
+            return self.rng.choice(self.session.ipc('query', '-D').split())
         monitor = self.monitor()
-        names = self.session.ipc('query', '-D', '-m', monitor).split() or ['none']  # it can be blank
+        names = monitor != 'none' and self.session.ipc('query', '-D', '-m', monitor).split() or ['none']  # it can be blank
         return f'{monitor}/{self.rng.choice(names)}'
 
     def monitor(self):
         """Any monitor, also one that waits for its screen."""
-        return self.rng.choice(self.session.query('-M', '--json'))['name']
+        return self.rng.choice(self.session.query('-M', '--json') or [{'name': 'none'}])['name']
 
     def ipc(self, *args):
         """Over the old socket, or over the stream, where a window goes by its own id."""
@@ -192,11 +207,13 @@ class Walk:
         self.lister.events.clear()
         self.lister('list')
         identifiers = sorted(self.lister.events)
-        focused = self.session.query('-M', '-m', 'focused', '--json')[0]
+        # With no screen at all, none has the focus.
+        focused = (self.session.query('-M', '-m', 'focused', '--json') or [{'id': '0x0'}])[0]
         sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
                     for m in monitors if m['enabled']}
         sections = {screen: names for screen, names in sections.items() if names}  # the others are blank
         on_focused = int(focused['id'], 16) in sections and self.session.ipc('query', '-D', '-d', 'focused').strip()
+        assert focused['id'] in live or not live, f'the focus is on {focused}, a screen that is away'
         focused = (focused['id'], on_focused or None) if focused['id'] in live else None
         session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
                    'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
@@ -242,7 +259,7 @@ class Walk:
             time.sleep(.1)
 
     def on_screen(self, window):
-        return any(m['id'] == window['monitor']['id'] for m in self.screens())
+        return window['monitor'] is not None and any(m['id'] == window['monitor']['id'] for m in self.screens())
 
     def check_traits(self, window, node):
         root = self.session.query('-T', '-n', node)['root']
@@ -312,6 +329,26 @@ class Walk:
         self.ipc('node', node, '-g', 'hidden')
         window.flags ^= {'hidden'}
         return window.name
+
+    def stick(self):
+        """A sticky window is on each desktop of its screen, and also there when that screen goes and comes back."""
+        if not self.shown():
+            return False
+        window, node = self.pick()
+        self.ipc('node', node, '-g', 'sticky=on')
+        window.flags |= {'sticky'}
+        monitor = next(w for w in self.listed() if w['id'] == node)['monitor']
+        monitor = monitor and monitor['name']  # none for a workspace that nobody opened so far
+        for name in self.session.ipc('query', '-D', '-m', monitor).split() if monitor else ():
+            if self.try_ipc('desktop', f'{monitor}/{name}', '-f'):
+                self.check()
+                w = next(w for w in self.listed() if w['id'] == node)
+                hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
+                assert hidden or w['visible'] and w['desktop']['name'] == name, f'{name} is shown without the sticky {w}'
+        replugged = self.replug()
+        self.ipc('node', node, '-g', 'sticky=off')
+        window.flags -= {'sticky'}
+        return window.name, replugged
 
     def command(self):
         """A Lua function hides a window or shows it again, at once or later."""
@@ -394,7 +431,10 @@ class Walk:
             for box in [w['box'] for w in stack]:
                 x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
                 there = [w for w in stack if covers(w['box'], x, y)]
-                if covers(screen['box'], x, y):
+                # A press on a border goes to the window below it.
+                on_border = any(min(x - b['x'], b['x'] + b['width'] - 1 - x, y - b['y'], b['y'] + b['height'] - 1 - y) < 4
+                                for b in (w['box'] for w in there))
+                if covers(screen['box'], x, y) and not on_border:
                     spots.append((x, y, there))
         if not spots:
             return False
@@ -414,7 +454,7 @@ class Walk:
 
     def desktops(self):
         a, b = self.desktop(), self.desktop()
-        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-m', self.monitor()), (a, '-l', 'next')])
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', 'next')])
         self.try_ipc('desktop', *command)
         return command
 
@@ -460,18 +500,19 @@ class Walk:
 
     def places(self):
         """Where each window is on its screen, which can have another position in the layout. Under a
-        fullscreen window the others keep the size they had, also one that a layout would change, so
+        fullscreen window the tiled ones keep the size they had, also one that a layout would change, so
         there the rectangle does not count, and not on a hidden workspace (shale-abk6.10)."""
         listed = self.listed()
-        full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen'}
+        full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen' and w['monitor']}
         corners = {m['id']: m['rectangle'] for m in self.screens()}
         places = {}
         for w in listed:
-            box, corner = dict(w['rectangle']), corners.get(w['monitor']['id'])
+            box, corner = dict(w['rectangle']), corners.get(w['monitor'] and w['monitor']['id'])
             if corner:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
-            counts = w['monitor']['id'] not in full and (w['visible'] or w['state'] == 'floating')
-            places[w['app_id']] = (w['state'], w['desktop']['id'], w['monitor']['name'], w['visible'], counts and box)
+            counts = corner and (w['state'] in ('floating', 'fullscreen')
+                                 or w['visible'] and w['monitor']['id'] not in full)
+            places[w['app_id']] = (w['state'], w['desktop']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.screens():
             places[m['connector']] = (self.session.ipc('query', '-D', '-m', m['name']).split(), sorted(
@@ -504,23 +545,25 @@ class Walk:
         assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
         return gone, back
 
-    def roles(self):
-        """Gives the plugged monitors a role, each with what happens when it goes."""
-        done = []
-        for i, m in enumerate(self.screens()):
-            identity = ':'.join(m['identity'][key] for key in ('make', 'model', 'serial'))
-            policy = self.rng.choice(['park', 'collapse', 'move_to_fallback'])
-            if self.try_ipc('group', '-r', f'role{i}', identity) and self.try_ipc('group', '--policy', f'role{i}', policy):
-                done.append((f'role{i}', policy))
-        return done
+    def lines(self):
+        """A reload with other sections: a part of the workspaces, each on some screens, with what happens when one goes."""
+        lines = []
+        for name in self.rng.sample('1234', self.rng.randint(1, 4)):
+            lists = [(port, *self.rng.choice([(), ('any',), tuple(self.rng.sample([p for p in PORTS if p != port], 2))]))
+                     for port in self.rng.sample(PORTS, self.rng.randint(0, 3))]
+            if not lists or self.rng.random() < 0.2:
+                lists.append(self.rng.choice([('any',), ('each',), ('each', PORTS[0])]))
+            lines.append((name, lists))
+        text = workspaces(lines)
+        (self.session.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\n' + CONFIG + text)
+        self.reload()
+        return text.split('\n')[1:]
 
     def group(self):
-        """Shows a desktop on each of two roles at once. One that is not there yet is made."""
-        roles = [role['name'] for role in self.session.query('--roles')]
-        if len(roles) < 2:
-            return False
-        pairs = [f'{role}:{self.rng.choice("123")}' for role in self.rng.sample(roles, 2)]
-        return pairs, self.try_ipc('group', '-g', 'pair', *pairs) and self.try_ipc('group', '-a', 'pair')
+        """Shows all sections of a workspace at once."""
+        name = self.rng.choice(self.session.query('-G', '--json'))['name']
+        self.ipc('group', '-a', name)
+        return name
 
     def record(self):
         """A window capture, frame after frame. A lock ends it."""
@@ -581,9 +624,10 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.command: 2, Walk.scratchpad: 2,
-                Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1,
-                Walk.replug: 3, Walk.roles: 1, Walk.group: 2, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
+STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
+                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2,
+                Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.group: 2, Walk.reload: 1,
+                Walk.lock: 1, Walk.record: 3}
 
 
 def main():
@@ -592,7 +636,7 @@ def main():
     edid.write_text(MONITORS[0])
     done = []
     try:
-        with Session(CONFIG, FAKE_EDID=str(edid), LD_PRELOAD=os.environ['FAKE_EDID_SO'],
+        with Session(CONFIG + workspaces(FIRST_LINES), FAKE_EDID=str(edid), LD_PRELOAD=os.environ['FAKE_EDID_SO'],
                      WLR_HEADLESS_OUTPUTS='1') as session:
             session.x11_display()
             walk = Walk(session, rng)

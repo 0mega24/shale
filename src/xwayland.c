@@ -368,6 +368,9 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		shale_monitor_keep_reachable(toplevel->server, entry->desktop->monitor, &box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
+	if (shale_desktop_shown(shale_toplevel_desktop(toplevel))) {
+		shale_floating_update_desktop(toplevel); /* a hidden one stays where it is */
+	}
 }
 
 static void xwayland_surface_request_activate(struct wl_listener *listener, void *data) {

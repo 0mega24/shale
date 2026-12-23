@@ -159,7 +159,7 @@ Test binaries are supplied through `SHALE_BIN`, `SHALEC_BIN` and the relevant
 client environment variables by Meson.
 
 The main contract sources the fragments in `test/contract/` in a deliberate
-order. Each fragment shares shell globals and accumulated state. Workspace-group
+order. Each fragment shares shell globals and accumulated state. Workspace
 checks follow ordinary subjects. A failure in this
 parent suite does not imply that all fragments failed, but also cannot certify
 the whole suite as passing.

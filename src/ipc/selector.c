@@ -317,6 +317,40 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	return result;
 }
 
+/* Round the monitors, without the one that is no screen. */
+static struct shale_monitor *next_monitor(const struct shale_server *server) {
+	struct shale_monitor *m = server->mon != NULL ? server->mon->next : NULL;
+	return m != NULL && m != server->nowhere ? m : server->mon_head;
+}
+
+static struct shale_monitor *previous_monitor(const struct shale_server *server) {
+	struct shale_monitor *m = server->mon != NULL ? server->mon->prev : NULL;
+	m = m != NULL ? m : server->mon_tail;
+	return m == server->nowhere && m != NULL && m->prev != NULL ? m->prev : m;
+}
+
+/* The desktops of m in a ring, with those that nobody used so far after them: they open on m. */
+static struct shale_desktop *next_desktop(struct shale_server *server, struct shale_monitor *m,
+					  bool forward) {
+	struct shale_desktop *next = m->desk == NULL ? NULL
+				     : forward	     ? m->desk->next
+						     : m->desk->prev;
+	struct shale_desktop *d, *first = NULL, *last = NULL;
+	for (d = server->nowhere->desk_head; d != NULL; d = d->next) {
+		if (shale_placement_is_unopened(server, d)) {
+			first = first == NULL ? d : first;
+			last = d;
+		}
+	}
+	if (next != NULL || m == server->nowhere) {
+		return next != NULL ? next : forward ? m->desk_head : m->desk_tail;
+	}
+	if (forward) {
+		return first != NULL ? first : m->desk_head;
+	}
+	return last != NULL ? last : m->desk_tail;
+}
+
 struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel) {
 	struct shale_monitor *m = shale_focused_monitor(server);
@@ -326,21 +360,8 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 	case SEL_LAST:
 		return shale_placement_last_desktop(server);
 	case SEL_NEXT:
-		if (m == NULL) {
-			return NULL; /* every output is gone */
-		}
-		if (m->desk != NULL && m->desk->next != NULL) {
-			return m->desk->next;
-		}
-		return m->desk_head;
 	case SEL_PREV:
-		if (m == NULL) {
-			return NULL;
-		}
-		if (m->desk != NULL && m->desk->prev != NULL) {
-			return m->desk->prev;
-		}
-		return m->desk_tail;
+		return m != NULL ? next_desktop(server, m, sel->ref == SEL_NEXT) : NULL;
 	case SEL_NAME: {
 		/* A desktop name is only globally unique by convention.  Accept
 		 * MONITOR/DESKTOP so duplicate names in per-monitor rings
@@ -375,13 +396,9 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 			if (strcmp(monitor_name, "focused") == 0) {
 				m = shale_focused_monitor(server);
 			} else if (strcmp(monitor_name, "next") == 0) {
-				struct shale_monitor *focused = shale_focused_monitor(server);
-				m = focused != NULL && focused->next != NULL ? focused->next
-									     : server->mon_head;
+				m = next_monitor(server);
 			} else if (strcmp(monitor_name, "prev") == 0) {
-				struct shale_monitor *focused = shale_focused_monitor(server);
-				m = focused != NULL && focused->prev != NULL ? focused->prev
-									     : server->mon_tail;
+				m = previous_monitor(server);
 			} else if (monitor_name[0] == '^') {
 				char *end;
 				unsigned long index = strtoul(monitor_name + 1, &end, 10);
@@ -392,6 +409,7 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 					for (unsigned long i = 1; m != NULL && i < index; i++) {
 						m = m->next;
 					}
+					m = m == server->nowhere ? NULL : m;
 				}
 			} else {
 				m = NULL;
@@ -428,16 +446,12 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 			}
 			return NULL;
 		}
-		struct shale_monitor *first = m != NULL ? m : server->mon_head;
-		struct shale_monitor *last = m;
-		for (struct shale_monitor *mon = first; mon != NULL; mon = mon->next) {
-			for (struct shale_desktop *d = mon->desk_head; d != NULL; d = d->next) {
-				if (strcmp(desktop_name, d->name) == 0) {
-					return d;
-				}
-			}
-			if (mon == last) {
-				break;
+		if (m == NULL) {
+			return shale_placement_find(server, desktop_name);
+		}
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (strcmp(desktop_name, d->name) == 0) {
+				return d;
 			}
 		}
 		return NULL;
@@ -455,15 +469,9 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 	case SEL_LAST:
 		return shale_placement_last_monitor(server);
 	case SEL_NEXT:
-		if (server->mon != NULL && server->mon->next != NULL) {
-			return server->mon->next;
-		}
-		return server->mon_head;
+		return next_monitor(server);
 	case SEL_PREV:
-		if (server->mon != NULL && server->mon->prev != NULL) {
-			return server->mon->prev;
-		}
-		return server->mon_tail;
+		return previous_monitor(server);
 	case SEL_NAME:
 		/* Names win over connectors, so a monitor renamed to another
 		 * output's connector stays addressable by its name. */

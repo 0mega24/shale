@@ -1,5 +1,6 @@
 -- Quiet time: `shalec lua focus 25` gives 25 minutes. The windows without the focus are dimmed, and a new one waits on the
--- desktop `later`. At the end, or with a second call, all of them come back.
+-- workspace `later`, which the config declares: `workspace("later", {"any"})`. At the end, or with a second call, all of
+-- them come back.
 return function(options)
     local later = options.desktop or "later"
     local dim = "dim_inactive.default"
@@ -19,7 +20,11 @@ return function(options)
         if not waiting then
             return
         end
-        shale.run("config", dim, shale.run("config", "-d", later, dim))
+        local before = shale.run("config", "-d", later, dim)
+        if before ~= "" and before ~= shale.run("config", dim) then -- else no focus time ran
+            shale.run("config", dim, before)
+            shale.run("config", "-d", later, dim, "")
+        end
         if shale.get("focus").section == waiting then
             shale.run("desktop", "-f", "prev")
         end
@@ -28,7 +33,6 @@ return function(options)
                 shale.run("node", id, "-d", "focused")
             end
         end
-        shale.run("desktop", later, "-r")
     end
 
     local function finish()
@@ -42,12 +46,10 @@ return function(options)
             finish()
             return "the focus time is over"
         end
+        assert(find_later(), 'focus needs the line workspace("' .. later .. '", {"any"})')
         local minutes = assert(tonumber(args[1] or options.minutes or 25), "focus takes a number of minutes")
         stop = shale.after(minutes * 60000, finish)
-        if not find_later() then
-            shale.run("monitor", "-a", later)
-        end
-        -- The desktop keeps the old value, also through a reload.
+        -- The workspace keeps the old value, also through a reload.
         shale.run("config", "-d", later, dim, shale.run("config", dim))
         shale.run("config", dim, options.dim or 0.5)
         return "focus for " .. minutes .. " minutes"

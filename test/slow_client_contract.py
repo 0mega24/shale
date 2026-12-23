@@ -20,6 +20,7 @@ RULES = '''rule("borderless", {border = false})
 rule("floats", {state = "floating"})
 rule("full", {state = "fullscreen"})
 rule("far", {desktop = "far"})
+for _, name in ipairs{"1", "first-frames", "far"} do workspace(name, {"any"}) end
 rule("scratch", {state = "scratch"})
 '''
 # app: what comes before it opens. Each one opens beside the ones before.
@@ -112,7 +113,6 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
 
     session.ipc('config', 'border_width', '3')
     session.ipc('config', 'window_gap', '10')
-    session.ipc('monitor', '-a', 'first-frames', 'far')
     session.ipc('desktop', '-f', 'first-frames')
     wrong = []
     for app, before in FIRST_FRAMES.items():

@@ -1884,14 +1884,7 @@ static struct shale_desktop *rule_desktop(struct shale_server *server, const cha
 		}
 		return m->desk_tail;
 	}
-	for (struct shale_monitor *mon = server->mon_head; mon != NULL; mon = mon->next) {
-		for (struct shale_desktop *d = mon->desk_head; d != NULL; d = d->next) {
-			if (strcmp(value, d->name) == 0) {
-				return d;
-			}
-		}
-	}
-	return NULL;
+	return shale_placement_find(server, value);
 }
 
 static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
@@ -2136,6 +2129,7 @@ static struct shale_desktop *map_desktop(struct shale_toplevel *toplevel) {
 			dest = rule_dest;
 		}
 	}
+	shale_placement_open(toplevel->server, dest);
 	return dest;
 }
 

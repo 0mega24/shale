@@ -295,22 +295,41 @@ static struct shale_box center_box(struct shale_box box, struct shale_box area) 
 	return box;
 }
 
-/* A floating box keeps its relative position and is pulled into view. */
+struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area) {
+	box.width = clamp_position(box.width, 1, area.width - 1);
+	box.height = clamp_position(box.height, 1, area.height - 1);
+	box.x = clamp_position(box.x, area.x, area.width - box.width);
+	box.y = clamp_position(box.y, area.y, area.height - box.height);
+	return box;
+}
+
+/* On the screen size that it was set on, a floating box can lie partly outside, but its centre is
+ * on the screen. On another size it keeps its relative position and is pulled into view. */
 static struct shale_box float_window(const struct shale_model *model,
-				     const struct shale_window *window, struct shale_box area) {
+				     const struct shale_window *window, struct shale_box area,
+				     struct shale_box screen) {
 	struct shale_box box = window->box;
 	if (box.width == 0) {
 		box.width = (int)(area.width * model->layout.floating_width);
 		box.height = (int)(area.height * model->layout.floating_height);
 		return center_box(box, area);
 	}
-	long x = (long)box.x * area.width / window->box_screen_width;
-	long y = (long)box.y * area.height / window->box_screen_height;
-	box.width = clamp_position(box.width, 1, area.width - 1);
-	box.height = clamp_position(box.height, 1, area.height - 1);
-	box.x = clamp_position(area.x + x, area.x, area.width - box.width);
-	box.y = clamp_position(area.y + y, area.y, area.height - box.height);
-	return box;
+	if (screen.width == window->box_screen_width &&
+	    screen.height == window->box_screen_height) {
+		int half_width = box.width / 2, half_height = box.height / 2;
+		box.x = clamp_position((long)screen.x + box.x + half_width, screen.x,
+				       screen.width - 1) -
+			half_width;
+		box.y = clamp_position((long)screen.y + box.y + half_height, screen.y,
+				       screen.height - 1) -
+			half_height;
+		return box;
+	}
+	box.x = clamp_position(screen.x + (long)box.x * screen.width / window->box_screen_width,
+			       area.x, area.width);
+	box.y = clamp_position(screen.y + (long)box.y * screen.height / window->box_screen_height,
+			       area.y, area.height);
+	return shale_box_pull_in(box, area);
 }
 
 /* In monocle the newest focused tiled window is in front. */
@@ -342,7 +361,8 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->visible =
 		    !window->hidden && (section->visible || (window->sticky && screen != NULL));
 		place->box =
-		    float_window(model, window, screen != NULL ? screen->area : PARKED_AREA);
+		    float_window(model, window, screen != NULL ? screen->area : PARKED_AREA,
+				 screen != NULL ? screen->box : PARKED_AREA);
 		return;
 	}
 	if (section->monocle != 0) {

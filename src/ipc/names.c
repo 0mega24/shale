@@ -30,13 +30,6 @@ const struct ipc_name ipc_dirs[] = {
 const struct ipc_name ipc_layouts[] = {
     {DESKTOP_TILED, "tiled"}, {DESKTOP_MONOCLE, "monocle"}, {0, NULL}};
 
-const struct ipc_name ipc_role_policies[] = {
-    {ROLE_POLICY_PARK, "park"},
-    {ROLE_POLICY_COLLAPSE, "collapse"},
-    {ROLE_POLICY_MOVE_TO_FALLBACK, "move_to_fallback"},
-    {0, NULL},
-};
-
 const struct ipc_name ipc_filters[] = {
     {FILT_FLOATING, "floating"}, {FILT_TILED, "tiled"},
     {FILT_HIDDEN, "hidden"},	 {FILT_URGENT, "urgent"},
@@ -67,9 +60,6 @@ const struct ipc_name ipc_event_types[] = {
     {EVENT_REPORT, "report"},
     {EVENT_CONFIG_RELOAD_ERROR, "config_reload_error"},
     {EVENT_IDLE_STATE, "idle_state"},
-    {EVENT_ROLE_PARK, "role_park"},
-    {EVENT_ROLE_COLLAPSE, "role_collapse"},
-    {EVENT_ROLE_RESTORE, "role_restore"},
     {0, NULL},
 };
 

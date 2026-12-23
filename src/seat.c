@@ -324,6 +324,9 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 		return NULL;
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m->desk == NULL && m->blank.id == id) {
+			return &m->blank;
+		}
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			if (d->id == id) {
 				return d;

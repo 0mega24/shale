@@ -364,35 +364,8 @@ void shale_layer_configure_all(struct shale_server *server) {
 			    entry->toplevel == NULL || entry->toplevel->node == NULL) {
 				continue;
 			}
-			struct shale_toplevel *top = entry->toplevel;
-			struct wlr_box box = top->node->rectangle;
-			if (top->state == NODE_FULLSCREEN) {
-				box = full_area;
-			} else if (memcmp(&full_area, &output->monitor->rectangle,
-					  sizeof(full_area)) != 0) {
-				if (box.width > usable_area.width) {
-					box.width = usable_area.width;
-				}
-				if (box.height > usable_area.height) {
-					box.height = usable_area.height;
-				}
-				if (box.x + box.width > usable_area.x + usable_area.width) {
-					box.x = usable_area.x + usable_area.width - box.width;
-				}
-				if (box.y + box.height > usable_area.y + usable_area.height) {
-					box.y = usable_area.y + usable_area.height - box.height;
-				}
-				if (box.x < usable_area.x) {
-					box.x = usable_area.x;
-				}
-				if (box.y < usable_area.y) {
-					box.y = usable_area.y;
-				}
-			}
-			if (memcmp(&box, &top->node->rectangle, sizeof(box)) != 0) {
-				shale_toplevel_apply_outer_box_immediate(top, box);
-			}
-			shale_toplevel_update_window_state(top);
+			shale_placement_place(entry->toplevel);
+			shale_toplevel_update_window_state(entry->toplevel);
 		}
 		shale_tree_relayout_monitor(server, output->monitor);
 	}

@@ -72,13 +72,28 @@ let
         0
         (-1440)
       ];
-      desktop = [
-        "1"
-        "2"
-      ];
     };
-    roles.primary.identity = "DEL:U2720Q:ABC123";
-    groups.work.primary = "1";
+    workspaces = [
+      {
+        name = "2";
+        sections = [
+          [ "desk" ]
+          [
+            "DP-2"
+            "desk"
+          ]
+        ];
+      }
+      {
+        name = "1";
+        sections = [
+          {
+            each = "external";
+            screens = [ "desk" ];
+          }
+        ];
+      }
+    ];
     rules = [
       {
         pattern = "firefox:*:*";
@@ -192,7 +207,22 @@ let
     "a rule without a pattern" = refused { rules = [ { desktop = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
     "a scale that shale does not take" = refused { monitors.a.scale = 9; };
-    "a monitor with an empty desktop list" = refused { monitors.a.desktop = [ ]; };
+    "a workspace without a section" = refused {
+      workspaces = [
+        {
+          name = "1";
+          sections = [ ];
+        }
+      ];
+    };
+    "a section without a screen" = refused {
+      workspaces = [
+        {
+          name = "1";
+          sections = [ [ ] ];
+        }
+      ];
+    };
     "a fraction of a pixel in an animation" = refused { profiles.a.open.offset_dx = 0.5; };
     "an unknown setting of a scope" = refused { scopes.desk.no_such = 1; };
   };

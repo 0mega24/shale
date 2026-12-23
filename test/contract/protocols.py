@@ -100,9 +100,8 @@ ROWS = [
     ('wp_cursor_shape', 'bind s wl_seat; s.get_pointer p; bind m wp_cursor_shape_manager_v1; m.get_pointer c p; '
      'to a 640 360; expect p.enter $enter a * *; c.set_shape $enter 8; c.destroy'),
     ('ext_workspace', 'bind m ext_workspace_manager_v1; expect m.workspace_group $g; expect m.workspace_group $h; '
-     'expect m.done; drop; $g.create_workspace made; none *; m.commit; expect m.workspace $w; '
-     'expect $g.workspace_enter $w; $w.activate; m.commit; expect $w.state 1; $w.assign $h; m.commit; '
-     'expect $g.workspace_leave $w; expect $h.workspace_enter $w; $w.remove; m.commit; expect $w.removed'),
+     'expect *.name side; expect m.workspace $w; expect $w.capabilities 1; expect $w.name new; none *.workspace_enter $w; expect m.done; drop; '
+     '$w.activate; none *; m.commit; expect $g.workspace_enter $w; expect $w.state 1'),
     ('zwp_text_input', 'bind s wl_seat; bind m zwp_text_input_manager_v3; m.get_text_input t s; expect t.enter a; '
      't.enable; t.set_surrounding_text hello-世界 6 6; t.set_cursor_rectangle 10 20 1 20; t.set_content_type 0 0; t.commit; window b; '
      'expect t.leave a; expect t.enter b; t.disable; t.commit; t.destroy'),
@@ -261,9 +260,15 @@ WINDOWS = [
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '
      'box a 0 0 1280 720; refused config -m HEADLESS-1 underscan.left -5; '
      'refused config -m HEADLESS-1 underscan.left junk; box a 0 0 1280 720'),
+    ('a pseudo-tiled window keeps its floating size in its tile', 'node a -t pseudo_tiled; box a 320 144 640 432; '
+     'node a -t tiled; box a 0 0 1280 720; node a -t floating; node a -z right -240 0; box a 320 144 400 432; '
+     'node a -t pseudo_tiled; box a 440 144 400 432; ipc desktop -l monocle; box a 440 144 400 432; ipc desktop -l tiled; '
+     'window b; box a 120 144 400 432; box b 640 0 640 720'),
+    ('underscan moves a floating window only for as long as it lasts', 'node a -t floating; box a 320 144 640 432; '
+     'underscan 400 0 0 0; box a 400 144 640 432; underscan 0 0 0 0; box a 320 144 640 432'),
     # who has the keyboard
     ('an empty cell beside the window', 'ipc desktop --add-void focused; ipc node -f biggest.~window; '
-     'ipc monitor HEADLESS-1 -a spare; ipc desktop -f spare; is a focused False; ipc desktop -r; is a focused True; ipc monitor -f next; '
+     'ipc desktop -f spare; is a focused False; ipc desktop -f home; is a focused True; ipc monitor -f next; '
      'ipc desktop -f home; is a focused True'),
     ('a picker has the keyboard until it lets it go, then the window that a taskbar asked for', f'{TOPLEVEL}; '
      's.get_keyboard k; bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit; expect k.enter * bar *; '
@@ -290,8 +295,8 @@ ANIMATIONS = [
 
 PARKED = [
     ('nothing gives the focus to a window whose screen is gone (shale-abk6.7)', f'{TOPLEVEL}; '
-     f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('k') + '; ipc group -r side unknown:unknown:HEADLESS-2; '
-     'ipc group --policy side park; node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; screens SIGHUP 1; '
+     f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('k') + '; '
+     'node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; screens SIGHUP 1; '
      'x.activate $token a; is b focused True; $t.activate s; is b focused True; refused node a -f; is b focused True; '
      'window c; is c focused True; is c visible True; screens SIGHUP 0; is c focused False; window d; '
      'is d focused False; screens SIGUSR2 1; is d focused True; is d visible True; is c visible True; screens SIGUSR2 2'),
@@ -390,11 +395,11 @@ class Table(Stage):
 
 
 def main():
-    with Table('rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {hidden = true})\nprofile("slow", {open = {duration_ms = 600000, '
+    with Table('for _, name in ipairs{"home", "other", "spare"} do workspace(name, {"HEADLESS-1"}) end\n'
+               'workspace("side", {"HEADLESS-2"}) workspace("new", {"any"})\n'
+               'rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {hidden = true})\nprofile("slow", {open = {duration_ms = 600000, '
                'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}})\n') as stage:
         write_cursor_theme(stage.path/'data/icons/squares/cursors', (24, 48))
-        stage.ipc('desktop', '-n', 'home')
-        stage.ipc('monitor', 'HEADLESS-1', '-a', 'other')
         stage.named['hand'] = stage.hand
         failed = []
         for what, steps in ROWS + MISUSES + WINDOWS + (ANIMATIONS if FAKES else []) + PARKED:

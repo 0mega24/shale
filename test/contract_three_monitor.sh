@@ -23,8 +23,13 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # shale-dsz.3: startup focus goes to the primary monitor, not the first output that binds.
+# tm_lines <the screens of the third section>
+tm_lines() {
+	echo "config({[\"monitor.primary\"] = \"HEADLESS-3\"}) workspace(\"alpha\", {\"HEADLESS-1\"})
+workspace(\"beta\", {\"HEADLESS-2\"}) workspace(\"gamma\", {$1}) workspace(\"gamma-extra\", {$1})"
+}
 mkdir -p "$XDG_CONFIG_HOME/shale"
-printf 'config({["monitor.primary"] = "HEADLESS-3"})\n' >"$XDG_CONFIG_HOME/shale/init.lua"
+tm_lines '"HEADLESS-3"' >"$XDG_CONFIG_HOME/shale/init.lua"
 shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=2 "$SHALE_BIN"
 
 out=$("$SHALEC_BIN" query -M)
@@ -35,12 +40,8 @@ focused=$("$SHALEC_BIN" query -M -m focused)
 [ "$focused" = "$third" ] || fail "startup focus expected primary $third, got '$focused'"
 "$SHALEC_BIN" monitor -f "$(printf '%s\n' "$out" | sed -n 1p)" || fail "monitor -f first failed"
 
-"$SHALEC_BIN" desktop -n alpha || fail "desktop -n alpha on first monitor failed"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to second monitor failed"
-"$SHALEC_BIN" desktop -n beta || fail "desktop -n beta on second monitor failed"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to third monitor failed"
-"$SHALEC_BIN" desktop -n gamma || fail "desktop -n gamma on third monitor failed"
-"$SHALEC_BIN" monitor -a gamma-extra || fail "monitor -a gamma-extra on third monitor failed"
 
 out=$("$SHALEC_BIN" query -m focused -D)
 [ "$out" = "gamma
@@ -50,8 +51,9 @@ out=$("$SHALEC_BIN" query -m prev -D)
 out=$("$SHALEC_BIN" query -m next -D)
 [ "$out" = "alpha" ] || fail "wrapped first monitor desktop ring expected alpha, got '$out'"
 
-# shale-y9w.3.2: repeated park, collapse and move-to-fallback cycles keep every window reachable.
-# The side role owns the newest monitor; SIGHUP removes it and SIGUSR2 plugs it in again.
+# shale-y9w.3.2: repeated cycles keep every window reachable, with a line that names only the side
+# monitor (its windows wait) and with one that names the first monitor too. SIGHUP removes the side one,
+# the newest, and SIGUSR2 plugs it in again.
 rc_state() { # rc_state APP: "visible monitor-connector" of the window, empty when it is gone
 	"$SHALEC_BIN" query --windows | RC_APP="$1" python3 -c '
 import json, os, sys
@@ -63,32 +65,21 @@ if w:
 rc_is() { # rc_is APP "visible monitor-name"
 	[ "$(rc_state "$1")" = "$2" ]
 }
-rc_ident() { # rc_ident INDEX: identity of the monitor at that index
-	"$SHALEC_BIN" query -M --json | RC_I="$1" python3 -c '
-import json, os, sys
-i = json.load(sys.stdin)[int(os.environ["RC_I"])]["identity"]
-print("%s:%s:%s" % (i["make"], i["model"], i["serial"]))
-'
-}
-
 rc_first=$("$SHALEC_BIN" query -M | sed -n 1p)
 rc_side=$("$SHALEC_BIN" query -M | sed -n 3p)
-"$SHALEC_BIN" group -r rcmain "$(rc_ident 0)" || fail "role cycles: group -r rcmain failed"
-"$SHALEC_BIN" group -r rcside "$(rc_ident 2)" || fail "role cycles: group -r rcside failed"
-"$SHALEC_BIN" monitor -f "$rc_first" || fail "role cycles: focus first failed"
+"$SHALEC_BIN" monitor -f "$rc_first" || fail "dock cycles: focus first failed"
 SHALE_HEADLESS_APP_ID=RcMain "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
-"$SHALEC_BIN" monitor -f "$rc_side" || fail "role cycles: focus side failed"
+"$SHALEC_BIN" monitor -f "$rc_side" || fail "dock cycles: focus side failed"
 SHALE_HEADLESS_APP_ID=RcSide "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 CLIENT_PID2=$!
 wait_for_mapped_client "$CLIENT_LOG2"
 
-for rc_policy in park collapse move_to_fallback; do # the last one acts as collapse
-	"$SHALEC_BIN" group --policy rcside "$rc_policy" --fallback rcside rcmain ||
-		fail "role cycles: policy $rc_policy failed"
+for rc_policy in park collapse; do
+	[ "$rc_policy" = park ] || workspaces "$(tm_lines '"HEADLESS-3", "HEADLESS-1"')"
 	for rc_n in 1 2 3; do
-		rc_tag="role cycles: $rc_policy $rc_n"
+		rc_tag="dock cycles: $rc_policy $rc_n"
 		# A parked monitor stays in query -M, so no monitor count tells the unplug is done.
 		kill -HUP "$SHALE_PID" || fail "$rc_tag: SIGHUP failed"
 		rc_home=$rc_first

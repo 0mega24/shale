@@ -7,8 +7,7 @@
 const char *const shale_lua_monitor_fields[] = {
     [MON_PROFILE_POS] = "pos",	       [MON_PROFILE_MODE] = "mode",
     [MON_PROFILE_SCALE] = "scale",     [MON_PROFILE_TRANSFORM] = "transform",
-    [MON_PROFILE_ENABLED] = "enabled", [MON_PROFILE_DESKTOPS] = "desktop",
-    [MON_PROFILE_NAME] = "name",
+    [MON_PROFILE_ENABLED] = "enabled", [MON_PROFILE_NAME] = "name",
 };
 
 #define MONITOR_FIELD_COUNT (sizeof(shale_lua_monitor_fields) / sizeof(shale_lua_monitor_fields[0]))
@@ -50,32 +49,12 @@ void shale_lua_keep_monitor(struct shale_lua_pending *pending,
 	}
 }
 
-static void parse_desktops(lua_State *L, struct shale_monitor_profile_value *v) {
-	int len = (int)lua_objlen(L, 3);
-	if (len == 0 || !shale_lua_is_list(L, 3)) {
-		luaL_error(L, "desktop must be a list of names");
-	}
-	if (len > 32) {
-		luaL_error(L, "more than 32 desktops");
-	}
-	for (int i = 1; i <= len; i++) {
-		lua_rawgeti(L, 3, i);
-		if (!lua_isstring(L, -1)) {
-			luaL_error(L, "desktop names must be strings");
-		}
-		STAGE_STR(L, v->names[v->name_count], lua_tostring(L, -1), "desktop name");
-		v->name_count++;
-		lua_pop(L, 1);
-	}
-}
-
 /* Checks and stages one monitor() field. Arguments: the identity, the field name, the value. */
 static int monitor_item(lua_State *L) {
 	static const int types[] = {
 	    [MON_PROFILE_POS] = LUA_TTABLE,	  [MON_PROFILE_MODE] = LUA_TSTRING,
 	    [MON_PROFILE_SCALE] = LUA_TNUMBER,	  [MON_PROFILE_TRANSFORM] = LUA_TSTRING,
-	    [MON_PROFILE_ENABLED] = LUA_TBOOLEAN, [MON_PROFILE_DESKTOPS] = LUA_TTABLE,
-	    [MON_PROFILE_NAME] = LUA_TSTRING,
+	    [MON_PROFILE_ENABLED] = LUA_TBOOLEAN, [MON_PROFILE_NAME] = LUA_TSTRING,
 	};
 	const char *name = shale_lua_key_name(L, 2);
 	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, name);
@@ -120,9 +99,6 @@ static int monitor_item(lua_State *L) {
 	case MON_PROFILE_ENABLED:
 		v.enabled = lua_toboolean(L, 3);
 		break;
-	case MON_PROFILE_DESKTOPS:
-		parse_desktops(L, &v);
-		break;
 	case MON_PROFILE_NAME:
 		STAGE_STR(L, v.str, lua_tostring(L, 3), "name");
 		break;
@@ -157,130 +133,205 @@ int shale_lua_call_monitor(lua_State *L) {
 	return 0;
 }
 
-static const char *const role_policies[] = {
-    [ROLE_POLICY_PARK] = "park",
-    [ROLE_POLICY_COLLAPSE] = "collapse",
-    [ROLE_POLICY_MOVE_TO_FALLBACK] = "move_to_fallback",
-};
-
-void shale_lua_keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	const struct lua_pending_role *r, *live = NULL;
-	wl_list_for_each(r, &pending->live->roles, link) {
-		if (strcmp(r->name, keep->name) == 0) {
-			live = r;
-		}
-	}
-	if (live == NULL) {
-		return;
-	}
-	wl_list_for_each(r, &pending->roles, link) {
-		if (strcmp(r->name, live->name) == 0 || strcmp(r->identity, live->identity) == 0) {
-			return;
-		}
-	}
-	struct lua_pending_role kept = *live;
-	STAGE(pending, &pending->roles, kept);
-}
-
-/* role(name, {identity=..., policy="park"|"collapse"|"move_to_fallback",
- * fallback=...}): identity-bound role declaration. */
-int shale_lua_call_role(lua_State *L) {
-	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
-	const char *name = luaL_checkstring(L, 1);
-	luaL_checktype(L, 2, LUA_TTABLE);
-
-	struct lua_pending_role a = {.policy = ROLE_POLICY_PARK};
-	STAGE_STR(L, a.name, name, "role name");
-	if (name[0] == '\0') {
-		return luaL_error(L, "role(): name is empty");
-	}
-	if (strchr(name, ':') != NULL) {
-		return luaL_error(L, "role('%s', ...): name has a ':'", name);
-	}
-	if (!shale_lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
-		return luaL_error(L, "role('%s', ...): 'identity' is required", name);
-	}
-	char policy[32];
-	if (shale_lua_field_string(L, 2, "policy", policy, sizeof(policy))) {
-		int i = shale_lua_name_index(
-		    role_policies, sizeof(role_policies) / sizeof(role_policies[0]), policy);
-		if (i < 0) {
-			return luaL_error(L, "role('%s', ...): invalid policy '%s'", name, policy);
-		}
-		a.policy = (enum shale_monitor_role_policy)i;
-	}
-	shale_lua_field_string(L, 2, "fallback", a.fallback_role, sizeof(a.fallback_role));
-
-	struct lua_pending_role *other;
-	wl_list_for_each(other, &pending->roles, link) {
-		if (strcmp(other->name, name) == 0 && strcmp(other->identity, a.identity) != 0) {
-			return luaL_error(L, "role('%s', ...): already bound to another monitor",
-					  name);
-		}
-	}
-	static const char *const fields[] = {"identity", "policy", "fallback"};
-	lua_pushnil(L);
-	for (; lua_next(L, 2) != 0; lua_pop(L, 1)) {
-		if (shale_lua_name_index(fields, sizeof(fields) / sizeof(fields[0]),
-					 shale_lua_key_name(L, -2)) < 0) {
-			shale_lua_item_error(L, "role('%s', ...): no field '%s'", name,
-					     shale_lua_key_name(L, -2));
-		}
-	}
-	STAGE(pending, &pending->roles, a);
-	return 0;
-}
-
-static const struct lua_pending_group *find_group(const struct shale_lua_pending *set,
-						  const char *name) {
-	const struct lua_pending_group *g;
-	wl_list_for_each_reverse(g, &set->groups, link) {
-		if (strcmp(g->name, name) == 0) {
-			return g;
+static const struct lua_pending_section *find_section(const struct shale_lua_pending *set,
+						      const struct shale_section_line *line) {
+	const struct lua_pending_section *s;
+	wl_list_for_each(s, &set->sections, link) {
+		if (shale_section_line_same(&s->line, line)) {
+			return s;
 		}
 	}
 	return NULL;
 }
 
-void shale_lua_keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	const struct lua_pending_group *live = find_group(pending->live, keep->name);
-	if (live != NULL && find_group(pending, keep->name) == NULL) {
-		struct lua_pending_group kept = *live;
-		STAGE(pending, &pending->groups, kept);
+/* The place of a live section in the last config, or after all of them. */
+static int live_order(const struct shale_lua_pending *pending,
+		      const struct shale_section_line *line) {
+	int order = 0;
+	const struct lua_pending_section *s;
+	wl_list_for_each(s, &pending->live->sections, link) {
+		if (shale_section_line_same(&s->line, line)) {
+			break;
+		}
+		order++;
+	}
+	return order;
+}
+
+/* The sections of the workspace go back to where they were: the order is the one of the keys. */
+void shale_lua_keep_workspace(struct shale_lua_pending *pending,
+			      const struct lua_pending_keep *keep) {
+	struct lua_pending_section *s;
+	wl_list_for_each(s, &pending->sections, link) {
+		if (strcmp(s->line.workspace, keep->name) == 0) {
+			return;
+		}
+	}
+	const struct lua_pending_section *live;
+	wl_list_for_each(live, &pending->live->sections, link) {
+		if (strcmp(live->line.workspace, keep->name) != 0) {
+			continue;
+		}
+		struct wl_list *place = &pending->sections;
+		wl_list_for_each_reverse(s, &pending->sections, link) {
+			if (live_order(pending, &s->line) > live_order(pending, &live->line)) {
+				place = &s->link;
+			}
+		}
+		struct lua_pending_section kept = *live;
+		STAGE(pending, place, kept);
 	}
 }
 
-/* group(name, {role=desktop, ...}): table keys are role names, values are
- * the desktop name to activate on that role's monitor. */
-int shale_lua_call_group(lua_State *L) {
-	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
-	const char *name = luaL_checkstring(L, 1);
-	luaL_checktype(L, 2, LUA_TTABLE);
+static int section_error(lua_State *L, const struct shale_section_line *line, const char *text) {
+	return luaL_error(L, "workspace('%s', ...): %s", line->workspace, text);
+}
 
-	struct lua_pending_group a = {0};
-	STAGE_STR(L, a.name, name, "group name");
-
-	lua_pushnil(L);
-	while (lua_next(L, 2) != 0) {
-		if (lua_type(L, -2) != LUA_TSTRING) {
-			return luaL_error(L, "group('%s', ...): keys must be strings", name);
+/* Reads one list of screens at the index: {"a", "b"}, or what each() gives. */
+static void parse_section(lua_State *L, int index, struct shale_section_line *line) {
+	if (lua_type(L, index) != LUA_TTABLE) {
+		section_error(L, line, "a section must be a list of screens");
+	}
+	lua_getfield(L, index, "each");
+	if (!lua_isnil(L, -1)) {
+		if (lua_type(L, -1) != LUA_TSTRING ||
+		    strcmp(lua_tostring(L, -1), "external") != 0) {
+			section_error(L, line, "each() takes \"external\" first");
 		}
-		if (lua_type(L, -1) != LUA_TSTRING) {
-			return luaL_error(L, "group('%s', ...): values must be strings", name);
+		line->each_external = true;
+	} else if (!shale_lua_is_list(L, index)) {
+		section_error(L, line, "a section must be a list of screens");
+	}
+	lua_pop(L, 1);
+	int count = (int)lua_objlen(L, index);
+	if (count == 0 && !line->each_external) {
+		section_error(L, line, "a section needs a screen");
+	}
+	if (count > SHALE_PREFERENCES_MAX) {
+		section_error(L, line,
+			      lua_pushfstring(L, "a section has more than %d screens",
+					      SHALE_PREFERENCES_MAX));
+	}
+	for (int i = 0; i < count; i++) {
+		lua_rawgeti(L, index, i + 1);
+		if (lua_type(L, -1) != LUA_TSTRING || lua_objlen(L, -1) == 0) {
+			section_error(L, line, "a screen must be a name");
 		}
-		if (a.member_count >= SHALE_MAX_GROUP_MEMBERS) {
-			return luaL_error(L, "group('%s', ...): more than %d members", name,
-					  SHALE_MAX_GROUP_MEMBERS);
+		STAGE_STR(L, line->screens[i], lua_tostring(L, -1), "screen name");
+		for (int k = 0; k < i; k++) {
+			if (strcmp(line->screens[k], line->screens[i]) == 0) {
+				section_error(L, line,
+					      lua_pushfstring(L, "a section has '%s' twice",
+							      line->screens[i]));
+			}
 		}
-		const char *role_name = lua_tostring(L, -2);
-		const char *desktop_name = lua_tostring(L, -1);
-		STAGE_STR(L, a.member_roles[a.member_count], role_name, "group role");
-		STAGE_STR(L, a.member_desktops[a.member_count], desktop_name, "group desktop");
-		a.member_count++;
 		lua_pop(L, 1);
 	}
-	STAGE(pending, &pending->groups, a);
+}
+
+/* workspace(name, list, ...): one section for each list of screens, the best one first. */
+int shale_lua_call_workspace(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
+	struct lua_pending_section all[SHALE_WORKSPACE_SECTIONS_MAX] = {0};
+	char name[sizeof(all[0].line.workspace)];
+	STAGE_STR(L, name, luaL_checkstring(L, 1), "workspace name");
+	/* IPC writes MONITOR/WORKSPACE, and a stored setting has "desktop:NAME:KEY". */
+	if (name[0] == '\0' || strpbrk(name, ":/") != NULL) {
+		return luaL_error(L, "workspace('%s', ...): the name is empty, or has a ':' or '/'",
+				  name);
+	}
+	int count = lua_gettop(L) - 1;
+	if (count == 0 || count > SHALE_WORKSPACE_SECTIONS_MAX) {
+		return luaL_error(L, "workspace('%s', ...): needs 1 to %d lists of screens", name,
+				  SHALE_WORKSPACE_SECTIONS_MAX);
+	}
+	for (int i = 0; i < count; i++) {
+		struct shale_section_line *line = &all[i].line;
+		SHALE_STR_COPY(line->workspace, name);
+		parse_section(L, i + 2, line);
+		bool twice = find_section(pending, line) != NULL;
+		for (int k = 0; k < i; k++) {
+			twice |= shale_section_line_same(&all[k].line, line);
+		}
+		if (twice) {
+			return luaL_error(L, "workspace('%s', ...): two sections start with %s",
+					  name, line->each_external ? "each()" : line->screens[0]);
+		}
+	}
+	shale_lua_push_where(L);
+	for (int i = 0; i < count; i++) {
+		SHALE_STR_COPY(all[i].where, lua_tostring(L, -1));
+		STAGE(pending, &pending->sections, all[i]);
+	}
 	return 0;
+}
+
+/* each("external", name, ...): only a list with a mark, which workspace() checks. */
+int shale_lua_call_each(lua_State *L) {
+	int count = lua_gettop(L);
+	lua_newtable(L);
+	int list = lua_gettop(L);
+	for (int i = 1; i <= count; i++) {
+		lua_pushvalue(L, i);
+		if (i > 1) {
+			lua_rawseti(L, list, i - 1);
+		} else {
+			lua_setfield(L, list, "each");
+		}
+	}
+	if (count == 0 || lua_isnil(L, 1)) {
+		lua_pushboolean(L, false);
+		lua_setfield(L, list, "each");
+	}
+	return 1;
+}
+
+static bool is_known_screen(const struct shale_lua_pending *pending, const char *name) {
+	const struct lua_pending_monitor *m;
+	wl_list_for_each(m, &pending->monitors, link) {
+		if (strcmp(m->identity, name) == 0 ||
+		    (m->v.field == MON_PROFILE_NAME && strcmp(m->v.str, name) == 0)) {
+			return true;
+		}
+	}
+	struct shale_monitor *known;
+	wl_list_for_each(known, &pending->server->known_monitors, known) {
+		if (shale_monitor_matches_name(known, name)) {
+			return true;
+		}
+	}
+	return strcmp(name, "any") == 0;
+}
+
+void shale_lua_warn_unknown_screens(const struct shale_lua_pending *pending) {
+	const struct lua_pending_section *s, *before;
+	wl_list_for_each(s, &pending->sections, link) {
+		for (int i = 0; i < SHALE_PREFERENCES_MAX && s->line.screens[i][0] != '\0'; i++) {
+			const char *name = s->line.screens[i];
+			bool told = is_known_screen(pending, name);
+			wl_list_for_each(before, &pending->sections, link) {
+				if (before == s) {
+					break;
+				}
+				for (int k = 0; k < SHALE_PREFERENCES_MAX && !told; k++) {
+					told = strcmp(before->line.screens[k], name) == 0;
+				}
+			}
+			if (told) {
+				continue;
+			}
+			char text[768];
+			snprintf(text, sizeof(text),
+				 "%swarning: workspace('%s', ...): no monitor() has the name '%s', "
+				 "and no screen had it so far",
+				 s->where, s->line.workspace, name);
+			if (pending->check) {
+				fprintf(stderr, "%s\n", text);
+			} else {
+				shale_log_warn("config_lua: %s", text);
+			}
+		}
+	}
 }
 
 int shale_lua_call_monitors(lua_State *L) {
