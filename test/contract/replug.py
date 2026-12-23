@@ -116,9 +116,14 @@ class Desk(Session):
     def focus(self, monitor, name='-'):
         def got():
             state = self.state()
-            window = state.windows.get(str(state.focus['window']), {'app_id': '-'})
+            window = state.windows.get(str(state.focus['window']), {'app_id': '-', 'subspace': state.focus['subspace']})
+            assert window['subspace'] == state.focus['subspace'], (window, state.focus)
             return state.monitors[str(state.focus['monitor'])]['name'], window['app_id']
         self.is_('the focus', got, (monitor, name))
+
+    def with_(self, name, other):
+        """Two windows are in the same subspace: two of them can have one name."""
+        self.is_(f'the subspace of {name}', lambda: self.state().windows[self.ids()[name]]['subspace'], self.stream.windows[self.ids()[other]]['subspace'])
 
     def beside(self, left, right):
         """Two windows share a monitor, with the same width."""
@@ -188,7 +193,7 @@ class Desk(Session):
         for step in filter(None, steps.split('; ')):
             word, *args = step.lstrip('!').split()
             if self.docks or word in ('open', 'close', 'node', 'show', 'lock', 'unlock') and step[0] != '!':
-                getattr(self, word)(*args)
+                getattr(self, {'with': 'with_'}.get(word, word))(*args)
 
     def says(self):
         for client in (self.hand, self.x) * 2:
@@ -258,9 +263,17 @@ ROWS = [
     ('disabled, the laptop too', f'off laptop desk; off side; on laptop side desk; {HOME}'),
     ('the lid closes, then the dock goes', f'modes auto; off laptop; go 3; {ALL[:4]} desk side tv; on laptop; modes here; {HOME}'),
     ('the last one goes, and the lid opens', f'off laptop; go 3; on laptop; at a-desk laptop/web hidden; focus laptop a-laptop; come desk side tv; {HOME}'),
-    # The last row: only the one with a dock does this, so they are not the same any more.
+]
+# Only the one with a dock does these, so the two are not the same any more.
+ALONE = [
+    ('a sticky window from a third monitor stays on the first of two parts, and there when it is sticky no more',
+     'show laptop/code desk/code; go 3; with s-tv c1; node c2 -f; focus laptop c2; with s-tv c1; go 1; come laptop; with s-tv c1; '
+     'focus laptop c2; node s-tv -f; focus laptop s-tv; with s-tv c1; node c2 -f; focus laptop c2; node s-tv -g sticky=off; '
+     'with s-tv c1; focus laptop c2; node s-tv -f; focus laptop s-tv; show laptop/mail; at s-tv laptop/code hidden; come desk side tv; '
+     'at s-tv laptop/code hidden; at c2 desk/code'),
     ('a window that the user drags to another monitor stays there',
-     'show laptop/mail; go 2; !node f-desk -v -1280 0; at f-desk laptop/mail; come side tv; at f-desk laptop/mail; go 3; come desk; at f-desk laptop/mail'),
+     'show desk/web laptop/mail; go 2; node f-desk -v -1280 0; at f-desk laptop/mail; come side tv; at f-desk laptop/mail; go 3; come desk; '
+     'at f-desk laptop/mail'),
 ]
 
 
@@ -284,11 +297,12 @@ def start(real, reference):
 
 def table(real, reference):
     failures = []
-    for what, steps in ROWS:
+    for what, steps in ROWS + ALONE:
+        both = (what, steps) in ROWS
         try:
-            for session in real, reference:
+            for session in (real, reference) if both else [real]:
                 session.do(f'{HOME}; {steps}')
-            wrong = (what, steps) != ROWS[-1] and compare(real, reference)
+            wrong = both and compare(real, reference)
         except (AssertionError, Failed) as error:
             raise AssertionError('\n'.join([*failures, f'{what} ({steps}): {error}'])) from error
         if wrong:
