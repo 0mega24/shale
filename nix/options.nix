@@ -1,5 +1,5 @@
 # The options that become init.lua, the same for NixOS and home-manager. Settings and rule options come
-# from config.json, which scripts/gen-reference.py writes from the tables in src/config.c.
+# from config.json, which scripts/gen-reference.py writes from the tables of the settings.
 { lib, ... }:
 let
   inherit (lib) mkOption types;
