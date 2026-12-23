@@ -233,6 +233,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](#functions). |
 | `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `session` and `overview`, which is `nil` while that is closed. They are as at the end of the last change, so without what the running function did. Only in a function. |
+| `shale.after` | `shale.after(ms, function() ... end)` | Calls the function once, after 10 ms to a day, and returns a function that stops it: [later](#later). |
 | `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
@@ -335,7 +336,29 @@ field that is `null` in the stream is `nil`, and a text ends after 200 bytes. Al
 - **Start and reload:** what is there when the config loads calls no hook. A reload takes the old hooks away.
 - **Time:** the 100 ms are for all calls of one hook after a change; the calls that are left do not run. A hook that is
   too slow three times in a row is off until the next load, with an error that says so.
-- `shale --no-hooks` starts a session that calls none of them.
+- `shale --no-hooks` starts a session that calls none of them, and none of `shale.after`.
+
+### Later
+
+```lua
+-- The time in a file for a bar, each minute.
+local function tick()
+    local file = io.open("/tmp/clock", "w")
+    file:write(os.date("%H:%M"))
+    file:close()
+    shale.after(60000, tick)
+end
+shale.after(10, tick)
+```
+
+`shale.after` calls a function once. One that calls `shale.after` again repeats. It returns a function that stops it, which
+does nothing when it is too late.
+
+- **Start:** in the load too. The time of those starts when the config is applied, and a config that is refused starts none.
+- **End:** a reload ends all of them, so start a repeating one in the load. The time of a sleep does not count.
+- **Limits:** 64 can wait at once. The 100 ms and the errors are as for each [function](#functions). After three in a row that
+  are too slow, none runs until the next load.
+- What it changes calls hooks, as after a key.
 
 ### Plugins
 

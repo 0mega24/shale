@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """on() calls a Lua function after a change. The function gets the objects of the event stream. One that loops, fails
-or would block costs only itself, and what a hook changes calls no hook."""
+or would block costs only itself, and what a hook changes calls no hook. shale.after() calls one later."""
 import json
 import signal
 import sys
@@ -51,6 +51,30 @@ REFUSED = [
     ('on("window")', 'function expected'),
     ('on("window", "echo")', 'function expected'),
     ('shale.get("window")', 'works only in a function'),
+    ('shale.after(10)', 'function expected'),
+    ('shale.after(9, print)', 'the time of shale.after() must be'),
+    ('shale.after(86400001, print)', 'the time of shale.after() must be'),
+    ('shale.after(0/0, print)', 'the time of shale.after() must be'),
+    ('shale.after("soon", print)', 'the time of shale.after() must be'),
+    ('for i = 1, 65 do shale.after(86400000, print) end', '64 functions wait already'),
+]
+# What starts the timers, and what they log. The row ends 100 ms after its start.
+TIMERS = [
+    ('by time', 'shale.after(30, function() log("late") end) shale.after(10, function() log("soon") end)', ['soon', 'late']),
+    ('again', 'n = 0 function tick() n = n + 1 log(n) if n < 3 then shale.after(10, tick) end end shale.after(10, tick)',
+     [1, 2, 3]),
+    ('stopped', 'local stop = shale.after(20, function() log("no") end) stop() stop()', []),
+    ('stopped by another', 'local stop = shale.after(30, function() log("no") end) shale.after(10, function() log(1) stop() end)',
+     [1]),
+    ('stopped too late', 'local stop stop = shale.after(10, function() stop() log(1) end) '
+     'shale.after(20, function() stop() log(2) end)', [1, 2]),
+    ('an error', 'shale.after(10, function() error("boom") end) shale.after(20, function() log(1) end)', [1]),
+    ('a slow one', 'shale.after(10, function() while true do end end) shale.after(20, function() log(1) end)', [1]),
+    ('slow ones, never three in a row', 'for i = 1, 6 do shale.after(10 * i, function() while i % 3 > 0 do end log(i) end) end',
+     [3, 6]),
+    ('64 at once', 'for i = 1, 63 do shale.after(10, function() log(1) end) end', [1] * 63),
+    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") end) '
+     'shale.after(20, function() shale.run("desktop", "-l", "tiled") end)', ['monocle', 'tiled']),
 ]
 
 
@@ -88,7 +112,57 @@ class Hooks:
         return lines
 
 
+def timers():
+    with Session() as session:
+        hooks = Hooks(session)
+        stream = Stream(session)
+        stream.apply()
+        session.watch(stream.socket, stream.catch_up)
+        names = iter(range(1000))
+
+        def run(start, *lines, by_command=False):
+            """Returns what they logged and the errors."""
+            end = f'end-{next(names)}'
+            code = f'{start} shale.after(100, function() shale.run("monitor", "-n", "{end}") end)'
+            lines = ['on("section", function(new) log(new.layout) end)', *lines]
+            if by_command:
+                hooks.save(*lines, f'command("start", function() {code} end)')
+                session.ipc('lua', 'start')
+            else:
+                text = '\n'.join([f'LOG = "{hooks.log}"', HEAD, *lines, code])
+                (session.path/'config/shale/init.lua').write_text(text)
+                session.signal(signal.SIGUSR1)
+            session.wait(lambda: end in [screen['name'] for screen in stream.screens.values()], end)
+            return hooks.lines(), hooks.errors()
+
+        wrong = []
+        for name, start, want in TIMERS:
+            for by_command in (False, True):
+                got, errors = run(start, by_command=by_command)
+                told = {'an error': 'shale.after(): ', 'a slow one': 'exceeded 100 ms',
+                        'slow ones, never three in a row': 'exceeded 100 ms'}.get(name)
+                if got != want or len(errors) != bool(told) or told and told not in errors[0]:
+                    wrong.append(f'{name}, by a command: {by_command}: {got}, {errors}')
+        assert not wrong, '\n' + '\n'.join(wrong)
+
+        # A reload ends all of them.
+        hooks.save('shale.after(50, function() log("old") end)')
+        assert run('') == ([], [])
+
+        # Too slow three times in a row: none of them runs until the next load, not even the one of the end.
+        hooks.save('command("slow", function() for i = 1, 5 do shale.after(10 * i, function() log(i) while true do end end) '
+                   'end end)', 'command("start", function() shale.after(10, function() log("no") end) end)')
+        session.ipc('lua', 'slow')
+        session.wait(lambda: 'three times in a row' in str(stream.session['config']['errors']), 'the end of the timers')
+        session.ipc('lua', 'start')
+        client = session.client()
+        client('open', 'first')  # takes longer than the 10 ms
+        assert hooks.lines() == [1, 2, 3], hooks.errors()
+        assert run('shale.after(10, function() log("new") end)') == (['new'], [])
+
+
 def main():
+    timers()
     with Session() as session:
         hooks = Hooks(session)
         client = session.client()
@@ -201,7 +275,7 @@ def main():
 
     with Session(args=['--no-hooks']) as session:
         hooks = Hooks(session)
-        hooks.save('on("window", function(new) log(new.title) end)')
+        hooks.save('on("window", function(new) log(new.title) end)', 'shale.after(10, function() log("no") end)')
         session.client()('open', 'first')
         assert hooks.lines() == []
 

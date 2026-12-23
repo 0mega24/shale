@@ -315,7 +315,7 @@ static void print_usage(FILE *out, const char *argv0) {
 		"  -s <command>       run a command once the session starts\n"
 		"  -l <file>          also log to <file> (rotated at 5 MiB)\n"
 		"      --check-config print the errors of a config and exit (1 if there are any)\n"
-		"      --no-hooks     do not call the functions of on() in the config\n"
+		"      --no-hooks     call no function of on() and shale.after() in the config\n"
 		"  -h, --help         show this help\n"
 		"  -v, --version      show the version\n",
 		argv0, argv0);
