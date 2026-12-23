@@ -322,7 +322,6 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 	struct shale_monitor *m = shale_focused_monitor(server);
 	switch (sel->ref) {
 	case SEL_FOCUSED:
-	case SEL_NEWEST:
 		return shale_focused_desktop(server);
 	case SEL_LAST:
 		return shale_placement_last_desktop(server);
@@ -452,7 +451,6 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 						       const struct ipc_selector *sel) {
 	switch (sel->ref) {
 	case SEL_FOCUSED:
-	case SEL_NEWEST:
 		return shale_focused_monitor(server);
 	case SEL_LAST:
 		return shale_placement_last_monitor(server);
