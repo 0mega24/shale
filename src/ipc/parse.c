@@ -1260,6 +1260,17 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 	} else if (strcmp(argv[0], "close") == 0) {
 		out->verb = OVERVIEW_CLOSE;
 		i++;
+	} else if (strcmp(argv[0], "select") == 0 || strcmp(argv[0], "search") == 0) {
+		if (argc != 2) {
+			snprintf(err, errlen, "overview %s takes one value", argv[0]);
+			return false;
+		}
+		if (strcmp(argv[0], "select") == 0) {
+			out->verb = OVERVIEW_SELECT;
+			return parse_selector(argv[1], &out->target, err, errlen);
+		}
+		out->verb = OVERVIEW_SEARCH;
+		return copy_arg(out->search, sizeof(out->search), argv[1], err, errlen);
 	} else {
 		snprintf(err, errlen, "unknown overview verb '%s'", argv[0]);
 		return false;

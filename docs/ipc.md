@@ -53,7 +53,7 @@ bytes  payload   (present only when length > 0)
 | role, group, desktop, monitor and scratchpad profile name; `monitor --mode`; `desktop -l` | 63 |
 | selector | 255, 127 for each name in it, 11 parts between dots |
 | `group -r` identity; `config` key | 127 |
-| `config` value; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
+| `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
 | `rule -a` options, joined with spaces; `overview --action` | 511 |
 | `overview --filter`; `overview --mode` and `--layout`; `rule -r` | 31; 15; 15 |
 
@@ -374,6 +374,8 @@ shalec overview [toggle|open|close]
     [--filter all-desktops|current-desktop|current-app]
     [--layout natural|grid] [--reverse]
     [--action "node -f {}"]
+shalec overview select NODE
+shalec overview search TEXT
 ```
 
 | Mode | What it shows |
@@ -381,9 +383,27 @@ shalec overview [toggle|open|close]
 | `expose` | On each monitor, the windows of all its desktops |
 | `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
 
-Arrows, `h/j/k/l` and Tab move the choice. Enter, Space or a click takes it, a middle click closes the window, and Escape
-leaves. `--action` runs with the ID of the window for `{}`. The settings are the
+A click takes a window, and a middle click closes it. The keys:
+
+| Key | What it does |
+|---|---|
+| Arrows, Ctrl+H/J/K/L, Tab, Shift+Tab | Move the choice |
+| Enter | Takes the choice |
+| Escape | Empties the search, or leaves when it is empty |
+| A character | Goes to the end of the search, as `overview search` with the longer text |
+| Backspace, Ctrl+Backspace | Takes the last character of the search away, or all of it |
+| Another key with Super, Ctrl or Alt | Runs its bind, so the one that opened the Overview closes it with `toggle` |
+
+In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, and Space takes it. No window gets a key
+while the Overview is open.
+
+`--action` runs with the ID of the window for `{}`. The settings are the
 [`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
+
+`select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
+windows with this text in their title or app id, on top of `--filter`. The case of ASCII letters does not matter. The
+choice stays when its window is found, or else goes to the first card. An empty text ends the search, and so does the end of
+the Overview. A shell draws labels and a search field from the [cards of the event stream](stream.md#objects).
 
 ### `subscribe` — events
 

@@ -3,7 +3,7 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-It has the screens, workspaces, sections and windows, the focus and the session.
+It has the screens, workspaces, sections and windows, the focus, the session and the open Overview.
 
 ## Socket
 
@@ -29,7 +29,7 @@ shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:u
          "workspaces":{"65537":{"id":65537,"name":"1"},"65538":{"id":65538,"name":"2"}},
          "sections":{"2":{"id":2,"name":"1","workspace":65537,"screen":1,"order":0,"layout":"tiled","shown":true},
          "3":{"id":3,"name":"2","workspace":65538,"screen":1,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"focus":{"window":null,"screen":1,"section":2},
+         "windows":{},"cards":{},"focus":{"window":null,"screen":1,"section":2},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
@@ -58,8 +58,8 @@ shale:  {"type":"patch","revision":4,"screens":{"1":{"id":1,"identity":"unknown:
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
-  that is gone. So a client only sets and deletes keys. The focus and the session are one object each, and a
-  patch replaces it.
+  that is gone. So a client only sets and deletes keys. The focus, the session and the Overview are one object
+  each, and a patch replaces it.
 - A field that names another object has its id, or `null` for none.
 - The id of a window stays the same for its whole life. Shale does not use it again in the same run.
 - `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
@@ -133,6 +133,17 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
 | `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
+
+| Card | A window in the open [Overview](ipc.md#overview--all-windows-at-a-glance). Its `id` is that of the window |
+|---|---|
+| `box` | the place of the picture of the window, without the mark of the selection. An animation does not change it: this is where the card rests |
+
+| Overview | `null` from the moment that it starts to close, and the cards are gone then |
+|---|---|
+| `mode` | `expose` or `switch` |
+| `filter` | which windows it takes: `all-desktops`, `current-desktop` or `current-app` |
+| `search` | the text that was typed or came with `overview search`, `""` for none |
+| `selected` | the window that Enter takes. `null` when the search finds none |
 
 ## Rules for a client
 

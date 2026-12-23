@@ -2402,6 +2402,7 @@ static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
 	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
+	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -2410,6 +2411,7 @@ static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
 	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
+	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
 

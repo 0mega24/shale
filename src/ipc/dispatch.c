@@ -1758,6 +1758,24 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 
 static struct ipc_response exec_overview(struct shale_server *server,
 					 const struct ipc_overview_command *cmd) {
+	char err[256];
+	if (cmd->verb == OVERVIEW_SELECT || cmd->verb == OVERVIEW_SEARCH) {
+		bool ok;
+		if (cmd->verb == OVERVIEW_SEARCH) {
+			ok = shale_overview_set_search(server, cmd->search, err, sizeof(err));
+		} else {
+			struct shale_node *node = ipc_selector_resolve_node(server, &cmd->target);
+			uint32_t id = 0; /* no card has it */
+			if (node != NULL) {
+				id = node->id;
+			}
+			ok = shale_overview_select(server, id, err, sizeof(err));
+		}
+		if (!ok) {
+			return resp_err("%s", err);
+		}
+		return resp_ok(NULL);
+	}
 	if (cmd->verb == OVERVIEW_CLOSE) {
 		shale_overview_close(server);
 		return resp_ok(NULL);
@@ -1774,7 +1792,6 @@ static struct ipc_response exec_overview(struct shale_server *server,
 	    .action = cmd->action[0] != '\0' ? cmd->action : NULL,
 	    .reverse = cmd->reverse,
 	};
-	char err[256];
 	if (!shale_overview_open_with_options(server, &options, err, sizeof(err))) {
 		return resp_err("%s", err);
 	}
