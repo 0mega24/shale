@@ -654,6 +654,10 @@ struct shale_perf_stats {
 	 * padding is added by the renderer. */
 	uint64_t damage_px;
 
+	/* New content of a window for its Overview card: the card was built again, or its window
+	 * came with another texture. Most frames need neither. */
+	uint64_t card_rebuilds, card_textures;
+
 	uint64_t commit_ns_total;
 	uint64_t commit_ns_max;
 	uint64_t window_start_ns;
