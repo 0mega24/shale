@@ -142,6 +142,24 @@ static bool check_floating(struct shale_server *server) {
 	return true;
 }
 
+/* The keyboard is with a window on the focused monitor. An open Overview and a grab keep it with
+ * the window that has it, until they end. */
+static bool check_focus(struct shale_server *server) {
+	struct shale_toplevel *focused = server->focused_toplevel;
+	bool placed =
+	    focused != NULL && (focused->node != NULL || focused->scratchpad_entry != NULL);
+	if (!placed || server->seat == NULL || !shale_monitor_live(server->mon) ||
+	    server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+		return true;
+	}
+	if (shale_monitor_showing(server, focused) != server->mon) {
+		shale_log_error("model: the focused window %u is not on the focused monitor %u",
+				focused->id, server->mon->id);
+		return false;
+	}
+	return true;
+}
+
 bool shale_model_check(struct shale_server *server) {
 	if (server->perf.frames_rendered > 0 && eglGetCurrentContext() == EGL_NO_CONTEXT) {
 		shale_log_error("model: the context of the renderer is not current");
@@ -160,5 +178,5 @@ bool shale_model_check(struct shale_server *server) {
 			}
 		}
 	}
-	return check_floating(server) && shale_placement_check(server);
+	return check_floating(server) && check_focus(server) && shale_placement_check(server);
 }

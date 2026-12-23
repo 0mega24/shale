@@ -16,6 +16,7 @@ void shale_cursor_hide(struct shale_server *server) {
 
 void shale_reset_cursor_mode(struct shale_server *server) {
 	bool reset_drag_cursor = server->cursor_mode == SHALE_CURSOR_MOVE_TILED;
+	bool grabbed = server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
 	server->resize_fence_v = NULL;
@@ -23,6 +24,9 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	shale_tiled_move_preview_end(server);
 	if (reset_drag_cursor) {
 		shale_cursor_set_xcursor(server, "default");
+	}
+	if (grabbed) {
+		shale_refocus_monitor(server); /* another monitor can have the focus now */
 	}
 }
 

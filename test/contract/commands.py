@@ -11,6 +11,7 @@ from session import Failed  # noqa: E402
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
+LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
 RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on opacity=0.8 '
@@ -199,6 +200,25 @@ WM = [
      "ipc wm --unbind ~super+space; ipc wm --unbind @space; refused no_such_binding_'super+q' wm --unbind super+q; "
      'refused unknown_modifier wm --bind notamod+q -- echo bad')]
 
+# The keyboard is with a window on the focused monitor, and only the user moves the focus to another one. `side` is on
+# HEADLESS-2, the monitor on the right.
+HERE, THERE = 'says HEADLESS-1 query -M -m focused', 'says HEADLESS-2 query -M -m focused'
+MONITORS = [
+    ('a window goes to the other monitor', f'{ABC}; node c -m next; focus b; {HERE}; node b -w side; focus a; {HERE}; node a -n c; focus -; '
+     f'{HERE}; open d; focus d; on home d; on side a,b,c'),
+    ('a window goes along with the focus', f'{AB}; node -m next -f; focus b; {THERE}; on side b; node -w home -f; focus b; {HERE}; '
+     f'on home a,b; node -n a -f; focus b'),
+    ('a floating one', f'{AB}; node b -t floating; node b -m next; focus a; {HERE}; node a -t floating; node a -w side; focus -; {HERE}'),
+    ('a window moves over the edge', f'{AB}; node a -t floating; node b -t floating; ipc monitor -f HEADLESS-2; focus -; node a -v 1280 0; '
+     f'focus a; {THERE}; node b -v 1280 0; focus a; ipc monitor -f HEADLESS-1; focus -; ipc monitor -f HEADLESS-2; focus a; '
+     f'node a -v -1280 0; focus a; {HERE}'),
+    ('a monitor gets the focus in the overview', 'open a; ipc overview open; ipc monitor -f HEADLESS-2; ipc overview close; '
+     f'is a focused False; focus -; {THERE}; open b; focus b; ipc overview open; ipc monitor -f HEADLESS-1; ipc overview close; '
+     f'is a focused True; {HERE}'),
+    ('a monitor gets the focus while a window is resized', f'{AB}; to b 100 100; hand modifiers 64; press 273; ipc monitor -f HEADLESS-2; '
+     f'focus b; release 273; hand modifiers 0; focus -; {THERE}'),
+]
+
 
 class Commands(Stage):
     def ids(self, args):
@@ -308,26 +328,28 @@ class Commands(Stage):
         self.named.clear()
         self.wait(lambda: not self.windows(), 'the windows to go')
         self.ipc('rule', '-r', 'all')
-        self.ipc('subspace', '-f', 'home')
+        self.ipc('subspace', '-f', 'home')  # and its monitor
         return not self.query('-T')['root'] and self.settings() == self.first
 
 
 def main():
-    rows = [row for row in NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM
-            if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
     failed = 0
-    while rows:
-        with Commands('workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"})', WLR_HEADLESS_OUTPUTS='1') as stage:
-            stage.first = stage.settings()
-            clean = True
-            while rows and clean:
-                what, steps = rows.pop(0)
-                error = stage.run(steps)
-                clean = stage.clean()
-                if error:
-                    failed += 1
-                    print(f'RED {what}: {error}'[:900], file=sys.stderr)
+    one, two = NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM, MONITORS
+    for lines, monitors, rows in (LINES, '1', one), (LINES + ' workspace("side", {"HEADLESS-2"})', '2', two):
+        rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
+        while rows:
+            with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:
+                stage.first = stage.settings()
+                clean = True
+                while rows and clean:
+                    what, steps = rows.pop(0)
+                    error = stage.run(steps)
+                    clean = stage.clean()
+                    if error:
+                        failed += 1
+                        print(f'RED {what}: {error}'[:900], file=sys.stderr)
     assert not failed, f'{failed} rows are red'
 
 
-main()
+if __name__ == "__main__":
+    main()

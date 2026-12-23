@@ -642,7 +642,7 @@ def games():
 # window on X11 has its pointer then: X keeps that at the edge of a window that moves.
 MOTION = 'pointer_by 0 5; pointer_by 0 -5'
 TRIPS = [
-    ('to another monitor', 'node g -m HEADLESS-2', 0),
+    ('to another monitor', 'node g -m HEADLESS-2 -f', 0),
     ('back', 'node g -m HEADLESS-1 -f', 639),
     ('it swaps with its neighbour', 'node g -s b', 639),
 ]

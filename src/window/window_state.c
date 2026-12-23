@@ -149,6 +149,7 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 			}
 			shale_tree_move_toplevel_to_subspace(s, top,
 							     shale_placement_open_blank(s, m));
+			shale_refocus(s); /* the keyboard goes along with the focused window */
 			break;
 		}
 	}

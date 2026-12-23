@@ -120,6 +120,7 @@ void shale_overview_dispatch_action(struct shale_server *server, const char *tmp
 }
 
 void shale_overview_destroy(struct shale_server *server) {
+	bool was_active = server->overview.active;
 	struct shale_overview_card *card, *tmp;
 	wl_list_for_each_safe(card, tmp, &server->overview.cards, link) {
 		wl_list_remove(&card->link);
@@ -142,6 +143,9 @@ void shale_overview_destroy(struct shale_server *server) {
 	server->overview.layout_animating = false;
 	server->overview.rebuild_pending = false;
 	shale_pacing_wake(server);
+	if (was_active) {
+		shale_refocus_monitor(server); /* another monitor can have the focus now */
+	}
 	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
 }

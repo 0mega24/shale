@@ -368,5 +368,5 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 		shale_monitor_focus(server, owner->monitor);
 	}
 	shale_focus_toplevel(moved, shale_toplevel_surface(moved));
-	shale_refocus_hidden(server);
+	shale_refocus_monitor(server);
 }

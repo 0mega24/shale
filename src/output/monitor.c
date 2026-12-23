@@ -479,9 +479,12 @@ void shale_refocus(struct shale_server *server) {
 	}
 }
 
-void shale_refocus_hidden(struct shale_server *server) {
-	if (shale_monitor_showing(server, server->focused_toplevel) == NULL) {
+void shale_refocus_monitor(struct shale_server *server) {
+	struct shale_monitor *m = shale_monitor_showing(server, server->focused_toplevel);
+	if (m == NULL || !shale_monitor_live(server->mon)) {
 		shale_refocus(server);
+	} else if (m != server->mon) {
+		focus_monitor_window(server);
 	}
 }
 

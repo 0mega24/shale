@@ -149,6 +149,7 @@ if wayland_client.found()
     wl_protocol_dir / 'staging/color-management/color-management-v1.xml',
     wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml',
     wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
+    wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
     wlr_protocol_dir / 'wlr-output-management-unstable-v1.xml',
     wl_protocol_dir / 'staging/content-type/content-type-v1.xml',
     wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml',
