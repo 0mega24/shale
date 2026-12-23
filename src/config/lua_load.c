@@ -270,14 +270,6 @@ void shale_lua_finish(struct shale_server *server) {
 	}
 }
 
-void shale_lua_forget(struct shale_server *server) {
-	if (server->lua_applied != NULL) {
-		shale_lua_drop_items(&server->lua_applied->binds, -1);
-		shale_lua_drop_items(&server->lua_applied->rules, -1);
-		shale_lua_drop_items(&server->lua_applied->configs, -1);
-	}
-}
-
 bool shale_lua_reload(struct shale_server *server) {
 	char path[PATH_MAX];
 	resolve_init_lua_path(path, sizeof(path));

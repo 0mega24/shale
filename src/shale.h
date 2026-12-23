@@ -438,7 +438,6 @@ enum shale_event_type {
 	EVENT_NODE_SWAP,
 	EVENT_NODE_TRANSFER,
 	EVENT_NODE_FOCUS,
-	EVENT_NODE_ACTIVATE,
 	EVENT_NODE_PRESEL,
 	EVENT_NODE_STACK,
 	EVENT_NODE_GEOMETRY,
@@ -712,8 +711,7 @@ struct shale_server {
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
-	bool hooks_off;	     /* --no-hooks */
-	char **restart_argv; /* retained for wm --restart-hard */
+	bool hooks_off; /* --no-hooks */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
 	struct wlr_session *session;
@@ -2023,7 +2021,6 @@ struct shale_binding *shale_bindings_find(struct shale_server *server, const cha
 /* True when combo and a binding that Lua does not own have the same keys, or one starts the
  * chain of the other: the shorter one would hide the longer one. */
 bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
-void shale_bindings_remove_all(struct shale_server *server);
 /* JSON: [{"keys": "super+q", "command": the arguments with a space between them}, ...] */
 char *shale_bindings_list(struct shale_server *server);
 #define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
@@ -2103,7 +2100,6 @@ void shale_child_terminate_all(struct shale_server *server);
 pid_t shale_spawn_command(struct shale_server *server, const char *cmd);
 
 void shale_config_init(struct shale_server *server);
-void shale_config_reset(struct shale_server *server);
 void shale_config_finish(struct shale_server *server);
 const char *shale_config_get(struct shale_server *server, const char *key);
 /* Checks key and value against the config schema. False with a message in err when the key is
@@ -2199,8 +2195,6 @@ void shale_lua_run_bind(struct shale_server *server, const struct shale_binding 
  * it. */
 void shale_lua_run_hooks(struct shale_server *server, bool call);
 bool shale_lua_has_hook(struct shale_server *server, unsigned int kinds); /* shale_events_kind */
-/* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
-void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
  * each error on stderr and returns the exit status. */
 int shale_lua_check(const char *path);

@@ -644,7 +644,6 @@ char *ipc_json_event(const struct shale_event *e) {
 		break;
 	case EVENT_NODE_REMOVE:
 	case EVENT_NODE_FOCUS:
-	case EVENT_NODE_ACTIVATE:
 		sb_appendf(&sb,
 			   ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\","
 			   "\"node\":\"0x%x\"",

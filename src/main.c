@@ -431,7 +431,6 @@ int main(int argc, char *argv[]) {
 	}
 
 	struct shale_server server = {0};
-	server.restart_argv = argv;
 	server.hooks_off = hooks_off;
 	wl_list_init(&server.children);
 	/* Hotplug can emit IPC events before shale_ipc_init(); see design

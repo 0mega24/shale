@@ -248,12 +248,6 @@ def main():
         client('close', 'third')
         client('close', 'second')
 
-        # wm -r in a hook takes no hook away.
-        hooks.save('on("window", function() log(1) shale.run("wm", "-r") log(2) end)')
-        for title in 'ab':
-            client('title', 'first', title)
-            assert hooks.lines() == [1, 2]
-
         # What a hook changes calls no hook, but the next old object has it.
         turn = ('on("window", function(new, old) log({old.fullscreen, new.fullscreen, new.title}) '
                 'shale.run("node", new.id, "-t", new.fullscreen and "tiled" or "fullscreen") end)')

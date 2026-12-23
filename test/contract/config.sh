@@ -99,11 +99,11 @@ out=$("$SHALEC_BIN" config blur.enabled)
 [ "$out" = "true" ] || fail "config blur.enabled after set expected 'true', got '$out'"
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore failed"
 out=$("$SHALEC_BIN" config blur.strength)
-[ "$out" = "0" ] || fail "config blur.strength default expected '0', got '$out'"
+[ "$out" = "-1" ] || fail "config blur.strength default expected '-1', got '$out'"
 "$SHALEC_BIN" config blur.strength 7 || fail "config blur.strength 7 failed"
 out=$("$SHALEC_BIN" config blur.strength)
 [ "$out" = "7" ] || fail "config blur.strength after set expected '7', got '$out'"
-"$SHALEC_BIN" config blur.strength 0 || fail "config blur.strength restore failed"
+"$SHALEC_BIN" config blur.strength -1 || fail "config blur.strength restore failed"
 out=$("$SHALEC_BIN" config blur.exclude)
 [ "$out" = "" ] || fail "config blur.exclude default expected empty, got '$out'"
 "$SHALEC_BIN" config blur.exclude "app_id=NoBlur" || fail "config blur.exclude set failed"

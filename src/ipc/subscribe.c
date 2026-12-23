@@ -59,10 +59,6 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 		snprintf(out, outlen, "node_focus 0x%x 0x%x 0x%x", e->monitor_id, e->desktop_id,
 			 e->node_id);
 		break;
-	case EVENT_NODE_ACTIVATE:
-		snprintf(out, outlen, "node_activate 0x%x 0x%x 0x%x", e->monitor_id, e->desktop_id,
-			 e->node_id);
-		break;
 	case EVENT_NODE_PRESEL:
 		snprintf(out, outlen, "node_presel 0x%x 0x%x 0x%x %s %.2f", e->monitor_id,
 			 e->desktop_id, e->node_id, e->str_val, e->ratio);

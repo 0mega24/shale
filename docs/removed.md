@@ -17,6 +17,17 @@ Use instead: `last`, a name, or no selector for the focused one.
 Config change: a command with it fails with `no such desktop` or `no such monitor`.
 Names: `desktop -f newest` `desktop newest` `monitor -f newest` `monitor newest`
 
+## 2026-12-23 The restarts in place, and `-a` of a window and a desktop
+
+Last commit with them: f762807.
+Lost: `wm -r` dropped all settings, rules and binds, those of `init.lua` too, and `wm -R` ended each client and
+started shale again in the same process. `node -a` raised a window and drew it as the focused one, without the
+focus, and only it sent the event `node_activate`. `desktop -a` was the same as `desktop -f`.
+Use instead: `SIGUSR1` for a reload, `rule -r all` for the rules, `wm -q` and a new login for a new process,
+`node -f` and `desktop -f`. `group -a` and `monitor -a` stay.
+Config change: a bind with one of them gets an error. Change it as above.
+Names: `wm -r` `wm -R` `wm --restart` `--restart-hard` `WM_RESTART` `restart_argv` `shale_lua_forget` `shale_config_reset` `shale_bindings_remove_all` `node -a` `desktop -a` `NACT_ACTIVATE` `DACT_ACTIVATE` `node_activate` `NODE_ACTIVATE`
+
 ## 2026-12-23 The scripts of phase 4
 
 Last commit with them: f762807.

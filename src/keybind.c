@@ -443,13 +443,6 @@ bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 	return false;
 }
 
-void shale_bindings_remove_all(struct shale_server *server) {
-	struct shale_binding *b, *tmp;
-	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
-		free_binding(&server->hkd, b);
-	}
-}
-
 void shale_binding_command_text(const struct shale_binding *b,
 				char text[SHALE_BINDING_COMMAND_SIZE]) {
 	size_t used = 0;

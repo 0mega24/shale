@@ -223,8 +223,6 @@ static void terse_catalogue(void) {
 	     "node_transfer 0x2 0xa 0x1c 0x3 0xb 0x2f"},
 	    {{.type = EVENT_NODE_FOCUS, .monitor_id = 2, .desktop_id = 0xa, .node_id = 0x1c},
 	     "node_focus 0x2 0xa 0x1c"},
-	    {{.type = EVENT_NODE_ACTIVATE, .monitor_id = 2, .desktop_id = 0xa, .node_id = 0x1c},
-	     "node_activate 0x2 0xa 0x1c"},
 	    {{.type = EVENT_NODE_PRESEL,
 	      .monitor_id = 2,
 	      .desktop_id = 0xa,

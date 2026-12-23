@@ -977,11 +977,6 @@ def settings():
         save('')
         assert devices()[MOUSE]['unsupported'] == []
 
-        # wm -r drops them all
-        stage.ipc('config', '-i', PAD, 'input.tap_to_click', 'false')
-        stage.ipc('wm', '-r')
-        assert devices()['fake touchpad']['settings']['tap_to_click'] is True
-
         # The speed of the scroll is for each device
         stage.open('a', 'pointer')
         stage.do('to a 30 30; forget')

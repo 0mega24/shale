@@ -211,8 +211,7 @@ shale_start() {
 # a timeout (the process is killed), death by signal (status > 128) or a
 # non-zero status. On failure the last 50 log lines go to stderr. The caller
 # must have started shale as a child of this shell (so `wait` can read the
-# status) and should set SHALE_PID="" afterwards. wm -R keeps the pid, so a
-# re-exec'd shale is checked the same way.
+# status) and should set SHALE_PID="" afterwards.
 #   shale_stop_and_check <pid> <log>
 # SHALE_EXIT_TIMEOUT (seconds, default 10) bounds the wait.
 shale_stop_and_check() {

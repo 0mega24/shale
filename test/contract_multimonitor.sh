@@ -271,8 +271,8 @@ print(*sorted("%dx%d" % (w["rectangle"]["width"], w["rectangle"]["height"]) for 
 start=$(sizes)
 "$SHALEC_BIN" config window_gap 40 || fail "config window_gap 40 failed"
 [ "$(sizes)" != "$start" ] || fail "config window_gap did not change the layout of the other monitor: $start"
-"$SHALEC_BIN" wm --restart || fail "wm --restart failed"
-[ "$(sizes)" = "$start" ] || fail "wm --restart did not change the layout of the other monitor: $(sizes), not $start"
+"$SHALEC_BIN" config window_gap 0 || fail "config window_gap 0 failed"
+[ "$(sizes)" = "$start" ] || fail "config window_gap 0 did not change the layout of the other monitor: $(sizes), not $start"
 "$SHALEC_BIN" node "$nid" -r 0.3 || fail "node $nid -r on the other monitor failed"
 [ "$(sizes)" != "$start" ] || fail "node -r did not change the layout of the other monitor: $start"
 

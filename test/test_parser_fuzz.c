@@ -17,11 +17,11 @@ static int failures = 0;
 
 /* One of each verb and argument form in docs/ipc.md. A space ends an argument. */
 static const char *const commands[] = {
-    "node -f west -a next.local -d ^2 -m eDP-1 -n biggest -s 0x12",
+    "node -f next.local -d ^2 -m eDP-1 -n biggest -s 0x12",
     "node 7 -g sticky=on -g urgent -l above -t floating -p ~west -o 0.3 -r 0.7",
     "node last.!hidden -v 10 -20 -v north -z left -5 5 -F horizontal -E -B -C forward",
     "node -i --split east 4 --chord south -D next center -c -k",
-    "desktop ^2/3 -f -a next -m prev -s DP-1/web -l monocle -n mail -R",
+    "desktop ^2/3 -f next -m prev -s DP-1/web -l monocle -n mail -R",
     "workspace focused/^1 -r --add-void DP-1/web",
     "monitor DP-1 -f -d 1 2 3 -a web mail -o mail web -s next -n desk --primary",
     "monitor --mode 1920x1080@59.94Hz --scale 1.5 --pos -1920,0 --transform 90",

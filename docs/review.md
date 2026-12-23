@@ -20,7 +20,7 @@ data the change touches), not only the changed lines. It changes no files.
 
 1. **Correct.** Does the change do what the task says, for every input?
    - Lifetimes: a pointer to a monitor, desktop, node, toplevel or output that another path
-     frees (unplug, `--enabled false`, desktop removal, client death, `wm -R`). Listeners that
+     frees (unplug, `--enabled false`, desktop removal, client death). Listeners that
      are not removed before the object goes away.
    - States: session locked, Overview open, a grab or drag in progress, no output, a stale
      socket, a nested shale.

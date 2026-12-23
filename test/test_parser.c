@@ -174,9 +174,6 @@ static void test_focus_uses_command_target(void) {
 	CHECK(parse(desktop, 3, &cmd));
 	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
 	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
-	char *activate[] = {"desktop", "eDP-1/3", "-a"};
-	CHECK(parse(activate, 3, &cmd));
-	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
 	char *node[] = {"node", "0x123", "-f"};
 	CHECK(parse(node, 3, &cmd));
 	CHECK(cmd.u.node.actions[0].sel.ref == cmd.u.node.target.ref);

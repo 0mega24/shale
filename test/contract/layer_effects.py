@@ -18,7 +18,6 @@ STEPS = [
     (('config', 'blur.enabled', 'true'), True),
     (('rule', '-r', 'all'), None),
     (('rule', '-a', NAME, 'blur=true', 'blur_xray=false'), False),
-    (('wm', '-r'), None),
 ]
 
 with Session('config("blur.enabled", true)\nconfig("blur.xray", false)\n') as session:

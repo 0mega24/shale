@@ -115,7 +115,3 @@ wait_until "reload: dropped border_width did not return to its default" 5 config
 "$SHALEC_BIN" query -R | grep -q reload-role && fail "reload: dropped role survived"
 config_is window_gap 5 || fail "reload: IPC-set window_gap did not survive"
 "$SHALEC_BIN" rule -l | grep -q ReloadIpcOnly || fail "reload: IPC rule did not survive"
-# A restart drops IPC-only state.
-"$SHALEC_BIN" wm -r || fail "reload: wm -r failed"
-config_is window_gap 0 || fail "reload: wm -r kept the IPC-set window_gap"
-"$SHALEC_BIN" rule -l | grep -q ReloadIpcOnly && fail "reload: wm -r kept the IPC rule"

@@ -367,12 +367,11 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'contract_tree': ['overview', 'query', 'desktop', 'config', 'wm', 'rule', 'scratchpad', 'node', 'transient'],
+    'contract_tree': ['overview', 'query', 'desktop', 'wm', 'rule', 'scratchpad', 'node', 'transient', 'config'],
     'contract_events': ['subscribe', 'reload', 'queue'],
     'contract_monitor': ['desktop', 'monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
     'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
     'contract_groups': ['daily_bugs', 'group'],
-    'contract_restart': ['wm_restart_hard'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
     'focus_monitor_switch': ['focus_monitor_switch'],
@@ -402,7 +401,6 @@ if wayland_client.found()
     {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
     {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
-    {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
     {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},
     {'name': 'contract_check_config', 'prog': 'contract_check_config.sh', 'bins': []},
     {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},

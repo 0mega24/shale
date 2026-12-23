@@ -114,9 +114,9 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `contract_tree`, `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`, `contract_restart`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
+- `contract_tree`, `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
 - `contract_multimonitor`, `contract_three_monitor`;
-- `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
+- `contract_floating_close`, `exit_check_contract`;
 - `protocols`: what shale promises a client, one row for each protocol, plus windows, popups and open animations.
   `test/support/wire.py` is the client: it reads the XML of the protocols, so a row is a list of requests and events.
   A protocol error that the row does not name fails it, and at its end each row destroys all its objects;
@@ -160,7 +160,7 @@ client environment variables by Meson.
 
 The main contract sources the fragments in `test/contract/` in a deliberate
 order. Each fragment shares shell globals and accumulated state. Workspace-group
-checks follow ordinary subjects; hard restart runs last. A failure in this
+checks follow ordinary subjects. A failure in this
 parent suite does not imply that all fragments failed, but also cannot certify
 the whole suite as passing.
 

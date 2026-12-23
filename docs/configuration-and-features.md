@@ -75,8 +75,7 @@ control flow and `require()` sibling modules. Evaluation is protected by
 `SIGUSR1` reloads only the user path. It compares the file with what the last load applied, and applies
 only what changed: a save without a change does nothing. A config key that `init.lua` no longer sets
 returns to its built-in default. What was set over IPC stays, also for a key that the file sets, until its
-line in the file changes. A restart drops it, and `wm -r` drops configs, rules and bindings, those of the file
-too; the next reload sets the ones of the file again. `autostart()` runs only at startup: a new entry
+line in the file changes. A new start of shale drops it. `autostart()` runs only at startup: a new entry
 in a reload does not run. The next section lists what a reload does to the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:

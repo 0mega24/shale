@@ -107,9 +107,8 @@ def main():
                 # Each row starts from the file, with no key down and no chain.
                 send(f'key {KEYS["r"]} 0', 'modifiers 0')
                 tap('escape')
-                session.ipc('wm', '-r')
-                save(screen=None)
-                save(screen=LINES['screen'])
+                save(**dict.fromkeys(LINES))
+                save(**LINES)
                 enter()
                 session.ipc('query', '-M')
                 stream.catch_up()
@@ -144,13 +143,6 @@ def main():
         assert values == ['9', '0'] and screen()['role'] == '', (values, screen())
         assert 'super+t' not in binds() and 'calm-rule' not in session.ipc('rule', '-l')
 
-        # wm -r drops what the file set, and the next reload brings it back, also from the same file.
-        save(border='config("border_width", 7)', rule=LINES['rule'])
-        session.ipc('wm', '-r')
-        assert session.ipc('config', 'border_width') == '2'
-        save()
-        assert session.ipc('config', 'border_width') == '7' and 'calm-rule' in session.ipc('rule', '-l')
-        assert 'super+w;h' in binds()
         send.close()
 
 
