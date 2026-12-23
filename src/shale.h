@@ -882,6 +882,7 @@ struct shale_server {
 	double tiled_grab_x, tiled_grab_y;
 
 	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
+	struct shale_dpoint hold_told; /* the place of the pointer that a held surface knows */
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
 	bool cursor_hidden;
@@ -1720,8 +1721,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy);
-bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
-			       struct shale_dpoint from);
+void shale_pointer_hold_here(struct shale_server *server);
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time);
 void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
 			  enum wl_pointer_button_state state);
 /* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */

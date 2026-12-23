@@ -310,6 +310,10 @@ HOLDS = [
      {'a': 'press; leave; drag-enter 51 50; closed menu; drag-leave; drag-cancelled; enter 51 50'}),
     ('the next click gives the focus', 'to b 50 50; press; release',
      {'a': 'leave; unfocus', 'b': 'enter 50 50; focus; selection; press; release'}),
+    ('the screen under a held pointer goes: the pointer jumps to the other one, and its window knows where it is',
+     'to a 50 50; press; to s 90 80; ipc monitor HEADLESS-2 --mirror HEADLESS-1; measure; to a 60 60; release; '
+     'ipc monitor HEADLESS-2 --mirror off; measure',
+     {'a': 'enter 50 50; focus; selection; press; motion 1370 80; motion 60 60; release', 'b': 'leave; unfocus'}),
 ]
 
 
