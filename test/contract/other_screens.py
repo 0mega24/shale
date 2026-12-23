@@ -27,6 +27,8 @@ CHANGES = {  # on the first screen: the least and the most frames that it draws,
     'it is a tile again': (2, 99, 'node', 'a1', '-t', 'tiled'),
     'a window opens': (2, 99, 'open', 'a4'),
     'a window closes': (2, 99, 'close', 'a4'),
+    'a setting without a picture': (0, 0, 'config', 'animation.resize', '100'),
+    'a layout with the same sizes': (0, 0, 'config', 'window_gap', '0'),
 }
 
 
@@ -51,8 +53,8 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     wrong = []
     before = frames(session, 1)  # a busy machine can stop in the middle of an opening
     for change, (least, most, verb, window, *args) in CHANGES.items():
-        if verb == 'node':
-            session.ipc('node', ids[window], *[ids.get(arg, arg) for arg in args])
+        if verb in ('node', 'config'):
+            session.ipc(verb, *[ids.get(arg, arg) for arg in (window, *args)])
         else:
             client(verb, window)
         now = frames(session)

@@ -800,6 +800,7 @@ struct shale_server {
 	struct wl_list session_lock_surfaces;
 	struct wl_list popups;
 	struct wl_list capture_toplevels; /* XDG and Xwayland, including unmapped */
+	int demand; /* of all windows: 0 = nobody asks for frames of a hidden one */
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;

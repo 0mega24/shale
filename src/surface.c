@@ -1287,7 +1287,11 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 		height = 1;
 	}
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+		struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+		/* wlroots sends each call to the client, and many clients answer with a frame. */
+		if (xdg->scheduled.width != width || xdg->scheduled.height != height) {
+			wlr_xdg_toplevel_set_size(xdg, width, height);
+		}
 	} else if (toplevel->xwayland_surface != NULL) {
 		int bw = shale_toplevel_border_width(toplevel);
 		int x = toplevel->node ? toplevel->node->rectangle.x + bw
@@ -2362,7 +2366,7 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 		box = fit_box_to_bounds(box, bounds);
 		if (wlr_box_equal(&box, &n->rectangle)) {
 			/* Ask once; a client that cannot be so small answers with the same size. */
-			shale_toplevel_set_size(toplevel, box.width - bw * 2, box.height - bw * 2);
+			wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
 			return;
 		}
 	}
@@ -2539,6 +2543,9 @@ static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, in
  * surface then. When no screen shows it any more, the capture has to answer, also a FIFO client.
  * Each frame has to ask, as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
+	if (server->demand == 0) {
+		return;
+	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		if (toplevel->demand == 0 || toplevel->image_capture_scene == NULL) {
