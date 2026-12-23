@@ -254,7 +254,7 @@ iwyu: build ## include-what-you-use suggestions (FILES="src/tree.c ..."; default
 nix-build: ## Build the Nix package (result/bin/shale)
 	nix build .#default -L
 
-nix-check: ## nix flake check: package build and unit suite in the sandbox
+nix-check: ## nix flake check: package build, unit suite and a NixOS login in a virtual machine
 	nix flake check -L
 
 nix-update: ## Update flake.lock (then run make check)
