@@ -22,13 +22,14 @@ struct test_case {
 
 /* Screens of 1000x600 and 500x400, side by side. Sections as in the two real configs. */
 static const struct shale_display DISPLAYS[] = {
-    {"laptop", "eDP-1", {-1000, 0, 1000, 600}},
-    {"primary", "DP-1", {0, 0, 1000, 600}},
-    {"secondary", "DP-2", {1000, 0, 1000, 600}},
-    {"reference", "DP-3", {2000, 0, 500, 400}},
+    {"laptop", "eDP-1", {-1000, 0, 1000, 600}, {-1000, 0, 1000, 600}},
+    {"primary", "DP-1", {0, 0, 1000, 600}, {0, 0, 1000, 600}},
+    {"secondary", "DP-2", {1000, 0, 1000, 600}, {1000, 0, 1000, 600}},
+    {"reference", "DP-3", {2000, 0, 500, 400}, {2000, 0, 500, 400}},
 };
 
-/* "*" is the focus, then window, box. A workspace follows its screen; "-" is a blank screen. */
+/* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
+ * its screen; "-" is a blank screen. */
 static const struct test_case CASES[] = {
     /* insert, remove, preselect */
     {"windows split the longer side", "one", "open a; open b; open c",
@@ -140,6 +141,92 @@ static const struct test_case CASES[] = {
     {"a floating box is pulled into view", "one", "open a; float a; box a 900,500 400x200",
      "primary 1: *a 600,400 400x200"},
 
+    {"a window can open floating", "one", "open a; preselect a west 0.3; open b - float; open c",
+     "primary 1: a 300,0 700x600, b 250,120 500x360, *c 0,0 300x600"},
+    {"a pseudo-tiled window keeps its size in its cell", "one",
+     "open a; float a; box a 0,0 300x2000; open b; pseudo a",
+     "primary 1: a 100,0 300x600, *b 500,0 500x600"},
+
+    /* fullscreen */
+    {"fullscreen covers the panel and takes the focus", "panel", "open a; open b; fullscreen a",
+     "primary 1: *a 0,0 1000x600, ~b 500,30 500x570"},
+    {"it returns to its cell", "panel", "open a; open b; fullscreen b; fullscreen b off",
+     "primary 1: a 0,30 500x570, *b 500,30 500x570"},
+    {"it returns to its floating box", "one",
+     "open a; float a; box a 100,100 300x200; fullscreen a; fullscreen a off",
+     "primary 1: *a 100,100 300x200"},
+    {"another mode ends it", "one", "open a; fullscreen a; float a",
+     "primary 1: *a 250,120 500x360"},
+    {"a window that opens below it waits", "one", "open a; fullscreen a; open b",
+     "primary 1: *a 0,0 1000x600, ~b 500,0 500x600"},
+    {"the user can focus a window below it", "one", "open a; open b; fullscreen b; focus a",
+     "primary 1: ~*a 0,0 500x600, b 0,0 1000x600"},
+    {"it stays on its workspace", "one", "open a; fullscreen a; show 2; open b",
+     "primary 2: *b 0,0 1000x600; hidden a"},
+    {"the newest of two is in front", "one", "open a; open b; fullscreen a; fullscreen b; focus a",
+     "primary 1: *a 0,0 1000x600, ~b 0,0 1000x600"},
+    {"a focus that an unplug puts below it goes to it", "desktop",
+     "show 4; open a; open b 4/secondary; fullscreen a; focus b; unplug secondary",
+     "primary 4: *a 0,0 1000x600, ~b 500,0 500x600; reference 4"},
+    {"and comes back", "desktop",
+     "show 4; open a; open b 4/secondary; fullscreen a; focus b; unplug secondary; plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
+
+    /* monocle */
+    {"monocle shows the newest window", "one", "open a; open b; monocle",
+     "primary 1: *b 0,0 1000x600; hidden a"},
+    {"next goes through the hidden ones", "one", "open a; open b; open c; monocle; next",
+     "primary 1: *a 0,0 1000x600; hidden b c"},
+    {"the tree comes back with its splits", "one",
+     "open a; open b; resize a east 100; monocle; next; tree",
+     "primary 1: *a 0,0 600x600, b 600,0 400x600"},
+    {"a full tree takes one more window in monocle", "small",
+     "open a; open b; open c; open d; monocle; open e",
+     "primary 1: *e 0,0 200x200; hidden a b c d"},
+    {"a window that moves in is in front", "desktop",
+     "show 4; screen secondary; open b; monocle; screen primary; open a; move-toward a east",
+     "primary 4; secondary 4: *a 1000,0 1000x600; reference 4; hidden b"},
+
+    /* scratch */
+    {"a scratch window opens hidden", "one", "open a; open s - scratch",
+     "primary 1: *a 0,0 1000x600; hidden s"},
+    {"it shows on the focused screen", "desktop",
+     "show 4; screen secondary; open b; open s - scratch; focus s",
+     "primary 4; secondary 4: b 1000,0 1000x600, *s 1250,150 500x300; reference 4"},
+    {"it hides when the focus leaves", "one", "open a; open s - scratch; focus s; focus a",
+     "primary 1: *a 0,0 1000x600; hidden s"},
+    {"hiding it gives the focus back", "one",
+     "open a; open b; focus a; open s - scratch; focus s; hide s",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden s"},
+    {"only one shows", "one", "open s - scratch; open t - scratch; focus s; focus t",
+     "primary 1: *t 250,150 500x300; hidden s"},
+    {"it is above a fullscreen window", "one",
+     "open a; fullscreen a; open s - scratch; focus s; open b",
+     "primary 1: a 0,0 1000x600, *s 250,150 500x300, ~b 500,0 500x600"},
+    {"it can join the tiles", "one", "open a; open s - scratch; focus s; tile s",
+     "primary 1: a 0,0 500x600, *s 500,0 500x600"},
+    {"a tile can become one", "one", "open a; open b; scratch b",
+     "primary 1: *a 0,0 1000x600; hidden b"},
+    {"it moves to the next screen on an unplug", "desktop",
+     "show 4; screen secondary; open s - scratch; focus s; unplug secondary",
+     "primary 4: *s 250,150 500x300; reference 4"},
+
+    /* sticky */
+    {"a sticky window shows on each workspace", "one", "open a; sticky a; show 2; open b",
+     "primary 2: a 250,120 500x360, *b 0,0 1000x600"},
+    {"it takes no focus on another workspace", "one", "open a; sticky a; show 2",
+     "primary 2: a 250,120 500x360"},
+    {"the user can focus it there, and windows still open there", "one",
+     "open a; sticky a; show 2; focus a; open b; show 1; show 2",
+     "primary 2: a 250,120 500x360, *b 0,0 1000x600"},
+    {"it stays where it is seen when it ends", "one",
+     "open a; sticky a; show 2; sticky a off; show 1", "primary 1; hidden a"},
+    {"a tiled sticky window ends it there", "one", "open a; sticky a; show 2; tile a; show 1",
+     "primary 1; hidden a"},
+    {"it follows its section on an unplug", "desktop",
+     "show 6; open a; sticky a; show 4; unplug secondary",
+     "primary 4: a 250,120 500x360; reference 4"},
+
     /* unplug and replug */
     {"a section moves whole and shares the screen", "desktop",
      "show 4; open a; open b 4/secondary; open c 4/secondary; unplug secondary",
@@ -221,15 +308,17 @@ static void add_section(struct shale_model *model, shale_id workspace, const cha
 
 static void setup(struct shale_model *model, const char *layout) {
 	shale_model_init(model);
-	if (strcmp(layout, "one") == 0 || strcmp(layout, "small") == 0) {
+	if (strcmp(layout, "desktop") != 0) {
 		struct shale_display display = display_for("primary");
 		if (strcmp(layout, "small") == 0) {
-			display.area = (struct shale_box){0, 0, 200, 200};
+			display.area = display.box = (struct shale_box){0, 0, 200, 200};
+		} else if (strcmp(layout, "panel") == 0) {
+			display.area = (struct shale_box){0, 30, 1000, 570};
 		}
 		plug(model, display, "primary");
 		add_section(model, shale_workspace_add(model, "1"), "primary", NULL);
 		add_section(model, shale_workspace_add(model, "2"), "primary", NULL);
-	} else if (strcmp(layout, "desktop") == 0) {
+	} else {
 		plug(model, display_for("primary"), "primary");
 		plug(model, display_for("secondary"), "secondary");
 		plug(model, display_for("reference"), "reference");
@@ -263,6 +352,16 @@ static enum shale_direction direction_of(const char *word) {
 	}
 }
 
+static enum shale_window_mode mode_of(const char *word) {
+	if (strcmp(word, "float") == 0) {
+		return SHALE_WINDOW_FLOATING;
+	}
+	if (strcmp(word, "scratch") == 0) {
+		return SHALE_WINDOW_SCRATCH;
+	}
+	return strcmp(word, "pseudo") == 0 ? SHALE_WINDOW_PSEUDO_TILED : SHALE_WINDOW_TILED;
+}
+
 /* Runs one step. False: the model refused it. */
 static bool run_words(struct world *world, char words[5][16]) {
 	struct shale_model *model = &world->model;
@@ -274,7 +373,8 @@ static bool run_words(struct world *world, char words[5][16]) {
 	shale_id root = section != NULL ? section->root : 0;
 
 	if (strcmp(verb, "open") == 0) {
-		shale_id id = shale_window_open(model, section_named(model, words[2]));
+		shale_id id =
+		    shale_window_open(model, section_named(model, words[2]), mode_of(words[3]));
 		snprintf(world->names[world->window_count], sizeof(world->names[0]), "%.7s",
 			 words[1]);
 		world->windows[world->window_count++] = id;
@@ -347,11 +447,25 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "show") == 0) {
 		return shale_workspace_show(model, workspace_named(model, words[1]));
 	}
-	if (strcmp(verb, "float") == 0) {
-		return shale_window_set_mode(model, window, SHALE_WINDOW_FLOATING);
+	if (strcmp(verb, "screen") == 0) {
+		return shale_screen_focus(model, screen_named(model, words[1]));
 	}
-	if (strcmp(verb, "tile") == 0) {
-		return shale_window_set_mode(model, window, SHALE_WINDOW_TILED);
+	if (strcmp(verb, "float") == 0 || strcmp(verb, "tile") == 0 ||
+	    strcmp(verb, "pseudo") == 0 || strcmp(verb, "scratch") == 0) {
+		return shale_window_set_mode(model, window, mode_of(verb));
+	}
+	if (strcmp(verb, "fullscreen") == 0) {
+		return shale_window_set_fullscreen(model, window, words[2][0] == '\0');
+	}
+	if (strcmp(verb, "sticky") == 0) {
+		return shale_window_set_sticky(model, window, words[2][0] == '\0');
+	}
+	if (strcmp(verb, "hide") == 0) {
+		return shale_window_hide_scratch(model, window);
+	}
+	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0) {
+		return shale_section_set_layout(
+		    model, focused, verb[0] == 'm' ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
 	}
 	if (strcmp(verb, "box") == 0) {
 		struct shale_box box;
@@ -372,7 +486,8 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return plug(model, display, words[1]);
 	}
 	if (strcmp(verb, "twin") == 0) {
-		struct shale_display display = {"twin", words[1], {3000, 0, 1000, 600}};
+		struct shale_display display = {
+		    "twin", words[1], {3000, 0, 1000, 600}, {3000, 0, 1000, 600}};
 		return plug(model, display, words[2]);
 	}
 	fprintf(stderr, "unknown step: %s\n", verb);
@@ -432,11 +547,13 @@ static void describe(const struct world *world, char *text, size_t size) {
 			    model->now.windows[shale_id_row(id)].screen != screen->id) {
 				continue;
 			}
-			struct shale_box box = model->now.windows[shale_id_row(id)].box;
+			const struct shale_window_place *place =
+			    &model->now.windows[shale_id_row(id)];
+			struct shale_box box = place->box;
 			char part[64];
-			snprintf(part, sizeof(part), "%s%s%s %d,%d %dx%d", before,
-				 id == model->now.focus ? "*" : "", world->names[i], box.x, box.y,
-				 box.width, box.height);
+			snprintf(part, sizeof(part), "%s%s%s%s %d,%d %dx%d", before,
+				 place->covered ? "~" : "", id == model->now.focus ? "*" : "",
+				 world->names[i], box.x, box.y, box.width, box.height);
 			append(text, size, part);
 			before = ", ";
 		}
@@ -477,10 +594,13 @@ static bool check_limits(void) {
 	memset(text, 'x', sizeof(text));
 	text[SHALE_IDENTITY_SIZE] = '\0';
 	shale_model_init(&model);
-	struct shale_display display = {text, "DP-1", {0, 0, 100, 100}};
+	struct shale_display display = {text, "DP-1", {0, 0, 100, 100}, {0, 0, 100, 100}};
 	bool passed = shale_screen_connect(&model, display) == 0;
 	display.identity = text + 1;
 	passed = passed && shale_screen_connect(&model, display) != 0;
+	display.identity = text + 2;
+	shale_id screen = shale_screen_connect(&model, display);
+	passed = passed && screen != 0 && !shale_screen_set_name(&model, screen, NULL);
 	passed = passed && shale_workspace_add(&model, text + SHALE_IDENTITY_SIZE - 64) == 0;
 	passed = passed && shale_workspace_add(&model, text + SHALE_IDENTITY_SIZE - 63) != 0;
 	passed = passed && shale_workspace_add(&model, text + SHALE_IDENTITY_SIZE - 63) == 0;

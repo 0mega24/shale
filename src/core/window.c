@@ -9,12 +9,30 @@ static const struct shale_window_place *place_of(const struct shale_model *model
 	return &model->now.windows[shale_id_row(window)];
 }
 
-shale_id shale_window_open(struct shale_model *model, shale_id section) {
+static void enter_section(struct shale_model *model, struct shale_window *window,
+			  shale_id section) {
+	shale_node_unlink(model, window);
+	window->section = section;
+}
+
+/* It counts as focused before the calculation, because monocle shows the newest one. */
+static void take_focus(struct shale_model *model, struct shale_window *window) {
+	shale_model_store_focus(model);
+	window->focused = ++model->clock;
+	model->focus = window->id;
+	model->focus_covered = false;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+}
+
+shale_id shale_window_open(struct shale_model *model, shale_id section,
+			   enum shale_window_mode mode) {
 	shale_id focused_section = model->now.focus_section;
 	if (section == 0) {
 		section = focused_section;
 	}
-	if (shale_section_find(model, section) == NULL || !shale_table_has_room(&model->nodes, 2)) {
+	if ((mode != SHALE_WINDOW_SCRATCH && shale_section_find(model, section) == NULL) ||
+	    !shale_table_has_room(&model->nodes, 2)) {
 		return 0;
 	}
 	struct shale_window *window = shale_table_add(&model->windows);
@@ -22,18 +40,23 @@ shale_id shale_window_open(struct shale_model *model, shale_id section) {
 		return 0;
 	}
 	shale_id id = window->id;
+	window->mode = mode;
+	if (mode == SHALE_WINDOW_SCRATCH) {
+		shale_model_update(model);
+		return id;
+	}
 	window->section = section;
-	if (!shale_node_insert(model, window, true)) {
+	if (mode != SHALE_WINDOW_FLOATING && !shale_node_insert(model, window, true)) {
 		window->mode = SHALE_WINDOW_FLOATING;
 	}
-	if (section == focused_section) {
-		shale_model_store_focus(model);
-		model->focus = id;
+	/* Below a fullscreen window nobody sees it, and what the user types would go to it. */
+	const struct shale_screen_place *screen =
+	    &model->now.screens[shale_id_row(model->now.focus_screen)];
+	if (section == focused_section && (model->now.focus_screen == 0 || screen->cover == 0)) {
+		take_focus(model, window);
+		return id;
 	}
 	shale_model_update(model);
-	if (section == focused_section) {
-		shale_model_store_focus(model);
-	}
 	return id;
 }
 
@@ -59,15 +82,33 @@ bool shale_window_close(struct shale_model *model, shale_id id) {
 }
 
 bool shale_window_focus(struct shale_model *model, shale_id id) {
-	const struct shale_window *window = shale_window_find(model, id);
+	struct shale_window *window = shale_window_find(model, id);
 	if (window == NULL || place_of(model, id)->screen == 0) {
 		return false;
 	}
-	shale_model_store_focus(model);
-	if (!place_of(model, id)->visible) {
-		shale_workspace_touch(model, shale_section_find(model, window->section)->workspace);
+	const struct shale_section *section = shale_section_find(model, window->section);
+	bool covered = window->fullscreen == 0 && place_of(model, id)->covered;
+	if (section != NULL && !place_of(model, id)->visible) {
+		shale_workspace_touch(model, section->workspace);
 	}
-	model->focus = id;
+	take_focus(model, window);
+	if (covered || model->now.focus != id) {
+		/* The user chose it, so a fullscreen window in front does not get the focus. */
+		model->focus = id;
+		model->focus_covered = true;
+		shale_model_update(model);
+		shale_model_store_focus(model);
+	}
+	return true;
+}
+
+bool shale_window_hide_scratch(struct shale_model *model, shale_id id) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode != SHALE_WINDOW_SCRATCH || model->now.focus != id) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	model->focus = 0;
 	shale_model_update(model);
 	shale_model_store_focus(model);
 	return true;
@@ -115,7 +156,7 @@ static shale_id find_window(const struct shale_model *model, const struct search
 		const struct shale_window_place *place = place_of(model, window->id);
 		if (window->id == search->exclude || !place->visible ||
 		    (search->screen != 0 && place->screen != search->screen) ||
-		    (search->tiled_only && window->mode != SHALE_WINDOW_TILED)) {
+		    (search->tiled_only && !shale_window_is_tiled(window))) {
 			continue;
 		}
 		struct shale_box b = place->box;
@@ -151,12 +192,12 @@ bool shale_window_focus_toward(struct shale_model *model, enum shale_direction d
 
 bool shale_window_focus_next(struct shale_model *model, bool forward) {
 	const struct shale_window *window = shale_window_find(model, model->now.focus);
-	if (window == NULL) {
+	if (window == NULL || window->section == 0) {
 		return false;
 	}
 	shale_id root = shale_section_find(model, window->section)->root;
 	shale_id cell = 0;
-	if (window->mode == SHALE_WINDOW_TILED) {
+	if (shale_window_is_tiled(window)) {
 		cell = shale_node_next_cell(model, root, window->node, forward);
 	}
 	if (cell == 0) {
@@ -167,28 +208,122 @@ bool shale_window_focus_next(struct shale_model *model, bool forward) {
 	       shale_window_focus(model, node->window);
 }
 
+/* A sticky window that is seen on another workspace stays there when it stops following. */
+static void settle_sticky(struct shale_model *model, struct shale_window *window) {
+	const struct shale_window_place *place = place_of(model, window->id);
+	if (window->sticky && place->visible &&
+	    !model->now.sections[shale_id_row(window->section)].visible) {
+		shale_id workspace = model->now.screens[shale_id_row(place->screen)].workspace;
+		shale_id section =
+		    shale_section_find_for(model, &model->now, workspace, place->screen);
+		if (workspace != 0) {
+			enter_section(model, window, section);
+		}
+	}
+}
+
+static void enter_scratch(struct shale_model *model, struct shale_window *window) {
+	shale_model_store_focus(model);
+	if (model->focus == window->id) {
+		model->focus = 0;
+	}
+	enter_section(model, window, 0);
+	window->mode = SHALE_WINDOW_SCRATCH;
+	window->sticky = false;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+}
+
+static bool leave_scratch(struct shale_model *model, struct shale_window *window,
+			  enum shale_window_mode mode) {
+	if (shale_section_find(model, model->now.focus_section) == NULL) {
+		return false;
+	}
+	window->section = model->now.focus_section;
+	window->mode = mode;
+	if (mode != SHALE_WINDOW_FLOATING && !shale_node_insert(model, window, true)) {
+		window->mode = SHALE_WINDOW_FLOATING;
+	}
+	take_focus(model, window);
+	return true;
+}
+
 bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_window_mode mode) {
 	struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || window->mode == mode) {
+	if (window == NULL || (window->mode == mode && window->fullscreen == 0) ||
+	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
-	if (mode == SHALE_WINDOW_TILED && window->node == 0 &&
-	    !shale_node_insert(model, window, false)) {
-		return false;
+	window->fullscreen = 0;
+	if (mode == SHALE_WINDOW_SCRATCH) {
+		enter_scratch(model, window);
+		return true;
+	}
+	if (window->mode == SHALE_WINDOW_SCRATCH) {
+		return leave_scratch(model, window, mode);
 	}
 	struct shale_node *node = shale_node_find(model, window->node);
-	if (node != NULL) {
+	if (mode == SHALE_WINDOW_FLOATING && node != NULL) {
 		node->preselected = false;
+	}
+	if (mode != SHALE_WINDOW_FLOATING) {
+		settle_sticky(model, window);
+		window->sticky = false;
+		if (window->node == 0) {
+			shale_node_insert(model, window, false);
+		}
 	}
 	window->mode = mode;
 	shale_model_update(model);
 	return true;
 }
 
+bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fullscreen) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode == SHALE_WINDOW_SCRATCH ||
+	    (window->fullscreen != 0) == fullscreen) {
+		return false;
+	}
+	if (!fullscreen) {
+		window->fullscreen = 0;
+		shale_model_update(model);
+		return true;
+	}
+	struct shale_node *node = shale_node_find(model, window->node);
+	if (node != NULL) {
+		node->preselected = false;
+	}
+	shale_model_store_focus(model);
+	settle_sticky(model, window);
+	window->fullscreen = ++model->clock;
+	model->focus_covered = false;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
+bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode == SHALE_WINDOW_SCRATCH || window->sticky == sticky) {
+		return false;
+	}
+	if (!sticky) {
+		settle_sticky(model, window);
+	}
+	struct shale_node *node = shale_node_find(model, window->node);
+	if (node != NULL) {
+		node->preselected = false;
+	}
+	window->mode = SHALE_WINDOW_FLOATING;
+	window->sticky = sticky;
+	shale_model_update(model);
+	return true;
+}
+
 bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box) {
 	struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || window->mode != SHALE_WINDOW_FLOATING || box.width <= 0 ||
-	    box.height <= 0) {
+	if (window == NULL || window->fullscreen != 0 || box.width <= 0 || box.height <= 0 ||
+	    (window->mode != SHALE_WINDOW_FLOATING && window->mode != SHALE_WINDOW_PSEUDO_TILED)) {
 		return false;
 	}
 	const struct shale_screen *screen = shale_screen_find(model, place_of(model, id)->screen);
@@ -206,21 +341,15 @@ bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_b
 	return true;
 }
 
-static void enter_section(struct shale_model *model, struct shale_window *window,
-			  shale_id section) {
-	shale_node_unlink(model, window);
-	window->section = section;
-}
-
 bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_id section) {
 	struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || shale_section_find(model, section) == NULL ||
+	if (window == NULL || shale_section_find(model, section) == NULL || window->section == 0 ||
 	    window->section == section || !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
 	shale_model_store_focus(model);
 	enter_section(model, window, section);
-	if (window->mode == SHALE_WINDOW_TILED) {
+	if (shale_window_has_space(window)) {
 		shale_node_insert(model, window, false);
 	}
 	shale_model_update(model);
@@ -232,7 +361,7 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 			      enum shale_direction side) {
 	struct shale_window *window = shale_window_find(model, id);
 	const struct shale_window *other = shale_window_find(model, target);
-	if (window == NULL || other == NULL || window->mode != SHALE_WINDOW_TILED ||
+	if (window == NULL || other == NULL || !shale_window_is_tiled(window) ||
 	    !shale_node_can_insert_beside(model, window, other, side) ||
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
@@ -248,7 +377,7 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction) {
 	const struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || window->mode != SHALE_WINDOW_TILED || !place_of(model, id)->visible) {
+	if (window == NULL || !shale_window_is_tiled(window) || !place_of(model, id)->visible) {
 		return false;
 	}
 	const struct shale_window_place *place = place_of(model, id);
@@ -298,8 +427,8 @@ static void swap_cells(struct shale_model *model, struct shale_window *a, struct
 bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second) {
 	struct shale_window *a = shale_window_find(model, first);
 	struct shale_window *b = shale_window_find(model, second);
-	if (a == NULL || b == NULL || a == b || a->mode != SHALE_WINDOW_TILED ||
-	    b->mode != SHALE_WINDOW_TILED) {
+	if (a == NULL || b == NULL || a == b || !shale_window_is_tiled(a) ||
+	    !shale_window_is_tiled(b)) {
 		return false;
 	}
 	shale_model_store_focus(model);
@@ -335,7 +464,7 @@ bool shale_section_rotate_windows(struct shale_model *model, shale_id id, bool f
 bool shale_window_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
 			    double ratio) {
 	const struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || window->mode != SHALE_WINDOW_TILED || !(ratio >= 0 && ratio <= 1)) {
+	if (window == NULL || !shale_window_is_tiled(window) || !(ratio >= 0 && ratio <= 1)) {
 		return false;
 	}
 	struct shale_node *node = shale_node_find(model, window->node);
