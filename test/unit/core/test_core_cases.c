@@ -53,6 +53,7 @@ static const struct {
     {"only-each", "1:primary 1.x:each 2:primary"},
     {"three", "1:primary 2:primary 3:primary"},
     {"renamed", "1:primary 2=9:primary"},
+    {"guest", "1:primary,secondary 2:secondary"},
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
@@ -605,6 +606,8 @@ static const struct test_case SCREEN_CASES[] = {
     {"a screen without a line is blank", "one", "plug secondary", "primary 1; secondary -"},
     {"the laptop panel is not external", "one", "plug laptop; plug secondary; reload only-each",
      "primary 1; laptop -; secondary 1"},
+    {"a guest does not replace what the screen shows", "one",
+     "plug secondary; reload guest; unplug primary", "secondary 2"},
     {"it keeps its sections when it returns", "laptop",
      "open a; plug secondary; open b 1/secondary; unplug secondary; plug secondary DP-7",
      "laptop 1: *a -1000,0 1000x600; secondary 1: b 1000,0 1000x600"},
