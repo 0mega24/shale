@@ -493,7 +493,7 @@ idle({
 
 ## Runtime configuration keys
 
-Every key has a compiled default and a type in one schema (`src/config.c`). Lua `config()`,
+Every key has a compiled default and a type in one schema (`src/config/config.c`). Lua `config()`,
 `config_for()`, monitor profiles and IPC `config` check each write against it. A write with an
 unknown key or a value that does not fit the type fails and changes nothing: in Lua the write is
 reported and skipped, over IPC the command returns an error.

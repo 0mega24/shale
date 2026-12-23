@@ -6,7 +6,7 @@ set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 FAILURES=0
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 LAYER_LOG="$XDG_RUNTIME_DIR/layer.log"

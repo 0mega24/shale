@@ -340,7 +340,7 @@ int main(void) {
 	layer_surface_set_size(layer_surface, 0, height);
 	layer_surface_set_anchor(layer_surface, anchor);
 	layer_surface_set_exclusive_zone(layer_surface, zone);
-	/* SHALE_LAYER_KEYBOARD: take the keyboard, as a launcher does (x11_stack_contract.py). */
+	/* SHALE_LAYER_KEYBOARD: take the keyboard, as a launcher does (x11_stack.py). */
 	if (getenv("SHALE_LAYER_KEYBOARD") != NULL) {
 		layer_surface_set_keyboard_exclusive(layer_surface);
 	}

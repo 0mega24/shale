@@ -12,8 +12,7 @@ the binary.
 | File | Copyright | License |
 |------|-----------|---------|
 | protocol/wlr-layer-shell-unstable-v1.xml | Drew DeVault 2017 | HPND |
-| test/protocol/wlr-layer-shell-unstable-v1.xml | Drew DeVault 2017 | HPND |
-| test/protocol/input-method-unstable-v2.xml | Kristian Høgsberg 2008-2011; Intel Corporation 2010-2013; Collabora, Ltd. 2012-2013; Jan Arne Petersen 2015-2016; Red Hat, Inc. 2017-2018; Purism SPC 2018 | MIT |
-| test/protocol/virtual-keyboard-unstable-v1.xml | Kristian Høgsberg 2008-2011; Intel Corporation 2010-2013; Collabora, Ltd. 2012-2013; Purism SPC 2018 | MIT |
-| test/protocol/wlr-output-power-management-unstable-v1.xml | Purism SPC 2019 | MIT |
-| test/protocol/server-decoration.xml | Martin Gräßlin 2015 | LGPL-2.1-or-later |
+| protocol/input-method-unstable-v2.xml | Kristian Høgsberg 2008-2011; Intel Corporation 2010-2013; Collabora, Ltd. 2012-2013; Jan Arne Petersen 2015-2016; Red Hat, Inc. 2017-2018; Purism SPC 2018 | MIT |
+| protocol/virtual-keyboard-unstable-v1.xml | Kristian Høgsberg 2008-2011; Intel Corporation 2010-2013; Collabora, Ltd. 2012-2013; Purism SPC 2018 | MIT |
+| protocol/wlr-output-power-management-unstable-v1.xml | Purism SPC 2019 | MIT |
+| protocol/server-decoration.xml | Martin Gräßlin 2015 | LGPL-2.1-or-later |

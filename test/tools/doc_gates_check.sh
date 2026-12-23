@@ -2,7 +2,7 @@
 # The doc gates of `make quick` must fail on a leftover, on drift in both directions and on an empty
 # list. Each case breaks one file in a copy of the tree. The tools must also find a file in a new folder.
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 git -C "$ROOT" rev-parse >/dev/null 2>&1 || { echo "SKIP: not a git checkout"; exit 77; }
 tmp=$(mktemp -d)
 copies=$(mktemp -d)
@@ -62,7 +62,7 @@ export GIT_DIR=$tmp/.git GIT_WORK_TREE=$tmp
 
 # In a new folder: the tables of the reference, then one planted fault for each tool.
 mkdir -p src/new src/core/new test/new
-git mv src/config.c src/config/lua_api.c src/ipc/names.c src/ipc/parse.c src/new
+git mv src/config/config.c src/config/lua_api.c src/ipc/names.c src/ipc/parse.c src/new
 gates || { cat out; echo "the reference does not find its tables in src/new"; exit 1; }
 finds() { # the text that the tool must print, the tool
 	want=$1
@@ -77,8 +77,8 @@ printf 'static inline int planted(int a) {\n\tif (a)\n\t\treturn 1;\n\treturn 0;
 printf '#include "planted.h"\nint used(void);\nint used(void) {\n\treturn planted(1);\n}\n' >src/new/planted.c
 git add -A
 finds src/core/new/planted.c make DEV= core-includes
-finds new/planted.sh test/inventory.sh
-finds test/new/meson.build test/meson_path_check.sh
+finds new/planted.sh test/tools/inventory.sh
+finds test/new/meson.build test/tools/meson_path_check.sh
 # The words and verbs of the style guide, one fault of each kind.
 printf 'enum { PLANTED };\nvoid shale_section_sync(void) {\n}\nvoid shale_listen(void) {\n}\nstatic void find(void) {\n}\nstruct shale_desktops {\n\tint a;\n};\n' >src/new/words.c
 git add -A

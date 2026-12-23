@@ -8,7 +8,7 @@
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_subcompositor.h>
 
-#include "ipc.h"
+#include "ipc/ipc.h"
 #include "lines.h"
 #include "shale.h"
 

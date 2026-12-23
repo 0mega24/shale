@@ -3,8 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ipc.h"
-#include "config/lua_internal.h"
+#include "ipc/ipc.h"
+#include "lua_internal.h"
 
 struct shale_autostart_entry {
 	struct wl_list link;

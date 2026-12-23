@@ -2,7 +2,7 @@
 # make promote and make rollback in a temporary folder: links, refusals and what is kept.
 # usage: promote.sh BUILD_DIR
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 build=$1
 tmp=$(mktemp -d)
 trap 'kill "$running" 2>/dev/null || true; rm -rf "$tmp"' EXIT

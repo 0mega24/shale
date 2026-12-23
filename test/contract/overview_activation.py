@@ -13,7 +13,10 @@ import sys
 import tempfile
 import time
 import signal
-from desktop_session import headless_env, start_shale, write_config
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import headless_env, start_shale, write_config  # noqa: E402
 
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
@@ -242,4 +245,4 @@ finally:
 if failures:
     print(open(os.path.join(runtime, 'shale.log')).read()[-3000:], file=sys.stderr)
     sys.exit(1)
-print('overview_activation_contract: all checks passed')
+print('overview_activation: all checks passed')

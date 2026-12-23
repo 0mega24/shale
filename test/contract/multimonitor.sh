@@ -5,7 +5,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 FAILURES=0
 
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
@@ -333,7 +333,7 @@ shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
 # The dock part needs the shim: a bundled build stops here.
-[ -z "${BUNDLED:-}" ] || finish contract_multimonitor
+[ -z "${BUNDLED:-}" ] || finish multimonitor
 
 # shale-y9w.3.1: a dock gives its monitors other connectors after a replug. Two monitors of one model
 # leave and swap connectors; each takes back its desktop, window and focus. The line of S1 names only that one.
@@ -385,4 +385,4 @@ done
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-finish contract_multimonitor
+finish multimonitor

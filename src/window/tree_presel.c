@@ -4,7 +4,7 @@
 #include <string.h>
 #include <scenefx/types/wlr_scene.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 static void presel_collapse_receptacle(struct shale_server *server, struct shale_node *target) {

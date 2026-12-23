@@ -6,8 +6,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from desktop_session import DesktopSession, count_color, wait_until
-sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import DesktopSession, count_color, wait_until  # noqa: E402
 from session import write_cursor_theme  # noqa: E402
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow

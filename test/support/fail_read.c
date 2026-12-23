@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim for cli_contract.sh: read number FAIL_READ_AT on a socket fails once with the
+/* LD_PRELOAD shim for cli.sh: read number FAIL_READ_AT on a socket fails once with the
  * errno FAIL_READ_ERRNO (shale-y41.6.1). */
 #define _GNU_SOURCE
 #include <errno.h>

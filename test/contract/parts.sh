@@ -2,7 +2,7 @@
 # Layer 2 contract test (docs/testing.md): a real headless `shale` and the real
 # `shalec` client over the IPC socket. Not every subject/verb pair is covered.
 #
-# Usage: contract_test.sh <fragment>...; test/meson.build registers one meson test
+# Usage: parts.sh <fragment>...; test/meson.build registers one meson test
 # per family. Fragments share this script's shell state (FAILURES, SHALEC_BIN, ...).
 set -u
 
@@ -10,7 +10,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 FAILURES=0
 
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
@@ -35,7 +35,7 @@ shale_start "$SHALE_BIN"
 # Fragments run in the order given: daily_bugs and group create their own desktops, so they go
 # after the fragments that assume the fixed desktop ring, and config leaves its settings, so it is last.
 for fragment in "$@"; do
-	. "$SCRIPT_DIR/contract/$fragment.sh"
+	. "$SCRIPT_DIR/parts/$fragment.sh"
 done
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"

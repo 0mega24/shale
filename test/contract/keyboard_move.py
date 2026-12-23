@@ -13,7 +13,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from desktop_session import capture, headless_env, pixel, start_shale
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import capture, headless_env, pixel, start_shale  # noqa: E402
 
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
@@ -279,4 +282,4 @@ finally:
 if failures:
     print(open(os.path.join(runtime, 'shale.log')).read()[-3000:], file=sys.stderr)
     sys.exit(1)
-print('keyboard_move_contract: all checks passed')
+print('keyboard_move: all checks passed')

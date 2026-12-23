@@ -6,7 +6,7 @@
 #include <wlr/types/wlr_compositor.h>
 #include <scenefx/types/wlr_scene.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 static double clamp_opacity(double opacity) {

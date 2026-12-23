@@ -9,7 +9,10 @@ import signal
 from pathlib import Path
 import subprocess
 import tempfile
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config  # noqa: E402
 
 BORDER, RADIUS, GAP = 2, 14, 20
 CONFIG = f'''

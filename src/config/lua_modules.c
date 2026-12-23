@@ -4,7 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 #define PLUGIN_LIMIT_MS 500
 

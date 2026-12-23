@@ -7,7 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "ipc.h"
+#include "ipc/ipc.h"
 #include "lines.h"
 #include "shale.h"
 

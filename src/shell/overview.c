@@ -14,8 +14,8 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
-#include "geometry.h"
-#include "ipc.h"
+#include "base/geometry.h"
+#include "ipc/ipc.h"
 #include "overview_layout.h"
 
 #define ALL_RECORDS (SHALE_EVENTS_FOCUS | SHALE_EVENTS_CARDS | SHALE_EVENTS_OVERVIEW)

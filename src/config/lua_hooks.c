@@ -4,7 +4,7 @@
 #include <string.h>
 #include <yyjson.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 #include "events/events.h"
 
 /* A pattern on a longer text can stop shale for seconds: the time limit does not reach into it. */

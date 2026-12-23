@@ -7,9 +7,9 @@ import socket
 import stat
 import struct
 import sys
-from desktop_session import DesktopSession
 
-sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import DesktopSession  # noqa: E402
 from stream import KINDS, SINGLES, Stream  # noqa: E402
 
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']

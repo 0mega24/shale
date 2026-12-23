@@ -36,7 +36,7 @@ targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_S
 a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
 
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
-manual (run by hand: `paint_workflow.py`; the benchmark is [`make bench`](performance.md)). `test/inventory.sh` prints the classes and
+manual (run by hand: `paint_workflow.py`; the benchmark is [`make bench`](performance.md)). `test/tools/inventory.sh` prints the classes and
 fails on a file with none; it runs as the `inventory` unit test.
 `make run ARGS="--timeout SECONDS"` starts a real session that ends by itself.
 
@@ -114,9 +114,9 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `contract_monitor`, `contract_ipc`, `contract_groups`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
-- `contract_multimonitor`, `contract_three_monitor`;
-- `contract_floating_close`, `exit_check_contract`;
+- `parts_monitor`, `parts_ipc`, `parts_groups`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
+- `multimonitor`, `three_monitor`;
+- `floating_close`, `exit_check`;
 - `commands`: what shale promises a script. A row is commands with their answer, the tree afterwards as a picture
   (`a|(b/c)`), the focus, the place and flags of a window, and the error of a mistake. Names stand for ids;
 - `config_lines`, `config_files`, `config_random` (`test/contract/config_file.py`): what shale promises about `init.lua`.
@@ -124,27 +124,27 @@ When `wayland-client` is available, Meson registers:
 - `protocols`: what shale promises a client, one row for each protocol, plus windows, popups and open animations.
   `test/support/wire.py` is the client: it reads the XML of the protocols, so a row is a list of requests and events.
   A protocol error that the row does not name fails it, and at its end each row destroys all its objects;
-- `contract_repeat`: a binding that repeats while its key is held, one row for each option and each end. An idle timer of
+- `repeat`: a binding that repeats while its key is held, one row for each option and each end. An idle timer of
   shale is the clock, so a late machine changes nothing;
 - `capture_hidden`: a captured window goes on when it is hidden, in each way that takes its screen away;
-- `capture_smoke`, `security_context_smoke`;
+- `capture`, `security_context`;
 - `preview`: a hidden window draws only while the Overview or a recording asks for it;
 - `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
 - `lock`: each way in (key, binding, click, touch, pen, swipe, X11 grab, new window, layer, screen) on the open
   session and in each state of the lock, with a picture of each screen after it. `test/support/stage.py` moves the
-  devices; `test/fake_input.c` adds a touch panel, a pen, a touchpad and a mouse, and `test/fake_libinput.c` their options;
+  devices; `test/support/fake_input.c` adds a touch panel, a pen, a touchpad and a mouse, and `test/support/fake_libinput.c` their options;
 - `private_PART`: a window with the rule `capture=off` on the screen and in the picture of each capture protocol.
-  `test/screen_memory.c` tells the test where the pixels are that a screen shows;
+  `test/support/monitor_memory.c` tells the test where the pixels are that a screen shows;
 - `input_TABLE` for each table of `test/contract/input.py`: what each client gets from the pointer, the keyboard, a
   touch panel, a pen, a touchpad and a drag. A row is a name, the steps and the events. A new case is a new row;
-- `layer_shell_smoke`, `cli_contract`.
+- `layer_shell`, `cli`.
 
 Every registered contract script that starts `shale` ends with
-`shale_stop_and_check` (`test/contract/lib.sh`). It sends `shalec wm -q`, waits
+`shale_stop_and_check` (`test/support/lib.sh`). It sends `shalec wm -q`, waits
 a bounded time (`SHALE_EXIT_TIMEOUT`, default 10 s) and fails on a timeout, a
 death by signal or a non-zero exit status, then prints the last 50 log lines.
-`exit_check_contract` proves this with `test/fixtures/exit_fixture.sh`, which
+`exit_check` proves this with `test/support/exit_fixture.sh`, which
 aborts or hangs after a real shale exits.
 
 The shell and the Python sessions set `SHALE_CHECK_MODEL=1`. Shale then runs `shale_model_check` after each
@@ -157,12 +157,12 @@ Software GLES can be enabled with
 deny device access or local Wayland peer credentials. This is still the SceneFX
 GLES renderer, and does not substitute for DRM or physical-input acceptance.
 
-When XCB is available, `contract_xwayland` is registered; it also needs a usable
+When XCB is available, `xwayland` is registered; it also needs a usable
 Xwayland executable/runtime. The contract framing fragment invokes Python 3.
 Test binaries are supplied through `SHALE_BIN`, `SHALEC_BIN` and the relevant
 client environment variables by Meson.
 
-The main contract sources the fragments in `test/contract/` in a deliberate
+The main contract sources the fragments in `test/contract/parts/` in a deliberate
 order. Each fragment shares shell globals and accumulated state. Workspace
 checks follow ordinary subjects. A failure in this
 parent suite does not imply that all fragments failed, but also cannot certify
@@ -225,13 +225,13 @@ A 32-core dev machine, `make test`. Unit: 30 tests, 5.0 s wall, 8.7 s summed. Co
 
 | Test | Seconds |
 |---|---|
-| contract - shale:screenshot_workflow | 20.8 |
-| contract - shale:x11_popup_lifecycle | 10.5 |
-| contract - shale:x11_overlay_input_render | 10.4 |
-| contract - shale:x11_tool_input_render | 7.1 |
+| contract - shale:screenshot | 20.8 |
+| contract - shale:x11_overlay_menu | 10.5 |
+| contract - shale:x11_overlay | 10.4 |
+| contract - shale:x11_tool | 7.1 |
 | contract - shale:wayland_content-crop | 3.7 |
-| contract - shale:exit_check_contract | 3.6 |
-| contract - shale:contract_monitor | 3.3 |
+| contract - shale:exit_check | 3.6 |
+| contract - shale:parts_monitor | 3.3 |
 | contract - shale:wayland_transient-animated | 3.3 |
 
 Command (reads names and durations only): `python3 -c 'import json;rows=sorted((json.loads(l) for l in open("build-nix/meson-logs/testlog.json") if l.strip()),key=lambda r:-r["duration"]);print("\n".join("| %s | %.1f |"%(r["name"],r["duration"]) for r in rows[:10]))'`

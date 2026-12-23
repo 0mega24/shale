@@ -5,7 +5,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "ipc.h"
+#include "ipc/ipc.h"
 #include "shale.h"
 
 /* profile() of init.lua: no client can see what a profile holds. The rest of the config is in

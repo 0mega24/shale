@@ -6,7 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 #define LOAD_LIMIT_MS 2000
 

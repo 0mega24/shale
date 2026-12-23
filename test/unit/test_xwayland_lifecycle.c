@@ -10,7 +10,7 @@
 #define shale_tree_relayout test_relayout
 #include "shale.h"
 /* NOLINTNEXTLINE(bugprone-suspicious-include): includes unit under test */
-#include "../src/xwayland.c"
+#include "window/xwayland.c"
 
 static int configures, relayouts;
 static struct wlr_box configured;

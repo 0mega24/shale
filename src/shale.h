@@ -20,7 +20,7 @@
 #include <wlr/xwayland.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "log.h"
+#include "base/log.h"
 
 /* Core has its own struct shale_node. The one below leaves with the old tree (shale-h52t.10). */
 #define shale_node shale_core_node
@@ -311,7 +311,8 @@ struct shale_history {
 	struct shale_history *next;
 };
 
-/* A section of core, until core has the tree too. Only src/placement.c writes the second part. */
+/* A section of core, until core has the tree too. Only src/window/placement.c writes the second
+ * part. */
 struct shale_desktop {
 	uint32_t id;
 	char name[64];
@@ -756,7 +757,7 @@ struct shale_server {
 	struct shale_monitor *nowhere;
 
 	struct wl_list sections;  /* shale_desktop.line */
-	struct shale_model model; /* only src/placement.c changes it */
+	struct shale_model model; /* only src/window/placement.c changes it */
 	struct shale_section_line *lines;
 	size_t line_count;
 	uint32_t next_line_key;
@@ -1241,7 +1242,7 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
 const char *shale_output_transform_name(enum wl_output_transform transform);
 
-/* src/vrr.c */
+/* src/output/vrr.c */
 struct shale_vrr_state {
 	bool supported, active;
 	uint8_t setting; /* enum shale_vrr: a part of a stream record can have no padding */
@@ -1298,7 +1299,7 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 			 struct shale_output *source, char *err, size_t errlen);
 void shale_output_unmirror(struct shale_server *server, struct shale_output *output);
 void shale_mirror_render(struct shale_output *output);
-/* src/placement.c */
+/* src/window/placement.c */
 void shale_placement_init(struct shale_server *server);
 /* Frees the monitors and desktops, but no window or tree. */
 void shale_placement_finish(struct shale_server *server);

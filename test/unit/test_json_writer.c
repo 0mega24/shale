@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "json_parse.h"
+#include "../support/json_parse.h"
 #include "ipc/strbuf.h"
 
 static int failures = 0;

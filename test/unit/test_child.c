@@ -8,7 +8,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include "../src/shale.h"
+#include "shale.h"
 
 static int failures = 0;
 

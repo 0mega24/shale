@@ -7,7 +7,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 FAILURES=0
 
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 IMPORT_LOG="$XDG_RUNTIME_DIR/import.log"
@@ -72,4 +72,4 @@ reload_and_spawn "" "$display" on
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-finish contract_xwayland_toggle
+finish xwayland_toggle

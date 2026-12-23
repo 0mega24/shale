@@ -1,11 +1,11 @@
 #!/bin/sh
-# Meta-test: shale_stop_and_check (test/contract/lib.sh) must fail when the
+# Meta-test: shale_stop_and_check (test/support/lib.sh) must fail when the
 # compositor dies by signal or never exits, and must pass on a clean quit.
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 FAILURES=0
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 # Own failure counter: lib.sh's fail() is expected to fire in the cases below.
 META_FAILURES=0
@@ -48,7 +48,7 @@ run_case() {
 }
 
 export REAL_SHALE_BIN="$SHALE_BIN"
-FIXTURE="$SCRIPT_DIR/fixtures/exit_fixture.sh"
+FIXTURE="$SCRIPT_DIR/../support/exit_fixture.sh"
 
 run_case "$SHALE_BIN" pass ""
 EXIT_FIXTURE_MODE=abort run_case "$FIXTURE" fail "killed by signal 6"
@@ -58,5 +58,5 @@ if [ "$META_FAILURES" -gt 0 ]; then
 	echo "$META_FAILURES meta failure(s)" >&2
 	exit 1
 fi
-echo "exit_check_contract: all checks passed"
+echo "exit_check: all checks passed"
 exit 0

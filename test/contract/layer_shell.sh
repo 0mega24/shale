@@ -3,7 +3,7 @@ set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 FAILURES=0
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 LAYER_LOG="$XDG_RUNTIME_DIR/layer.log"
@@ -142,4 +142,4 @@ SHALE_LAYER_LAYER=bogus timeout 5 "$LAYER_SHELL_CLIENT_BIN" >/dev/null 2>&1 || r
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-finish layer_shell_smoke
+finish layer_shell

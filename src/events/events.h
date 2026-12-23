@@ -5,7 +5,7 @@
 
 #include <sys/types.h>
 
-#include "events/records.h"
+#include "records.h"
 
 struct yyjson_val;
 struct yyjson_mut_doc;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <yyjson.h>
 
-#include "events/events.h"
+#include "events.h"
 
 /* The parts of the session object that are more than a number. */
 

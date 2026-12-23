@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "internal.h"
-#include "log.h"
+#include "base/log.h"
 
 struct shale_rule {
 	bool each_external;

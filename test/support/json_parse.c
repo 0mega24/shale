@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "json_parse.h"
-#include "log.h"
+#include "base/log.h"
 
 /* Bounds for untrusted input: recursion depth and total memory. */
 #define JSON_MAX_DEPTH 64

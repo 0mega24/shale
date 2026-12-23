@@ -21,7 +21,7 @@
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 struct shale_popup {

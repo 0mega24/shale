@@ -2,7 +2,7 @@
 # Regression for shale-ljo: meson writes the whole environment to testlog.txt, so the make targets
 # that run meson must drop the secrets first. A fake meson checks planted names, never real values.
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"

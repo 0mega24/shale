@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "overview_layout.h"
+#include "shell/overview_layout.h"
 
 static const struct shale_overview_layout_options base_options = {
     .bounds = {0, 0, 1920, 1080},

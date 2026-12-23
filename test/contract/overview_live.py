@@ -9,7 +9,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
-from desktop_session import capture, headless_env, start_shale, wait_until, write_config
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import capture, headless_env, start_shale, wait_until, write_config  # noqa: E402
 
 COLORS = ('ff0000', '00ff00', '0000ff')
 # name: surface that the client paints, backdrop, is the window on screen

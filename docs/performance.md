@@ -52,7 +52,7 @@ the row of `nothing`. The second has no such row: without the zoom a moving poin
 | Pixels drawn | The area of all that the pass draws, with each step of the blur. A pixel counts each time |
 | Main thread, ms per frame | As above, but with the work of the timer. For the cost of shale itself take `make bench` |
 
-The timer is `test/gpu_time.c`, which the script preloads. It is not installed, and the script stops when the driver
+The timer is `test/support/gpu_time.c`, which the script preloads. It is not installed, and the script stops when the driver
 has no such timer or when a frame has not exactly one render pass (two with the copy for a recorder or with the zoom).
 
 **Is the number right?**
@@ -170,5 +170,5 @@ many bytes were uploaded:
 | once in 64 MB | 1762, 1668 | 286, 278 MB |
 | never | 1418, 1425 | 3 GB at 2400, where the test stops |
 
-Shale takes 16 MB (`src/context.c`). `glFlush` frees nothing. `glFinish` once in 16 MB is as fast (2214, 2337) and
+Shale takes 16 MB (`src/render/context.c`). `glFlush` frees nothing. `glFinish` once in 16 MB is as fast (2214, 2337) and
 needs 178 MB, but it would wait for all other work of a busy GPU too. Mesa's software renderer shows no difference.

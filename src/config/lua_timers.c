@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <wayland-server-core.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 #define MIN_MS 10
 #define MAX_MS (24 * 60 * 60 * 1000)

@@ -6,7 +6,7 @@
 #include <scenefx/types/wlr_scene.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 static const enum shale_dir all_dirs[] = {DIR_WEST, DIR_SOUTH, DIR_NORTH, DIR_EAST};

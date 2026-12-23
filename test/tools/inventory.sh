@@ -5,21 +5,22 @@
 #   manual      benchmark, TTY or hardware tool, run by hand (listed below)
 # Retired files are removed with git rm; they have no class.
 set -eu
-DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 declare -A CLASS=(
 	[clients/client_loop.h]="helper:included by the test clients"
 	[clients/wayland_client.h]="helper:included by the Wayland test clients"
-	[contract/lib.sh]="helper:sourced by the contract scripts"
-	[fixtures/exit_fixture.sh]="helper:run by exit_check_contract.sh"
-	[fixtures/shale-screenshot]="helper:run by screenshot_workflow.py"
+	[support/lib.sh]="helper:sourced by the contract scripts"
+	[support/exit_fixture.sh]="helper:run by exit_check.sh"
+	[support/shale-screenshot]="helper:run by screenshot.py"
 	[support/stage.py]="helper:imported by the tables in contract/"
+	[support/stream.py]="helper:imported by the stream tests"
 	[support/wire.py]="helper:imported by the tables in contract/"
-	[lines.h]="helper:included by the unit tests"
-	[lsan.supp]="helper:LeakSanitizer suppressions for make sanitize (upstream leaks only)"
-	[inventory.sh]="helper:this script (registered as test 'inventory')"
-	[desktop_session.py]="helper:imported by screenshot_workflow.py and paint_workflow.py"
-	[paint_workflow.py]="manual:optional Paint.NET acceptance with Wine"
+	[unit/lines.h]="helper:included by the unit tests"
+	[support/lsan.supp]="helper:LeakSanitizer suppressions for make sanitize (upstream leaks only)"
+	[tools/inventory.sh]="helper:this script (registered as test 'inventory')"
+	[support/desktop_session.py]="helper:imported by screenshot.py and paint_workflow.py"
+	[tools/paint_workflow.py]="manual:optional Paint.NET acceptance with Wine"
 )
 
 # Strip comment lines so a mention in a comment does not count as registered.

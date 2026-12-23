@@ -17,7 +17,7 @@
 #include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
-#include "ipc.h"
+#include "ipc/ipc.h"
 
 bool shale_fx_scene_init(struct shale_server *server) {
 	if (server == NULL || server->scene == NULL) {

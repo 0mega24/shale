@@ -12,7 +12,10 @@ import os
 import signal
 import sys
 import time
-from desktop_session import DesktopSession, capture, pixel
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import DesktopSession, capture, pixel  # noqa: E402
 
 BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
 

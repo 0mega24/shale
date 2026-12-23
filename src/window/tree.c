@@ -5,7 +5,7 @@
 #include <wlr/types/wlr_output.h>
 #include <scenefx/types/wlr_scene.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 bool shale_is_leaf(struct shale_node *n) {

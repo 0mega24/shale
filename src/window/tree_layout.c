@@ -2,7 +2,7 @@
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 enum {

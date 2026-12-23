@@ -3,7 +3,11 @@
 import json
 import os
 import subprocess
-from desktop_session import DesktopSession, count_color, wait_until
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import DesktopSession, count_color, wait_until  # noqa: E402
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
 except ImportError:

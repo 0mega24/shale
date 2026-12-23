@@ -5,7 +5,10 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from desktop_session import capture, headless_env, start_shale, wait_until, write_config
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import capture, headless_env, start_shale, wait_until, write_config  # noqa: E402
 
 PARENT, CHILD = bytes((0x20, 0x48, 0x60)), bytes((0, 255, 0))
 

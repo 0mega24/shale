@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from desktop_session import DesktopSession, wait_until  # noqa: E402
 
 CONFIG = '''

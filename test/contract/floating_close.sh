@@ -5,7 +5,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 FAILURES=0
 
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 CLIENT_LOG1="$XDG_RUNTIME_DIR/client1.log"
@@ -66,7 +66,7 @@ id_c=$(printf '%s\n' "$ids" | sed -n '3p')
 
 # Fullscreen the last client too: shale_tree_set_fullscreen() now detaches a
 # tiled window from the BSP tree and gives it a synthetic floating.entries
-# membership (see src/tree.c). Closing it while still fullscreen exercises
+# membership (see src/window/tree.c). Closing it while still fullscreen exercises
 # the shale_tree_remove_floating_toplevel() cleanup path instead of
 # shale_tree_remove_toplevel(), which would try (and fail/corrupt state) to
 # unlink an already-detached node from the tree.
@@ -95,4 +95,4 @@ kill -0 "$SHALE_PID" 2>/dev/null || fail "shale exited during mixed tiled/floati
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-finish contract_floating_close
+finish floating_close

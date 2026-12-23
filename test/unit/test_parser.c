@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ipc.h"
+#include "ipc/ipc.h"
 
 static int failures = 0;
 

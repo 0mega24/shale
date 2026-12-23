@@ -11,9 +11,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from desktop_session import headless_env, start_shale, write_config
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import headless_env, start_shale, write_config  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
 SHALEC = os.environ['SHALEC_BIN']
 
 model = json.loads(subprocess.run(
@@ -67,4 +69,4 @@ for failure in failures:
     print('FAIL:', failure, file=sys.stderr)
 if failures:
     sys.exit(1)
-print(f"reference_config_contract: {len(model['config'])} keys load at their defaults")
+print(f"reference_config: {len(model['config'])} keys load at their defaults")

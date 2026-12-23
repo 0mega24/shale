@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim for contract_multimonitor.sh: a headless output gets the connector, make, model
+/* LD_PRELOAD shim for multimonitor.sh: a headless output gets the connector, make, model
  * and serial that the file $FAKE_EDID holds, as a real monitor on a dock does (shale-y9w.3.1). */
 #define _GNU_SOURCE
 #include <dlfcn.h>

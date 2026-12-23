@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT/'test/support'))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import HANG, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 

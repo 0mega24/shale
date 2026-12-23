@@ -1,5 +1,5 @@
 # Shared helpers sourced by every test/contract/*.sh fragment. Not
-# executable on its own -- test/contract_test.sh sources it before sourcing
+# executable on its own -- test/contract/parts.sh sources it before sourcing
 # the per-subject fragments so they all share FAILURES/fail/expect_fail.
 
 fail() {

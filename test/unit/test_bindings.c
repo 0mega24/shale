@@ -166,7 +166,7 @@ static void test_lock_modifiers_ignored(void) {
 	teardown_server(&server);
 }
 
-/* src/input.c must look up level 0 (unshifted), not xkb_state_key_get_syms, or
+/* src/input/input.c must look up level 0 (unshifted), not xkb_state_key_get_syms, or
  * "shift + h" never matches physical h+Shift. */
 static void test_shift_level0_keysym_stable(void) {
 	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);

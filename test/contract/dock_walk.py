@@ -14,7 +14,9 @@ import signal
 import subprocess
 import sys
 import tempfile
-from desktop_session import headless_env, start_shale, wait_until, write_config
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import headless_env, start_shale, wait_until, write_config  # noqa: E402
 
 NAMES = ('laptop', 'primary', 'secondary')
 WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (35, True), (8, False)), 30  # seed, and as at a dock

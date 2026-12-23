@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 /* A screen has this name in core for good, whatever the user calls it. */

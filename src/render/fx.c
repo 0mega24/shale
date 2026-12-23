@@ -7,7 +7,7 @@
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 struct blur_mask_search {

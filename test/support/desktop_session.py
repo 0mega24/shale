@@ -104,7 +104,7 @@ class DesktopSession:
         self.path = Path(self.temporary.name if self.temporary else directory)
         self.path.mkdir(parents=True, exist_ok=True)
         self.path.chmod(0o700)
-        root = Path(__file__).resolve().parents[1]
+        root = Path(__file__).resolve().parents[2]
         self.env = headless_env(self.path, XDG_CACHE_HOME=str(self.path/'cache'),
                                 XDG_DATA_HOME=str(self.path/'data'), XDG_STATE_HOME=str(self.path/'state'),
                                 WLR_HEADLESS_OUTPUTS='3')

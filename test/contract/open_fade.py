@@ -7,7 +7,10 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config  # noqa: E402
 
 # Slow and linear: the change comes in the fade. A run that misses it runs again, four times as slow.
 SLOW = 'duration_ms=4000, curve="linear"'

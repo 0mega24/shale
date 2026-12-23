@@ -7,13 +7,15 @@ import signal
 import sys
 import threading
 import types
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ['INPUT_DRIVER_BIN'] = shutil.which('false')  # the driver exits before it prints 'ready'
 try:
     import PIL.Image  # noqa: F401
 except ImportError:  # this test never captures, so it must not skip where Pillow is missing (CI)
     sys.modules['PIL'] = types.SimpleNamespace(Image=None)
-from desktop_session import DesktopSession
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import DesktopSession  # noqa: E402
 
 started = []
 

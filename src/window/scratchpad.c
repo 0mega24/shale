@@ -8,7 +8,7 @@
 #include <wlr/types/wlr_seat.h>
 #include <wlr/util/log.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 struct shale_scratchpad_pending {

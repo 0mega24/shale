@@ -13,13 +13,19 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 
 | Path | Contents |
 |---|---|
-| `src/` | The compositor. `shale.h` declares the server and what the files share |
+| `src/` | The compositor. `main.c` starts it, `shale.h` declares the server and what the files share |
+| `src/input/` | Seat, keyboard, binds, gestures, touch, pen, drags, input methods |
+| `src/output/` | Screens with their profiles and roles, frames, mirrors, what a recording gets |
+| `src/window/` | Wayland and X11 windows, the split tree, floating windows, rules, the scratchpad |
+| `src/shell/` | Layer surfaces, the lock, the Overview, idle, the protocols that a bar uses |
+| `src/render/` | Blur, borders, corners, opacity and animations |
+| `src/base/` | What needs no window: log, geometry, child processes, the session environment |
 | `src/core/` | The window model of stage 6 ([below](#the-core-library)) |
-| `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config.c` has the key table |
+| `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config/config.c` has the key table |
 | `src/events/` | State records and the [event stream](stream.md) ([below](#state-records)) |
 | `src/ipc/` | The `shalec` socket: parser, selectors, commands, queries, events ([ipc](ipc.md)) |
 | `shalec/` | The client |
-| `test/` | Tests and their registration ([testing](testing.md)) |
+| `test/` | Tests and their registration ([testing](testing.md)): `unit/`, `contract/` with a real shale, `clients/`, `support/`, and `tools/` for the scripts |
 | `protocol/` | Protocol XML that the build needs |
 | `scripts/` | What the Makefile, Meson and CI call. The head of each file says what it does |
 | `contrib/` | The installed session files ([session](session-integration.md)) the generated `reference-config.lua`, and example plugins |
@@ -180,7 +186,7 @@ returns. That is no unplug: the monitors keep their desktops and get their new o
 every backend has looked again. Only a screen that is still absent then counts as unplugged.
 
 **Where a desktop is.** Core decides, and nothing else moves a desktop. A desktop is a section of core.
-`src/placement.c` gives core the `workspace()` lines (`server->lines`), and copies the answer to the monitors:
+`src/window/placement.c` gives core the `workspace()` lines (`server->lines`), and copies the answer to the monitors:
 
 - A section goes to the first screen of its list that is here. With none it waits.
 - One whose list starts with `any` has no screen until somebody opens it. Until then its desktop is on
@@ -203,7 +209,7 @@ would see the windows of a laptop with a closed lid.
 
 **Floating windows.** Core has one box for each, stored with the size of the screen where the user or the client gave
 it (`shale_window_set_box`). On a screen of another size it is scaled and pulled into view, and at home it is the
-stored one again. `src/placement.c` keeps the box that core gave last (`placed`): when the window has another one, the
+stored one again. `src/window/placement.c` keeps the box that core gave last (`placed`): when the window has another one, the
 user or the client chose it, and core gets it before the next change of a screen (`tell_box`). Then each window takes
 its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
 and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.

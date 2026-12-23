@@ -2,7 +2,7 @@
 # run-session.sh inside another session: the user's config applies, but autostart and idle do not
 # run and the outer D-Bus session is not reachable, so a test window cannot disturb the desktop.
 set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 pid=""
 cleanup() {

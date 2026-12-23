@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "events/events.h"
+#include "events.h"
 
 static char **string_of(const struct shale_record_field *field, void *row) {
 	return (char **)((char *)row + field->offset);

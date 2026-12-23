@@ -7,7 +7,11 @@ import os
 import signal
 import subprocess
 import tempfile
-from desktop_session import headless_env, start_shale, wait_until, write_config
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import headless_env, start_shale, wait_until, write_config  # noqa: E402
 
 SCREEN = 1280 * 720
 failures = []

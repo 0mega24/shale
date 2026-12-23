@@ -17,13 +17,16 @@ try:
 except ImportError:
     print('SKIP: Pillow (python-pillow) is not installed')
     raise SystemExit(77)
-from desktop_session import DesktopSession
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from desktop_session import DesktopSession  # noqa: E402
 
 paint_flake = os.environ.get('SHALE_PAINT_FLAKE')
 if not paint_flake:
     print('SKIP: set SHALE_PAINT_FLAKE to the paint.nix flake directory')
     raise SystemExit(77)
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
     home = Path(copy) / 'paint'
     subprocess.run(['cp', '-a', '--reflink=auto', str(Path.home() / '.local/share/paint.nix'), str(home)], check=True)

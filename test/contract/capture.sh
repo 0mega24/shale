@@ -6,7 +6,7 @@
 # Sustained wlr-screencopy-v1 capture: a portal session opens one frame after
 # another over an idle scene, which the single-frame screencopy proof never did.
 #
-# src/output.c's output_frame() once stalled the whole output loop after a failed
+# src/output/output.c's output_frame() once stalled the whole output loop after a failed
 # commit (a transient KMS busy condition). Headless never hits that, so this
 # script proves only the scheduling side: capture keeps working across idle gaps.
 
@@ -16,7 +16,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 FAILURES=0
 
-. "$SCRIPT_DIR/contract/lib.sh"
+. "$SCRIPT_DIR/../support/lib.sh"
 
 shale_env
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
@@ -124,4 +124,4 @@ capture_hold quit-target
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-finish capture_smoke
+finish capture

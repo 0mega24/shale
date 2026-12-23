@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "config/lua_internal.h"
+#include "lua_internal.h"
 
 const struct lua_pending_bind *shale_lua_find_bind(const struct shale_lua_pending *set,
 						   const char *combo) {

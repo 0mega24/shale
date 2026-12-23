@@ -12,7 +12,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
 
-#include "input_devices.h"
+#include "input/input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
 

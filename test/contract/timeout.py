@@ -8,8 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-TEST = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(TEST), str(TEST/'support')]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import HANG, own_processes  # noqa: E402
 
 ROWS = [(harness, shale, end) for harness in ('session', 'desktop_session')

@@ -3,7 +3,7 @@
 #include <scenefx/types/wlr_scene.h>
 #include <stdlib.h>
 
-#include "geometry.h"
+#include "base/geometry.h"
 #include "shale.h"
 
 #define MAX_LENGTH 1000000 /* px, as for node --move */

@@ -1,6 +1,6 @@
 # Upstream protocol files are copies, not text we edit.
 [files]
-extend-exclude = ["test/protocol/", "docs/wayland-protocols.md"]
+extend-exclude = ["protocol/", "docs/wayland-protocols.md"]
 
 [default.extend-words]
 mis = "mis" # "mis-assign"
