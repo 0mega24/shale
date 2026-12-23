@@ -52,6 +52,17 @@ jobs:
       - run: scripts/ci-phase.sh test make test-contract
       - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
 
+  # -O3 finds warnings that the debug build does not, and make promote needs this build.
+  release:
+    name: release
+    if: github.event.pull_request.draft != true
+    runs-on: [self-hosted, nixmox, big]
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - run: scripts/ci-phase.sh setup nix develop -c true
+      - run: scripts/ci-phase.sh build make build-release
+
   sanitize:
     name: sanitize
     if: github.event.pull_request.draft != true

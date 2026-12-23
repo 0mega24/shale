@@ -284,6 +284,10 @@ class Walk:
             self.ipc('monitor', 'HEADLESS-3', '--pos', f'{x},0')
             assert self.live()[3]['rectangle']['x'] == x and self.offset('F2', 3) == before, \
                 f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
+        before = self.offset('F2', 3)  # and on one that goes and comes back (shale-fhom)
+        self.unplug()
+        self.plug()
+        assert self.offset('F2', 3) == before, f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
         if self.roles:  # a fullscreen window that merges covers the focused one, so it gets the focus
             ids = {w['app_id']: w['id'] for w in self.query('--windows')}
             self.ipc('node', ids['F2'], '-t', 'fullscreen')

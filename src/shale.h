@@ -252,15 +252,20 @@ enum shale_desktop_layout {
 	DESKTOP_MONOCLE,
 };
 
+/* The coloured frame on a place that takes the next window. */
+struct shale_feedback {
+	struct wlr_scene_rect *fill;
+	struct wlr_scene_rect *edge[4];	  /* north, south, west, east */
+	struct wlr_scene_rect *corner[4]; /* nw, ne, se, sw */
+};
+
 struct shale_presel {
 	double split_ratio;
 	enum shale_dir split_dir;
 	enum shale_dir applied_dir;
 	double applied_ratio;
 	struct shale_node *receptacle; /* ephemeral node splitting the tree for live retile */
-	struct wlr_scene_rect *fill;
-	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
-	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
+	struct shale_feedback feedback;
 };
 
 struct shale_node {
@@ -285,31 +290,16 @@ struct shale_node {
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
 	bool accepts_next_client;
-	struct wlr_scene_rect *queued_fill;
-	struct wlr_scene_rect *queued_border[4];
-	struct wlr_scene_rect *queued_border_corner[4];
-	double opacity;
-	bool opacity_override;
-	int corner_radius;
-	bool corner_radius_override;
-	bool effects_initialized;
-	double applied_opacity;
-	int applied_corner_radius;
-	bool applied_blur;
-	struct shale_animation_effect applied_animation;
+	struct shale_feedback queued;
 	bool skip_open_animation;
-	bool blur;
-	bool blur_xray;
-	bool blur_xray_override;
-	bool blur_ignore_transparent;
-	bool blur_ignore_transparent_override;
-	double dim_inactive;
-	bool dim_inactive_override;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
 	struct shale_node *place;      /* of a window out of the tree: the empty leaf it left */
 	struct shale_node *place_of;   /* of that leaf: the window. Walks over leaves skip it */
 };
+
+#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
+enum { SHALE_FLOATING_BOXES = 3 };
 
 /* A floating window lives outside the BSP tree but remains owned by one
  * desktop for visibility and focus management. */
@@ -317,6 +307,13 @@ struct shale_floating_entry {
 	struct shale_toplevel *toplevel;
 	struct shale_desktop *desktop;
 	struct wl_list link;
+
+	/* The monitor that went away under the window. */
+	char home[SHALE_MONITOR_IDENTITY_SIZE];
+
+	/* Its place there and the one it got on the other monitor, each from the corner of that
+	 * monitor, for each box of floating_boxes. */
+	struct wlr_box home_boxes[SHALE_FLOATING_BOXES], guest_boxes[SHALE_FLOATING_BOXES];
 };
 
 struct shale_floating {
@@ -328,8 +325,6 @@ struct shale_history {
 	struct shale_history *prev;
 	struct shale_history *next;
 };
-
-#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
 
 struct shale_desktop {
 	uint32_t id;
@@ -390,6 +385,8 @@ struct shale_monitor {
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
+	enum shale_layer layer; /* the window has no node here: these go back to it on promote */
+	unsigned int flags;
 	struct wl_list link;
 };
 
@@ -1008,6 +1005,26 @@ static inline bool shale_output_scale_valid(double scale) {
 
 static inline double shale_output_scale_round(double scale) { return round(scale * 120.0) / 120.0; }
 
+/* What the rules set for a window. A value counts only with its _set. */
+struct shale_rule_effects {
+	double opacity;
+	double dim_inactive;
+	int corner_radius;
+	bool opacity_set, dim_inactive_set, corner_radius_set;
+	bool blur;
+	bool blur_xray, blur_xray_set;
+	bool blur_ignore_transparent, blur_ignore_transparent_set;
+};
+
+/* The effects of the last frame, to see a change. */
+struct shale_applied_effects {
+	bool initialized;
+	bool blur;
+	double opacity;
+	int corner_radius;
+	struct shale_animation_effect animation;
+};
+
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
@@ -1041,10 +1058,8 @@ struct shale_toplevel {
 
 	struct shale_animation_state anim;
 	struct shale_curve animation_curve_override;
-	double opacity;
-	double dim_inactive;
-	double applied_opacity;
-	struct shale_animation_effect applied_animation;
+	struct shale_rule_effects rule_effects;
+	struct shale_applied_effects applied_effects;
 	int capture_sessions;
 
 	/* Profile kept across promote/demote so the window keeps its key. */
@@ -1066,8 +1081,6 @@ struct shale_toplevel {
 	struct wlr_box last_outer_box;
 	enum shale_node_state maximize_restore_state;
 	int last_bounds_width, last_bounds_height;
-	int corner_radius;
-	int applied_corner_radius;
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
@@ -1079,22 +1092,12 @@ struct shale_toplevel {
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
-	bool opacity_override;
-	bool corner_radius_override;
-	bool blur_xray;
-	bool blur_xray_override;
-	bool blur_ignore_transparent;
-	bool blur_ignore_transparent_override;
-	bool dim_inactive_override;
-	bool effects_initialized;
-	bool applied_blur;
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
 	bool tiled_wiggle_pending;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
-	bool blur_override;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -1195,7 +1198,6 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 					  const struct ipc_selector *sel);
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
 const char *shale_output_transform_name(enum wl_output_transform transform);
-void shale_output_identity_string(struct shale_output *output, char *out, size_t outlen);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
 void shale_fx_blur_configure(struct shale_server *server);
@@ -1291,6 +1293,7 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 				  const char names[][64], int name_count, char *err, size_t errlen);
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen);
+bool shale_monitor_live(const struct shale_monitor *m);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 /* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
  * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
@@ -1329,6 +1332,8 @@ struct shale_monitor_identity {
 	const char *model;
 	const char *serial;
 };
+struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output);
+void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
@@ -1493,8 +1498,6 @@ void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscr
 void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
-bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
-void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
 					     struct shale_curve curve);
@@ -1515,6 +1518,9 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* Shows or hides the window in the scene at once, without an animation. */
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 struct wlr_scene *shale_capture_scene_create(void);
+/* Call after a frame of a screen, and when a screen stops having frames. */
+void shale_capture_answer_waiting(struct shale_server *server);
+/* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
 /* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
@@ -1527,12 +1533,14 @@ void shale_animation_kick(struct shale_server *server);
 /* Applies the current layer animation frame now, so input matches it from map on. */
 void shale_layer_animation_apply(struct shale_layer_surface *surface);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
+/* Takes the window out of the layout; the close animation starts from its last picture. */
+void shale_toplevel_unmap(struct shale_toplevel *toplevel);
+void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel);
+void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel);
+/* Puts the window in the lists that taskbars read, once. */
+void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
-double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
-int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
-bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
-bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n);
+bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
@@ -1595,6 +1603,11 @@ struct shale_toplevel *shale_focus_history(struct shale_server *server,
 					   struct shale_toplevel *leaving, bool tiled_only);
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
+/* False: its screen is disconnected, and shale_focus_toplevel leaves the focus where it is. */
+bool shale_toplevel_has_screen(struct shale_toplevel *toplevel);
+/* Before an explicit request for the focus. A choice of shale itself never shows a hidden window,
+ * and shale_focus_toplevel leaves the focus where it is. */
+void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
@@ -1686,6 +1699,8 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,
 					     struct shale_desktop *desktop);
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n);
+/* The desktop of a floating or tiled window; NULL for one in the scratchpad. */
+struct shale_desktop *shale_toplevel_desktop(struct shale_toplevel *toplevel);
 /* Log the first broken monitor, desktop, node or window link and return false. */
 bool shale_model_check(struct shale_server *server);
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
@@ -1767,10 +1782,6 @@ bool shale_is_first_child(struct shale_node *n);
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double desktop_effective_opacity(struct shale_server *server, struct shale_desktop *d);
 struct shale_node *shale_make_node(struct shale_server *server);
-void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
-			struct clipped_region clips[4]);
-void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
-				  int radius, int bw, const float color[4]);
 void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
 			      struct shale_node *r);
 void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
@@ -1778,15 +1789,11 @@ void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
-int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
-			   struct shale_isize size);
-void schedule_toplevel_frame(struct shale_toplevel *toplevel);
 struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
 int min_layout_width(struct shale_server *server, struct shale_desktop *d);
 int min_layout_height(struct shale_server *server, struct shale_desktop *d);
-void destroy_queued_feedback(struct shale_node *n);
 
 void shale_history_add(struct shale_server *server, struct shale_node *n);
 void shale_history_remove(struct shale_server *server, struct shale_node *n);
@@ -1806,6 +1813,13 @@ enum shale_rects_op {
 };
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      enum shale_rects_op op);
+/* box is the outside of the border, in the coordinates of the parent of the rects. */
+void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      struct wlr_box box, int bw, int radius, const float color[4]);
+void shale_feedback_apply(struct shale_feedback *feedback, enum shale_rects_op op);
+/* Draws feedback in box, on top, and shows it when d is on the screen. */
+void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
+			 struct shale_feedback *feedback, struct wlr_box box);
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);
@@ -1933,6 +1947,10 @@ double shale_config_get_double_for_desktop(struct shale_server *server, struct s
 					   const char *key, double fallback);
 int shale_config_get_int_for_desktop(struct shale_server *server, struct shale_desktop *d,
 				     const char *key, int fallback);
+/* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
+bool shale_config_parse_bool(const char *text, bool *value);
+/* The border_width setting, never negative. NULL: the global one. */
+int shale_desktop_border_width(struct shale_server *server, struct shale_desktop *d);
 bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale_desktop *d,
 				       const char *key, bool fallback);
 void shale_config_get_color_for_desktop(struct shale_server *server, struct shale_desktop *d,
@@ -1988,6 +2006,9 @@ void shale_gestures_cancel(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 
+/* An event about n, with the monitor and the desktop that n is on. */
+struct shale_event shale_node_event(struct shale_server *server, enum shale_event_type type,
+				    struct shale_node *n);
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);
 char *shale_ipc_build_report(struct shale_server *server);
 const char *ipc_event_type_name(enum shale_event_type type);

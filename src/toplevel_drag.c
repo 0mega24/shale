@@ -107,9 +107,7 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		if (!entry->moving) {
 			entry->original_state = top->node->state;
 			entry->original_box = top->node->rectangle;
-			struct shale_desktop *d = top->floating_entry
-						      ? top->floating_entry->desktop
-						      : shale_node_owning_desktop(s, top->node);
+			struct shale_desktop *d = shale_toplevel_desktop(top);
 			entry->original_desktop = d ? d->id : 0;
 			if (top->node->state == NODE_FULLSCREEN) {
 				shale_tree_set_fullscreen(s, top, false);

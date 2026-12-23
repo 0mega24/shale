@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
+#include "geometry.h"
 #include "ipc.h"
 #include "strbuf.h"
 
@@ -35,20 +36,22 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 		   ipc_name_of(ipc_node_states, n->state, "tiled"),
 		   ipc_name_of(ipc_layers, n->layer, "normal"));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
+	/* A cell without a window shows the settings of its desktop. */
+	struct shale_desktop *d = config_desktop_for_node(server, n);
 	const char *animation_profile = "default";
+	double opacity = desktop_effective_opacity(server, d);
+	int corner = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
 	if (n->client != NULL) {
 		animation_profile = shale_toplevel_resolved_profile(n->client);
-	}
-	const char *blur_enabled = "false";
-	if (shale_node_effective_blur(server, n)) {
-		blur_enabled = "true";
+		opacity = shale_toplevel_effective_opacity(n->client);
+		corner = shale_toplevel_effective_corner_radius(n->client);
 	}
 	sb_appendf(sb,
 		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 		   "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
 		   "\"move\":%d,\"resize\":%d,\"profile\":",
-		   shale_node_effective_opacity(server, n),
-		   shale_node_effective_corner_radius(server, n), blur_enabled,
+		   opacity, positive_or_zero(corner),
+		   shale_toplevel_effective_blur(n->client) ? "true" : "false",
 		   animation.window_open, animation.window_close, animation.move, animation.resize);
 	json_escape_append(sb, animation_profile);
 	sb_append(sb, "}},");
@@ -272,10 +275,7 @@ static bool window_matches_scope(struct shale_server *server, struct shale_node 
 	if (scope_node != NULL && n != scope_node) {
 		return false;
 	}
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	if (d == NULL && n->client->floating_entry != NULL) {
-		d = n->client->floating_entry->desktop;
-	}
+	struct shale_desktop *d = shale_toplevel_desktop(n->client);
 	if (d != NULL) {
 		return (scope_d == NULL || d == scope_d) &&
 		       (scope_m == NULL || d->monitor == scope_m);
@@ -298,10 +298,7 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 	*first = false;
 
 	struct shale_toplevel *toplevel = n->client;
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	if (d == NULL && toplevel->floating_entry != NULL) {
-		d = toplevel->floating_entry->desktop;
-	}
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
 	if (d != NULL) {
 		m = d->monitor;

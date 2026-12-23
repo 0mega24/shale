@@ -184,9 +184,15 @@ desktop tagged before keeps its first home through a chained unplug. A window th
 merged into another desktop does the same with its own tag (`home` of the node), as long as its role
 exists and is collapsed. So a window that is alone on its desktop waits on the laptop for its own
 output, and one that shares the desktop goes along with the others. A permanent move
-(`move_to_fallback`) does not tag. A handover marks each desktop as a `guest`, until it comes home or is
-reclaimed; the role tag is only the key for `group -m` and stays after that. A desktop whose `home` is the
+(`move_to_fallback`) does not tag. A handover marks each desktop as a `guest`, until it comes home, is
+reclaimed, or the user moves or swaps it to another monitor; the role tag is only the key for `group -m` and stays after that. A desktop whose `home` is the
 monitor it is on is no guest: after zero outputs an output takes its own desktops from a placeholder.
+
+A floating window gets a place on the other monitor, which can be smaller. Its place at home waits in
+its floating entry, from the corner of that monitor, and it goes back there with its desktop unless the
+user moved it meanwhile (`lodge_floating`, `unlodge_floating`, shale-fhom). The centre decides, because a
+client can take another size on the other monitor. A guest that the user moves to a third monitor has its
+home there from then on.
 
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
@@ -333,7 +339,7 @@ keyboard keeps it.
 | Event | Keyboard focus goes to | Focused monitor becomes | Code |
 |---|---|---|---|
 | Tiled window closes | The newest window of the history on that desktop, tiled or floating. With none in the history: the first leaf, else the newest floating window, else none. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history`; `src/monitor.c:shale_desktop_focus_target` |
-| Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
+| Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:toplevel_unmanage`; `src/seat.c:shale_focus_fallback` |
 | Dialog closes | Its parent window when it can take focus, else as a floating close. | Unchanged | `src/seat.c:shale_focus_fallback` |
 | Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
 | Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. A fullscreen window in front of that window gets the focus instead. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
@@ -348,6 +354,8 @@ keyboard keeps it.
 | New window with an exclusive layer surface focused | None: the activation waits until the layer releases keyboard focus. | Unchanged | `src/surface.c:shale_toplevel_activate_visible`; `src/layer.c:shale_layer_defer_activation` |
 | Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
+| Unlock | The window a switch to the focused monitor's desktop focuses, else none. | Unchanged | `src/session_lock.c:session_lock_unlock`; `src/monitor.c:shale_refocus` |
+| Any of these when the window is hidden (`node -g hidden`, minimized, or a rule) | An explicit request (`node -f`, a taskbar click, an accepted activation) shows the window first, unless the session is locked, a layer surface holds the keyboard or the window has no screen. A choice of shale itself never takes a hidden window. | As its row says | `src/seat.c:shale_toplevel_show_for_focus`, `shale_focus_toplevel` |
 | Any of these while a menu (a popup with a grab) is open | As its row says. The menu closes, as at a lock, when the focus goes to another surface or to none: wlroots gives a grab all keys. It stays open when its own window gets the focus. | As its row says | `src/seat.c:shale_keyboard_enter` |
 | Pointer moves to another window or monitor | Unchanged. While a button is held, the surface that got the press keeps the pointer (except in a drag and drop, and in a menu that opened after the press). With `focus_follows_pointer`, the window the pointer enters, also where that window has still to draw its new size; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
 | Pointer click on a window | That window, also where it has still to draw its new size; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |

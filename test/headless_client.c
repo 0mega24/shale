@@ -360,8 +360,10 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	munmap(data, size);
 
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, size);
-	struct wl_buffer *buffer =
-	    wl_shm_pool_create_buffer(pool, 0, w, h, stride, WL_SHM_FORMAT_ARGB8888);
+	struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, w, h, stride,
+							     getenv("SHALE_HEADLESS_OPAQUE") != NULL
+								 ? WL_SHM_FORMAT_XRGB8888
+								 : WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return buffer;
@@ -476,6 +478,14 @@ int main(void) {
 	if (benchmark) {
 		struct benchmark_buffer dynamic[2] = {0};
 		unsigned animation_frame = 0;
+		struct wl_surface *painted = surface;
+		/* on a desynchronized subsurface */
+		if (getenv("SHALE_HEADLESS_BENCH_SUB") != NULL) {
+			painted = wl_compositor_create_surface(compositor);
+			wl_subsurface_set_desync(
+			    wl_subcompositor_get_subsurface(subcompositor, painted, surface));
+			wl_surface_commit(surface);
+		}
 		char command[64];
 		while (fgets(command, sizeof(command), stdin) != NULL) {
 			int frames, full;
@@ -521,12 +531,12 @@ int main(void) {
 					animation_frame++;
 				}
 				bool done = false;
-				struct wl_callback *callback = wl_surface_frame(surface);
+				struct wl_callback *callback = wl_surface_frame(painted);
 				wl_callback_add_listener(callback, &benchmark_frame_listener,
 							 &done);
-				wl_surface_attach(surface, next_buffer, 0, 0);
-				wl_surface_damage_buffer(surface, x, y, w, h);
-				wl_surface_commit(surface);
+				wl_surface_attach(painted, next_buffer, 0, 0);
+				wl_surface_damage_buffer(painted, x, y, w, h);
+				wl_surface_commit(painted);
 				while (!done) {
 					if (wl_display_dispatch(display) < 0) {
 						return 1;

@@ -224,14 +224,19 @@ int shale_balance_tree(struct shale_node *n) {
 	}
 }
 
-/* The windows of two leaves change places and take their homes along. */
+static void place_window_of(struct shale_node *to, const struct shale_node *from) {
+	to->client = from->client;
+	to->home = from->home;
+	to->state = from->state;
+	to->layer = from->layer;
+	to->flags = from->flags;
+}
+
+/* The windows of two leaves change places and take along what a rule or the user gave them. */
 static void swap_windows(struct shale_node *a, struct shale_node *b) {
-	struct shale_toplevel *client = a->client;
-	a->client = b->client;
-	b->client = client;
-	struct shale_node_home home = a->home;
-	a->home = b->home;
-	b->home = home;
+	struct shale_node old = *a;
+	place_window_of(a, b);
+	place_window_of(b, &old);
 	if (a->client != NULL) {
 		a->client->node = a;
 	}
@@ -276,7 +281,6 @@ struct shale_node *shale_make_node(struct shale_server *server) {
 	n->split_type = TYPE_VERTICAL;
 	n->id = ++server->next_node_id;
 	n->layer = LAYER_NORMAL;
-	n->opacity = 1.0;
 	return n;
 }
 
@@ -320,19 +324,6 @@ static enum shale_split_type insertion_split_type(struct shale_node *n) {
 		return TYPE_HORIZONTAL;
 	}
 	return TYPE_VERTICAL;
-}
-
-void schedule_toplevel_frame(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->server == NULL) {
-		return;
-	}
-	if (toplevel->server->outputs.next == NULL || toplevel->server->outputs.prev == NULL) {
-		return;
-	}
-	struct shale_output *output;
-	wl_list_for_each(output, &toplevel->server->outputs, link) {
-		wlr_output_schedule_frame(output->wlr_output);
-	}
 }
 
 static struct shale_node *first_splittable_leaf(struct shale_server *server,
@@ -409,13 +400,7 @@ bool shale_tree_add_floating_toplevel_on_desktop(struct shale_server *server,
 			       d->id, n->id);
 	}
 
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_STATE;
-	if (d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	}
-	e.desktop_id = d->id;
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_NODE_STATE, n);
 	e.bool_val = true;
 	snprintf(e.str_val, sizeof(e.str_val), "floating");
 	shale_ipc_emit(server, &e);
@@ -725,7 +710,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 	struct shale_node *slot = first_accepting_empty_leaf(d);
 	if (slot != NULL) {
 		release_receptacle(server, d, slot);
-		destroy_queued_feedback(slot);
+		shale_feedback_apply(&slot->queued, SHALE_RECTS_DESTROY);
 		slot->client = toplevel;
 		slot->accepts_next_client = false;
 		toplevel->node = slot;
@@ -1536,7 +1521,14 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 }
 
 void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer) {
-	if (toplevel == NULL || toplevel->node == NULL) {
+	if (toplevel == NULL) {
+		return;
+	}
+	if (toplevel->node == NULL) {
+		/* The scratchpad keeps it for promote. */
+		if (toplevel->scratchpad_entry != NULL) {
+			toplevel->scratchpad_entry->layer = layer;
+		}
 		return;
 	}
 	toplevel->node->layer = layer;
@@ -1544,20 +1536,23 @@ void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer laye
 }
 
 void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value) {
-	if (toplevel == NULL || toplevel->node == NULL) {
+	if (toplevel == NULL || (toplevel->node == NULL && toplevel->scratchpad_entry == NULL)) {
 		return;
 	}
-	bool changed = ((toplevel->node->flags & bit) != 0) != value;
+	/* The scratchpad keeps the flags for promote. */
+	unsigned int *flags =
+	    toplevel->node != NULL ? &toplevel->node->flags : &toplevel->scratchpad_entry->flags;
+	bool changed = ((*flags & bit) != 0) != value;
 	if (value) {
-		toplevel->node->flags |= bit;
+		*flags |= bit;
 	} else {
-		toplevel->node->flags &= ~bit;
+		*flags &= ~bit;
+	}
+	if (toplevel->node == NULL) {
+		return;
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
-		struct shale_desktop *d =
-		    toplevel->floating_entry != NULL
-			? toplevel->floating_entry->desktop
-			: shale_node_owning_desktop(toplevel->server, toplevel->node);
+		struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 		shale_toplevel_set_enabled(toplevel, node_drawn(d, toplevel->node));
 		shale_effects_apply_toplevel(toplevel);
 		if (changed) {

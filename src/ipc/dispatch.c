@@ -51,7 +51,7 @@ struct blur_excluded_ctx {
 
 static void count_blur_excluded_leaf(struct shale_node *n, void *data) {
 	struct blur_excluded_ctx *ctx = data;
-	if (n != NULL && n->client != NULL && shale_node_blur_excluded(ctx->server, n)) {
+	if (n != NULL && shale_toplevel_blur_excluded(n->client)) {
 		ctx->count++;
 	}
 }
@@ -125,32 +125,22 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 }
 
 static void emit_node_geometry(struct shale_server *server, struct shale_node *n) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_GEOMETRY;
-	if (m != NULL) {
-		e.monitor_id = m->id;
-	}
-	if (d != NULL) {
-		e.desktop_id = d->id;
-	}
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_NODE_GEOMETRY, n);
 	e.geometry = n->rectangle;
 	shale_ipc_emit(server, &e);
 }
 
 static void emit_node_event(struct shale_server *server, enum shale_event_type type,
 			    struct shale_node *n) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_event e = {0};
-	e.type = type;
-	e.monitor_id = m->id;
-	e.desktop_id = d->id;
-	if (n != NULL) {
-		e.node_id = n->id;
-	}
+	struct shale_event e = shale_node_event(server, type, n);
+	shale_ipc_emit(server, &e);
+}
+
+static void emit_node_presel(struct shale_server *server, struct shale_node *n) {
+	struct shale_event e = shale_node_event(server, EVENT_NODE_PRESEL, n);
+	e.ratio = n->presel->split_ratio;
+	snprintf(e.str_val, sizeof(e.str_val), "%s",
+		 ipc_name_of(ipc_dirs, (int)n->presel->split_dir, "east"));
 	shale_ipc_emit(server, &e);
 }
 
@@ -222,11 +212,17 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("no matching node to focus");
 			}
 			if (n->client != NULL) {
+				if (!shale_toplevel_has_screen(n->client)) {
+					return resp_err("monitor has no output");
+				}
+				shale_toplevel_show_for_focus(n->client);
 				shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
 			} else if (shale_is_leaf(n)) {
 				struct shale_desktop *d = shale_node_owning_desktop(server, n);
 				if (d != NULL) {
-					shale_desktop_focus(server, d);
+					if (!shale_desktop_focus(server, d)) {
+						return resp_err("monitor has no output");
+					}
 					d->focus = n;
 					n->accepts_next_client = true;
 				}
@@ -263,9 +259,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 			}
 
-			struct shale_desktop *src_d =
-			    tl->floating_entry != NULL ? tl->floating_entry->desktop
-						       : shale_node_owning_desktop(server, target);
+			struct shale_desktop *src_d = shale_toplevel_desktop(tl);
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;
@@ -309,9 +303,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 			}
 
-			struct shale_desktop *src_d =
-			    tl->floating_entry != NULL ? tl->floating_entry->desktop
-						       : shale_node_owning_desktop(server, target);
+			struct shale_desktop *src_d = shale_toplevel_desktop(tl);
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;
@@ -386,6 +378,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				target = moved->node;
 				target_id = target->id;
 				shale_focus_toplevel(moved, shale_toplevel_surface(moved));
+				shale_refocus_hidden(server);
 			}
 			emit_node_event(server, EVENT_NODE_SWAP, target);
 			break;
@@ -407,13 +400,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (bit == NODE_FLAG_HIDDEN && new_val && target->client != NULL) {
 				shale_focus_fallback(server, target->client);
 			}
-			struct shale_event e = {0};
-			struct shale_monitor *m = shale_focused_monitor(server);
-			struct shale_desktop *d = shale_focused_desktop(server);
-			e.type = EVENT_NODE_FLAG;
-			e.monitor_id = m->id;
-			e.desktop_id = d->id;
-			e.node_id = target->id;
+			struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, target);
 			e.bool_val = new_val;
 			snprintf(e.str_val, sizeof(e.str_val), "%s", act->str);
 			shale_ipc_emit(server, &e);
@@ -467,13 +454,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				}
 				shale_effects_apply_toplevel(tl);
 			}
-			struct shale_event e = {0};
-			struct shale_monitor *m = shale_focused_monitor(server);
-			struct shale_desktop *d = shale_focused_desktop(server);
-			e.type = EVENT_NODE_STATE;
-			e.monitor_id = m->id;
-			e.desktop_id = d->id;
-			e.node_id = target->id;
+			struct shale_event e = shale_node_event(server, EVENT_NODE_STATE, target);
 			e.bool_val = true;
 			snprintf(e.str_val, sizeof(e.str_val), "%s",
 				 ipc_name_of(ipc_node_states, (int)target->state, "fullscreen"));
@@ -496,18 +477,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				shale_presel_update(server, target);
 			}
 			if (target->presel != NULL) {
-				struct shale_event e = {0};
-				struct shale_monitor *m = shale_focused_monitor(server);
-				struct shale_desktop *d = shale_focused_desktop(server);
-				e.type = EVENT_NODE_PRESEL;
-				e.monitor_id = m->id;
-				e.desktop_id = d->id;
-				e.node_id = target->id;
-				e.ratio = target->presel->split_ratio;
-				snprintf(
-				    e.str_val, sizeof(e.str_val), "%s",
-				    ipc_name_of(ipc_dirs, (int)target->presel->split_dir, "east"));
-				shale_ipc_emit(server, &e);
+				emit_node_presel(server, target);
 			}
 			break;
 		case NACT_PRESEL_RATIO:
@@ -521,20 +491,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			target->presel->split_ratio = act->d1;
 			shale_presel_update(server, target);
-			{
-				struct shale_event e = {0};
-				struct shale_monitor *m = shale_focused_monitor(server);
-				struct shale_desktop *d = shale_focused_desktop(server);
-				e.type = EVENT_NODE_PRESEL;
-				e.monitor_id = m->id;
-				e.desktop_id = d->id;
-				e.node_id = target->id;
-				e.ratio = target->presel->split_ratio;
-				snprintf(
-				    e.str_val, sizeof(e.str_val), "%s",
-				    ipc_name_of(ipc_dirs, (int)target->presel->split_dir, "east"));
-				shale_ipc_emit(server, &e);
-			}
+			emit_node_presel(server, target);
 			break;
 		case NACT_RATIO:
 			if (target == NULL || shale_node_outer(target)->parent == NULL) {
@@ -738,7 +695,9 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			if (target == NULL) {
 				return resp_err("no such desktop");
 			}
-			shale_desktop_focus(server, target);
+			if (!shale_desktop_focus(server, target)) {
+				return resp_err("monitor has no output");
+			}
 			target = shale_focused_desktop(server);
 			struct shale_event e = {0};
 			e.type = EVENT_DESKTOP_FOCUS;

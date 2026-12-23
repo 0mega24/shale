@@ -8,6 +8,7 @@
 #include <wlr/types/wlr_seat.h>
 #include <wlr/util/log.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 struct shale_scratchpad_pending {
@@ -78,28 +79,18 @@ static struct wlr_box scratchpad_box(struct shale_server *server) {
 	    shale_config_get_double_for_desktop(server, d, "scratch.width_ratio", 0.5);
 	double height_ratio =
 	    shale_config_get_double_for_desktop(server, d, "scratch.height_ratio", 0.5);
-	int w = (int)(box.width * width_ratio);
-	int h = (int)(box.height * height_ratio);
-	int x = box.x + (box.width - w) / 2;
-	int y = box.y + (box.height - h) / 2;
-	return (struct wlr_box){x, y, w, h};
+	return box_center_in((struct wlr_box){.width = (int)(box.width * width_ratio),
+					      .height = (int)(box.height * height_ratio)},
+			     box);
 }
 
 static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
 			   bool focused) {
 	struct wlr_box box = scratchpad_box(server);
 	toplevel->scratchpad_box = box;
-	int bw = shale_toplevel_border_width(toplevel);
-	int client_w = 1;
-	if (box.width > bw * 2) {
-		client_w = box.width - bw * 2;
-	}
-	int client_h = 1;
-	if (box.height > bw * 2) {
-		client_h = box.height - bw * 2;
-	}
-	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
-	shale_toplevel_set_size(toplevel, client_w, client_h);
+	struct wlr_box content = box_inset(box, shale_toplevel_border_width(toplevel));
+	shale_toplevel_set_position(toplevel, content.x, content.y);
+	shale_toplevel_set_size(toplevel, content.width, content.height);
 	shale_border_update_box(toplevel, box, focused, false, false);
 	shale_effects_apply_toplevel(toplevel);
 }
@@ -121,6 +112,7 @@ static void add_entry(struct shale_server *server, struct shale_toplevel *toplev
 		      const char *profile) {
 	struct shale_scratchpad_entry *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
+	entry->layer = LAYER_NORMAL;
 	snprintf(entry->profile, sizeof(entry->profile), "%s", profile);
 	snprintf(toplevel->scratchpad_profile, sizeof(toplevel->scratchpad_profile), "%s", profile);
 	toplevel->scratchpad_entry = entry;
@@ -397,6 +389,8 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile, 
 	}
 
 	struct shale_toplevel *toplevel = entry->toplevel;
+	enum shale_layer layer = entry->layer;
+	unsigned int flags = entry->flags & ~NODE_FLAG_HIDDEN; /* only a shown window gets here */
 	shale_scratchpad_remove(toplevel);
 	shale_toplevel_set_visible(toplevel, true);
 	shale_tree_insert_toplevel(server, toplevel);
@@ -404,7 +398,11 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile, 
 		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");
 		return false;
 	}
-	toplevel->node->flags |= NODE_FLAG_LOCKED;
+	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, (flags & NODE_FLAG_BORDERLESS) != 0);
+	toplevel->node->flags = flags | NODE_FLAG_LOCKED;
+	shale_tree_set_layer(toplevel, layer);
+	/* It has none when it opened in the scratchpad. */
+	shale_foreign_toplevel_create(toplevel);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	shale_border_update(toplevel, true);
 	shale_overview_request_rebuild(server);
@@ -424,6 +422,8 @@ bool shale_scratchpad_demote(struct shale_server *server, const char *profile, c
 	if (toplevel->maximized) {
 		shale_toplevel_set_maximized(toplevel, false);
 	}
+	enum shale_layer layer = toplevel->node->layer;
+	unsigned int flags = toplevel->node->flags;
 	if (toplevel->floating_entry != NULL) {
 		shale_tree_remove_floating_toplevel(server, toplevel);
 	} else {
@@ -435,6 +435,8 @@ bool shale_scratchpad_demote(struct shale_server *server, const char *profile, c
 	char key[64];
 	snprintf(key, sizeof(key), "%s", profile);
 	add_entry(server, toplevel, key);
+	toplevel->scratchpad_entry->layer = layer;
+	toplevel->scratchpad_entry->flags = flags;
 	hide_entry(server, toplevel);
 	server->scratchpad.last_shown = toplevel;
 	shale_overview_request_rebuild(server);

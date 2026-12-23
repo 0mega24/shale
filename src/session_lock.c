@@ -354,14 +354,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 		shale_session_lock_output_update(output);
 	}
 	shale_toplevel_capture_set_locked(server, false);
-	struct shale_desktop *desktop = shale_focused_desktop(server);
-	if (desktop != NULL) {
-		shale_desktop_focus(server, desktop);
-		if (desktop->focus != NULL && desktop->focus->client != NULL) {
-			shale_focus_toplevel(desktop->focus->client,
-					     shale_toplevel_surface(desktop->focus->client));
-		}
-	}
+	shale_refocus(server);
 	shale_output_schedule_all_frames(server);
 }
 

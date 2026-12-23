@@ -13,6 +13,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
 | Unit and contract on the release build, which has wlroots and SceneFX in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
+| Compile of the release build, which `make promote` installs. `-O3` finds warnings that the debug build does not | `make build-release` | none | 25 s from nothing | yes |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
@@ -117,7 +118,7 @@ When `wayland-client` is available, Meson registers:
 - `contract_tree`, `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`, `contract_restart`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
-- `capture_smoke`, `security_context_smoke`;
+- `capture_smoke`, `capture_hidden`, `security_context_smoke`;
 - `session_lock_contract`, a two-output real lock-protocol/capture regression;
 - `layer_shell_smoke`, `cli_contract`.
 

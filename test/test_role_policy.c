@@ -159,6 +159,8 @@ static void run(const struct row *row, int first, bool stranger) {
 	/* The placeholder: no output anywhere, every client kept. */
 	for (struct shale_monitor *p = s.mon_head; p != NULL; p = p->next) {
 		CHECK(p->output == NULL);
+		/* A live monitor can have its area now, and a point there is on that one. */
+		CHECK(shale_monitor_at(&s, p->rectangle.x + 1, p->rectangle.y + 1) == NULL);
 	}
 	for (int i = 0; i < 2; i++) {
 		struct shale_monitor *tm = shale_toplevel_monitor(&s, &t[i]);
@@ -302,6 +304,67 @@ static void run_merge(enum then then) {
 	CHECK(shale_node_owning_desktop(&s, t[0].node) == main1);
 	CHECK(shale_toplevel_monitor(&s, &t[3]) == m[1]);
 	CHECK(t[1].node->home.role[0] == '\0');
+	teardown_server(&s);
+}
+
+/* shale-abk6.15: a floating window goes back to its place when its monitor returns. Each box is
+ * from the corner of its monitor. */
+static const struct place_row {
+	const char *name;
+	int home;	       /* the monitor that goes and returns: B, or C after B went first */
+	struct wlr_box before; /* on that monitor */
+	struct wlr_box
+	    changed; /* what the client or the user makes of the box on A; empty: nothing */
+	struct wlr_box after;
+} places[] = {
+    {"nothing changed", 1, {100, 50, 100, 100}, {0}, {100, 50, 100, 100}},
+    {"the client took another size", 1, {100, 50, 100, 100}, {302, 54, 96, 92}, {102, 54, 96, 92}},
+    {"it hangs over the edge", 1, {-20, 50, 100, 100}, {0}, {-20, 50, 100, 100}},
+    {"the user moved it", 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {0, 10, 100, 100}},
+    {"the user moved it to a third monitor", 2, {60, 0, 100, 100}, {0}, {60, 0, 100, 100}},
+};
+
+static void run_place(const struct place_row *row) {
+	struct shale_server s;
+	struct shale_output out[3];
+	struct shale_toplevel t = {.server = &s};
+	struct shale_monitor *m[3];
+	setup_server(&s);
+	m[0] = plug(&s, &out[0], 0);
+	m[1] = plug(&s, &out[1], 1);
+	m[2] = row->home == 2 ? plug(&s, &out[2], 2) : NULL;
+	s.mon = m[0];
+	t.scene_tree = wlr_scene_tree_create(&s.scene->tree);
+	shale_tree_add_floating_toplevel_on_desktop(&s, &t, m[1]->desk,
+						    (struct wlr_box){450, 50, 100, 100}, false);
+	struct shale_monitor *home = m[row->home];
+	if (t.node == NULL || home == NULL) {
+		CHECK(!"the window or its monitor is missing");
+		return;
+	}
+	if (m[2] != NULL) {
+		shale_monitor_unbind_output(&s, out[1].monitor);
+		CHECK(shale_tree_move_toplevel_to_desktop(&s, &t, m[2]->desk));
+	}
+	struct wlr_box *box = &t.node->rectangle;
+	*box = row->before;
+	box->x += home->rectangle.x;
+	shale_monitor_unbind_output(&s, out[row->home].monitor);
+	CHECK(shale_toplevel_monitor(&s, &t) == m[0]);
+	if (!wlr_box_empty(&row->changed)) {
+		*box = row->changed;
+	}
+	struct shale_monitor *back = plug(&s, &out[row->home], row->home);
+	CHECK(shale_toplevel_monitor(&s, &t) == back);
+	struct wlr_box got = {box->x - back->rectangle.x, box->y, box->width, box->height};
+	if (!wlr_box_equal(&got, &row->after)) {
+		fprintf(stderr, "FAIL %s: at %d,%d %dx%d\n", row->name, got.x, got.y, got.width,
+			got.height);
+		failures++;
+	}
+	wl_list_remove(&t.floating_entry->link);
+	free(t.floating_entry);
+	free(t.node);
 	teardown_server(&s);
 }
 
@@ -456,6 +519,9 @@ static void run_replug(const struct row *row, const struct replug *r, bool group
 }
 
 int main(void) {
+	for (size_t i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
+		run_place(&places[i]);
+	}
 	run_reclaim_with_guests();
 	run_merge(REPLUG);
 	run_merge(RENAME_REPLUG);

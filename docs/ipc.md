@@ -146,12 +146,12 @@ relevant table here, not a parser change.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked or a layer surface holds the keyboard it stays hidden |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
-| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |
+| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. |
@@ -246,7 +246,8 @@ connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
 enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
 desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
-monitor, or a suspended one) is rejected with `monitor has no output`.
+monitor, or a suspended one) is rejected with `monitor has no output`. `node -f` and `desktop -f`
+answer the same for a window or a desktop of a disconnected monitor. The focus stays where it was.
 
 ### `group` — hybrid workspace groups & dynamic monitor policy
 
@@ -701,6 +702,10 @@ role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
+A `node_*` or `pointer_action` event names the monitor and the desktop that the node is on, not the
+focused ones. A scratchpad window is on no desktop: its events name the focused ones. `node_transfer`
+names the place before the move, then the place after it.
+
 `monitor_geometry` comes when the `rectangle`, `content_rectangle`, scale or transform of an enabled
 monitor changed (the fields of `query -M --json`), from any source: `monitor`, `config`, a reload or an
 output-management client. All changes of one command or reload give one event per changed monitor, after
@@ -818,7 +823,7 @@ inserts it into the focused workspace as a managed node, and sets its
 
 `demote` is the inverse: it takes the focused managed window (tiled,
 floating, fullscreen or maximized) out of its workspace, returns it to the
-scratchpad and hides it. The profile defaults to the one the window had
+scratchpad and hides it. `promote` gives it its layer and flags back. The profile defaults to the one the window had
 before promotion, else its app_id, so `scratchpad toggle <profile>` finds it
 again. `move` toggles: it promotes a focused visible scratchpad window and
 demotes anything else. While promoted, `scratchpad toggle <profile>` focuses

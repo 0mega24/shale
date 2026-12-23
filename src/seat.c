@@ -16,6 +16,7 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include "geometry.h"
 #include "shale.h"
 
 enum shale_pointer_action {
@@ -31,22 +32,7 @@ static void emit_pointer_action(struct shale_server *server, struct shale_node *
 	if (n == NULL) {
 		return;
 	}
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	struct shale_event e = {0};
-	struct shale_monitor *focused_monitor = shale_focused_monitor(server);
-	struct shale_desktop *focused_desktop = shale_focused_desktop(server);
-	e.type = EVENT_POINTER_ACTION;
-	if (d != NULL && d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	} else if (focused_monitor != NULL) {
-		e.monitor_id = focused_monitor->id;
-	}
-	if (d != NULL) {
-		e.desktop_id = d->id;
-	} else if (focused_desktop != NULL) {
-		e.desktop_id = focused_desktop->id;
-	}
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_POINTER_ACTION, n);
 	snprintf(e.str_val, sizeof(e.str_val), "%s", action);
 	shale_ipc_emit(server, &e);
 }
@@ -73,8 +59,6 @@ void shale_tiled_move_preview_hide(struct shale_server *server) {
 		wlr_scene_node_set_enabled(&server->tiled_move_preview->node, false);
 	}
 }
-
-static int lerp_int(int from, int to, double amount) { return from + (int)((to - from) * amount); }
 
 static void tiled_move_preview_apply(struct shale_server *server, struct wlr_box box,
 				     float opacity) {
@@ -125,12 +109,7 @@ bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now) {
 				       : (double)elapsed / geometry->duration_ms;
 		}
 		double eased = shale_curve_eval(geometry->curve, progress);
-		box = (struct wlr_box){
-		    .x = lerp_int(geometry->box_from.x, geometry->box_to.x, eased),
-		    .y = lerp_int(geometry->box_from.y, geometry->box_to.y, eased),
-		    .width = lerp_int(geometry->box_from.width, geometry->box_to.width, eased),
-		    .height = lerp_int(geometry->box_from.height, geometry->box_to.height, eased),
-		};
+		box = lerp_box(geometry->box_from, geometry->box_to, eased);
 		if (progress >= 1.0) {
 			geometry->active = false;
 		}
@@ -433,8 +412,34 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	    keyboard != NULL ? &keyboard->modifiers : NULL);
 }
 
+bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {
+	/* A scratchpad window or an X11 menu has no desktop: it shows on the focused monitor. */
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	struct shale_monitor *m = d != NULL ? d->monitor : shale_focused_monitor(toplevel->server);
+	return m == NULL || shale_monitor_live(m);
+}
+
+static bool toplevel_hidden(struct shale_toplevel *toplevel) {
+	return toplevel->node != NULL && (toplevel->node->flags & NODE_FLAG_HIDDEN);
+}
+
+void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
+	if (!toplevel_hidden(toplevel) || desktop == NULL ||
+	    !shale_monitor_live(desktop->monitor) || server->session_locked ||
+	    shale_layer_focus_exclusive(server)) {
+		return;
+	}
+	shale_toplevel_set_minimized(toplevel, false);
+	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
+	struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, toplevel->node);
+	snprintf(e.str_val, sizeof(e.str_val), "hidden");
+	shale_ipc_emit(server, &e);
+}
+
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
-	if (toplevel == NULL) {
+	if (toplevel == NULL || !shale_toplevel_has_screen(toplevel) || toplevel_hidden(toplevel)) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -458,7 +463,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		wl_list_for_each(child, &server->capture_toplevels, capture_link) {
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
-			    !shale_toplevel_surface(child)->mapped) {
+			    !shale_toplevel_surface(child)->mapped ||
+			    !shale_toplevel_has_screen(child) || toplevel_hidden(child)) {
 				continue;
 			}
 			struct wlr_xdg_dialog_v1 *dialog =
@@ -476,9 +482,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	struct shale_monitor *previous_monitor = shale_focused_monitor(server);
 	struct shale_desktop *previous_desktop = shale_focused_desktop(server);
-	struct shale_desktop *owner = toplevel->floating_entry != NULL
-					  ? toplevel->floating_entry->desktop
-					  : shale_node_owning_desktop(server, toplevel->node);
+	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
 	if (owner != NULL) {
@@ -542,11 +546,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 					.desktop_id = desktop->id};
 		shale_ipc_emit(server, &e);
 	}
-	if (toplevel->node != NULL && desktop != NULL && monitor != NULL) {
-		struct shale_event e = {.type = EVENT_NODE_FOCUS,
-					.monitor_id = monitor->id,
-					.desktop_id = desktop->id,
-					.node_id = toplevel->node->id};
+	if (toplevel->node != NULL) {
+		struct shale_event e = shale_node_event(server, EVENT_NODE_FOCUS, toplevel->node);
 		shale_ipc_emit(server, &e);
 	}
 }
@@ -930,6 +931,7 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 		shale_monitor_focus(server, owner->monitor);
 	}
 	shale_focus_toplevel(moved, shale_toplevel_surface(moved));
+	shale_refocus_hidden(server);
 }
 
 /* NULL: no surface. In a menu that opened with a press the held button stays pressed, so the item

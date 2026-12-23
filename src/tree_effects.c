@@ -52,13 +52,10 @@ bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
 		return true;
 	}
 	char value[32];
-	if (shale_rule_match_option(top->server, top, "border", value, sizeof(value))) {
-		if (!strcmp(value, "true") || !strcmp(value, "on") || !strcmp(value, "1")) {
-			return true;
-		}
-		if (!strcmp(value, "false") || !strcmp(value, "off") || !strcmp(value, "0")) {
-			return false;
-		}
+	bool border;
+	if (shale_rule_match_option(top->server, top, "border", value, sizeof(value)) &&
+	    shale_config_parse_bool(value, &border)) {
+		return border;
 	}
 	return !top->xwayland_surface ||
 	       !(top->xwayland_surface->decorations & WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER);
@@ -75,70 +72,80 @@ int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
 		return 0;
 	}
 	struct shale_desktop *d = config_desktop_for_node(toplevel->server, n);
-	int bw =
-	    shale_config_get_int_for_desktop(toplevel->server, d, "border_width", BORDER_WIDTH);
-	return positive_or_zero(bw);
+	return shale_desktop_border_width(toplevel->server, d);
 }
 
-double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n) {
-	if (server == NULL || n == NULL) {
+struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->node != NULL) {
+		return config_desktop_for_node(toplevel->server, toplevel->node);
+	}
+	return shale_focused_desktop(toplevel->server);
+}
+
+double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
 		return 1.0;
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	if (!shale_config_get_bool_for_desktop(server, d, "opacity.enabled", true)) {
+	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
+	if (!shale_config_get_bool_for_desktop(toplevel->server, d, "opacity.enabled", true)) {
 		return 1.0;
 	}
-	if (n->opacity_override) {
-		return clamp_opacity(n->opacity);
+	if (toplevel->rule_effects.opacity_set) {
+		return clamp_opacity(toplevel->rule_effects.opacity);
 	}
 	return clamp_opacity(
-	    shale_config_get_double_for_desktop(server, d, "opacity.default", 1.0));
+	    shale_config_get_double_for_desktop(toplevel->server, d, "opacity.default", 1.0));
 }
 
-int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n) {
-	if (server == NULL || n == NULL) {
+int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
 		return 0;
 	}
-	if (node_in_borderless_monocle(server, n) || n->state == NODE_FULLSCREEN) {
+	struct shale_node *n = toplevel->node;
+	if (n != NULL &&
+	    (node_in_borderless_monocle(toplevel->server, n) || n->state == NODE_FULLSCREEN)) {
 		return 0;
 	}
-	if (n->corner_radius_override) {
-		return positive_or_zero(n->corner_radius);
+	if (toplevel->rule_effects.corner_radius_set) {
+		return positive_or_zero(toplevel->rule_effects.corner_radius);
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	int radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
-	return positive_or_zero(radius);
+	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
+	return positive_or_zero(
+	    shale_config_get_int_for_desktop(toplevel->server, d, "corner.radius", 0));
 }
 
-bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n) {
-	if (server == NULL || n == NULL) {
+static bool blur_wanted(struct shale_toplevel *toplevel) {
+	return toplevel != NULL && toplevel->rule_effects.blur &&
+	       shale_config_get_bool_for_desktop(toplevel->server,
+						 shale_toplevel_config_desktop(toplevel),
+						 "blur.enabled", false);
+}
+
+bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel) {
+	/* A scratchpad window has no node, and the list does not count for it. */
+	if (!blur_wanted(toplevel) || toplevel->node == NULL) {
 		return false;
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	if (!shale_config_get_bool_for_desktop(server, d, "blur.enabled", false)) {
-		return false;
-	}
-	if (!n->blur) {
-		return false;
-	}
-	const char *exclude = shale_config_get_for_desktop(server, d, "blur.exclude");
-	if (exclude == NULL || exclude[0] == '\0' || n->client == NULL) {
+	const char *exclude = shale_config_get_for_desktop(
+	    toplevel->server, shale_toplevel_config_desktop(toplevel), "blur.exclude");
+	if (exclude == NULL || exclude[0] == '\0') {
 		return false;
 	}
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%s", exclude);
 	for (char *tok = strtok(buf, ", \t"); tok != NULL; tok = strtok(NULL, ", \t")) {
 		char *value = strchr(tok, '=');
-		const char *subject = shale_toplevel_app_id(n->client);
+		const char *subject = shale_toplevel_app_id(toplevel);
 		if (value != NULL) {
 			*value++ = '\0';
-			if (strcmp(tok, "app_id") == 0 || strcmp(tok, "class") == 0) {
-				subject = shale_toplevel_app_id(n->client);
-			} else if (strcmp(tok, "instance") == 0) {
-				subject = shale_toplevel_instance(n->client);
+			if (strcmp(tok, "instance") == 0) {
+				subject = shale_toplevel_instance(toplevel);
 			} else if (strcmp(tok, "title") == 0) {
-				subject = shale_toplevel_title(n->client);
-			} else {
+				subject = shale_toplevel_title(toplevel);
+			} else if (strcmp(tok, "app_id") != 0 && strcmp(tok, "class") != 0) {
 				continue;
 			}
 		} else {
@@ -154,121 +161,18 @@ bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n)
 	return false;
 }
 
-bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n) {
-	if (server == NULL || n == NULL) {
-		return false;
-	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	if (!shale_config_get_bool_for_desktop(server, d, "blur.enabled", false)) {
-		return false;
-	}
-	if (!n->blur) {
-		return false;
-	}
-	return !shale_node_blur_excluded(server, n);
-}
-
-static bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n) {
-	if (server == NULL || n == NULL) {
-		return false;
-	}
-	if (n->blur_xray_override) {
-		return n->blur_xray;
-	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	return shale_config_get_bool_for_desktop(server, d, "blur.xray", false);
-}
-
-static bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
-							 struct shale_node *n) {
-	if (server == NULL || n == NULL) {
-		return false;
-	}
-	if (n->blur_ignore_transparent_override) {
-		return n->blur_ignore_transparent;
-	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	return shale_config_get_bool_for_desktop(server, d, "blur.ignore_transparent", false);
-}
-
-static double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n) {
-	if (server == NULL || n == NULL) {
-		return 0.0;
-	}
-	if (n->dim_inactive_override) {
-		return clamp_opacity(n->dim_inactive);
-	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	return clamp_opacity(
-	    shale_config_get_double_for_desktop(server, d, "dim_inactive.default", 0.0));
-}
-
-static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return NULL;
-	}
-	if (toplevel->node != NULL) {
-		return config_desktop_for_node(toplevel->server, toplevel->node);
-	}
-	return shale_focused_desktop(toplevel->server);
-}
-
-double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return 1.0;
-	}
-	if (toplevel->node != NULL) {
-		return shale_node_effective_opacity(toplevel->server, toplevel->node);
-	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
-	if (!shale_config_get_bool_for_desktop(toplevel->server, d, "opacity.enabled", true)) {
-		return 1.0;
-	}
-	if (toplevel->opacity_override) {
-		return clamp_opacity(toplevel->opacity);
-	}
-	return clamp_opacity(
-	    shale_config_get_double_for_desktop(toplevel->server, d, "opacity.default", 1.0));
-}
-
-int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return 0;
-	}
-	if (toplevel->node != NULL) {
-		return shale_node_effective_corner_radius(toplevel->server, toplevel->node);
-	}
-	if (toplevel->corner_radius_override) {
-		return positive_or_zero(toplevel->corner_radius);
-	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
-	int radius = shale_config_get_int_for_desktop(toplevel->server, d, "corner.radius", 0);
-	return positive_or_zero(radius);
-}
-
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return false;
-	}
-	if (toplevel->node != NULL) {
-		return shale_node_effective_blur(toplevel->server, toplevel->node);
-	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
-	return shale_config_get_bool_for_desktop(toplevel->server, d, "blur.enabled", false) &&
-	       toplevel->blur_override;
+	return blur_wanted(toplevel) && !shale_toplevel_blur_excluded(toplevel);
 }
 
 bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return false;
 	}
-	if (toplevel->node != NULL) {
-		return shale_node_effective_blur_xray(toplevel->server, toplevel->node);
+	if (toplevel->rule_effects.blur_xray_set) {
+		return toplevel->rule_effects.blur_xray;
 	}
-	if (toplevel->blur_xray_override) {
-		return toplevel->blur_xray;
-	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
 	return shale_config_get_bool_for_desktop(toplevel->server, d, "blur.xray", false);
 }
 
@@ -276,29 +180,19 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 	if (toplevel == NULL) {
 		return false;
 	}
-	if (toplevel->node != NULL) {
-		return shale_node_effective_blur_ignore_transparent(toplevel->server,
-								    toplevel->node);
+	if (toplevel->rule_effects.blur_ignore_transparent_set) {
+		return toplevel->rule_effects.blur_ignore_transparent;
 	}
-	if (toplevel->blur_ignore_transparent_override) {
-		return toplevel->blur_ignore_transparent;
-	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
 	return shale_config_get_bool_for_desktop(toplevel->server, d, "blur.ignore_transparent",
 						 false);
 }
 
-static double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return 0.0;
+static double toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
+	if (toplevel->rule_effects.dim_inactive_set) {
+		return clamp_opacity(toplevel->rule_effects.dim_inactive);
 	}
-	if (toplevel->node != NULL) {
-		return shale_node_effective_dim_inactive(toplevel->server, toplevel->node);
-	}
-	if (toplevel->dim_inactive_override) {
-		return clamp_opacity(toplevel->dim_inactive);
-	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
 	return clamp_opacity(
 	    shale_config_get_double_for_desktop(toplevel->server, d, "dim_inactive.default", 0.0));
 }
@@ -310,7 +204,7 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	if (toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN) {
 		return false;
 	}
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
 	return shale_config_get_bool_for_desktop(toplevel->server, d, "shadow.enabled", false);
 }
 
@@ -419,7 +313,7 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_des
 	}
 	float dim_color[4];
 	shale_config_get_color_for_desktop(server, d, dim_color_key, dim_color);
-	double dim_alpha = focused ? 0.0 : shale_toplevel_effective_dim_inactive(toplevel);
+	double dim_alpha = focused ? 0.0 : toplevel_effective_dim_inactive(toplevel);
 	dim_color[3] = (float)(dim_color[3] * dim_alpha);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
 	wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
@@ -428,77 +322,64 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_des
 	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
-static void border_edges_place(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
-			       int radius, const float color[4]) {
-	int horizontal_x = r.x;
-	int horizontal_w = r.width;
-	int vertical_y = r.y + bw;
-	int vertical_h = r.height - bw * 2;
-	if (radius > 0) {
-		horizontal_x = r.x + radius;
-		horizontal_w = r.width - radius * 2;
-		vertical_y = r.y + radius;
-		vertical_h = r.height - radius * 2;
-	}
-	if (horizontal_w < 1) {
-		horizontal_w = 1;
-	}
-	if (vertical_h < 1) {
-		vertical_h = 1;
-	}
-	int content_x = r.x + bw;
-	int content_y = r.y + bw;
-
-	wlr_scene_rect_set_size(toplevel->border[0], horizontal_w, bw);
-	wlr_scene_node_set_position(&toplevel->border[0]->node, horizontal_x - content_x,
-				    r.y - content_y);
-
-	wlr_scene_rect_set_size(toplevel->border[1], horizontal_w, bw);
-	wlr_scene_node_set_position(&toplevel->border[1]->node, horizontal_x - content_x,
-				    r.y + r.height - bw - content_y);
-
-	wlr_scene_rect_set_size(toplevel->border[2], bw, vertical_h);
-	wlr_scene_node_set_position(&toplevel->border[2]->node, r.x - content_x,
-				    vertical_y - content_y);
-
-	wlr_scene_rect_set_size(toplevel->border[3], bw, vertical_h);
-	wlr_scene_node_set_position(&toplevel->border[3]->node, r.x + r.width - bw - content_x,
-				    vertical_y - content_y);
-
+/* Each corner rect rounds its outer arc and clips the inner arc so the border stays bw wide. */
+static void corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
+			 struct clipped_region clips[4]) {
+	radii[0] = corner_radii_new(radius, 0, 0, 0);
+	radii[1] = corner_radii_new(0, radius, 0, 0);
+	radii[2] = corner_radii_new(0, 0, radius, 0);
+	radii[3] = corner_radii_new(0, 0, 0, radius);
 	for (int i = 0; i < 4; i++) {
-		wlr_scene_rect_set_color(toplevel->border[i], color);
+		clips[i] = clipped_region_get_default();
+	}
+	int inner_radius = positive_or_zero(radius - bw);
+	if (inner_radius > 0) {
+		clips[0] = (struct clipped_region){
+		    .area = {bw, bw, inner_radius, inner_radius},
+		    .corners = corner_radii_new(inner_radius, 0, 0, 0),
+		};
+		clips[1] = (struct clipped_region){
+		    .area = {0, bw, inner_radius, inner_radius},
+		    .corners = corner_radii_new(0, inner_radius, 0, 0),
+		};
+		clips[2] = (struct clipped_region){
+		    .area = {0, 0, inner_radius, inner_radius},
+		    .corners = corner_radii_new(0, 0, inner_radius, 0),
+		};
+		clips[3] = (struct clipped_region){
+		    .area = {bw, 0, inner_radius, inner_radius},
+		    .corners = corner_radii_new(0, 0, 0, inner_radius),
+		};
 	}
 }
 
-static void border_corners_place(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
-				 int radius, const float color[4]) {
-	int content_x = r.x + bw;
-	int content_y = r.y + bw;
+void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      struct wlr_box box, int bw, int radius, const float color[4]) {
+	/* The edges leave the corners free. */
+	int side = radius > 0 ? radius : bw;
+	int right = box.x + box.width, bottom = box.y + box.height;
+	int inner_width = positive_or_one(box.width - radius * 2);
+	int inner_height = positive_or_one(box.height - side * 2);
+	const struct wlr_box edge_boxes[4] = {
+	    {box.x + radius, box.y, inner_width, bw},
+	    {box.x + radius, bottom - bw, inner_width, bw},
+	    {box.x, box.y + side, bw, inner_height},
+	    {right - bw, box.y + side, bw, inner_height},
+	};
 	struct fx_corner_radii radii[4];
 	struct clipped_region clips[4];
-	shale_corner_clips(radius, bw, radii, clips);
-	int corner_x[4] = {
-	    r.x - content_x,
-	    r.x + r.width - radius - content_x,
-	    r.x + r.width - radius - content_x,
-	    r.x - content_x,
-	};
-	int corner_y[4] = {
-	    r.y - content_y,
-	    r.y - content_y,
-	    r.y + r.height - radius - content_y,
-	    r.y + r.height - radius - content_y,
-	};
-	bool show_corner = radius > 0;
+	corner_clips(radius, bw, radii, clips);
+	const int corner_x[4] = {box.x, right - radius, right - radius, box.x};
+	const int corner_y[4] = {box.y, box.y, bottom - radius, bottom - radius};
 	for (int i = 0; i < 4; i++) {
-		wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, show_corner);
-		wlr_scene_rect_set_color(toplevel->border_corner[i], color);
-		int corner_size = positive_or_one(radius);
-		wlr_scene_rect_set_size(toplevel->border_corner[i], corner_size, corner_size);
-		wlr_scene_rect_set_corner_radii(toplevel->border_corner[i], radii[i]);
-		wlr_scene_rect_set_clipped_region(toplevel->border_corner[i], clips[i]);
-		wlr_scene_node_set_position(&toplevel->border_corner[i]->node, corner_x[i],
-					    corner_y[i]);
+		wlr_scene_rect_set_color(edges[i], color);
+		wlr_scene_rect_set_size(edges[i], edge_boxes[i].width, edge_boxes[i].height);
+		wlr_scene_node_set_position(&edges[i]->node, edge_boxes[i].x, edge_boxes[i].y);
+		wlr_scene_rect_set_color(corners[i], color);
+		wlr_scene_rect_set_size(corners[i], radius, radius);
+		wlr_scene_rect_set_corner_radii(corners[i], radii[i]);
+		wlr_scene_rect_set_clipped_region(corners[i], clips[i]);
+		wlr_scene_node_set_position(&corners[i]->node, corner_x[i], corner_y[i]);
 	}
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
@@ -521,9 +402,6 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	hide = hide || bw == 0;
 
 	int content_radius = shale_toplevel_effective_corner_radius(toplevel);
-	if (toplevel->node != NULL) {
-		content_radius = shale_node_effective_corner_radius(server, toplevel->node);
-	}
 	int radius = content_radius + bw;
 	if (radius < 0) {
 		radius = 0;
@@ -551,13 +429,14 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 			wlr_scene_rect_set_clipped_region(toplevel->border_corner[i],
 							  clipped_region_get_default());
 		}
-		schedule_toplevel_frame(toplevel);
+		shale_output_schedule_all_frames(toplevel->server);
 		return;
 	}
 
-	border_edges_place(toplevel, r, bw, radius, color);
-	border_corners_place(toplevel, r, bw, radius, color);
-	schedule_toplevel_frame(toplevel);
+	/* The scene tree of the window starts at its content. */
+	shale_border_rects_place(toplevel->border, toplevel->border_corner,
+				 (struct wlr_box){-bw, -bw, r.width, r.height}, bw, radius, color);
+	shale_output_schedule_all_frames(toplevel->server);
 }
 
 static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {
@@ -587,6 +466,11 @@ void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_
 		rect_apply(&edges[i], op);
 		rect_apply(&corners[i], op);
 	}
+}
+
+void shale_feedback_apply(struct shale_feedback *feedback, enum shale_rects_op op) {
+	rect_apply(&feedback->fill, op);
+	shale_border_rects_apply(feedback->edge, feedback->corner, op);
 }
 
 void shale_border_update(struct shale_toplevel *toplevel, bool focused) {

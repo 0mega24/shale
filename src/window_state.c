@@ -4,7 +4,7 @@
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include "shale.h"
 
-static struct shale_desktop *desktop(struct shale_toplevel *top) {
+struct shale_desktop *shale_toplevel_desktop(struct shale_toplevel *top) {
 	return top->floating_entry ? top->floating_entry->desktop
 				   : shale_node_owning_desktop(top->server, top->node);
 }
@@ -31,7 +31,7 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	if (!top->node) {
 		return;
 	}
-	struct shale_desktop *d = desktop(top);
+	struct shale_desktop *d = shale_toplevel_desktop(top);
 	if (!d || !d->monitor) {
 		return;
 	}
@@ -69,7 +69,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		return;
 	}
 	struct shale_node *node = top->node;
-	struct shale_desktop *d = desktop(top);
+	struct shale_desktop *d = shale_toplevel_desktop(top);
 	if (top->maximized != maximized) {
 		if (maximized) {
 			top->maximize_restore_state =

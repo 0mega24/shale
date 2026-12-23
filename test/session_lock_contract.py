@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real lock-protocol and capture regression with two headless outputs."""
 from pathlib import Path
+import json
 import signal
 import subprocess
 import tempfile
@@ -108,6 +109,29 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         assert recovery.wait(timeout=5) == 0
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target')
         run('SCREENCOPY_CLIENT_BIN', '--expect-not-black', 'HEADLESS-1')
+        # An unlock gives the keyboard back to a floating window, and never to a hidden one (shale-abk6.12).
+        second, second_log = start('HEADLESS_CLIENT_BIN', 'second',
+                                   extra={'SHALE_HEADLESS_APP_ID': 'second'})
+        wait_for(second, second_log, 'mapped')
+        def windows():
+            return {w['app_id']: w for w in json.loads(run('SHALEC_BIN', 'query', '--windows'))}
+
+        events, events_log = start('SHALEC_BIN', 'events', 'subscribe', 'node_flag')
+        target, floating = windows()['lock-target']['id'], windows()['second']['id']
+        for change in ([floating, '-t', 'floating', '-f', floating], [target, '-f', '-g', 'hidden=on']):
+            run('SHALEC_BIN', 'node', *change)
+            assert windows()['second']['focused'], windows()
+            locker, locker_log = start('LOCK_CLIENT_BIN', 'focus-lock')
+            wait_for(locker, locker_log, 'locked')
+            run('SHALEC_BIN', 'node', target, '-f')  # locked: a hidden window stays hidden
+            locker.stdin.write('unlock\n')
+            locker.stdin.flush()
+            assert locker.wait(timeout=5) == 0
+            assert windows()['second']['focused'], (change, windows())
+        # Who asks for the hidden window sees it.
+        run('SHALEC_BIN', 'node', target, '-f')
+        assert windows()['lock-target']['focused'] and windows()['lock-target']['visible'], windows()
+        wait_for(events, events_log, f'{target} hidden off')
         # Shutdown while locked must not crash in lock/listener cleanup.
         run('SHALEC_BIN', 'config', 'animation.profile', 'none')
         run('SHALEC_BIN', 'monitor', 'HEADLESS-2', '-f')

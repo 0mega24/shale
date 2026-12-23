@@ -15,21 +15,6 @@ struct blur_mask_search {
 	struct wlr_scene_buffer *buffer;
 };
 
-struct float_range {
-	double min;
-	double max;
-};
-
-static float clamp_float(double value, struct float_range range) {
-	if (value < range.min) {
-		return (float)range.min;
-	}
-	if (value > range.max) {
-		return (float)range.max;
-	}
-	return (float)value;
-}
-
 static struct wlr_box blur_outer_box(struct shale_toplevel *toplevel) {
 	return toplevel->node != NULL ? toplevel->node->rectangle : toplevel->scratchpad_box;
 }
@@ -65,7 +50,7 @@ static struct wlr_scene_buffer *surface_buffer(struct wlr_scene_tree *tree,
 static float configured_strength(struct shale_server *server, struct shale_desktop *desktop) {
 	double strength =
 	    shale_config_get_double_for_desktop(server, desktop, "blur.strength", -1.0);
-	return strength < 0.0 ? 1.0f : clamp_float(strength / 10.0, (struct float_range){0.0, 1.0});
+	return strength < 0.0 ? 1.0f : (float)clamp_double(strength / 10.0, 0.0, 1.0);
 }
 
 /* The global kernel already carries server->blur_kernel_strength, so a node
@@ -81,7 +66,7 @@ float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desk
 	if (kernel <= 0.0f || wanted >= kernel) {
 		return 1.0f;
 	}
-	return clamp_float(wanted / kernel, (struct float_range){0.0, 1.0});
+	return (float)clamp_double(wanted / kernel, 0.0, 1.0);
 }
 
 static float strongest_configured_strength(struct shale_server *server) {
@@ -138,15 +123,7 @@ static bool layer_rule_bool(struct shale_layer_surface *surface, const char *key
 					   text, sizeof(text))) {
 		return false;
 	}
-	if (strcmp(text, "on") == 0 || strcmp(text, "true") == 0 || strcmp(text, "1") == 0) {
-		*value = true;
-		return true;
-	}
-	if (strcmp(text, "off") == 0 || strcmp(text, "false") == 0 || strcmp(text, "0") == 0) {
-		*value = false;
-		return true;
-	}
-	return false;
+	return shale_config_parse_bool(text, value);
 }
 
 static bool layer_blur_enabled(struct shale_layer_surface *surface) {
@@ -190,14 +167,14 @@ void shale_fx_blur_configure(struct shale_server *server) {
 	struct blur_data base = {
 	    .num_passes = clamp_int(shale_config_get_int(server, "blur.passes", 3), 0, 10),
 	    .radius = (float)clamp_int(shale_config_get_int(server, "blur.radius", 5), 0, 10),
-	    .noise = clamp_float(shale_config_get_double(server, "blur.noise", 0.02),
-				 (struct float_range){0.0, 1.0}),
-	    .brightness = clamp_float(shale_config_get_double(server, "blur.brightness", 0.9),
-				      (struct float_range){0.0, 2.0}),
-	    .contrast = clamp_float(shale_config_get_double(server, "blur.contrast", 0.9),
-				    (struct float_range){0.0, 2.0}),
-	    .saturation = clamp_float(shale_config_get_double(server, "blur.saturation", 1.1),
-				      (struct float_range){0.0, 2.0}),
+	    .noise =
+		(float)clamp_double(shale_config_get_double(server, "blur.noise", 0.02), 0.0, 1.0),
+	    .brightness = (float)clamp_double(
+		shale_config_get_double(server, "blur.brightness", 0.9), 0.0, 2.0),
+	    .contrast = (float)clamp_double(shale_config_get_double(server, "blur.contrast", 0.9),
+					    0.0, 2.0),
+	    .saturation = (float)clamp_double(
+		shale_config_get_double(server, "blur.saturation", 1.1), 0.0, 2.0),
 	};
 	server->blur_kernel_strength = strongest_configured_strength(server);
 	struct blur_data k = fold_blur_strength(base, server->blur_kernel_strength);
@@ -254,8 +231,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 	struct shale_desktop *desktop =
 	    toplevel->node != NULL ? shale_node_owning_desktop(toplevel->server, toplevel->node)
 				   : shale_focused_desktop(toplevel->server);
-	float opacity =
-	    clamp_float(shale_toplevel_render_opacity(toplevel), (struct float_range){0.0, 1.0});
+	float opacity = (float)clamp_double(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
 	wlr_scene_blur_set_corner_radius(toplevel->blur,
