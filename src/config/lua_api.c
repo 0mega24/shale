@@ -4,8 +4,8 @@
 
 #include "config/lua_internal.h"
 
-/* Checks and stages one config write. Arguments: the config_for scope or nil, the key, the value.
- */
+/* Checks and stages one config write. Arguments: the config_for scope, "device:" and the device of
+ * input(), or nil; the key; the value. */
 static int config_item(lua_State *L) {
 	struct lua_pending_config c = {.scope_kind = PENDING_CONFIG_GLOBAL};
 	const char *scope = lua_tostring(L, 1);
@@ -17,7 +17,12 @@ static int config_item(lua_State *L) {
 	if (val == NULL) {
 		return luaL_error(L, "%s has an unsupported value type", key);
 	}
-	if (scope != NULL) {
+	const char *checked = key;
+	if (scope != NULL && lua_toboolean(L, 4)) {
+		c.scope_kind = PENDING_CONFIG_DEVICE;
+		STAGE_STR(L, c.scope_name, scope, "device name");
+		checked = lua_pushfstring(L, "%s:%s", scope, key);
+	} else if (scope != NULL) {
 		c.scope_kind = PENDING_CONFIG_MONITOR_OR_DESKTOP;
 		STAGE_STR(L, c.scope_name, scope, "config_for scope");
 		if (strcmp(key, "xwayland.enabled") == 0) {
@@ -30,7 +35,7 @@ static int config_item(lua_State *L) {
 		}
 	}
 	char err[384];
-	if (!shale_config_check((struct shale_config_kv){key, val}, err, sizeof(err))) {
+	if (!shale_config_check((struct shale_config_kv){checked, val}, err, sizeof(err))) {
 		return luaL_error(L, "%s", err);
 	}
 	STAGE_STR(L, c.key, key, "config key");
@@ -76,6 +81,32 @@ static int l_config_for(lua_State *L) {
 	}
 	lua_settop(L, 3);
 	stage_config(L, scope);
+	return 0;
+}
+
+/* input(match, {tap_to_click=..., ...}): the input.* settings of one device, or of one type. */
+static int l_input(lua_State *L) {
+	const char *match = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+	lua_settop(L, 2);
+	if (match[0] == '\0') {
+		return luaL_error(L, "input(): the device name is empty");
+	}
+	const char *what = lua_pushfstring(L, "input('%s', ...): ", match);
+	const char *scope = lua_pushfstring(L, "device:%s", match);
+	lua_pushnil(L);
+	for (; lua_next(L, 2) != 0; lua_settop(L, 5)) {
+		const char *key = lua_pushfstring(L, "input.%s", shale_lua_key_name(L, 5));
+		lua_pushcfunction(L, config_item);
+		lua_pushvalue(L, 4);
+		lua_pushvalue(L, 7);
+		lua_pushvalue(L, 6);
+		lua_pushboolean(L, true);
+		if (!shale_lua_item_call(L, 4, what)) {
+			shale_lua_keep_later(shale_lua_pending_from_registry(L), scope,
+					     shale_lua_keep_config, key);
+		}
+	}
 	return 0;
 }
 
@@ -340,6 +371,7 @@ static const struct lua_api {
     {"rule", shale_lua_call_rule, NULL},
     {"config", l_config, NULL},
     {"config_for", l_config_for, NULL},
+    {"input", l_input, shale_lua_keep_input},
     {"profile", l_profile, keep_profile},
     {"monitor", shale_lua_call_monitor, shale_lua_keep_monitor},
     {"role", shale_lua_call_role, shale_lua_keep_role},

@@ -499,7 +499,7 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server]),
-                        'FAKE_INPUT_SO': shared_library('fake_input', 'fake_input.c', dependencies: [wlroots, wayland_server])}
+                        'FAKE_INPUT_SO': shared_library('fake_input', 'fake_input.c', 'fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
     endif
@@ -521,7 +521,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
-      input_tables += ['touch', 'panels', 'games', 'drags']
+      input_tables += ['touch', 'panels', 'games', 'drags', 'settings']
     endif
     foreach table : input_tables
       contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}

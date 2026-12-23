@@ -235,6 +235,7 @@ src/
 ├── history.c                # Focus history of the server
 ├── idle.c                   # Idle action timers and dim transitions
 ├── input.c                  # Input registration and keyboard policy
+├── input_devices.c          # The settings of each input device (libinput)
 ├── input_method.c           # IME grabs and popup placement
 ├── ipc.h                    # IPC wire commands, events and shared declarations
 ├── keybind.c                # Native bindings, chord and repeat state
@@ -452,7 +453,7 @@ identifies its main responsibility.
   `layer.c`, `mirror.c`, `output.c`, `output_management.c`, `pacing.c`,
   `protocols.c`, `scene_effects.c`, `session_lock.c`, `surface.c`,
   `syncobj.c`, `xwayland.c`.
-- **Input:** `constraints.c`, `dnd.c`, `gestures.c`, `input.c`,
+- **Input:** `constraints.c`, `dnd.c`, `gestures.c`, `input.c`, `input_devices.c`,
   `input_method.c`, `keybind.c`, `move_chord.c`, `seat.c`, `tablet.c`,
   `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
 - **Config/Lua:** `animation_profile.c`, `config.c`, `config/*`,

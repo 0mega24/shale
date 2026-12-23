@@ -274,6 +274,7 @@ answer the same for a window or a desktop of a disconnected monitor. The focus s
 | `-S`, `--stack` | | dump stacking order as JSON |
 | `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON (§13) |
 | `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON (§13) |
+| `--devices` | | dump the input devices as JSON (shale extension): `name`, `type`, the `settings` in effect without the `input.` of their key (only what the device has), and in `unsupported` what `input()` or `config -i` sets for this device and it does not have |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
@@ -324,7 +325,12 @@ shalec config <KEY> <VALUE>         # set value, effective immediately
 shalec config -m <SEL> <KEY> [VALUE]  # monitor-scoped get/set
 shalec config -d <SEL> <KEY> [VALUE]  # desktop-scoped get/set
 shalec config -r <ROLE> <KEY> [VALUE] # role-scoped get/set (§13)
+shalec config -i <DEVICE> <KEY> [VALUE] # an input.* setting of one input device: its name, or type:TYPE
 ```
+
+`-i` takes the `input.*` keys except `input.tablet_output`. The device does not have to be connected. Without a value
+the answer is the setting that wins for it: that of the name, else of the type, else the global one. An empty value is
+the default of the device.
 
 Lookup order where a desktop context is known: desktop → monitor →
 global. Core keys mirror bspwm's config names unchanged: `border_width`,
@@ -371,6 +377,7 @@ Shale-extension namespaces:
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `navigation.*` | `cross_monitor` |
 | `session.*` | `vt_switching` |
+| `input.*` | `tap_to_click`, `drag_lock`, `natural_scroll`, `left_handed`, `accel_speed`, `accel_profile`, `scroll_method`, `scroll_speed`, `click_method`, `middle_emulation`, `disable_while_typing`, `tablet_output` |
 | `xwayland.*` | `enabled` |
 | `idle.*` | `dim_color`, `fade_duration_ms`, `power_fade_duration_ms` |
 

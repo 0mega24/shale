@@ -25,6 +25,7 @@ same lifetime or precedence.
 | Persistent policy | `~/.config/shale/init.lua` | Evaluated at startup; Lua-owned state is staged and replaced by `SIGUSR1` reload; see TD-07 |
 | Runtime configuration | `shalec config ...` | Immediate, IPC-owned, and preserved across Lua reload |
 | Scoped configuration | `config_for()` or `config -m/-d` | Desktop → monitor → role → global lookup where a desktop context exists |
+| Input devices | `input()` or `config -i` | Name → type → global lookup for each device |
 | Window/layer rules | `rule()` or `shalec rule ...` | Override placement, state, flags, and effects for matching surfaces |
 | Animation profiles | `profile()` | Named per-kind track definitions selected by config, rules, or layer namespace |
 | Output profiles | `monitor()` or identity-targeted IPC | EDID-identity keyed; a changed field applies on reload, all of them on reconnect |
@@ -45,7 +46,21 @@ supports role names and disconnected monitor identities through `config_for()`.
 
 Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings are refused and the prior value stays. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
 
-Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
+The `input.*` settings apply to each connected device that has the option, and to one that comes later. An empty
+value is the default of the device. `input()` sets them for one device or for one type of device:
+
+```lua
+config("input.natural_scroll", true)
+input("type:touchpad", {tap_to_click = true, disable_while_typing = true, scroll_speed = 0.6})
+input("Logitech G Pro", {accel_profile = "flat", natural_scroll = false})
+```
+
+The setting for the name wins over the one for the type, and that over the global one. The types are `keyboard`,
+`pointer`, `touchpad`, `touch`, `tablet`, `tablet_pad` and `switch`; a pointer that knows taps is a `touchpad`.
+`shalec query --devices` shows the name and the type of each device, and what is in effect. An option of `input()`
+that the device does not have is in its `unsupported` list, and in the log once. Over IPC it is
+`shalec config -i "type:touchpad" input.scroll_speed 0.6`. The tests have a touchpad and a mouse that are not real;
+no real device has been tried. `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. It is for all tablets, not for `input()`.
 
 `cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again; a cursor that the client hides stays hidden. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once. The cursor of a transient seat (remote desktop) follows too, and keeps its shape.
 
@@ -61,11 +76,17 @@ Libinput settings are applied only where the device supports them: `input.tap_to
 | `keyboard.repeat_rate` | integer Hz | `25` | Application key repeat rate; `0` disables client repeat |
 | `keyboard.numlock` | boolean | `false` | Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone |
 | `keyboard.repeat_delay_ms` | integer ms | `600` | Application key repeat delay |
-| `input.tap_to_click` | boolean | `true` | Touchpad tap-to-click where supported |
-| `input.natural_scroll` | boolean | `false` | Reverse scroll direction where supported |
-| `input.left_handed` | boolean | `false` | Swap primary/secondary buttons where supported |
-| `input.accel_speed` | number | `0` | Pointer acceleration, -1 to 1 |
-| `input.accel_profile` | enum | `adaptive` | `adaptive` or `flat` |
+| `input.tap_to_click` | boolean | `true` | A tap on the touchpad is a click |
+| `input.drag_lock` | boolean | empty | A drag that began with a tap goes on for a moment after the finger lifts |
+| `input.natural_scroll` | boolean | empty | The content follows the fingers or the wheel |
+| `input.left_handed` | boolean | empty | Swap the left and the right button |
+| `input.accel_speed` | number | empty | Pointer acceleration, -1 to 1 |
+| `input.accel_profile` | enum | empty | `adaptive` or `flat` |
+| `input.scroll_method` | enum | empty | What scrolls: `none`, `two_finger`, `edge` or `on_button_down` |
+| `input.scroll_speed` | number | `1` | Factor for the distance of each scroll, 0 to 100 |
+| `input.click_method` | enum | empty | Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none` |
+| `input.middle_emulation` | boolean | empty | The left and the right button together are the middle button |
+| `input.disable_while_typing` | boolean | empty | The touchpad does nothing while you type |
 | `input.tablet_output` | output name | empty | Map tablets to one output; empty uses the whole layout |
 | `cursor.theme` | XCursor theme | empty | Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default |
 | `cursor.size` | integer px | `24` | Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later |
@@ -164,7 +185,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `config_for()` | At once, as the key itself |
 | `cursor.*` | At once for the shale cursor and the X11 root. Running clients keep their own cursor |
 | `keyboard.*` | At once, also for the clients. `keyboard.numlock` only for a keyboard that appears later |
-| `input.*` | At once for each device (from the code; not tested on hardware) |
+| `input.*`, `input()` | At once for each device (not tested on hardware) |
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
 | `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
@@ -234,6 +255,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
 | `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
+| `input` | `input(device, {option=value, ...})` | Sets `input.*` settings, without the `input.` in the name, for one [input device](#keyboard-and-input-devices): its name, or `type:` and its type. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
@@ -256,6 +278,7 @@ config error that names the line and skips the item; no value is cut. The
 | `autostart` command | 511 |
 | `config` key, `config_for` scope | 127 |
 | `config_for` key | 58 |
+| `input` device and option, together | 113 |
 | `monitor` identity and `name`, `role` `identity`, animation `curve` | 127 |
 | `monitor` `mode` | 63 |
 | `profile`, `role`, `group`, role, desktop and `fallback` names | 63 |

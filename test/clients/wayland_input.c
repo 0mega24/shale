@@ -116,7 +116,11 @@ static void pointer_button(UNUSED void *data, UNUSED struct wl_pointer *p, uint3
 }
 
 static void pointer_axis(UNUSED void *data, UNUSED struct wl_pointer *p, UNUSED uint32_t time,
-			 UNUSED uint32_t axis, UNUSED wl_fixed_t value) {}
+			 UNUSED uint32_t axis, wl_fixed_t value) {
+	if (pointed != NULL) {
+		say("scroll %s %g", surface_name(pointed), wl_fixed_to_double(value));
+	}
+}
 
 static const struct wl_pointer_listener pointer_listener = {
     .enter = pointer_enter,
