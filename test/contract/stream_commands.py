@@ -119,6 +119,31 @@ def check_many(session):
     print(f'{sent} commands before the socket was full')
 
 
+def check_slow(session):
+    """A client reads nothing while another one changes the state, before and after its command. The one patch that
+    it gets then is newer than its command, and the answer after it says so."""
+    slow, other = Stream(session), Stream(session)
+    slow.apply()
+    other.apply()
+    window = str(next(w['id'] for w in other.windows.values() if w['app_id'] == 'b'))
+
+    def change(times):
+        for number in range(times):
+            assert other.do('node', window, '-g', 'marked=' + ('off' if number % 2 else 'on'))['ok']
+    change(1000)
+    slow.send(b'{"type":"do","id":1,"args":["nonsense"]}\n')
+    change(3)
+    read = 1
+    while slow.apply()['type'] != 'done':
+        read += 1
+    assert read < 1000, 'the socket was never full'
+    assert slow.revision == other.revision and slow.windows == other.windows
+    done = slow.do('nonsense')
+    assert done['revision'] == slow.revision, done
+    slow.close()
+    other.close()
+
+
 def main():
     with Session() as session:
         client = session.client()
@@ -126,6 +151,7 @@ def main():
         client('open', 'b')
         check_many(session)  # first: it needs the only connection
         check_answers(session)
+        check_slow(session)
 
 
 main()
