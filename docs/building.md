@@ -61,6 +61,7 @@ fails.
 | --- | --- |
 | `make build` | Debug build. |
 | `make run` / `make run-release` | Build, then start shale (`ARGS="--timeout 60"`, `ARGS=--pixman`). |
+| `make promote` / `make rollback` | Install the release build for the next login, or go back ([below](#install-for-your-own-login)). |
 | `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. `test-release` runs both on the release build. |
 | `make quick` | No-compile checks: format, comment blocks, docs gates, shell syntax, spelling. |
 | `make lint` | clang-tidy without the analyzer, plus the Nix and workflow linters. |
@@ -112,7 +113,36 @@ Test a change without ending your session, in this order:
 2. `make run`: nested, for the look, focus, keys and monitor unplug.
 3. `make run` on a second TTY (Ctrl+Alt+F3, log in): real outputs, touchpad,
    suspend and lock. The first session keeps running; Ctrl+Alt+F1 goes back.
-4. Start your own session on the new build at the next login.
+4. `make promote`, then log out and in.
+
+## Install for your own login
+
+`make promote` installs the release build into its own folder in `~/.local/opt/shale`
+(`SHALE_INSTALL_ROOT` changes it) and points the link `current` at it. `previous` is the version
+before. The next login starts `current`; a running session keeps its own folder. When the new build
+rejects your config, nothing changes. `make rollback` swaps the two links. The newest three versions
+stay, plus each one that a link names or a process runs.
+
+Make these links once. They go through `current`, so a promote or a rollback changes all of them:
+
+```sh
+opt=~/.local/opt/shale/current
+mkdir -p ~/.local/bin ~/.local/share/xdg-desktop-portal
+ln -sf "$opt"/bin/{shale,shalec,shale-doctor} ~/.local/bin/
+ln -sf "$opt"/share/xdg-desktop-portal/shale-portals.conf ~/.local/share/xdg-desktop-portal/
+sudo ln -sf "$opt"/share/wayland-sessions/shale.desktop /usr/share/wayland-sessions/shale.desktop
+```
+
+With systemd, link the session target too:
+
+```sh
+mkdir -p ~/.local/share/systemd/user
+ln -sf "$opt"/lib/systemd/user/shale-session.target ~/.local/share/systemd/user/
+```
+
+The login manager must be able to read the folder: with a private home folder, copy `shale.desktop`
+instead of the link. Remove an older `shale` from `/usr/local/bin`, because it comes first on PATH.
+On NixOS the generations do this job.
 
 ## Nix
 
