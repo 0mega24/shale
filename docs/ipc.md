@@ -168,8 +168,9 @@ A command is for the subspace named before the flags, or for the focused one; af
 
 - The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
   `--enabled false` goes with no other flag.
-- A monitor that idle or an output-power client switched off is not disabled: it takes each change and stays dark. A new
-  mode shows when it wakes, the rest at once.
+- A monitor that idle or an output-power client switched off is dark, not disabled: it keeps its subspaces, takes each
+  change and stays dark, also with `--enabled true`. A new mode shows when it wakes, the rest at once. The
+  [event stream](stream.md#objects) has `on` for it.
 - With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a
   window that only hangs over from another monitor. Without support, `on` and `fullscreen` fail with `<CONNECTOR> has no
   variable refresh rate`. When the monitor refuses the change, it keeps the rate that it has. The log says so once, and the
@@ -439,8 +440,9 @@ Without a window, `root` is `null`. A split has `"type": "container"` with `spli
 
 ### `query -M --json`
 
-An array of these. A disabled output is not in it. A monitor that lost its output and keeps its windows is, with
-`"enabled": false`:
+An array of these. `enabled` is `false` for a monitor that is dark, by idle or an output-power client, and for one that is
+unplugged, disabled or a mirror while a subspace waits for it. Without such a subspace those three are not in it. The
+event stream tells a dark one from the others, by `on` and `connected`:
 
 ```json
 {
