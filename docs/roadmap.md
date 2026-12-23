@@ -46,9 +46,13 @@ Each scope or gate change has a dated entry here. Design rationale is in [design
 When two X11 windows swap places, or a restack or workspace switch puts another one on top, a click
 in that moment can reach the wrong window or none. X picks the window by its own positions, and
 shale sends the moves and the click over two sockets, so X can handle the click between two moves.
-Wayland windows are not affected. Seen in 1 of 200 clicks of one CI run; with X stopped for 22 to
-52 ms in each round, about 1 in 700. Fix: shale holds the press until X has done the earlier moves.
-Shale itself never waits for X. No machine switches to a new build before this is merged.
+Wayland windows are not affected. It is rare: seen once in CI and once on a dev machine, and more
+often when X is slow.
+
+Fix: shale holds the press until X has done the earlier moves. This reverses "leave it" in
+shale-8l6a, whose reason was that a hung X would freeze shale: shale does not block, it goes on with
+the pointer, the frames and all other windows. When the pointer leaves the window while X hangs, the
+press goes out as it does today. No machine switches to a new build before this is merged.
 
 ### 2026-12-22: rebuild in stages (owner)
 
