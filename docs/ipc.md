@@ -293,6 +293,24 @@ A chain ends after `bindings.chain_timeout_ms` without the next key. `@` before 
 modifiers that are down at that moment. `~` gives the key to the client too; without it the client gets neither the press
 nor the release.
 
+**Mouse, lid and tablet mode.** A chord can end with one of these in place of a key. When a bind takes the event, no
+window gets it:
+
+| Name | When |
+|---|---|
+| `button_left`, `button_right`, `button_middle`, `button_side`, `button_extra`, `button_forward`, `button_back`, `button_task` | The press; `@` and `~` work as for a key |
+| `scroll_up`, `scroll_down`, `scroll_left`, `scroll_right` | Each step of a wheel, or 40 units of a finger scroll. The rest of that finger movement goes to no window either |
+| `lid_open`, `lid_close`, `tablet_mode_on`, `tablet_mode_off` | The change, also in a locked session. They take no modifier and no chain |
+
+```lua
+bind("super+scroll_up", "shalec desktop -f prev")
+bind("button_side", "shalec overview toggle")
+bind("lid_close", "latticectl lock")
+```
+
+A button or scroll that no bind waits for does not end a chain. In the overview, in a drag, on the lock and while a window
+has the shortcuts, buttons and scrolls work without binds.
+
 A bind fires once for a press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
 repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape in a table and a lock end a repeat.
 

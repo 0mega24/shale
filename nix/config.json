@@ -448,12 +448,6 @@
    "help": "Action dispatched after selection; must contain `{}`"
   },
   {
-   "key": "overview.activities_strip_height",
-   "type": "double",
-   "default": "0.16",
-   "help": "Fraction of each monitor reserved for the `activities` mode's workspace strip"
-  },
-  {
    "key": "overview.animation",
    "type": "string",
    "default": "skippy",
@@ -520,12 +514,10 @@
    "key": "overview.mode",
    "type": "choice",
    "default": "expose",
-   "help": "Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental",
+   "help": "Global per-monitor mosaic, or centered `switch` filmstrip",
    "choices": [
     "expose",
-    "switch",
-    "workspaces",
-    "activities"
+    "switch"
    ]
   },
   {
@@ -563,24 +555,6 @@
    "type": "string",
    "default": "Super_L",
    "help": "Release-to-commit key in switch mode"
-  },
-  {
-   "key": "overview.workspace_background_color",
-   "type": "color",
-   "default": "#20242bd9",
-   "help": "Workspace miniature background"
-  },
-  {
-   "key": "overview.workspace_gap",
-   "type": "int",
-   "default": "20",
-   "help": "Gap between workspace miniatures"
-  },
-  {
-   "key": "overview.workspace_strip_height",
-   "type": "double",
-   "default": "0.30",
-   "help": "Fraction of each monitor reserved for its workspace strip"
   },
   {
    "key": "pointer_action1",
@@ -637,7 +611,7 @@
    "key": "pointer_modifier",
    "type": "choice",
    "default": "super",
-   "help": "`super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`",
+   "help": "`super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over `pointer_action1/2/3`",
    "choices": [
     "super",
     "hyper",
@@ -927,6 +901,11 @@
    "key": "border",
    "type": "bool",
    "help": "Draw the border; without it the content takes its room. Open windows follow too"
+  },
+  {
+   "key": "capture",
+   "type": "bool",
+   "help": "`false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too"
   },
   {
    "key": "center",
