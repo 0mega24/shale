@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', *initial_maximized, 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', *initial_maximized, 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved', 'parked-focus'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -740,6 +740,127 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             opens('full', 'full')
             ipc('node', windows()['tiled']['id'], '-f')
             assert focused() == ['tiled'], focused()  # an explicit focus is not changed
+        if case == 'parked-focus':
+            # Nothing gives the focus to a window or desktop whose screen is gone (shale-abk6.7).
+            def windows():
+                return {w['app_id']: w for w in json.loads(ipc('query', '--windows'))}
+
+            def focused():
+                return [app for app, w in windows().items() if w['focused']]
+
+            def screens():
+                return sorted(m['connector'] for m in json.loads(ipc('query', '-M', '--json')) if m['enabled'])
+
+            def unplug(left):
+                compositor.send_signal(signal.SIGHUP)
+                wait_until(lambda: screens() == left, 5, screens)
+
+            def opens(app):
+                proc, log = start('HEADLESS_CLIENT_BIN', app, {'SHALE_HEADLESS_APP_ID': app})
+                wait_for(proc, log, 'mapped')
+                return proc
+
+            def closes(proc, app):
+                proc.terminate()
+                wait_until(lambda: app not in windows(), 5, windows)
+
+            def refused(*args):
+                result = subprocess.run([env['SHALEC_BIN'], *args], env=env, text=True,
+                                        capture_output=True, timeout=5)
+                assert result.returncode != 0 and 'monitor has no output' in result.stderr, (args, result)
+
+            def urgent():
+                return '"urgent"' in ipc('query', '-T', '-n', target)
+
+            def activate():
+                command('activate')
+                wait_until(urgent, 5, 'the refused window is urgent')
+
+            main = 'desktop-protocol-test'
+            target = windows()[main]['id']
+            side = next(m for m in json.loads(ipc('query', '-M', '--json')) if m['connector'] == 'HEADLESS-2')
+            ipc('group', '-r', 'side', ':'.join(side['identity'][k] for k in ('make', 'model', 'serial')))
+            ipc('group', '--policy', 'side', 'park')
+            command('virtual-pointer')
+            ipc('node', target, '-m', 'HEADLESS-2')
+            ipc('monitor', '-f', 'HEADLESS-2')
+            ipc('desktop', '-n', 'shown')
+            ipc('monitor', 'HEADLESS-2', '-a', 'aside', 'unused')
+            ipc('node', '-i')
+            def leaves(node):
+                return leaves(node['first_child']) + leaves(node['second_child']) if 'first_child' in node else [node]
+            tree = json.loads(ipc('query', '-T', '-d', 'focused'))['root']
+            empty = next(leaf['id'] for leaf in leaves(tree) if not leaf.get('client'))
+            closing = opens('closing')
+            ipc('node', '-f', target)  # only the window with the focus gets a token
+            command('activation-token')
+            ipc('node', '-f', windows()['closing']['id'])
+            unplug(['HEADLESS-1'])
+            asked = {
+                'xdg-activation': activate,
+                'taskbar': lambda: command('foreign-activate'),
+                'node -f': lambda: refused('node', '-f', target),
+                'node -f, an empty leaf': lambda: refused('node', '-f', empty),
+                'desktop -f, the shown one': lambda: refused('desktop', '-f', 'shown'),
+                'desktop -f, a hidden one': lambda: refused('desktop', '-f', 'aside'),
+            }
+            rows = {'the remembered window there closes': lambda: closes(closing, 'closing')} | asked | {
+                'desktop -r there': lambda: ipc('desktop', 'unused', '-r'),
+                'the focused window moves there': lambda: ipc('node', '-m', 'HEADLESS-2'),
+                'the focused window drops there': lambda: ipc('node', '-D', target, 'east'),
+                'the focused window swaps there': lambda: ipc('node', '-s', target),
+            }
+            failed = []
+            for number, (name, row) in enumerate(rows.items()):
+                try:
+                    if name.startswith('the focused'):
+                        opens('goes%d' % number)
+                    row()
+                    lost = [app for app, w in windows().items()
+                            if w['focused'] and w['monitor']['name'] != 'HEADLESS-1']
+                    assert not lost, ('focus on a parked window', lost)
+                    app = 'new%d' % number
+                    proc = opens(app)
+                    new = windows()[app]
+                    assert new['visible'] and new['monitor']['name'] == 'HEADLESS-1', new
+                    assert focused() == [app], focused()
+                    closes(proc, app)
+                except AssertionError as error:
+                    failed.append((name, str(error)[:300]))
+                    ipc('monitor', '-f', 'HEADLESS-1')
+            assert not failed, json.dumps(failed, indent=1)
+            # A modal dialog there does not keep the focus from its parent on a live screen.
+            command('activated-window')
+            command('dialog-parent')
+            command('dialog')
+            ipc('node', windows()[main]['id'], '-m', 'HEADLESS-2')
+            ipc('node', '-f', windows()['activated']['id'])
+            assert focused() == ['activated'], windows()
+            command('undialog')
+            # No screen at all: nobody has the focus, and the next screen brings it back.
+            def focus_is_seen():
+                return [(w['visible'], w['monitor']['name']) for w in windows().values()
+                        if w['focused']] == [(True, 'HEADLESS-1')]
+            ipc('monitor', 'HEADLESS-1', '-a', 'spare')
+            ipc('desktop', '-f', 'spare')
+            unplug([])
+            for name, row in asked.items():
+                if name != 'xdg-activation':  # a token works once
+                    row()
+                assert focused() == [], (name, focused())
+            ipc('desktop', 'spare', '-r')
+            opens('dark')
+            assert focused() == [], focused()
+            compositor.send_signal(signal.SIGUSR2)
+            wait_until(focus_is_seen, 5, windows)
+            # The same with another screen than the one that left last.
+            compositor.send_signal(signal.SIGUSR2)
+            wait_until(lambda: len(screens()) == 2, 5, screens)
+            ipc('monitor', 'HEADLESS-1', '--enabled', 'false')
+            unplug([])
+            refused('node', '-f', windows()['dark']['id'])
+            ipc('monitor', 'HEADLESS-1', '--enabled', 'true')
+            wait_until(focus_is_seen, 5, windows)
         if case in ('all', 'transient-seat', 'transient-animated'):
             before = ipc('query', '-M', '--json')
             command('transient-seat')

@@ -1283,6 +1283,7 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 				  const char names[][64], int name_count, char *err, size_t errlen);
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen);
+bool shale_monitor_live(const struct shale_monitor *m);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 /* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
  * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
@@ -1585,6 +1586,8 @@ struct shale_toplevel *shale_focus_history(struct shale_server *server,
 					   struct shale_toplevel *leaving, bool tiled_only);
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
+/* False: its screen is disconnected, and shale_focus_toplevel leaves the focus where it is. */
+bool shale_toplevel_has_screen(struct shale_toplevel *toplevel);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,

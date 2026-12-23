@@ -1983,7 +1983,8 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct shale_server *s = top->server;
-	if (s->session_locked || !top->node || !shale_toplevel_surface(top)->mapped) {
+	if (s->session_locked || !top->node || !shale_toplevel_surface(top)->mapped ||
+	    !shale_toplevel_has_screen(top)) {
 		return false;
 	}
 	if (shale_layer_focus_exclusive(s)) {

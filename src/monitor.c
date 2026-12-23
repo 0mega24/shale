@@ -845,7 +845,7 @@ void shale_monitor_update_desktop_ownership(struct shale_server *server, struct 
 }
 
 /* A suspended monitor counts as live: its output comes back when the session resumes. */
-static bool monitor_live(const struct shale_monitor *m) {
+bool shale_monitor_live(const struct shale_monitor *m) {
 	return m != NULL && (m->output != NULL || m->session_suspended);
 }
 
@@ -866,7 +866,7 @@ static struct shale_monitor *monitor_showing(struct shale_server *server,
 		   !(t->node->flags & NODE_FLAG_HIDDEN)) {
 		m = d->monitor;
 	}
-	return monitor_live(m) ? m : NULL;
+	return shale_monitor_live(m) ? m : NULL;
 }
 
 void shale_refocus(struct shale_server *server) {
@@ -884,7 +884,7 @@ void shale_refocus(struct shale_server *server) {
 		}
 		return;
 	}
-	if (!monitor_live(server->mon)) {
+	if (!shale_monitor_live(server->mon)) {
 		m = shale_monitor_fallback(server, server->mon);
 		if (m != NULL && m->output != NULL) {
 			server->mon = m;
@@ -1215,7 +1215,8 @@ static void clear_keyboard_focus(struct shale_server *server) {
 }
 
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
-	if (d == NULL || d->monitor == NULL) {
+	/* With no screen nobody sees the desktop: the focus stays where it is. */
+	if (d == NULL || !shale_monitor_live(d->monitor)) {
 		return false;
 	}
 	shale_pointer_follow(server, false);
@@ -1432,7 +1433,9 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 	}
 	unlink_desktop(m, d);
 	free(d);
-	server->mon = m;
+	if (shale_monitor_live(m)) {
+		server->mon = m;
+	}
 	shale_pointer_follow(server, false);
 	shale_tree_relayout_monitor(server, m);
 	return true;
