@@ -1869,7 +1869,9 @@ struct shale_length {
 	bool percent;
 };
 bool shale_size_parse(const char *text, struct shale_length size[2]);
+bool shale_position_parse(const char *text, struct shale_length position[2]);
 bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
+bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]);
 /* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */
 struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
 				struct wlr_box bounds);

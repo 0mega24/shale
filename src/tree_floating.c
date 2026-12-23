@@ -77,6 +77,10 @@ bool shale_size_parse(const char *text, struct shale_length size[2]) {
 	return parse_pair(text, 'x', size) && size[0].value > 0 && size[1].value > 0;
 }
 
+bool shale_position_parse(const char *text, struct shale_length position[2]) {
+	return parse_pair(text, ',', position);
+}
+
 static int resolve_size(struct shale_length length, int room) {
 	return length.percent ? (int)((long)room * length.value / 100) : length.value;
 }
@@ -88,13 +92,36 @@ bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length si
 	       shale_size_parse(value, size);
 }
 
+bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]) {
+	char value[32];
+	return shale_rule_match_option(toplevel->server, toplevel, "position", value,
+				       sizeof(value)) &&
+	       shale_position_parse(value, position);
+}
+
+/* From the left or top edge of the free room, or from the other one if it is negative. */
+static int resolve_offset(struct shale_length length, int free_room) {
+	if (length.percent) {
+		return (int)((long)free_room * length.value / 100);
+	}
+	return length.value < 0 ? free_room + length.value : length.value;
+}
+
 struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
 				struct wlr_box bounds) {
-	struct shale_length size[2];
-	if (toplevel != NULL && shale_rule_get_size(toplevel, size)) {
+	struct shale_length size[2], position[2];
+	if (toplevel == NULL) {
+		return box;
+	}
+	if (shale_rule_get_size(toplevel, size)) {
 		box.width = resolve_size(size[0], bounds.width);
 		box.height = resolve_size(size[1], bounds.height);
 		box = fit_box_to_bounds(box_center_in(box, bounds), bounds);
+	}
+	if (shale_rule_get_position(toplevel, position)) {
+		box.x = bounds.x + resolve_offset(position[0], bounds.width - box.width);
+		box.y = bounds.y + resolve_offset(position[1], bounds.height - box.height);
+		box = fit_box_to_bounds(box, bounds);
 	}
 	return box;
 }

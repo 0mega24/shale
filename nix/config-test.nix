@@ -89,6 +89,7 @@ let
         pattern = "mpv";
         state = "floating";
         size = "640x50%";
+        position = "-20,100%";
         blur_xray = "auto";
       }
     ];
@@ -161,6 +162,14 @@ let
         {
           pattern = "a";
           size = "640";
+        }
+      ];
+    };
+    "a position from the right in %" = refused {
+      rules = [
+        {
+          pattern = "a";
+          position = "-5%,0";
         }
       ];
     };

@@ -1732,9 +1732,11 @@ static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key, un
 }
 
 static void apply_rule_center(struct shale_toplevel *toplevel, struct shale_desktop *dest) {
+	struct shale_length position[2];
 	bool value;
 	if (!rule_bool(toplevel->server, toplevel, "center", &value) || !value ||
-	    toplevel->node == NULL || toplevel->node->state != NODE_FLOATING) {
+	    shale_rule_get_position(toplevel, position) || toplevel->node == NULL ||
+	    toplevel->node->state != NODE_FLOATING) {
 		return;
 	}
 

@@ -18,6 +18,17 @@ PLACES = [
     ('a dialog', 'w dialog main', 'size=640x400', (320, 180, 640, 400)),
     ('a tiled window', 'w', 'size=640x400', (640, 40, 640, 680)),
     ('a scratchpad', 'w', 'state=scratch size=640x400', (320, 180, 640, 400)),
+    ('a position from the left and top', 'w', 'state=floating size=640x400 position=20,30', (20, 70, 640, 400)),
+    ('from the right and bottom', 'w', 'state=floating size=640x400 position=-20,-30', (620, 290, 640, 400)),
+    ('in %', 'w', 'state=floating size=640x400 position=50%,100%', (320, 320, 640, 400)),
+    ('outside of the screen', 'w', 'state=floating size=640x400 position=5000,-5000', (640, 40, 640, 400)),
+    ('with center', 'w', 'state=floating size=640x400 position=0,0 center=on', (0, 40, 640, 400)),
+    ('without a size', 'w', 'state=floating position=0,0', (0, 40, 640, 408)),
+    ('of an X11 window', 'x', 'state=floating size=640x400 position=0,100%', (0, 320, 640, 400)),
+    ('of a window of one fixed size', 'w fixed', 'position=100%,0', (1080, 40, 200, 150)),
+    ('of a dialog', 'w dialog main', 'size=640x400 position=0,0', (0, 40, 640, 400)),
+    ('of a tiled window', 'w', 'position=0,0', (640, 40, 640, 680)),
+    ('of a scratchpad', 'w', 'state=scratch size=1280x200 position=0,0', (0, 40, 1280, 200)),
 ]
 
 
