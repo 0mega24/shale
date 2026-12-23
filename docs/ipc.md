@@ -361,6 +361,8 @@ shalec overview search TEXT
 | `expose` | On each monitor, the windows of all its subspaces |
 | `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
 
+The Overview also opens without a window, and stays when the last one closes.
+
 A click takes a window, and a middle click closes it. The keys:
 
 | Key | What it does |

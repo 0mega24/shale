@@ -178,6 +178,7 @@ bool shale_overview_handle_key(struct shale_server *server, const struct shale_o
 		if (!closing && is_switching(server) &&
 		    key->keysym == server->overview.release_key) {
 			commit_selected(server, false);
+			shale_overview_close(server); /* also with nothing to take */
 		}
 		return true;
 	}

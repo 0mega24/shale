@@ -225,7 +225,7 @@ Names: `EVENT_ROLE_MOVE_TO_FALLBACK` `"role_move_to_fallback` `shale_monitor_han
 
 Decision: roadmap.md, 2026-12-23. Last commit with them: 114063f.
 Lost: `overview.mode` `workspaces` and `activities`, both experimental: the row of miniature workspaces, and a
-click or a key in it that goes to a workspace, also to an empty one. The Overview needs a window to open.
+click or a key in it that goes to a workspace, also to an empty one.
 Use instead: `expose`, which shows the windows of all workspaces, and `desktop -f` or `group -a` for an empty one.
 Config change: a config or a command with one of the two modes gets an error that names `expose` and `switch`.
 Delete the four settings below: a config that still has one gets a reported error, and the rest applies.

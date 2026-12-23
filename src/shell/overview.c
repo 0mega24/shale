@@ -197,8 +197,8 @@ static bool layout_items(struct shale_server *server, struct shale_overview_layo
 static bool build_layout(struct shale_server *server, struct shale_monitor *monitor, bool animate) {
 	(void)monitor;
 	int count = card_count(server);
-	if (count == 0) {
-		return false;
+	if (count == 0) { /* no window, or a search that finds none */
+		return true;
 	}
 	struct shale_overview_layout_item *items = shale_xcalloc((size_t)count, sizeof(*items));
 	int i = 0;
@@ -498,10 +498,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 			}
 		}
 	}
-	if (ctx.failed || ctx.count == 0 || !build_layout(server, monitor, false)) {
-		snprintf(err, errlen,
-			 ctx.count == 0 ? "no eligible windows for overview"
-					: "failed to build overview previews");
+	if (ctx.failed || !build_layout(server, monitor, false)) {
+		snprintf(err, errlen, "failed to build overview previews");
 		shale_overview_destroy(server);
 		return false;
 	}
@@ -608,10 +606,7 @@ bool shale_overview_reconcile_cards(struct shale_server *server) {
 		}
 		shale_overview_card_free(server, card);
 	}
-	/* Only a search can find nothing: then the Overview waits for the next one. */
-	bool empty = wl_list_empty(&server->overview.cards);
-	if (ctx.failed || (empty && server->overview.search[0] == '\0') ||
-	    (!empty && !build_layout(server, monitor, true))) {
+	if (ctx.failed || !build_layout(server, monitor, true)) {
 		return false;
 	}
 	shale_events_mark(server, SHALE_EVENTS_CARDS | SHALE_EVENTS_OVERVIEW);

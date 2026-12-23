@@ -334,7 +334,6 @@ bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_no
 	card->window_id = node->client->id;
 	shale_private_mark(&card->private_mark, &card->tree->node, node->client->is_private);
 	shale_toplevel_demand(node->client, 1);
-	ctx->count++;
 	return true;
 }
 

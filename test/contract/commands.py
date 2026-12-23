@@ -118,7 +118,7 @@ SUBSPACE = [
     ('swap', f'{AB}; ipc subspace home -s far; says home,far query --subspaces; tree -; on far a,b; ipc subspace -s far; tree a|b; '
      'ipc subspace -s focused; tree a|b; refused no_such_subspace subspace -s none'),
     ('one monitor', 'ipc monitor -f focused; refused no_such_monitor monitor -f none'),
-    ('the overview', 'refused no_eligible_windows overview open; refused not_one_of overview open --mode gird; '
+    ('the overview', 'refused not_one_of overview open --mode gird; '
      'refused not_one_of overview open --filter all-desktops; open a; '
      'ipc overview open; ipc overview open; ipc overview select newest; ipc overview close; ipc overview close; '
      f'{CLOSED}; ipc overview toggle; ipc overview select newest; ipc overview toggle; {CLOSED}; '

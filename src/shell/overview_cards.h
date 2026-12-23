@@ -24,7 +24,6 @@ struct shale_overview_collect {
 	struct shale_server *server;
 	struct shale_subspace *subspace;
 	const char *app_id;
-	int count;
 	bool failed;
 };
 
