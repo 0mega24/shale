@@ -51,6 +51,9 @@ bind("super+l", "latticectl lock", {
 bind("super+w", (function()
 shale.run("node", "-f", "west")
 end))
+on("window", (function(new, old)
+if not old then shale.spawn('true') end
+end))
 autostart({
   "latticectl start"
 })

@@ -32,6 +32,11 @@ The state of the applied load stays for the functions of bind(). They run in the
 not in another process: the next key then sees what the function did. A count hook ends a loop, and
 what would wait is refused (docs/configuration-and-features.md).
 
+A hook of on() runs inside shale too, at the end of a turn. What it changes calls no hook, as with the
+autocommands of Vim: two hooks that answer each other would never end, and a limit on the depth would end them
+in the middle. That is why the changes of the hooks get a turn of their own, at once: no other change can get
+into it and be missed.
+
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
 rather than installed.

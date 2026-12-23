@@ -88,7 +88,8 @@ class Keyboard:
 
 
 class Session:
-    def __init__(self, config='', **env):
+    def __init__(self, config='', args=(), **env):
+        self.args = args
         self.directory = tempfile.TemporaryDirectory(prefix='shale-')
         self.path = Path(self.directory.name)
         self.env = {**os.environ, 'XDG_RUNTIME_DIR': str(self.path), 'XDG_CONFIG_HOME': str(self.path/'config'),
@@ -180,7 +181,7 @@ class Session:
 
     def __enter__(self):
         with self.log.open('w') as log:
-            self.server = subprocess.Popen([os.environ['SHALE_BIN']], env=self.env, stdin=subprocess.DEVNULL,
+            self.server = subprocess.Popen([os.environ['SHALE_BIN'], *self.args], env=self.env, stdin=subprocess.DEVNULL,
                                            stdout=log, stderr=subprocess.STDOUT)
         try:
             end = time.monotonic() + HANG

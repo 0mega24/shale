@@ -797,12 +797,12 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		wlr_output_create_global(output->wlr_output, output->server->wl_display);
 	}
 	bool animation_active = shale_animation_tick(output->server);
-	animation_active |= shale_idle_tick(output->server, shale_now_msec());
-	animation_active |= shale_output_power_tick(output, shale_now_msec());
+	bool fades = shale_idle_tick(output->server, shale_now_msec());
+	fades |= shale_output_power_tick(output, shale_now_msec());
 	if (!output->wlr_output->enabled) {
 		return;
 	}
-	shale_animation_defer_watchdog(output->server, animation_active);
+	shale_animation_defer_watchdog(output->server, animation_active || fades);
 	if (output->mirror_source != NULL) {
 		shale_mirror_render(output);
 		return;
@@ -856,7 +856,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		wlr_scene_output_send_frame_done(output->scene_output, &now);
 		shale_overview_send_frame_done(output);
 		shale_capture_answer_waiting(output->server);
-		if (animation_active) {
+		if (fades) {
 			wlr_output_schedule_frame(output->wlr_output);
 		}
 		return;
