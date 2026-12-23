@@ -86,7 +86,7 @@ static int count_tiled(const struct shale_model *model, struct shale_arrangement
 	}
 	int count = 0;
 	if (node->window != 0) {
-		count = shale_window_find(model, node->window)->mode == SHALE_WINDOW_TILED;
+		count = shale_window_has_space(shale_window_find(model, node->window));
 	} else {
 		count = count_tiled(model, result, node->child[0]) +
 			count_tiled(model, result, node->child[1]);
@@ -218,19 +218,25 @@ static int clamp_position(long position, int start, int room) {
 	return position > (long)start + room ? start + room : (int)position;
 }
 
-/* 5. A floating box keeps its relative position and is pulled into view. */
-static struct shale_box float_window(const struct shale_window *window, struct shale_box area) {
+static struct shale_box center_box(struct shale_box box, struct shale_box area) {
+	box.width = clamp_position(box.width, 1, area.width - 1);
+	box.height = clamp_position(box.height, 1, area.height - 1);
+	box.x = area.x + (area.width - box.width) / 2;
+	box.y = area.y + (area.height - box.height) / 2;
+	return box;
+}
+
+/* A floating box keeps its relative position and is pulled into view. */
+static struct shale_box float_window(const struct shale_model *model,
+				     const struct shale_window *window, struct shale_box area) {
 	struct shale_box box = window->box;
-	long x, y;
 	if (box.width == 0) {
-		box.width = area.width / 2;
-		box.height = area.height * 3 / 5;
-		x = (area.width - box.width) / 2;
-		y = (area.height - box.height) / 2;
-	} else {
-		x = (long)box.x * area.width / window->box_screen_width;
-		y = (long)box.y * area.height / window->box_screen_height;
+		box.width = (int)(area.width * model->layout.floating_width);
+		box.height = (int)(area.height * model->layout.floating_height);
+		return center_box(box, area);
 	}
+	long x = (long)box.x * area.width / window->box_screen_width;
+	long y = (long)box.y * area.height / window->box_screen_height;
 	box.width = clamp_position(box.width, 1, area.width - 1);
 	box.height = clamp_position(box.height, 1, area.height - 1);
 	box.x = clamp_position(area.x + x, area.x, area.width - box.width);
@@ -238,61 +244,158 @@ static struct shale_box float_window(const struct shale_window *window, struct s
 	return box;
 }
 
-static void place_windows(const struct shale_model *model, struct shale_arrangement *result) {
+/* In monocle the newest focused tiled window is in front. */
+static shale_id monocle_window(const struct shale_model *model, shale_id section) {
+	const struct shale_window *front = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
-		const struct shale_section_place *section =
-		    &result->sections[shale_id_row(window->section)];
+		if (window->section == section && shale_window_is_tiled(window) &&
+		    (front == NULL || window->focused > front->focused)) {
+			front = window;
+		}
+	}
+	return front != NULL ? front->id : 0;
+}
+
+/* 5. Each window gets the box of its mode. The tree gave the tiled ones their cells before. */
+static void place_window(const struct shale_model *model, const struct shale_window *window,
+			 struct shale_arrangement *result) {
+	const struct shale_section_place *section =
+	    &result->sections[shale_id_row(window->section)];
+	const struct shale_screen *screen = shale_screen_find(model, section->screen);
+	struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
+	place->screen = section->screen;
+	place->visible = section->visible;
+	if (window->fullscreen != 0) {
+		place->box = screen != NULL ? screen->box : PARKED_AREA;
+		return;
+	}
+	if (window->mode == SHALE_WINDOW_FLOATING) {
+		place->visible = section->visible || (window->sticky && screen != NULL);
+		place->box =
+		    float_window(model, window, screen != NULL ? screen->area : PARKED_AREA);
+		return;
+	}
+	if (section->monocle != 0) {
+		place->visible = section->visible && section->monocle == window->id;
+		place->box = section->area;
+	}
+	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
+		place->box = center_box(window->box, place->box);
+	}
+}
+
+static uint64_t front_since(const struct shale_window *window) {
+	return window->focused > window->fullscreen ? window->focused : window->fullscreen;
+}
+
+/* The newest fullscreen window of a screen covers the other ones. */
+static void place_covers(const struct shale_model *model, struct shale_arrangement *result) {
+	shale_for_each(struct shale_window, window, &model->windows) {
+		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
+		if (window->fullscreen == 0 || !place->visible) {
+			continue;
+		}
+		shale_id *cover = &result->screens[shale_id_row(place->screen)].cover;
+		const struct shale_window *other = shale_window_find(model, *cover);
+		if (other == NULL || front_since(window) > front_since(other)) {
+			*cover = window->id;
+		}
+	}
+	shale_for_each(struct shale_window, window, &model->windows) {
 		struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
-		place->screen = section->screen;
-		place->visible = section->visible;
-		if (window->mode == SHALE_WINDOW_FLOATING) {
-			const struct shale_screen *screen =
-			    shale_screen_find(model, section->screen);
-			place->box =
-			    float_window(window, screen != NULL ? screen->area : PARKED_AREA);
+		if (place->visible) {
+			shale_id cover = result->screens[shale_id_row(place->screen)].cover;
+			place->covered = cover != 0 && cover != window->id;
 		}
 	}
 }
 
-/* 6. The focused window if it is visible, else the newest screen and its newest window. */
-static void place_focus(const struct shale_model *model, struct shale_arrangement *result) {
-	const struct shale_window *focus = shale_window_find(model, model->focus);
-	if (focus != NULL && result->windows[shale_id_row(focus->id)].visible) {
-		result->focus = focus->id;
-		result->focus_screen = result->windows[shale_id_row(focus->id)].screen;
-		result->focus_section = focus->section;
-		return;
-	}
-	const struct shale_screen *newest_screen = NULL;
+static const struct shale_screen *newest_screen(const struct shale_model *model) {
+	const struct shale_screen *newest = NULL;
 	shale_for_each(struct shale_screen, screen, &model->screens) {
-		if (screen->connected &&
-		    (newest_screen == NULL || screen->focused > newest_screen->focused)) {
-			newest_screen = screen;
+		if (screen->connected && (newest == NULL || screen->focused > newest->focused)) {
+			newest = screen;
 		}
 	}
-	if (newest_screen == NULL) {
-		/* Nothing is visible, so a new window joins the last focused one. */
-		result->focus_section =
-		    focus != NULL ? focus->section : shale_section_find_for(model, result, 0, 0);
-		return;
-	}
-	result->focus_screen = newest_screen->id;
+	return newest;
+}
+
+/* The newest window of the workspace that the screen shows. A sticky window of another workspace is
+ * only a guest there. */
+static const struct shale_window *newest_window(const struct shale_model *model,
+						const struct shale_arrangement *result,
+						shale_id screen) {
 	const struct shale_window *newest = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
-		if (place->visible && place->screen == newest_screen->id &&
+		if (place->visible && place->screen == screen &&
+		    result->sections[shale_id_row(window->section)].visible &&
 		    (newest == NULL || window->focused > newest->focused)) {
 			newest = window;
 		}
 	}
-	if (newest != NULL) {
-		result->focus = newest->id;
-		result->focus_section = newest->section;
+	return newest;
+}
+
+/* 6. The stored focus if it is visible, else the newest screen: its fullscreen window, or its
+ * newest window. */
+static void place_focus(const struct shale_model *model, struct shale_arrangement *result) {
+	const struct shale_screen *screen = newest_screen(model);
+	const struct shale_window *focus = shale_window_find(model, model->focus);
+	if (screen == NULL) {
+		/* Nothing is visible, so a new window joins the last focused one. */
+		result->focus_section = focus != NULL && focus->section != 0
+					    ? focus->section
+					    : shale_section_find_for(model, result, 0, 0);
 		return;
 	}
-	result->focus_section = shale_section_find_for(
-	    model, result, result->screens[shale_id_row(newest_screen->id)].workspace,
-	    newest_screen->id);
+	result->focus_screen = screen->id;
+	if (focus != NULL) {
+		const struct shale_window_place *place = &result->windows[shale_id_row(focus->id)];
+		if (focus->mode == SHALE_WINDOW_SCRATCH) {
+			result->focus = focus->id;
+		} else if (place->visible && (!place->covered || model->focus_covered)) {
+			result->focus = focus->id;
+			result->focus_screen = place->screen;
+		} else if (place->visible) {
+			result->focus_screen = place->screen;
+		}
+	}
+	const struct shale_screen_place *shown =
+	    &result->screens[shale_id_row(result->focus_screen)];
+	const struct shale_window *newest = newest_window(model, result, result->focus_screen);
+	if (result->focus == 0) {
+		result->focus = shown->cover;
+	}
+	if (result->focus == 0 && newest != NULL) {
+		result->focus = newest->id;
+	}
+	focus = shale_window_find(model, result->focus);
+	if (focus != NULL && focus->section != 0 &&
+	    result->sections[shale_id_row(focus->section)].visible) {
+		result->focus_section = focus->section;
+	} else if (newest != NULL) {
+		result->focus_section = newest->section;
+	} else {
+		result->focus_section =
+		    shale_section_find_for(model, result, shown->workspace, result->focus_screen);
+	}
+}
+
+/* 7. Scratch windows wait on the focused screen, and the focused one is visible. */
+static void place_scratch(const struct shale_model *model, struct shale_arrangement *result) {
+	const struct shale_screen *screen = shale_screen_find(model, result->focus_screen);
+	struct shale_box area = screen != NULL ? screen->area : PARKED_AREA;
+	struct shale_box box = {0, 0, (int)(area.width * model->layout.scratch_width),
+				(int)(area.height * model->layout.scratch_height)};
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (window->mode == SHALE_WINDOW_SCRATCH) {
+			result->windows[shale_id_row(window->id)] =
+			    (struct shale_window_place){.screen = result->focus_screen,
+							.visible = window->id == result->focus,
+							.box = center_box(box, area)};
+		}
+	}
 }
 
 void shale_arrangement_resolve(const struct shale_model *model, struct shale_arrangement *result) {
@@ -313,6 +416,9 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		    place->screen != 0 &&
 		    result->screens[shale_id_row(place->screen)].workspace == section->workspace;
 		place->area = share_screen(model, result, section);
+		if (section->layout == SHALE_LAYOUT_MONOCLE) {
+			place->monocle = monocle_window(model, section->id);
+		}
 		if (section->root != 0) {
 			struct tiling tiling = {model, result,
 						shale_section_min_size(model, place->area, false),
@@ -320,6 +426,12 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			tile_node(&tiling, section->root, place->area);
 		}
 	}
-	place_windows(model, result);
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (window->section != 0) {
+			place_window(model, window, result);
+		}
+	}
+	place_covers(model, result);
 	place_focus(model, result);
+	place_scratch(model, result);
 }

@@ -10,12 +10,12 @@ static int tiled_below(const struct shale_model *model, shale_id id) {
 		return 0;
 	}
 	if (node->window != 0) {
-		return shale_window_find(model, node->window)->mode == SHALE_WINDOW_TILED;
+		return shale_window_is_tiled(shale_window_find(model, node->window));
 	}
 	return tiled_below(model, node->child[0]) + tiled_below(model, node->child[1]);
 }
 
-/* `id` takes the place of `old` below its parent, or as the root. */
+/* `node` takes the place of `old` below its parent, or as the root. */
 static void replace_node(struct shale_model *model, struct shale_section *section,
 			 const struct shale_node *old, struct shale_node *node) {
 	node->parent = old->parent;
@@ -118,7 +118,7 @@ static shale_id insertion_cell(const struct shale_model *model,
 	uint64_t newest = 0;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->section == section->id && window->node != 0 &&
-		    window->mode == SHALE_WINDOW_TILED && window->focused > newest) {
+		    shale_window_is_tiled(window) && window->focused > newest) {
 			cell = window->node;
 			newest = window->focused;
 		}
@@ -130,7 +130,7 @@ bool shale_node_insert(struct shale_model *model, struct shale_window *window, b
 	const struct shale_section *section = shale_section_find(model, window->section);
 	shale_id target = insertion_cell(model, section);
 	if (target == 0) {
-		/* Only places of floating windows, or nothing. */
+		/* Only cells of floating and fullscreen windows, or nothing. */
 		struct shale_box area = model->now.sections[shale_id_row(section->id)].area;
 		return insert_cell(
 		    model, window, section->root,
@@ -145,6 +145,8 @@ bool shale_node_insert(struct shale_model *model, struct shale_window *window, b
 				   node->preselect_ratio, 0},
 		    shale_direction_is_first(node->preselect_direction));
 	}
+	/* In monocle each window has the whole section. */
+	needs_room = needs_room && section->layout == SHALE_LAYOUT_TREE;
 	if (needs_room && !has_room(model, section->id, target, splits_stacked(model, target))) {
 		target = 0;
 		do {
@@ -181,10 +183,11 @@ bool shale_node_can_insert_beside(const struct shale_model *model,
 	const struct shale_node *moving = shale_node_find(model, window->node);
 	const struct shale_node *beside = shale_node_find(model, target->node);
 	bool stacked = shale_direction_is_stacked(side);
-	if (target == window || beside == NULL || target->mode != SHALE_WINDOW_TILED) {
+	if (target == window || beside == NULL || !shale_window_is_tiled(target) ||
+	    shale_section_find(model, target->section)->layout != SHALE_LAYOUT_TREE) {
 		return false;
 	}
-	if (moving != NULL && window->mode == SHALE_WINDOW_TILED) {
+	if (moving != NULL) {
 		/* It is already on that side. */
 		int moving_index = 0, target_index = 0;
 		const struct shale_node *parent = split_above(model, moving, &moving_index);
@@ -209,7 +212,8 @@ bool shale_node_insert_beside(struct shale_model *model, struct shale_window *wi
 bool shale_window_resize(struct shale_model *model, shale_id id, enum shale_direction side,
 			 int delta) {
 	const struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || window->mode != SHALE_WINDOW_TILED) {
+	if (window == NULL || !shale_window_is_tiled(window) ||
+	    shale_section_find(model, window->section)->layout != SHALE_LAYOUT_TREE) {
 		return false;
 	}
 	bool stacked = shale_direction_is_stacked(side);

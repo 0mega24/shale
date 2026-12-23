@@ -20,11 +20,17 @@ static struct shale_screen *add_screen(struct shale_model *model, struct shale_d
 	return screen;
 }
 
+static bool is_area_of(struct shale_box area, struct shale_box box) {
+	return area.width > 0 && area.height > 0 && area.x >= box.x && area.y >= box.y &&
+	       (long)area.x + area.width <= (long)box.x + box.width &&
+	       (long)area.y + area.height <= (long)box.y + box.height;
+}
+
 shale_id shale_screen_connect(struct shale_model *model, struct shale_display display) {
 	char identity[SHALE_IDENTITY_SIZE], port[SHALE_NAME_SIZE];
 	if (!shale_text_copy(identity, sizeof(identity), display.identity) ||
-	    !shale_text_copy(port, sizeof(port), display.port) || display.area.width <= 0 ||
-	    display.area.height <= 0) {
+	    !shale_text_copy(port, sizeof(port), display.port) ||
+	    !is_area_of(display.area, display.box)) {
 		return 0;
 	}
 	struct shale_screen *found = NULL;
@@ -46,6 +52,7 @@ shale_id shale_screen_connect(struct shale_model *model, struct shale_display di
 	}
 	shale_id id = found->id;
 	memcpy(found->port, port, sizeof(port));
+	found->box = display.box;
 	found->area = display.area;
 	found->connected = true;
 	shale_model_update(model);
@@ -64,24 +71,23 @@ bool shale_screen_disconnect(struct shale_model *model, shale_id id) {
 
 bool shale_screen_set_name(struct shale_model *model, shale_id id, const char *name) {
 	struct shale_screen *screen = shale_screen_find(model, id);
-	if (screen == NULL) {
+	char copy[SHALE_NAME_SIZE];
+	if (screen == NULL || !shale_text_copy(copy, sizeof(copy), name)) {
 		return false;
 	}
 	shale_for_each(struct shale_screen, other, &model->screens) {
-		if (other != screen && strcmp(other->name, name) == 0) {
+		if (other != screen && strcmp(other->name, copy) == 0) {
 			return false;
 		}
 	}
-	if (!shale_text_copy(screen->name, sizeof(screen->name), name)) {
-		return false;
-	}
+	memcpy(screen->name, copy, sizeof(copy));
 	shale_model_update(model);
 	return true;
 }
 
 bool shale_screen_set_area(struct shale_model *model, shale_id id, struct shale_box area) {
 	struct shale_screen *screen = shale_screen_find(model, id);
-	if (screen == NULL || area.width <= 0 || area.height <= 0) {
+	if (screen == NULL || !is_area_of(area, screen->box)) {
 		return false;
 	}
 	screen->area = area;

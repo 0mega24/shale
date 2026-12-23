@@ -41,6 +41,16 @@ static inline int shale_box_extent(struct shale_box box, bool stacked) {
 	return stacked ? box.height : box.width;
 }
 
+/* It has space in the tree, also while it is fullscreen. */
+static inline bool shale_window_has_space(const struct shale_window *window) {
+	return window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
+}
+
+/* It is in its cell, so commands on tiles apply to it. */
+static inline bool shale_window_is_tiled(const struct shale_window *window) {
+	return shale_window_has_space(window) && window->fullscreen == 0;
+}
+
 /* Tree. The windows of a section that have no cell are not in it. */
 bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool needs_room);
 bool shale_node_insert_beside(struct shale_model *model, struct shale_window *window,

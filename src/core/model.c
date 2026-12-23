@@ -22,7 +22,14 @@ void shale_model_init(struct shale_model *model) {
 	    .sections.row_size = sizeof(struct shale_section),
 	    .windows.row_size = sizeof(struct shale_window),
 	    .nodes.row_size = sizeof(struct shale_node),
-	    .layout = {.min_width = 80, .min_height = 60, .min_ratio = 0.1, .split_ratio = 0.5},
+	    .layout = {.min_width = 80,
+		       .min_height = 60,
+		       .min_ratio = 0.1,
+		       .split_ratio = 0.5,
+		       .floating_width = 0.5,
+		       .floating_height = 0.6,
+		       .scratch_width = 0.5,
+		       .scratch_height = 0.5},
 	};
 }
 
@@ -47,6 +54,7 @@ void shale_model_store_focus(struct shale_model *model) {
 		return;
 	}
 	screen->focused = ++model->clock;
+	model->focus_covered = model->focus_covered && model->focus == model->now.focus;
 	model->focus = model->now.focus;
 	struct shale_window *window = shale_window_find(model, model->focus);
 	if (window != NULL) {

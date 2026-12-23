@@ -121,6 +121,17 @@ shale_id shale_section_find_for(const struct shale_model *model,
 	return best;
 }
 
+bool shale_section_set_layout(struct shale_model *model, shale_id id,
+			      enum shale_section_layout layout) {
+	struct shale_section *section = shale_section_find(model, id);
+	if (section == NULL || section->layout == layout) {
+		return false;
+	}
+	section->layout = layout;
+	shale_model_update(model);
+	return true;
+}
+
 bool shale_section_swap(struct shale_model *model, shale_id first, shale_id second) {
 	struct shale_section *a = shale_section_find(model, first);
 	struct shale_section *b = shale_section_find(model, second);

@@ -26,7 +26,19 @@ enum shale_direction { SHALE_NORTH, SHALE_EAST, SHALE_SOUTH, SHALE_WEST };
 
 enum shale_axis { SHALE_HORIZONTAL, SHALE_VERTICAL };
 
-enum shale_window_mode { SHALE_WINDOW_TILED, SHALE_WINDOW_FLOATING };
+/* Tiled: fills its cell. Pseudo-tiled: keeps its own size in the middle of its cell. Floating: has
+ * a box, and can keep a cell as its place in the tree. Scratch: in no section, and visible above
+ * all other windows exactly while it has the focus. */
+enum shale_window_mode {
+	SHALE_WINDOW_TILED,
+	SHALE_WINDOW_PSEUDO_TILED,
+	SHALE_WINDOW_FLOATING,
+	SHALE_WINDOW_SCRATCH,
+};
+
+/* Tree: each tiled window has its cell. Monocle: the newest focused one fills the section, and the
+ * others are not visible. */
+enum shale_section_layout { SHALE_LAYOUT_TREE, SHALE_LAYOUT_MONOCLE };
 
 struct shale_box {
 	int x, y, width, height;
@@ -46,8 +58,9 @@ struct shale_screen {
 	char identity[SHALE_IDENTITY_SIZE];
 	char port[SHALE_NAME_SIZE];
 	char name[SHALE_NAME_SIZE]; /* what sections prefer, such as "primary"; can be empty */
-	struct shale_box area;
-	uint64_t focused; /* model clock */
+	struct shale_box box;	    /* all of it, for fullscreen windows */
+	struct shale_box area;	    /* what panels leave free */
+	uint64_t focused;	    /* model clock */
 };
 
 /* A screen showed a workspace. The newest one that has a section there is shown. */
@@ -64,14 +77,18 @@ struct shale_workspace {
 struct shale_section {
 	shale_id id, workspace;
 	shale_id root; /* node */
+	enum shale_section_layout layout;
 	int preference_count;
 	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE]; /* screen names, best first */
 };
 
 struct shale_window {
-	shale_id id, section;
+	shale_id id;
+	shale_id section; /* 0 = scratch */
 	shale_id node; /* its cell. A window that floats keeps the cell as its place in the tree */
 	enum shale_window_mode mode;
+	bool sticky;	     /* floating: visible on every workspace of its screen */
+	uint64_t fullscreen; /* model clock; 0 = no. It returns to the mode, the cell and the box */
 	struct shale_box box; /* floating, relative to the screen; width 0 = default */
 	int box_screen_width, box_screen_height; /* the screen size it was set on */
 	uint64_t focused;			 /* model clock */
@@ -89,18 +106,21 @@ struct shale_node {
 
 struct shale_screen_place {
 	shale_id workspace;
+	shale_id cover; /* the fullscreen window in front */
 };
 
 struct shale_section_place {
 	shale_id screen; /* 0 = parked */
 	int preference;	 /* index of the preference that matched */
 	bool visible;
+	shale_id monocle; /* the window that monocle shows */
 	struct shale_box area;
 };
 
 struct shale_window_place {
 	shale_id screen;
 	bool visible;
+	bool covered; /* visible, but below a fullscreen window */
 	struct shale_box box;
 };
 
@@ -126,20 +146,24 @@ struct shale_layout_settings {
 	int min_width, min_height;
 	double min_ratio; /* of the section; the larger minimum counts */
 	double split_ratio;
+	double floating_width, floating_height; /* default box, as a share of the screen */
+	double scratch_width, scratch_height;
 };
 
 struct shale_model {
 	struct shale_table screens, views, workspaces, sections, windows, nodes;
 	struct shale_layout_settings layout; /* call shale_model_update after a change */
 	uint64_t clock;
-	shale_id focus; /* 0 = the newest focused screen decides */
+	shale_id focus;	    /* 0 = the newest focused screen decides */
+	bool focus_covered; /* the user focused it below a fullscreen window */
 	struct shale_arrangement now;
 };
 
 /* What an output reports. */
 struct shale_display {
 	const char *identity, *port;
-	struct shale_box area; /* the part that panels leave free */
+	struct shale_box box;
+	struct shale_box area; /* inside the box: the part that panels leave free */
 };
 
 static inline uint32_t shale_id_row(shale_id id) { return id & 0xffff; }
@@ -229,18 +253,28 @@ shale_id shale_section_find_for(const struct shale_model *model,
 				const struct shale_arrangement *arrangement, shale_id workspace,
 				shale_id screen);
 bool shale_section_swap(struct shale_model *model, shale_id first, shale_id second);
+bool shale_section_set_layout(struct shale_model *model, shale_id id,
+			      enum shale_section_layout layout);
 bool shale_section_rotate_windows(struct shale_model *model, shale_id id, bool forward);
 
-/* Section 0 is the focused one. In another section the window does not take the focus. It floats
- * when no cell has room for two. */
-shale_id shale_window_open(struct shale_model *model, shale_id section);
+/* Section 0 is the focused one. The window takes the focus there, except below a fullscreen window
+ * or as a scratch window. A tiled one floats when no cell has room for two. */
+shale_id shale_window_open(struct shale_model *model, shale_id section,
+			   enum shale_window_mode mode);
 bool shale_window_close(struct shale_model *model, shale_id id);
+/* This also shows a hidden workspace or a scratch window. */
 bool shale_window_focus(struct shale_model *model, shale_id id);
+bool shale_window_hide_scratch(struct shale_model *model, shale_id id);
 bool shale_window_focus_toward(struct shale_model *model, enum shale_direction direction,
 			       bool cross_screens);
 bool shale_window_focus_next(struct shale_model *model, bool forward);
+/* Ends fullscreen. A scratch window goes to the focused section and takes the focus. */
 bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_window_mode mode);
-/* The box of a floating window, in the coordinates of the screens. */
+bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fullscreen);
+/* A tiled window floats from then on. */
+bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky);
+/* The box of a floating window, in the coordinates of the screens. A pseudo-tiled one takes the
+ * size. */
 bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box);
 bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_id section);
 /* Next to a tiled window, on that side of it. */

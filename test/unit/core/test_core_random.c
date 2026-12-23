@@ -53,16 +53,6 @@ static shale_id pick(const struct shale_table *table) {
 	return 0;
 }
 
-static shale_id pick_visible_window(const struct shale_model *model) {
-	for (int tries = 0; tries < 8; tries++) {
-		shale_id id = pick(&model->windows);
-		if (id != 0 && model->now.windows[shale_id_row(id)].visible) {
-			return id;
-		}
-	}
-	return 0;
-}
-
 static bool inside(struct shale_box inner, struct shale_box outer) {
 	return inner.x >= outer.x && inner.y >= outer.y &&
 	       inner.x + inner.width <= outer.x + outer.width &&
@@ -100,15 +90,33 @@ static void check_windows(const struct shale_model *model) {
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place =
 		    &model->now.windows[shale_id_row(window->id)];
-		CHECK(shale_section_find(model, window->section) != NULL);
-		CHECK(window->mode != SHALE_WINDOW_TILED || window->node != 0);
+		bool scratch = window->mode == SHALE_WINDOW_SCRATCH;
+		bool has_cell_mode =
+		    window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
+		CHECK(scratch ? window->section == 0
+			      : shale_section_find(model, window->section) != NULL);
+		CHECK(!has_cell_mode || window->node != 0);
+		CHECK(!window->sticky || window->mode == SHALE_WINDOW_FLOATING);
+		CHECK(!scratch || (window->node == 0 && window->fullscreen == 0));
+		CHECK(!scratch || place->visible == (model->now.focus == window->id));
+		CHECK(!window->sticky || window->fullscreen != 0 ||
+		      place->visible == (place->screen != 0));
 		parked_windows += place->screen == 0;
 		if (!place->visible) {
 			continue;
 		}
 		CHECK(place->box.width > 0 && place->box.height > 0);
-		CHECK(inside(place->box, shale_screen_find(model, place->screen)->area));
-		if (window->mode == SHALE_WINDOW_TILED) {
+		const struct shale_screen *screen = shale_screen_find(model, place->screen);
+		shale_id cover = model->now.screens[shale_id_row(screen->id)].cover;
+		CHECK(place->covered == (cover != 0 && cover != window->id && !scratch));
+		if (window->fullscreen != 0) {
+			CHECK(memcmp(&place->box, &screen->box, sizeof(place->box)) == 0);
+			CHECK(cover != 0);
+			continue;
+		}
+		CHECK(inside(place->box, screen->area));
+		if (has_cell_mode) {
+			/* In monocle this also proves that only one is visible. */
 			tiled[tiled_count++] = place->box;
 		}
 	}
@@ -167,11 +175,14 @@ static void check_focus(const struct shale_model *model) {
 		CHECK(shale_window_find(model, now->focus) != NULL);
 		CHECK(now->windows[shale_id_row(now->focus)].visible);
 		CHECK(now->windows[shale_id_row(now->focus)].screen == now->focus_screen);
+		CHECK(!now->windows[shale_id_row(now->focus)].covered || model->focus_covered);
 		return;
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &now->windows[shale_id_row(window->id)];
-		CHECK(!place->visible || place->screen != now->focus_screen);
+		/* A sticky window of another workspace waits for the user. */
+		CHECK(!place->visible || place->screen != now->focus_screen ||
+		      (window->sticky && !now->sections[shale_id_row(window->section)].visible));
 	}
 }
 
@@ -221,7 +232,7 @@ static bool same_picture(const struct picture *a, const struct picture *b) {
 }
 
 static struct shale_display display_of(const struct shale_screen *screen) {
-	return (struct shale_display){screen->identity, screen->port, screen->area};
+	return (struct shale_display){screen->identity, screen->port, screen->box, screen->area};
 }
 
 static void toggle_screen(struct shale_model *model, shale_id id) {
@@ -268,8 +279,10 @@ static void check_round_trip(struct shale_model *model) {
 	round_trips++;
 }
 
-static void add_screen(struct shale_model *model, const char *name, struct shale_box area) {
-	struct shale_display display = {name, name, area};
+static void add_screen(struct shale_model *model, const char *name, struct shale_box box) {
+	struct shale_display display = {name, name, box, box};
+	display.area.y += 30;
+	display.area.height -= 30;
 	CHECK(shale_screen_set_name(model, shale_screen_connect(model, display), name));
 }
 
@@ -330,10 +343,22 @@ static struct shale_box random_box(const struct shale_model *model) {
 				  1 + below(5000), 1 + below(3000)};
 }
 
+static enum shale_window_mode random_mode(void) {
+	return below(2) ? SHALE_WINDOW_TILED : (enum shale_window_mode)below(4);
+}
+
 static void change_section(struct shale_model *model, shale_id window) {
 	const struct shale_section *section =
 	    shale_section_find(model, shale_window_find(model, window)->section);
-	switch (below(6)) {
+	if (section == NULL) {
+		return;
+	}
+	switch (below(8)) {
+	case 6:
+	case 7:
+		shale_section_set_layout(model, section->id,
+					 below(3) ? SHALE_LAYOUT_TREE : SHALE_LAYOUT_MONOCLE);
+		break;
 	case 0:
 		shale_node_rotate(model, section->root, 90 * (1 + below(3)));
 		break;
@@ -357,7 +382,14 @@ static void change_section(struct shale_model *model, shale_id window) {
 
 static void change_window(struct shale_model *model, shale_id window) {
 	enum shale_direction direction = (enum shale_direction)below(4);
-	switch (below(10)) {
+	switch (below(13)) {
+	case 10:
+	case 11:
+		shale_window_set_fullscreen(model, window, below(2) == 0);
+		break;
+	case 12:
+		shale_window_set_sticky(model, window, below(2) == 0);
+		break;
 	case 0:
 		shale_window_move_to_section(model, window, pick(&model->sections));
 		break;
@@ -379,8 +411,7 @@ static void change_window(struct shale_model *model, shale_id window) {
 		shale_window_preselect(model, window, direction, below(101) / 100.0);
 		break;
 	case 8:
-		shale_window_set_mode(model, window,
-				      below(3) ? SHALE_WINDOW_TILED : SHALE_WINDOW_FLOATING);
+		shale_window_set_mode(model, window, random_mode());
 		break;
 	default:
 		shale_window_set_box(model, window, random_box(model));
@@ -394,7 +425,7 @@ static int random_step(struct shale_model *model) {
 	int action = below(16);
 	if (window == 0 || (action < 4 && window_count(model) < WINDOWS_MAX)) {
 		shale_id section = below(4) ? 0 : pick(&model->sections);
-		CHECK(shale_window_open(model, section) != 0);
+		CHECK(shale_window_open(model, section, random_mode()) != 0);
 		return 1;
 	}
 	if (action < 5) {
@@ -406,8 +437,8 @@ static int random_step(struct shale_model *model) {
 	if (action < 7) {
 		shale_workspace_show(model, pick(&model->workspaces));
 	} else if (action == 7) {
-		window = pick_visible_window(model);
-		if (window != 0) {
+		/* Any window that a connected screen can show, also a hidden one. */
+		if (model->now.windows[shale_id_row(window)].screen != 0) {
 			CHECK(shale_window_focus(model, window) && model->now.focus == window);
 		}
 	} else if (action == 8) {
@@ -473,7 +504,7 @@ static void measure(void) {
 	random_state = 1;
 	setup(&model, true);
 	for (int i = 0; i < WINDOWS; i++) {
-		shale_window_open(&model, pick(&model.sections));
+		shale_window_open(&model, pick(&model.sections), SHALE_WINDOW_TILED);
 	}
 	clock_gettime(CLOCK_MONOTONIC, &start);
 	for (int i = 0; i < ROUNDS; i++) {
