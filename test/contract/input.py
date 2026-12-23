@@ -596,6 +596,10 @@ GAMES = [
     ('the session locks', 'hand: lock; heard hand locked; hand: unlock',
      {'a': 'leave; enter 35 30; locked-pointer', 'hand': 'locked'}),
     ('the window lets it go', 'a: free; pointer_by 5 0', {'a': 'relative 5 0; motion 40 30'}),
+    ('and asks for a place', 'a: lock-pointer a; a: hint a 100 80; a: free; pointer_by 5 0',
+     {'a': 'locked-pointer; motion 100 80; relative 5 0; motion 105 80'}),
+    ('for one outside of it', 'a: lock-pointer a; a: hint a 5000 80; a: free; pointer_by 5 0',
+     {'a': 'locked-pointer; relative 5 0; motion 110 80'}),
     # A window keeps the pointer in a part of it
     ('a motion ends at the edge of the part', 'to a 30 30; a: confine a 20 20 20 20; pointer_by 100 0',
      {'a': 'motion 30 30; confined; relative 100 0; motion 39 30'}),
@@ -608,6 +612,8 @@ GAMES = [
     ('once, and the part goes away',
      'a: free; to a 30 30; a: confine a once; a: confine a 60 60 20 20; pointer_by 100 0',
      {'a': 'motion 30 30; confined; unconfined; relative 100 0; motion 130 30'}),
+    ('the window closes with its lock', 'a: free; to a 30 30; a: lock-pointer a; a: hint a 100 80; a: close a; settle',
+     {'a': 'motion 30 30; locked-pointer; closed; unlocked-pointer -', 'b': 'enter 30 30'}),
 ]
 
 
