@@ -160,6 +160,7 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 /* What follows the windows and the input. True: something was behind. */
 static bool sync_followers(struct shale_server *server) {
 	bool changed = shale_popups_sync(server);
+	changed |= shale_input_method_update_popups(server);
 	if (shale_input_is_modal(server)) {
 		changed |= shale_dnd_cancel(server);
 	}

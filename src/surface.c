@@ -837,6 +837,7 @@ bool shale_animation_tick(struct shale_server *server) {
 	}
 	if (moved || ctx.any_active) {
 		shale_popups_sync(server);
+		shale_input_method_update_popups(server);
 	}
 	server->animation_tick_valid = true;
 	server->animation_tick_ms = now;

@@ -2059,7 +2059,7 @@ struct wl_signal *shale_text_input_signal(struct shale_server *server);
 
 bool shale_input_method_init(struct shale_server *server);
 void shale_input_method_finish(struct shale_server *server);
-void shale_input_method_update_popups(struct shale_server *server);
+bool shale_input_method_update_popups(struct shale_server *server); /* true: one changed */
 bool shale_input_method_key(struct shale_server *server, struct shale_keyboard *keyboard,
 			    struct wlr_keyboard_key_event *event);
 bool shale_input_method_modifiers(struct shale_server *server, struct wlr_keyboard *keyboard);
