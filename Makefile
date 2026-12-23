@@ -64,7 +64,7 @@ RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 %/build.ninja:
 	$(DEV) meson setup $* $(if $(findstring release,$*),$(RELEASE))
 
-.PHONY: build build-release run run-release clean
+.PHONY: build build-release run run-release promote rollback clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
@@ -80,6 +80,13 @@ run: ## Build and start shale: nested in a session, or a DRM session on a TTY (A
 run-release: ## Same as run, with the release build
 	$(MAKE) build-release DEV= B=$(RUN_B)
 	scripts/run-session.sh $(RUN_B)-release $(ARGS)
+
+promote: ## Install the release build beside the older ones; the next login starts it
+	$(MAKE) build-release DEV= B=$(RUN_B)
+	scripts/promote.sh $(RUN_B)-release $$(git describe --always --dirty)
+
+rollback: ## The next login starts the version before; a second rollback undoes this
+	scripts/promote.sh --rollback
 
 clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov

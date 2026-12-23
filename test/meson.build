@@ -580,6 +580,8 @@ test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('doc_gates_check', find_program('doc_gates_check.sh'), suite: 'unit', timeout: 60)
 test('meson_path_check', find_program('meson_path_check.sh'), suite: 'unit', timeout: 10)
 test('make_secrets', find_program('make_secrets.sh'), suite: 'unit', timeout: 10)
+test('promote', find_program('promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 60,
+  depends: [shale_exe, shalec_exe])
 test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)
 if bundled
   # After the build of all tests: it reads each test binary of this folder.
