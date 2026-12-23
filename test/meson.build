@@ -125,8 +125,7 @@ test_lua_config_exe = executable(
   files('test_lua_config.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('lua_config', test_lua_config_exe, suite: 'unit', timeout: 40,
-  env: {'SHALE_CONFIG_DOC': meson.project_source_root() / 'docs/configuration-and-features.md'})
+test('lua_config', test_lua_config_exe, suite: 'unit')
 
 wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
@@ -366,7 +365,7 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'contract_events': ['subscribe', 'reload', 'queue'],
+    'contract_events': ['subscribe', 'queue'],
     'contract_monitor': ['monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
     'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
     'contract_groups': ['daily_bugs', 'group'],
@@ -397,8 +396,6 @@ if wayland_client.found()
     {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
     {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
-    {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},
-    {'name': 'contract_check_config', 'prog': 'contract_check_config.sh', 'bins': []},
     {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
     {'name': 'border_corner_contract', 'prog': 'border_corner_contract.py', 'bins': headless},
     {'name': 'dock_walk_contract', 'prog': 'dock_walk_contract.py', 'timeout': 120, 'bins': headless},
@@ -510,6 +507,9 @@ if wayland_client.found()
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'commands', 'prog': 'contract/commands.py', 'bins': devices}
+    foreach part : ['lines', 'files', 'random']
+      contract_tests += {'name': 'config_' + part, 'prog': 'contract/config_file.py', 'args': [part], 'bins': devices, 'timeout': 120}
+    endforeach
     contract_tests += {'name': 'contract_repeat', 'prog': 'contract/repeat.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
