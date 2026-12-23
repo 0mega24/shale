@@ -100,11 +100,14 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, *b 500,0 500x300, +500,300 500x300"},
 
     /* resize, rotate, flip, balance, equalize */
-    {"a ratio", "one", "open a; open b; ratio b 0.3", "primary 1: a 0,0 300x600, *b 300,0 700x600"},
-    {"of the split that shows", "one", "open a; open b; open c; float c; ratio b 0.3; tile c",
-     "primary 1: a 0,0 300x600, b 300,0 700x300, *c 300,300 700x300"},
-    {"or of the preselected space", "one",
+    {"a ratio is the share of that window", "one", "open a; open b; ratio b 0.3",
+     "primary 1: a 0,0 700x600, *b 700,0 300x600"},
+    {"in the split that shows", "one", "open a; open b; open c; float c; ratio b 0.3; tile c",
+     "primary 1: a 0,0 700x600, b 700,0 300x300, *c 700,300 300x300"},
+    {"or beside its preselected space", "one",
      "open a; refused ratio a 0.3; preselect a west 0.5; ratio a 0.3; refused ratio a 2",
+     "primary 1: *a 700,0 300x600"},
+    {"which has a share too", "one", "open a; preselect a west 0.5; ratio +a 0.3",
      "primary 1: *a 300,0 700x600"},
     {"no resize in monocle", "one", "open a; open b; monocle; refused resize a east 20; tree",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
@@ -136,6 +139,127 @@ static const struct test_case CASES[] = {
     {"equalize halves each split", "one", "open a; open b; resize a east 100; equalize",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
 
+    /* a split with more than two children */
+    {"the others share the space of one that closes", "one",
+     "open a; split a east 3; open b; open c; close b",
+     "primary 1: a 0,0 500x600, *c 500,0 500x600"},
+    {"in proportion", "one", "open a; split a east 3; open b; open c; ratio a 0.5; close c",
+     "primary 1: a 0,0 667x600, *b 667,0 333x600"},
+    {"also of an empty cell", "one", "open a; split a east 3; remove e1",
+     "primary 1: *a 0,0 500x600, +500,0 500x600"},
+    {"a resize moves one boundary", "one",
+     "open a; split a east 3; open b; open c; resize a east 100",
+     "primary 1: a 0,0 433x600, b 433,0 234x600, *c 667,0 333x600"},
+    {"on each side of the middle one", "one",
+     "open a; split a east 3; open b; open c; resize b east 50; resize b west -100",
+     "primary 1: a 0,0 233x600, b 233,0 484x600, *c 717,0 283x600"},
+    {"up to the minimum of the next one", "one",
+     "open a; split a east 3; open b; open c; resize a east 9000",
+     "primary 1: a 0,0 567x600, b 567,0 100x600, *c 667,0 333x600"},
+    {"also beside one with a share below the minimum", "one",
+     "open a; split a east 3; open b; open c; ratio b 0.05; resize a east -100",
+     "primary 1: a 0,0 375x600, b 375,0 200x600, *c 575,0 425x600"},
+    {"and without a minimum: a pixel for each window", "one",
+     "minimum 0x0 0x0; open a; split a east 3; open b; open c; resize b east 9000; resize b west "
+     "-9000",
+     "primary 1: a 0,0 1x600, b 1,0 998x600, *c 999,0 1x600"},
+    {"the others keep their proportion around a ratio", "one",
+     "open a; split a east 3; open b; open c; ratio a 0.2; ratio b 0.6",
+     "primary 1: a 0,0 133x600, b 133,0 600x600, *c 733,0 267x600"},
+    {"and have the minimum beside one with all", "one",
+     "open a; split a east 3; open b; open c; ratio a 1",
+     "primary 1: a 0,0 800x600, b 800,0 100x600, *c 900,0 100x600"},
+    {"which can give it back", "one",
+     "open a; split a east 3; open b; open c; ratio a 1; ratio a 0.5",
+     "primary 1: a 0,0 500x600, b 500,0 250x600, *c 750,0 250x600"},
+    {"the others keep their proportion below it", "one",
+     "open a; split a east 3; open b; open c; ratio b 0.5; ratio a 1; ratio a 0.25",
+     "primary 1: a 0,0 250x600, b 250,0 500x600, *c 750,0 250x600"},
+    {"also when it closes", "one",
+     "open a; split a east 3; open b; open c; ratio b 0.5; ratio a 1; close a",
+     "primary 1: b 0,0 667x600, *c 667,0 333x600"},
+    {"all get the same", "one", "open a; split a east 3; open b; open c; ratio a 0.6; equalize b",
+     "primary 1: a 0,0 333x600, b 333,0 334x600, *c 667,0 333x600"},
+    {"or as much as they have windows", "one",
+     "open a; split a east 3; open b; open c; open d; ratio a 0.6; balance a",
+     "primary 1: a 0,0 250x600, b 250,0 250x600, c 500,0 500x300, *d 500,300 500x300"},
+    {"a flip turns all of them around", "one",
+     "open a; split a east 3; open b; open c; ratio a 0.5; flip vertical",
+     "primary 1: a 500,0 500x600, b 250,0 250x600, *c 0,0 250x600"},
+    {"and a rotate takes them along", "one",
+     "open a; split a east 3; open b; open c; ratio a 0.5; rotate 270",
+     "primary 1: a 0,300 1000x300, b 0,150 1000x150, *c 0,0 1000x150"},
+    {"windows go round all of them", "one",
+     "open a; split a east 3; open b; open c; ratio a 0.5; circulate forward",
+     "primary 1: a 500,0 250x600, b 750,0 250x600, *c 0,0 500x600"},
+    {"and back again", "one",
+     "open a; split a east 3; open b; open c; ratio a 0.5; circulate backward",
+     "primary 1: a 750,0 250x600, b 0,0 500x600, *c 500,0 250x600"},
+    {"the middle one splits into two more of them", "one",
+     "open a; split a east 3; open b; open c; split b east 2; open d",
+     "primary 1: a 0,0 333x600, b 333,0 167x600, c 667,0 333x600, *d 500,0 167x600"},
+    {"so all four are the same", "one",
+     "open a; split a east 3; open b; open c; split b west 2; open d; equalize d",
+     "primary 1: a 0,0 250x600, b 500,0 250x600, c 750,0 250x600, *d 250,0 250x600"},
+    {"across it is a split of its own", "one",
+     "open a; split a east 3; open b; open c; split b south 2; open d; ratio b 0.7; equalize "
+     "c^",
+     "primary 1: a 0,0 333x600, b 333,0 334x300, c 667,0 333x600, *d 333,300 334x300"},
+    {"one of a pair makes it three", "one", "open a; open b; split b east 2; open c; equalize a",
+     "primary 1: a 0,0 333x600, b 333,0 334x600, *c 667,0 333x600"},
+    {"a new window splits one cell in two", "one",
+     "open a; split a east 3; open b; open c; open d; equalize a",
+     "primary 1: a 0,0 333x600, b 333,0 334x600, c 667,0 333x300, *d 667,300 333x300"},
+    {"also in a preselected space", "one",
+     "open a; split a east 3; open b; open c; preselect b east 0.4; choose b; open d; ratio a 0.5",
+     "primary 1: a 0,0 500x600, b 500,0 100x600, c 750,0 250x600, *d 600,0 150x600"},
+    {"that space goes, and the three stay", "one",
+     "open a; split a east 3; open b; open c; preselect b south 0.3; preselect b cancel; "
+     "ratio b 0.5",
+     "primary 1: a 0,0 250x600, b 250,0 500x600, *c 750,0 250x600"},
+    {"swap between two of these splits", "one",
+     "open a; open b; split a south 3; split b south 3; open c; open d; open e; open f; swap "
+     "c e",
+     "primary 1: a 0,0 500x200, b 500,0 500x200, c 500,200 500x200, d 0,400 500x200, e 0,200 "
+     "500x200, *f 500,400 500x200"},
+    {"move from one into the other", "one",
+     "open a; open b; split a south 3; split b south 3; open c; open d; open e; open f; "
+     "next-to c e",
+     "primary 1: a 0,0 500x300, b 500,0 500x200, c 750,200 250x200, d 0,300 500x300, e "
+     "500,200 250x200, *f 500,400 500x200"},
+    {"drop from one into the other", "one",
+     "open a; open b; split a south 3; split b south 3; open c; open d; open e; open f; "
+     "beside c e south",
+     "primary 1: a 0,0 500x300, b 500,0 500x200, c 500,300 500x100, d 0,300 500x300, e "
+     "500,200 500x100, *f 500,400 500x200"},
+    {"a drop beside its own neighbour is no move", "one",
+     "open a; split a east 3; open b; open c; refused beside c b east; refused beside a b "
+     "west; refused beside b c west",
+     "primary 1: a 0,0 333x600, b 333,0 334x600, *c 667,0 333x600"},
+    {"but on the other side it is", "one",
+     "open a; split a east 3; open b; open c; beside c a east",
+     "primary 1: a 0,0 250x600, b 500,0 500x600, *c 250,0 250x600"},
+    {"the space of one that floats is shared", "one",
+     "open a; split a east 3; open b; open c; float b",
+     "primary 1: a 0,0 500x600, b 250,120 500x360, *c 500,0 500x600"},
+    {"and there again when it comes back", "one",
+     "open a; split a east 3; open b; open c; float b; ratio a 0.7; tile b",
+     "primary 1: a 0,0 467x600, b 467,0 333x600, *c 800,0 200x600"},
+    {"also after a resize across it", "one",
+     "open a; split a east 3; open b; open c; float b; resize a east 100; tile b",
+     "primary 1: a 0,0 400x600, b 400,0 333x600, *c 733,0 267x600"},
+    {"three come back from an unplug", "desktop",
+     "show 4; open a 4/secondary; split a east 3; open b 4/secondary; "
+     "open c 4/secondary; ratio b 0.5; unplug "
+     "secondary; plug secondary; resize b east 50",
+     "primary 4; secondary 4: a 1000,0 250x600, b 1250,0 550x600, c 1800,0 200x600; "
+     "reference 4"},
+    {"and close there on the other monitor", "desktop",
+     "show 4; open a 4/secondary; split a east 3; open b 4/secondary; "
+     "open c 4/secondary; ratio b 0.5; unplug "
+     "secondary; close a; plug secondary",
+     "primary 4; secondary 4: b 1000,0 667x600, c 1667,0 333x600; reference 4"},
+
     /* swap, rotate windows, move, direction */
     {"swap", "one", "open a; open b; open c; swap a c",
      "primary 1: a 500,300 500x300, b 500,0 500x300, *c 0,0 500x600"},
@@ -158,13 +282,13 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,300 500x300, b 500,0 500x600, *c 0,0 500x300"},
     {"not next to itself", "one", "open a; open b; refused next-to a a",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"half a pixel goes to the first side", "one", "open a; open b; ratio b 0.1875",
+    {"half a pixel goes to the first side", "one", "open a; open b; ratio a 0.1875",
      "primary 1: a 0,0 188x600, *b 188,0 812x600"},
     {"move beside", "one", "open a; open b; beside a b south",
      "primary 1: a 0,300 1000x300, *b 0,0 1000x300"},
     {"balance leaves the split of a window that floats", "one",
      "open a; open b; open c; ratio c 0.3; float c; balance; tile c",
-     "primary 1: a 0,0 500x600, b 500,0 500x180, *c 500,180 500x420"},
+     "primary 1: a 0,0 500x600, b 500,0 500x420, *c 500,420 500x180"},
     {"beside a preselection the same side counts as another place", "one",
      "open a; open b; preselect b south 0.5; beside a b west",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
@@ -240,15 +364,15 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, b 500,300 500x300, *c 500,0 500x300"},
     {"a flip of the split above that one", "one", "open a; open b; open c; flip-at c^^ vertical",
      "primary 1: a 500,0 500x600, b 0,0 500x300, *c 0,300 500x300"},
-    {"the ratio of a split is its own", "one",
-     "open a; open b; open c; ratio c^ 0.4; ratio c^^ 0.3",
-     "primary 1: a 0,0 300x600, b 300,0 700x240, *c 300,240 700x360"},
+    {"a split has a share, but not the one at the top", "one",
+     "open a; open b; open c; ratio c 0.4; ratio c^ 0.3; refused ratio c^^ 0.3",
+     "primary 1: a 0,0 700x600, b 700,0 300x360, *c 700,360 300x240"},
     {"balance and equalize from a window change the split above it", "one",
      "open a; open b; open c; ratio a 0.9; ratio c 0.9; equalize c; balance a",
      "primary 1: a 0,0 333x600, b 333,0 667x300, *c 333,300 667x300"},
     {"a preselected space is in a split with its window", "one",
-     "open a; open b; preselect b south 0.3; ratio b^ 0.6; ratio b^^ 0.2; open c",
-     "primary 1: a 0,0 200x600, b 200,0 800x360, *c 200,360 800x240"},
+     "open a; open b; preselect b south 0.3; ratio b 0.6; ratio b^ 0.2; open c",
+     "primary 1: a 0,0 800x600, b 800,0 200x360, *c 800,360 200x240"},
     {"a window that floats is in no split", "one",
      "open a; open b; float a; refused equalize a; tile a",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
@@ -606,7 +730,7 @@ static const struct test_case CASES[] = {
      "show 4; open a; open b; open c 4/secondary; reload no-4b",
      "primary 4: a 0,0 334x600, *b 334,0 333x600, c 667,0 333x600; secondary -; reference 4"},
     {"but the ratios in each tree stay", "desktop",
-     "show 4; open a; open b; ratio b 0.3; open c 4/secondary; reload no-4b",
+     "show 4; open a; open b; ratio a 0.3; open c 4/secondary; reload no-4b",
      "primary 4: a 0,0 200x600, *b 200,0 467x600, c 667,0 333x600; secondary -; reference 4"},
     {"and its empty cells go along", "desktop",
      "show 4; open a; monitor secondary; empty stay; reload no-4b",
@@ -1002,11 +1126,14 @@ static shale_id find_empty(const struct shale_model *model, shale_id id, int *nu
 	if (node == NULL || node->window != 0) {
 		return 0;
 	}
-	if (node->child[0] == 0) {
+	if (node->first == 0) {
 		return --*number == 0 ? id : 0;
 	}
-	shale_id found = find_empty(model, node->child[0], number);
-	return found != 0 ? found : find_empty(model, node->child[1], number);
+	shale_id found = 0;
+	shale_for_each_child(child, model, node) {
+		found = found != 0 ? found : find_empty(model, child->id, number);
+	}
+	return found;
 }
 
 /* A window, an empty cell as "e1", or the preselected space of one of them as "+a". */
@@ -1221,10 +1348,10 @@ static bool run_words(struct world *world, char words[5][16]) {
 						 direction_of(words[2]), strtod(words[3], NULL));
 	}
 	if (strcmp(verb, "resize") == 0) {
-		return shale_core_node_move_split(
+		return shale_core_node_move_edge(
 		    model,
-		    shale_core_node_find_split(model, cell != 0 ? cell : empty,
-					       direction_of(words[2])),
+		    shale_core_node_find_edge(model, cell != 0 ? cell : empty,
+					      direction_of(words[2]), 0),
 		    (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "ratio") == 0) {

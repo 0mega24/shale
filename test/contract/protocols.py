@@ -222,7 +222,7 @@ WINDOWS = [
     ('a parent after the child filled its tile', f'{NEW}; show b 640 720; {CHILD}; {FLOATS}'),
     ('a parent after a key: the child stays in its tile', f'{NEW}; show b; b.frame f; b.commit; expect f.done *; key 30; {CHILD}; sync; '
      'is b state tiled; box b 640 0 640 720'),
-    ('a parent after a command: the child stays in its tile', f'{NEW}; show b; node b -r 0.3; {CHILD}; sync; is b state tiled; '
+    ('a parent after a command: the child stays in its tile', f'{NEW}; show b; node b -r 0.7; {CHILD}; sync; is b state tiled; '
      'box b 384 0 896 720'),
     ('a child that grows over the monitor', f'{NEW}; {CHILD}; show b 80 60; buffer n 1500 900; {DRAW.format("n")}; box b 0 0 1280 720; '
      'is b state floating'),

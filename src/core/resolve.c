@@ -157,8 +157,9 @@ static int count_cells(const struct shale_model *model, struct shale_arrangement
 	} else if (shale_core_node_is_empty(node)) {
 		count = 1;
 	} else {
-		count = count_cells(model, result, node->child[0]) +
-			count_cells(model, result, node->child[1]);
+		shale_for_each_child(child, model, node) {
+			count += count_cells(model, result, child->id);
+		}
 	}
 	result->nodes[shale_id_row(id)].cells = count;
 	return count;
@@ -210,29 +211,40 @@ int shale_core_subspace_min_size(const struct shale_core_subspace *subspace, str
 	return pixels > share ? pixels : share;
 }
 
-void shale_box_split(struct shale_box box, struct split split, const int cells[2],
-		     struct shale_box parts[2]) {
-	int extent = shale_box_extent(box, split.stacked);
-	int minimum = extent >= split.minimum * 2 ? split.minimum : 0;
-	int low = minimum > cells[0] ? minimum : cells[0];
-	int high = extent - (minimum > cells[1] ? minimum : cells[1]);
-	int first = (int)lround(extent * split.ratio);
-	if (first < low) {
-		first = low;
+/* Cuts a box into parts, one after the other. */
+struct cutter {
+	struct shale_box box;
+	bool stacked;
+	double shares, shares_done;
+	int least; /* pixels that the parts still need */
+	int done;
+};
+
+static struct shale_box cut_part(struct cutter *cutter, double share, int least) {
+	int extent = shale_box_extent(cutter->box, cutter->stacked);
+	cutter->shares_done += share;
+	cutter->least -= least;
+	/* A tiny bit more: how a sum was rounded must not move an edge at half a pixel. */
+	int end = (int)lround(extent * cutter->shares_done / cutter->shares + 1e-6);
+	if (end < cutter->done + least) {
+		end = cutter->done + least;
 	}
-	if (first > high) {
-		first = high > 0 ? high : 0;
+	if (end > extent - cutter->least) {
+		end = extent - cutter->least;
 	}
-	parts[0] = parts[1] = box;
-	if (split.stacked) {
-		parts[0].height = first;
-		parts[1].y += first;
-		parts[1].height -= first;
+	if (end < cutter->done) {
+		end = cutter->done;
+	}
+	struct shale_box part = cutter->box;
+	if (cutter->stacked) {
+		part.y += cutter->done;
+		part.height = end - cutter->done;
 	} else {
-		parts[0].width = first;
-		parts[1].x += first;
-		parts[1].width -= first;
+		part.x += cutter->done;
+		part.width = end - cutter->done;
 	}
+	cutter->done = end;
+	return part;
 }
 
 /* 4. The tree of a subspace gives its tiled windows their boxes. */
@@ -253,20 +265,22 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 		return;
 	}
 	place->box = box;
-	struct shale_box parts[2];
-	if (node->child[0] == 0) {
+	if (node->first == 0) {
 		if (node->preselected) {
 			bool stacked = shale_direction_is_stacked(node->preselect_direction);
 			bool first = shale_direction_is_first(node->preselect_direction);
+			int extent = shale_box_extent(box, stacked);
+			int minimum = tiling_minimum(tiling, stacked);
+			minimum = extent >= minimum * 2 ? minimum : 0;
 			/* Each part keeps a pixel; when there is only one, the window has it. */
-			bool room = shale_box_extent(box, stacked) > 1;
-			const int cells[2] = {room || !first, room || first};
-			shale_box_split(box,
-					(struct split){stacked, node->preselect_ratio,
-						       tiling_minimum(tiling, stacked)},
-					cells, parts);
-			place->preselection = parts[first ? 0 : 1];
-			box = parts[first ? 1 : 0];
+			int before = shale_core_least_size(minimum, extent > 1 || !first);
+			int after = shale_core_least_size(minimum, extent > 1 || first);
+			struct cutter cutter = {box, stacked, 1, 0, before + after, 0};
+			double ratio = node->preselect_ratio;
+			struct shale_box one = cut_part(&cutter, ratio, before);
+			struct shale_box other = cut_part(&cutter, 1 - ratio, after);
+			place->preselection = first ? one : other;
+			box = first ? other : one;
 		}
 		place->content = box;
 		if (node->window != 0) {
@@ -274,18 +288,30 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 		}
 		return;
 	}
-	const struct shale_core_node_place *nodes = tiling->result->nodes;
-	parts[0] = parts[1] = box;
-	const int cells[2] = {nodes[shale_id_row(node->child[0])].cells,
-			      nodes[shale_id_row(node->child[1])].cells};
-	if (cells[0] > 0 && cells[1] > 0) {
-		shale_box_split(box,
-				(struct split){node->stacked, node->ratio,
-					       tiling_minimum(tiling, node->stacked)},
-				cells, parts);
+	const struct shale_core_node_place *places = tiling->result->nodes;
+	struct cutter cutter = {.box = box, .stacked = node->stacked};
+	int minimum = tiling_minimum(tiling, node->stacked), count = 0;
+	shale_for_each_child(child, tiling->model, node) {
+		count += places[shale_id_row(child->id)].cells > 0;
 	}
-	tile_node(tiling, node->child[0], parts[0]);
-	tile_node(tiling, node->child[1], parts[1]);
+	if (minimum * count > shale_box_extent(box, node->stacked)) {
+		minimum = 0;
+	}
+	shale_for_each_child(child, tiling->model, node) {
+		int cells = places[shale_id_row(child->id)].cells;
+		if (cells > 0) {
+			cutter.shares += child->share;
+			cutter.least += shale_core_least_size(minimum, cells);
+		}
+	}
+	shale_for_each_child(child, tiling->model, node) {
+		int cells = places[shale_id_row(child->id)].cells;
+		if (cells > 0) {
+			tile_node(
+			    tiling, child->id,
+			    cut_part(&cutter, child->share, shale_core_least_size(minimum, cells)));
+		}
+	}
 }
 
 static int clamp_position(long position, int start, int room) {

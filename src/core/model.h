@@ -116,11 +116,13 @@ struct shale_window {
 	uint64_t opened, focused;		   /* model clock */
 };
 
-/* A split with two children, a cell with one window, or an empty cell. */
+/* A split with two or more children, a cell with one window, or an empty cell. */
 struct shale_core_node {
-	shale_id id, parent, child[2], window;
-	double ratio; /* share of the first child */
-	bool stacked; /* the first child is above the second, not left of it */
+	shale_id id, parent, window;
+	shale_id first; /* child: the left one, or the one at the top. 0 = not a split */
+	shale_id next;	/* the child of the same split after this one */
+	double share;	/* of the space of its split. Those of all its children together are 1 */
+	bool stacked;	/* the children are one above the other, not side by side */
 	bool waits; /* empty cell: the next window that opens takes it. Otherwise it stays empty */
 	bool preselected;
 	enum shale_direction preselect_direction;
@@ -424,9 +426,9 @@ struct shale_part shale_core_subspace_next_part(const struct shale_model *model,
 struct shale_part shale_part_find(const struct shale_model *model, shale_id id);
 /* The tree of the subspace as the user sees it: a split, its only leaf, or none. */
 struct shale_part shale_core_subspace_find_root(const struct shale_model *model, shale_id subspace);
-/* The first (0) or the second (1) side of a split. */
-struct shale_part shale_part_find_side(const struct shale_model *model, struct shale_part split,
-				       int side);
+/* The children of a split that show, from 0. After the last one comes a part with the id 0. */
+struct shale_part shale_part_find_child(const struct shale_model *model, struct shale_part split,
+					int index, double *share);
 /* The split that it is in, or none. A preselected space and its cell are in a split of their own.
  */
 struct shale_part shale_part_find_parent(const struct shale_model *model, struct shale_part part);
@@ -446,7 +448,8 @@ shale_id shale_core_subspace_insert_empty_cell(struct shale_model *model, shale_
 					       shale_id beside, bool waits);
 /* The next window goes there. */
 bool shale_core_node_choose(struct shale_model *model, shale_id id);
-/* Splits a cell into equal ones. The new ones wait for windows, on that side of the old one. */
+/* Splits a cell into equal ones. The new ones wait for windows, on that side of the old one. In a
+ * split of that direction they are more children of it. */
 bool shale_core_node_split_even(struct shale_model *model, shale_id id, enum shale_direction side,
 				int count);
 bool shale_core_node_set_waiting(struct shale_model *model, shale_id id, bool waits);
@@ -459,17 +462,20 @@ bool shale_core_node_cancel_preselect(struct shale_model *model, shale_id id);
  * preselected space, and in the one of its own cell that ends. */
 bool shale_core_node_swap(struct shale_model *model, shale_id first, shale_id second);
 
-/* The split that borders the cell on that side, or 0. In monocle none does. */
-shale_id shale_core_node_find_split(const struct shale_model *model, shale_id cell,
-				    enum shale_direction side);
-/* A positive delta moves it right or down. It stops at the minimum size of both sides. */
-bool shale_core_node_move_split(struct shale_model *model, shale_id split, int delta);
-/* A split, or the one that a window or a cell is in. A preselected space that takes room makes one.
- */
+/* The node before the edge that borders the cell on that side: the edge is the right or lower side
+ * of that node. 0 = there is none, as in monocle. `split`: only an edge between two children of it,
+ * 0 = the nearest edge. */
+shale_id shale_core_node_find_edge(const struct shale_model *model, shale_id cell,
+				   enum shale_direction side, shale_id split);
+/* Moves the edge after the node, right or down when delta is positive. Only the node and the next
+ * one change their size, down to the minimum. */
+bool shale_core_node_move_edge(struct shale_model *model, shale_id id, int delta);
+/* The share of that node in its split. The others keep their proportion. A cell and its preselected
+ * space share the cell. */
 bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
 
 bool shale_core_node_rotate(struct shale_model *model, shale_id id, int degrees);
-/* The same split and all splits below it. */
+/* A split and all splits below it: the one of the id, or the one that a window or a cell is in. */
 bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis);
 bool shale_core_node_equalize(struct shale_model *model, shale_id id);
 bool shale_core_node_balance(struct shale_model *model, shale_id id);

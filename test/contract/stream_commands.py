@@ -44,7 +44,7 @@ def check_answers(session, client):
     tree = session.query('-T')['root']
     split = f"{ids['a']}.parent"
     assert 'id' not in tree
-    assert {tree['first_child']['id'], tree['second_child']['id']} == {hex(id) for id in ids.values()}, tree
+    assert {child['id'] for child in tree['children']} == {hex(id) for id in ids.values()}, tree
     assert session.ipc('node', split, '-E') == '' and stream.do('node', split, '-E')['ok']
     assert stream.do('node', split, '-f')['ok'] is False
     # Each kind of place for a window takes the id of the window.

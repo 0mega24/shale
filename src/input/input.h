@@ -14,11 +14,13 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_RESIZE_TILED,
 };
 
-/* The splits beside and above or below the window, which follow the pointer. 0 = none. */
+/* The edges beside and above or below the window, which follow the pointer. The tree can change in
+ * between, so an edge is kept as a split and a side of its child that has the window. */
 struct shale_tiled_resize {
 	shale_id window;
-	shale_id splits[2];
-	double offsets[2]; /* from the pointer to the split */
+	shale_id splits[2]; /* 0 = none */
+	enum shale_direction sides[2];
+	double offsets[2]; /* from the pointer to the edge */
 };
 
 enum shale_chord_flag {

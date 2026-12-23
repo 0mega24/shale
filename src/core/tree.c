@@ -1,8 +1,75 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The split tree of a subspace: insert, unlink, walk and turn. */
+#include <math.h>
 #include <stdlib.h>
 
 #include "internal.h"
+
+/* A share is never 0, so that the others can always grow in proportion. */
+static double positive_share(double share) {
+	const double least = 1e-12;
+	return share > least ? share : least;
+}
+
+struct shale_core_node *shale_core_node_end(const struct shale_model *model,
+					    const struct shale_core_node *split, bool forward) {
+	struct shale_core_node *end = NULL;
+	shale_for_each_child(child, model, split) {
+		end = child;
+		if (forward) {
+			break;
+		}
+	}
+	return end;
+}
+
+struct shale_core_node *shale_core_node_neighbor(const struct shale_model *model,
+						 const struct shale_core_node *node, bool forward) {
+	const struct shale_core_node *parent = shale_core_node_find(model, node->parent);
+	if (forward || parent == NULL) {
+		return forward ? shale_core_node_find(model, node->next) : NULL;
+	}
+	struct shale_core_node *before = NULL;
+	shale_for_each_child(child, model, parent) {
+		if (child->id == node->id) {
+			break;
+		}
+		before = child;
+	}
+	return before;
+}
+
+static bool has_space(const struct shale_model *model, const struct shale_core_node *node) {
+	return model->now.nodes[shale_id_row(node->id)].cells > 0;
+}
+
+struct shale_core_node *shale_core_node_shown_neighbor(const struct shale_model *model,
+						       const struct shale_core_node *node,
+						       bool forward) {
+	struct shale_core_node *neighbor = shale_core_node_neighbor(model, node, forward);
+	while (neighbor != NULL && !has_space(model, neighbor)) {
+		neighbor = shale_core_node_neighbor(model, neighbor, forward);
+	}
+	return neighbor;
+}
+
+const struct shale_core_node *shale_core_node_sharing(const struct shale_model *model,
+						      const struct shale_core_node *node) {
+	while (node != NULL && shale_core_node_shown_neighbor(model, node, true) == NULL &&
+	       shale_core_node_shown_neighbor(model, node, false) == NULL) {
+		node = shale_core_node_find(model, node->parent);
+	}
+	return node;
+}
+
+/* Of all children that have space. */
+static double shown_shares(const struct shale_model *model, const struct shale_core_node *split) {
+	double shares = 0;
+	shale_for_each_child(child, model, split) {
+		shares += has_space(model, child) ? child->share : 0;
+	}
+	return shares;
+}
 
 static int tiled_below(const struct shale_model *model, shale_id id) {
 	const struct shale_core_node *node = shale_core_node_find(model, id);
@@ -12,19 +79,26 @@ static int tiled_below(const struct shale_model *model, shale_id id) {
 	if (node->window != 0) {
 		return shale_window_is_tiled(shale_window_find(model, node->window));
 	}
-	return tiled_below(model, node->child[0]) + tiled_below(model, node->child[1]);
+	int count = 0;
+	shale_for_each_child(child, model, node) { count += tiled_below(model, child->id); }
+	return count;
 }
 
-/* `node` takes the place of `old` below its parent, or as the root. */
+/* The field that names the node: of the child before it, its split or its subspace. */
+static shale_id *link_to(struct shale_model *model, struct shale_core_subspace *subspace,
+			 const struct shale_core_node *node) {
+	struct shale_core_node *parent = shale_core_node_find(model, node->parent);
+	struct shale_core_node *before = shale_core_node_neighbor(model, node, false);
+	return parent == NULL ? &subspace->root : before == NULL ? &parent->first : &before->next;
+}
+
+/* `node` takes the place of `old` and its share. */
 static void replace_node(struct shale_model *model, struct shale_core_subspace *subspace,
 			 const struct shale_core_node *old, struct shale_core_node *node) {
+	*link_to(model, subspace, old) = node->id;
 	node->parent = old->parent;
-	struct shale_core_node *parent = shale_core_node_find(model, old->parent);
-	if (parent == NULL) {
-		subspace->root = node->id;
-	} else {
-		parent->child[parent->child[1] == old->id] = node->id;
-	}
+	node->next = old->next;
+	node->share = old->share;
 }
 
 /* The cell of the newest focused tiled window of the subspace, or 0. */
@@ -43,19 +117,26 @@ static shale_id newest_cell(const struct shale_model *model, shale_id subspace, 
 
 static int open_cells(const struct shale_model *model, shale_id id) {
 	const struct shale_core_node *node = shale_core_node_find(model, id);
-	if (node == NULL || node->child[0] == 0) {
+	if (node == NULL || node->first == 0) {
 		return shale_core_node_is_open_cell(model, node);
 	}
-	return open_cells(model, node->child[0]) + open_cells(model, node->child[1]);
+	int count = 0;
+	shale_for_each_child(child, model, node) { count += open_cells(model, child->id); }
+	return count;
 }
 
 static shale_id first_open_cell(const struct shale_model *model, shale_id id) {
 	const struct shale_core_node *node = shale_core_node_find(model, id);
-	if (node == NULL || node->child[0] == 0) {
+	if (node == NULL || node->first == 0) {
 		return shale_core_node_is_open_cell(model, node) ? id : 0;
 	}
-	shale_id cell = first_open_cell(model, node->child[0]);
-	return cell != 0 ? cell : first_open_cell(model, node->child[1]);
+	shale_for_each_child(child, model, node) {
+		shale_id cell = first_open_cell(model, child->id);
+		if (cell != 0) {
+			return cell;
+		}
+	}
+	return 0;
 }
 
 /* The preselected space shows as a cell of its own. */
@@ -105,7 +186,7 @@ struct shale_part shale_part_find(const struct shale_model *model, shale_id id) 
 	if ((id & SHALE_KIND_MASK) == SHALE_KIND_SPACE) {
 		return space_part(node);
 	}
-	if (node->child[0] != 0 || (id & SHALE_KIND_MASK) == SHALE_KIND_SPACE_SPLIT) {
+	if (node->first != 0 || (id & SHALE_KIND_MASK) == SHALE_KIND_SPACE_SPLIT) {
 		return (struct shale_part){id, node->id, 0, SHALE_PART_SPLIT};
 	}
 	return shale_core_node_is_empty(node) ? cell_part(node) : (struct shale_part){0};
@@ -113,15 +194,13 @@ struct shale_part shale_part_find(const struct shale_model *model, shale_id id) 
 
 static shale_id next_open_cell(const struct shale_model *model, shale_id id) {
 	const struct shale_core_node *node = shale_core_node_find(model, id);
-	const struct shale_core_node *parent;
-	for (; (parent = shale_core_node_find(model, node->parent)) != NULL; node = parent) {
-		shale_id next =
-		    parent->child[0] == node->id ? first_open_cell(model, parent->child[1]) : 0;
-		if (next != 0) {
-			return next;
-		}
+	shale_id found = 0;
+	while (node != NULL && found == 0) {
+		const struct shale_core_node *next = shale_core_node_find(model, node->next);
+		found = next != NULL ? first_open_cell(model, next->id) : 0;
+		node = next != NULL ? next : shale_core_node_find(model, node->parent);
 	}
-	return 0;
+	return found;
 }
 
 struct shale_part shale_core_subspace_next_part(const struct shale_model *model, shale_id subspace,
@@ -156,12 +235,16 @@ static struct shale_part shown_below(const struct shale_model *model, shale_id i
 	if (node == NULL) {
 		return (struct shale_part){0};
 	}
-	if (node->child[0] != 0) {
-		struct shale_part first = shown_below(model, node->child[0]);
-		struct shale_part second = shown_below(model, node->child[1]);
-		return first.id == 0	? second
-		       : second.id == 0 ? first
-					: (struct shale_part){id, id, 0, SHALE_PART_SPLIT};
+	if (node->first != 0) {
+		struct shale_part only = {0};
+		shale_for_each_child(child, model, node) {
+			struct shale_part part = shown_below(model, child->id);
+			if (part.id != 0 && only.id != 0) {
+				return (struct shale_part){id, id, 0, SHALE_PART_SPLIT};
+			}
+			only = part.id != 0 ? part : only;
+		}
+		return only;
 	}
 	if (shows_space(model, node)) {
 		shale_id split = (id & ~SHALE_KIND_MASK) | SHALE_KIND_SPACE_SPLIT;
@@ -176,14 +259,24 @@ struct shale_part shale_core_subspace_find_root(const struct shale_model *model,
 	return shown_below(model, owner != NULL ? owner->root : 0);
 }
 
-struct shale_part shale_part_find_side(const struct shale_model *model, struct shale_part split,
-				       int side) {
+struct shale_part shale_part_find_child(const struct shale_model *model, struct shale_part split,
+					int index, double *share) {
 	const struct shale_core_node *node = shale_core_node_find(model, split.node);
-	if (node->child[0] != 0) {
-		return shown_below(model, node->child[side]);
+	if (node->first == 0) {
+		bool space_first = shale_direction_is_first(node->preselect_direction);
+		*share = index == 0 ? node->preselect_ratio : 1 - node->preselect_ratio;
+		return index > 1		     ? (struct shale_part){0}
+		       : (index == 0) == space_first ? space_part(node)
+						     : cell_part(node);
 	}
-	bool space_first = shale_direction_is_first(node->preselect_direction);
-	return (side == 0) == space_first ? space_part(node) : cell_part(node);
+	shale_for_each_child(child, model, node) {
+		struct shale_part part = shown_below(model, child->id);
+		if (part.id != 0 && index-- == 0) {
+			*share = child->share / shown_shares(model, node);
+			return part;
+		}
+	}
+	return (struct shale_part){0};
 }
 
 shale_id shale_part_find_subspace(const struct shale_model *model, struct shale_part part) {
@@ -207,22 +300,29 @@ struct shale_box shale_part_box(const struct shale_model *model, struct shale_pa
 
 static void remove_cell(struct shale_model *model, struct shale_core_subspace *subspace,
 			const struct shale_core_node *cell) {
-	const struct shale_core_node *parent = shale_core_node_find(model, cell->parent);
+	struct shale_core_node *parent = shale_core_node_find(model, cell->parent);
 	bool chosen = subspace->cell == cell->id;
 	if (chosen) {
 		subspace->cell = newest_cell(model, subspace->id, cell->id);
 	}
+	*link_to(model, subspace, cell) = cell->next;
+	shale_table_remove(&model->nodes, cell->id);
 	if (parent == NULL) {
-		subspace->root = 0;
-	} else {
-		shale_id sibling = parent->child[parent->child[0] == cell->id];
-		if (chosen && subspace->cell == 0) {
-			subspace->cell = first_open_cell(model, sibling);
-		}
-		replace_node(model, subspace, parent, shale_core_node_find(model, sibling));
+		return;
+	}
+	if (chosen && subspace->cell == 0) {
+		subspace->cell = first_open_cell(model, parent->id);
+	}
+	double shares = 0;
+	shale_for_each_child(child, model, parent) { shares += child->share; }
+	shale_for_each_child(child, model, parent) {
+		child->share = positive_share(child->share / shares);
+	}
+	struct shale_core_node *first = shale_core_node_find(model, parent->first);
+	if (first->next == 0) { /* a split of one is no split */
+		replace_node(model, subspace, parent, first);
 		shale_table_remove(&model->nodes, parent->id);
 	}
-	shale_table_remove(&model->nodes, cell->id);
 }
 
 bool shale_core_node_merge(struct shale_model *model, struct shale_core_subspace *from,
@@ -245,11 +345,15 @@ bool shale_core_node_merge(struct shale_model *model, struct shale_core_subspace
 	int cells = model->now.nodes[shale_id_row(first)].cells;
 	int all = cells + model->now.nodes[shale_id_row(second)].cells;
 	parent->stacked = area.height > area.width;
-	parent->ratio = all > 0 ? (double)cells / all : 0.5; /* each cell gets the same share */
-	parent->child[0] = first;
-	parent->child[1] = second;
-	shale_core_node_find(model, first)->parent = parent->id;
-	shale_core_node_find(model, second)->parent = parent->id;
+	double share = all > 0 ? (double)cells / all : 0.5; /* each cell gets the same */
+	struct shale_core_node *before = shale_core_node_find(model, first);
+	struct shale_core_node *after = shale_core_node_find(model, second);
+	before->parent = after->parent = parent->id;
+	before->next = second;
+	before->share = positive_share(share);
+	after->share = positive_share(1 - share);
+	parent->first = first;
+	parent->share = 1;
 	to->root = parent->id;
 	from->root = 0;
 	return true;
@@ -274,9 +378,43 @@ static void fill_cell(struct shale_model *model, struct shale_window *window, sh
 /* Where a new cell goes: on one side of the target. Target 0: the tree is empty. */
 struct spot {
 	shale_id target;
-	struct split split;
+	bool stacked;
+	double ratio; /* share of the first one of both */
 	bool first;
 };
+
+/* The node becomes the only child of a new split in its place. */
+static void put_in_split(struct shale_model *model, struct shale_core_subspace *subspace,
+			 shale_id id, bool stacked) {
+	struct shale_core_node *split = shale_table_add(&model->nodes);
+	struct shale_core_node *node = shale_core_node_find(model, id);
+	replace_node(model, subspace, node, split);
+	split->stacked = stacked;
+	split->first = id;
+	node->parent = split->id;
+	node->next = 0;
+	node->share = 1;
+}
+
+/* Adds an empty cell to the split of the target, right before or after it. It takes that part of
+ * the share of the target. */
+static shale_id add_child(struct shale_model *model, struct shale_core_subspace *subspace,
+			  shale_id target, bool before, double part) {
+	struct shale_core_node *cell = shale_table_add(&model->nodes);
+	struct shale_core_node *beside = shale_core_node_find(model, target);
+	cell->made = ++model->clock;
+	cell->parent = beside->parent;
+	cell->share = positive_share(beside->share * part);
+	beside->share = positive_share(beside->share * (1 - part));
+	if (before) {
+		*link_to(model, subspace, beside) = cell->id;
+		cell->next = target;
+	} else {
+		cell->next = beside->next;
+		beside->next = cell->id;
+	}
+	return cell->id;
+}
 
 /* Adds an empty cell. Returns 0 when the table is full. */
 static shale_id add_cell(struct shale_model *model, struct shale_core_subspace *subspace,
@@ -284,22 +422,15 @@ static shale_id add_cell(struct shale_model *model, struct shale_core_subspace *
 	if (!shale_table_has_room(&model->nodes, 2)) {
 		return 0;
 	}
-	struct shale_core_node *cell = shale_table_add(&model->nodes);
-	cell->made = ++model->clock;
-	shale_id id = cell->id; /* the next one can move the table */
 	if (spot.target == 0) {
-		subspace->root = id;
-		return id;
+		struct shale_core_node *cell = shale_table_add(&model->nodes);
+		cell->made = ++model->clock;
+		cell->share = 1;
+		return subspace->root = cell->id;
 	}
-	struct shale_core_node *parent = shale_table_add(&model->nodes);
-	struct shale_core_node *beside = shale_core_node_find(model, spot.target);
-	replace_node(model, subspace, beside, parent);
-	parent->stacked = spot.split.stacked;
-	parent->ratio = spot.split.ratio;
-	parent->child[spot.first ? 0 : 1] = id;
-	parent->child[spot.first ? 1 : 0] = beside->id;
-	beside->parent = shale_core_node_find(model, id)->parent = parent->id;
-	return id;
+	put_in_split(model, subspace, spot.target, spot.stacked);
+	return add_child(model, subspace, spot.target, spot.first,
+			 spot.first ? spot.ratio : 1 - spot.ratio);
 }
 
 static bool insert_cell(struct shale_model *model, struct shale_window *window, struct spot spot) {
@@ -311,31 +442,30 @@ static bool insert_cell(struct shale_model *model, struct shale_window *window, 
 	return true;
 }
 
+/* The node, or the next one in its split that has a tiled window. */
+static const struct shale_core_node *find_tiled(const struct shale_model *model,
+						const struct shale_core_node *node, bool forward) {
+	while (node != NULL && tiled_below(model, node->id) == 0) {
+		node = shale_core_node_neighbor(model, node, forward);
+	}
+	return node;
+}
+
 shale_id shale_core_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
 				   bool forward) {
-	int near = forward ? 0 : 1;
-	shale_id next = root;
-	while (id != 0) {
-		const struct shale_core_node *node = shale_core_node_find(model, id);
-		const struct shale_core_node *parent = shale_core_node_find(model, node->parent);
-		if (id == root || parent == NULL) {
-			return 0;
-		}
-		if (parent->child[near] == id && tiled_below(model, parent->child[!near]) > 0) {
-			next = parent->child[!near];
-			break;
-		}
-		id = parent->id;
+	const struct shale_core_node *next = NULL;
+	if (id == 0) {
+		next = find_tiled(model, shale_core_node_find(model, root), forward);
 	}
-	if (tiled_below(model, next) == 0) {
-		return 0;
+	const struct shale_core_node *node = shale_core_node_find(model, id);
+	while (next == NULL && node != NULL && node->id != root) {
+		next = find_tiled(model, shale_core_node_neighbor(model, node, forward), forward);
+		node = shale_core_node_find(model, node->parent);
 	}
-	const struct shale_core_node *node = shale_core_node_find(model, next);
-	while (node->window == 0) {
-		int side = tiled_below(model, node->child[near]) > 0 ? near : !near;
-		node = shale_core_node_find(model, node->child[side]);
+	while (next != NULL && next->window == 0) {
+		next = find_tiled(model, shale_core_node_end(model, next, forward), forward);
 	}
-	return node->id;
+	return next != NULL ? next->id : 0;
 }
 
 bool shale_core_node_has_room(const struct shale_model *model, shale_id subspace, shale_id cell,
@@ -406,14 +536,13 @@ static bool needs_room(const struct shale_core_subspace *subspace,
 static struct spot take_spot(struct shale_model *model, shale_id target) {
 	struct shale_core_node *node = shale_core_node_find(model, target);
 	if (!node->preselected) {
-		return (struct spot){
-		    target, {splits_stacked(model, target), model->layout.split_ratio, 0}, false};
+		return (struct spot){target, splits_stacked(model, target),
+				     model->layout.split_ratio, false};
 	}
 	node->preselected = false;
-	return (struct spot){
-	    target,
-	    {shale_direction_is_stacked(node->preselect_direction), node->preselect_ratio, 0},
-	    shale_direction_is_first(node->preselect_direction)};
+	return (struct spot){target, shale_direction_is_stacked(node->preselect_direction),
+			     node->preselect_ratio,
+			     shale_direction_is_first(node->preselect_direction)};
 }
 
 static shale_id waiting_cell(const struct shale_model *model, shale_id id) {
@@ -421,16 +550,19 @@ static shale_id waiting_cell(const struct shale_model *model, shale_id id) {
 	if (node == NULL || node->waits) {
 		return id;
 	}
-	shale_id found = waiting_cell(model, node->child[0]);
-	return found != 0 ? found : waiting_cell(model, node->child[1]);
+	shale_id found = 0;
+	shale_for_each_child(child, model, node) {
+		found = found != 0 ? found : waiting_cell(model, child->id);
+	}
+	return found;
 }
 
 /* The spot beside all that is in a subspace without an open cell. */
 static struct spot root_spot(const struct shale_model *model,
 			     const struct shale_core_subspace *subspace) {
 	struct shale_box area = model->now.subspaces[shale_id_row(subspace->id)].area;
-	return (struct spot){
-	    subspace->root, {area.height > area.width, model->layout.split_ratio, 0}, false};
+	return (struct spot){subspace->root, area.height > area.width, model->layout.split_ratio,
+			     false};
 }
 
 bool shale_core_node_insert(struct shale_model *model, struct shale_window *window, bool opens) {
@@ -523,8 +655,7 @@ shale_id shale_core_subspace_insert_empty_cell(struct shale_model *model, shale_
 		spot = take_spot(model, beside);
 	} else if (subspace->root != 0 &&
 		   model->now.nodes[shale_id_row(subspace->root)].cells > 0 &&
-		   !shale_core_node_has_room(model, subspace->id, subspace->root,
-					     spot.split.stacked)) {
+		   !shale_core_node_has_room(model, subspace->id, subspace->root, spot.stacked)) {
 		return 0;
 	}
 	/* The user looks at a waiting cell next. A void only takes space, but one in the space that
@@ -557,15 +688,20 @@ bool shale_core_node_split_even(struct shale_model *model, shale_id id, enum sha
 	int minimum = shale_core_subspace_min_size(
 	    subspace, model->now.subspaces[shale_id_row(subspace->id)].area, stacked);
 	int extent = shale_box_extent(model->now.nodes[shale_id_row(id)].box, stacked);
+	const struct shale_core_node *parent = shale_core_node_find(model, node->parent);
+	bool joins = parent != NULL && parent->stacked == stacked;
 	if (extent / count < (minimum > 1 ? minimum : 1) ||
-	    !shale_table_has_room(&model->nodes, 2 * (uint32_t)(count - 1))) {
+	    !shale_table_has_room(&model->nodes, (uint32_t)(count - joins))) {
 		return false;
 	}
 	node->preselected = false;
 	subspace->cell = id;
+	if (!joins) {
+		put_in_split(model, subspace, id, stacked);
+	}
 	for (int left = count; left > 1; left--) {
 		shale_id cell =
-		    add_cell(model, subspace, (struct spot){id, {stacked, 1.0 / left, 0}, first});
+		    add_child(model, subspace, id, first, first ? 1.0 / left : 1 - 1.0 / left);
 		shale_core_node_find(model, cell)->waits = true;
 		if (!first) {
 			id = cell;
@@ -618,118 +754,163 @@ bool shale_core_node_remove_empty(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-struct shale_core_node *shale_core_node_split_above(const struct shale_model *model,
-						    const struct shale_core_node *node,
-						    int *index) {
-	struct shale_core_node *parent = shale_core_node_find(model, node->parent);
-	while (parent != NULL) {
-		*index = parent->child[1] == node->id;
-		if (model->now.nodes[shale_id_row(parent->child[!*index])].cells > 0) {
-			return parent;
-		}
-		node = parent;
-		parent = shale_core_node_find(model, node->parent);
-	}
-	return NULL;
-}
-
 bool shale_core_node_insert_beside(struct shale_model *model, struct shale_window *window,
 				   shale_id target, enum shale_direction side) {
 	shale_core_node_find(model, target)->preselected = false;
 	return insert_cell(model, window,
-			   (struct spot){target,
-					 {shale_direction_is_stacked(side), 0.5, 0},
+			   (struct spot){target, shale_direction_is_stacked(side), 0.5,
 					 shale_direction_is_first(side)});
 }
 
-shale_id shale_core_node_find_split(const struct shale_model *model, shale_id cell,
-				    enum shale_direction side) {
+shale_id shale_core_node_find_edge(const struct shale_model *model, shale_id cell,
+				   enum shale_direction side, shale_id split) {
 	cell = shale_part_node(model, cell);
 	const struct shale_core_node *node = shale_core_node_find(model, cell);
 	const struct shale_core_subspace *subspace = shale_core_node_find_subspace(model, cell);
-	int index = 0;
+	bool forward = !shale_direction_is_first(side);
 	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_TREE ||
 	    !shale_core_node_is_open_cell(model, node)) {
 		return 0;
 	}
-	do {
-		node = shale_core_node_split_above(model, node, &index);
-	} while (node != NULL && (node->stacked != shale_direction_is_stacked(side) ||
-				  (index == 1) != shale_direction_is_first(side)));
-	return node != NULL ? node->id : 0;
+	const struct shale_core_node *parent;
+	for (; (parent = shale_core_node_find(model, node->parent)) != NULL; node = parent) {
+		const struct shale_core_node *other =
+		    shale_core_node_shown_neighbor(model, node, forward);
+		if ((split == 0 || parent->id == split) &&
+		    parent->stacked == shale_direction_is_stacked(side) && other != NULL) {
+			return forward ? node->id : other->id;
+		}
+	}
+	return 0;
 }
 
-bool shale_core_node_move_split(struct shale_model *model, shale_id id, int delta) {
-	struct shale_core_node *split = shale_core_node_find(model, id);
-	const struct shale_core_node_place *nodes = model->now.nodes;
-	if (split == NULL || split->child[0] == 0 ||
-	    nodes[shale_id_row(split->child[0])].cells == 0 ||
-	    nodes[shale_id_row(split->child[1])].cells == 0) {
+bool shale_core_node_move_edge(struct shale_model *model, shale_id id, int delta) {
+	struct shale_core_node *node = shale_core_node_find(model, id);
+	struct shale_core_node *next = node != NULL && has_space(model, node)
+					   ? shale_core_node_shown_neighbor(model, node, true)
+					   : NULL;
+	if (next == NULL) {
 		return false;
 	}
+	const struct shale_core_node_place *nodes = model->now.nodes;
+	const struct shale_core_node *split = shale_core_node_find(model, node->parent);
 	const struct shale_core_subspace *subspace = shale_core_node_find_subspace(model, id);
 	struct shale_box area = model->now.subspaces[shale_id_row(subspace->id)].area;
-	int extent = shale_box_extent(nodes[shale_id_row(id)].box, split->stacked);
 	int minimum = shale_core_subspace_min_size(subspace, area, split->stacked);
-	int first = shale_box_extent(nodes[shale_id_row(split->child[0])].box, split->stacked);
-	long moved = (long)first + delta;
-	if (moved > extent - minimum) {
-		moved = extent - minimum;
+	int size = shale_box_extent(nodes[shale_id_row(id)].box, split->stacked);
+	int both = size + shale_box_extent(nodes[shale_id_row(next->id)].box, split->stacked);
+	int least = shale_core_least_size(minimum, nodes[shale_id_row(id)].cells);
+	int most = both - shale_core_least_size(minimum, nodes[shale_id_row(next->id)].cells);
+	long moved = (long)size + delta;
+	if (moved > most) {
+		moved = most;
 	}
-	if (moved < minimum) {
-		moved = minimum;
+	if (moved < least) {
+		moved = least;
 	}
-	if (extent < minimum * 2 || moved == first) {
+	if (most < least || moved == size) {
 		return false;
 	}
-	split->ratio = (double)moved / extent;
+	int extent = shale_box_extent(nodes[shale_id_row(split->id)].box, split->stacked);
+	double share_of_pixel = shown_shares(model, split) / extent;
+	/* All of them: one with a share below the minimum shows more than its share. */
+	shale_for_each_child(child, model, split) {
+		int shown = shale_box_extent(nodes[shale_id_row(child->id)].box, split->stacked);
+		long pixels = child == node ? moved : child == next ? both - moved : shown;
+		if (has_space(model, child)) {
+			child->share = positive_share(share_of_pixel * (double)pixels);
+		}
+	}
 	shale_model_update(model);
 	return true;
+}
+
+/* NULL: it has no space in a tree. */
+static struct shale_core_node *tree_node(const struct shale_model *model, shale_id id) {
+	struct shale_core_node *node = shale_core_node_find(model, shale_part_node(model, id));
+	return node != NULL && has_space(model, node) ? node : NULL;
+}
+
+static struct shale_core_node *split_above(const struct shale_model *model,
+					   const struct shale_core_node *node) {
+	node = shale_core_node_sharing(model, node);
+	return node != NULL ? shale_core_node_find(model, node->parent) : NULL;
 }
 
 /* The node when it is a split or has a preselected space, else the split above it. A window that
  * floats has none. */
 static struct shale_core_node *split_for(const struct shale_model *model, shale_id id) {
-	const struct shale_window *window = shale_window_find(model, id);
-	if (window != NULL && !shale_window_has_space(window)) {
-		return NULL;
-	}
-	struct shale_core_node *node = shale_core_node_find(model, shale_part_node(model, id));
-	int index = 0;
-	bool is_split = node != NULL && (node->child[0] != 0 || shows_space(model, node));
-	return node == NULL || is_split ? node : shale_core_node_split_above(model, node, &index);
+	struct shale_core_node *node = tree_node(model, id);
+	bool is_split = node != NULL && (node->first != 0 || shows_space(model, node));
+	return is_split ? node : split_above(model, node);
+}
+
+/* It is a window or an empty cell with a preselected space, or that space. *first: it is the first
+ * one of both. */
+static bool shares_with_space(const struct shale_model *model, const struct shale_core_node *node,
+			      shale_id id, bool *first) {
+	*first = ((id & SHALE_KIND_MASK) == SHALE_KIND_SPACE) ==
+		 shale_direction_is_first(node->preselect_direction);
+	return shows_space(model, node) && (id & SHALE_KIND_MASK) != SHALE_KIND_SPACE_SPLIT;
 }
 
 struct shale_part shale_part_find_parent(const struct shale_model *model, struct shale_part part) {
 	const struct shale_core_node *split = split_for(model, part.id);
-	int index = 0;
-	if (split != NULL && part.kind == SHALE_PART_SPLIT) {
-		split = shale_core_node_split_above(model, split, &index);
+	if (part.kind == SHALE_PART_SPLIT) {
+		split = split_above(model, split);
 	}
 	if (split == NULL) {
 		return (struct shale_part){0};
 	}
-	shale_id id = split->child[0] != 0
-			  ? split->id
-			  : (split->id & ~SHALE_KIND_MASK) | SHALE_KIND_SPACE_SPLIT;
+	shale_id id =
+	    split->first != 0 ? split->id : (split->id & ~SHALE_KIND_MASK) | SHALE_KIND_SPACE_SPLIT;
 	return (struct shale_part){id, split->id, 0, SHALE_PART_SPLIT};
 }
 
 bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ratio) {
-	struct shale_core_node *split = split_for(model, id);
-	if (split == NULL || !(ratio >= 0 && ratio <= 1)) {
+	struct shale_core_node *node = tree_node(model, id);
+	bool first = false;
+	if (node == NULL || !(ratio >= 0 && ratio <= 1)) {
 		return false;
 	}
-	*(split->child[0] != 0 ? &split->ratio : &split->preselect_ratio) = ratio;
+	if (shares_with_space(model, node, id, &first)) {
+		node->preselect_ratio = first ? ratio : 1 - ratio;
+		shale_model_update(model);
+		return true;
+	}
+	const struct shale_core_node *sharing = shale_core_node_sharing(model, node);
+	if (sharing == NULL) {
+		return false;
+	}
+	const struct shale_core_node *split = shale_core_node_find(model, sharing->parent);
+	const double least = 1e-6; /* it leaves the others enough to keep their proportion */
+	ratio = fmin(fmax(ratio, least), 1 - least);
+	double shown = shown_shares(model, split);
+	double others = 0;
+	shale_for_each_child(child, model, split) {
+		others += child != sharing && has_space(model, child) ? child->share : 0;
+	}
+	shale_for_each_child(child, model, split) {
+		if (has_space(model, child)) {
+			child->share = positive_share(
+			    shown *
+			    (child == sharing ? ratio : (1 - ratio) * child->share / others));
+		}
+	}
 	shale_model_update(model);
 	return true;
 }
 
-static void swap_children(struct shale_core_node *node) {
-	shale_id first = node->child[0];
-	node->child[0] = node->child[1];
-	node->child[1] = first;
-	node->ratio = 1 - node->ratio;
+static void reverse_children(struct shale_model *model, struct shale_core_node *split) {
+	shale_id reversed = 0;
+	struct shale_core_node *child = shale_core_node_find(model, split->first);
+	while (child != NULL) {
+		struct shale_core_node *next = shale_core_node_find(model, child->next);
+		child->next = reversed;
+		reversed = child->id;
+		child = next;
+	}
+	split->first = reversed;
 }
 
 static void turn_preselection(struct shale_core_node *node, enum shale_direction direction) {
@@ -745,17 +926,16 @@ static void rotate_node(struct shale_model *model, shale_id id, int quarters) {
 	if (node == NULL) {
 		return;
 	}
-	if (node->child[0] == 0) {
+	if (node->first == 0) {
 		turn_preselection(
 		    node, (enum shale_direction)((node->preselect_direction + quarters) % 4));
 		return;
 	}
 	if (quarters == 2 || (quarters == 1) == node->stacked) {
-		swap_children(node);
+		reverse_children(model, node);
 	}
 	node->stacked ^= quarters != 2;
-	rotate_node(model, node->child[0], quarters);
-	rotate_node(model, node->child[1], quarters);
+	shale_for_each_child(child, model, node) { rotate_node(model, child->id, quarters); }
 }
 
 bool shale_core_node_rotate(struct shale_model *model, shale_id id, int degrees) {
@@ -773,7 +953,7 @@ static void flip_node(struct shale_model *model, shale_id id, bool stacked) {
 	if (node == NULL) {
 		return;
 	}
-	if (node->child[0] == 0) {
+	if (node->first == 0) {
 		if (shale_direction_is_stacked(node->preselect_direction) == stacked) {
 			turn_preselection(
 			    node, (enum shale_direction)((node->preselect_direction + 2) % 4));
@@ -781,10 +961,9 @@ static void flip_node(struct shale_model *model, shale_id id, bool stacked) {
 		return;
 	}
 	if (node->stacked == stacked) {
-		swap_children(node);
+		reverse_children(model, node);
 	}
-	flip_node(model, node->child[0], stacked);
-	flip_node(model, node->child[1], stacked);
+	shale_for_each_child(child, model, node) { flip_node(model, child->id, stacked); }
 }
 
 bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis) {
@@ -797,39 +976,44 @@ bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axi
 	return true;
 }
 
-static void set_ratios(struct shale_model *model, shale_id id, bool balance) {
+/* Equal shares, or by the number of cells. */
+static void set_shares(struct shale_model *model, shale_id id, bool balance) {
 	struct shale_core_node *node = shale_core_node_find(model, id);
-	if (node == NULL || node->child[0] == 0) {
+	if (node == NULL || node->first == 0) {
 		if (node != NULL && shows_space(model, node)) {
 			node->preselect_ratio = 0.5;
 		}
 		return;
 	}
-	int first = model->now.nodes[shale_id_row(node->child[0])].cells;
-	int second = model->now.nodes[shale_id_row(node->child[1])].cells;
-	if (!balance) {
-		node->ratio = 0.5;
-	} else if (first > 0 && second > 0) { /* else it does not show, and a window can return */
-		node->ratio = (double)first / (first + second);
+	const struct shale_core_node_place *places = model->now.nodes;
+	int cells = places[shale_id_row(id)].cells, count = 0;
+	double shown = shown_shares(model, node);
+	shale_for_each_child(child, model, node) { count++; }
+	shale_for_each_child(child, model, node) {
+		if (!balance) {
+			child->share = 1.0 / count;
+		} else if (has_space(model, child)) { /* the others keep theirs for later */
+			child->share =
+			    positive_share(shown * places[shale_id_row(child->id)].cells / cells);
+		}
+		set_shares(model, child->id, balance);
 	}
-	set_ratios(model, node->child[0], balance);
-	set_ratios(model, node->child[1], balance);
 }
 
-static bool set_ratios_of(struct shale_model *model, shale_id id, bool balance) {
+static bool set_shares_of(struct shale_model *model, shale_id id, bool balance) {
 	const struct shale_core_node *split = split_for(model, id);
 	if (split == NULL) {
 		return false;
 	}
-	set_ratios(model, split->id, balance);
+	set_shares(model, split->id, balance);
 	shale_model_update(model);
 	return true;
 }
 
 bool shale_core_node_equalize(struct shale_model *model, shale_id id) {
-	return set_ratios_of(model, id, false);
+	return set_shares_of(model, id, false);
 }
 
 bool shale_core_node_balance(struct shale_model *model, shale_id id) {
-	return set_ratios_of(model, id, true);
+	return set_shares_of(model, id, true);
 }

@@ -62,7 +62,7 @@ dl_rects() { # dl_rects <subspace>: how many leaves, with how many different rec
 	"$SHALEC_BIN" query -T -w "$1" | python3 -c '
 import json, sys
 def leaves(n):
-    return [] if n is None else [n["rectangle"]] if n["type"] == "leaf" else leaves(n["first_child"]) + leaves(n["second_child"])
+    return [] if n is None else [n["rectangle"]] if n["type"] == "leaf" else sum(map(leaves, n["children"]), [])
 found = leaves(json.load(sys.stdin)["root"])
 print(len(found), len({(r["x"], r["y"], r["width"], r["height"]) for r in found}))'
 }

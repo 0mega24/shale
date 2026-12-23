@@ -1516,10 +1516,11 @@ static void test_presel_space_is_taken(void) {
 		const struct shale_model *model = &server.model;
 		struct shale_part root = shale_core_subspace_find_root(model, d->id);
 		CHECK(!shale_core_node_find(model, shale_toplevel_part(&owner).node)->preselected);
-		CHECK(shale_core_node_find(model, root.node)->ratio == 0.25);
-		CHECK(shale_part_find_side(model, root, 1).id == owner.id);
-		CHECK((shale_part_find_side(model, root, 0).kind == SHALE_PART_SPLIT) ==
-		      (way == 2));
+		/* The space had a quarter. Two cells in it are children of the same split. */
+		double share = 0;
+		struct shale_part last =
+		    shale_part_find_child(model, root, way == 2 ? 2 : 1, &share);
+		CHECK(last.id == owner.id && share == 0.75);
 		teardown_anim_server(&server);
 	}
 }

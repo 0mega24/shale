@@ -339,8 +339,7 @@ class Walk:
     def empty_cells(self):
         """Of the focused subspace. A preselected space counts too."""
         def leaves(node):
-            children = [node[k] for k in ('first_child', 'second_child') if node.get(k)]
-            return [leaf for child in children for leaf in leaves(child)] if children else [node]
+            return [leaf for child in node['children'] for leaf in leaves(child)] if 'children' in node else [node]
         root = self.session.query('-T')['root']
         return [leaf['id'] for leaf in leaves(root) if not leaf['client']] if root else []
 

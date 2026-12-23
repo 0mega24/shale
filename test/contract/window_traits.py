@@ -36,7 +36,7 @@ def nodes(tree):
         return []
     if tree['type'] == 'leaf':
         return [tree] if tree['client'] else []
-    return nodes(tree['first_child']) + nodes(tree['second_child'])
+    return sum(map(nodes, tree['children']), [])
 
 
 with DesktopSession(CONFIG, input_first=False) as session:

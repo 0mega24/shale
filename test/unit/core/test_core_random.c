@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* Random steps for src/core, with the rules that must hold after each one.
  * usage: test_core_random [STEPS [FIRST_SEED]]; test_core_random time measures one calculation. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "core/internal.h"
 #include "core/model.h"
 
 enum { STEPS_PER_SEED = 2000, WINDOWS_MAX = 60, MONITORS_MAX = 8 };
@@ -22,6 +24,7 @@ static int step;
 static uint64_t random_state;
 static long round_trips, shared_monitors, parked_windows, empty_cells, preselected_empty_cells;
 static long unlisted_only, guests;
+static int most_children;
 
 static _Noreturn void fail(const char *rule, int line) {
 	printf("FAIL line %d: %s\n  seed %u, step %d: test_core_random %d %u\n", line, rule, seed,
@@ -70,10 +73,10 @@ static bool overlap(struct shale_box a, struct shale_box b) {
 	       b.y < a.y + a.height;
 }
 
-/* Returns the number of cells in or below the node. */
+/* Returns the number of cells in or below the node, and counts the splits. */
 static int check_tree(const struct shale_model *model, const struct shale_core_node *node,
-		      shale_id subspace) {
-	CHECK(node != NULL);
+		      shale_id subspace, int *splits) {
+	CHECK(node != NULL && node->share > 0);
 	const struct shale_core_node_place *place = &model->now.nodes[shale_id_row(node->id)];
 	if (node->preselected && place->cells > 0 && place->box.width > 1 &&
 	    place->box.height > 1) {
@@ -83,23 +86,35 @@ static int check_tree(const struct shale_model *model, const struct shale_core_n
 	if (node->window != 0) {
 		const struct shale_window *window = shale_window_find(model, node->window);
 		CHECK(window != NULL && window->node == node->id && window->subspace == subspace);
-		CHECK(node->child[0] == 0 && node->child[1] == 0 && !node->waits);
+		CHECK(node->first == 0 && !node->waits);
 		return 1;
 	}
-	if (node->child[0] == 0) {
-		CHECK(node->child[1] == 0);
+	if (node->first == 0) {
 		empty_cells++;
 		preselected_empty_cells += node->preselected;
 		return 1;
 	}
-	CHECK(!node->waits);
-	CHECK(node->ratio >= 0 && node->ratio <= 1 && !node->preselected);
-	int cells = 0;
-	for (int i = 0; i < 2; i++) {
-		const struct shale_core_node *child = shale_core_node_find(model, node->child[i]);
-		CHECK(child != NULL && child->parent == node->id);
-		cells += check_tree(model, child, subspace);
+	CHECK(!node->waits && !node->preselected);
+	int cells = 0, children = 0, end = 0;
+	double shares = 0;
+	shale_for_each_child(child, model, node) {
+		const struct shale_core_node_place *part =
+		    &model->now.nodes[shale_id_row(child->id)];
+		CHECK(child->parent == node->id);
+		cells += check_tree(model, child, subspace, splits);
+		shares += child->share;
+		children++;
+		if (part->cells > 0) { /* they fill the split, one after the other */
+			int start =
+			    node->stacked ? part->box.y - place->box.y : part->box.x - place->box.x;
+			CHECK(start == end);
+			end += node->stacked ? part->box.height : part->box.width;
+		}
 	}
+	CHECK(place->cells == 0 || end == (node->stacked ? place->box.height : place->box.width));
+	CHECK(children >= 2 && fabs(shares - 1) < 1e-3);
+	most_children = children > most_children ? children : most_children;
+	++*splits;
 	return cells;
 }
 
@@ -233,18 +248,21 @@ static shale_id check_parts(const struct shale_model *model, shale_id subspace,
 		CHECK(shale_core_subspace_next_part(model, subspace, last).id == part.id);
 		return part.id;
 	}
-	for (int side = 0; side < 2; side++) {
-		struct shale_part child = shale_part_find_side(model, part, side);
-		CHECK(child.id != 0);
+	struct shale_part child;
+	double share = 0, shares = 0;
+	int count = 0;
+	for (; (child = shale_part_find_child(model, part, count, &share)).id != 0; count++) {
+		shares += share;
 		CHECK(inside(shale_part_box(model, child), shale_part_box(model, part)));
 		last = check_parts(model, subspace, child, last);
 	}
+	CHECK(count >= 2 && shares < 1 + 1e-6); /* less beside a fullscreen window */
 	return last;
 }
 
 /* A window that floated from the start has no cell, so cells and windows can differ in number. */
 static void check_subspaces(const struct shale_model *model) {
-	int cells = 0, windows_with_cell = 0, nodes = 0;
+	int cells = 0, windows_with_cell = 0, nodes = 0, splits = 0;
 	long empty_before = empty_cells;
 	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
 		CHECK(!is_unopened(subspace) || subspace->root == 0);
@@ -258,19 +276,17 @@ static void check_subspaces(const struct shale_model *model) {
 			const struct shale_core_node *root =
 			    shale_core_node_find(model, subspace->root);
 			CHECK(root != NULL && root->parent == 0);
-			cells += check_tree(model, root, subspace->id);
-			nodes--; /* n cells have n - 1 splits */
+			cells += check_tree(model, root, subspace->id, &splits);
 		}
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
 		windows_with_cell += window->node != 0;
 	}
-	nodes += cells * 2;
 	shale_for_each(struct shale_core_node, node, &model->nodes) {
-		nodes--;
+		nodes++;
 	}
 	CHECK(cells == windows_with_cell + empty_cells - empty_before);
-	CHECK(nodes == 0);
+	CHECK(nodes == cells + splits);
 }
 
 static void check_focus(const struct shale_model *model) {
@@ -691,10 +707,10 @@ static void change_window(struct shale_model *model, shale_id window) {
 		break;
 	case 5:
 	case 6:
-		shale_core_node_move_split(
+		shale_core_node_move_edge(
 		    model,
-		    shale_core_node_find_split(model, shale_window_find(model, window)->node,
-					       direction),
+		    shale_core_node_find_edge(model, shale_window_find(model, window)->node,
+					      direction, 0),
 		    below(800) - 400);
 		break;
 	case 7:
@@ -842,8 +858,8 @@ int main(int argc, char **argv) {
 	}
 	printf("ok: %ld steps, %ld unplug and replug round trips, %ld shared monitors, %ld parked "
 	       "windows, %ld empty cells, %ld of them with a preselection, %ld times only unlisted "
-	       "monitors, %ld subspaces opened on one\n",
+	       "monitors, %ld subspaces opened on one, a split of %d\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
-	       preselected_empty_cells, unlisted_only, guests);
+	       preselected_empty_cells, unlisted_only, guests, most_children);
 	return 0;
 }

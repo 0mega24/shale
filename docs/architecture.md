@@ -164,6 +164,12 @@ core, and then `shale_tree_relayout_monitor` (`tree_layout.c`) applies the answe
 minimum sizes, and gives each window its box, with gaps. It does that for hidden subspaces too, so
 their windows have the right box before they show.
 
+**Splits.** A split has two or more children, side by side or one above the other. Each has a share of its space. A new
+window splits one cell in two; `--split` adds children to a split. When one closes, the others share its space in
+proportion, and an edge that moves changes only the two sizes beside it. A split can lie in one of the same direction,
+after a new window or when a split between them ends: the two are not joined, so when one of a pair closes, the other gets
+its space back.
+
 **Parts.** What the user sees of a tree is a `shale_part`: a tiled window, an empty cell, a preselected space or a split.
 Queries, selectors and commands name one by its id. A window has the id of the window, not that of its cell, so it keeps
 it on each move. The others have the id of their node. A preselected space is no cell in core: the space and the split
