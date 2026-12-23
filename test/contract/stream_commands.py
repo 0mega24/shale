@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session  # noqa: E402
+from session import HANG, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 LIST = 'args must be a list of 1 to 64 texts'
@@ -101,7 +101,7 @@ def check_locked(session, client, stream):
     # A kill ends its client, so the window is of another one.
     client = session.client()
     assert stream.do('node', opened(client), '-k')['ok']
-    session.wait(lambda: client.process.poll() is not None, 'the client to end')
+    client.process.wait(HANG)
     stream.until(lambda windows: all(w['app_id'] != 'c' for w in windows.values()))
     session.ipc('rule', '-r', 'all')
 

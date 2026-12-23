@@ -135,6 +135,7 @@ class Session:
         self.log = self.path/'shale.log'
         self.selector = selectors.DefaultSelector()
         self.clients = []
+        self.reads = 0
 
     # --- waiting
     def watch(self, file, read):
@@ -147,6 +148,7 @@ class Session:
     def poll(self, timeout=0):
         """Reads what has arrived."""
         for key, _ in self.selector.select(timeout):
+            self.reads += 1
             key.data()
 
     def wait(self, condition, what):
@@ -154,13 +156,15 @@ class Session:
         end = time.monotonic() + HANG
         while True:
             self.poll()
+            reads = self.reads
             value = condition()
             if value:
                 return value
             left = end - time.monotonic()
             assert left > 0, f'hang: waited {HANG} s for {what() if callable(what) else what}'
             assert self.server.poll() is None, f'shale ended with status {self.server.returncode}'
-            self.poll(left)
+            if self.reads == reads:  # else a command in the condition has read an event, which can make it true
+                self.poll(left)
 
     # --- shale
     def connect(self, *args):
@@ -190,10 +194,7 @@ class Session:
 
     def config_errors(self):
         """What is wrong in init.lua: the first 32."""
-        stream = Stream(self)
-        stream.apply()
-        stream.close()
-        config = stream.session['config']
+        config = self.state().session['config']
         assert len(config['errors']) == min(config['error_count'], 32), config
         return config['errors']
 
@@ -203,8 +204,15 @@ class Session:
         for _ in range(2):  # shale can read the first command before the signal, not the second
             self.ipc('query', '-M')
 
+    def state(self):
+        """The stream with all that shale did so far."""
+        self.stream.do('query', '-M')
+        return self.stream
+
     def read_events(self):
-        if not self.events.recv(1 << 16):
+        try:
+            self.stream.catch_up()
+        except EOFError:
             self.unwatch(self.events)
 
     def leave_stream(self):
@@ -235,7 +243,9 @@ class Session:
             while not (self.path/'shale-stream').exists():  # the last of its sockets. Nothing tells that it is there
                 assert self.server.poll() is None and time.monotonic() < end, 'shale does not start'
                 time.sleep(.005)
-            self.events = Stream(self).socket  # each change wakes `wait`
+            self.stream = Stream(self)
+            self.stream.apply()
+            self.events = self.stream.socket  # each change wakes `wait`
             self.watch(self.events, self.read_events)
         except BaseException:
             self.__exit__(*sys.exc_info())

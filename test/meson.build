@@ -390,12 +390,8 @@ if wayland_client.found()
     {'name': 'open_fade', 'prog': 'contract/open_fade.py', 'bins': headless},
     {'name': 'overview_live', 'prog': 'contract/overview_live.py', 'bins': headless},
     {'name': 'layer_scale', 'prog': 'contract/layer_scale.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
-    {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': headless + ['WAYLAND_CLIENT_BIN']},
     {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
     {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'overview_activation', 'prog': 'contract/overview_activation.py',
-     'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'floating_close', 'prog': 'contract/floating_close.sh', 'bins': headless},
     {'name': 'xwayland_toggle', 'prog': 'contract/xwayland_toggle.sh', 'bins': []},
@@ -485,6 +481,9 @@ if wayland_client.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
+    contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': devices}
+    contract_tests += {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': devices}
+    contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
@@ -506,7 +505,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
     if not bundled # these need a touch panel, a pen, a touchpad or a named monitor
-      input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow']
+      input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow_1', 'follow_2', 'follow_3', 'follow_4']
     endif
     foreach table : input_tables
       contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}

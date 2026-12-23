@@ -5,7 +5,6 @@ After each step every window is there, a window is home when its output is on, a
 monitor, the rings are right, super+N shows workspace N on every output, and the focus is valid. Windows
 that share a workspace also swap, rotate, float, go fullscreen, move and get a preselection and a new neighbour.
 In one walk any monitor will do while the own one is away."""
-import json
 import os
 from pathlib import Path
 import random
@@ -13,10 +12,9 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import headless_env, start_shale, wait_until, write_config  # noqa: E402
+from session import Failed, Session  # noqa: E402
 
 NAMES = ('laptop', 'primary', 'secondary')
 WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (35, True), (8, False)), 30  # seed, and as at a dock
@@ -39,28 +37,26 @@ for i = 1, {count} do workspace(tostring(i), {', '.join(lists)}) end
 '''
 
 
+COUNT = 4  # of the workspaces at the start
+
+
 class Walk:
-    def __init__(self, runtime, seed, dock):
-        self.env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1')
-        self.random, self.steps, self.mark, self.count = random.Random(seed), [], 0, 4
+    def __init__(self, session, seed, dock):
+        self.session, self.ipc = session, session.ipc
+        self.random, self.steps, self.mark, self.count = random.Random(seed), [], 0, COUNT
         self.dock = dock
-        write_config(self.env, config(self.count, 'start', dock))
-        self.server = start_shale(self.env, Path(runtime, 'shale.log'))
         self.exist, self.on = [1], {1}  # outputs of the backend, oldest first; the enabled ones
         self.parked = False  # the laptop is off and no output has taken its windows
         self.clients, self.home = [], dict(HOME)
 
-    def ipc(self, *args):
-        return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env, text=True)
-
     def query(self, what):
-        return json.loads(self.ipc('query', what, '--json'))
+        return self.session.query(what, '--json')
 
     def live(self):
         return {int(m['connector'][-1]): m for m in self.query('-M') if m['enabled']}
 
     def outputs(self, now):
-        wait_until(lambda: set(self.live()) == now, 5, f'outputs {now}')
+        self.session.wait(lambda: set(self.live()) == now, f'outputs {now}')
         if 1 not in self.on and 1 in now:
             self.parked = False
         elif 1 in self.on and 1 not in now:
@@ -69,12 +65,12 @@ class Walk:
 
     def plug(self):
         n = min({1, 2, 3} - set(self.exist))
-        self.server.send_signal(signal.SIGUSR2)
+        self.session.signal(signal.SIGUSR2)
         self.exist.append(n)
         self.outputs(self.on | {n})
 
     def unplug(self):
-        self.server.send_signal(signal.SIGHUP)
+        self.session.signal(signal.SIGHUP)
         self.outputs(self.on - {self.exist.pop()})
 
     def switch(self, n, to):
@@ -84,9 +80,9 @@ class Walk:
     def reload(self):
         self.count = 9 - self.count
         self.mark += 1
-        write_config(self.env, config(self.count, f'm{self.mark}', self.dock))
-        self.server.send_signal(signal.SIGUSR1)
-        wait_until(lambda: self.ipc('config', 'scratchpad.default').strip() == f'm{self.mark}', 5, 'the reload')
+        (self.session.path/'config/shale/init.lua').write_text(config(self.count, f'm{self.mark}', self.dock))
+        self.session.signal(signal.SIGUSR1)
+        assert self.ipc('config', 'scratchpad.default').strip() == f'm{self.mark}', 'no reload'
 
     def shared(self, state='tiled'):
         """Windows in this state on the focused subspace, when it is on a monitor."""
@@ -152,10 +148,10 @@ class Walk:
                     self.home[app] = self.home[other]
 
     def open(self, app):
-        self.clients.append(subprocess.Popen([self.env['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
-                                             env=self.env | {'SHALE_HEADLESS_APP_ID': app}))
-        wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused'] or
-                                       self.shared('fullscreen')], 5, app)
+        self.clients.append(subprocess.Popen([os.environ['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
+                                             env=self.session.env | {'SHALE_HEADLESS_APP_ID': app}))
+        self.session.wait(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused'] or
+                                          self.shared('fullscreen')], app)
 
     def step(self):
         moves = [('reload', self.reload)]
@@ -282,27 +278,21 @@ class Walk:
         w = next(w for w in self.query('--windows') if w['app_id'] == app)
         return w['rectangle']['x'] - self.live()[n]['rectangle']['x']
 
-    def close(self):
-        for process in [*self.clients, self.server]:
-            process.terminate()
-            process.wait(10)
-
 
 def walk(seed, dock=True):
-    with tempfile.TemporaryDirectory(prefix='shale-walk-') as runtime:
-        w = Walk(runtime, seed, dock)
+    with Session(config(COUNT, 'start', dock), WLR_HEADLESS_OUTPUTS='1') as session:
+        w = Walk(session, seed, dock)
         try:
             w.run()
-        except (AssertionError, subprocess.CalledProcessError) as error:
-            died = '' if w.server.poll() is None else f' (shale exited {w.server.returncode})'
-            return f'seed {seed}, dock {dock}: {", ".join(w.steps)}: {error}{died}'
+        except (AssertionError, Failed) as error:
+            raise AssertionError(f'seed {seed}, dock {dock}: {", ".join(w.steps)}') from error
         finally:
-            w.close()
+            for client in w.clients:
+                client.kill()
+                client.wait()
             if keep := os.environ.get('WALK_LOG'):  # for a developer: the log of shale stays
-                shutil.copy(Path(runtime, 'shale.log'), keep)
+                shutil.copy(session.log, keep)
 
 
-walks = [(int(a), r) for a in sys.argv[1:] for r in (True, False)] or WALKS
-failures = [f for f in (walk(*w) for w in walks) if f]
-assert not failures, '\n'.join(failures)
-print('dock walk OK')
+for seed, dock in [(int(a), r) for a in sys.argv[1:] for r in (True, False)] or WALKS:
+    walk(seed, dock)
