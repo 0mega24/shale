@@ -31,7 +31,7 @@ WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
 session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0},'
-                         ' geometry = {duration_ms = 600000, curve = "cubic-bezier(0, 1.7, 0, 0.5)"}})\n'
+                         ' geometry = {duration_ms = 600000, curve = "linear"}})\n'
                          'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env['WLR_HEADLESS_OUTPUTS'] = '1'
@@ -207,8 +207,9 @@ def animated():
         for x, y, want in ((500, 360, name), (800, 360, name), (1100, 60, 'P')):
             session.input(f'move 100 60 {WIDTH} {HEIGHT}', settle=.3)
             ipc('config', 'animation.profile', 'stands')
+            stop_x(.1)  # the pointer gets there before X has moved the window
             ipc('node', nodes[name], '-t', 'floating')
-            session.input(f'move {x} {y} {WIDTH} {HEIGHT}')
+            session.input(f'move {x} {y} {WIDTH} {HEIGHT}', settle=.3)
             hover = next((n for n, w in windows().items() if w['focused']), None)
             clicked = still_click(clients)
             focus = next((n for n, w in windows().items() if w['focused']), None)
