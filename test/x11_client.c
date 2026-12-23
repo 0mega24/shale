@@ -369,7 +369,7 @@ static bool print_stack(xcb_connection_t *c, xcb_window_t root) {
 	return true;
 }
 
-/* Waits for a press in the window and prints its place. */
+/* Waits for a press in the window and prints its place and the modifiers. */
 static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
 	xcb_flush(c);
 	xcb_generic_event_t *event;
@@ -378,7 +378,7 @@ static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
 		bool found =
 		    (event->response_type & 127) == XCB_BUTTON_PRESS && press->event == win;
 		if (found) {
-			printf("press %d %d\n", press->event_x, press->event_y);
+			printf("press %d %d %x\n", press->event_x, press->event_y, press->state);
 			fflush(stdout);
 		}
 		free(event);
@@ -387,6 +387,18 @@ static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
 		}
 	}
 	return false;
+}
+
+/* After a round trip, an X error is in the event queue. Drops all events that came until then. */
+static bool requests_worked(xcb_connection_t *c) {
+	free(xcb_get_input_focus_reply(c, xcb_get_input_focus(c), NULL));
+	bool worked = !xcb_connection_has_error(c);
+	xcb_generic_event_t *event;
+	while ((event = xcb_poll_for_event(c)) != NULL) {
+		worked &= event->response_type != 0;
+		free(event);
+	}
+	return worked;
 }
 
 /* Runs steps on one new window, so an X11 scenario needs no client of its own. */
@@ -508,15 +520,8 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			fprintf(stderr, "x11_client: step or argument failed at '%s'\n", step);
 			return 2;
 		}
-		/* After a round trip, an X error from this step is in the event queue. */
-		free(xcb_get_input_focus_reply(c, xcb_get_input_focus(c), NULL));
-		bool failed = xcb_connection_has_error(c);
-		xcb_generic_event_t *event;
-		while ((event = xcb_poll_for_event(c)) != NULL) {
-			failed |= event->response_type == 0;
-			free(event);
-		}
-		if (failed) {
+		/* A press step sends nothing, and the press of the next one can be in the queue. */
+		if (strcmp(step, "press") != 0 && !requests_worked(c)) {
 			fprintf(stderr, "x11_client: step '%s' failed\n", step);
 			return 1;
 		}

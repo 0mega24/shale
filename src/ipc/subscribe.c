@@ -215,7 +215,6 @@ char *shale_ipc_build_report(struct shale_server *server) {
 		} flag_letters[] = {
 		    {NODE_FLAG_LOCKED, 'L'},
 		    {NODE_FLAG_STICKY, 'S'},
-		    {NODE_FLAG_PRIVATE, 'P'},
 		    {NODE_FLAG_MARKED, 'M'},
 		};
 		for (size_t i = 0; i < sizeof(flag_letters) / sizeof(flag_letters[0]); i++) {

@@ -55,6 +55,7 @@ struct shale_table {
 struct shale_screen {
 	shale_id id;
 	bool connected;
+	bool external;
 	bool by_port; /* another display has the same identity, so the port tells them apart */
 	char identity[SHALE_IDENTITY_SIZE];
 	char port[SHALE_NAME_SIZE];
@@ -77,9 +78,14 @@ struct shale_workspace {
 
 struct shale_section {
 	shale_id id, workspace;
-	shale_id root; /* node */
+	shale_id root;	      /* node */
+	shale_id own_screen;  /* from an "each" line: this screen comes before the preferences */
+	shale_id last_screen; /* where the user opened it: for "any", or on an unlisted screen */
+	uint32_t order;	      /* as in the config */
+	bool dropped;	      /* the config does not have it any more */
 	enum shale_section_layout layout;
 	int preference_count;
+	char key[SHALE_NAME_SIZE];
 	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE]; /* screen names, best first */
 };
 
@@ -103,7 +109,7 @@ struct shale_node {
 	bool waits; /* empty cell: the next window that opens takes it. Otherwise it stays empty */
 	bool preselected;
 	enum shale_direction preselect_direction;
-	double preselect_ratio; /* share of the first one of the window and the space */
+	double preselect_ratio; /* share of the first one of the cell and the space */
 };
 
 struct shale_screen_place {
@@ -113,7 +119,7 @@ struct shale_screen_place {
 
 struct shale_section_place {
 	shale_id screen; /* 0 = parked */
-	int preference;	 /* index of the preference that matched */
+	int preference;	 /* 0 = its best choice; higher is further down its list */
 	bool visible;
 	bool takes_space; /* false: other sections share the screen, and this one has no tile */
 	shale_id monocle; /* the window that monocle shows */
@@ -153,8 +159,22 @@ struct shale_layout_settings {
 	double scratch_width, scratch_height;
 };
 
+/* One line of the config: a section for a workspace. The preferences are screen names, best first,
+ * and "any" is any screen. With "any" first, the section opens on the focused screen when it is
+ * first used, and stays there. A screen that no line lists is blank until the user opens a
+ * workspace there. When only such screens are connected, all lines act as if they end with "any".
+ */
+struct shale_section_rule {
+	const char *key; /* finds the section again on a reload */
+	const char *workspace;
+	const char *preferences[SHALE_PREFERENCES_MAX]; /* up to the first NULL */
+	bool each_external; /* one for each external screen that no line names, on that screen */
+};
+
 struct shale_model {
 	struct shale_table screens, views, workspaces, sections, windows, nodes;
+	struct shale_rule *rules; /* the config lines */
+	uint32_t rule_count;
 	struct shale_layout_settings layout; /* call shale_model_update after a change */
 	uint64_t clock;
 	shale_id focus;	    /* 0 = the newest focused screen decides */
@@ -167,6 +187,7 @@ struct shale_display {
 	const char *identity, *port;
 	struct shale_box box;
 	struct shale_box area; /* inside the box: the part that panels leave free */
+	bool external;	       /* not the panel of a laptop */
 };
 
 static inline uint32_t shale_id_row(shale_id id) { return id & 0xffff; }
@@ -245,11 +266,16 @@ bool shale_screen_focus(struct shale_model *model, shale_id id);
 shale_id shale_screen_find_toward(const struct shale_model *model, shale_id from,
 				  enum shale_direction direction);
 
-shale_id shale_workspace_add(struct shale_model *model, const char *name);
+/* The first config, or a reload. A section keeps its windows as long as its key is there. The
+ * windows of a dropped one move to the first section of its workspace, or of the workspace before
+ * it. False: a line is wrong, and nothing changed. */
+bool shale_model_configure(struct shale_model *model, const struct shale_section_rule *rules,
+			   uint32_t count);
+
+/* Shows it where it is. When the focused screen is one that no line lists, a hidden workspace opens
+ * there and stays. */
 bool shale_workspace_show(struct shale_model *model, shale_id id);
 
-shale_id shale_section_add(struct shale_model *model, shale_id workspace,
-			   const char *const *preferences, int preference_count);
 /* The section of a workspace that is on the screen, else one that is on another screen, else a
  * parked one. Workspace 0 means all of them. */
 shale_id shale_section_find_for(const struct shale_model *model,
@@ -283,16 +309,14 @@ bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_
 /* Next to a tiled window, on that side of it. */
 bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id target,
 			      enum shale_direction side);
+/* Next to a cell: in its preselected space, or on its longer side. */
+bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell);
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction);
 bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second);
 /* Moves the split on that side of the window. A positive delta moves it right or down. */
 bool shale_window_resize(struct shale_model *model, shale_id id, enum shale_direction side,
 			 int delta);
-/* The next window of the section opens on that side of this one. */
-bool shale_window_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
-			    double ratio);
-bool shale_window_cancel_preselect(struct shale_model *model, shale_id id);
 
 /* Adds an empty cell beside a cell of the section. Beside 0 is where the next window would go. */
 shale_id shale_section_insert_empty_cell(struct shale_model *model, shale_id section,
@@ -302,6 +326,10 @@ bool shale_node_split_even(struct shale_model *model, shale_id id, enum shale_di
 			   int count);
 bool shale_node_set_waiting(struct shale_model *model, shale_id id, bool waits);
 bool shale_node_remove_empty(struct shale_model *model, shale_id id);
+/* Keeps space on that side of the cell for the next window or cell that goes beside it. */
+bool shale_node_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
+			  double ratio);
+bool shale_node_cancel_preselect(struct shale_model *model, shale_id id);
 /* The contents of two cells change places: two windows, or a window and nothing. */
 bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second);
 

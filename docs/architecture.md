@@ -52,6 +52,9 @@ Lua, so its tests need no session.
 - Flat tables hold what is stored. A record names another one by a checked id, never by a pointer.
 - `shale_arrangement_resolve()` calculates where everything is from the tables. No stored fact says
   where a section is now, so an unplug changes one flag, and a replug gives the old picture back.
+- `shale_model_configure()` takes the config lines, at the start and on a reload. A section is found again
+  by its key, so a config that did not change moves nothing. A screen that no line lists is blank until
+  the user opens a workspace there. When only such screens are connected, they get all sections.
 - Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
   list of a section. A command that would pass a limit is refused.
 
@@ -99,6 +102,13 @@ same order. SceneFX's own X restack is off, because it orders only windows that
 overlap inside a damaged region. `shale_xwayland_restack` compares the scene with
 the X stack once after each event that changes the order or the visible windows,
 and moves only the windows that are out of place.
+
+X reads moves and restacks from the socket of the xwm, and clicks from the Wayland socket, in no fixed
+order. After each change shale sends the xwm an event of its own; when it comes back, X has done
+the change. A press for an X11 window that comes before that waits in shale, with the motions,
+buttons, scrolls and keys after it (`shale_xwayland_hold_press`). Shale itself never waits. If X
+hangs, all of it goes out when the pointer or the keyboard leaves the window, or after 2 s. If the window
+or X goes away, it is dropped.
 
 ## Writes are point mutations, not repaints
 
@@ -364,7 +374,7 @@ Reload semantic validation and rollback limits are tracked by TD-07 in
 |---|---|
 | `Makefile` | Every build, test, lint and check target (`make help`). |
 | `.githooks/` | `pre-push` runs `make check`; `make hooks` enables it. |
-| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). |
+| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). `nix/module.nix` is the NixOS module and `nix/login-test.nix` its login test. |
 | `src/` | Compositor implementation, shared declarations and library build rules. |
 | `shalec/` | Command-line IPC client and its Meson target. |
 | `test/` | C fixtures, protocol clients, shell/Python drivers and Meson test registration. `contract/` holds shared-session fragments; `protocol/` holds client protocol XML. |

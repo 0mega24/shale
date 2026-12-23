@@ -258,8 +258,8 @@ static void test_desktop_monitor_selectors(void) {
 	build_grid(&server);
 
 	struct ipc_selector focused = sel_ref(SEL_FOCUSED);
-	CHECK(ipc_selector_resolve_desktop(&server, &focused));
-	CHECK(ipc_selector_resolve_monitor(&server, &focused));
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &focused));
+	CHECK(ipc_selector_resolve_monitor_ptr(&server, &focused));
 	CHECK(shale_focused_monitor(&server) == server.mon);
 	CHECK(shale_focused_desktop(&server) == server.mon->desk);
 	CHECK(server.mon->desk->monitor == server.mon);
@@ -268,13 +268,13 @@ static void test_desktop_monitor_selectors(void) {
 	by_name.present = true;
 	by_name.ref = SEL_NAME;
 	snprintf(by_name.name, sizeof(by_name.name), "main");
-	CHECK(ipc_selector_resolve_desktop(&server, &by_name));
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &by_name));
 
 	struct ipc_selector wrong_name = {0};
 	wrong_name.present = true;
 	wrong_name.ref = SEL_NAME;
 	snprintf(wrong_name.name, sizeof(wrong_name.name), "nonexistent");
-	CHECK(!ipc_selector_resolve_desktop(&server, &wrong_name));
+	CHECK(!ipc_selector_resolve_desktop_ptr(&server, &wrong_name));
 	teardown(&server);
 }
 

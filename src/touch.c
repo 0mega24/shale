@@ -86,7 +86,7 @@ static void touch_point_destroy(struct shale_touch_point *point) {
 		wlr_seat_pointer_notify_button(server->seat, shale_now_msec(), BTN_LEFT,
 					       WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(server->seat);
-		wlr_seat_pointer_clear_focus(server->seat);
+		shale_pointer_enter(server, NULL, 0, 0);
 		shale_input_press_ended(server);
 	}
 	wl_list_remove(&point->surface_destroy.link);
@@ -181,6 +181,7 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 	wlr_seat_pointer_notify_enter(server->seat, point->surface, sx, sy);
 	wlr_seat_pointer_notify_motion(server->seat, time_msec, sx, sy);
 	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface : point->surface);
+	shale_xwayland_hold_press(server);
 	wlr_seat_pointer_notify_button(server->seat, time_msec, BTN_LEFT,
 				       WL_POINTER_BUTTON_STATE_PRESSED);
 	wlr_seat_pointer_notify_frame(server->seat);
@@ -431,7 +432,6 @@ struct shale_touch_device {
 static void touch_device_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_touch_device *dev = wl_container_of(listener, dev, destroy);
-	dev->server->touch_device_count--;
 	shale_input_update_capabilities(dev->server);
 	wl_list_remove(&dev->destroy.link);
 	free(dev);
@@ -439,7 +439,6 @@ static void touch_device_destroy(struct wl_listener *listener, void *data) {
 
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device) {
 	wlr_cursor_attach_input_device(server->cursor, device);
-	server->touch_device_count++;
 
 	struct shale_touch_device *dev = shale_xcalloc(1, sizeof(*dev));
 	dev->server = server;
@@ -449,7 +448,6 @@ void shale_touch_new_input(struct shale_server *server, struct wlr_input_device 
 
 void shale_touch_init(struct shale_server *server) {
 	wl_list_init(&server->touch_points);
-	server->touch_device_count = 0;
 
 	server->cursor_touch_down.notify = cursor_touch_down;
 	wl_signal_add(&server->cursor->events.touch_down, &server->cursor_touch_down);

@@ -23,13 +23,12 @@ for m in json.load(sys.stdin):
 	rkc_font_is() {
 		[ "$("$SHALEC_BIN" config easymotion.font)" = "$1" ]
 	}
-	# rkc_side_is <status>: role side has this status. collapsed_onto_monitor_id is always "".
+	# rkc_side_is <status>: role side has this status.
 	rkc_side_is() {
 		"$SHALEC_BIN" query -R | python3 -c '
 import json, sys
 r = {x["name"]: x for x in json.load(sys.stdin)}["side"]
 assert r["status"] == sys.argv[1], r
-assert r["collapsed_onto_monitor_id"] == "", r
 ' "$1"
 	}
 	rkc_visible() {

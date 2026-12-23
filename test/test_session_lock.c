@@ -158,7 +158,7 @@ int main(void) {
 	shale_focus_toplevel(&ordinary, NULL);
 	CHECK(server.focused_toplevel == NULL);
 	CHECK(!shale_easymotion_begin(&server, NULL, err, sizeof(err)));
-	CHECK(!shale_overview_open(&server, err, sizeof(err)));
+	CHECK(!shale_overview_open_with_options(&server, NULL, err, sizeof(err)));
 
 	/* Lock hit-testing must not interpret cover nodes as desktop clients.
 	 */
@@ -171,7 +171,7 @@ int main(void) {
 	CHECK(server.session_lock == NULL);
 	CHECK(server.session_locked);
 	CHECK(outputs[0].lock_cover->node.enabled);
-	CHECK(!shale_overview_open(&server, err, sizeof(err)));
+	CHECK(!shale_overview_open_with_options(&server, NULL, err, sizeof(err)));
 	CHECK(!shale_easymotion_begin(&server, NULL, err, sizeof(err)));
 	key.state = WL_KEYBOARD_KEY_STATE_RELEASED;
 	wlr_keyboard_notify_key(&keyboard, &key);

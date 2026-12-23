@@ -23,18 +23,23 @@ def boxes(env, path=None):
 
 with tempfile.TemporaryDirectory(prefix='shale-layer-') as runtime:
     env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_LAYER_HEIGHT='200', SHALE_LAYER_SUBSURFACE='1')
-    # Slow and linear, so that a capture is in the animation also on a busy machine.
-    write_config(env, 'profile("slow", {open={duration_ms=4000, curve="linear", tracks={"scale"}, scale_from=0.5}})\n'
-                      'config("animation.layer.shale-layer-smoke", "slow")\nconfig("xwayland.enabled", "false")\n')
+    # One animation that no machine is slow enough to see the end of, and one that ends at once.
+    write_config(env, ''.join('profile("%s", {open={duration_ms=%d, curve="linear", tracks={"scale"}, scale_from=0.5}})\n' % row
+                              for row in (('endless', 3600000), ('short', 100))) +
+                 'config("animation.layer.shale-layer-smoke", "endless")\nconfig("xwayland.enabled", "false")\n')
     pictures = Path(os.environ.get('SHALE_PICTURES', runtime))
     server = start_shale(env, Path(runtime, 'shale.log'))
     client = subprocess.Popen([env['LAYER_SHELL_CLIENT_BIN']], env=env, stdout=subprocess.DEVNULL)
     try:
         parent, child = wait_until(lambda: (now := boxes(env, pictures / 'animating.ppm'))[1] and now, desc='the layer surface')
         scale = 1 - 2 * parent[0] / 1280
-        assert .5 <= scale < .95, f'not in the animation: {parent}'
+        assert .49 <= scale < .6, f'not in the animation: {parent}'
         want = [parent[i % 2] + at * scale for i, at in enumerate((320, 80, 640, 140))]
         assert all(abs(a - b) <= 3 for a, b in zip(child, want)), f'at scale {scale:.2f} the subsurface is at {child}, want {want}'
+        client.kill()
+        client.wait()
+        subprocess.run([env['SHALEC_BIN'], 'config', 'animation.layer.shale-layer-smoke', 'short'], env=env, check=True)
+        client = subprocess.Popen([env['LAYER_SHELL_CLIENT_BIN']], env=env, stdout=subprocess.DEVNULL)
         rest = [(0, 0, 1280, 200), (320, 80, 640, 140)]
         wait_until(lambda: boxes(env, pictures / 'rest.ppm') == rest, desc=lambda: f'{rest} at the end, last {boxes(env)}')
     finally:

@@ -4,26 +4,6 @@
 
 #include "internal.h"
 
-shale_id shale_workspace_add(struct shale_model *model, const char *name) {
-	char copy[SHALE_NAME_SIZE];
-	if (!shale_text_copy(copy, sizeof(copy), name)) {
-		return 0;
-	}
-	shale_for_each(struct shale_workspace, other, &model->workspaces) {
-		if (strcmp(other->name, copy) == 0) {
-			return 0;
-		}
-	}
-	struct shale_workspace *workspace = shale_table_add(&model->workspaces);
-	if (workspace == NULL) {
-		return 0;
-	}
-	memcpy(workspace->name, copy, sizeof(copy));
-	shale_id id = workspace->id;
-	shale_model_update(model);
-	return id;
-}
-
 static void touch_view(struct shale_model *model, shale_id screen, shale_id workspace) {
 	model->clock++;
 	shale_for_each(struct shale_view, view, &model->views) {
@@ -49,11 +29,25 @@ void shale_workspace_touch(struct shale_model *model, shale_id workspace) {
 	}
 }
 
+/* A screen that no line lists has only what the user opens there. That stays, as with "any". */
+static void open_on_unlisted(struct shale_model *model, shale_id id) {
+	struct shale_section *section = shale_section_find(model, id);
+	const struct shale_section_place *place = &model->now.sections[shale_id_row(id)];
+	shale_id screen = model->now.focus_screen;
+	if (screen != 0 && screen != place->screen && !place->visible &&
+	    !shale_section_is_any(section) && !shale_screen_is_listed(model, screen)) {
+		section->last_screen = screen;
+		shale_model_update(model);
+	}
+}
+
 bool shale_workspace_show(struct shale_model *model, shale_id id) {
 	shale_id section = shale_section_find_for(model, &model->now, id, model->now.focus_screen);
 	if (id == 0 || section == 0) {
 		return false;
 	}
+	shale_section_open(model, section);
+	open_on_unlisted(model, section);
 	struct shale_screen *screen =
 	    shale_screen_find(model, model->now.sections[shale_id_row(section)].screen);
 	if (screen == NULL) {
@@ -68,34 +62,18 @@ bool shale_workspace_show(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-shale_id shale_section_add(struct shale_model *model, shale_id workspace,
-			   const char *const *preferences, int preference_count) {
-	char copy[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE] = {{0}};
-	if (shale_workspace_find(model, workspace) == NULL || preference_count < 1 ||
-	    preference_count > SHALE_PREFERENCES_MAX) {
-		return 0;
+void shale_section_open(struct shale_model *model, shale_id id) {
+	struct shale_section *section = shale_section_find(model, id);
+	if (section != NULL && shale_section_is_unopened(section)) {
+		section->last_screen = shale_screen_find_newest(model);
+		shale_model_update(model);
 	}
-	for (int i = 0; i < preference_count; i++) {
-		if (!shale_text_copy(copy[i], sizeof(copy[i]), preferences[i])) {
-			return 0;
-		}
-	}
-	struct shale_section *section = shale_table_add(&model->sections);
-	if (section == NULL) {
-		return 0;
-	}
-	section->workspace = workspace;
-	section->preference_count = preference_count;
-	memcpy(section->preferences, copy, sizeof(copy));
-	shale_id id = section->id;
-	shale_model_update(model);
-	return id;
 }
 
 shale_id shale_section_find_for(const struct shale_model *model,
 				const struct shale_arrangement *arrangement, shale_id workspace,
 				shale_id screen) {
-	shale_id best = 0;
+	const struct shale_section *best = NULL;
 	int best_rank = 0;
 	shale_for_each(struct shale_section, section, &model->sections) {
 		if (workspace != 0 && section->workspace != workspace) {
@@ -103,22 +81,25 @@ shale_id shale_section_find_for(const struct shale_model *model,
 		}
 		const struct shale_section_place *place =
 		    &arrangement->sections[shale_id_row(section->id)];
-		int rank = 3;
+		int rank = 4;
 		if (place->screen != 0 && place->screen == screen) {
 			rank = 0;
+		} else if (shale_section_is_unopened(section)) {
+			rank = screen != 0 ? 1 : 5; /* it would open here */
 		} else if (place->visible) {
-			rank = 1;
-		} else if (place->screen != 0) {
 			rank = 2;
+		} else if (place->screen != 0) {
+			rank = 3;
 		}
 		/* A section that is at home comes before one that is only a guest here. */
-		rank = rank * SHALE_PREFERENCES_MAX + place->preference;
-		if (best == 0 || rank < best_rank) {
-			best = section->id;
+		rank = rank * (SHALE_PREFERENCES_MAX + 2) + place->preference;
+		if (best == NULL || rank < best_rank ||
+		    (rank == best_rank && section->order < best->order)) {
+			best = section;
 			best_rank = rank;
 		}
 	}
-	return best;
+	return best != NULL ? best->id : 0;
 }
 
 bool shale_section_set_layout(struct shale_model *model, shale_id id,
@@ -138,6 +119,8 @@ bool shale_section_swap(struct shale_model *model, shale_id first, shale_id seco
 	if (a == NULL || b == NULL || a == b) {
 		return false;
 	}
+	shale_section_open(model, first);
+	shale_section_open(model, second);
 	shale_model_store_focus(model);
 	shale_id root = a->root;
 	a->root = b->root;

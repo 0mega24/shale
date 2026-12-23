@@ -68,10 +68,8 @@ struct wlr_session_lock_manager_v1;
 struct wlr_session_lock_v1;
 struct wlr_session_lock_surface_v1;
 struct wlr_linux_dmabuf_v1;
-struct wlr_presentation;
 struct wlr_screencopy_manager_v1;
 struct wlr_security_context_manager_v1;
-struct wlr_viewporter;
 struct wlr_xdg_activation_v1;
 struct wlr_xdg_output_manager_v1;
 struct wlr_tablet_manager_v2;
@@ -143,7 +141,6 @@ struct shale_animation_effect {
 	int window_close;
 	int move;
 	int resize;
-	int workspace;
 };
 
 enum shale_curve_kind {
@@ -171,7 +168,6 @@ struct shale_animation_state {
 	struct shale_curve curve;
 
 	double opacity_from, opacity_to;
-	double scale_from, scale_to;	 /* uniform scale, box-center anchored */
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
@@ -191,9 +187,8 @@ struct shale_anim_kind_spec {
 	uint32_t duration_ms; /* 0 = disabled for this kind */
 	struct shale_curve curve;
 	double opacity_from, opacity_to;
-	double scale_from;	     /* box-center-anchored; scale_to is always 1.0 */
-	int offset_dx, offset_dy;    /* pixels, for slide profiles */
-	bool allow_scale_fullscreen; /* explicit opt-in; no profile sets it */
+	double scale_from;	  /* box-center-anchored, to 1.0 */
+	int offset_dx, offset_dy; /* pixels, for slide profiles */
 };
 
 struct shale_anim_profile_def {
@@ -246,11 +241,10 @@ enum shale_layer {
 enum shale_node_flag {
 	NODE_FLAG_HIDDEN = 1 << 0,
 	NODE_FLAG_STICKY = 1 << 1,
-	NODE_FLAG_PRIVATE = 1 << 2,
-	NODE_FLAG_LOCKED = 1 << 3,
-	NODE_FLAG_MARKED = 1 << 4,
-	NODE_FLAG_URGENT = 1 << 5,
-	NODE_FLAG_BORDERLESS = 1 << 6,
+	NODE_FLAG_LOCKED = 1 << 2,
+	NODE_FLAG_MARKED = 1 << 3,
+	NODE_FLAG_URGENT = 1 << 4,
+	NODE_FLAG_BORDERLESS = 1 << 5,
 };
 
 enum shale_desktop_layout {
@@ -335,6 +329,8 @@ struct shale_history {
 	struct shale_history *next;
 };
 
+#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
+
 struct shale_desktop {
 	uint32_t id;
 	char name[64];
@@ -352,7 +348,7 @@ struct shale_desktop {
 	bool guest; /* came with the ring of another monitor; see shale_desktop_is_guest() */
 
 	/* While a guest: the identity of the monitor that owns it. Empty at home. */
-	char home[256];
+	char home[SHALE_MONITOR_IDENTITY_SIZE];
 
 	bool home_visible;  /* it was the visible desktop of its home monitor */
 	uint32_t home_ring; /* ring of its home monitor */
@@ -375,7 +371,7 @@ struct shale_monitor {
 	char make[64];
 	char model[64];
 	char serial[64];
-	char identity[256];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 
 	struct wlr_box rectangle;
 	struct wlr_box usable_rectangle;
@@ -390,9 +386,6 @@ struct shale_monitor {
 	struct shale_monitor *next;
 	char role[64]; /* empty = no role bound to this monitor */
 };
-_Static_assert(sizeof(((struct shale_desktop *)0)->home) ==
-		   sizeof(((struct shale_monitor *)0)->identity),
-	       "a desktop's home holds a monitor identity");
 
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
@@ -473,7 +466,6 @@ enum shale_event_type {
 	EVENT_ROLE_RESTORE,
 	EVENT_MONITOR_PRIMARY,
 	EVENT_MONITOR_GEOMETRY,
-	SHALE_EVENT_TYPE_COUNT,
 };
 
 #define SHALE_MAX_CONFIG_ERRORS 32
@@ -692,6 +684,17 @@ struct shale_perf_stats {
 	uint64_t window_commit_ns_max;
 };
 
+/* A press that waits until X has done the last move or restack. */
+struct shale_x11_hold {
+	uint32_t wake; /* number of the wake event that ends it, 0: no press waits */
+	struct wlr_surface *surface;
+	double x, y; /* the point of the press */
+	struct wlr_seat_pointer_grab pointer;
+	struct wlr_seat_keyboard_grab keyboard;
+	struct wl_array events; /* struct held_event, the press is the first */
+	struct wl_event_source *limit;
+};
+
 struct shale_server {
 	struct shale_gestures *gestures;
 	struct shale_constraints *constraints;
@@ -718,8 +721,6 @@ struct shale_server {
 	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
-	struct wlr_viewporter *viewporter;
-	struct wlr_presentation *presentation;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
 	struct wlr_security_context_manager_v1 *security_context_manager;
@@ -751,7 +752,10 @@ struct shale_server {
 	struct wl_listener xwayland_ready;
 	struct wl_event_source *xwm_wake;
 	struct wl_event_source *xwayland_restack_idle;
-	uint64_t xwm_read;			   /* bytes that xcb had read at the last wake */
+	uint64_t xwm_read;	       /* bytes that xcb had read at the last wake */
+	uint32_t wake_sent, wake_read; /* numbers of the last wake events */
+	uint32_t x11_change; /* the wake event that comes after the last move or restack */
+	struct shale_x11_hold x11_hold;
 	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
 	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
 	struct wl_listener xwayland_layout_change;
@@ -862,7 +866,6 @@ struct shale_server {
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
 	uint32_t resize_edges;
-	int touch_device_count;
 	struct shale_toplevel *focused_toplevel;
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
@@ -1016,7 +1019,6 @@ struct shale_toplevel {
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
-	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree;
 
@@ -1032,7 +1034,6 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
-	struct wl_list corner_masks;
 	struct wl_event_source *close_timeout_timer;
 
 	/* Reconciled from the backdrop before rendering. */
@@ -1070,7 +1071,6 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
-	int16_t x11_x, x11_y;
 	int last_requested_tiled_w;
 	int last_requested_tiled_h;
 	int last_reasserted_tiled_w;
@@ -1079,7 +1079,6 @@ struct shale_toplevel {
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
-	bool corner_masks_initialized;
 	bool opacity_override;
 	bool corner_radius_override;
 	bool blur_xray;
@@ -1092,7 +1091,6 @@ struct shale_toplevel {
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
 	bool tiled_wiggle_pending;
-	bool x11_moving;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
@@ -1557,7 +1555,6 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 				      struct shale_curve curve);
 void shale_scene_close_snapshots_finish(struct shale_server *server);
 void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
-void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 
@@ -1566,6 +1563,7 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 void shale_input_finish(struct shale_server *server);
 /* Whether a pointer button, or a touch or pen press that emulates one, is held. */
 bool shale_input_press_held(struct shale_server *server);
+bool shale_input_is_modal(const struct shale_server *server);
 /* Whether the serial is of the press on the surface. A touch or pen press ends for the client and
  * goes on as an emulated one. */
 bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *surface,
@@ -1626,6 +1624,9 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */
 void shale_pointer_follow(struct shale_server *server, bool by_pointer);
+/* Tells the surface with the pointer its point, also when it is the last one: X may have moved the
+ * window since then. */
+void shale_pointer_send_point(struct shale_server *server, double sx, double sy);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);
@@ -1873,7 +1874,6 @@ void shale_easymotion_ensure_on_top(struct shale_server *server);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);
-bool shale_overview_open(struct shale_server *server, char *err, size_t errlen);
 bool shale_overview_open_with_options(struct shale_server *server,
 				      const struct shale_overview_options *options, char *err,
 				      size_t errlen);
@@ -1956,6 +1956,10 @@ bool shale_xwayland_update(struct shale_server *server);
 /* Call after a change of the window order or of which windows show. When the current event is done,
  * X gets the order of the scene; nothing is sent when it has it. */
 void shale_xwayland_restack(struct shale_server *server);
+/* Whether X may not have done a move or restack yet. */
+bool shale_xwayland_behind(struct shale_server *server);
+void shale_xwayland_hold_press(struct shale_server *server);
+void shale_xwayland_end_hold(struct shale_server *server);
 void shale_xwayland_set_root_cursor(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 

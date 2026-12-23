@@ -31,7 +31,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":10,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0,'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0,"profile":"default"}'*) ;;
+	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":10,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0},'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"profile":"default"}'*) ;;
 	*) fail "query --effects expected v2 scenefx state, got '$out'" ;;
 esac
 
@@ -44,10 +44,9 @@ esac
 "$SHALEC_BIN" config animation.window_close 110 || fail "config animation.window_close 110 before query effects failed"
 "$SHALEC_BIN" config animation.move 120 || fail "config animation.move 120 before query effects failed"
 "$SHALEC_BIN" config animation.resize 130 || fail "config animation.resize 130 before query effects failed"
-"$SHALEC_BIN" config animation.workspace 140 || fail "config animation.workspace 140 before query effects failed"
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"app_id=NoBlur","excluded":0}'*'"corner":{"configured_radius":8,'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140,"profile":"default"}'*) ;;
+	*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"app_id=NoBlur","excluded":0}'*'"corner":{"configured_radius":8},'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"profile":"default"}'*) ;;
 	*) fail "query --effects should report configured effect metadata, got '$out'" ;;
 esac
 "$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after query effects failed"
@@ -59,7 +58,6 @@ esac
 "$SHALEC_BIN" config animation.window_close 0 || fail "config animation.window_close restore after query effects failed"
 "$SHALEC_BIN" config animation.move 0 || fail "config animation.move restore after query effects failed"
 "$SHALEC_BIN" config animation.resize 0 || fail "config animation.resize restore after query effects failed"
-"$SHALEC_BIN" config animation.workspace 0 || fail "config animation.workspace restore after query effects failed"
 
 # Selector-scope combinations narrow output when the selected scope exists.
 out=$("$SHALEC_BIN" query -m focused -D)

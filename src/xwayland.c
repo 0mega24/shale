@@ -171,7 +171,6 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
 	shale_overview_request_rebuild(toplevel->server);
-	shale_corner_update(toplevel);
 }
 
 static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
@@ -228,7 +227,6 @@ static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
 		wl_list_remove(&toplevel->commit.link);
 	}
 	if (toplevel->scene_tree != NULL) {
-		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
 		toplevel->content_tree = NULL;
@@ -356,6 +354,25 @@ static void xwayland_surface_set_override_redirect(struct wl_listener *listener,
 	}
 }
 
+/* X takes moves and restacks from the socket of the xwm, and the pointer from the Wayland socket.
+ * So after a change X is behind until the next wake event has come back. */
+static void x11_changed(struct shale_server *server) { server->x11_change = server->wake_sent + 1; }
+
+bool shale_xwayland_behind(struct shale_server *server) {
+	return server->wake_read < server->x11_change || server->xwayland_restack_idle != NULL;
+}
+
+/* In X coordinates. */
+static void configure_x11(struct shale_server *server, struct wlr_xwayland_surface *surface, int x,
+			  int y, int width, int height) {
+	if (surface->x != x || surface->y != y || surface->width != width ||
+	    surface->height != height) {
+		x11_changed(server);
+	}
+	wlr_xwayland_surface_configure(surface, (int16_t)x, (int16_t)y, (uint16_t)width,
+				       (uint16_t)height);
+}
+
 static void xwayland_surface_request_configure(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_configure);
 	struct wlr_xwayland_surface_configure_event *event = data;
@@ -365,7 +382,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	if (x->override_redirect || !toplevel->node) {
-		wlr_xwayland_surface_configure(x, event->x, event->y, event->width, event->height);
+		configure_x11(toplevel->server, x, event->x, event->y, event->width, event->height);
 		return;
 	}
 	if (toplevel->node->state != NODE_FLOATING || toplevel->maximized) {
@@ -542,7 +559,6 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	if (toplevel->scene_tree != NULL) {
 		xwayland_toplevel_unmap(toplevel);
 		wl_list_remove(&toplevel->commit.link);
-		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
 		toplevel->content_tree = NULL;
@@ -657,8 +673,6 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 		return;
 	}
 	wl_list_insert(&server->capture_toplevels, &toplevel->capture_link);
-	wl_list_init(&toplevel->corner_masks);
-	toplevel->corner_masks_initialized = true;
 	surface->data = toplevel;
 
 	toplevel->destroy.notify = xwayland_surface_destroy;
@@ -707,14 +721,8 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 
 void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height) {
 	struct shale_server *server = top->server;
-	struct wlr_xwayland_surface *surface = top->xwayland_surface;
-	int old_x = surface->x, old_y = surface->y;
-	wlr_xwayland_surface_configure(surface, (int16_t)(x + server->xwayland_dx),
-				       (int16_t)(y + server->xwayland_dy), (uint16_t)width,
-				       (uint16_t)height);
-	top->x11_x = surface->x;
-	top->x11_y = surface->y;
-	top->x11_moving |= surface->x != old_x || surface->y != old_y;
+	configure_x11(server, top->xwayland_surface, x + server->xwayland_dx,
+		      y + server->xwayland_dy, width, height);
 }
 
 /* Xwayland's root window covers only non-negative layout space, so an X11 window on an output
@@ -752,8 +760,7 @@ static void sync_xwayland_layout(struct shale_server *server) {
 		if (x->override_redirect) {
 			continue;
 		}
-		wlr_xwayland_surface_configure(x, (int16_t)(x->x + move_x),
-					       (int16_t)(x->y + move_y), x->width, x->height);
+		configure_x11(server, x, x->x + move_x, x->y + move_y, x->width, x->height);
 	}
 }
 
@@ -788,29 +795,30 @@ void shale_xwayland_set_root_cursor(struct shale_server *server) {
  * comes, and a window that maps in that time is lost (shale-9yg). So when xcb read bytes, send the
  * xwm an event for no window: that makes the socket readable. A flush can move this event to the
  * queue too, so only its arrival in the xwm proves that the xwm read the queue: until then, more
- * bytes mean one more event. */
-static const char wake_event[32] = {XCB_MAP_NOTIFY};
+ * bytes mean one more event. Its arrival also proves that X has done all that the xwm sent before
+ * it, so one goes out after each move and restack too. */
+union wake_event {
+	xcb_map_notify_event_t map; /* event: its number, window: none */
+	char bytes[32];
+};
 
-/* Xwayland puts the pointer of an enter or a motion at the place that the window has in X. That
- * comes over another socket than the move, so a lookup waits until X has moved the window. */
-static void window_configured(struct shale_server *server,
-			      const xcb_configure_notify_event_t *event) {
-	struct shale_toplevel *top;
-	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (top->x11_moving && top->xwayland_surface->window_id == event->window &&
-		    top->x11_x == event->x && top->x11_y == event->y) {
-			top->x11_moving = false;
-			shale_pointer_rebase_if_due(server);
-		}
+/* A flush blocks when Xwayland hangs and its socket is full: false, and nothing is sent. */
+static bool send_wake(struct shale_server *server, xcb_connection_t *connection) {
+	struct pollfd socket = {.fd = xcb_get_file_descriptor(connection), .events = POLLOUT};
+	if (poll(&socket, 1, 0) < 0 || !(socket.revents & POLLOUT)) {
+		return false;
 	}
+	union wake_event wake = {
+	    .map = {.response_type = XCB_MAP_NOTIFY, .event = ++server->wake_sent}};
+	xcb_window_t root = xcb_setup_roots_iterator(xcb_get_setup(connection)).data->root;
+	xcb_send_event(connection, false, root, XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT, wake.bytes);
+	xcb_flush(connection);
+	return true;
 }
 
 static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t *event) {
 	struct shale_server *server = xwayland->data;
 	const xcb_map_notify_event_t *map = (const xcb_map_notify_event_t *)event;
-	if ((event->response_type & 0x7f) == XCB_CONFIGURE_NOTIFY) {
-		window_configured(server, (const xcb_configure_notify_event_t *)event);
-	}
 	if ((event->response_type & 0x7f) != XCB_MAP_NOTIFY) {
 		return false;
 	}
@@ -819,6 +827,13 @@ static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t 
 		return false;
 	}
 	server->xwm_read = xcb_total_read(wlr_xwayland_get_xwm_connection(xwayland));
+	server->wake_read = map->event;
+	if (server->wake_read == server->x11_hold.wake) {
+		shale_xwayland_end_hold(server);
+	}
+	if (!shale_xwayland_behind(server)) {
+		shale_pointer_rebase_if_due(server);
+	}
 	return true;
 }
 
@@ -829,19 +844,14 @@ static int wake_xwm(void *data) {
 		return 0;
 	}
 	uint64_t total = xcb_total_read(connection);
-	if (total == server->xwm_read) {
+	if (total == server->xwm_read && server->wake_sent >= server->x11_change) {
 		return 0;
 	}
-	/* A flush blocks when Xwayland hangs and its socket is full: try again later. */
-	struct pollfd socket = {.fd = xcb_get_file_descriptor(connection), .events = POLLOUT};
-	if (poll(&socket, 1, 0) < 0 || !(socket.revents & POLLOUT)) {
+	if (send_wake(server, connection)) {
+		server->xwm_read = total;
+	} else {
 		wl_event_source_timer_update(server->xwm_wake, 100);
-		return 0;
 	}
-	server->xwm_read = total;
-	xcb_window_t root = xcb_setup_roots_iterator(xcb_get_setup(connection)).data->root;
-	xcb_send_event(connection, false, root, XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT, wake_event);
-	xcb_flush(connection);
 	return 0;
 }
 
@@ -855,6 +865,7 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	server->xwayland_frame_extents_atom = 0;
 	server->xwayland_wm_state_atom = 0;
 	server->xwm_read = 0;
+	server->wake_read = server->x11_change = server->wake_sent;
 	shale_xwayland_set_root_cursor(server);
 }
 
@@ -937,13 +948,20 @@ static void restack_x11(void *data) {
 	struct wlr_xwayland_surface **windows = (struct wlr_xwayland_surface **)order.data;
 	struct wlr_xwayland_surface *above = NULL;
 	for (size_t i = order.size / sizeof(*windows); i-- > 0; above = windows[i]) {
+		struct wl_list *next = windows[i]->stack_link.next;
 		if (above == NULL) {
 			wlr_xwayland_surface_restack(windows[i], NULL, XCB_STACK_MODE_ABOVE);
-		} else if (windows[i]->stack_link.next != &above->stack_link) {
+		} else if (next != &above->stack_link) {
 			wlr_xwayland_surface_restack(windows[i], above, XCB_STACK_MODE_BELOW);
+		}
+		if (windows[i]->stack_link.next != next) {
+			x11_changed(server);
 		}
 	}
 	wl_array_release(&order);
+	if (!shale_xwayland_behind(server)) {
+		shale_pointer_rebase_if_due(server); /* nothing sent, so no wake event comes */
+	}
 }
 
 void shale_xwayland_restack(struct shale_server *server) {
@@ -951,6 +969,226 @@ void shale_xwayland_restack(struct shale_server *server) {
 		server->xwayland_restack_idle = wl_event_loop_add_idle(
 		    wl_display_get_event_loop(server->wl_display), restack_x11, server);
 	}
+}
+
+/* X takes the moves and the order of the windows from the socket of the xwm, and the clicks from
+ * the Wayland socket. A press that overtakes a move finds two windows at one place, or the wrong
+ * one on top. So it waits in shale until X has done the last move, and what follows for the same
+ * client queues behind it. X may hang: all of it goes out at once when the pointer or the keyboard
+ * leaves the client, and after HOLD_LIMIT_MS. */
+#define HOLD_LIMIT_MS 2000
+
+struct held_event {
+	enum { HELD_MOTION, HELD_BUTTON, HELD_AXIS, HELD_FRAME, HELD_KEY, HELD_MODIFIERS } type;
+	uint32_t time;
+	uint32_t code, state; /* a button or a key */
+	double x, y;	      /* a motion */
+	struct wlr_pointer_axis_event axis;
+	struct wlr_keyboard_modifiers modifiers;
+};
+
+static void send_held(struct wlr_seat *seat, const struct held_event *held) {
+	switch (held->type) {
+	case HELD_MOTION:
+		wlr_seat_pointer_send_motion(seat, held->time, held->x, held->y);
+		break;
+	case HELD_BUTTON:
+		wlr_seat_pointer_send_button(seat, held->time, held->code, held->state);
+		break;
+	case HELD_AXIS:
+		wlr_seat_pointer_send_axis(seat, held->time, held->axis.orientation,
+					   held->axis.delta, held->axis.delta_discrete,
+					   held->axis.source, held->axis.relative_direction);
+		break;
+	case HELD_FRAME:
+		wlr_seat_pointer_send_frame(seat);
+		break;
+	case HELD_KEY:
+		wlr_seat_keyboard_send_key(seat, held->time, held->code, held->state);
+		break;
+	case HELD_MODIFIERS:
+		wlr_seat_keyboard_send_modifiers(seat, &held->modifiers);
+		break;
+	}
+}
+
+static void hold_event(struct shale_server *server, struct held_event event) {
+	struct wl_array *events = &server->x11_hold.events;
+	struct held_event *slot =
+	    events->size < 4096 * sizeof(*slot) ? wl_array_add(events, sizeof(*slot)) : NULL;
+	if (slot != NULL) {
+		*slot = event;
+	} else {
+		shale_xwayland_end_hold(server);
+		send_held(server->seat, &event);
+	}
+}
+
+static void hold_pointer_enter(struct wlr_seat_pointer_grab *grab, struct wlr_surface *surface,
+			       double sx, double sy) {
+	if (surface != grab->seat->pointer_state.focused_surface) {
+		shale_xwayland_end_hold(grab->data);
+	}
+	wlr_seat_pointer_enter(grab->seat, surface, sx, sy);
+}
+
+static void hold_pointer_clear_focus(struct wlr_seat_pointer_grab *grab) {
+	shale_xwayland_end_hold(grab->data);
+	wlr_seat_pointer_clear_focus(grab->seat);
+}
+
+static void hold_pointer_motion(struct wlr_seat_pointer_grab *grab, uint32_t time, double sx,
+				double sy) {
+	wlr_seat_pointer_warp(grab->seat, sx, sy); /* the next motion of a drag starts there */
+	hold_event(grab->data,
+		   (struct held_event){.type = HELD_MOTION, .time = time, .x = sx, .y = sy});
+}
+
+static uint32_t hold_pointer_button(struct wlr_seat_pointer_grab *grab, uint32_t time,
+				    uint32_t button, enum wl_pointer_button_state state) {
+	hold_event(
+	    grab->data,
+	    (struct held_event){.type = HELD_BUTTON, .time = time, .code = button, .state = state});
+	return 0;
+}
+
+static void hold_pointer_axis(struct wlr_seat_pointer_grab *grab, uint32_t time,
+			      enum wl_pointer_axis orientation, double value, int32_t discrete,
+			      enum wl_pointer_axis_source source,
+			      enum wl_pointer_axis_relative_direction direction) {
+	hold_event(grab->data, (struct held_event){.type = HELD_AXIS,
+						   .time = time,
+						   .axis = {.orientation = orientation,
+							    .delta = value,
+							    .delta_discrete = discrete,
+							    .source = source,
+							    .relative_direction = direction}});
+}
+
+static void hold_pointer_frame(struct wlr_seat_pointer_grab *grab) {
+	hold_event(grab->data, (struct held_event){.type = HELD_FRAME});
+}
+
+static const struct wlr_pointer_grab_interface hold_pointer = {
+    .enter = hold_pointer_enter,
+    .clear_focus = hold_pointer_clear_focus,
+    .motion = hold_pointer_motion,
+    .button = hold_pointer_button,
+    .axis = hold_pointer_axis,
+    .frame = hold_pointer_frame,
+};
+
+static void hold_keyboard_enter(struct wlr_seat_keyboard_grab *grab, struct wlr_surface *surface,
+				const uint32_t keys[], size_t count,
+				const struct wlr_keyboard_modifiers *modifiers) {
+	if (surface != grab->seat->keyboard_state.focused_surface) {
+		shale_xwayland_end_hold(grab->data);
+	}
+	wlr_seat_keyboard_enter(grab->seat, surface, keys, count, modifiers);
+}
+
+static void hold_keyboard_clear_focus(struct wlr_seat_keyboard_grab *grab) {
+	shale_xwayland_end_hold(grab->data);
+	wlr_seat_keyboard_clear_focus(grab->seat);
+}
+
+static void hold_keyboard_key(struct wlr_seat_keyboard_grab *grab, uint32_t time, uint32_t key,
+			      uint32_t state) {
+	hold_event(grab->data, (struct held_event){
+				   .type = HELD_KEY, .time = time, .code = key, .state = state});
+}
+
+static void hold_keyboard_modifiers(struct wlr_seat_keyboard_grab *grab,
+				    const struct wlr_keyboard_modifiers *modifiers) {
+	hold_event(grab->data,
+		   (struct held_event){.type = HELD_MODIFIERS,
+				       .modifiers = modifiers != NULL
+							? *modifiers
+							: (struct wlr_keyboard_modifiers){0}});
+}
+
+static const struct wlr_keyboard_grab_interface hold_keyboard = {
+    .enter = hold_keyboard_enter,
+    .clear_focus = hold_keyboard_clear_focus,
+    .key = hold_keyboard_key,
+    .modifiers = hold_keyboard_modifiers,
+};
+
+static int hold_limit(void *data) {
+	shale_xwayland_end_hold(data);
+	return 0;
+}
+
+/* Before a press goes to the surface under the pointer. */
+void shale_xwayland_hold_press(struct shale_server *server) {
+	struct wlr_seat *seat = server->seat;
+	struct shale_x11_hold *hold = &server->x11_hold;
+	struct wlr_surface *surface = seat->pointer_state.focused_surface;
+	xcb_connection_t *connection =
+	    server->xwayland != NULL ? wlr_xwayland_get_xwm_connection(server->xwayland) : NULL;
+	if (connection == NULL || surface == NULL || wlr_seat_pointer_has_grab(seat) ||
+	    wlr_xwayland_surface_try_from_wlr_surface(surface) == NULL) {
+		return;
+	}
+	shale_xwayland_end_hold(server); /* a session lock took its grab */
+	if (server->xwayland_restack_idle != NULL) {
+		wl_event_source_remove(server->xwayland_restack_idle);
+		restack_x11(server);
+	}
+	if (!shale_xwayland_behind(server) ||
+	    (server->wake_sent < server->x11_change && !send_wake(server, connection))) {
+		return;
+	}
+	struct wl_event_source *limit = wl_event_loop_add_timer(
+	    wl_display_get_event_loop(server->wl_display), hold_limit, server);
+	if (limit == NULL) {
+		return;
+	}
+	wl_event_source_timer_update(limit, HOLD_LIMIT_MS);
+	*hold = (struct shale_x11_hold){
+	    .limit = limit,
+	    .surface = surface,
+	    .x = seat->pointer_state.sx,
+	    .y = seat->pointer_state.sy,
+	    .wake = server->x11_change,
+	    .pointer = {.interface = &hold_pointer, .data = server},
+	    .keyboard = {.interface = &hold_keyboard, .data = server},
+	};
+	wl_array_init(&hold->events);
+	wlr_seat_pointer_start_grab(seat, &hold->pointer);
+	if (!wlr_seat_keyboard_has_grab(seat) &&
+	    seat->keyboard_state.focused_client == seat->pointer_state.focused_client) {
+		wlr_seat_keyboard_start_grab(seat, &hold->keyboard);
+	}
+}
+
+/* Sends what waits, or drops it when its window is gone: wlroots has cleared the focus then. */
+void shale_xwayland_end_hold(struct shale_server *server) {
+	struct wlr_seat *seat = server->seat;
+	struct shale_x11_hold hold = server->x11_hold;
+	if (hold.wake == 0) {
+		return;
+	}
+	server->x11_hold.wake = 0;
+	wl_event_source_remove(hold.limit);
+	if (seat->pointer_state.grab == &server->x11_hold.pointer) {
+		wlr_seat_pointer_end_grab(seat);
+	}
+	if (seat->keyboard_state.grab == &server->x11_hold.keyboard) {
+		wlr_seat_keyboard_end_grab(seat);
+	}
+	if (seat->pointer_state.focused_surface == hold.surface && hold.surface->mapped) {
+		shale_pointer_send_point(server, hold.x, hold.y);
+		struct held_event *held;
+		bool keyboard =
+		    seat->keyboard_state.focused_client == seat->pointer_state.focused_client;
+		wl_array_for_each(held, &hold.events) {
+			if (keyboard || (held->type != HELD_KEY && held->type != HELD_MODIFIERS)) {
+				send_held(seat, held);
+			}
+		}
+	}
+	wl_array_release(&hold.events);
 }
 
 static void unset_xwayland_display(struct shale_server *server) {
@@ -968,6 +1206,7 @@ void shale_xwayland_finish(struct shale_server *server) {
 		return;
 	}
 	unset_xwayland_display(server);
+	shale_xwayland_end_hold(server);
 	wl_list_remove(&server->new_xwayland_surface.link);
 	wl_list_remove(&server->xwayland_ready.link);
 	wl_list_remove(&server->xwayland_layout_change.link);

@@ -40,6 +40,32 @@ static void remove_cell(struct shale_model *model, struct shale_section *section
 	shale_table_remove(&model->nodes, cell->id);
 }
 
+bool shale_node_merge(struct shale_model *model, struct shale_section *from,
+		      struct shale_section *to) {
+	shale_id first = to->root, second = from->root;
+	if (first == 0 || second == 0) {
+		to->root = first != 0 ? first : second;
+		from->root = 0;
+		return true;
+	}
+	struct shale_node *parent = shale_table_add(&model->nodes);
+	if (parent == NULL) {
+		return false;
+	}
+	struct shale_box area = model->now.sections[shale_id_row(to->id)].area;
+	int cells = model->now.nodes[shale_id_row(first)].cells;
+	int all = cells + model->now.nodes[shale_id_row(second)].cells;
+	parent->stacked = area.height > area.width;
+	parent->ratio = all > 0 ? (double)cells / all : 0.5; /* each cell gets the same share */
+	parent->child[0] = first;
+	parent->child[1] = second;
+	shale_node_find(model, first)->parent = parent->id;
+	shale_node_find(model, second)->parent = parent->id;
+	to->root = parent->id;
+	from->root = 0;
+	return true;
+}
+
 void shale_node_unlink(struct shale_model *model, struct shale_window *window) {
 	const struct shale_node *cell = shale_node_find(model, window->node);
 	if (cell != NULL) {
@@ -132,7 +158,8 @@ static bool splits_stacked(const struct shale_model *model, shale_id cell) {
 	return box.height > box.width;
 }
 
-/* The newest focused tiled window of the section, else the first one. */
+/* The newest focused tiled window of the section, else the first one, else a preselected cell that
+ * is all there is. */
 static shale_id insertion_cell(const struct shale_model *model,
 			       const struct shale_section *section) {
 	shale_id cell = 0;
@@ -144,7 +171,11 @@ static shale_id insertion_cell(const struct shale_model *model,
 			newest = window->focused;
 		}
 	}
-	return cell != 0 ? cell : shale_node_next_cell(model, section->root, 0, true);
+	if (cell == 0) {
+		cell = shale_node_next_cell(model, section->root, 0, true);
+	}
+	const struct shale_node *root = shale_node_find(model, section->root);
+	return cell == 0 && root != NULL && root->preselected ? root->id : cell;
 }
 
 /* In monocle each window has the whole section, and a preselected space is there already. */
@@ -185,7 +216,8 @@ static struct spot root_spot(const struct shale_model *model, const struct shale
 bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool opens) {
 	const struct shale_section *section = shale_section_find(model, window->section);
 	shale_id target = insertion_cell(model, section);
-	bool preselected = target != 0 && shale_node_find(model, target)->preselected;
+	const struct shale_node *node = shale_node_find(model, target);
+	bool preselected = node != NULL && node->window != 0 && node->preselected;
 	shale_id waiting = waiting_cell(model, section->root);
 	if (opens && !preselected && waiting != 0) {
 		fill_cell(model, window, waiting);
@@ -228,8 +260,22 @@ bool shale_node_is_open_cell(const struct shale_model *model, const struct shale
 	return shale_window_is_tiled(shale_window_find(model, node->window));
 }
 
+bool shale_node_takes_neighbor(const struct shale_model *model, const struct shale_section *section,
+			       shale_id cell) {
+	const struct shale_node *node = shale_node_find(model, cell);
+	return shale_node_is_open_cell(model, node) &&
+	       (!needs_room(section, node) ||
+		has_room(model, section->id, cell, splits_stacked(model, cell)));
+}
+
+bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *window,
+			       shale_id cell) {
+	return insert_cell(model, window, take_spot(model, cell));
+}
+
 shale_id shale_section_insert_empty_cell(struct shale_model *model, shale_id section_id,
 					 shale_id beside, bool waits) {
+	shale_section_open(model, section_id);
 	struct shale_section *section = shale_section_find(model, section_id);
 	if (section == NULL || (beside != 0 && shale_node_find_section(model, beside) != section) ||
 	    !shale_table_has_room(&model->nodes, 2)) {
@@ -238,12 +284,9 @@ shale_id shale_section_insert_empty_cell(struct shale_model *model, shale_id sec
 	if (beside == 0) {
 		beside = insertion_cell(model, section);
 	}
-	const struct shale_node *node = shale_node_find(model, beside);
 	struct spot spot = root_spot(model, section);
-	if (node != NULL) {
-		if (!shale_node_is_open_cell(model, node) ||
-		    (needs_room(section, node) &&
-		     !has_room(model, section->id, beside, splits_stacked(model, beside)))) {
+	if (beside != 0) {
+		if (!shale_node_takes_neighbor(model, section, beside)) {
 			return 0;
 		}
 		spot = take_spot(model, beside);
@@ -282,6 +325,29 @@ bool shale_node_split_even(struct shale_model *model, shale_id id, enum shale_di
 			id = cell;
 		}
 	}
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_node_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
+			  double ratio) {
+	struct shale_node *node = shale_node_find(model, id);
+	if (!shale_node_is_open_cell(model, node) || !(ratio >= 0 && ratio <= 1)) {
+		return false;
+	}
+	node->preselected = true;
+	node->preselect_direction = side;
+	node->preselect_ratio = ratio;
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_node_cancel_preselect(struct shale_model *model, shale_id id) {
+	struct shale_node *node = shale_node_find(model, id);
+	if (node == NULL || !node->preselected) {
+		return false;
+	}
+	node->preselected = false;
 	shale_model_update(model);
 	return true;
 }
@@ -408,10 +474,10 @@ static void turn_preselection(struct shale_node *node, enum shale_direction dire
 
 static void rotate_node(struct shale_model *model, shale_id id, int quarters) {
 	struct shale_node *node = shale_node_find(model, id);
-	if (node == NULL || shale_node_is_empty(node)) {
+	if (node == NULL) {
 		return;
 	}
-	if (node->window != 0) {
+	if (node->child[0] == 0) {
 		turn_preselection(
 		    node, (enum shale_direction)((node->preselect_direction + quarters) % 4));
 		return;
@@ -436,10 +502,10 @@ bool shale_node_rotate(struct shale_model *model, shale_id id, int degrees) {
 
 static void flip_node(struct shale_model *model, shale_id id, bool stacked) {
 	struct shale_node *node = shale_node_find(model, id);
-	if (node == NULL || shale_node_is_empty(node)) {
+	if (node == NULL) {
 		return;
 	}
-	if (node->window != 0) {
+	if (node->child[0] == 0) {
 		if (shale_direction_is_stacked(node->preselect_direction) == stacked) {
 			turn_preselection(
 			    node, (enum shale_direction)((node->preselect_direction + 2) % 4));

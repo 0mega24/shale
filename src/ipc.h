@@ -49,10 +49,8 @@ enum ipc_sel_filter {
 	FILT_LEAF,
 	FILT_WINDOW,
 	FILT_STICKY,
-	FILT_PRIVATE,
 	FILT_LOCKED,
 	FILT_MARKED,
-	FILT_SCRATCH,
 };
 
 #define IPC_MAX_FILTERS 8
@@ -65,8 +63,8 @@ struct ipc_filter {
 struct ipc_selector {
 	bool present; /* token given at all vs. implicit default */
 	enum ipc_sel_ref ref;
-	enum shale_dir dir; /* for SEL_DIR */
-	char name[128];	    /* for SEL_NAME */
+	enum shale_dir dir;			/* for SEL_DIR */
+	char name[SHALE_MONITOR_IDENTITY_SIZE]; /* for SEL_NAME */
 	bool local;
 	struct ipc_filter filters[IPC_MAX_FILTERS];
 	int filter_count;
@@ -188,7 +186,7 @@ struct ipc_group_action {
 	enum ipc_group_action_kind kind;
 	struct ipc_selector sel;
 	char role_name[64];
-	char identity_or_policy[128];
+	char identity_or_policy[SHALE_MONITOR_IDENTITY_SIZE];
 	char fallback_role[64];
 	char group_name[64];
 	char member_roles[IPC_MAX_NAMES][64];
@@ -202,7 +200,7 @@ struct ipc_group_command {
 };
 
 struct ipc_query_command {
-	bool nodes, desktops, monitors, tree, history, stack, windows, names, effects, perf, blur;
+	bool nodes, desktops, monitors, tree, history, stack, windows, effects, perf, blur;
 	bool roles, groups;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
@@ -328,8 +326,6 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 						       const struct ipc_selector *sel);
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel);
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel);
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel);
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
 			     struct shale_ipc_connection *conn);

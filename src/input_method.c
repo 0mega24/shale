@@ -55,9 +55,8 @@ void shale_input_method_update_popups(struct shale_server *s) {
 	}
 	struct ime_popup *entry;
 	wl_list_for_each(entry, &ime->popups, link) {
-		bool visible = text && origin.found && !s->session_locked &&
-			       s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
-			       !s->easymotion.active && entry->popup->surface->mapped;
+		bool visible = text && origin.found && !shale_input_is_modal(s) &&
+			       entry->popup->surface->mapped;
 		wlr_scene_node_set_enabled(&entry->tree->node, visible);
 		if (!visible) {
 			continue;
@@ -232,9 +231,8 @@ static void new_method(struct wl_listener *listener, void *data) {
 static struct wlr_input_method_keyboard_grab_v2 *keyboard_grab(struct shale_server *s,
 							       struct wlr_keyboard *keyboard) {
 	struct shale_input_method *ime = s->input_method;
-	if (!ime || !ime->method || !ime->active || s->session_locked ||
-	    !shale_text_input_active(s) || s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
-	    s->easymotion.active || s->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+	if (!ime || !ime->method || !ime->active || shale_input_is_modal(s) ||
+	    !shale_text_input_active(s) || s->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
 		return NULL;
 	}
 	/* Keys injected by this IME must reach the application, not loop back.

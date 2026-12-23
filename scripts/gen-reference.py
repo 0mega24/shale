@@ -299,10 +299,8 @@ def config_model(sources):
     defaults = {}
     for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*((?:"[^"]*"\s*)+)(?:,\s*CONFIG_\w+\s*)?\}', strip_comments(table)):
         defaults[m.group(1)] = ''.join(re.findall(r'"([^"]*)"', m.group(2)))
-    reserved = {m.group(2): m.group(1).strip() for m in re.finditer(
-        r'/\* reserved: (.*?) \*/\s*\{\s*"([^"]+)"', table, re.S)}
     keys = {k: {'key': k, 'default': v, 'types': set(), 'scopes': set(),
-                'sites': [], 'fallbacks': [], 'reserved': reserved.get(k)}
+                'sites': [], 'fallbacks': []}
             for k, v in defaults.items()}
     patterns = {}
     for path, text in sources.items():
@@ -323,8 +321,7 @@ def config_model(sources):
                 fallback = args[key_index + 1]
             for key in candidates:
                 entry = keys.setdefault(key, {'key': key, 'default': None, 'types': set(),
-                                              'scopes': set(), 'sites': [], 'fallbacks': [],
-                                              'reserved': None})
+                                              'scopes': set(), 'sites': [], 'fallbacks': []})
                 entry['types'].add(kind)
                 if scope:
                     entry['scopes'].add(scope)
@@ -407,7 +404,7 @@ def problems(subjects, ipcdocs, keys, cfgdocs, lists, lua, literals):
     for key, entry in sorted(keys.items()):
         if entry['default'] is None:
             found.append(('config-no-default', key, '', 'read in code but missing from the defaults table in src/config.c'))
-        if not entry['referenced'] and not entry['reserved']:
+        if not entry['referenced']:
             found.append(('config-unused', key, '', 'has a compiled default but nothing reads it'))
         kind = (entry['types'] or ['string'])[0]
         for fb in entry['fallbacks']:

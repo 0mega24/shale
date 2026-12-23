@@ -196,13 +196,6 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server, co
 	}
 
 	struct label_buffer *buffer = shale_xcalloc(1, sizeof(*buffer));
-	if (buffer == NULL) {
-		pango_font_description_free(font);
-		g_object_unref(layout);
-		cairo_destroy(measure_cr);
-		cairo_surface_destroy(measure_surface);
-		return NULL;
-	}
 	wlr_buffer_init(&buffer->base, &label_buffer_impl, width, height);
 
 	buffer->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
@@ -284,12 +277,6 @@ static bool add_label(struct shale_server *server, struct shale_node *node, stru
 	wlr_scene_node_set_position(&scene_buffer->node, lx, ly);
 
 	struct shale_easymotion_label *label = shale_xcalloc(1, sizeof(*label));
-	if (label == NULL) {
-		wlr_scene_node_destroy(&scene_buffer->node);
-		wlr_buffer_drop(buffer);
-		snprintf(err, errlen, "out of memory");
-		return false;
-	}
 	label->key = key;
 	label->node_id = node->id;
 	label->scene_buffer = scene_buffer;

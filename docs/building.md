@@ -8,8 +8,9 @@ With Nix, run `nix develop`. The dev shell has every tool and library, and
 ### Without Nix
 
 Run `scripts/install-deps.sh` (`--dry-run` prints the commands). It supports
-pacman and apt, and the package lists are in the script. Then build and test
-with plain Meson:
+pacman and apt, and the package lists are in the script: one for the build, one
+for what a session needs (portals, Xwayland, PipeWire, polkit). It prints the
+optional packages with the reason for each. Then build and test with plain Meson:
 
 ```sh
 scripts/install-deps.sh
@@ -61,6 +62,7 @@ fails.
 | --- | --- |
 | `make build` | Debug build. |
 | `make run` / `make run-release` | Build, then start shale (`ARGS="--timeout 60"`, `ARGS=--pixman`). |
+| `make promote` / `make rollback` | Install the release build for the next login, or go back ([below](#install-for-your-own-login)). |
 | `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. `test-release` runs both on the release build. |
 | `make quick` | No-compile checks: format, comment blocks, docs gates, shell syntax, spelling. |
 | `make lint` | clang-tidy without the analyzer, plus the Nix and workflow linters. |
@@ -68,6 +70,7 @@ fails.
 | `make check-full` | `check`, plus the contracts, `test-release`, `analyze` (Clang static analyzer) and `sanitize`. |
 | `make fix` | Format and apply automatic lint fixes. |
 | `make hooks` | Set `core.hooksPath` to `.githooks`. |
+| `make check-deps` | Report new wlroots and SceneFX versions ([below](#update-a-pin)). |
 | `make clean` | Remove all build directories (host and Nix sets). |
 
 Host and Nix builds never share a build directory. With the Nix toolchain make
@@ -112,14 +115,43 @@ Test a change without ending your session, in this order:
 2. `make run`: nested, for the look, focus, keys and monitor unplug.
 3. `make run` on a second TTY (Ctrl+Alt+F3, log in): real outputs, touchpad,
    suspend and lock. The first session keeps running; Ctrl+Alt+F1 goes back.
-4. Start your own session on the new build at the next login.
+4. `make promote`, then log out and in.
+
+## Install for your own login
+
+`make promote` installs the release build into its own folder in `~/.local/opt/shale`
+(`SHALE_INSTALL_ROOT` changes it) and points the link `current` at it. `previous` is the version
+before. The next login starts `current`; a running session keeps its own folder. When the new build
+rejects your config, nothing changes. `make rollback` swaps the two links. The newest three versions
+stay, plus each one that a link names or a process runs.
+
+Make these links once. They go through `current`, so a promote or a rollback changes all of them:
+
+```sh
+opt=~/.local/opt/shale/current
+mkdir -p ~/.local/bin ~/.local/share/xdg-desktop-portal
+ln -sf "$opt"/bin/{shale,shalec,shale-doctor} ~/.local/bin/
+ln -sf "$opt"/share/xdg-desktop-portal/shale-portals.conf ~/.local/share/xdg-desktop-portal/
+sudo ln -sf "$opt"/share/wayland-sessions/shale.desktop /usr/share/wayland-sessions/shale.desktop
+```
+
+With systemd, link the session target too:
+
+```sh
+mkdir -p ~/.local/share/systemd/user
+ln -sf "$opt"/lib/systemd/user/shale-session.target ~/.local/share/systemd/user/
+```
+
+The login manager must be able to read the folder: with a private home folder, copy `shale.desktop`
+instead of the link. Remove an older `shale` from `/usr/local/bin`, because it comes first on PATH.
+On NixOS the generations do this job.
 
 ## Nix
 
 ```sh
 make nix-build            # result/bin/shale
 nix run . -- --version
-make nix-check            # package build and unit suite in the sandbox
+make nix-check            # package build, unit suite and a NixOS login in a virtual machine
 make nix-update           # update flake.lock
 ```
 
@@ -127,6 +159,25 @@ The flake builds SceneFX at the revision in `subprojects/scenefx.wrap`.
 Change both pins together. LuaJIT, wlroots and the other libraries come from the
 nixpkgs pin in `flake.lock`. `nix flake check` passed on 2026-12-09 with nixpkgs
 0490633 (LuaJIT 2.1.1791890110, wlroots 0.20.2).
+
+### NixOS
+
+The flake has a module. It adds the login entry, `shale-session.target`, the portals with their
+routes, PipeWire, Xwayland, polkit, dconf and gnome-keyring:
+
+```nix
+{
+  imports = [ inputs.shale.nixosModules.default ];
+  programs.shale.enable = true;
+  # Runs before the session, for example to choose the GPU:
+  programs.shale.extraSessionCommands = "export WLR_DRM_DEVICES=/dev/dri/card1";
+}
+```
+
+Each part is the default of its usual NixOS option, so `services.gnome.gnome-keyring.enable = false`
+leaves one out. `programs.shale.extraPackages` (`xdg-user-dirs`) is a list to replace. The login
+manager is your choice. `nix flake check` logs in on a virtual machine and runs `shale-doctor`; it
+needs KVM.
 
 ## Pre-push hook
 
@@ -157,6 +208,20 @@ same names. In one binary the order of the archives would decide which one is us
 memory. `scripts/separate-wlroots.sh` therefore takes `wlr_scene.c` out of the wlroots archive and
 renames the other shared names in it. The unit test `bundled_symbols` fails when a binary has the scene
 code of wlroots.
+
+### Update a pin
+
+`make check-deps` reports newer versions and whether the wlroots patch is still needed.
+`make check-deps ARGS=--build` also compiles with the newest wlroots of this series and SceneFX main,
+and lists every error. The nightly runs it, and a failure there does not fail the nightly.
+
+1. Change one pin: `subprojects/wlroots.wrap`, or `subprojects/scenefx.wrap` with the revision and
+   hash in `flake.nix`. A new wlroots for the Nix package comes with `make nix-update`.
+2. `make check`, then `make test-release`: unit tests and contracts on the pinned libraries.
+3. `make run`: nested, for the look.
+4. `make promote`, then log in again. `make rollback` goes back.
+
+### Tests on a release build
 
 Tests that replace a wlroots function with an `LD_PRELOAD` shim cannot run on a release build. Two
 contracts skip that part there.

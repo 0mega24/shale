@@ -28,7 +28,7 @@ static const char *const commands[] = {
     "monitor DEL:U2720Q:ABC123 --enabled false --mirror off --mirror HDMI-A-1",
     "group -r desk DEL:U2720Q:ABC123 --policy desk park --fallback desk side",
     "group -g work desk:1 side:web -a work -m desk DP-1",
-    "query -N -D -M -T -H -S -R -G --windows --names --effects --perf --blur --json",
+    "query -N -D -M -T -H -S -R -G --windows --effects --perf --blur --json",
     "query -T -m focused -d ^1 -n newest.window",
     "rule -a firefox state=floating desktop=^2 opacity=0.9",
     "rule -r 3",
@@ -54,7 +54,7 @@ static const char *const selectors[] = {
     "prev/main.local",
     "DEL:U2720Q:1",
     "last.marked",
-    "newest.sticky.private.locked",
+    "newest.sticky.locked",
 };
 
 static const char *const documents[] = {

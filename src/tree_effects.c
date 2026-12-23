@@ -331,8 +331,6 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 	    clamp_duration(shale_config_get_int_for_desktop(server, d, "animation.move", 0));
 	animation.resize =
 	    clamp_duration(shale_config_get_int_for_desktop(server, d, "animation.resize", 0));
-	animation.workspace =
-	    clamp_duration(shale_config_get_int_for_desktop(server, d, "animation.workspace", 0));
 	return animation;
 }
 
@@ -553,14 +551,12 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 			wlr_scene_rect_set_clipped_region(toplevel->border_corner[i],
 							  clipped_region_get_default());
 		}
-		shale_corner_update(toplevel);
 		schedule_toplevel_frame(toplevel);
 		return;
 	}
 
 	border_edges_place(toplevel, r, bw, radius, color);
 	border_corners_place(toplevel, r, bw, radius, color);
-	shale_corner_update(toplevel);
 	schedule_toplevel_frame(toplevel);
 }
 

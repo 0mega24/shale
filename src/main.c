@@ -475,8 +475,8 @@ int main(int argc, char *argv[]) {
 	server.compositor = wlr_compositor_create(server.wl_display, 5, server.renderer);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
-	server.viewporter = wlr_viewporter_create(server.wl_display);
-	server.presentation = wlr_presentation_create(server.wl_display, server.backend, 2);
+	wlr_viewporter_create(server.wl_display);
+	wlr_presentation_create(server.wl_display, server.backend, 2);
 	wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
 	wlr_alpha_modifier_v1_create(server.wl_display);
 	server.linux_dmabuf =
@@ -628,6 +628,7 @@ int main(int argc, char *argv[]) {
 		wl_list_remove(&server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
 		server.scene->color_manager_v1 = NULL;
 	}
+	shale_scene_close_snapshots_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	shale_seat_finish(&server);

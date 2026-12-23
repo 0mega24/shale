@@ -60,7 +60,7 @@ static void test_node_negated_filter(void) {
 }
 
 static void test_node_negated_filter_bang(void) {
-	char *argv[] = {"node", "next.local.leaf.!hidden.!scratch", "-f"};
+	char *argv[] = {"node", "next.local.leaf.!hidden.!marked", "-f"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.node.target.ref == SEL_NEXT);
@@ -70,7 +70,7 @@ static void test_node_negated_filter_bang(void) {
 	CHECK(cmd.u.node.target.filters[0].negate == false);
 	CHECK(cmd.u.node.target.filters[1].filt == FILT_HIDDEN);
 	CHECK(cmd.u.node.target.filters[1].negate == true);
-	CHECK(cmd.u.node.target.filters[2].filt == FILT_SCRATCH);
+	CHECK(cmd.u.node.target.filters[2].filt == FILT_MARKED);
 	CHECK(cmd.u.node.target.filters[2].negate == true);
 }
 
@@ -746,7 +746,7 @@ static void test_input_limits(void) {
 		int limit;
 		const char *fill;
 	} cases[] = {
-	    {{"node", "@", "-f"}, 3, 127, NULL},
+	    {{"node", "@", "-f"}, 3, 255, NULL},
 	    {{"desktop", "-n", "@"}, 3, 63, NULL},
 	    {{"monitor", "-n", "@"}, 3, 63, NULL},
 	    {{"monitor", "--mode", "@"}, 3, 63, NULL},
@@ -755,7 +755,7 @@ static void test_input_limits(void) {
 	    {{"monitor", "-a", "@"}, 3, IPC_MAX_NAMES, "d"},
 	    {{"monitor", "-o", "@"}, 3, IPC_MAX_NAMES, "d"},
 	    {{"group", "-r", "@", "id"}, 4, 63, NULL},
-	    {{"group", "-r", "r", "@"}, 4, 127, NULL},
+	    {{"group", "-r", "r", "@"}, 4, 255, NULL},
 	    {{"group", "--policy", "@", "park"}, 4, 63, NULL},
 	    {{"group", "--fallback", "@", "r"}, 4, 63, NULL},
 	    {{"group", "--fallback", "r", "@"}, 4, 63, NULL},

@@ -120,8 +120,8 @@ monitor/desktop, that is a leaf and is not hidden." A bare filter word
 Selectors combine: `biggest.local.floating` is valid.
 
 Node selector filter set: `floating`, `tiled`, `hidden`, `urgent`, `leaf`,
-`window`, `sticky`, `private`, `locked`, `marked`, `scratch` (always
-evaluates false — scratchpad windows never enter the BSP tree, see §10).
+`window`, `sticky`, `locked`, `marked`. Scratchpad windows never enter the
+BSP tree (§10), so a node selector does not find them.
 
 Monitor selectors additionally accept `<MAKE>:<MODEL>:<SERIAL>`, an
 EDID-derived identity selector — see §11.
@@ -152,7 +152,7 @@ relevant table here, not a parser change.
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |
-| `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `private`, `locked`, `marked`, `urgent` |
+| `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
@@ -272,7 +272,6 @@ monitor, or a suspended one) is rejected with `monitor has no output`.
 | `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON (§13) |
 | `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON (§13) |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
-| `--names` | | print names instead of IDs where applicable |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
 | `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`) (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
@@ -359,16 +358,15 @@ Shale-extension namespaces:
 | `blur.*` | `enabled`, `strength`, `exclude`, `xray`, `ignore_transparent`, `passes`, `radius`, `noise`, `brightness`, `contrast`, `saturation` |
 | `shadow.*` | `enabled`, `blur_sigma`, `offset_x`, `offset_y`, `color` |
 | `dim_inactive.*` | `default`, `unfocused_color`, `urgent_color` |
-| `corner.*` | `radius`, `sdf.enabled`, `mask_color` |
+| `corner.*` | `radius` |
 | `floating.*` | `width_ratio`, `height_ratio` |
-| `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
+| `animation.*` | `window_open`, `window_close`, `move`, `resize` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
 | `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
 | `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
 | `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width`, `workspace_gap`, `workspace_strip_height`, `workspace_background_color` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `navigation.*` | `cross_monitor` |
-| `bsp.*` | `overflow_policy` (only `float` is implemented) |
 | `session.*` | `vt_switching` |
 | `xwayland.*` | `enabled` |
 | `idle.*` | `dim_color`, `fade_duration_ms`, `power_fade_duration_ms` |
@@ -607,7 +605,7 @@ scoped desktop) is `{"version": 2, "type": "tree", "root": null}`.
       "opacity": 1.0,
       "corner": 8,
       "blur": true,
-      "animation": {"window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0, "profile": "default"}
+      "animation": {"window_open": 140, "window_close": 90, "move": 0, "resize": 0, "profile": "default"}
     }
   }
 }
@@ -620,7 +618,7 @@ object or `null`) in place of `"client"`.
 `animation.profile` is the resolved profile name (rule `animation=` override, else the
 `animation.profile` config value) — see §12 for how it combines with the legacy
 duration ints. The per-kind/per-track/curve breakdown (`"fade,140ms,easeOut"`-style)
-this field once aspired to isn't exposed yet; `profile` plus the five legacy
+this field once aspired to isn't exposed yet; `profile` plus the four legacy
 durations is the current introspection surface.
 
 ### `query --effects` (scenefx-backed)
@@ -630,22 +628,15 @@ durations is the current introspection surface.
   "version": 2,
   "type": "effects",
   "renderer": "gles2",
-  "scenefx_version": "0.5.0",
   "opacity": {"enabled": true, "default": 0.82},
   "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
-  "corner": {"configured_radius": 8, "visual": "sdf"},
-  "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0, "profile": "default"}
+  "corner": {"configured_radius": 8},
+  "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "profile": "default"}
 }
 ```
 
-Shale keeps no pass counters (`runs`/`skips`/`dirty`/`clean`/`damage_runs`/`damage_skips`).
-Under scenefx, damage tracking,
-blur and corner compositing are scenefx's responsibility, not shale's.
-`query --effects` reports configured state and what scenefx
-reports back (renderer, its own version string), not shale-side
-instrumentation of a pipeline shale no longer owns. If per-effect
-introspection deeper than this is needed later, it's a scenefx feature
-request (see the project roadmap (docs/roadmap.md)), not a reason to reintroduce shale-side counters.
+SceneFX owns damage, blur and corners, so this reports the configured state and the renderer, and no
+pass counters.
 
 ### `query -M --json` monitor object
 
@@ -755,9 +746,8 @@ shell command through the same helper `autostart{}`/`scratchpad` use.
 `node_state ... floating on` is also emitted when a new window can't be
 tiled into a full BSP tree (no leaf has room to split without violating
 `layout.min_window_width`/`layout.min_window_height`) and is placed as a
-floating window instead. This automatic fallback is governed by
-`bsp.overflow_policy` (currently only `float` is implemented) and is also
-logged at `WLR_INFO`; it is not silent.
+floating window instead. This automatic fallback is also logged at
+`WLR_INFO`; it is not silent.
 
 ## 7. Errors
 
@@ -1000,14 +990,13 @@ tuning against real-world use.
 `src/animation_profile.c`), per kind: (1) rule `animation=` override, (2)
 global `animation.profile`; if the resolved kind's duration is `0`, (3)
 fall back to the matching legacy flat duration key
-(`animation.window_open`/`window_close`/`move`/`resize`/`workspace`) —
+(`animation.window_open`/`window_close`/`move`/`resize`) —
 this only *extends* duration, it never adds a track the profile
 intentionally omits (so `animation.move` doesn't make `appear` start
 tweening geometry, and `animation.profile none` stays fully disabled even
 if the legacy keys are nonzero). Curve resolves separately: rule
 `animation_curve=` > global `animation.curve` > the profile's own curve.
-Fullscreen windows never get the scale track unless a profile explicitly
-opts in (none do today).
+Fullscreen windows never get the scale track.
 
 **Layer-shell surfaces** (status bars, notification daemons running as
 native Wayland clients, not Xwayland) get a parallel path matched by namespace
@@ -1108,8 +1097,8 @@ role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):
 role objects report `name`, `identity`, `status`
 (`"live"`/`"parked"`/`"collapsed"`/`"missing"`), `policy`
 (`"park"`/`"collapse"`/`"move_to_fallback"`), `fallback_role`,
-`live_monitor_id`, and `collapsed_onto_monitor_id` (always `""`: a collapsed role's
-desktops return by their home tag, not by a monitor id); group objects report
+and `live_monitor_id` (a collapsed role's desktops return by their home tag,
+not by a monitor id); group objects report
 `name` and a `members` array of `{role, desktop, status}`. Four new event
 types fire on policy transitions — `role_park`, `role_collapse`,
 `role_move_to_fallback`, `role_restore` — each carrying the affected

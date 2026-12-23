@@ -31,17 +31,11 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 		case FILT_STICKY:
 			val = (n->flags & NODE_FLAG_STICKY) != 0;
 			break;
-		case FILT_PRIVATE:
-			val = (n->flags & NODE_FLAG_PRIVATE) != 0;
-			break;
 		case FILT_LOCKED:
 			val = (n->flags & NODE_FLAG_LOCKED) != 0;
 			break;
 		case FILT_MARKED:
 			val = (n->flags & NODE_FLAG_MARKED) != 0;
-			break;
-		case FILT_SCRATCH:
-			val = false;
 			break;
 		default:
 			val = true;
@@ -387,7 +381,7 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 				m = NULL;
 				for (struct shale_monitor *candidate = server->mon_head;
 				     candidate != NULL; candidate = candidate->next) {
-					char identity[128];
+					char identity[SHALE_MONITOR_IDENTITY_SIZE];
 					shale_monitor_identity_string(candidate, identity,
 								      sizeof(identity));
 					if (strcmp(candidate->name, monitor_name) == 0 ||
@@ -479,12 +473,4 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 	default:
 		return NULL;
 	}
-}
-
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel) {
-	return ipc_selector_resolve_desktop_ptr(server, sel) != NULL;
-}
-
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
-	return ipc_selector_resolve_monitor_ptr(server, sel) != NULL;
 }

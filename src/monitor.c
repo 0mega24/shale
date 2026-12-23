@@ -186,7 +186,7 @@ static void adopt_placeholders(struct shale_server *server, struct shale_monitor
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
-	char identity[256];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	output_identity(output, name, identity, sizeof(identity));
 	struct shale_monitor *m = find_output_less_monitor(server, identity);
 	/* After zero outputs, a new monitor takes the placeholders' rings instead of an empty
@@ -1442,7 +1442,7 @@ bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
 	if (m == NULL || name == NULL || name[0] == '\0') {
 		return false;
 	}
-	char identity[256];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	shale_monitor_identity_string(m, identity, sizeof(identity));
 	return strcmp(name, m->name) == 0 || strcmp(name, shale_monitor_connector(m)) == 0 ||
 	       strcmp(name, identity) == 0;
@@ -1519,6 +1519,11 @@ struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor 
 }
 
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen) {
+	/* Without an output only this one is whole: the stored parts can be cut. */
+	if (m->output == NULL && m->identity[0] != '\0') {
+		snprintf(out, outlen, "%s", m->identity);
+		return;
+	}
 	struct shale_monitor_identity id = shale_monitor_identity_parts(m);
 	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 }

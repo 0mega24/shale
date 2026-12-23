@@ -186,7 +186,6 @@ goes to its default in the same way.
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
-| `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color`, `bsp.overflow_policy` | No effect at all (shale-0lw) |
 
 A changed `desktop` list replaces the desktops of that output, matched by name: a new name gets an empty desktop, and
 a desktop that is not in the list goes, also one that IPC added. Its windows move to the desktop before it, or to the
@@ -347,7 +346,6 @@ reported and skipped, over IPC the command returns an error.
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA` |
-| `bsp.overflow_policy` | `float` only |
 | text | any value |
 
 An empty number or boolean makes the reader use its built-in fallback. Keys with a runtime name
@@ -380,7 +378,6 @@ Ranges are still applied by the consumer through clamping.
 | `layout.min_window_height` | integer px | `60` | Absolute minimum used by split feasibility |
 | `layout.min_window_width_ratio` | number | `0.10` | Output-relative width floor |
 | `layout.min_window_height_ratio` | number | `0.10` | Output-relative height floor |
-| `bsp.overflow_policy` | enum | `float` | Reserved: no legal split always floats the window today; the key is not read yet |
 | `navigation.cross_monitor` | boolean | `false` | Allow unqualified directional focus to cross outputs |
 | `focus_follows_pointer` | boolean | `false` | The pointer gives keyboard focus to a window it enters |
 | `pointer_follows_focus` | boolean | `false` | A keyboard focus change moves the pointer to the center of the focused window |
@@ -432,13 +429,10 @@ to no action.
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
-| `corner.sdf.enabled` | boolean | `false` | Prefer the GLES2 SDF corner visual path |
-| `corner.mask_color` | color | `#00000000` | Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load |
 | `animation.window_open` | integer ms | `0` | Legacy open duration extension |
 | `animation.window_close` | integer ms | `0` | Legacy close duration extension |
 | `animation.move` | integer ms | `0` | Legacy move duration extension |
 | `animation.resize` | integer ms | `0` | Legacy resize duration extension |
-| `animation.workspace` | integer ms | `0` | Legacy workspace duration extension |
 | `animation.profile` | profile name | `default` | Default named animation profile |
 | `animation.curve` | curve | empty | Global override: `linear`, `ease-out`, or cubic Bezier syntax |
 
@@ -532,7 +526,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
@@ -561,7 +555,7 @@ connection open. The protocol version is 2 and messages are capped at 1 MiB.
 | `desktop`, `workspace` | focus/activate; move to monitor; swap; layout; rename/remove/reset; add persistent void |
 | `monitor` | focus; reset/add/reorder desktops; swap; rename; mode; integer scale; position; transform; enable/disable; primary; mirror |
 | `group` | declare role; set missing-monitor policy/fallback; declare/activate group; reclaim/move role |
-| `query` | nodes, desktops, monitors, tree, history, stack, windows, effects, performance; monitor/desktop/node scope; names and JSON modifiers |
+| `query` | nodes, desktops, monitors, tree, history, stack, windows, effects, performance; monitor/desktop/node scope; JSON modifier |
 | `rule` | add, remove one/all, list |
 | `config` | global get/set/reset; monitor- or desktop-scoped get/set |
 | `wm` | dump state; soft/hard restart; quit; status; bind/unbind/list bindings |

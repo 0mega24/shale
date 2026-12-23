@@ -64,7 +64,7 @@ RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 %/build.ninja:
 	$(DEV) meson setup $* $(if $(findstring release,$*),$(RELEASE))
 
-.PHONY: build build-release run run-release clean
+.PHONY: build build-release run run-release promote rollback clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
@@ -80,6 +80,13 @@ run: ## Build and start shale: nested in a session, or a DRM session on a TTY (A
 run-release: ## Same as run, with the release build
 	$(MAKE) build-release DEV= B=$(RUN_B)
 	scripts/run-session.sh $(RUN_B)-release $(ARGS)
+
+promote: ## Install the release build beside the older ones; the next login starts it
+	$(MAKE) build-release DEV= B=$(RUN_B)
+	scripts/promote.sh $(RUN_B)-release $$(git describe --always --dirty)
+
+rollback: ## The next login starts the version before; a second rollback undoes this
+	scripts/promote.sh --rollback
 
 clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
@@ -242,12 +249,17 @@ iwyu: build ## include-what-you-use suggestions (FILES="src/tree.c ..."; default
 	$(DEV) bash -c 'iwyu_tool.py -p $(B) -j "$$(nproc)" $(or $(FILES),$$(git ls-files "src/*.c" "shalec/*.c")) \
 	  -- -Xiwyu --no_fwd_decls $${NIX_CFLAGS_COMPILE:-}'
 
+##@ Dependencies
+.PHONY: check-deps
+check-deps: ## New wlroots and SceneFX versions, and if the patch is still needed (ARGS=--build compiles with them)
+	$(DEV) scripts/check-deps.sh $(ARGS)
+
 ##@ Nix
 .PHONY: nix-build nix-check nix-update
 nix-build: ## Build the Nix package (result/bin/shale)
 	nix build .#default -L
 
-nix-check: ## nix flake check: package build and unit suite in the sandbox
+nix-check: ## nix flake check: package build, unit suite and a NixOS login in a virtual machine
 	nix flake check -L
 
 nix-update: ## Update flake.lock (then run make check)

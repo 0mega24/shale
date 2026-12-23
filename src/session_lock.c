@@ -318,9 +318,6 @@ static void session_lock_new_surface(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, session_lock_new_surface);
 	struct wlr_session_lock_surface_v1 *lock_surface = data;
 	struct shale_session_lock_surface *surface = shale_xcalloc(1, sizeof(*surface));
-	if (surface == NULL) {
-		return;
-	}
 	surface->server = server;
 	surface->lock_surface = lock_surface;
 	surface->scene_tree =

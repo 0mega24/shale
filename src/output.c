@@ -138,7 +138,7 @@ static bool output_matches_name(struct shale_output *output, const char *name) {
 	if (output->wlr_output->name != NULL && strcmp(output->wlr_output->name, name) == 0) {
 		return true;
 	}
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	build_monitor_identity(output->wlr_output, identity, sizeof(identity));
 	return strcmp(identity, name) == 0;
 }
@@ -638,8 +638,7 @@ static void perf_record_commit(struct shale_server *server, struct commit_sample
 static bool wants_tearing(struct shale_output *output) {
 	struct shale_server *s = output->server;
 	struct shale_desktop *desktop = output->monitor ? output->monitor->desk : NULL;
-	if (!s->tearing_manager || !desktop || s->session_locked || s->easymotion.active ||
-	    s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
+	if (!s->tearing_manager || !desktop || shale_input_is_modal(s) ||
 	    s->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    !shale_config_get_bool_for_desktop(s, desktop, "render.allow_tearing", false)) {
 		return false;

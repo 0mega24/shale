@@ -63,11 +63,13 @@ for name in $(printf '%s\n' "$names" | grep -o '^org\.freedesktop\.impl\.portal\
 	esac
 done
 
-# Only the lock state, never an item.
-case $(property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default \
-	org.freedesktop.Secret.Collection Locked) in
-"b false") ok "keyring is unlocked" ;;
-"b true") warning "keyring is locked; the login does not unlock it (PAM)" ;;
+# Only the lock state, never an item. Not get-property: a client that reads a property first can crash
+# gnome-keyring 50, which comes back locked. introspect sends another message before.
+case $(busctl --user --timeout=10 introspect org.freedesktop.secrets \
+	/org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection 2>/dev/null |
+	grep '^\.Locked ') in
+*" false "*) ok "keyring is unlocked" ;;
+*" true "*) warning "keyring is locked; the login does not unlock it (PAM)" ;;
 *) warning "keyring: none, or no default collection; programs cannot store passwords" ;;
 esac
 

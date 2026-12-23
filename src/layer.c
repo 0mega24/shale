@@ -563,10 +563,6 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	}
 
 	struct shale_layer_surface *surface = shale_xcalloc(1, sizeof(*surface));
-	if (surface == NULL) {
-		wlr_layer_surface_v1_destroy(layer_surface);
-		return;
-	}
 	surface->server = server;
 	surface->layer_surface = layer_surface;
 	layer_namespace_profile(server, layer_surface->namespace,

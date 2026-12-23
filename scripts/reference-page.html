@@ -218,13 +218,12 @@ function renderConfig(q) {
       const input = $('input', { value: edits[c.key] ?? c.default ?? '', 'aria-label': c.key, class: 'mono' });
       const row = $('tr', { class: c.key in edits ? 'edited' : '' },
         $('td', { class: 'key' }, $('code', {}, c.key),
-          c.reserved ? $('span', { class: 'badge warn', title: c.reserved }, 'reserved') : null,
           c.default == null ? $('span', { class: 'badge bad' }, 'no default') : null,
           c.doc ? null : $('span', { class: 'badge bad' }, 'undocumented'),
           c.scopes.length ? $('div', { class: 'note' }, 'scoped: ' + c.scopes.join(', ')) : null),
         $('td', {}, $('span', { class: 'note' }, doc.type || c.types.join('/') || 'string')),
         $('td', {}, input, $('div', { class: 'note' }, 'default: ', $('code', {}, c.default === '' ? '(empty)' : String(c.default)))),
-        $('td', {}, rich(doc.desc || c.reserved || '')),
+        $('td', {}, rich(doc.desc || '')),
         $('td', { class: 'sitescol sites mono' }, c.sites.slice(0, 3).join('\n'), c.sites.length > 3 ? ` +${c.sites.length - 3}` : ''));
       input.addEventListener('input', () => {
         if (input.value === (c.default ?? '')) delete edits[c.key]; else edits[c.key] = input.value;
