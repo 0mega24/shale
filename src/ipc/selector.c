@@ -218,6 +218,17 @@ bool ipc_parse_id(const char *text, int base, uint32_t *id) {
 	return end != text && *end == '\0' && value <= UINT32_MAX;
 }
 
+/* NULL also for a window in the scratchpad, which is in no section. */
+static struct shale_node *find_window(struct shale_server *server, uint32_t id) {
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (toplevel->id == id && toplevel->node != NULL) {
+			return shale_tree_find_node(server, toplevel->node->id);
+		}
+	}
+	return NULL;
+}
+
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel) {
 	struct shale_node *candidates[MAX_CANDIDATES];
@@ -286,7 +297,12 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		break;
 	case SEL_NAME: {
 		uint32_t id;
-		if (ipc_parse_id(sel->name, 0, &id)) {
+		if (!ipc_parse_id(sel->name, 0, &id)) {
+			break;
+		}
+		if (server->ipc.window_ids) {
+			result = find_window(server, id);
+		} else {
 			result = shale_tree_find_node(server, id);
 		}
 		break;

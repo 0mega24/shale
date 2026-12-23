@@ -82,11 +82,9 @@ static size_t character_length(const unsigned char *s) {
 
 static const char replacement[] = {'\xef', '\xbf', '\xbd'}; /* U+FFFD */
 
-/* A client can set any bytes as its title. Each invalid byte becomes U+FFFD. */
-yyjson_mut_val *shale_text_value(yyjson_mut_doc *doc, const char *text) {
-	char cut[SHALE_PROTOCOL_STRING_MAX + 1],
-	    valid[SHALE_PROTOCOL_STRING_MAX * sizeof(replacement)];
-	const unsigned char *s = (const unsigned char *)shale_protocol_string(text, cut);
+/* Each invalid byte becomes U+FFFD. valid: space for three times the text. */
+static yyjson_mut_val *valid_value(yyjson_mut_doc *doc, const char *text, char *valid) {
+	const unsigned char *s = (const unsigned char *)text;
 	size_t used = 0;
 	while (*s != '\0') {
 		size_t length = character_length(s);
@@ -101,6 +99,37 @@ yyjson_mut_val *shale_text_value(yyjson_mut_doc *doc, const char *text) {
 		s += length;
 	}
 	return yyjson_mut_strncpy(doc, valid, used);
+}
+
+/* A client can set any bytes as its title. */
+yyjson_mut_val *shale_text_value(yyjson_mut_doc *doc, const char *text) {
+	char cut[SHALE_PROTOCOL_STRING_MAX + 1],
+	    valid[SHALE_PROTOCOL_STRING_MAX * sizeof(replacement)];
+	return valid_value(doc, shale_protocol_string(text, cut), valid);
+}
+
+yyjson_mut_doc *shale_done_message(yyjson_val *id, bool ok, const char *text) {
+	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
+	yyjson_mut_val *root = begin(doc, "done");
+	yyjson_mut_val *copy = yyjson_val_mut_copy(doc, id); /* NULL when there is none */
+	if (copy == NULL) {
+		copy = yyjson_mut_null(doc);
+	}
+	yyjson_mut_obj_add_val(doc, root, "id", copy);
+	yyjson_mut_obj_add_bool(doc, root, "ok", ok);
+	const char *key = "error";
+	if (ok) {
+		key = "output";
+	}
+	char *space = shale_xmalloc(strlen(text) * sizeof(replacement) + 1);
+	yyjson_mut_obj_add_val(doc, root, key, valid_value(doc, text, space));
+	free(space);
+	return doc;
+}
+
+char *shale_done_line(yyjson_mut_doc *doc, uint64_t revision, size_t *length) {
+	yyjson_mut_obj_add_uint(doc, yyjson_mut_doc_get_root(doc), "revision", revision);
+	return end(doc, length);
 }
 
 static yyjson_mut_val *box_value(yyjson_mut_doc *doc, const struct wlr_box *box) {

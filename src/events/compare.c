@@ -179,8 +179,8 @@ static void end_turn(void *data) {
 	if (events->changed) {
 		events->changed = false;
 		events->revision++;
-		shale_stream_publish(events);
 	}
+	shale_stream_publish(events); /* also without a change: a command can wait for its answer */
 }
 
 /* libwayland calls this after each turn, when all idle sources ran. */

@@ -24,6 +24,11 @@ shale:  {"type":"full","revision":41,"screens":{"1":{...}},"workspaces":{"4":{..
          "windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2},"session":{...}}
 shale:  {"type":"patch","revision":42,"windows":{"7":{...},"9":null}}
 shale:  {"type":"patch","revision":43,"focus":{"window":null,"screen":1,"section":3}}
+client: {"type":"do","id":1,"args":["node","7","-f"]}
+shale:  {"type":"patch","revision":44,"focus":{"window":7,"screen":1,"section":2}}
+shale:  {"type":"done","id":1,"ok":true,"output":"","revision":44}
+client: {"type":"do","id":2,"args":["node","99","-f"]}
+shale:  {"type":"done","id":2,"ok":false,"error":"no matching node to focus","revision":44}
 shale:  {"type":"error","message":"not a JSON object"}
 ```
 
@@ -34,6 +39,22 @@ shale:  {"type":"error","message":"not a JSON object"}
 - The id of a window stays the same for its whole life. Shale does not use it again in the same run.
 - `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
   stream, shale sends no patch, so a client sees gaps. A patch can repeat an object that looks the same.
+
+## Commands
+
+`do` runs a command and answers with `done`. `args` are the words of `shalec`, 1 to 64 of them
+([ipc](ipc.md)). `subscribe` does not work here.
+
+- A number that names a window is the `id` of the window, not its `node`. A command for `node` does not reach
+  a window in the scratchpad, `scratchpad` does.
+- `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
+- `revision` is the state after the command, and the patches up to it come before the answer. What an app does
+  because of the command, such as to close its window, comes later.
+- A command that fails gets `ok: false` and an `error`, and the connection stays. An `output` is the text that
+  `shalec` prints. It has any length.
+- Shale runs the commands of a client one after the other. It takes the next one when the client has read
+  enough for the last answer to leave, so a client that only writes will block. Read the answer to the last
+  command before you close: shale drops the commands that wait.
 
 ## Objects
 
@@ -96,6 +117,3 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 - An `error` comes only when the stream is broken: a line that is not a JSON object, a line longer than
   65,535 bytes, or a first message that is not `watch`. Shale then closes the connection.
 - Shale takes 64 connections at once. One more gets an `error`.
-
-Decided for the next steps: a command that fails will get a normal reply with the request id of the client,
-and the connection stays.
