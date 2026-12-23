@@ -103,6 +103,7 @@ void shale_effects_apply_all(struct shale_server *server) {
 		}
 	}
 	shale_layer_effects_reapply_all(server);
+	shale_overview_request_rebuild(server); /* after a change of a setting or a rule */
 }
 
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {

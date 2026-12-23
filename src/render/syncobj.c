@@ -33,11 +33,12 @@ struct shale_syncobj {
 	struct wl_list surfaces, buffers, waits;
 	struct wl_listener new_surface;
 };
-void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy,
-				    struct wlr_scene_buffer *source) {
+void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source,
+				    const pixman_region32_t *damage) {
 	/* Snapshot nodes are independent consumers of the same producer buffer.
 	 * Preserve its acquire dependency as well as its contents. */
 	struct wlr_scene_buffer_set_buffer_options options = {
+	    .damage = damage,
 	    .wait_timeline = source->WLR_PRIVATE.wait_timeline,
 	    .wait_point = source->WLR_PRIVATE.wait_point};
 	wlr_scene_buffer_set_buffer_with_options(copy, source->buffer, &options);

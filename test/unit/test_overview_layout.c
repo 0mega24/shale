@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "shell/overview_layout.h"
@@ -13,7 +14,6 @@ static const struct shale_overview_layout_options base_options = {
     .inner_gap = 20,
     .subspace_gap = 32,
     .subspace_label_height = 24,
-    .min_preview_short_edge = 48,
     .max_preview_scale = 1.0,
 };
 
@@ -43,46 +43,100 @@ static void assert_valid(const struct shale_overview_layout_item *items, size_t 
 	}
 }
 
-static void test_natural_preserves_spatial_order(void) {
+static void test_spread_keeps_places(void) {
 	struct shale_overview_layout_item items[] = {
-	    {1, 1, {0, 0, 800, 600}, {0}},
+	    {1, 1, {0, 0, 1100, 700}, {0}},
 	    {2, 1, {1000, 0, 800, 600}, {0}},
-	    {3, 1, {0, 700, 800, 600}, {0}},
-	    {4, 1, {1000, 700, 800, 600}, {0}},
+	    {3, 1, {0, 600, 800, 480}, {0}},
+	    {4, 1, {1000, 500, 800, 580}, {0}},
 	};
-	assert(shale_overview_layout_natural(items, 4, &base_options));
+	assert(shale_overview_layout_spread(items, 4, &base_options));
 	assert_valid(items, 4, &base_options, true);
-	assert(items[0].target.x < items[1].target.x);
-	assert(items[0].target.y < items[2].target.y);
+	assert(items[0].target.x < items[1].target.x && items[2].target.x < items[3].target.x);
+	assert(items[0].target.y < items[2].target.y && items[1].target.y < items[3].target.y);
 }
 
-static void test_subspace_subspaces(void) {
-	struct shale_overview_layout_item items[] = {
-	    {10, 2, {900, 0, 1020, 1080}, {0}},
-	    {11, 1, {0, 0, 900, 1080}, {0}},
-	    {12, 2, {0, 0, 900, 1080}, {0}},
-	    {13, 3, {0, 0, 1920, 1080}, {0}},
-	};
-	assert(shale_overview_layout_natural(items, 4, &base_options));
-	assert_valid(items, 4, &base_options, true);
-	/* Subspace order follows first appearance: 2, then 1, then 3. */
-	assert(items[0].target.y < items[1].target.y);
-	assert(items[1].target.y < items[3].target.y);
-}
-
-static void test_deterministic(void) {
-	struct shale_overview_layout_item first[] = {
-	    {1, 1, {500, 400, 800, 600}, {0}},
-	    {2, 1, {0, 0, 500, 400}, {0}},
-	    {3, 1, {1300, 100, 600, 900}, {0}},
-	};
-	struct shale_overview_layout_item second[3];
-	memcpy(second, first, sizeof(first));
-	assert(shale_overview_layout_natural(first, 3, &base_options));
-	assert(shale_overview_layout_natural(second, 3, &base_options));
-	for (size_t i = 0; i < 3; i++) {
-		assert(memcmp(&first[i].target, &second[i].target, sizeof(first[i].target)) == 0);
+static void test_spread_of_monocle(void) {
+	struct shale_overview_layout_item items[5];
+	for (uint32_t i = 0; i < 5; i++) {
+		items[i] = (struct shale_overview_layout_item){i + 1, 1, {0, 0, 1920, 1080}, {0}};
 	}
+	assert(shale_overview_layout_spread(items, 5, &base_options));
+	assert_valid(items, 5, &base_options, true);
+}
+
+static void test_rows_order(void) {
+	/* A tall window at the left of two that are one above the other, and a second subspace. */
+	struct shale_overview_layout_item items[] = {
+	    {1, 1, {960, 540, 960, 540}, {0}},
+	    {2, 2, {0, 0, 1920, 1080}, {0}},
+	    {3, 1, {0, 0, 960, 1080}, {0}},
+	    {4, 1, {960, 0, 960, 540}, {0}},
+	};
+	assert(shale_overview_layout_rows(items, 4, &base_options));
+	assert_valid(items, 4, &base_options, true);
+	assert(items[2].target.x < items[3].target.x && items[3].target.x < items[0].target.x);
+	/* The second subspace is after the first one: beside it, or in the next row. */
+	assert(items[1].target.x > items[0].target.x || items[1].target.y > items[0].target.y);
+}
+
+static void test_rows_use_the_monitor(void) {
+	struct shale_overview_layout_item items[6];
+	for (uint32_t i = 0; i < 6; i++) {
+		items[i] = (struct shale_overview_layout_item){
+		    i + 1, 1 + i / 2, {960 * (int)(i % 2), 0, 960, 1080}, {0}};
+	}
+	assert(shale_overview_layout_rows(items, 6, &base_options));
+	assert_valid(items, 6, &base_options, true);
+	/* Six halves of a monitor fit in two rows. An equal band for each subspace gave 280 px. */
+	assert(items[0].target.height > 400);
+}
+
+static struct shale_overview_strip strip_of(double min_scale) {
+	return (struct shale_overview_strip){.bounds = {0, 0, 1920, 1080},
+					     .width = 1920,
+					     .height = 1080,
+					     .outer_gap = 32,
+					     .gap = 32,
+					     .label_height = 40,
+					     .min_scale = min_scale};
+}
+
+static void test_strip(void) {
+	struct shale_overview_rect panels[9];
+	struct shale_overview_strip strip = strip_of(0.5);
+	/* One: as large as the height allows, below the label. */
+	double scale = shale_overview_layout_strip(panels, 1, 0, &strip);
+	assert(scale > 0.85 && panels[0].y >= 72 && panels[0].y + panels[0].height <= 1048);
+	assert(abs(panels[0].x * 2 + panels[0].width - 1920) <= 1);
+	/* Nine: half size, the current one in the middle, in order. */
+	scale = shale_overview_layout_strip(panels, 9, 3, &strip);
+	assert(fabs(scale - 0.5) < 1e-9 && panels[3].x == 480 && panels[3].width == 960);
+	for (int i = 1; i < 9; i++) {
+		assert(panels[i].x == panels[i - 1].x + 960 + 32);
+	}
+	/* Small enough: all are on the monitor, whichever is the current one. */
+	strip = strip_of(0.05);
+	for (size_t current = 0; current < 9; current += 8) {
+		shale_overview_layout_strip(panels, 9, current, &strip);
+		assert(panels[0].x >= 32 && panels[8].x + panels[8].width <= 1920 - 32);
+	}
+	/* From top to bottom, beside a bar on the left. */
+	strip = strip_of(0.5);
+	strip.vertical = true;
+	strip.bounds = (struct shale_overview_rect){100, 0, 1820, 1080};
+	shale_overview_layout_strip(panels, 9, 3, &strip);
+	assert(panels[3].y == 270 && panels[3].height == 540 &&
+	       panels[3].x == 100 + (1820 - 960) / 2);
+	for (int i = 1; i < 9; i++) {
+		assert(panels[i].y == panels[i - 1].y + 540 + 32 && panels[i].x == panels[0].x);
+	}
+	strip.min_scale = 0.05;
+	shale_overview_layout_strip(panels, 9, 8, &strip);
+	assert(panels[0].y >= 32 && panels[8].y + panels[8].height <= 1080 - 32);
+	/* One: the name still has room beside it. */
+	shale_overview_layout_strip(panels, 1, 0, &strip);
+	assert(panels[0].x == 100 + 32 + 160 && panels[0].x + panels[0].width <= 1920 - 32);
 }
 
 static void test_filmstrip(void) {
@@ -95,19 +149,6 @@ static void test_filmstrip(void) {
 	assert_valid(items, 3, &base_options, true);
 	assert(items[0].target.x < items[1].target.x);
 	assert(items[1].target.x < items[2].target.x);
-}
-
-static void test_impossible_readability_floor(void) {
-	struct shale_overview_layout_options options = base_options;
-	options.bounds = (struct shale_overview_rect){0, 0, 100, 100};
-	options.outer_gap = 10;
-	options.min_preview_short_edge = 80;
-	struct shale_overview_layout_item items[] = {
-	    {1, 1, {0, 0, 1000, 1000}, {0}},
-	    {2, 1, {0, 0, 1000, 1000}, {0}},
-	};
-	assert(!shale_overview_layout_natural(items, 2, &options));
-	assert(!shale_overview_layout_filmstrip(items, 2, &options));
 }
 
 static uint32_t random_state = 0x51a1e123u;
@@ -132,8 +173,8 @@ static void test_randomized_invariants(void) {
 			};
 		}
 		struct shale_overview_layout_options options = base_options;
-		options.min_preview_short_edge = 1;
-		assert(shale_overview_layout_natural(items, count, &options));
+		assert(iteration % 2 == 0 ? shale_overview_layout_rows(items, count, &options)
+					  : shale_overview_layout_spread(items, count, &options));
 		/* A one-pixel readability floor intentionally permits targets
 		 * where integer rounding dominates aspect ratio. Bounds and
 		 * non-overlap remain unconditional solver invariants. */
@@ -154,17 +195,17 @@ static void test_hundred_card_stress(void) {
 		};
 	}
 	struct shale_overview_layout_options options = base_options;
-	options.min_preview_short_edge = 1;
-	assert(shale_overview_layout_natural(items, 100, &options));
+	assert(shale_overview_layout_rows(items, 100, &options));
 	assert_valid(items, 100, &options, false);
 }
 
 int main(void) {
-	test_natural_preserves_spatial_order();
-	test_subspace_subspaces();
-	test_deterministic();
+	test_spread_keeps_places();
+	test_spread_of_monocle();
+	test_rows_order();
+	test_rows_use_the_monitor();
+	test_strip();
 	test_filmstrip();
-	test_impossible_readability_floor();
 	test_randomized_invariants();
 	test_hundred_card_stress();
 	puts("overview layout tests passed");

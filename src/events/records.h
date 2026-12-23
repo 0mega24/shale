@@ -89,6 +89,13 @@ struct shale_session_record {
 struct shale_card_record {
 	struct shale_record head;
 	struct wlr_box box; /* where it rests after the animation */
+	bool found;	    /* by the search; without one each is */
+};
+
+/* A workspace in the open Overview. Its id is that of the subspace. */
+struct shale_panel_record {
+	struct shale_record head;
+	struct wlr_box box, label; /* the small monitor, and the room for the name */
 };
 
 /* None while the Overview is closed. Its id is 1. */
@@ -109,6 +116,7 @@ enum shale_record_kind {
 	SHALE_RECORD_CARD,
 	SHALE_RECORD_OVERVIEW,
 	SHALE_RECORD_STACK,
+	SHALE_RECORD_PANEL,
 	SHALE_RECORD_KINDS,
 };
 

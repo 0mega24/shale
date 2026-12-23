@@ -124,9 +124,9 @@ wait_for_mapped_client "$CLIENT_LOG"
 # Focus remains on the source monitor while MonProbe is routed to the other
 # monitor. A successful open therefore proves collection is global rather than
 # accidentally following only the focused monitor.
-"$SHALEC_BIN" overview open --mode expose ||
-	fail "global expose should collect a window from the non-focused monitor"
-"$SHALEC_BIN" overview close || fail "global expose close failed"
+"$SHALEC_BIN" overview open --mode workspaces ||
+	fail "global overview should collect a window from the non-focused monitor"
+"$SHALEC_BIN" overview close || fail "global overview close failed"
 sleep 0.3
 out=$("$SHALEC_BIN" query -T)
 case "$out" in

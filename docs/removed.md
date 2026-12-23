@@ -12,6 +12,30 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 overview.mode, and the mode expose
+
+Last commit with it: ba706143.
+Lost: nothing. The setting and the word `expose` have new names, because there are three forms of the Overview now.
+Use instead: `overview.arrangement`, which is `workspaces`, `rows` (this was `expose`) or `switch`, and
+`overview open --mode` with the same names. The `mode` of the Overview in the event stream has them too.
+Config change: a config that still has `overview.mode` gets a reported error, and the rest applies.
+Names: `overview.mode"` `--mode expose`
+
+## 2026-12-23 The rule option above_overview
+
+Last commit with it: ba706143.
+Lost: a shell surface in the layer `top` or `overlay` that is below the open Overview. All of them are above it now, and
+the pointer works on them.
+Use instead: nothing. Delete the option: it is an unknown option now, and the rest of its rule still counts.
+Names: `above_overview`
+
+## 2026-12-23 overview.min_preview_short_edge
+
+Last commit with it: ba706143.
+Lost: nothing: the layout never came below it before it had to.
+Use instead: `overview.min_scale` for the small workspaces.
+Names: `min_preview_short_edge`
+
 ## 2026-12-23 The preselection that lies on its window
 
 Last commit with it: f3ab039a.
@@ -263,10 +287,10 @@ Names: `EVENT_ROLE_MOVE_TO_FALLBACK` `"role_move_to_fallback` `shale_monitor_han
 Decision: roadmap.md, 2026-12-23. Last commit with them: 114063f.
 Lost: `overview.mode` `workspaces` and `activities`, both experimental: the row of miniature workspaces, and a
 click or a key in it that goes to a workspace, also to an empty one.
-Use instead: `expose`, which shows the windows of all workspaces, and `desktop -f` or `group -a` for an empty one.
+Use instead: `overview.arrangement`, whose `workspaces` came later and is another view with the old name.
 Config change: a config or a command with one of the two modes gets an error that names `expose` and `switch`.
 Delete the four settings below: a config that still has one gets a reported error, and the rest applies.
-Names: `overview.workspace_gap` `overview.workspace_strip_height` `overview.workspace_background_color` `overview.activities_strip_height` `--mode workspaces` `--mode activities` `workspace carousel` `Activities view` `shale_overview_workspace`
+Names: `overview.workspace_gap` `overview.workspace_strip_height` `overview.workspace_background_color` `overview.activities_strip_height` `--mode activities` `workspace carousel` `Activities view` `shale_overview_workspace`
 
 ## 2026-12-23 EasyMotion, cairo and pango
 

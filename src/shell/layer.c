@@ -112,10 +112,6 @@ bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key,
 static struct wlr_scene_tree *layer_scene_parent(struct shale_layer_surface *surface,
 						 enum zwlr_layer_shell_v1_layer layer) {
 	struct shale_server *server = surface->server;
-	bool above = false;
-	if (shale_layer_rule_bool(surface, "above_overview", &above) && above) {
-		return shale_fx_layer(server, SHALE_FX_ABOVE_MODAL);
-	}
 	switch (layer) {
 	case ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND:
 		return shale_fx_layer(server, SHALE_FX_BACKGROUND);
@@ -215,6 +211,12 @@ static struct shale_layer_surface *exclusive(struct shale_server *s) {
 	}
 	return best;
 }
+bool shale_layer_takes_keyboard(struct shale_server *server) {
+	struct shale_layer_surface *entry = exclusive(server);
+	return entry != NULL &&
+	       layer_for_surface(server, server->seat->keyboard_state.focused_surface) == entry;
+}
+
 static void focus_layer(struct shale_layer_surface *entry) {
 	struct shale_server *s = entry->server;
 	if (layer_for_surface(s, s->seat->keyboard_state.focused_surface) == entry) {

@@ -160,7 +160,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `idle()` | At once. The idle time starts again, and a dimmed or dark monitor lights up |
 | `gestures.follow` | Next swipe |
 | `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
-| `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
+| `overview.*` | At once, also in an open Overview. The switch row stays the switch row until it closes |
 | `preview.max_fps` | At once |
 | `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
 | `scratch.*_ratio` | Next time a scratchpad is shown |
@@ -213,7 +213,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window` or `card`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -617,21 +617,23 @@ and animation selection can be for a monitor or a workspace.
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
-| `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
+| `overview.arrangement` | enum | `workspaces` | `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance)) |
+| `overview.min_scale` | number | `0.5` | The least size of a small workspace, as a part of its monitor (0.05 to 1). When all of them fit larger than this they are larger, so one workspace alone is as large as fits. When they do not fit, the ones at the ends are past the edge |
+| `overview.direction` | enum | `horizontal` | The small workspaces from left to right, or `vertical`: from top to bottom, with the names beside them |
+| `overview.empty_workspaces` | boolean | `false` | Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window |
 | `overview.filter` | enum | `all-workspaces` | `all-workspaces`, `current-workspace`, or `current-app` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
 | `overview.switch_release_key` | keysym | `Super_L` | Release-to-commit key in switch mode |
 | `overview.action` | IPC template | `node -f {}` | Action dispatched after selection; must contain `{}` |
-| `overview.outer_gap` | integer px | `32` | Monitor-edge inset |
-| `overview.inner_gap` | integer px | `20` | Gap between previews |
-| `overview.subspace_gap` | integer px | `32` | Gap between the subspaces |
-| `overview.subspace_label_height` | integer px | `0` | Space for the label of a subspace |
-| `overview.min_preview_short_edge` | integer px | `48` | Preferred readability floor; falls back to 1px to keep every window visible |
-| `overview.max_preview_scale` | number | `1.0` | Maximum preview scale; positive values cap upscaling |
-| `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
-| `overview.selection_color` | color | `#5CC4C4FF` | The mark of the chosen card: an outline, and behind the whole card the same color, which shows through a window with transparent parts. The alpha weakens both together, from `FF`, the strongest, to `00`, which marks nothing |
+| `overview.outer_gap` | integer px | `32` | Distance to the edge of the monitor, and to the bar |
+| `overview.inner_gap` | integer px | `20` | Gap between the windows, where they are not in their own places |
+| `overview.subspace_gap` | integer px | `32` | Gap between the workspaces |
+| `overview.subspace_label_height` | integer px | `40` | Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects)) |
+| `overview.max_preview_scale` | number | `1.0` | The largest scale of a window in the rows and in the switch row |
+| `overview.dim_color` | color | `#000000A0` | What darkens the wallpaper behind the cards; in the switch row, the desktop |
+| `overview.selection_color` | color | `#5CC4C4FF` | The mark of the chosen card: a ring around its border |
 | `overview.selection_width` | integer px | `4` | Selected-card outline width, clamped to 1–32 |
 | `preview.max_fps` | integer | `30` | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
@@ -670,7 +672,6 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `monitor` | selector | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
-| `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
 | `sticky` | boolean | The window floats, and is on each subspace that its output shows |
 | `hidden`, `marked`, `urgent` | boolean | Initial flags |

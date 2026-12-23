@@ -56,7 +56,7 @@ int main(void) {
 	const struct wlr_scene_buffer_set_buffer_options options = {.wait_timeline = timeline,
 								    .wait_point = 12};
 	wlr_scene_buffer_set_buffer_with_options(source, &buffer, &options);
-	shale_scene_buffer_copy_buffer(copy, source);
+	shale_scene_buffer_copy_buffer(copy, source, NULL);
 	assert(copy->WLR_PRIVATE.wait_timeline == timeline && copy->WLR_PRIVATE.wait_point == 12);
 	shale_syncobj_track_scene(&server);
 	for (unsigned i = 0; i < 100; i++) {

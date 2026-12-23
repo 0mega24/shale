@@ -104,9 +104,10 @@ def main():
             stage.do(steps)
             see(what, place, want)
 
-        # Window, mark and backdrop have one color here, so no moment of the fade is lighter.
+        # Window, mark and wallpaper have one color here, so no moment of the fade is lighter.
+        stage.start('wall')('layer', 'wall', 'background', '0')
         stage.do('ipc config shadow.enabled false; ipc config opacity.default 1; node a -t tiled; '
-                 'ipc config overview.selection_color #808080FF; ipc config overview.dim_color #80808080; ipc overview open')
+                 'ipc config overview.selection_color #808080FF; ipc config overview.dim_color #80808080; ipc overview open --mode rows')
         see('the backdrop', (4, 4), GREY)
         stage.ipc('overview', 'close')
         end, lightest = time.monotonic() + FADE / 1000, []

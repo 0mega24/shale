@@ -436,6 +436,17 @@
    "help": "Open, close, and geometry animation profile"
   },
   {
+   "key": "overview.arrangement",
+   "type": "choice",
+   "default": "workspaces",
+   "help": "`workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance))",
+   "choices": [
+    "workspaces",
+    "rows",
+    "switch"
+   ]
+  },
+  {
    "key": "overview.blur",
    "type": "bool",
    "default": "false",
@@ -445,7 +456,23 @@
    "key": "overview.dim_color",
    "type": "color",
    "default": "#000000A0",
-   "help": "Backdrop spanning all connected monitors"
+   "help": "What darkens the wallpaper behind the cards; in the switch row, the desktop"
+  },
+  {
+   "key": "overview.direction",
+   "type": "choice",
+   "default": "horizontal",
+   "help": "The small workspaces from left to right, or `vertical`: from top to bottom, with the names beside them",
+   "choices": [
+    "horizontal",
+    "vertical"
+   ]
+  },
+  {
+   "key": "overview.empty_workspaces",
+   "type": "bool",
+   "default": "false",
+   "help": "Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window"
   },
   {
    "key": "overview.filter",
@@ -468,41 +495,31 @@
    "key": "overview.inner_gap",
    "type": "int",
    "default": "20",
-   "help": "Gap between previews"
+   "help": "Gap between the windows, where they are not in their own places"
   },
   {
    "key": "overview.max_preview_scale",
    "type": "double",
    "default": "1.0",
-   "help": "Maximum preview scale; positive values cap upscaling"
+   "help": "The largest scale of a window in the rows and in the switch row"
   },
   {
-   "key": "overview.min_preview_short_edge",
-   "type": "int",
-   "default": "48",
-   "help": "Preferred readability floor; falls back to 1px to keep every window visible"
-  },
-  {
-   "key": "overview.mode",
-   "type": "choice",
-   "default": "expose",
-   "help": "Global per-monitor mosaic, or centered `switch` filmstrip",
-   "choices": [
-    "expose",
-    "switch"
-   ]
+   "key": "overview.min_scale",
+   "type": "double",
+   "default": "0.5",
+   "help": "The least size of a small workspace, as a part of its monitor (0.05 to 1). When all of them fit larger than this they are larger, so one workspace alone is as large as fits. When they do not fit, the ones at the ends are past the edge"
   },
   {
    "key": "overview.outer_gap",
    "type": "int",
    "default": "32",
-   "help": "Monitor-edge inset"
+   "help": "Distance to the edge of the monitor, and to the bar"
   },
   {
    "key": "overview.selection_color",
    "type": "color",
    "default": "#5CC4C4FF",
-   "help": "The mark of the chosen card: an outline, and behind the whole card the same color, which shows through a window with transparent parts. The alpha weakens both together, from `FF`, the strongest, to `00`, which marks nothing"
+   "help": "The mark of the chosen card: a ring around its border"
   },
   {
    "key": "overview.selection_width",
@@ -514,13 +531,13 @@
    "key": "overview.subspace_gap",
    "type": "int",
    "default": "32",
-   "help": "Gap between the subspaces"
+   "help": "Gap between the workspaces"
   },
   {
    "key": "overview.subspace_label_height",
    "type": "int",
-   "default": "0",
-   "help": "Space for the label of a subspace"
+   "default": "40",
+   "help": "Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects))"
   },
   {
    "key": "overview.switch_release_key",
@@ -869,11 +886,6 @@
     "normal",
     "above"
    ]
-  },
-  {
-   "key": "above_overview",
-   "type": "bool",
-   "help": "Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches"
   },
   {
    "key": "follow",

@@ -323,7 +323,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	bool inhibited = shale_protocols_shortcuts_inhibited(server);
 	bool handled = false;
 	bool forward = false;
-	bool in_overview = server->overview.active;
+	bool in_overview = server->overview.active && !shale_layer_takes_keyboard(server);
 	char typed[16];
 	xkb_state_key_get_utf8(keyboard->wlr_keyboard->xkb_state, keycode, typed, sizeof(typed));
 	for (int i = 0; i < nsyms; i++) {

@@ -4,14 +4,13 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
+
+#define NAME_WIDTH 4 /* room for a name beside a panel, in label heights */
 
 static int round_positive(double value) {
 	int rounded = (int)(value + 0.5);
 	return max_int(rounded, 1);
-}
-
-static int short_edge(const struct shale_overview_rect *rect) {
-	return rect->width < rect->height ? rect->width : rect->height;
 }
 
 static double fit_scale(const struct shale_overview_rect *source, struct shale_overview_rect bounds,
@@ -31,167 +30,145 @@ static double fit_scale(const struct shale_overview_rect *source, struct shale_o
 static bool valid_options(const struct shale_overview_layout_options *options, size_t count) {
 	return options != NULL && count > 0 && options->bounds.width > 0 &&
 	       options->bounds.height > 0 && options->outer_gap >= 0 && options->inner_gap >= 0 &&
-	       options->subspace_gap >= 0 && options->subspace_label_height >= 0 &&
-	       options->min_preview_short_edge >= 0;
+	       options->subspace_gap >= 0 && options->subspace_label_height >= 0;
 }
 
-static bool subspace_seen_before(const struct shale_overview_layout_item *items, size_t at) {
-	for (size_t i = 0; i < at; i++) {
-		if (items[i].subspace_id == items[at].subspace_id) {
-			return true;
+/* From left to right by the left edge, then from top to bottom. */
+static int compare_place(const struct shale_overview_layout_item *a,
+			 const struct shale_overview_layout_item *b) {
+	const int order[] = {a->source.x - b->source.x, a->source.y - b->source.y,
+			     a->id < b->id ? -1 : a->id > b->id};
+	for (size_t i = 0; i < sizeof(order) / sizeof(order[0]); i++) {
+		if (order[i] != 0) {
+			return order[i];
 		}
 	}
-	return false;
+	return 0;
 }
 
-static int compare_source_position(size_t a, const struct shale_overview_layout_item *items,
-				   size_t b) {
-	long ay = (long)items[a].source.y * 2 + items[a].source.height;
-	long by = (long)items[b].source.y * 2 + items[b].source.height;
-	if (ay != by) {
-		return ay < by ? -1 : 1;
-	}
-	long ax = (long)items[a].source.x * 2 + items[a].source.width;
-	long bx = (long)items[b].source.x * 2 + items[b].source.width;
-	if (ax != bx) {
-		return ax < bx ? -1 : 1;
-	}
-	if (items[a].id == items[b].id) {
-		return 0;
-	}
-	return items[a].id < items[b].id ? -1 : 1;
-}
-
-static void stable_sort_indices(size_t *indices, size_t count,
-				struct shale_overview_layout_item *items) {
-	/* The card counts involved are small, and insertion sort is portable
-	 * (no qsort_r variants) and stable. */
-	for (size_t i = 1; i < count; i++) {
-		size_t key = indices[i];
-		size_t j = i;
-		while (j > 0 && compare_source_position(key, items, indices[j - 1]) < 0) {
-			indices[j] = indices[j - 1];
-			j--;
+/* The items of a subspace stay together, in the order in which the subspaces come. */
+static void sort_items(struct shale_overview_layout_item **order, size_t count) {
+	size_t begin = 0;
+	while (begin < count) {
+		size_t end = begin;
+		for (size_t i = begin; i < count; i++) {
+			struct shale_overview_layout_item *item = order[i];
+			if (item->subspace_id != order[begin]->subspace_id) {
+				continue;
+			}
+			memmove((void *)&order[end + 1], (const void *)&order[end],
+				(i - end) * sizeof(struct shale_overview_layout_item *));
+			order[end++] = item;
 		}
-		indices[j] = key;
+		for (size_t i = begin + 1; i < end; i++) {
+			struct shale_overview_layout_item *item = order[i];
+			size_t j = i;
+			for (; j > begin && compare_place(item, order[j - 1]) < 0; j--) {
+				order[j] = order[j - 1];
+			}
+			order[j] = item;
+		}
+		begin = end;
 	}
 }
 
-static bool layout_grid_subspace(struct shale_overview_layout_item *items, size_t *indices,
-				 size_t count, struct shale_overview_rect bounds,
-				 const struct shale_overview_layout_options *options) {
-	int gap = options->inner_gap;
-	int min_short_edge = options->min_preview_short_edge;
-	double max_scale = options->max_preview_scale;
-	if (count == 0 || bounds.width <= 0 || bounds.height <= 0) {
+struct row {
+	size_t end;
+	int width, height;
+};
+
+/* Fills one row from `begin` on. A subspace that does not fit in the rest of a row starts the next
+ * one, and one that is wider than a row goes on in the next. The first item is always in it. */
+static struct row take_row(struct shale_overview_layout_item **order, size_t begin, size_t count,
+			   const struct shale_overview_layout_options *options, double scale) {
+	int room = options->bounds.width - options->outer_gap * 2;
+	struct row row = {.end = begin};
+	size_t start = begin;	/* of the last subspace in the row */
+	struct row whole = row; /* without that subspace */
+	for (size_t i = begin; i < count; i++) {
+		bool other = i > begin && order[i]->subspace_id != order[i - 1]->subspace_id;
+		if (other) {
+			whole = row;
+			start = i;
+		}
+		int gap = other ? options->subspace_gap : options->inner_gap;
+		int width = row.width + (i > begin ? gap : 0) +
+			    round_positive(order[i]->source.width * scale);
+		if (i > begin && width > room) {
+			return start > begin ? whole : row;
+		}
+		row.width = width;
+		row.height = max_int(row.height, round_positive(order[i]->source.height * scale));
+		row.end = i + 1;
+	}
+	return row;
+}
+
+/* The height of all rows at this scale, or -1 when an item is wider than the monitor. With place
+ * the items get their targets, from `y` on. */
+static int flow(struct shale_overview_layout_item **order, size_t count,
+		const struct shale_overview_layout_options *options, double scale, bool place,
+		int y) {
+	int top = y;
+	for (size_t begin = 0; begin < count;) {
+		struct row row = take_row(order, begin, count, options, scale);
+		if (row.width > options->bounds.width - options->outer_gap * 2) {
+			return -1;
+		}
+		y += (begin > 0 ? options->inner_gap : 0) + options->subspace_label_height;
+		int x = options->bounds.x + (options->bounds.width - row.width) / 2;
+		for (size_t i = begin; place && i < row.end; i++) {
+			int width = round_positive(order[i]->source.width * scale);
+			int height = round_positive(order[i]->source.height * scale);
+			order[i]->target = (struct shale_overview_rect){
+			    x, y + (row.height - height) / 2, width, height};
+			bool last =
+			    i + 1 < count && order[i + 1]->subspace_id != order[i]->subspace_id;
+			x += width + (last ? options->subspace_gap : options->inner_gap);
+		}
+		y += row.height;
+		begin = row.end;
+	}
+	return y - top;
+}
+
+bool shale_overview_layout_rows(struct shale_overview_layout_item *items, size_t count,
+				const struct shale_overview_layout_options *options) {
+	if (items == NULL || !valid_options(options, count)) {
 		return false;
 	}
-	stable_sort_indices(indices, count, items);
-
-	size_t best_rows = 0;
-	double best_scale = -1.0;
-	for (size_t rows = 1; rows <= count; rows++) {
-		size_t cols = (count + rows - 1) / rows;
-		int usable_h = bounds.height - (int)(rows - 1) * gap;
-		if (usable_h <= 0) {
-			continue;
-		}
-		double scale = max_scale > 0.0 ? max_scale : 1e9;
-		int sum_row_heights = 0;
-		for (size_t row = 0; row < rows; row++) {
-			size_t begin = row * cols;
-			size_t end = begin + cols;
-			if (end > count) {
-				end = count;
-			}
-			long width_sum = 0;
-			int max_height = 0;
-			for (size_t i = begin; i < end; i++) {
-				struct shale_overview_rect *s = &items[indices[i]].source;
-				width_sum += s->width;
-				if (s->height > max_height) {
-					max_height = s->height;
-				}
-			}
-			int usable_w = bounds.width - (int)(end - begin - 1) * gap;
-			if (usable_w <= 0 || width_sum <= 0 || max_height <= 0) {
-				scale = 0.0;
-				break;
-			}
-			double ws = (double)usable_w / (double)width_sum;
-			if (ws < scale) {
-				scale = ws;
-			}
-			sum_row_heights += max_height;
-		}
-		if (sum_row_heights > 0) {
-			double hs = (double)usable_h / (double)sum_row_heights;
-			if (hs < scale) {
-				scale = hs;
-			}
-		}
-		bool readable = scale > 0.0;
-		for (size_t i = 0; readable && i < count; i++) {
-			struct shale_overview_rect *s = &items[indices[i]].source;
-			readable = fmin(s->width, s->height) * scale + 0.5 >= min_short_edge;
-		}
-		if (readable && scale > best_scale) {
-			best_scale = scale;
-			best_rows = rows;
-		}
-	}
-	if (best_rows == 0) {
+	struct shale_overview_layout_item **order = (struct shale_overview_layout_item **)calloc(
+	    count, sizeof(struct shale_overview_layout_item *));
+	if (order == NULL) {
 		return false;
 	}
-
-	size_t cols = (count + best_rows - 1) / best_rows;
-	int total_h = (int)(best_rows - 1) * gap;
-	for (size_t row = 0; row < best_rows; row++) {
-		int row_h = 0;
-		size_t end = (row + 1) * cols;
-		if (end > count) {
-			end = count;
-		}
-		for (size_t i = row * cols; i < end; i++) {
-			int h = round_positive(items[indices[i]].source.height * best_scale);
-			if (h > row_h) {
-				row_h = h;
-			}
-		}
-		total_h += row_h;
+	for (size_t i = 0; i < count; i++) {
+		order[i] = &items[i];
 	}
-	int y = bounds.y + (bounds.height - total_h) / 2;
-	for (size_t row = 0; row < best_rows; row++) {
-		size_t begin = row * cols;
-		size_t end = begin + cols;
-		if (end > count) {
-			end = count;
+	sort_items(order, count);
+	int room = options->bounds.height - options->outer_gap * 2;
+	double fits = 0.0,
+	       high = options->max_preview_scale > 0.0 ? options->max_preview_scale : 8.0;
+	double scale = high;
+	for (int i = 0; i < 24; i++) {
+		int height = flow(order, count, options, scale, false, 0);
+		if (height >= 0 && height <= room) {
+			fits = scale;
+		} else {
+			high = scale;
 		}
-		int row_w = (int)(end - begin - 1) * gap;
-		int row_h = 0;
-		for (size_t i = begin; i < end; i++) {
-			row_w += round_positive(items[indices[i]].source.width * best_scale);
-			int h = round_positive(items[indices[i]].source.height * best_scale);
-			if (h > row_h) {
-				row_h = h;
-			}
+		if (fits == high) {
+			break;
 		}
-		int x = bounds.x + (bounds.width - row_w) / 2;
-		for (size_t i = begin; i < end; i++) {
-			struct shale_overview_layout_item *item = &items[indices[i]];
-			int width = round_positive(item->source.width * best_scale);
-			int height = round_positive(item->source.height * best_scale);
-			item->target = (struct shale_overview_rect){
-			    .x = x,
-			    .y = y + (row_h - height) / 2,
-			    .width = width,
-			    .height = height,
-			};
-			x += width + gap;
-		}
-		y += row_h + gap;
+		scale = (fits + high) / 2.0;
 	}
-	return true;
+	if (fits > 0.0) {
+		int height = flow(order, count, options, fits, false, 0);
+		flow(order, count, options, fits, true,
+		     options->bounds.y + (options->bounds.height - height) / 2);
+	}
+	free((void *)order);
+	return fits > 0.0;
 }
 
 static bool rects_overlap(struct shale_overview_rect a, struct shale_overview_rect b, int gap) {
@@ -214,16 +191,19 @@ static void clamp_rect(struct shale_overview_rect *r, struct shale_overview_rect
 	}
 }
 
-static bool layout_natural_subspace(struct shale_overview_layout_item *items, size_t *indices,
-				    size_t count, struct shale_overview_rect bounds,
-				    const struct shale_overview_layout_options *options) {
+/* Keeps the places of the items to each other: they move apart until none covers another. */
+static bool push_apart(struct shale_overview_layout_item *items, size_t count,
+		       const struct shale_overview_layout_options *options) {
+	const struct shale_overview_rect bounds = {options->bounds.x + options->outer_gap,
+						   options->bounds.y + options->outer_gap,
+						   options->bounds.width - options->outer_gap * 2,
+						   options->bounds.height - options->outer_gap * 2};
 	int gap = options->inner_gap;
-	int min_short_edge = options->min_preview_short_edge;
 	double max_scale = options->max_preview_scale;
 	long long source_area = 0;
 	int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
 	for (size_t i = 0; i < count; i++) {
-		struct shale_overview_rect s = items[indices[i]].source;
+		struct shale_overview_rect s = items[i].source;
 		if (i == 0) {
 			min_x = s.x;
 			min_y = s.y;
@@ -253,7 +233,7 @@ static bool layout_natural_subspace(struct shale_overview_layout_item *items, si
 		scale = max_scale;
 	}
 	for (size_t i = 0; i < count; i++) {
-		struct shale_overview_rect s = items[indices[i]].source;
+		struct shale_overview_rect s = items[i].source;
 		double fit = fit_scale(&s, bounds, max_scale);
 		if (fit < scale) {
 			scale = fit;
@@ -263,12 +243,9 @@ static bool layout_natural_subspace(struct shale_overview_layout_item *items, si
 		return false;
 	}
 	for (size_t i = 0; i < count; i++) {
-		struct shale_overview_layout_item *item = &items[indices[i]];
+		struct shale_overview_layout_item *item = &items[i];
 		int w = round_positive(item->source.width * scale);
 		int h = round_positive(item->source.height * scale);
-		if ((w < h ? w : h) < min_short_edge) {
-			return false;
-		}
 		double nx = max_x == min_x ? 0.5
 					   : ((item->source.x + item->source.width / 2.0) - min_x) /
 						 (double)(max_x - min_x);
@@ -288,8 +265,8 @@ static bool layout_natural_subspace(struct shale_overview_layout_item *items, si
 		bool moved = false;
 		for (size_t a = 0; a < count; a++) {
 			for (size_t b = a + 1; b < count; b++) {
-				struct shale_overview_rect *ra = &items[indices[a]].target;
-				struct shale_overview_rect *rb = &items[indices[b]].target;
+				struct shale_overview_rect *ra = &items[a].target;
+				struct shale_overview_rect *rb = &items[b].target;
 				if (!rects_overlap(*ra, *rb, gap)) {
 					continue;
 				}
@@ -325,8 +302,7 @@ static bool layout_natural_subspace(struct shale_overview_layout_item *items, si
 	}
 	for (size_t a = 0; a < count; a++) {
 		for (size_t b = a + 1; b < count; b++) {
-			if (rects_overlap(items[indices[a]].target, items[indices[b]].target,
-					  gap)) {
+			if (rects_overlap(items[a].target, items[b].target, gap)) {
 				return false;
 			}
 		}
@@ -334,72 +310,11 @@ static bool layout_natural_subspace(struct shale_overview_layout_item *items, si
 	return true;
 }
 
-/* Places the items of one subspace: indices are the count items of it. */
-typedef bool (*layout_subspace)(struct shale_overview_layout_item *items, size_t *indices,
-				size_t count, struct shale_overview_rect bounds,
-				const struct shale_overview_layout_options *options);
-
-static bool layout_subspaces(struct shale_overview_layout_item *items, size_t count,
-			     const struct shale_overview_layout_options *options,
-			     layout_subspace layout) {
-	size_t subspace_count = 0;
-	for (size_t i = 0; i < count; i++) {
-		if (!subspace_seen_before(items, i)) {
-			subspace_count++;
-		}
-	}
-	int content_x = options->bounds.x + options->outer_gap;
-	int content_y = options->bounds.y + options->outer_gap;
-	int content_w = options->bounds.width - options->outer_gap * 2;
-	int content_h = options->bounds.height - options->outer_gap * 2;
-	int reserved = (int)(subspace_count - 1) * options->subspace_gap +
-		       (int)subspace_count * options->subspace_label_height;
-	if (content_w <= 0 || content_h <= reserved) {
-		return false;
-	}
-	int cards_height = content_h - reserved;
-	int base_height = cards_height / (int)subspace_count;
-	int remainder = cards_height % (int)subspace_count;
-	int subspace_y = content_y;
-	size_t subspace_index = 0;
-	size_t *indices = calloc(count, sizeof(*indices));
-	if (indices == NULL) {
-		return false;
-	}
-
-	for (size_t first = 0; first < count; first++) {
-		if (subspace_seen_before(items, first)) {
-			continue;
-		}
-		size_t in_subspace = 0;
-		for (size_t i = first; i < count; i++) {
-			if (items[i].subspace_id == items[first].subspace_id) {
-				indices[in_subspace++] = i;
-			}
-		}
-		int height = base_height + (subspace_index < (size_t)remainder ? 1 : 0);
-		struct shale_overview_rect subspace_bounds = {
-		    .x = content_x,
-		    .y = subspace_y + options->subspace_label_height,
-		    .width = content_w,
-		    .height = height,
-		};
-		if (!layout(items, indices, in_subspace, subspace_bounds, options)) {
-			free(indices);
-			return false;
-		}
-		subspace_y += options->subspace_label_height + height + options->subspace_gap;
-		subspace_index++;
-	}
-	free(indices);
-	return true;
-}
-
-bool shale_overview_layout_natural(struct shale_overview_layout_item *items, size_t count,
-				   const struct shale_overview_layout_options *options) {
+bool shale_overview_layout_spread(struct shale_overview_layout_item *items, size_t count,
+				  const struct shale_overview_layout_options *options) {
 	return items != NULL && valid_options(options, count) &&
-	       (layout_subspaces(items, count, options, layout_natural_subspace) ||
-		layout_subspaces(items, count, options, layout_grid_subspace));
+	       (push_apart(items, count, options) ||
+		shale_overview_layout_rows(items, count, options));
 }
 
 bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, size_t count,
@@ -436,11 +351,6 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 	int total_width = (int)(count - 1) * options->inner_gap;
 	for (size_t i = 0; i < count; i++) {
 		int width = round_positive(items[i].source.width * scale);
-		int height = round_positive(items[i].source.height * scale);
-		struct shale_overview_rect fitted = {0, 0, width, height};
-		if (short_edge(&fitted) < options->min_preview_short_edge) {
-			return false;
-		}
 		total_width += width;
 	}
 	int x = options->bounds.x + (options->bounds.width - total_width) / 2;
@@ -456,4 +366,39 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 		x += width + options->inner_gap;
 	}
 	return true;
+}
+
+double shale_overview_layout_strip(struct shale_overview_rect *panels, size_t count, size_t current,
+				   const struct shale_overview_strip *strip) {
+	const struct shale_overview_rect *bounds = &strip->bounds;
+	bool down = strip->vertical;
+	int room = down ? strip->label_height * NAME_WIDTH : strip->label_height;
+	int gaps = (int)(count - 1) * strip->gap;
+	int free_width = bounds->width - strip->outer_gap * 2 - (down ? room : gaps);
+	int free_height = bounds->height - strip->outer_gap * 2 - (down ? gaps : room);
+	double fit_width = (double)free_width / strip->width / (down ? 1.0 : (double)count);
+	double fit_height = (double)free_height / strip->height / (down ? (double)count : 1.0);
+	double along = down ? fit_height : fit_width, across = down ? fit_width : fit_height;
+	double scale = fmin(fmax(along, strip->min_scale), fmax(across, 0.05));
+	/* Rounded up, they would not fit. */
+	int width = max_int((int)(strip->width * scale + 1e-6), 1);
+	int height = max_int((int)(strip->height * scale + 1e-6), 1);
+	int x = bounds->x + (bounds->width - width) / 2;
+	int y = bounds->y + (bounds->height - height) / 2;
+	int step = (down ? height : width) + strip->gap;
+	bool fits = step * (int)count - strip->gap <=
+		    (down ? bounds->height : bounds->width) - strip->outer_gap * 2;
+	int before = fits ? (step * ((int)count - 1)) / 2 : step * (int)current;
+	if (down) {
+		x = max_int(x, bounds->x + strip->outer_gap + room);
+		y -= before;
+	} else {
+		x -= before;
+		y += room / 2;
+	}
+	for (size_t i = 0; i < count; i++) {
+		panels[i] = (struct shale_overview_rect){x, y, width, height};
+		*(down ? &y : &x) += step;
+	}
+	return (double)width / strip->width;
 }

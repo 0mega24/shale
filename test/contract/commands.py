@@ -133,7 +133,7 @@ SUBSPACE = [
      'refused not_one_of overview open --filter all-desktops; open a; '
      'ipc overview open; ipc overview open; ipc overview select newest; ipc overview close; ipc overview close; '
      f'{CLOSED}; ipc overview toggle; ipc overview select newest; ipc overview toggle; {CLOSED}; '
-     'ipc overview open --mode expose --filter current-workspace; ipc overview select newest; ipc overview close; '
+     'ipc overview open --mode workspaces --filter current-workspace; ipc overview select newest; ipc overview close; '
      f'{CLOSED}; ipc overview open --mode switch --reverse; ipc overview select newest; ipc overview close; {CLOSED}')]
 
 QUERY = [

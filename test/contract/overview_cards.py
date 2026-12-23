@@ -11,7 +11,7 @@ from stream import Stream  # noqa: E402
 
 RING, WIDTH = (0, 0, 255), 4
 WINDOW = (1280, 720)
-CONFIG = f'''config{{["animation.profile"] = "default", ["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF",
+CONFIG = f'''config{{border_width = 0, ["animation.profile"] = "default", ["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.min_scale"] = 0.3,
     ["overview.selection_color"] = "#0000FFFF", ["overview.selection_width"] = {WIDTH}}}
 workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-1"}})
 '''

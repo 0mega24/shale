@@ -35,7 +35,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - SceneFX effects: blur with a background cache, rounded corners, shadows, opacity and
   inactive dim. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.
-- Overview: Exposé and window switcher with live previews.
+- Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
+  Drag a window to another workspace, search, and use the bar above it.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Wayland protocols: including session lock, screencopy,

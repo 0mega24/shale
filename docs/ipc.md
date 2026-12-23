@@ -343,7 +343,7 @@ shalec scratchpad move [PROFILE]
 
 ```
 shalec overview [toggle|open|close]
-    [--mode expose|switch]
+    [--mode workspaces|rows|switch]
     [--filter all-workspaces|current-workspace|current-app]
     [--reverse]
     [--action "node -f {}"]
@@ -353,13 +353,25 @@ shalec overview search TEXT
 
 | Mode | What it shows |
 |---|---|
-| `expose` | On each monitor, the windows of all its subspaces |
-| `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
+| `workspaces` | On each monitor its workspaces, each as a small copy of the monitor. The current one is in the middle |
+| `rows` | On each monitor the windows of all its workspaces, in rows |
+| `switch` | One row of windows in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
 
 A window that is hidden or minimized has a card too, and to take it shows it again. The windows of the scratchpad have
 none. The Overview also opens without a window, and stays when the last one closes.
 
-A click takes a window, a middle click closes it, and a click beside the cards leaves the Overview. The keys:
+Without `--mode` it is [`overview.arrangement`](configuration-and-features.md#scratchpad-bindings-session-and-idle).
+
+A click takes a window, a middle click closes it, and a click beside all leaves the Overview. With small workspaces also:
+
+- A click on a workspace beside its windows goes there.
+- A window can be dragged to another workspace, on any monitor.
+- The wheel and two fingers bring the next workspace to the middle when not all of them fit, and so does each key that
+  moves the choice.
+- Windows that cover each other, such as in `monocle` or a floating one, lie side by side.
+
+The bar and all other layer surfaces in the layers `top` and `overlay` are above the Overview, and the pointer works on
+them. A launcher that takes all keys gets them. The keys of the Overview:
 
 | Key | What it does |
 |---|---|
@@ -377,9 +389,10 @@ while the Overview is open.
 [`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
 
 `select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
-windows with this text in their title or app id, on top of `--filter`. The case of letters does not matter, in any
+windows with this text in their title or app id, on top of `--filter`; with small workspaces the others stay in their
+places, dark, and no key chooses them. The case of letters does not matter, in any
 script: `ΌΣΟΣ` finds `όσος`. Accents do, and `ss` does not find `ß`. The choice stays when its window is found, or else goes
-to the first card. An empty text ends the search, and so does the end of the Overview. A shell draws labels and a search
+to the first card. An empty text ends the search, and so does the end of the Overview: the next one opens without it. A shell draws labels and a search
 field from the [cards of the event stream](stream.md#objects).
 
 ### `lua` — functions of the config

@@ -28,7 +28,7 @@ CASES = {
 def run(name, target, dim, shown):
     with tempfile.TemporaryDirectory(prefix='shale-live-') as runtime:
         env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_PAINT='1', SHALE_HEADLESS_COLOR='ffff00')
-        write_config(env, f'config("overview.dim_color", "{dim}")\nconfig("xwayland.enabled", "false")\n')
+        write_config(env, f'config("overview.dim_color", "{dim}")\nconfig("overview.min_scale", 0.3)\nconfig("xwayland.enabled", "false")\n')
         server = start_shale(env, Path(runtime, 'shale.log'))
         client = None
         log = Path(runtime, 'client.log')
@@ -55,7 +55,7 @@ def run(name, target, dim, shown):
             wait_until(lambda: 'ready' in log.read_text(), desc='the window')
             if not shown:
                 shalec('subspace', '-f', '2')
-            shalec('overview', 'open', '--mode', 'expose')
+            shalec('overview', 'open')
             wait_until(lambda: card('ffff00') > 60, desc='the card')
             time.sleep(.5)  # the open animation has no observable end
             idle()

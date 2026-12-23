@@ -109,6 +109,7 @@ shale_lib_sources = files(
   'shell/overview_cards.c',
   'shell/overview_input.c',
   'shell/overview_layout.c',
+  'shell/overview_panels.c',
   'shell/session_lock.c',
   'shell/workspace_protocol.c',
   'window/content.c',

@@ -30,7 +30,7 @@ shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:
          "workspaces":{"65536":{"id":65536,"name":"1"},"65537":{"id":65537,"name":"2"}},
          "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"focus":{"window":null,"monitor":2,"subspace":65546},
+         "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":2,"subspace":65546},
          "stack":{"windows":[]},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
@@ -149,11 +149,17 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 
 | Card | A window in the open [Overview](ipc.md#overview--all-windows-at-a-glance). Its `id` is that of the window |
 |---|---|
-| `box` | the place of the picture of the window, without the mark of the selection. An animation does not change it: this is where the card rests |
+| `box` | the place of the picture of the window, without its border and the mark of the selection. An animation does not change it: this is where the card rests |
+| `found` | `false` when a search runs and does not find it: it is dark then. In the rows and the switch row such a window has no card |
+
+| Panel | A workspace in the open Overview, with `overview.arrangement` `workspaces`. Its `id` is that of the subspace |
+|---|---|
+| `box` | the small copy of the monitor. A part of it can be past the edge of the monitor, or over the place of the next one, where shale does not draw it |
+| `label` | the room for its name: above the panel, or on its left when the line goes from top to bottom |
 
 | Overview | `null` from the moment that it starts to close, and the cards are gone then |
 |---|---|
-| `mode` | `expose` or `switch` |
+| `mode` | `workspaces`, `rows` or `switch` |
 | `filter` | which windows it takes: `all-workspaces`, `current-workspace` or `current-app` |
 | `search` | the text that was typed or came with `overview search`, `""` for none |
 | `selected` | the window that Enter takes. `null` when there is no window, or the search finds none |

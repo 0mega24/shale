@@ -485,7 +485,13 @@ if wayland_client.found()
     contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': devices}
     contract_tests += {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': devices}
     contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}
-    contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
+    contract_tests += {'name': 'overview_workspaces', 'prog': 'contract/overview_workspaces.py', 'bins': devices}
+    foreach direction : ['horizontal', 'vertical']
+      foreach arrangement : ['workspaces', 'rows']
+        contract_tests += {'name': 'overview_table_@0@_@1@'.format(arrangement, direction), 'prog': 'contract/overview_table.py',
+                           'args': [direction, arrangement], 'bins': devices}
+      endforeach
+    endforeach
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}

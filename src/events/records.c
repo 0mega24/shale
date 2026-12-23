@@ -239,9 +239,24 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->config_changes = server->config_loads + server->config_call_errors;
 }
 
-static void add_card(uint32_t window, const struct wlr_box *box, void *data) {
+static void add_card(uint32_t window, const struct wlr_box *box, bool found, void *data) {
 	struct shale_card_record *r = shale_records_add(data, window);
 	r->box = *box;
+	r->found = found;
+}
+
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
+static void add_panel(uint32_t subspace, const struct wlr_box *box, const struct wlr_box *label,
+		      void *data) {
+	struct shale_panel_record *r = shale_records_add(data, subspace);
+	r->box = *box;
+	r->label = *label;
+}
+
+static void collect_panels(struct shale_server *server, const struct shale_records *was,
+			   struct shale_records *now) {
+	(void)was;
+	shale_overview_for_each_panel(server, add_panel, now);
 }
 
 static void collect_cards(struct shale_server *server, const struct shale_records *was,
@@ -343,6 +358,11 @@ static const struct shale_record_field session_fields[] = {
 
 static const struct shale_record_field card_fields[] = {
     FIELD(card, box, BOX),
+    FIELD(card, found, BOOL),
+};
+static const struct shale_record_field panel_fields[] = {
+    FIELD(panel, box, BOX),
+    FIELD(panel, label, BOX),
 };
 static const struct shale_record_field overview_fields[] = {
     FIELD(overview, mode, TEXT),   FIELD(overview, filter, TEXT), FIELD(overview, search, TEXT),
@@ -362,6 +382,7 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
     [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),
     [SHALE_RECORD_CARD] = TYPE(card, false, collect_cards),
+    [SHALE_RECORD_PANEL] = TYPE(panel, false, collect_panels),
     [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
     [SHALE_RECORD_STACK] = TYPE(stack, true, collect_stack),
 };

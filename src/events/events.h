@@ -11,7 +11,7 @@ struct yyjson_val;
 struct yyjson_mut_doc;
 
 /* These have records only while a client of the stream or a hook follows them. */
-#define SHALE_EVENTS_ON_DEMAND (SHALE_EVENTS_CARDS | SHALE_EVENTS_OVERVIEW)
+#define SHALE_EVENTS_ON_DEMAND (SHALE_EVENTS_CARDS | SHALE_EVENTS_PANELS | SHALE_EVENTS_OVERVIEW)
 
 struct marked_window {
 	uint32_t id;

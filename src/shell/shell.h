@@ -31,7 +31,8 @@ struct shale_overview {
 	bool active;
 	enum shale_overview_phase phase;
 	char action[512];
-	char mode[16];
+	char mode[16];	 /* workspaces, rows or switch */
+	bool mode_given; /* by the command, and not by the setting */
 	char filter[32];
 	char app_id[256];
 	char search[256]; /* a part of the title or app_id of each card; empty: no search */
@@ -39,6 +40,16 @@ struct shale_overview {
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *dim;
 	struct wl_list cards; /* shale_overview_card.link */
+	struct wl_list
+	    panels;   /* shale_overview_panel.link; rows: the backdrops alone, switch: none */
+	double shown; /* 0: the desktop, 1: the Overview; between them while it moves */
+	struct shale_overview_card *pressed; /* the button is down on it */
+	bool dragging;			     /* and it is on the pointer */
+	struct shale_dpoint press_point;
+	struct wlr_box press_box;
+	double scroll;	    /* since the last step */
+	shale_id chosen_id; /* flies to its place, and the others fade */
+	struct wlr_scene_tree *backdrop_tree, *panel_tree;
 	struct shale_overview_card *selected;
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
@@ -53,9 +64,6 @@ struct shale_overview {
 	uint32_t layout_start_ms;
 	uint32_t layout_duration_ms;
 	bool reverse;
-	bool action_pending;
-	bool pending_by_pointer;
-	uint32_t pending_id;
 	xkb_keysym_t release_key;
 	xkb_keysym_t suppress_release;
 };
@@ -130,6 +138,8 @@ void shale_layer_effects_reapply_all(struct shale_server *server);
 /* Sends `closed` to every layer surface on `output`. */
 void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);
 bool shale_layer_focus_exclusive(struct shale_server *server);
+/* A launcher or a menu that takes all keys has them. */
+bool shale_layer_takes_keyboard(struct shale_server *server);
 bool shale_layer_has_keyboard(struct shale_server *server);
 bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
 /* The user asked for another subspace or monitor: when the exclusive layer lets go, a window of
@@ -148,19 +158,28 @@ void shale_overview_abort(struct shale_server *server);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_forget_window(struct shale_toplevel *toplevel);
 void shale_overview_mark_dirty(struct shale_server *server, shale_id window_id);
+/* The window has new content in this buffer. */
+void shale_overview_mark_drawn(struct shale_server *server, shale_id window_id,
+			       const struct wlr_scene_buffer *source,
+			       const pixman_region32_t *damage);
 void shale_overview_request_rebuild(struct shale_server *server);
 void shale_overview_handle_title(struct shale_server *server); /* or an app_id: of any window */
 /* What the state records have of it. It is open until it starts to close. A card has the id of its
- * window and the place where it rests. */
+ * window and the place where it rests, a panel that of its workspace on this monitor. */
 bool shale_overview_is_open(const struct shale_server *server);
 uint32_t shale_overview_get_selected(struct shale_server *server); /* 0 = none */
 void shale_overview_for_each_card(struct shale_server *server,
 				  void (*call)(uint32_t window, const struct wlr_box *box,
-					       void *data),
+					       bool found, void *data),
 				  void *data);
+void shale_overview_for_each_panel(struct shale_server *server,
+				   void (*call)(uint32_t subspace, const struct wlr_box *box,
+						const struct wlr_box *label, void *data),
+				   void *data);
 
 /* overview_cards.c */
 void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel);
+bool shale_overview_prepare_blurs(struct shale_output *output);
 void shale_overview_send_frame_done(struct shale_output *output);
 bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface);
 
@@ -168,6 +187,9 @@ bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surfa
 bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
+/* True: the Overview used the wheel or the fingers. */
+bool shale_overview_handle_axis(struct shale_server *server,
+				const struct wlr_pointer_axis_event *event);
 bool shale_overview_select(struct shale_server *server, shale_id window_id, char *err,
 			   size_t errlen);
 bool shale_overview_set_search(struct shale_server *server, const char *search, char *err,

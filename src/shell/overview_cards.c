@@ -13,14 +13,15 @@ struct shale_overview_buffer {
 	struct wl_list link;
 	struct wlr_scene_buffer *scene_buffer;
 	int x, y, width, height;
-	float opacity;
+	struct wlr_fbox source; /* of the window: the copy can be cut at the edge of its monitor */
+	int buffer_width, buffer_height;
 	struct fx_corner_radii corners;
-	struct wlr_box clip;
 };
 
-static void set_content(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source) {
+static void set_content(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source,
+			const pixman_region32_t *damage) {
 	shale_scene_buffer_share_texture(copy, false);
-	shale_scene_buffer_copy_buffer(copy, source);
+	shale_scene_buffer_copy_buffer(copy, source, damage);
 	shale_scene_buffer_share_texture(copy, true);
 }
 
@@ -42,7 +43,6 @@ struct shale_toplevel *shale_overview_card_window(struct shale_server *server,
 	return shale_placement_window(server, card->window_id);
 }
 
-/* The window unmaps: its id ends. The card goes at the next rebuild. */
 void shale_overview_forget_window(struct shale_toplevel *toplevel) {
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &toplevel->server->overview.cards, link) {
@@ -62,6 +62,7 @@ void shale_overview_card_free(struct shale_server *server, struct shale_overview
 	if (card->tree != NULL) {
 		wlr_scene_node_destroy(&card->tree->node);
 	}
+	pixman_region32_fini(&card->damage);
 	free(card);
 }
 
@@ -82,40 +83,25 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, w, h);
 	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
-	/* Ignore the source's live opacity: hidden-subspace toplevels have it
-	 * permanently baked to 0 by their hide animation, and the overview has
-	 * its own opacity animation (source_visible fade, open/close
-	 * transitions) layered on top in shale_overview_card_apply_box(). Capturing at full
-	 * opacity keeps those independent. */
+	/* Not the live opacity: a hide animation leaves it at 0. The card has its own. */
 	wlr_scene_buffer_set_opacity(copy, 1.0f);
 	wlr_scene_buffer_set_filter_mode(copy, source->filter_mode);
 	wlr_scene_buffer_set_transfer_function(copy, source->transfer_function);
 	wlr_scene_buffer_set_primaries(copy, source->primaries);
 	wlr_scene_buffer_set_source_box(copy, &source->src_box);
 	wlr_scene_buffer_set_transform(copy, source->transform);
-	set_content(copy, source);
+	set_content(copy, source, NULL);
 	wlr_scene_buffer_set_corner_radii(copy, source->corners);
 	record->scene_buffer = copy;
 	record->x = x;
 	record->y = y;
 	record->width = w;
 	record->height = h;
-	record->opacity = 1.0f;
+	record->source = source->src_box;
+	record->buffer_width = source->buffer->width;
+	record->buffer_height = source->buffer->height;
 	record->corners = source->corners;
-	/* Captured buffer is already cropped. */
-	record->clip = (struct wlr_box){0};
-	struct wlr_box bounds = {.width = w, .height = h};
-	if (!wlr_box_empty(&record->clip) &&
-	    !wlr_box_intersection(&bounds, &bounds, &record->clip)) {
-		wlr_scene_node_destroy(&copy->node);
-		free(record);
-		return;
-	}
-	/* Invisible CSD margins must not enlarge the preview layout. */
-	x += bounds.x;
-	y += bounds.y;
-	w = bounds.width;
-	h = bounds.height;
+	/* Without the invisible margins of the client: the captured buffer is cropped already. */
 	wl_list_insert(card->buffers.prev, &record->link);
 	if (!card->have_bounds) {
 		card->min_x = x;
@@ -194,15 +180,24 @@ static bool refresh_node(struct shale_server *server, struct shale_overview_card
 	    copy->filter_mode != source->filter_mode ||
 	    copy->transfer_function != source->transfer_function ||
 	    copy->primaries != source->primaries ||
-	    !wlr_fbox_equal(&copy->src_box, &source->src_box) ||
+	    !wlr_fbox_equal(&record->source, &source->src_box) ||
+	    record->buffer_width != source->buffer->width ||
+	    record->buffer_height != source->buffer->height ||
 	    !fx_corner_radii_eq(record->corners, source->corners)) {
 		return false;
 	}
 	server->perf.card_textures += copy->buffer != source->buffer;
 	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
-	set_content(copy, source);
+	bool part = card->drawn == source && !card->all_drawn;
+	set_content(copy, source, part ? &card->damage : NULL);
 	*next = record->link.next;
 	return true;
+}
+
+static void forget_drawn(struct shale_overview_card *card) {
+	pixman_region32_clear(&card->damage);
+	card->drawn = NULL;
+	card->all_drawn = false;
 }
 
 bool shale_overview_card_refresh(struct shale_server *server, struct shale_overview_card *card,
@@ -211,6 +206,7 @@ bool shale_overview_card_refresh(struct shale_server *server, struct shale_overv
 	card->dirty = !refresh_node(server, card, &toplevel->scene_tree->node,
 				    (struct shale_ipoint){0, 0}, &next) ||
 		      next != &card->buffers;
+	forget_drawn(card);
 	return !card->dirty;
 }
 
@@ -235,6 +231,11 @@ bool shale_overview_card_capture(struct shale_overview_card *card,
 		buffer->x -= card->min_x;
 		buffer->y -= card->min_y;
 	}
+	wlr_scene_node_place_below(&card->preview->node, &card->dim->node);
+	card->rest =
+	    box_inset(shale_toplevel_rest_box(toplevel), shale_toplevel_border_width(toplevel));
+	card->placed = (struct wlr_box){0};
+	card->minimized = toplevel->subspace != NULL && (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
 	card->dirty = false;
 	return true;
 }
@@ -290,51 +291,68 @@ static bool is_found(struct shale_toplevel *toplevel, const char *search) {
 	       has_text(shale_toplevel_app_id(toplevel), search);
 }
 
+/* What can change while there is a card. */
+static void card_update(struct shale_overview_card *card, struct shale_subspace *subspace,
+			struct shale_toplevel *toplevel, bool found) {
+	card->seen = true;
+	card->found = found;
+	card->subspace_id = subspace->id;
+	card->monitor_id = subspace->monitor->id;
+	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
+	card->source_visible = toplevel->scene_tree->node.enabled;
+	card->minimized = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
+}
+
+/* From the bottom: the shadow, the border and the mark, the blur, the content, what dims it. */
+static bool create_nodes(struct shale_overview_card *card) {
+	const float none[4] = {0};
+	card->shadow = wlr_scene_shadow_create(card->tree, 1, 1, 0, 1.0f, none);
+	card->border = wlr_scene_rect_create(card->tree, 1, 1, none);
+	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, none);
+	card->blur = wlr_scene_blur_create(card->tree, 1, 1);
+	card->dim = wlr_scene_rect_create(card->tree, 1, 1, none);
+	card->icon = wlr_scene_buffer_create(card->tree, NULL);
+	if (card->shadow == NULL || card->border == NULL || card->highlight == NULL ||
+	    card->blur == NULL || card->dim == NULL || card->icon == NULL) {
+		return false;
+	}
+	wlr_scene_node_set_enabled(&card->highlight->node, false);
+	return true;
+}
+
 void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_toplevel *toplevel) {
+	struct shale_server *server = ctx->server;
 	if (ctx->failed || toplevel == NULL || toplevel->scene_tree == NULL ||
 	    toplevel->scratchpad_entry != NULL || toplevel->hidden_with != 0 ||
-	    !app_matches(toplevel, ctx->app_id) ||
-	    !is_found(toplevel, ctx->server->overview.search)) {
+	    !app_matches(toplevel, ctx->app_id)) {
+		return;
+	}
+	bool found = is_found(toplevel, server->overview.search);
+	if (!found && !ctx->keep_all) {
 		return;
 	}
 	struct shale_overview_card *card;
-	wl_list_for_each(card, &ctx->server->overview.cards, link) {
+	wl_list_for_each(card, &server->overview.cards, link) {
 		if (card->window_id == toplevel->id) {
-			card->seen = true;
 			/* The order is that of a new Overview, also when a card comes back. */
 			wl_list_remove(&card->link);
-			wl_list_insert(ctx->server->overview.cards.prev, &card->link);
-			card->subspace_id = ctx->subspace->id;
-			card->monitor_id = ctx->subspace->monitor->id;
-			card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
+			wl_list_insert(server->overview.cards.prev, &card->link);
+			card_update(card, ctx->subspace, toplevel, found);
 			return;
 		}
 	}
 	card = shale_xcalloc(1, sizeof(*card));
 	wl_list_init(&card->buffers);
-	card->subspace_id = ctx->subspace->id;
-	card->monitor_id = ctx->subspace->monitor->id;
-	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
-	card->seen = true;
-	card->source_visible = toplevel->scene_tree->node.enabled;
-	card->tree = wlr_scene_tree_create(ctx->server->overview.scene_tree);
-	if (card->tree == NULL) {
-		shale_overview_card_free(ctx->server, card);
-		ctx->failed = true;
-		return;
-	}
-	float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.55f};
-	card->shadow = wlr_scene_shadow_create(card->tree, 1, 1, 12, 18.0f, shadow_color);
-	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, (float[4]){0});
-	if (card->shadow == NULL || card->highlight == NULL ||
+	pixman_region32_init(&card->damage);
+	card_update(card, ctx->subspace, toplevel, found);
+	card->tree = wlr_scene_tree_create(server->overview.scene_tree);
+	if (card->tree == NULL || !create_nodes(card) ||
 	    !shale_overview_card_capture(card, toplevel)) {
-		shale_overview_card_free(ctx->server, card);
+		shale_overview_card_free(server, card);
 		ctx->failed = true;
 		return;
 	}
-	card->icon = wlr_scene_buffer_create(card->tree, NULL);
-	wlr_scene_node_set_enabled(&card->highlight->node, false);
-	wl_list_insert(ctx->server->overview.cards.prev, &card->link);
+	wl_list_insert(server->overview.cards.prev, &card->link);
 	card->window_id = toplevel->id;
 	shale_private_mark(&card->private_mark, &card->tree->node, toplevel->is_private);
 	shale_toplevel_demand(toplevel, 1);
@@ -350,35 +368,52 @@ void shale_overview_mark_private(struct shale_server *server, struct shale_tople
 	}
 }
 
-void shale_overview_card_apply_box(struct shale_server *server, struct shale_overview_card *card,
-				   struct wlr_box box, double opacity) {
-	if (box.width < 1) {
-		box.width = 1;
+/* True: the picture of the background is in use. */
+bool shale_overview_prepare_blurs(struct shale_output *output) {
+	const struct shale_overview *overview = &output->server->overview;
+	if (!overview->active) {
+		return false;
 	}
-	if (box.height < 1) {
-		box.height = 1;
+	bool cache_used = shale_fx_blur_prepare_picture(output, overview->blur);
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &overview->cards, link) {
+		cache_used |= shale_fx_blur_prepare_picture(output, card->blur);
 	}
-	card->current = box;
-	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-	struct wlr_buffer *icon_buffer = NULL;
-	if (toplevel != NULL && toplevel->icon != NULL &&
-	    !wl_list_empty(&toplevel->icon->buffers)) {
-		struct wlr_xdg_toplevel_icon_v1_buffer *icon =
-		    wl_container_of(toplevel->icon->buffers.next, icon, link);
-		icon_buffer = icon->buffer;
+	return cache_used;
+}
+
+/* A ring around a box: nothing of it shows through the content of a transparent window. */
+static void place_ring(struct wlr_scene_rect *rect, struct wlr_box inner, int width, int radius,
+		       const struct wlr_box *limits) {
+	struct wlr_box outer = box_inset(inner, -width), ring = outer;
+	if (limits != NULL && !wlr_box_intersection(&ring, &outer, limits)) {
+		width = 0;
 	}
-	if (card->icon) {
-		if (card->icon->buffer != icon_buffer) {
-			wlr_scene_buffer_set_buffer(card->icon, icon_buffer);
-		}
-		int size = clamp_int(box.width < box.height ? box.width : box.height, 1, 32);
-		wlr_scene_buffer_set_dest_size(card->icon, size, size);
-		wlr_scene_node_set_position(&card->icon->node, box.x, box.y + box.height - size);
-		wlr_scene_buffer_set_opacity(card->icon, (float)opacity);
-		wlr_scene_node_raise_to_top(&card->icon->node);
+	wlr_scene_node_set_enabled(&rect->node, width > 0);
+	if (width <= 0) {
+		return;
 	}
+	wlr_scene_node_set_position(&rect->node, ring.x, ring.y);
+	wlr_scene_rect_set_size(rect, ring.width, ring.height);
+	wlr_scene_rect_set_corner_radii(
+	    rect, shale_overview_corners(outer, limits != NULL ? *limits : outer, radius + width));
+	wlr_scene_rect_set_clipped_region(
+	    rect, (struct clipped_region){
+		      .corners = corner_radii_all(radius),
+		      .area = {inner.x - ring.x, inner.y - ring.y, inner.width, inner.height},
+		  });
+}
+
+static void place_content(struct shale_overview_card *card, struct wlr_box box,
+			  struct wlr_box visible) {
+	if (wlr_box_equal(&card->placed, &box) && wlr_box_equal(&card->placed_visible, &visible)) {
+		return; /* no damage at rest */
+	}
+	card->placed = box;
+	card->placed_visible = visible;
 	double sx = (double)box.width / card->source.width;
 	double sy = (double)box.height / card->source.height;
+	double corner_scale = sx < sy ? sx : sy;
 	struct shale_overview_buffer *buffer;
 	wl_list_for_each(buffer, &card->buffers, link) {
 		int x = (int)lround(buffer->x * sx);
@@ -388,55 +423,153 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 		shale_scene_buffer_restore_clip(buffer->scene_buffer);
 		wlr_scene_node_set_position(&buffer->scene_buffer->node, x, y);
 		wlr_scene_buffer_set_dest_size(buffer->scene_buffer, w, h);
-
-		double corner_scale = sx < sy ? sx : sy;
 		wlr_scene_buffer_set_corner_radii(
 		    buffer->scene_buffer,
 		    corner_radii_new((int)lround(buffer->corners.top_left * corner_scale),
 				     (int)lround(buffer->corners.top_right * corner_scale),
 				     (int)lround(buffer->corners.bottom_right * corner_scale),
 				     (int)lround(buffer->corners.bottom_left * corner_scale)));
-		if (!wlr_box_empty(&buffer->clip)) {
-			int left = (int)lround((buffer->x + buffer->clip.x) * sx);
-			int top = (int)lround((buffer->y + buffer->clip.y) * sy);
+		if (!wlr_box_equal(&visible, &box)) {
 			shale_scene_buffer_set_corner_clip(
 			    buffer->scene_buffer,
-			    &(struct wlr_box){
-				.x = left - x,
-				.y = top - y,
-				.width =
-				    clamp_int((int)lround(buffer->clip.width * sx), 1, INT_MAX),
-				.height =
-				    clamp_int((int)lround(buffer->clip.height * sy), 1, INT_MAX),
-			    },
+			    &(struct wlr_box){visible.x - box.x - x, visible.y - box.y - y,
+					      visible.width, visible.height},
 			    buffer->scene_buffer->corners);
 		}
-		wlr_scene_buffer_set_opacity(
-		    buffer->scene_buffer, (float)clamp_double(buffer->opacity * opacity, 0.0, 1.0));
 	}
 	wlr_scene_node_set_position(&card->preview->node, box.x, box.y);
-	int border = clamp_int(shale_config_get_int(server, "overview.selection_width", 4), 1, 32);
-	int radius =
-	    clamp_int((int)lround(card->corner_radius * (box.width / (double)card->source.width)),
-		      0, (box.width < box.height ? box.width : box.height) / 2);
-	wlr_scene_rect_set_size(card->highlight, box.width + border * 2, box.height + border * 2);
-	wlr_scene_rect_set_corner_radius(card->highlight, radius + border);
-	/* A ring: nothing of it shows through the content of a transparent window. */
-	wlr_scene_rect_set_clipped_region(card->highlight,
-					  (struct clipped_region){
-					      .corners = corner_radii_all(radius),
-					      .area = {border, border, box.width, box.height},
-					  });
-	wlr_scene_node_set_position(&card->highlight->node, box.x - border, box.y - border);
-	wlr_scene_shadow_set_size(card->shadow, box.width, box.height);
-	wlr_scene_shadow_set_corner_radius(card->shadow, radius);
-	wlr_scene_node_set_position(&card->shadow->node, box.x, box.y);
-	float shadow_color[4] = {0.0f, 0.0f, 0.0f, (float)(0.55 * opacity)};
-	wlr_scene_shadow_set_color(card->shadow, shadow_color);
-	float selection[4];
-	shale_config_get_color(server, "overview.selection_color", selection);
-	scene_rect_color_apply_opacity(selection, opacity);
-	wlr_scene_rect_set_color(card->highlight, selection);
+}
+
+/* The copy of the surface that fills the window: the blur looks at what of it is transparent. */
+static struct wlr_scene_buffer *find_content(const struct shale_overview_card *card) {
+	struct shale_overview_buffer *buffer;
+	wl_list_for_each(buffer, &card->buffers, link) {
+		if (buffer->width == card->source.width && buffer->height == card->source.height) {
+			return buffer->scene_buffer;
+		}
+	}
+	return NULL;
+}
+
+#define NOT_FOUND_DARK 0.6
+
+/* The color with black over it, for a premultiplied one. */
+static void darken(float color[4], double dark, bool solid) {
+	for (int i = 0; i < 3; i++) {
+		color[i] *= (float)(1.0 - dark);
+	}
+	if (!solid) {
+		color[3] = (float)(1.0 - (1.0 - color[3]) * (1.0 - dark));
+	}
+}
+
+struct card_place {
+	struct wlr_box box, visible;
+	const struct wlr_box *limits; /* NULL: none */
+	double scale, opacity;	      /* the opacity has that of the window */
+	double dark;		      /* a window that the search does not find */
+	int radius;
+};
+
+/* What shale draws around and over the window, at the scale of the card. */
+static void place_effects(struct shale_overview_card *card, struct shale_toplevel *toplevel,
+			  const struct card_place *place) {
+	struct shale_server *server = toplevel->server;
+	bool focused = shale_toplevel_is_focused(server, toplevel);
+	bool urgent = (toplevel->flags & NODE_FLAG_URGENT) != 0;
+	bool cut = !wlr_box_equal(&place->visible, &place->box);
+	int width = shale_toplevel_border_width(toplevel);
+	width = width > 0 ? max_int((int)lround(width * place->scale), 1) : 0;
+	float color[4];
+	shale_toplevel_border_color(toplevel, focused, urgent, color);
+	scene_rect_color_apply_opacity(color, place->opacity);
+	darken(color, place->dark, true);
+	wlr_scene_rect_set_color(card->border, color);
+	place_ring(card->border, place->box, width, place->radius, place->limits);
+
+	struct wlr_box outer = box_inset(place->box, -width);
+	/* A shadow cannot be cut, and it would lie on the next monitor. */
+	bool shadow = shale_toplevel_effective_shadow(toplevel) &&
+		      !(cut && card->panel != NULL && card->panel->touches);
+	wlr_scene_node_set_enabled(&card->shadow->node, shadow);
+	if (shadow) {
+		shale_toplevel_place_shadow(toplevel, card->shadow, outer, place->radius + width,
+					    place->scale, place->opacity);
+	}
+
+	struct fx_corner_radii corners = shale_overview_corners(
+	    place->box, place->limits != NULL ? *place->limits : place->box, place->radius);
+	wlr_scene_node_set_position(&card->blur->node, place->visible.x, place->visible.y);
+	wlr_scene_blur_set_size(card->blur, place->visible.width, place->visible.height);
+	wlr_scene_blur_set_corner_radii(card->blur, corners);
+	shale_fx_blur_picture_update(card->blur, toplevel, find_content(card), place->scale,
+				     place->opacity);
+
+	shale_toplevel_dim_color(toplevel, focused, urgent, color);
+	scene_rect_color_apply_opacity(color, place->opacity);
+	darken(color, place->dark, false);
+	wlr_scene_node_set_position(&card->dim->node, place->visible.x, place->visible.y);
+	wlr_scene_rect_set_size(card->dim, place->visible.width, place->visible.height);
+	wlr_scene_rect_set_corner_radii(card->dim, corners);
+	wlr_scene_rect_set_color(card->dim, color);
+
+	/* The mark comes with the Overview: at the start and the end the card is the window. */
+	int mark = clamp_int(shale_config_get_int(server, "overview.selection_width", 4), 1, 32);
+	mark = card == server->overview.selected ? (int)lround(mark * server->overview.shown) : 0;
+	shale_config_get_color(server, "overview.selection_color", color);
+	wlr_scene_rect_set_color(card->highlight, color);
+	place_ring(card->highlight, outer, mark, place->radius + width, place->limits);
+}
+
+static void place_icon(struct shale_overview_card *card, struct shale_toplevel *toplevel,
+		       struct wlr_box box, double opacity) {
+	struct wlr_buffer *picture = NULL;
+	if (toplevel->icon != NULL && !wl_list_empty(&toplevel->icon->buffers)) {
+		struct wlr_xdg_toplevel_icon_v1_buffer *icon =
+		    wl_container_of(toplevel->icon->buffers.next, icon, link);
+		picture = icon->buffer;
+	}
+	if (card->icon->buffer != picture) {
+		wlr_scene_buffer_set_buffer(card->icon, picture);
+	}
+	int size = clamp_int(box.width < box.height ? box.width : box.height, 1, 32);
+	wlr_scene_buffer_set_dest_size(card->icon, size, size);
+	wlr_scene_node_set_position(&card->icon->node, box.x, box.y + box.height - size);
+	wlr_scene_buffer_set_opacity(card->icon, (float)opacity);
+}
+
+void shale_overview_card_apply_box(struct shale_server *server, struct shale_overview_card *card,
+				   struct wlr_box box, double opacity) {
+	box.width = max_int(box.width, 1);
+	box.height = max_int(box.height, 1);
+	card->current = box;
+	struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
+	struct card_place place = {.box = box, .visible = box, .opacity = opacity};
+	bool dragged = server->overview.dragging && card == server->overview.pressed;
+	if (card->panel != NULL && !dragged) {
+		place.limits = &card->panel->limits;
+	}
+	bool shown =
+	    place.limits == NULL || wlr_box_intersection(&place.visible, &box, place.limits);
+	wlr_scene_node_set_enabled(&card->tree->node, shown);
+	if (!shown) {
+		return;
+	}
+	place_content(card, box, place.visible);
+	if (toplevel == NULL || toplevel->subspace == NULL) {
+		return; /* it is closed, and the next frame takes the card away */
+	}
+	place.opacity = clamp_double(opacity * shale_toplevel_effective_opacity(toplevel), 0, 1);
+	struct shale_overview_buffer *buffer;
+	wl_list_for_each(buffer, &card->buffers, link) {
+		wlr_scene_buffer_set_opacity(buffer->scene_buffer, (float)place.opacity);
+	}
+	place.scale = (double)box.width / card->source.width;
+	place.radius = clamp_int((int)lround(card->corner_radius * place.scale), 0,
+				 (box.width < box.height ? box.width : box.height) / 2);
+	place.dark = card->found ? 0.0 : NOT_FOUND_DARK * server->overview.shown;
+	place_effects(card, toplevel, &place);
+	place_icon(card, toplevel, box, opacity * server->overview.shown * (1.0 - place.dark));
 }
 
 struct shown_ctx {

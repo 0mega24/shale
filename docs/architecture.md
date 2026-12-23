@@ -58,11 +58,11 @@ In a name `core_` is the model, and without it is the live object: `struct shale
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each monitor, workspace,
-subspace, window and card of the Overview, and one for the focus, the stack, the session and the open Overview
+subspace, window, card and panel of the Overview, and one for the focus, the stack, the session and the open Overview
 (`records.h`), in the words of the [roadmap](roadmap.md#words). A window has the id of core, from its map to its unmap.
 
 - Code that changes something in a record calls `shale_events_mark()` for a monitor, a workspace, a subspace,
-  a card, the Overview, the focus or the session, or `shale_events_mark_window()`. When a subspace goes
+  a card, a panel, the Overview, the focus or the session, or `shale_events_mark_window()`. When a subspace goes
   to another monitor, the compare step gives its windows the new monitor. A mark costs nothing more until the turn of the event loop
   ends.
 - The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
@@ -89,8 +89,12 @@ subspace, window and card of the Overview, and one for the focus, the stack, the
 `enum shale_fx_layer` in `render/render.h` is the stacking order, from the background to the lock: layer-shell
 background and bottom, the blur cache, tiled, floating, scratchpad, layer-shell top, fullscreen, popups,
 fades, layer-shell overlay, shale's own marks (drag icon, drop preview, input-method popup, idle dim), the Overview,
-layer surfaces with the rule `above_overview`, the lock. `shale_scene_restack` puts the
+the lock. While the Overview is open, layer-shell top and overlay are above it (`shale_fx_raise_shell`). `shale_scene_restack` puts the
 windows of a layer in order after each change of focus, state or layout.
+
+The Overview is pictures alone: copies of the buffers of each window, and of the wallpaper for each small workspace. The
+windows stay in their places behind them, and none of them animates. A choice runs its command first, and then the
+pictures fly to where the windows are after it, so the last picture is the desktop.
 
 A change is a write to the scene, not a repaint: SceneFX finds the damage and draws. A scene in which nothing
 changes draws no frame. Even a raise to the place that a node already has makes damage, and the damage makes
