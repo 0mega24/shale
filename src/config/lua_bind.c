@@ -15,7 +15,7 @@ static const struct shale_binding *live_bind(struct shale_lua_pending *pending, 
 	return live != NULL && live->from_lua ? live : NULL;
 }
 
-void keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	struct lua_pending_bind *b;
 	wl_list_for_each(b, &pending->binds, link) {
 		if (strcmp(b->combo, keep->name) == 0) {
@@ -42,21 +42,23 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 		return;
 	}
 	if (lua_type(L, 3) != LUA_TTABLE) {
-		item_error(L, "bind() options must be a table");
+		shale_lua_item_error(L, "bind() options must be a table");
 		return;
 	}
-	const struct shale_binding *live = live_bind(pending_from_registry(L), lua_tostring(L, 1));
+	const struct shale_binding *live =
+	    live_bind(shale_lua_pending_from_registry(L), lua_tostring(L, 1));
 	bool disable = false;
 	lua_pushnil(L);
 	while (lua_next(L, 3) != 0) {
-		const char *key = key_name(L, -2);
+		const char *key = shale_lua_key_name(L, -2);
 		lua_Number n = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : -1;
 		bool is_ms = n >= 0 && n <= INT_MAX && n == floor(n);
 		if (strcmp(key, "repeats") == 0) {
 			if (lua_type(L, -1) == LUA_TBOOLEAN) {
 				disable = !lua_toboolean(L, -1);
 			} else {
-				item_error(L, "bind() option 'repeats' must be a boolean");
+				shale_lua_item_error(L,
+						     "bind() option 'repeats' must be a boolean");
 				disable = live != NULL && live->repeat_delay_ms == 0;
 			}
 		} else if (strcmp(key, "repeat_delay_ms") == 0 && is_ms) {
@@ -64,13 +66,15 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 		} else if (strcmp(key, "repeat_interval_ms") == 0 && is_ms) {
 			b->repeat_interval_ms = (int)n;
 		} else if (strcmp(key, "repeat_delay_ms") == 0) {
-			item_error(L, "bind() option '%s' must be an integer of 0 or more", key);
+			shale_lua_item_error(
+			    L, "bind() option '%s' must be an integer of 0 or more", key);
 			b->repeat_delay_ms = live != NULL ? live->repeat_delay_ms : -1;
 		} else if (strcmp(key, "repeat_interval_ms") == 0) {
-			item_error(L, "bind() option '%s' must be an integer of 0 or more", key);
+			shale_lua_item_error(
+			    L, "bind() option '%s' must be an integer of 0 or more", key);
 			b->repeat_interval_ms = live != NULL ? live->repeat_interval_ms : -1;
 		} else {
-			item_error(L, "bind() has no option '%s'", key);
+			shale_lua_item_error(L, "bind() has no option '%s'", key);
 		}
 		lua_pop(L, 1);
 	}
@@ -79,8 +83,8 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 	}
 }
 
-int l_bind(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+int shale_lua_call_bind(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	const char *combo = luaL_checkstring(L, 1);
 	const char *command = luaL_checkstring(L, 2);
 
@@ -99,7 +103,7 @@ int l_bind(lua_State *L) {
 	return 0;
 }
 
-void skip_rule(struct shale_lua_pending *pending, const char *pattern) {
+void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern) {
 	struct lua_pending_rule r = {.skipped = true};
 	if (strlen(pattern) < sizeof(r.pattern)) {
 		SHALE_STR_COPY(r.pattern, pattern);
@@ -118,7 +122,7 @@ static bool sets_rule(struct shale_lua_pending *pending, const char *pattern) {
 }
 
 /* Puts the live rules of the pattern in the place of a skipped one. */
-void keep_rules(struct shale_lua_pending *pending) {
+void shale_lua_keep_rules(struct shale_lua_pending *pending) {
 	struct lua_pending_rule *r;
 	wl_list_for_each(r, &pending->rules, link) {
 		if (!r->skipped || sets_rule(pending, r->pattern)) {
@@ -151,8 +155,8 @@ static const char *live_rule_option(struct shale_server *server, struct shale_co
 
 /* rule(pattern, {key=value, ...}): flattens the options table into the same
  * space-separated "key=value" string shale_rule_add already expects. A bad option is skipped. */
-int l_rule(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+int shale_lua_call_rule(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	const char *pattern = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
@@ -162,11 +166,12 @@ int l_rule(lua_State *L) {
 	lua_pushnil(L);
 	for (; lua_next(L, 2) != 0; lua_pop(L, 1)) {
 		if (lua_type(L, -2) != LUA_TSTRING) {
-			item_error(L, "rule('%s', ...): option keys must be strings", pattern);
+			shale_lua_item_error(L, "rule('%s', ...): option keys must be strings",
+					     pattern);
 			continue;
 		}
 		const char *key = lua_tostring(L, -2);
-		const char *val = lua_value_to_string(L, -1);
+		const char *val = shale_lua_value_to_string(L, -1);
 		char live[sizeof(r.options)];
 		char err[384];
 		if (val == NULL) {
@@ -175,7 +180,7 @@ int l_rule(lua_State *L) {
 		}
 		if (val == NULL || !shale_rule_option_check((struct shale_config_kv){key, val}, err,
 							    sizeof(err))) {
-			item_error(L, "rule('%s', ...): %s", pattern, err);
+			shale_lua_item_error(L, "rule('%s', ...): %s", pattern, err);
 			val = live_rule_option(pending->server,
 					       (struct shale_config_kv){key, pattern}, live,
 					       sizeof(live));

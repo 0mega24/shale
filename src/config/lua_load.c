@@ -24,7 +24,7 @@ static const char *default_init_lua = "bind(\"super+Return\", \"foot\")\n"
 
 /* Callers fill obj on the C stack and link a copy as the last step: a Lua error that a pcall
  * catches then leaves nothing staged and nothing to free. */
-void stage_link(struct wl_list *list, const void *obj, size_t size) {
+void shale_lua_stage_link(struct wl_list *list, const void *obj, size_t size) {
 	struct wl_list *link = shale_xcalloc(1, size);
 	memcpy(link, obj, size);
 	wl_list_insert(list->prev, link);
@@ -46,7 +46,7 @@ static void pending_init(struct shale_lua_pending *pending, struct shale_server 
 }
 
 /* Frees the items of the module; -1 is all of them. */
-void drop_items(struct wl_list *list, int module) {
+void shale_lua_drop_items(struct wl_list *list, int module) {
 	struct wl_list *link = list->next;
 	while (link != list) {
 		struct pending_item item;
@@ -60,24 +60,24 @@ void drop_items(struct wl_list *list, int module) {
 }
 
 /* Frees what the module staged; a module of -1 is all of them. */
-void drop_module(struct shale_lua_pending *pending, int module) {
-	drop_items(&pending->keeps, module);
-	drop_items(&pending->binds, module);
-	drop_items(&pending->rules, module);
-	drop_items(&pending->configs, module);
-	drop_items(&pending->profiles, module);
-	drop_items(&pending->monitors, module);
-	drop_items(&pending->autostarts, module);
-	drop_items(&pending->roles, module);
-	drop_items(&pending->groups, module);
-	drop_items(&pending->idles, module);
-	drop_items(&pending->modules, module);
+void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
+	shale_lua_drop_items(&pending->keeps, module);
+	shale_lua_drop_items(&pending->binds, module);
+	shale_lua_drop_items(&pending->rules, module);
+	shale_lua_drop_items(&pending->configs, module);
+	shale_lua_drop_items(&pending->profiles, module);
+	shale_lua_drop_items(&pending->monitors, module);
+	shale_lua_drop_items(&pending->autostarts, module);
+	shale_lua_drop_items(&pending->roles, module);
+	shale_lua_drop_items(&pending->groups, module);
+	shale_lua_drop_items(&pending->idles, module);
+	shale_lua_drop_items(&pending->modules, module);
 }
 
-static void pending_free(struct shale_lua_pending *pending) { drop_module(pending, -1); }
+static void pending_free(struct shale_lua_pending *pending) { shale_lua_drop_module(pending, -1); }
 
-void keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
-		const char *name) {
+void shale_lua_keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
+			  const char *name) {
 	struct lua_pending_keep keep = {.fn = fn};
 	if (strlen(scope) >= sizeof(keep.scope) || strlen(name) >= sizeof(keep.name)) {
 		return; /* longer than any live item */
@@ -116,7 +116,7 @@ static void add_require_path(lua_State *L, const char *script_path) {
 }
 
 /* Only one evaluation runs at a time: the compositor is single-threaded and the state closes
- * before load_and_run returns. */
+ * before shale_lua_load_and_run returns. */
 static struct timespec eval_deadline;
 
 static void eval_deadline_hook(lua_State *L, lua_Debug *ar) {
@@ -128,8 +128,8 @@ static void eval_deadline_hook(lua_State *L, lua_Debug *ar) {
 		/* Raise on every instruction from now on, so code that catches the error with
 		 * pcall cannot run on. */
 		lua_sethook(L, eval_deadline_hook, LUA_MASKCOUNT, 1);
-		pending_from_registry(L)->fatal = true;
-		push_where(L); /* luaL_error names the caller, and init.lua has none */
+		shale_lua_pending_from_registry(L)->fatal = true;
+		shale_lua_push_where(L); /* luaL_error names the caller, and init.lua has none */
 		lua_pushfstring(L, "config evaluation exceeded %d s", EVAL_DEADLINE_SEC);
 		lua_concat(L, 2);
 		lua_error(L);
@@ -143,16 +143,16 @@ static const char *check_mode_lua = "os.execute = function() return 0 end\n"
 
 /* os.exit for --check-config. It returns, so the check finds the errors behind it too. */
 static int l_check_exit(lua_State *L) {
-	push_where(L);
+	shale_lua_push_where(L);
 	lua_pushliteral(L, "os.exit would end the session");
 	lua_concat(L, 2);
-	report_error(pending_from_registry(L), lua_tostring(L, -1));
+	shale_lua_report_error(shale_lua_pending_from_registry(L), lua_tostring(L, -1));
 	return 0;
 }
 
 /* Reports its errors. A user file starts a new error list; the built-in source (path NULL) adds to
  * the list of the file it replaces. */
-enum lua_load_result load_and_run(struct shale_lua_pending *pending, const char *path) {
+enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, const char *path) {
 	struct shale_server *server = pending->server;
 	if (path != NULL) {
 		FILE *f = fopen(path, "r");
@@ -166,12 +166,12 @@ enum lua_load_result load_and_run(struct shale_lua_pending *pending, const char 
 
 	lua_State *L = luaL_newstate();
 	if (L == NULL) {
-		report_error(pending, "failed to create Lua state");
+		shale_lua_report_error(pending, "failed to create Lua state");
 		return LUA_LOAD_FATAL;
 	}
 	luaL_openlibs(L);
-	register_modules(L);
-	register_api(L);
+	shale_lua_register_modules(L);
+	shale_lua_register_api(L);
 	if (path != NULL) {
 		add_require_path(L, path);
 	}
@@ -206,13 +206,13 @@ enum lua_load_result load_and_run(struct shale_lua_pending *pending, const char 
 	enum lua_load_result result = LUA_LOAD_OK;
 	if (status != LUA_OK || pending->fatal) {
 		const char *msg = status != LUA_OK ? lua_tostring(L, -1) : NULL;
-		if (status == LUA_OK || !is_reported(L)) {
-			report_error(pending, msg != NULL ? msg : "unknown Lua error");
+		if (status == LUA_OK || !shale_lua_is_reported(L)) {
+			shale_lua_report_error(pending, msg != NULL ? msg : "unknown Lua error");
 		}
 		result = pending->fatal ? LUA_LOAD_FATAL : LUA_LOAD_ERROR;
 	}
 	if (result == LUA_LOAD_OK) {
-		report_looped(L, pending);
+		shale_lua_report_looped(L, pending);
 	}
 	if (result == LUA_LOAD_OK && pending->keep_live) {
 		result = LUA_LOAD_ERROR;
@@ -228,21 +228,23 @@ void shale_lua_init(struct shale_server *server) {
 	struct shale_lua_pending pending;
 	pending_init(&pending, server);
 	pending.startup = true;
-	enum lua_load_result result = load_and_run(&pending, user_path);
+	enum lua_load_result result = shale_lua_load_and_run(&pending, user_path);
 	if (result == LUA_LOAD_MISSING) {
-		result = load_and_run(&pending, "/etc/xdg/shale/init.lua");
+		result = shale_lua_load_and_run(&pending, "/etc/xdg/shale/init.lua");
 	}
 	if (result == LUA_LOAD_FATAL) {
 		pending_free(&pending);
 		pending_init(&pending, server);
 	}
-	apply_pending(&pending);
+	shale_lua_apply_pending(&pending);
 	pending_free(&pending);
 	server->config_loads++;
 	shale_events_mark(server, SHALE_EVENTS_SESSION);
 }
 
-void shale_lua_finish(struct shale_server *server) { drop_items(&server->lua_modules, -1); }
+void shale_lua_finish(struct shale_server *server) {
+	shale_lua_drop_items(&server->lua_modules, -1);
+}
 
 bool shale_lua_reload(struct shale_server *server) {
 	char path[PATH_MAX];
@@ -250,9 +252,9 @@ bool shale_lua_reload(struct shale_server *server) {
 
 	struct shale_lua_pending pending;
 	pending_init(&pending, server);
-	enum lua_load_result result = load_and_run(&pending, path);
+	enum lua_load_result result = shale_lua_load_and_run(&pending, path);
 	if (result == LUA_LOAD_OK) {
-		apply_pending(&pending);
+		shale_lua_apply_pending(&pending);
 	}
 	pending_free(&pending);
 	if (result == LUA_LOAD_MISSING) {
@@ -296,16 +298,16 @@ int shale_lua_check(const char *path) {
 	} else {
 		snprintf(file, sizeof(file), "%s", path);
 	}
-	enum lua_load_result result = load_and_run(&pending, file);
+	enum lua_load_result result = shale_lua_load_and_run(&pending, file);
 	if (result == LUA_LOAD_MISSING && path == NULL) {
-		result = load_and_run(&pending, "/etc/xdg/shale/init.lua");
+		result = shale_lua_load_and_run(&pending, "/etc/xdg/shale/init.lua");
 	}
 	if (result == LUA_LOAD_MISSING) {
 		char err[PATH_MAX + 64];
 		snprintf(err, sizeof(err), "cannot read %s", file);
-		report_error(&pending, err);
+		shale_lua_report_error(&pending, err);
 	} else if (result != LUA_LOAD_FATAL) {
-		resolve_pending(&pending);
+		shale_lua_resolve_pending(&pending);
 	}
 	pending_free(&pending);
 	return server.config_errors.count > 0 ? 1 : 0;

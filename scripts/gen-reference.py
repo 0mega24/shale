@@ -517,7 +517,7 @@ def build_model():
                for p in sorted(SRC.rglob('*.c'))}
     keys, patterns, cfgdocs = config_model(sources)
     lua_src = sources['src/config/lua_api.c']
-    shale_table = re.findall(r'lua_pushcfunction\(L, l_shale_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
+    shale_table = re.findall(r'lua_pushcfunction\(L, shale_lua_call_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
     lua_globals = sorted(table_names(lua_src, 'lua_apis') + ['shale.' + name for name in shale_table])
     literals = {lit for text in sources.values() for lit in STRING.findall(text)}
     found = problems(subjects, ipcdocs, keys, cfgdocs, lists, set(lua_globals), literals)

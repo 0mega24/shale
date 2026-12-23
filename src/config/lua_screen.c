@@ -4,14 +4,14 @@
 #include "config/lua_internal.h"
 
 /* The monitor() option of each profile field. */
-const char *const monitor_fields[] = {
+const char *const shale_lua_monitor_fields[] = {
     [MON_PROFILE_POS] = "pos",	       [MON_PROFILE_MODE] = "mode",
     [MON_PROFILE_SCALE] = "scale",     [MON_PROFILE_TRANSFORM] = "transform",
     [MON_PROFILE_ENABLED] = "enabled", [MON_PROFILE_DESKTOPS] = "desktop",
     [MON_PROFILE_NAME] = "name",
 };
 
-#define MONITOR_FIELD_COUNT (sizeof(monitor_fields) / sizeof(monitor_fields[0]))
+#define MONITOR_FIELD_COUNT (sizeof(shale_lua_monitor_fields) / sizeof(shale_lua_monitor_fields[0]))
 
 static void stage_monitor_value(struct shale_lua_pending *pending, const char *identity,
 				const struct shale_monitor_profile_value *v) {
@@ -20,8 +20,9 @@ static void stage_monitor_value(struct shale_lua_pending *pending, const char *i
 	STAGE(pending, &pending->monitors, a);
 }
 
-void keep_monitor_field(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	int field = name_index(monitor_fields, MONITOR_FIELD_COUNT, keep->name);
+void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
+				  const struct lua_pending_keep *keep) {
+	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, keep->name);
 	if (field < 0) {
 		return;
 	}
@@ -40,18 +41,19 @@ void keep_monitor_field(struct shale_lua_pending *pending, const struct lua_pend
 	}
 }
 
-void keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+void shale_lua_keep_monitor(struct shale_lua_pending *pending,
+			    const struct lua_pending_keep *keep) {
 	for (size_t i = 0; i < MONITOR_FIELD_COUNT; i++) {
 		struct lua_pending_keep field = {0};
 		SHALE_STR_COPY(field.scope, keep->name);
-		SHALE_STR_COPY(field.name, monitor_fields[i]);
-		keep_monitor_field(pending, &field);
+		SHALE_STR_COPY(field.name, shale_lua_monitor_fields[i]);
+		shale_lua_keep_monitor_field(pending, &field);
 	}
 }
 
 static void parse_desktops(lua_State *L, struct shale_monitor_profile_value *v) {
 	int len = (int)lua_objlen(L, 3);
-	if (len == 0 || !is_list(L, 3)) {
+	if (len == 0 || !shale_lua_is_list(L, 3)) {
 		luaL_error(L, "desktop must be a list of names");
 	}
 	if (len > 32) {
@@ -76,8 +78,8 @@ static int monitor_item(lua_State *L) {
 	    [MON_PROFILE_ENABLED] = LUA_TBOOLEAN, [MON_PROFILE_DESKTOPS] = LUA_TTABLE,
 	    [MON_PROFILE_NAME] = LUA_TSTRING,
 	};
-	const char *name = key_name(L, 2);
-	int field = name_index(monitor_fields, MONITOR_FIELD_COUNT, name);
+	const char *name = shale_lua_key_name(L, 2);
+	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, name);
 	if (field < 0) {
 		return luaL_error(L, "no field '%s'", name);
 	}
@@ -88,9 +90,9 @@ static int monitor_item(lua_State *L) {
 	switch (v.field) {
 	case MON_PROFILE_POS:
 		lua_rawgeti(L, 3, 1);
-		v.x = (int)check_number(L, -1, "pos x", -INT_MAX, INT_MAX);
+		v.x = (int)shale_lua_check_number(L, -1, "pos x", -INT_MAX, INT_MAX);
 		lua_rawgeti(L, 3, 2);
-		v.y = (int)check_number(L, -1, "pos y", -INT_MAX, INT_MAX);
+		v.y = (int)shale_lua_check_number(L, -1, "pos y", -INT_MAX, INT_MAX);
 		break;
 	case MON_PROFILE_MODE: {
 		char mode_str[64];
@@ -128,11 +130,11 @@ static int monitor_item(lua_State *L) {
 	case MON_PROFILE_CONFIG:
 		break;
 	}
-	stage_monitor_value(pending_from_registry(L), lua_tostring(L, 1), &v);
+	stage_monitor_value(shale_lua_pending_from_registry(L), lua_tostring(L, 1), &v);
 	return 0;
 }
 
-int l_monitor(lua_State *L) {
+int shale_lua_call_monitor(lua_State *L) {
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	STAGE_STR(L, identity, luaL_checkstring(L, 1), "monitor identity");
 	luaL_checktype(L, 2, LUA_TTABLE);
@@ -143,9 +145,10 @@ int l_monitor(lua_State *L) {
 		lua_pushvalue(L, 1);
 		lua_pushvalue(L, -4);
 		lua_pushvalue(L, -4);
-		if (!item_call(L, 3, what)) {
-			keep_later(pending_from_registry(L), identity, keep_monitor_field,
-				   key_name(L, -2));
+		if (!shale_lua_item_call(L, 3, what)) {
+			shale_lua_keep_later(shale_lua_pending_from_registry(L), identity,
+					     shale_lua_keep_monitor_field,
+					     shale_lua_key_name(L, -2));
 		}
 		lua_pop(L, 1);
 	}
@@ -158,7 +161,7 @@ static const char *const role_policies[] = {
     [ROLE_POLICY_MOVE_TO_FALLBACK] = "move_to_fallback",
 };
 
-void keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+void shale_lua_keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	const struct shale_monitor_role *live =
 	    shale_monitor_role_find_by_name(pending->server, keep->name);
 	if (live == NULL) {
@@ -179,8 +182,8 @@ void keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep 
 
 /* role(name, {identity=..., policy="park"|"collapse"|"move_to_fallback",
  * fallback=...}): identity-bound role declaration. */
-int l_role(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+int shale_lua_call_role(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	const char *name = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
@@ -192,19 +195,19 @@ int l_role(lua_State *L) {
 	if (strchr(name, ':') != NULL) {
 		return luaL_error(L, "role('%s', ...): name has a ':'", name);
 	}
-	if (!lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
+	if (!shale_lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
 		return luaL_error(L, "role('%s', ...): 'identity' is required", name);
 	}
 	char policy[32];
-	if (lua_field_string(L, 2, "policy", policy, sizeof(policy))) {
-		int i = name_index(role_policies, sizeof(role_policies) / sizeof(role_policies[0]),
-				   policy);
+	if (shale_lua_field_string(L, 2, "policy", policy, sizeof(policy))) {
+		int i = shale_lua_name_index(
+		    role_policies, sizeof(role_policies) / sizeof(role_policies[0]), policy);
 		if (i < 0) {
 			return luaL_error(L, "role('%s', ...): invalid policy '%s'", name, policy);
 		}
 		a.policy = (enum shale_monitor_role_policy)i;
 	}
-	lua_field_string(L, 2, "fallback", a.fallback_role, sizeof(a.fallback_role));
+	shale_lua_field_string(L, 2, "fallback", a.fallback_role, sizeof(a.fallback_role));
 
 	struct lua_pending_role *other;
 	wl_list_for_each(other, &pending->roles, link) {
@@ -216,8 +219,10 @@ int l_role(lua_State *L) {
 	static const char *const fields[] = {"identity", "policy", "fallback"};
 	lua_pushnil(L);
 	for (; lua_next(L, 2) != 0; lua_pop(L, 1)) {
-		if (name_index(fields, sizeof(fields) / sizeof(fields[0]), key_name(L, -2)) < 0) {
-			item_error(L, "role('%s', ...): no field '%s'", name, key_name(L, -2));
+		if (shale_lua_name_index(fields, sizeof(fields) / sizeof(fields[0]),
+					 shale_lua_key_name(L, -2)) < 0) {
+			shale_lua_item_error(L, "role('%s', ...): no field '%s'", name,
+					     shale_lua_key_name(L, -2));
 		}
 	}
 	STAGE(pending, &pending->roles, a);
@@ -231,7 +236,7 @@ static void keep_group_member(struct shale_group_member_ref member, void *data) 
 	g->member_count++;
 }
 
-void keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+void shale_lua_keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	struct lua_pending_group *g;
 	wl_list_for_each(g, &pending->groups, link) {
 		if (strcmp(g->name, keep->name) == 0) {
@@ -250,8 +255,8 @@ void keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep
 
 /* group(name, {role=desktop, ...}): table keys are role names, values are
  * the desktop name to activate on that role's monitor. */
-int l_group(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+int shale_lua_call_group(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	const char *name = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
@@ -281,8 +286,8 @@ int l_group(lua_State *L) {
 	return 0;
 }
 
-int l_shale_monitors(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+int shale_lua_call_monitors(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	struct shale_server *server = pending->server;
 	lua_newtable(L);
 	int idx = 1;

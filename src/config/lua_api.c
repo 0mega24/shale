@@ -13,7 +13,7 @@ static int config_item(lua_State *L) {
 		return luaL_error(L, "keys must be strings");
 	}
 	const char *key = lua_tostring(L, 2);
-	const char *val = lua_value_to_string(L, 3);
+	const char *val = shale_lua_value_to_string(L, 3);
 	if (val == NULL) {
 		return luaL_error(L, "%s has an unsupported value type", key);
 	}
@@ -35,9 +35,9 @@ static int config_item(lua_State *L) {
 	}
 	STAGE_STR(L, c.key, key, "config key");
 	STAGE_STR(L, c.value, val, "config value");
-	push_where(L);
+	shale_lua_push_where(L);
 	SHALE_STR_COPY(c.where, lua_tostring(L, -1));
-	STAGE(pending_from_registry(L), &pending_from_registry(L)->configs, c);
+	STAGE(shale_lua_pending_from_registry(L), &shale_lua_pending_from_registry(L)->configs, c);
 	return 0;
 }
 
@@ -48,9 +48,9 @@ static void stage_config(lua_State *L, const char *scope) {
 	lua_pushstring(L, scope);
 	lua_pushvalue(L, value - 1);
 	lua_pushvalue(L, value);
-	if (!item_call(L, 3, "config: ")) {
-		keep_later(pending_from_registry(L), scope != NULL ? scope : "", keep_config,
-			   key_name(L, value - 1));
+	if (!shale_lua_item_call(L, 3, "config: ")) {
+		shale_lua_keep_later(shale_lua_pending_from_registry(L), scope != NULL ? scope : "",
+				     shale_lua_keep_config, shale_lua_key_name(L, value - 1));
 	}
 }
 
@@ -82,7 +82,7 @@ static int l_config_for(lua_State *L) {
 /* The track list at index 3 as a bit mask. */
 static uint32_t parse_track_list(lua_State *L) {
 	luaL_checktype(L, 3, LUA_TTABLE);
-	if (is_stand_in(L, 3)) {
+	if (shale_lua_is_stand_in(L, 3)) {
 		return (uint32_t)luaL_error(L, "tracks come from a module that did not load");
 	}
 	static const char *const names[] = {"opacity", "scale", "offset"};
@@ -91,9 +91,10 @@ static uint32_t parse_track_list(lua_State *L) {
 	uint32_t tracks = 0;
 	lua_pushnil(L);
 	while (lua_next(L, 3) != 0) {
-		int i = name_index(names, sizeof(names) / sizeof(names[0]), key_name(L, -1));
+		int i = shale_lua_name_index(names, sizeof(names) / sizeof(names[0]),
+					     shale_lua_key_name(L, -1));
 		if (i < 0) {
-			return (uint32_t)luaL_error(L, "no track '%s'", key_name(L, -1));
+			return (uint32_t)luaL_error(L, "no track '%s'", shale_lua_key_name(L, -1));
 		}
 		tracks |= bits[i];
 		lua_pop(L, 1);
@@ -124,13 +125,13 @@ static int kind_field_item(lua_State *L) {
 	void *out = (char *)lua_touserdata(L, 1) + field->offset;
 	switch (field->type) {
 	case KIND_UINT:
-		*(uint32_t *)out = (uint32_t)check_number(L, 3, field->name, 0, INT_MAX);
+		*(uint32_t *)out = (uint32_t)shale_lua_check_number(L, 3, field->name, 0, INT_MAX);
 		break;
 	case KIND_INT:
-		*(int *)out = (int)check_number(L, 3, field->name, -INT_MAX, INT_MAX);
+		*(int *)out = (int)shale_lua_check_number(L, 3, field->name, -INT_MAX, INT_MAX);
 		break;
 	case KIND_DOUBLE:
-		*(double *)out = check_number(L, 3, field->name, -INT_MAX, INT_MAX);
+		*(double *)out = shale_lua_check_number(L, 3, field->name, -INT_MAX, INT_MAX);
 		break;
 	case KIND_CURVE: {
 		char text[128];
@@ -160,19 +161,19 @@ static void parse_kind_spec(lua_State *L, const char *what, struct shale_anim_ki
 	for (; lua_next(L, table) != 0; lua_pop(L, 1)) {
 		const struct kind_field *field = NULL;
 		for (size_t i = 0; i < sizeof(kind_fields) / sizeof(kind_fields[0]); i++) {
-			if (strcmp(kind_fields[i].name, key_name(L, -2)) == 0) {
+			if (strcmp(kind_fields[i].name, shale_lua_key_name(L, -2)) == 0) {
 				field = &kind_fields[i];
 			}
 		}
 		if (field == NULL) {
-			item_error(L, "%sno field '%s'", what, key_name(L, -2));
+			shale_lua_item_error(L, "%sno field '%s'", what, shale_lua_key_name(L, -2));
 			continue;
 		}
 		lua_pushcfunction(L, kind_field_item);
 		lua_pushlightuserdata(L, spec);
 		lua_pushlightuserdata(L, (void *)field);
 		lua_pushvalue(L, -4);
-		if (!item_call(L, 3, what)) {
+		if (!shale_lua_item_call(L, 3, what)) {
 			memcpy((char *)spec + field->offset, (const char *)live + field->offset,
 			       field->size);
 		}
@@ -200,7 +201,7 @@ static void keep_profile(struct shale_lua_pending *pending, const struct lua_pen
 }
 
 static int l_profile(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	struct lua_pending_profile staged = {0};
 	STAGE_STR(L, staged.name, luaL_checkstring(L, 1), "profile name");
 	luaL_checktype(L, 2, LUA_TTABLE);
@@ -224,13 +225,14 @@ static int l_profile(lua_State *L) {
 						      &live.close, &live.geometry};
 	lua_pushnil(L);
 	for (; lua_next(L, 2) != 0; lua_pop(L, 1)) {
-		int i = name_index(names, sizeof(names) / sizeof(names[0]), key_name(L, -2));
+		int i = shale_lua_name_index(names, sizeof(names) / sizeof(names[0]),
+					     shale_lua_key_name(L, -2));
 		if (i < 0) {
-			item_error(L, "profile('%s', ...): no kind '%s'", staged.name,
-				   key_name(L, -2));
-		} else if (lua_type(L, -1) != LUA_TTABLE || is_stand_in(L, -1)) {
-			item_error(L, "profile('%s', ...): %s must be a table", staged.name,
-				   names[i]);
+			shale_lua_item_error(L, "profile('%s', ...): no kind '%s'", staged.name,
+					     shale_lua_key_name(L, -2));
+		} else if (lua_type(L, -1) != LUA_TTABLE || shale_lua_is_stand_in(L, -1)) {
+			shale_lua_item_error(L, "profile('%s', ...): %s must be a table",
+					     staged.name, names[i]);
 			*specs[i] = *lives[i];
 		} else {
 			const char *what =
@@ -252,15 +254,16 @@ static int autostart_item(lua_State *L) {
 		return luaL_error(L, "commands must be strings");
 	}
 	STAGE_STR(L, a.cmd, lua_tostring(L, 1), "autostart command");
-	STAGE(pending_from_registry(L), &pending_from_registry(L)->autostarts, a);
+	STAGE(shale_lua_pending_from_registry(L), &shale_lua_pending_from_registry(L)->autostarts,
+	      a);
 	return 0;
 }
 
 static int l_autostart(lua_State *L) {
 	bool list = lua_type(L, 1) == LUA_TTABLE;
 	int len = list ? (int)lua_objlen(L, 1) : 1;
-	if (list && !is_list(L, 1)) {
-		item_error(L, "autostart(): commands must be a list");
+	if (list && !shale_lua_is_list(L, 1)) {
+		shale_lua_item_error(L, "autostart(): commands must be a list");
 	}
 	for (int i = 1; i <= len; i++) {
 		lua_pushcfunction(L, autostart_item);
@@ -269,7 +272,7 @@ static int l_autostart(lua_State *L) {
 		} else {
 			lua_pushvalue(L, 1);
 		}
-		item_call(L, 1, "autostart(): ");
+		shale_lua_item_call(L, 1, "autostart(): ");
 	}
 	return 0;
 }
@@ -281,14 +284,14 @@ static int idle_item(lua_State *L) {
 		return luaL_error(L, "stages must be tables");
 	}
 	lua_getfield(L, 2, "timeout_ms");
-	entry->timeout_ms = (uint32_t)check_number(L, -1, "timeout_ms", 0, INT_MAX);
-	if (!lua_field_string(L, 2, "action", entry->action, sizeof(entry->action))) {
+	entry->timeout_ms = (uint32_t)shale_lua_check_number(L, -1, "timeout_ms", 0, INT_MAX);
+	if (!shale_lua_field_string(L, 2, "action", entry->action, sizeof(entry->action))) {
 		return luaL_error(L, "stage without an action");
 	}
 	return 0;
 }
 
-void keep_idle(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+void shale_lua_keep_idle(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	(void)keep;
 	if (wl_list_empty(&pending->idles)) {
 		struct lua_pending_idle kept = {.bad = true};
@@ -297,22 +300,22 @@ void keep_idle(struct shale_lua_pending *pending, const struct lua_pending_keep 
 }
 
 static int l_idle(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	luaL_checktype(L, 1, LUA_TTABLE);
 	int len = (int)lua_objlen(L, 1);
 	if (len > SHALE_MAX_IDLE_ENTRIES) {
 		return luaL_error(L, "idle(): more than %d entries", SHALE_MAX_IDLE_ENTRIES);
 	}
-	struct lua_pending_idle idle = {.bad = !is_list(L, 1)};
+	struct lua_pending_idle idle = {.bad = !shale_lua_is_list(L, 1)};
 	if (idle.bad) {
-		item_error(L, "idle(): stages must be a list of tables");
+		shale_lua_item_error(L, "idle(): stages must be a list of tables");
 	}
 	for (int i = 1; i <= len; i++) {
 		struct shale_idle_entry entry;
 		lua_pushcfunction(L, idle_item);
 		lua_pushlightuserdata(L, &entry);
 		lua_rawgeti(L, 1, i);
-		if (!item_call(L, 2, "idle(): ")) {
+		if (!shale_lua_item_call(L, 2, "idle(): ")) {
 			idle.bad = true;
 			continue;
 		}
@@ -332,26 +335,31 @@ static const struct lua_api {
 	lua_CFunction fn;
 	keep_fn keep;
 } lua_apis[] = {
-    {"bind", l_bind, keep_bind},	  {"rule", l_rule, NULL},
-    {"config", l_config, NULL},		  {"config_for", l_config_for, NULL},
-    {"profile", l_profile, keep_profile}, {"monitor", l_monitor, keep_monitor},
-    {"role", l_role, keep_role},	  {"group", l_group, keep_group},
-    {"autostart", l_autostart, NULL},	  {"idle", l_idle, keep_idle},
+    {"bind", shale_lua_call_bind, shale_lua_keep_bind},
+    {"rule", shale_lua_call_rule, NULL},
+    {"config", l_config, NULL},
+    {"config_for", l_config_for, NULL},
+    {"profile", l_profile, keep_profile},
+    {"monitor", shale_lua_call_monitor, shale_lua_keep_monitor},
+    {"role", shale_lua_call_role, shale_lua_keep_role},
+    {"group", shale_lua_call_group, shale_lua_keep_group},
+    {"autostart", l_autostart, NULL},
+    {"idle", l_idle, shale_lua_keep_idle},
 };
 
 /* Every API function runs through this call, so an error in it does not stop the config. */
 static int l_api(lua_State *L) {
 	const struct lua_api *api = lua_touserdata(L, lua_upvalueindex(1));
-	struct shale_lua_pending *pending = pending_from_registry(L);
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	int nargs = lua_gettop(L);
 	luaL_checkstack(L, nargs + 1, api->name);
 	bool stand_in = false;
 	lua_pushcfunction(L, api->fn);
 	for (int i = 1; i <= nargs; i++) {
-		stand_in |= is_stand_in(L, i);
+		stand_in |= shale_lua_is_stand_in(L, i);
 		lua_pushvalue(L, i);
 	}
-	bool raise = called_by_pcall(L);
+	bool raise = shale_lua_called_by_pcall(L);
 	pending->raise = raise;
 	int status = LUA_ERRRUN;
 	if (stand_in) {
@@ -364,27 +372,27 @@ static int l_api(lua_State *L) {
 		lua_pushfstring(L, "to '%s'", api->name);
 		luaL_gsub(L, lua_tostring(L, -2), "to '?'", lua_tostring(L, -1));
 	}
-	if (settle(L, status, raise, "")) {
+	if (shale_lua_settle(L, status, raise, "")) {
 		return 0;
 	}
-	const char *name = nargs > 0 ? key_name(L, 1) : "";
-	if (api->fn == l_rule) {
-		skip_rule(pending, name);
+	const char *name = nargs > 0 ? shale_lua_key_name(L, 1) : "";
+	if (api->fn == shale_lua_call_rule) {
+		shale_lua_skip_rule(pending, name);
 	} else if (api->keep != NULL) {
-		keep_later(pending, "", api->keep, name);
+		shale_lua_keep_later(pending, "", api->keep, name);
 	}
 	return 0;
 }
 
 /* Every global that the config calls, and the table shale. */
-void register_api(lua_State *L) {
+void shale_lua_register_api(lua_State *L) {
 	for (size_t i = 0; i < sizeof(lua_apis) / sizeof(lua_apis[0]); i++) {
 		lua_pushlightuserdata(L, (void *)&lua_apis[i]);
 		lua_pushcclosure(L, l_api, 1);
 		lua_setglobal(L, lua_apis[i].name);
 	}
 	lua_newtable(L);
-	lua_pushcfunction(L, l_shale_monitors);
+	lua_pushcfunction(L, shale_lua_call_monitors);
 	lua_setfield(L, -2, "monitors");
 	lua_setglobal(L, "shale");
 }

@@ -5,7 +5,7 @@
 
 /* Copies a config string into its fixed buffer. A value that does not fit is a config error
  * that names the line, never a truncated value. */
-void stage_str(lua_State *L, const char *what, char *dst, size_t size, const char *src) {
+void shale_lua_stage_str(lua_State *L, const char *what, char *dst, size_t size, const char *src) {
 	size_t len = strlen(src);
 	if (len >= size) {
 		luaL_error(L, "%s is longer than %d bytes", what, (int)size - 1);
@@ -15,11 +15,11 @@ void stage_str(lua_State *L, const char *what, char *dst, size_t size, const cha
 
 /* What require() gives for a module that did not load: a table that is empty, and that gives itself
  * for every field, call and operation. The config goes on, and no API call takes it as a value. */
-void push_stand_in(lua_State *L) { lua_getfield(L, LUA_REGISTRYINDEX, "shale_stand_in"); }
+void shale_lua_push_stand_in(lua_State *L) { lua_getfield(L, LUA_REGISTRYINDEX, "shale_stand_in"); }
 
-bool is_stand_in(lua_State *L, int idx) {
+bool shale_lua_is_stand_in(lua_State *L, int idx) {
 	lua_pushvalue(L, idx);
-	push_stand_in(L);
+	shale_lua_push_stand_in(L);
 	bool same = lua_rawequal(L, -1, -2);
 	lua_pop(L, 2);
 	return same;
@@ -30,11 +30,11 @@ static int l_stand_in(lua_State *L) {
 	if (lua_gettop(L) == 3 && lua_isnil(L, 2) && lua_isnil(L, 3)) {
 		return 0;
 	}
-	push_stand_in(L);
+	shale_lua_push_stand_in(L);
 	return 1;
 }
 
-void create_stand_in(lua_State *L) {
+void shale_lua_create_stand_in(lua_State *L) {
 	static const char *const events[] = {"__index", "__newindex", "__call", "__concat",
 					     "__add",	"__sub",      "__mul",	"__div",
 					     "__mod",	"__pow",      "__unm"};
@@ -49,7 +49,7 @@ void create_stand_in(lua_State *L) {
 }
 
 /* The table has no key besides 1 to its length. */
-bool is_list(lua_State *L, int idx) {
+bool shale_lua_is_list(lua_State *L, int idx) {
 	size_t count = 0;
 	lua_pushnil(L);
 	for (; lua_next(L, idx) != 0; lua_pop(L, 1)) {
@@ -59,7 +59,7 @@ bool is_list(lua_State *L, int idx) {
 }
 
 /* The result borrows the Lua stack slot; a number is converted in place. */
-const char *lua_value_to_string(lua_State *L, int idx) {
+const char *shale_lua_value_to_string(lua_State *L, int idx) {
 	switch (lua_type(L, idx)) {
 	case LUA_TSTRING:
 	case LUA_TNUMBER:
@@ -71,7 +71,7 @@ const char *lua_value_to_string(lua_State *L, int idx) {
 	}
 }
 
-double check_number(lua_State *L, int idx, const char *what, double min, double max) {
+double shale_lua_check_number(lua_State *L, int idx, const char *what, double min, double max) {
 	double n = lua_tonumber(L, idx);
 	if (!lua_isnumber(L, idx) || !(n >= min && n <= max)) {
 		luaL_error(L, "%s must be a number from %f to %f", what, min, max);
@@ -80,7 +80,7 @@ double check_number(lua_State *L, int idx, const char *what, double min, double 
 }
 
 /* The index of name in names, or -1. */
-int name_index(const char *const *names, size_t count, const char *name) {
+int shale_lua_name_index(const char *const *names, size_t count, const char *name) {
 	for (size_t i = 0; i < count; i++) {
 		if (strcmp(names[i], name) == 0) {
 			return (int)i;
@@ -90,18 +90,19 @@ int name_index(const char *const *names, size_t count, const char *name) {
 }
 
 /* A table key for lookups and messages; "?" for a key that is not a string. */
-const char *key_name(lua_State *L, int idx) {
+const char *shale_lua_key_name(lua_State *L, int idx) {
 	return lua_type(L, idx) == LUA_TSTRING ? lua_tostring(L, idx) : "?";
 }
 
-bool lua_field_string(lua_State *L, int table_idx, const char *field, char *out, size_t outlen) {
+bool shale_lua_field_string(lua_State *L, int table_idx, const char *field, char *out,
+			    size_t outlen) {
 	lua_getfield(L, table_idx, field);
 	bool present = !lua_isnil(L, -1);
 	if (present) {
 		if (lua_type(L, -1) != LUA_TSTRING) {
 			luaL_error(L, "%s must be a string", field);
 		}
-		stage_str(L, field, out, outlen, lua_tostring(L, -1));
+		shale_lua_stage_str(L, field, out, outlen, lua_tostring(L, -1));
 	}
 	lua_pop(L, 1);
 	return present;

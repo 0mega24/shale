@@ -12,7 +12,7 @@
 #include "shale.h"
 
 #define SHALE_STR_COPY(dst, src) snprintf((dst), sizeof(dst), "%s", (src))
-#define STAGE_STR(L, dst, src, what) stage_str((L), (what), (dst), sizeof(dst), (src))
+#define STAGE_STR(L, dst, src, what) shale_lua_stage_str((L), (what), (dst), sizeof(dst), (src))
 
 struct lua_pending_bind {
 	struct wl_list link;
@@ -149,7 +149,7 @@ struct shale_lua_pending {
 	bool check;	/* shale --check-config: print each error, commit nothing */
 };
 
-/* The head of every staged item. stage_link and drop_items work on it. */
+/* The head of every staged item. shale_lua_stage_link and shale_lua_drop_items work on it. */
 struct pending_item {
 	struct wl_list link;
 	int module;
@@ -179,67 +179,71 @@ enum lua_load_result {
 };
 
 #define STAGE(pending, list, obj)                                                                  \
-	((obj).module = (pending)->module, stage_link((list), &(obj), sizeof(obj)))
+	((obj).module = (pending)->module, shale_lua_stage_link((list), &(obj), sizeof(obj)))
 
 /* lua_load.c */
-void stage_link(struct wl_list *list, const void *obj, size_t size);
-void drop_items(struct wl_list *list, int module);
-void drop_module(struct shale_lua_pending *pending, int module);
-void keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn, const char *name);
-enum lua_load_result load_and_run(struct shale_lua_pending *pending, const char *path);
+void shale_lua_stage_link(struct wl_list *list, const void *obj, size_t size);
+void shale_lua_drop_items(struct wl_list *list, int module);
+void shale_lua_drop_module(struct shale_lua_pending *pending, int module);
+void shale_lua_keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
+			  const char *name);
+enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, const char *path);
 
 /* lua_errors.c */
-struct shale_lua_pending *pending_from_registry(lua_State *L);
-void report_error(struct shale_lua_pending *pending, const char *message);
-void push_where(lua_State *L);
-bool called_by_pcall(lua_State *L);
-bool is_reported(lua_State *L);
-void report_caught(lua_State *L, struct shale_lua_pending *pending, const char *source);
-bool settle(lua_State *L, int status, bool raise, const char *what);
-bool item_call(lua_State *L, int nargs, const char *what);
-void item_error(lua_State *L, const char *fmt, ...);
+struct shale_lua_pending *shale_lua_pending_from_registry(lua_State *L);
+void shale_lua_report_error(struct shale_lua_pending *pending, const char *message);
+void shale_lua_push_where(lua_State *L);
+bool shale_lua_called_by_pcall(lua_State *L);
+bool shale_lua_is_reported(lua_State *L);
+void shale_lua_report_caught(lua_State *L, struct shale_lua_pending *pending, const char *source);
+bool shale_lua_settle(lua_State *L, int status, bool raise, const char *what);
+bool shale_lua_item_call(lua_State *L, int nargs, const char *what);
+void shale_lua_item_error(lua_State *L, const char *fmt, ...);
 
 /* lua_values.c */
-void stage_str(lua_State *L, const char *what, char *dst, size_t size, const char *src);
-void push_stand_in(lua_State *L);
-bool is_stand_in(lua_State *L, int idx);
-void create_stand_in(lua_State *L);
-bool is_list(lua_State *L, int idx);
-const char *lua_value_to_string(lua_State *L, int idx);
-double check_number(lua_State *L, int idx, const char *what, double min, double max);
-int name_index(const char *const *names, size_t count, const char *name);
-const char *key_name(lua_State *L, int idx);
-bool lua_field_string(lua_State *L, int table_idx, const char *field, char *out, size_t outlen);
+void shale_lua_stage_str(lua_State *L, const char *what, char *dst, size_t size, const char *src);
+void shale_lua_push_stand_in(lua_State *L);
+bool shale_lua_is_stand_in(lua_State *L, int idx);
+void shale_lua_create_stand_in(lua_State *L);
+bool shale_lua_is_list(lua_State *L, int idx);
+const char *shale_lua_value_to_string(lua_State *L, int idx);
+double shale_lua_check_number(lua_State *L, int idx, const char *what, double min, double max);
+int shale_lua_name_index(const char *const *names, size_t count, const char *name);
+const char *shale_lua_key_name(lua_State *L, int idx);
+bool shale_lua_field_string(lua_State *L, int table_idx, const char *field, char *out,
+			    size_t outlen);
 
 /* lua_api.c */
-void keep_idle(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-void register_api(lua_State *L);
+void shale_lua_keep_idle(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+void shale_lua_register_api(lua_State *L);
 
 /* lua_bind.c */
-void keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-int l_bind(lua_State *L);
-void skip_rule(struct shale_lua_pending *pending, const char *pattern);
-void keep_rules(struct shale_lua_pending *pending);
-int l_rule(lua_State *L);
+void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+int shale_lua_call_bind(lua_State *L);
+void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern);
+void shale_lua_keep_rules(struct shale_lua_pending *pending);
+int shale_lua_call_rule(lua_State *L);
 
 /* lua_screen.c */
-extern const char *const monitor_fields[]; /* the monitor() option of each profile field */
-void keep_monitor_field(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-void keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-int l_monitor(lua_State *L);
-void keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-int l_role(lua_State *L);
-void keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-int l_group(lua_State *L);
-int l_shale_monitors(lua_State *L);
+extern const char *const shale_lua_monitor_fields[];
+
+void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
+				  const struct lua_pending_keep *keep);
+void shale_lua_keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+int shale_lua_call_monitor(lua_State *L);
+void shale_lua_keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+int shale_lua_call_role(lua_State *L);
+void shale_lua_keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+int shale_lua_call_group(lua_State *L);
+int shale_lua_call_monitors(lua_State *L);
 
 /* lua_modules.c */
-void report_looped(lua_State *L, struct shale_lua_pending *pending);
-void register_modules(lua_State *L);
+void shale_lua_report_looped(lua_State *L, struct shale_lua_pending *pending);
+void shale_lua_register_modules(lua_State *L);
 
 /* lua_apply.c */
-void keep_config(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-void resolve_pending(struct shale_lua_pending *pending);
-void apply_pending(struct shale_lua_pending *pending);
+void shale_lua_keep_config(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+void shale_lua_resolve_pending(struct shale_lua_pending *pending);
+void shale_lua_apply_pending(struct shale_lua_pending *pending);
 
 #endif

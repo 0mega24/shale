@@ -10,7 +10,8 @@ struct shale_autostart_entry {
 	struct wl_list link;
 	char cmd[512];
 };
-_Static_assert(offsetof(struct shale_autostart_entry, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct shale_autostart_entry, link) == 0,
+	       "shale_lua_stage_link requires link first");
 
 static bool resolve_config_for_scope(struct shale_server *server, const char *scope,
 				     struct shale_monitor **out_m, struct shale_desktop **out_d) {
@@ -91,7 +92,7 @@ static const char *live_lua_value(struct shale_server *server, const char *key) 
 	return NULL;
 }
 
-void keep_config(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+void shale_lua_keep_config(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	struct shale_server *server = pending->server;
 	struct lua_pending_config kept = {.scope_kind = PENDING_CONFIG_GLOBAL};
 	if (keep->scope[0] != '\0') {
@@ -181,7 +182,7 @@ static const char *const keymap_keys[] = {"keyboard.rules", "keyboard.model", "k
 
 static bool sets_keymap(const struct lua_pending_config *c) {
 	return c->scope_kind == PENDING_CONFIG_GLOBAL &&
-	       name_index(keymap_keys, KEYMAP_KEY_COUNT, c->key) >= 0;
+	       shale_lua_name_index(keymap_keys, KEYMAP_KEY_COUNT, c->key) >= 0;
 }
 
 /* Keymap settings apply after the old Lua state is gone, so check the new set first, with the
@@ -200,7 +201,7 @@ static void check_keymap(struct shale_lua_pending *pending) {
 	char err[512];
 	snprintf(err, sizeof(err), "%skeyboard settings are invalid (layout '%s')", candidate.where,
 		 layout != NULL ? layout : "");
-	report_error(pending, err);
+	shale_lua_report_error(pending, err);
 	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
 		if (sets_keymap(c)) {
 			wl_list_remove(&c->link);
@@ -210,7 +211,7 @@ static void check_keymap(struct shale_lua_pending *pending) {
 	for (size_t i = 0; i < KEYMAP_KEY_COUNT; i++) {
 		struct lua_pending_keep keep = {0};
 		SHALE_STR_COPY(keep.name, keymap_keys[i]);
-		keep_config(pending, &keep);
+		shale_lua_keep_config(pending, &keep);
 	}
 }
 
@@ -245,13 +246,13 @@ static void drop_replaced(struct shale_lua_pending *pending) {
 }
 
 /* The work that needs the whole file: live values for skipped items, and the keymap. */
-void resolve_pending(struct shale_lua_pending *pending) {
+void shale_lua_resolve_pending(struct shale_lua_pending *pending) {
 	drop_replaced(pending);
 	struct lua_pending_keep *k;
 	wl_list_for_each(k, &pending->keeps, link) {
 		k->fn(pending, k);
 	}
-	keep_rules(pending);
+	shale_lua_keep_rules(pending);
 	check_keymap(pending);
 }
 
@@ -275,8 +276,8 @@ static void keep_live_output(struct shale_lua_pending *pending, struct shale_out
 	for (int field = MON_PROFILE_POS; field <= MON_PROFILE_ENABLED; field++) {
 		struct lua_pending_keep keep = {0};
 		SHALE_STR_COPY(keep.scope, identity);
-		SHALE_STR_COPY(keep.name, monitor_fields[field]);
-		keep_monitor_field(pending, &keep);
+		SHALE_STR_COPY(keep.name, shale_lua_monitor_fields[field]);
+		shale_lua_keep_monitor_field(pending, &keep);
 	}
 }
 
@@ -312,7 +313,7 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 	if (!ok) {
 		char text[300];
 		snprintf(text, sizeof(text), "monitor(): %s", err);
-		report_error(pending, text);
+		shale_lua_report_error(pending, text);
 		for (size_t i = 0; i < configured_count; i++) {
 			keep_live_output(pending, profile_outputs[i]);
 		}
@@ -338,14 +339,14 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 	}
 }
 
-void apply_pending(struct shale_lua_pending *pending) {
+void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
-	resolve_pending(pending);
+	shale_lua_resolve_pending(pending);
 	/* A session without a bind is not usable: the built-in config is only binds. Keys and
 	 * chains that are bound over IPC stay. */
 	server->builtin_binds = wl_list_empty(&pending->binds);
 	if (server->builtin_binds) {
-		load_and_run(pending, NULL);
+		shale_lua_load_and_run(pending, NULL);
 		struct lua_pending_bind *b, *tmp;
 		wl_list_for_each_safe(b, tmp, &pending->binds, link) {
 			if (shale_bindings_shadow_ipc(server, b->combo)) {
@@ -421,7 +422,7 @@ void apply_pending(struct shale_lua_pending *pending) {
 			snprintf(err, sizeof(err),
 				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",
 				 c->where, c->scope_name);
-			report_error(pending, err);
+			shale_lua_report_error(pending, err);
 		}
 	}
 	server->config.defer_input = false;
@@ -446,7 +447,7 @@ void apply_pending(struct shale_lua_pending *pending) {
 		wl_list_for_each(a, &pending->autostarts, link) {
 			struct shale_autostart_entry entry;
 			SHALE_STR_COPY(entry.cmd, a->cmd);
-			stage_link(&server->autostart_commands, &entry, sizeof(entry));
+			shale_lua_stage_link(&server->autostart_commands, &entry, sizeof(entry));
 		}
 	}
 
@@ -458,7 +459,7 @@ void apply_pending(struct shale_lua_pending *pending) {
 		shale_idle_set_entries(server, idle->entries, idle->count);
 	}
 
-	drop_items(&server->lua_modules, -1);
+	shale_lua_drop_items(&server->lua_modules, -1);
 	take_list(&server->lua_modules, &pending->modules);
 
 	shale_input_reconfigure(server);

@@ -5,7 +5,7 @@
 
 #include "config/lua_internal.h"
 
-struct shale_lua_pending *pending_from_registry(lua_State *L) {
+struct shale_lua_pending *shale_lua_pending_from_registry(lua_State *L) {
 	lua_getfield(L, LUA_REGISTRYINDEX, "shale_lua_pending");
 	struct shale_lua_pending *pending = lua_touserdata(L, -1);
 	lua_pop(L, 1);
@@ -13,7 +13,7 @@ struct shale_lua_pending *pending_from_registry(lua_State *L) {
 }
 
 /* Adds one error to the list of this load. A control character would break the terse event line. */
-void report_error(struct shale_lua_pending *pending, const char *message) {
+void shale_lua_report_error(struct shale_lua_pending *pending, const char *message) {
 	struct shale_config_errors *errors = &pending->server->config_errors;
 	char text[sizeof(errors->text[0])];
 	/* Lua puts the path of a file before the line and the reason: a long error loses its
@@ -40,7 +40,7 @@ void report_error(struct shale_lua_pending *pending, const char *message) {
 }
 
 /* Pushes "file:line: " of the innermost Lua code that runs, also below pcall and C functions. */
-void push_where(lua_State *L) {
+void shale_lua_push_where(lua_State *L) {
 	lua_Debug ar;
 	for (int level = 0; lua_getstack(L, level, &ar); level++) {
 		lua_getinfo(L, "Sl", &ar);
@@ -53,7 +53,7 @@ void push_where(lua_State *L) {
 }
 
 /* The config calls the running C function as pcall(fn, ...). */
-bool called_by_pcall(lua_State *L) {
+bool shale_lua_called_by_pcall(lua_State *L) {
 	lua_Debug ar;
 	if (!lua_getstack(L, 1, &ar)) {
 		return false;
@@ -79,7 +79,7 @@ static bool holds_error(const char *msg, const char *text) {
 }
 
 /* The error on the stack top is one of shale_caught, which the config raises again. */
-bool is_reported(lua_State *L) {
+bool shale_lua_is_reported(lua_State *L) {
 	int top = lua_gettop(L);
 	const char *msg = lua_tostring(L, top);
 	bool same = false;
@@ -97,8 +97,8 @@ bool is_reported(lua_State *L) {
 
 /* Reports the error on the stack top, which a pcall of the config takes, once: shale_caught holds
  * the first of them. An empty text would match each later error. */
-void report_caught(lua_State *L, struct shale_lua_pending *pending, const char *source) {
-	if (is_reported(L)) {
+void shale_lua_report_caught(lua_State *L, struct shale_lua_pending *pending, const char *source) {
+	if (shale_lua_is_reported(L)) {
 		return;
 	}
 	int top = lua_gettop(L);
@@ -112,28 +112,29 @@ void report_caught(lua_State *L, struct shale_lua_pending *pending, const char *
 	if (msg == NULL) {
 		msg = lua_pushfstring(L, "%s: unknown Lua error", source);
 	}
-	push_where(L);
-	report_error(pending, lua_pushfstring(L, "%s%s", lua_tostring(L, -1), msg));
+	shale_lua_push_where(L);
+	shale_lua_report_error(pending, lua_pushfstring(L, "%s%s", lua_tostring(L, -1), msg));
 	lua_settop(L, top);
 }
 
 /* Takes the status of a lua_pcall. An error costs only the called item: it is reported with the
  * config line, after what (the call it belongs to), and popped. raise passes it on; a fatal one
  * always goes on. */
-bool settle(lua_State *L, int status, bool raise, const char *what) {
+bool shale_lua_settle(lua_State *L, int status, bool raise, const char *what) {
 	if (status == LUA_OK) {
 		return true;
 	}
-	struct shale_lua_pending *pending = pending_from_registry(L);
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	pending->fatal |= status == LUA_ERRMEM;
 	if (pending->fatal || raise) {
 		lua_error(L);
 	}
-	if (!is_reported(L)) {
+	if (!shale_lua_is_reported(L)) {
 		const char *msg = lua_tostring(L, -1);
-		push_where(L);
-		report_error(pending, lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), what,
-						      msg != NULL ? msg : "unknown Lua error"));
+		shale_lua_push_where(L);
+		shale_lua_report_error(pending,
+				       lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), what,
+						       msg != NULL ? msg : "unknown Lua error"));
 		lua_pop(L, 2);
 	}
 	lua_pop(L, 1);
@@ -141,15 +142,15 @@ bool settle(lua_State *L, int status, bool raise, const char *what) {
 }
 
 /* Calls the function below its nargs arguments on the stack for one item. */
-bool item_call(lua_State *L, int nargs, const char *what) {
+bool shale_lua_item_call(lua_State *L, int nargs, const char *what) {
 	int status = lua_pcall(L, nargs, 0, 0);
-	return settle(L, status, pending_from_registry(L)->raise, what);
+	return shale_lua_settle(L, status, shale_lua_pending_from_registry(L)->raise, what);
 }
 
-void item_error(lua_State *L, const char *fmt, ...) {
+void shale_lua_item_error(lua_State *L, const char *fmt, ...) {
 	va_list args;
 	va_start(args, fmt);
 	lua_pushvfstring(L, fmt, args);
 	va_end(args);
-	settle(L, LUA_ERRRUN, pending_from_registry(L)->raise, "");
+	shale_lua_settle(L, LUA_ERRRUN, shale_lua_pending_from_registry(L)->raise, "");
 }
