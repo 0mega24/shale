@@ -10,16 +10,7 @@ static void emit_node_geometry_if_changed(struct shale_server *server, struct sh
 	if (n->client == NULL || wlr_box_equal(&old_rect, &new_rect)) {
 		return;
 	}
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_GEOMETRY;
-	if (d != NULL && d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	}
-	if (d != NULL) {
-		e.desktop_id = d->id;
-	}
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_NODE_GEOMETRY, n);
 	e.geometry = new_rect;
 	shale_ipc_emit(server, &e);
 }

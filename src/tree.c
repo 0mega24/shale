@@ -400,13 +400,7 @@ bool shale_tree_add_floating_toplevel_on_desktop(struct shale_server *server,
 			       d->id, n->id);
 	}
 
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_STATE;
-	if (d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	}
-	e.desktop_id = d->id;
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_NODE_STATE, n);
 	e.bool_val = true;
 	snprintf(e.str_val, sizeof(e.str_val), "floating");
 	shale_ipc_emit(server, &e);

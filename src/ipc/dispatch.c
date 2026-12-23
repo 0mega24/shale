@@ -125,32 +125,22 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 }
 
 static void emit_node_geometry(struct shale_server *server, struct shale_node *n) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_GEOMETRY;
-	if (m != NULL) {
-		e.monitor_id = m->id;
-	}
-	if (d != NULL) {
-		e.desktop_id = d->id;
-	}
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_NODE_GEOMETRY, n);
 	e.geometry = n->rectangle;
 	shale_ipc_emit(server, &e);
 }
 
 static void emit_node_event(struct shale_server *server, enum shale_event_type type,
 			    struct shale_node *n) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_event e = {0};
-	e.type = type;
-	e.monitor_id = m->id;
-	e.desktop_id = d->id;
-	if (n != NULL) {
-		e.node_id = n->id;
-	}
+	struct shale_event e = shale_node_event(server, type, n);
+	shale_ipc_emit(server, &e);
+}
+
+static void emit_node_presel(struct shale_server *server, struct shale_node *n) {
+	struct shale_event e = shale_node_event(server, EVENT_NODE_PRESEL, n);
+	e.ratio = n->presel->split_ratio;
+	snprintf(e.str_val, sizeof(e.str_val), "%s",
+		 ipc_name_of(ipc_dirs, (int)n->presel->split_dir, "east"));
 	shale_ipc_emit(server, &e);
 }
 
@@ -410,13 +400,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (bit == NODE_FLAG_HIDDEN && new_val && target->client != NULL) {
 				shale_focus_fallback(server, target->client);
 			}
-			struct shale_event e = {0};
-			struct shale_monitor *m = shale_focused_monitor(server);
-			struct shale_desktop *d = shale_focused_desktop(server);
-			e.type = EVENT_NODE_FLAG;
-			e.monitor_id = m->id;
-			e.desktop_id = d->id;
-			e.node_id = target->id;
+			struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, target);
 			e.bool_val = new_val;
 			snprintf(e.str_val, sizeof(e.str_val), "%s", act->str);
 			shale_ipc_emit(server, &e);
@@ -470,13 +454,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				}
 				shale_effects_apply_toplevel(tl);
 			}
-			struct shale_event e = {0};
-			struct shale_monitor *m = shale_focused_monitor(server);
-			struct shale_desktop *d = shale_focused_desktop(server);
-			e.type = EVENT_NODE_STATE;
-			e.monitor_id = m->id;
-			e.desktop_id = d->id;
-			e.node_id = target->id;
+			struct shale_event e = shale_node_event(server, EVENT_NODE_STATE, target);
 			e.bool_val = true;
 			snprintf(e.str_val, sizeof(e.str_val), "%s",
 				 ipc_name_of(ipc_node_states, (int)target->state, "fullscreen"));
@@ -499,18 +477,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				shale_presel_update(server, target);
 			}
 			if (target->presel != NULL) {
-				struct shale_event e = {0};
-				struct shale_monitor *m = shale_focused_monitor(server);
-				struct shale_desktop *d = shale_focused_desktop(server);
-				e.type = EVENT_NODE_PRESEL;
-				e.monitor_id = m->id;
-				e.desktop_id = d->id;
-				e.node_id = target->id;
-				e.ratio = target->presel->split_ratio;
-				snprintf(
-				    e.str_val, sizeof(e.str_val), "%s",
-				    ipc_name_of(ipc_dirs, (int)target->presel->split_dir, "east"));
-				shale_ipc_emit(server, &e);
+				emit_node_presel(server, target);
 			}
 			break;
 		case NACT_PRESEL_RATIO:
@@ -524,20 +491,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			target->presel->split_ratio = act->d1;
 			shale_presel_update(server, target);
-			{
-				struct shale_event e = {0};
-				struct shale_monitor *m = shale_focused_monitor(server);
-				struct shale_desktop *d = shale_focused_desktop(server);
-				e.type = EVENT_NODE_PRESEL;
-				e.monitor_id = m->id;
-				e.desktop_id = d->id;
-				e.node_id = target->id;
-				e.ratio = target->presel->split_ratio;
-				snprintf(
-				    e.str_val, sizeof(e.str_val), "%s",
-				    ipc_name_of(ipc_dirs, (int)target->presel->split_dir, "east"));
-				shale_ipc_emit(server, &e);
-			}
+			emit_node_presel(server, target);
 			break;
 		case NACT_RATIO:
 			if (target == NULL || shale_node_outer(target)->parent == NULL) {

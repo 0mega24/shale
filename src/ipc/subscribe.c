@@ -240,6 +240,17 @@ static bool filter_matches(struct shale_ipc_connection *conn, enum shale_event_t
 	return false;
 }
 
+struct shale_event shale_node_event(struct shale_server *server, enum shale_event_type type,
+				    struct shale_node *n) {
+	struct shale_event e = {.type = type, .node_id = n->id};
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	if (d != NULL) {
+		e.desktop_id = d->id;
+		e.monitor_id = d->monitor != NULL ? d->monitor->id : 0;
+	}
+	return e;
+}
+
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 	shale_workspaces_schedule(server);
 	struct shale_ipc_connection *conn, *tmp;

@@ -32,22 +32,7 @@ static void emit_pointer_action(struct shale_server *server, struct shale_node *
 	if (n == NULL) {
 		return;
 	}
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	struct shale_event e = {0};
-	struct shale_monitor *focused_monitor = shale_focused_monitor(server);
-	struct shale_desktop *focused_desktop = shale_focused_desktop(server);
-	e.type = EVENT_POINTER_ACTION;
-	if (d != NULL && d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	} else if (focused_monitor != NULL) {
-		e.monitor_id = focused_monitor->id;
-	}
-	if (d != NULL) {
-		e.desktop_id = d->id;
-	} else if (focused_desktop != NULL) {
-		e.desktop_id = focused_desktop->id;
-	}
-	e.node_id = n->id;
+	struct shale_event e = shale_node_event(server, EVENT_POINTER_ACTION, n);
 	snprintf(e.str_val, sizeof(e.str_val), "%s", action);
 	shale_ipc_emit(server, &e);
 }
@@ -448,11 +433,8 @@ void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	}
 	shale_toplevel_set_minimized(toplevel, false);
 	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
-	struct shale_event e = {.type = EVENT_NODE_FLAG,
-				.monitor_id = desktop->monitor->id,
-				.desktop_id = desktop->id,
-				.node_id = toplevel->node->id,
-				.str_val = "hidden"};
+	struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, toplevel->node);
+	snprintf(e.str_val, sizeof(e.str_val), "hidden");
 	shale_ipc_emit(server, &e);
 }
 
@@ -564,11 +546,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 					.desktop_id = desktop->id};
 		shale_ipc_emit(server, &e);
 	}
-	if (toplevel->node != NULL && desktop != NULL && monitor != NULL) {
-		struct shale_event e = {.type = EVENT_NODE_FOCUS,
-					.monitor_id = monitor->id,
-					.desktop_id = desktop->id,
-					.node_id = toplevel->node->id};
+	if (toplevel->node != NULL) {
+		struct shale_event e = shale_node_event(server, EVENT_NODE_FOCUS, toplevel->node);
 		shale_ipc_emit(server, &e);
 	}
 }
