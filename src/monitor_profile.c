@@ -149,11 +149,17 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	    !shale_output_configure(server, output, &config, err, errlen)) {
 		return false;
 	}
-	if (!output->wlr_output->enabled || output->monitor == NULL) {
-		return true;
-	}
 	struct shale_monitor *m = output->monitor;
 	struct shale_monitor_profile *p = find_output_profile(server, output);
+	if (!output->wlr_output->enabled || m == NULL) {
+		const struct shale_monitor_profile_value *name = shale_monitor_profile_find(
+		    server, p->identity,
+		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_NAME});
+		if (name != NULL) {
+			snprintf(output->name, sizeof(output->name), "%s", name->str);
+		}
+		return true;
+	}
 	struct shale_monitor_profile_action *a;
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
@@ -185,6 +191,19 @@ bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monit
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output) {
 	char err[1];
 	monitor_profile_apply(server, output, false, err, sizeof(err));
+	struct shale_monitor *m = output->monitor;
+	if (m == NULL || output->name[0] == '\0') {
+		return;
+	}
+	/* Back from a mirror or from off, with the name it had, unless another screen took that. */
+	bool taken = false;
+	for (struct shale_monitor *other = server->mon_head; other != NULL; other = other->next) {
+		taken = taken || (other != m && strcmp(other->name, output->name) == 0);
+	}
+	if (!taken) {
+		snprintf(m->name, sizeof(m->name), "%s", output->name);
+		shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	}
 }
 
 static struct applied_desktops *find_applied(struct shale_server *server, const char *identity) {

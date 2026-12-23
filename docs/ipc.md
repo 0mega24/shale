@@ -241,9 +241,10 @@ An output positioned overlapping a larger one becomes a region mirror of it
 Mode, scale, transform, enabled state, and position flags in one command are
 validated and committed together. Scale is a number from
 0.5 to 8, also a fraction such as 1.5. Disabling the last enabled output is
-rejected. A disabled physical output can be targeted for re-enabling by its
-connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
-enabled logical monitors. `--enabled false` must be issued alone; it cannot be
+rejected. A disabled output or a mirror keeps its name: output settings find it by
+its name, connector or `<MAKE>:<MODEL>:<SERIAL>` identity, and it comes back with its name, desktops
+and windows. When another monitor takes the name in the meantime, the name is of that one. Relative
+selectors name only enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
 desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
 monitor, or a suspended one) is rejected with `monitor has no output`. `node -f` and `desktop -f`

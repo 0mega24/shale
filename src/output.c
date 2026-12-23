@@ -145,6 +145,11 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 				return output;
 			}
 		}
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->monitor == NULL && strcmp(output->name, sel->name) == 0) {
+				return output;
+			}
+		}
 		return NULL;
 	}
 	struct shale_monitor *monitor = ipc_selector_resolve_monitor_ptr(server, sel);
@@ -381,6 +386,7 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 	if (!enabled) {
 		if (output->monitor != NULL) {
 			struct shale_monitor *monitor = output->monitor;
+			snprintf(output->name, sizeof(output->name), "%s", monitor->name);
 			shale_monitor_unbind_output(server, monitor);
 			output->monitor = NULL;
 		}

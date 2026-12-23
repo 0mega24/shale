@@ -323,6 +323,10 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 	free(profile_configs);
 	free((void *)profile_outputs);
 	wl_list_for_each(profile_output, &server->outputs, link) {
+		if (profile_output->monitor != NULL) {
+			/* The file names a screen that it turned on. */
+			profile_output->name[0] = '\0';
+		}
 		shale_monitor_profile_apply_logical(server, profile_output);
 		if (profile_output->monitor != NULL) {
 			shale_monitor_profile_apply_desktops(server, profile_output->monitor);
