@@ -15,13 +15,11 @@ enum config_type {
 	CONFIG_INT,
 	CONFIG_DOUBLE,
 	CONFIG_BOOL,
-	CONFIG_COLOR,	      /* #RRGGBB or #RRGGBBAA */
-	CONFIG_CURSOR_SIZE,   /* integer 8 to 256 */
-	CONFIG_ACCEL_PROFILE, /* "adaptive", "flat" or empty */
-	CONFIG_CURVE,	      /* an animation curve, or empty */
-	CONFIG_BOOL_AUTO,     /* a boolean or "auto" */
-	CONFIG_STATE,	      /* rule state */
-	CONFIG_LAYER,	      /* rule layer */
+	CONFIG_COLOR,	    /* #RRGGBB or #RRGGBBAA */
+	CONFIG_CURSOR_SIZE, /* integer 8 to 256 */
+	CONFIG_CURVE,	    /* an animation curve, or empty */
+	CONFIG_BOOL_AUTO,   /* a boolean or "auto" */
+	CONFIG_CHOICE,	    /* one word of its row in choices[] */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -46,7 +44,7 @@ static const struct default_kv defaults[] = {
     {"input.natural_scroll", "false", CONFIG_BOOL},
     {"input.left_handed", "false", CONFIG_BOOL},
     {"input.accel_speed", "0", CONFIG_DOUBLE},
-    {"input.accel_profile", "adaptive", CONFIG_ACCEL_PROFILE},
+    {"input.accel_profile", "adaptive", CONFIG_CHOICE},
     {"render.allow_tearing", "false", CONFIG_BOOL},
     {"cursor.theme", "", CONFIG_STRING},
     {"cursor.size", "24", CONFIG_CURSOR_SIZE},
@@ -64,7 +62,7 @@ static const struct default_kv defaults[] = {
     {"urgent_border_color", "#E5533D", CONFIG_COLOR},
     {"presel_feedback_color", "#5CC4C4", CONFIG_COLOR},
     {"presel_feedback_fill_alpha", "0.12", CONFIG_DOUBLE},
-    {"presel_feedback_mode", "retile", CONFIG_STRING}, /* "retile" or "overlay" */
+    {"presel_feedback_mode", "retile", CONFIG_CHOICE},
     {"opacity.enabled", "true", CONFIG_BOOL},
     {"opacity.default", "1.0", CONFIG_DOUBLE},
     {"blur.enabled", "false", CONFIG_BOOL},
@@ -75,7 +73,7 @@ static const struct default_kv defaults[] = {
     /* "wallpaper": tiled windows sample only the cached, preblurred
      * background (as SwayFX does), so neighbouring tiles never force a
      * per-frame re-blur.  "exact": also blur neighbours within reach. */
-    {"blur.tiled_backdrop", "wallpaper", CONFIG_STRING},
+    {"blur.tiled_backdrop", "wallpaper", CONFIG_CHOICE},
     {"blur.ignore_transparent", "false", CONFIG_BOOL},
     {"blur.passes", "3", CONFIG_INT},
     {"blur.radius", "5", CONFIG_INT},
@@ -121,9 +119,9 @@ static const struct default_kv defaults[] = {
     {"easymotion.background_color", "#0A0D0FE0", CONFIG_COLOR},
     {"easymotion.border_color", "#D9EBFFFF", CONFIG_COLOR},
     {"easymotion.text_color", "#FFFFFFFF", CONFIG_COLOR},
-    {"overview.mode", "expose", CONFIG_STRING},
-    {"overview.filter", "all-desktops", CONFIG_STRING},
-    {"overview.layout", "natural", CONFIG_STRING},
+    {"overview.mode", "expose", CONFIG_CHOICE},
+    {"overview.filter", "all-desktops", CONFIG_CHOICE},
+    {"overview.layout", "natural", CONFIG_CHOICE},
     {"overview.animation", "skippy", CONFIG_STRING},
     {"overview.blur", "false", CONFIG_BOOL},
     {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
@@ -151,10 +149,10 @@ static const struct default_kv defaults[] = {
     {"focus_follows_pointer", "false", CONFIG_BOOL},
     {"pointer_follows_focus", "false", CONFIG_BOOL},
     {"pointer_follows_monitor", "false", CONFIG_BOOL},
-    {"pointer_modifier", "super", CONFIG_STRING},
-    {"pointer_action1", "move", CONFIG_STRING},
-    {"pointer_action2", "resize_side", CONFIG_STRING},
-    {"pointer_action3", "resize_corner", CONFIG_STRING},
+    {"pointer_modifier", "super", CONFIG_CHOICE},
+    {"pointer_action1", "move", CONFIG_CHOICE},
+    {"pointer_action2", "resize_side", CONFIG_CHOICE},
+    {"pointer_action3", "resize_corner", CONFIG_CHOICE},
     {"pointer_move_preview_color", "#5CC4C4", CONFIG_COLOR},
     {"pointer_move_preview_fill_alpha", "0.35", CONFIG_DOUBLE},
     {"pointer_move_preview_empty_fill_alpha", "0.14", CONFIG_DOUBLE},
@@ -181,6 +179,25 @@ static const struct number_range {
     {"preview.max_fps", 1, 1000},
 };
 
+/* The words of the settings and rule options that take one of a few, also for the Nix enums. */
+static const struct choice {
+	const char *key;
+	const char *words;
+} choices[] = {
+    {"input.accel_profile", "adaptive flat"},
+    {"presel_feedback_mode", "retile overlay"},
+    {"blur.tiled_backdrop", "wallpaper exact"},
+    {"overview.mode", "expose switch workspaces activities"},
+    {"overview.filter", "all-desktops current-desktop current-app"},
+    {"overview.layout", "natural grid"},
+    {"pointer_modifier", "super hyper mod4 alt mod1 ctrl control shift mod3 mod5"},
+    {"pointer_action1", "move resize_side resize_corner focus none"},
+    {"pointer_action2", "move resize_side resize_corner focus none"},
+    {"pointer_action3", "move resize_side resize_corner focus none"},
+    {"state", "tiled floating fullscreen scratch"},
+    {"layer", "below normal above"},
+};
+
 /* The options of a window or layer rule. */
 static const struct rule_option {
 	const char *key;
@@ -188,8 +205,8 @@ static const struct rule_option {
 } rule_options[] = {
     {"desktop", CONFIG_STRING},
     {"monitor", CONFIG_STRING},
-    {"state", CONFIG_STATE},
-    {"layer", CONFIG_LAYER},
+    {"state", CONFIG_CHOICE},
+    {"layer", CONFIG_CHOICE},
     {"follow", CONFIG_BOOL},
     {"focus", CONFIG_BOOL},
     {"sticky", CONFIG_BOOL},
@@ -264,6 +281,7 @@ static bool value_fits(enum config_type type, const char *value) {
 	char *end;
 	switch (type) {
 	case CONFIG_STRING:
+	case CONFIG_CHOICE: /* check_choice has its words */
 		return true;
 	case CONFIG_INT: {
 		if (value[0] == '\0') {
@@ -297,15 +315,6 @@ static bool value_fits(enum config_type type, const char *value) {
 	}
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
-	case CONFIG_STATE:
-		return strcmp(value, "tiled") == 0 || strcmp(value, "floating") == 0 ||
-		       strcmp(value, "fullscreen") == 0 || strcmp(value, "scratch") == 0;
-	case CONFIG_LAYER:
-		return strcmp(value, "below") == 0 || strcmp(value, "normal") == 0 ||
-		       strcmp(value, "above") == 0;
-	case CONFIG_ACCEL_PROFILE:
-		return value[0] == '\0' || strcmp(value, "adaptive") == 0 ||
-		       strcmp(value, "flat") == 0;
 	case CONFIG_CURSOR_SIZE: {
 		long v = strtol(value, &end, 10);
 		return end != value && *end == '\0' && v >= 8 && v <= 256;
@@ -314,8 +323,30 @@ static bool value_fits(enum config_type type, const char *value) {
 	return false;
 }
 
+static bool check_choice(struct shale_config_kv kv, char *err, size_t errlen) {
+	const char *words = "";
+	for (size_t i = 0; i < sizeof(choices) / sizeof(choices[0]); i++) {
+		if (strcmp(choices[i].key, kv.key) == 0) {
+			words = choices[i].words;
+		}
+	}
+	size_t len = strlen(kv.value);
+	for (const char *word = words; *word != '\0'; word += strspn(word, " ")) {
+		size_t word_len = strcspn(word, " ");
+		if (word_len == len && strncmp(word, kv.value, len) == 0) {
+			return true;
+		}
+		word += word_len;
+	}
+	snprintf(err, errlen, "invalid value '%s' for %s, not one of: %s", kv.value, kv.key, words);
+	return false;
+}
+
 static bool check_value(struct shale_config_kv kv, enum config_type type, char *err,
 			size_t errlen) {
+	if (type == CONFIG_CHOICE) {
+		return check_choice(kv, err, errlen);
+	}
 	if (!value_fits(type, kv.value)) {
 		snprintf(err, errlen, "invalid value '%s' for %s", kv.value, kv.key);
 		return false;

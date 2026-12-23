@@ -383,10 +383,10 @@ Ranges are still applied by the consumer through clamping.
 | `focus_follows_pointer` | boolean | `false` | The pointer gives keyboard focus to a window it enters |
 | `pointer_follows_focus` | boolean | `false` | A keyboard focus change moves the pointer to the center of the focused window |
 | `pointer_follows_monitor` | boolean | `false` | A monitor focus change moves the pointer to the center of that monitor |
-| `pointer_modifier` | modifier | `super` | `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper` |
-| `pointer_action1` | enum | `move` | Modifier + button 1 action |
-| `pointer_action2` | enum | `resize_side` | Modifier + button 2 action |
-| `pointer_action3` | enum | `resize_corner` | Modifier + button 3 action |
+| `pointer_modifier` | enum | `super` | `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5` |
+| `pointer_action1` | enum | `move` | Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click |
+| `pointer_action2` | enum | `resize_side` | Modifier + button 2, the same words |
+| `pointer_action3` | enum | `resize_corner` | Modifier + button 3, the same words |
 | `pointer_move_preview_color` | color | `#5CC4C4` | Tiled drag/drop preview color |
 | `pointer_move_preview_fill_alpha` | number | `0.35` | Occupied-target preview alpha, clamped to 0–1 |
 | `pointer_move_preview_empty_fill_alpha` | number | `0.14` | Empty-desktop preview alpha, clamped to 0–1 |
@@ -413,7 +413,7 @@ to no action.
 | `blur.strength` | number | `-1` | `-1` means full/default; otherwise 0–10 mapped to 0–1 |
 | `blur.exclude` | pattern list | empty | Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs |
 | `blur.xray` | boolean | `false` | Use optimized bottom-layer blur sampling |
-| `blur.tiled_backdrop` | string | `wallpaper` | `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path |
+| `blur.tiled_backdrop` | enum | `wallpaper` | `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path |
 | `blur.ignore_transparent` | boolean | `false` | Mask transparent client pixels out of blur |
 | `blur.passes` | integer | `3` | Global SceneFX pass count, clamped to 0–10 |
 | `blur.radius` | integer | `5` | Global SceneFX blur radius, clamped to 0–10 |
