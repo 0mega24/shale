@@ -4,7 +4,11 @@ is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4).
 
 Each X11 window has its own colour. After each change the colours of a capture are compared with the
 top X window at the same points: first the reviewed cases with a real click, then a random walk.
+
+To count clicks that go to the wrong window, before and after a change: SHALE_STACK_SWAPS=900 runs only so many
+swaps, SHALE_STACK_STOP=0.03 stops X in each of them until just after the click (22 ms and up to 0.03 s more).
 """
+import contextlib
 import json
 import os
 import random
@@ -22,6 +26,7 @@ except ImportError:
     raise SystemExit(77)
 
 SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get('SHALE_STACK_STEPS', '80'))
+SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '0')), float(os.environ.get('SHALE_STACK_STOP', '0'))
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
@@ -84,20 +89,36 @@ def close(clients):
         del nodes[name], logs[name], colors[name]
 
 
+def x_server():
+    # It has the session id of the compositor, and is no child of it.
+    return next(int(stat.parent.name) for stat in Path('/proc').glob('[0-9]*/stat')
+                if '(Xwayland)' in (text := read(stat)) and int(text.rsplit(')')[1].split()[3]) == session.compositor.pid)
+
+
+def stop_x(seconds, server=None):
+    """X does nothing for this time. The timer ends it, also when shale waits for X and does not answer here."""
+    server = server or x_server()
+    os.kill(server, signal.SIGSTOP)
+
+    def go_on():
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(server, signal.SIGCONT)
+    threading.Timer(seconds, go_on).start()
+    return server
+
+
 def swaps(rounds):
     """Two tiles of one size change places under a still pointer: each click goes to the one that is there,
     in the last rounds before the X server has moved them."""
     clients = {name: spawn(name, rounds) for name in 'PQ'}
-    # The X server has the session id of the compositor, and is no child of it.
-    server = next(int(stat.parent.name) for stat in Path('/proc').glob('[0-9]*/stat')
-                  if '(Xwayland)' in (text := read(stat)) and int(text.rsplit(')')[1].split()[3]) == session.compositor.pid)
+    server = x_server()  # once: a stop right after a click can find X between two moves
     session.input(f'move 300 300 {WIDTH} {HEIGHT}')
     wrong = 0
     for i in range(rounds):
         if i >= rounds - 5:
-            os.kill(server, signal.SIGSTOP)
-            # By time: shale can wait for an answer of X, and would then not answer here.
-            threading.Timer(.3, os.kill, (server, signal.SIGCONT)).start()
+            stop_x(.3, server)
+        elif STOP:
+            stop_x(.022 + random.random() * STOP, server)
         ipc('node', nodes['P'], '-s', nodes['Q'])
         time.sleep(.02)
         name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
@@ -114,25 +135,123 @@ def swaps(rounds):
 
 
 def fades():
-    """A click while the last desktop fades out goes to the window of the new one (shale-1p4)."""
+    """A click while the last desktop fades out goes to the window of the new one (shale-1p4), also when X still
+    has the old order (shale-8l6a)."""
     clients, good = {}, True
     for name, desktop in (('P', 'one'), ('Q', 'two')):
         ipc('desktop', '-f', desktop)
         clients[name] = spawn(name)
     place('Q', 200, 200, 300, 200)  # over P, also while it fades
     ipc('config', 'animation.profile', 'slow')
-    for name, desktop in (('P', 'one'), ('Q', 'two')):
+    for name, desktop, stopped in (('P', 'one', 0), ('Q', 'two', 0), ('P', 'one', .3), ('Q', 'two', .3)):
         start = time.monotonic()
+        if stopped:
+            stop_x(stopped)
         ipc('desktop', '-f', desktop)
         time.sleep(.1)  # X gets the new order
         got = still_click(clients)
         assert time.monotonic() - start < 3, 'the fade was over before the click'
         if got != [name]:
-            print(f'FAIL: fade to desktop {desktop}: the click went to {got}, not to {name}', file=sys.stderr)
+            print(f'FAIL: fade to desktop {desktop}, X stopped for {stopped} s: the click went to {got}, not to {name}', file=sys.stderr)
             good = False
+    # X answers too late: after 2 s the click goes out all the same, to the window that is on top in X.
+    stop_x(2.6)
+    ipc('desktop', '-f', 'one')
+    time.sleep(.1)
+    if (got := still_click(clients)) != ['Q']:
+        print(f'FAIL: X stopped for 2.6 s: the click waited for X and went to {got}', file=sys.stderr)
+        good = False
     ipc('config', 'animation.profile', 'still')
     close(clients)
     ipc('desktop', '-f', 'one')
+    return good
+
+
+def slides():
+    """A float slides under a still pointer and the one that was there goes, while X is behind. A later click is at
+    the point on the screen."""
+    clients = {name: spawn(name) for name in 'PQ'}
+    place('P', 200, 200, 300, 200)
+    place('Q', 800, 200, 300, 200)
+    session.input(f'move 300 300 {WIDTH} {HEIGHT}', settle=.3)
+    stop_x(.3)
+    ipc('node', nodes['Q'], '-v', -600, 0)
+    ipc('node', nodes['P'], '-d', 'two')
+    time.sleep(.6)
+    try:
+        good = still_click(clients) == ['Q'] and 'press 98 98 0' in logs['Q'].read_text()
+    except AssertionError:
+        good = False
+    if not good:
+        print(f'FAIL: a float slid under the pointer, the click at 98,98: {[logs[n].read_text().splitlines()[-2:] for n in clients]}',
+              file=sys.stderr)
+    close(clients)
+    return good
+
+
+def undrawn():
+    """A window that opened on a hidden desktop has not drawn its tile yet when it is shown. It gets a click there
+    all the same (shale-89ym)."""
+    ipc('rule', '-a', 'XStep', 'desktop=two')
+    clients = {'P': spawn('P')}
+    ipc('rule', '-r', 'all')
+    stop_x(.3)
+    ipc('desktop', '-f', 'two')
+    try:
+        good = click('a window that has not drawn', 'P', 900, 300)
+    except AssertionError:
+        print('FAIL: a click in a window that has not drawn there yet goes to no window', file=sys.stderr)
+        good = False
+    close(clients)
+    ipc('desktop', '-f', 'one')
+    return good
+
+
+def behind(dies=False):
+    """X hangs after a swap of two tiles (shale-89ym). A ctrl-click waits for X with its keys, in their order. The
+    pointer waits for nobody: a Wayland window gets its click, also when X dies with a click that waits."""
+    wayland, logs['W'] = session.start([session.env['HEADLESS_CLIENT_BIN']], 'W', extra={'SHALE_HEADLESS_POINTER': 'click'})
+    session.wait(lambda: 'shale-contract-test' in windows())
+    clients, good = {name: spawn(name) for name in 'PQ'}, True
+
+    def click_at(name):
+        box = windows()[name]['rectangle']
+        session.input(f"move {box['x'] + 50} {box['y'] + 50} {WIDTH} {HEIGHT}", settle=0)
+        session.input('button 1', settle=0)
+        session.input('button 0', settle=0)
+
+    if not dies:
+        stop_x(.3)
+        ipc('node', nodes['P'], '-s', nodes['Q'])
+        for command in ('key 29 1', 'modifiers 4'):
+            session.input(command, settle=0)
+        click_at('P')
+        for command in ('key 29 0', 'modifiers 0'):
+            session.input(command, settle=0)
+        try:
+            wait_until(lambda: 'press 48 48 4' in logs['P'].read_text(), 5)
+        except AssertionError:
+            print(f"FAIL: X hangs, ctrl-click at 48,48 in P: {[logs[n].read_text().splitlines()[-2:] for n in 'PQ']}", file=sys.stderr)
+            good = False
+    server = stop_x(.6)
+    ipc('node', nodes['P'], '-s', nodes['Q'])
+    before = logs['W'].read_text().count('press ')
+    click_at('P')
+    if dies:
+        os.kill(server, signal.SIGKILL)
+        session.wait(lambda: not {'P', 'Q'} & set(windows()))
+    click_at('shale-contract-test')
+    try:
+        wait_until(lambda: logs['W'].read_text().count('press ') > before, .4)
+    except AssertionError:
+        print(f'FAIL: X hangs or dies ({dies}): the Wayland window gets no click', file=sys.stderr)
+        good = False
+    wayland.kill()
+    session.wait(lambda: 'shale-contract-test' not in windows())
+    del logs['W']
+    if not dies:
+        time.sleep(.6)
+        close(clients)
     return good
 
 
@@ -291,11 +410,16 @@ def step(rng):
 ok = True
 with session:
     ipc('monitor', '-d', 'one', 'two')
-    ok &= swaps(200)
+    ok &= swaps(SWAPS or 200)
+    if SWAPS:
+        raise SystemExit(not ok)
     ok &= fades()
     ok &= below_closed()
     ok &= over_fullscreen()
     ok &= maximizes()
+    ok &= slides()
+    ok &= undrawn()
+    ok &= behind()
     menu_gone()
     for title in 'TNDA':
         spawn(title)
@@ -324,5 +448,8 @@ with session:
         ipc(*command)
         wrong += not same_order(f'step {i}: {" ".join(map(str, command))}')
     print(f'random walk, seed {SEED}: {wrong} of {STEPS} steps wrong')
+    for title in list(logs):
+        logs.pop(title)
+    ok &= behind(dies=True)
 
 assert ok and not wrong

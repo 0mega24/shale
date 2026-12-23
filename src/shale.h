@@ -685,6 +685,17 @@ struct shale_perf_stats {
 	uint64_t window_commit_ns_max;
 };
 
+/* A press that waits until X has done the last move or restack. */
+struct shale_x11_hold {
+	uint32_t wake; /* number of the wake event that ends it, 0: no press waits */
+	struct wlr_surface *surface;
+	double x, y; /* the point of the press */
+	struct wlr_seat_pointer_grab pointer;
+	struct wlr_seat_keyboard_grab keyboard;
+	struct wl_array events; /* struct held_event, the press is the first */
+	struct wl_event_source *limit;
+};
+
 struct shale_server {
 	struct shale_gestures *gestures;
 	struct shale_constraints *constraints;
@@ -742,7 +753,10 @@ struct shale_server {
 	struct wl_listener xwayland_ready;
 	struct wl_event_source *xwm_wake;
 	struct wl_event_source *xwayland_restack_idle;
-	uint64_t xwm_read;			   /* bytes that xcb had read at the last wake */
+	uint64_t xwm_read;	       /* bytes that xcb had read at the last wake */
+	uint32_t wake_sent, wake_read; /* numbers of the last wake events */
+	uint32_t x11_change; /* the wake event that comes after the last move or restack */
+	struct shale_x11_hold x11_hold;
 	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
 	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
 	struct wl_listener xwayland_layout_change;
@@ -1058,7 +1072,6 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
-	int16_t x11_x, x11_y;
 	int last_requested_tiled_w;
 	int last_requested_tiled_h;
 	int last_reasserted_tiled_w;
@@ -1079,7 +1092,6 @@ struct shale_toplevel {
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
 	bool tiled_wiggle_pending;
-	bool x11_moving;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
@@ -1612,6 +1624,9 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */
 void shale_pointer_follow(struct shale_server *server, bool by_pointer);
+/* Tells the surface with the pointer its point, also when it is the last one: X may have moved the
+ * window since then. */
+void shale_pointer_send_point(struct shale_server *server, double sx, double sy);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);
@@ -1941,6 +1956,10 @@ bool shale_xwayland_update(struct shale_server *server);
 /* Call after a change of the window order or of which windows show. When the current event is done,
  * X gets the order of the scene; nothing is sent when it has it. */
 void shale_xwayland_restack(struct shale_server *server);
+/* Whether X may not have done a move or restack yet. */
+bool shale_xwayland_behind(struct shale_server *server);
+void shale_xwayland_hold_press(struct shale_server *server);
+void shale_xwayland_end_hold(struct shale_server *server);
 void shale_xwayland_set_root_cursor(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 

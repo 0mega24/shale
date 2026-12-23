@@ -86,7 +86,7 @@ static void touch_point_destroy(struct shale_touch_point *point) {
 		wlr_seat_pointer_notify_button(server->seat, shale_now_msec(), BTN_LEFT,
 					       WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(server->seat);
-		wlr_seat_pointer_clear_focus(server->seat);
+		shale_pointer_enter(server, NULL, 0, 0);
 		shale_input_press_ended(server);
 	}
 	wl_list_remove(&point->surface_destroy.link);
@@ -181,6 +181,7 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 	wlr_seat_pointer_notify_enter(server->seat, point->surface, sx, sy);
 	wlr_seat_pointer_notify_motion(server->seat, time_msec, sx, sy);
 	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface : point->surface);
+	shale_xwayland_hold_press(server);
 	wlr_seat_pointer_notify_button(server->seat, time_msec, BTN_LEFT,
 				       WL_POINTER_BUTTON_STATE_PRESSED);
 	wlr_seat_pointer_notify_frame(server->seat);

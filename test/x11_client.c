@@ -369,7 +369,7 @@ static bool print_stack(xcb_connection_t *c, xcb_window_t root) {
 	return true;
 }
 
-/* Waits for a press in the window and prints its place. */
+/* Waits for a press in the window and prints its place and the modifiers. */
 static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
 	xcb_flush(c);
 	xcb_generic_event_t *event;
@@ -378,7 +378,7 @@ static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
 		bool found =
 		    (event->response_type & 127) == XCB_BUTTON_PRESS && press->event == win;
 		if (found) {
-			printf("press %d %d\n", press->event_x, press->event_y);
+			printf("press %d %d %x\n", press->event_x, press->event_y, press->state);
 			fflush(stdout);
 		}
 		free(event);
