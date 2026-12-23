@@ -113,10 +113,14 @@ static void region_check(void *data) {
 	c->region_idle = NULL;
 	/* Leaving a newly committed region deactivates rather than trapping
 	 * the pointer outside it. Persistent constraints may activate on
-	 * re-entry. */
-	if (c->active && !pixman_region32_contains_point(
-			     &c->active->constraint->region, (int)c->server->seat->pointer_state.sx,
-			     (int)c->server->seat->pointer_state.sy, NULL)) {
+	 * re-entry. A lock of a whole window stays when the window gets smaller: the pointer goes
+	 * along, and an X11 game with raw input takes a point without a lock for a turn. */
+	bool whole = c->active && c->active->constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
+		     !pixman_region32_not_empty(&c->active->constraint->current.region);
+	if (c->active && !whole &&
+	    !pixman_region32_contains_point(&c->active->constraint->region,
+					    (int)c->server->seat->pointer_state.sx,
+					    (int)c->server->seat->pointer_state.sy, NULL)) {
 		deactivate(c, false);
 		return;
 	}
@@ -164,6 +168,19 @@ void shale_constraints_release(struct shale_server *s) {
 	}
 	s->constraints->suspended = s->seat->pointer_state.focused_surface;
 	deactivate(s->constraints, true);
+}
+bool shale_constraints_locked_place(struct shale_server *s, struct shale_dpoint *place) {
+	if (!shale_constraints_active(s) ||
+	    s->constraints->active->constraint->type != WLR_POINTER_CONSTRAINT_V1_LOCKED) {
+		return false;
+	}
+	const struct wlr_pointer_constraint_v1_state *state =
+	    &s->constraints->active->constraint->current;
+	*place = (struct shale_dpoint){s->seat->pointer_state.sx, s->seat->pointer_state.sy};
+	if (state->cursor_hint.enabled) {
+		*place = (struct shale_dpoint){state->cursor_hint.x, state->cursor_hint.y};
+	}
+	return true;
 }
 bool shale_constraints_active(struct shale_server *s) {
 	if (!s->constraints) {

@@ -642,9 +642,9 @@ def games():
 # window on X11 has its pointer then: X keeps that at the edge of a window that moves.
 MOTION = 'pointer_by 0 5; pointer_by 0 -5'
 TRIPS = [
+    ('it swaps with its neighbour', 'node g -s b', 639),
     ('to another monitor', 'node g -m HEADLESS-2 -f', 0),
     ('back', 'node g -m HEADLESS-1 -f', 639),
-    ('it swaps with its neighbour', 'node g -s b', 639),
 ]
 TRAVELS = """
 config("monitor.primary", "HEADLESS-2")
@@ -660,25 +660,60 @@ def travels():
             stage.x11_display()
             stage.named['hand'] = stage.hand
             stage.ipc('monitor', 'HEADLESS-1', '-f')
-            stage.open('b')
+            b = stage.open('b', *['pointer'] * x11)
             if x11:
                 stage.open('g', program='X11_TEST_CLIENT_BIN')  # a click waits until X knows its place
                 stage.do('rest; to g 30 40; press; release; heard g release g 30 40')
             else:
                 stage.open('g', 'pointer', 'relative', 'keyboard')
+            run(stage, [('a game', f'rest; to g 30 40; g: {"turn" if x11 else "lock-pointer"} g', None)])
+
+            def has_lock():
+                stage.do('pointer_by -100 0; pointer_by 100 0; settle')
+                entered = 'enter' in stage.news().get('b', '')  # noqa: B023
+                b.events.clear()  # noqa: B023
+                return not entered
+            if x11:  # the lock comes from Xwayland, after the answer of the game
+                stage.until(has_lock, 'shale to have the lock of the game')
+                stage.do('g: turn g; rest; settle')  # the question can have moved its pointer out of the middle
+                stage.forget()
             run(stage, [
-                ('a game', f'rest; to g 30 40; g: {"turn" if x11 else "lock-pointer"} g', None),
-                ('nothing of a locked session', 'hand: lock; heard hand locked; pointer_by 5 0; key 30; press; release',
+                ('nothing of a locked session', 'hand: lock; heard hand locked; pointer_by 800 0; key 30; press; release',
                  {'g': 'unfocus' if x11 else 'leave; unlocked-pointer; unfocus', 'hand': 'locked'}),
-                ('the unlock', 'hand: unlock' + '; heard g focus g; heard g turn g 35 40' * x11, None)])
+                ('the unlock does not tell it of the motion', 'hand: unlock',
+                 {'g': 'focus' if x11 else 'focus; enter 30 40; locked-pointer'})])
             for what, steps, x in TRIPS:
-                run(stage, [(what, f'{steps}; rest', {'g': f'turn {x} 40'} if x11 else {}),
-                            (f'{what}: the motion goes on', MOTION, {'g': f'turn {x} 45; turn {x} 40' if x11 else held})])
+                run(stage, [(what, f'{steps}; rest', {'g': f'turn {x} 75'} if x11 else {}),
+                            (f'{what}: the motion goes on', MOTION, {'g': f'turn {x} 80; turn {x} 75' if x11 else held})])
             if not x11:
                 run(stage, [
+                    ('it lets go when the session locks, as GLFW, and moves before it holds the pointer again',
+                     'hand: lock; heard hand locked; g: free; pointer_by 800 0; hand: unlock; node g -s b; rest', None),
+                    ('it can hold it', f'g: lock-pointer g; {MOTION}', {'g': f'locked-pointer; {held}'}),
+                    ('it goes back', 'node g -s b; rest', None),
+                    ('it holds the pointer at its far corner', 'g: free; to g 600 700; g: lock-pointer g; settle', None),
+                    ('it moves to a smaller monitor', 'ipc monitor HEADLESS-2 --scale 2; node g -m HEADLESS-2 -f; rest; g: free', None),
+                    ('which does not show that place: the pointer is in the middle, as that of a game', 'pointer_by 8 0; pointer_by -8 0',
+                     {'g': 'relative 8 0; motion 328 180; relative -8 0; motion 320 180'}),
+                    ('it gets smaller again, asks for a place and lets go',
+                     'ipc monitor HEADLESS-2 --scale 1; rest; to g 1200 600; g: lock-pointer g; ipc monitor HEADLESS-2 --scale 2; rest; settle; '
+                     'g: hint g 100 80; g: free; pointer_by 8 0',
+                     {'g': 'motion 1200 600; locked-pointer; motion 100 80; relative 8 0; motion 108 80'}),
+                    ('and back', 'g: lock-pointer g; ipc monitor HEADLESS-2 --scale 1; node g -m HEADLESS-1 -f; rest; settle', None),
                     ('it asks for the first monitor, which is the primary', f'g: full g; rest; settle; {MOTION}; where g',
                      {'g': f'{held}; at 1280 0'}),
                     ('that monitor goes away', f'unplug; rest; settle; {MOTION}; where g', {'g': f'{held}; at 0 0'})])
+            else:
+                def free():
+                    stage.do(f'{MOTION}; to g 600 700; press; release; settle')
+                    return 'release 600 700' in stage.news().get('g', '')
+                stage.do('g: ungrab g')
+                stage.until(free, 'Xwayland to end its lock')
+                stage.forget()
+                run(stage, [
+                    ('a game that reads the raw motion takes the pointer at its far corner', f'g: turn g raw; rest; settle; {MOTION}', {'g': 'raw 0 5; raw 0 -5'}),
+                    ('it moves to a smaller monitor', f'ipc monitor HEADLESS-2 --scale 2; node g -m HEADLESS-2 -f; rest; settle; {MOTION}',
+                     {'g': 'raw 0 5; raw 0 -5'})])
 
 
 # --- drags: of a text, and of a window

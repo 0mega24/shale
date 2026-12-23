@@ -147,6 +147,9 @@ bool shale_constraints_init(struct shale_server *server);
 void shale_constraints_finish(struct shale_server *server);
 void shale_constraints_release(struct shale_server *server);
 bool shale_constraints_active(struct shale_server *server);
+/* Whether a window has a pointer lock, and where its client has the pointer: Xwayland keeps the
+ * place of X in the hint of the lock. */
+bool shale_constraints_locked_place(struct shale_server *server, struct shale_dpoint *place);
 bool shale_constraints_motion(struct shale_server *server, double *dx, double *dy);
 
 /* dnd.c */
@@ -270,6 +273,9 @@ bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 void shale_move_chord_cancel(struct shale_server *server);
 
 /* pointer.c */
+/* The session was locked while a window had a pointer lock: it gets the pointer back where it had
+ * it, so the motion made since does not reach it. */
+void shale_pointer_return(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy);
 void shale_pointer_hold_here(struct shale_server *server);

@@ -93,6 +93,13 @@ struct shale_server {
 	float blur_kernel_strength;
 
 	uint32_t xwayland_frame_extents_atom, xwayland_wm_state_atom;
+	const struct shale_toplevel *x11_focus; /* only compared */
+
+	/* An empty window: it has the X focus when no other one has it. */
+	struct wlr_xwayland_surface *x11_no_focus;
+
+	struct wl_listener x11_no_focus_destroy;
+	uint32_t x11_no_focus_id;
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
@@ -123,6 +130,11 @@ struct shale_server {
 	bool session_locked;   /* independent of the lock client lifetime */
 	bool mirror_overlap_reconciling;
 	bool session_lock_acknowledged;
+
+	/* Had a pointer lock at the session lock, until the pointer moves. Only compared. */
+	const struct wlr_surface *locked_from;
+
+	struct shale_dpoint locked_from_place; /* its pointer at that time */
 
 	struct wlr_layer_shell_v1 *layer_shell;
 	struct wl_listener new_layer_surface;

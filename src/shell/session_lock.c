@@ -352,6 +352,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	}
 	shale_toplevel_capture_set_locked(server, false);
 	shale_refocus(server);
+	shale_pointer_return(server);
 	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
 }
@@ -377,6 +378,12 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	if (server->session_lock != NULL) {
 		wlr_session_lock_v1_destroy(lock);
 		return;
+	}
+	if (!server->session_locked) {
+		server->locked_from =
+		    shale_constraints_locked_place(server, &server->locked_from_place)
+			? server->seat->pointer_state.focused_surface
+			: NULL;
 	}
 	server->session_locked = true;
 	shale_drm_lease_lock(server);
