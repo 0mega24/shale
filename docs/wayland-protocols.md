@@ -11,7 +11,7 @@ inject input, read the clipboard or control windows and outputs.
 | Input | `wl_seat`, `cursor-shape-v1`, `tablet-v2`, `pointer-gestures-v1`, `pointer-constraints-v1`, `relative-pointer-v1`, `text-input-v3`, `input-method-v2`, `virtual-keyboard-v1`, `wlr-virtual-pointer-v1`, `keyboard-shortcuts-inhibit-v1`, `ext-transient-seat-v1` |
 | Clipboard | `wl_data_device_manager`, `primary-selection-v1`, `wlr-data-control-v1`, `ext-data-control-v1` |
 | Outputs | `wl_output`, `xdg-output`, `wlr-output-management-v1`, `wlr-output-power-management-v1` |
-| Capture | `wlr-screencopy-v1`, `ext-image-copy-capture-v1` with outputs and windows as its source, `wlr-export-dmabuf-v1` |
+| Capture | `wlr-screencopy-v1`, `ext-image-copy-capture-v1` with outputs and windows as its source |
 
 These depend on the hardware or do only a part:
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* A private window has the rule option capture=off: it is on the screen, and black in every picture
- * of the screen. Each client that takes a picture (wlr-screencopy, ext-image-copy-capture,
- * wlr-export-dmabuf) reads the buffer of the commit event of the output. The listener here comes
+ * of the screen. Each client that takes a picture (wlr-screencopy, ext-image-copy-capture) reads
+ * the buffer of the commit event of the output. The listener here comes
  * before theirs and gives them a copy of that buffer with the private pixels painted over. Only
  * what changed is copied. If that fails they get no buffer. A capture of the window alone has no
  * source: see shale_toplevel_capture_create. */
@@ -59,24 +59,11 @@ static void redraw_all(struct shale_server *server) {
 	}
 }
 
-/* Before the first rule a client of wlr-export-dmabuf got the memory of the screen itself. The next
- * frames are drawn into new memory. */
-static void forget_frames(struct shale_server *server) {
-	struct shale_output *output;
-	wl_list_for_each(output, &server->outputs, link) {
-		wlr_swapchain_destroy(output->wlr_output->swapchain);
-		output->wlr_output->swapchain = NULL;
-	}
-}
-
 void shale_private_update(struct shale_server *server) {
 	bool had_rule = server->private_rules;
 	server->private_rules = shale_rule_has_option(server, "capture");
 	if (!server->private_rules && !had_rule) {
 		return;
-	}
-	if (!had_rule) {
-		forget_frames(server);
 	}
 	bool changed = false;
 	struct shale_toplevel *toplevel;
@@ -246,8 +233,6 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 	    texture != NULL ? wlr_renderer_begin_buffer_pass(wo->renderer, picture, NULL) : NULL;
 	bool ok = false;
 	if (pass != NULL) {
-		/* No private pixel gets into the picture, not even for a moment: a client of
-		 * wlr-export-dmabuf can still read this memory from an earlier picture. */
 		pixman_region32_t old, black;
 		pixman_region32_init(&old);
 		pixman_region32_init(&black);
@@ -289,10 +274,8 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	pixman_region32_t region;
 	find_pixels(output, frame, &region);
 	output->private_shown = pixman_region32_not_empty(&region);
-	/* Each client that takes a picture holds this lock, and so does a mirror of this screen. A
-	 * client gets a copy also when nothing in it is private: a client of wlr-export-dmabuf
-	 * keeps the memory, and a private window can come into a later frame. */
-	if (output->wlr_output->attach_render_locks > 0) {
+	/* Each client that takes a picture holds this lock, and so does a mirror of this screen. */
+	if (output->private_shown && output->wlr_output->attach_render_locks > 0) {
 		output->private_state = *event->state;
 		add_changes(output, event->state, &region);
 		if (paint_picture(output, frame, &region)) {

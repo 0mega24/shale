@@ -29,14 +29,14 @@ static bool is_capture_global(const char *interface) {
 }
 
 static bool is_privileged_global(const char *name) {
-	const char *names[] = {"zwlr_data_control_manager_v1",	  "ext_data_control_manager_v1",
-			       "zwlr_output_manager_v1",	  "zwlr_output_power_manager_v1",
-			       "zwlr_gamma_control_manager_v1",	  "zwlr_layer_shell_v1",
-			       "ext_session_lock_manager_v1",	  "zwp_virtual_keyboard_manager_v1",
-			       "zwlr_virtual_pointer_manager_v1", "zwp_input_method_manager_v2",
-			       "ext_transient_seat_manager_v1",	  "zwlr_export_dmabuf_manager_v1",
-			       "wp_drm_lease_device_v1",	  "ext_workspace_manager_v1",
-			       "zwlr_foreign_toplevel_manager_v1"};
+	const char *names[] = {
+	    "zwlr_data_control_manager_v1",    "ext_data_control_manager_v1",
+	    "zwlr_output_manager_v1",	       "zwlr_output_power_manager_v1",
+	    "zwlr_gamma_control_manager_v1",   "zwlr_layer_shell_v1",
+	    "ext_session_lock_manager_v1",     "zwp_virtual_keyboard_manager_v1",
+	    "zwlr_virtual_pointer_manager_v1", "zwp_input_method_manager_v2",
+	    "ext_transient_seat_manager_v1",   "wp_drm_lease_device_v1",
+	    "ext_workspace_manager_v1",	       "zwlr_foreign_toplevel_manager_v1"};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 		if (!strcmp(name, names[i])) {
 			return true;

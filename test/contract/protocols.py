@@ -146,8 +146,6 @@ ROWS = [
      'size a 300 180; surface b; v.get_input_popup_surface p b; buffer red 40 40 ffff0000; b.attach red 0 0; b.commit; '
      't.set_cursor_rectangle 10 20 1 20; t.commit; color a -10 20 40 40 ff0000; '
      'ipc rule -a a capture=off; color a -10 20 40 40 000000; unrule; color a -10 20 40 40 ff0000'),
-    ('zwlr_export_dmabuf', 'bind o wl_output; bind m zwlr_export_dmabuf_manager_v1; m.capture_output f 1 o; '
-     'expect f.object * $fd * * * *; expect f.ready * * *'),
 ]
 
 MISUSES = [

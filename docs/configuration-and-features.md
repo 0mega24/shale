@@ -676,7 +676,7 @@ rule("firefox:*:*Private Browsing*", {capture = false})
 ```
 
 Such a window looks normal on the screen, in the Overview and on a mirror. In each picture of a screen
-(wlr-screencopy, ext-image-copy-capture, wlr-export-dmabuf) it is black, and so are its popups and X11 menus,
+(wlr-screencopy, ext-image-copy-capture) it is black, and so are its popups and X11 menus,
 the popup of an input method, what is dragged out of it, its last picture while it fades out, and the live
 blur of it in other windows. A capture of the window alone gets no picture, and one that runs ends when the
 window gets the rule. A mirror is black as a whole in a recording while its source shows such a window.

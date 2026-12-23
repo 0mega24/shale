@@ -977,7 +977,7 @@ struct shale_output {
 	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 
-	/* What a client that takes a picture gets while a window rule has capture=off. */
+	/* What a client that takes a picture gets while a private window is on the output. */
 	struct wlr_swapchain *private_swapchain;
 
 	struct wlr_buffer *private_picture;

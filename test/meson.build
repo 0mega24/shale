@@ -171,7 +171,6 @@ if wayland_client.found()
     # Copy: the packaged wlr-protocols (2022) has layer-shell v4; the client binds v5.
     # src/meson.build also reads this copy and the output-power-management one.
     'wlr-layer-shell-unstable-v1': meson.current_source_dir() / 'protocol/wlr-layer-shell-unstable-v1.xml',
-    'wlr-export-dmabuf-unstable-v1': wlr_protocol_dir / 'wlr-export-dmabuf-unstable-v1.xml',
     'idle-inhibit-unstable-v1': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
     'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
     'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
@@ -495,7 +494,7 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'memory', 'moves', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach

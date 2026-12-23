@@ -17,6 +17,15 @@ Use instead: `last`, a name, or no selector for the focused one.
 Config change: a command with it fails with `no such desktop` or `no such monitor`.
 Names: `desktop -f newest` `desktop newest` `monitor -f newest` `monitor newest`
 
+## 2026-12-23 The protocol wlr-export-dmabuf
+
+Last commit with it: 20225b9.
+Lost: a client could get the memory of the screen itself. It was for old recorders, and it was the only way that a
+private window could come into a picture that a client already had.
+Use instead: `ext-image-copy-capture-v1` or `wlr-screencopy-v1`. Both copy into a dmabuf of the client on the GPU.
+Config change: none.
+Names: `export_dmabuf` `export-dmabuf`
+
 ## 2026-12-23 Overview: the choice of the layout
 
 Last commit with it: f762807.

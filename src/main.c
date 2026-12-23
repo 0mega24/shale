@@ -35,7 +35,6 @@
 #include <wlr/types/wlr_security_context_v1.h>
 #include <wlr/types/wlr_drm.h>
 #include <wlr/types/wlr_color_management_v1.h>
-#include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
@@ -169,14 +168,13 @@ static bool shale_global_is_privileged(struct shale_server *server,
 	 * Sandboxed applications use portals or their focused seat objects. */
 	const char *name = wl_global_get_interface(global)->name;
 	const char *privileged[] = {
-	    "zwlr_data_control_manager_v1",	"ext_data_control_manager_v1",
-	    "zwlr_output_manager_v1",		"zwlr_output_power_manager_v1",
-	    "zwlr_gamma_control_manager_v1",	"zwlr_layer_shell_v1",
-	    "ext_session_lock_manager_v1",	"zwp_virtual_keyboard_manager_v1",
-	    "zwlr_virtual_pointer_manager_v1",	"zwp_input_method_manager_v2",
-	    "ext_transient_seat_manager_v1",	"zwlr_export_dmabuf_manager_v1",
-	    "wp_drm_lease_device_v1",		"ext_workspace_manager_v1",
-	    "zwlr_foreign_toplevel_manager_v1",
+	    "zwlr_data_control_manager_v1",    "ext_data_control_manager_v1",
+	    "zwlr_output_manager_v1",	       "zwlr_output_power_manager_v1",
+	    "zwlr_gamma_control_manager_v1",   "zwlr_layer_shell_v1",
+	    "ext_session_lock_manager_v1",     "zwp_virtual_keyboard_manager_v1",
+	    "zwlr_virtual_pointer_manager_v1", "zwp_input_method_manager_v2",
+	    "ext_transient_seat_manager_v1",   "wp_drm_lease_device_v1",
+	    "ext_workspace_manager_v1",	       "zwlr_foreign_toplevel_manager_v1",
 	};
 	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]); i++) {
 		if (strcmp(name, privileged[i]) == 0) {
@@ -497,12 +495,6 @@ int main(int argc, char *argv[]) {
 	wlr_alpha_modifier_v1_create(server.wl_display);
 	server.linux_dmabuf =
 	    wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5, server.renderer);
-	/* Export only the next newly composed output buffer. The session lock
-	 * layer therefore covers this path just as it covers screencopy. */
-	if (!wlr_export_dmabuf_manager_v1_create(server.wl_display)) {
-		shale_log_error("failed to initialize DMA-BUF output export");
-		return 1;
-	}
 	server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
 	server.foreign_toplevel_manager = wlr_foreign_toplevel_manager_v1_create(server.wl_display);
 	server.ext_foreign_toplevel_list =
