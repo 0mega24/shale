@@ -589,7 +589,8 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `locked` | boolean | The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |

@@ -1552,7 +1552,7 @@ const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
-void shale_toplevel_close(struct shale_toplevel *toplevel);
+bool shale_toplevel_close(struct shale_toplevel *toplevel); /* false: it is locked */
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,

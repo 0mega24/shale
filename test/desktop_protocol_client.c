@@ -2087,6 +2087,10 @@ int main(void) {
 			REQUIRE(foreign_manager && foreign_handle);
 			zwlr_foreign_toplevel_handle_v1_activate(foreign_handle, seat);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
+		} else if (!strcmp(command, "foreign-close\n")) {
+			REQUIRE(foreign_manager && foreign_handle);
+			zwlr_foreign_toplevel_handle_v1_close(foreign_handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
 		} else if (!strcmp(command, "foreign-controls\n")) {
 			REQUIRE(foreign_manager && foreign_handle);
 			zwlr_foreign_toplevel_handle_v1_set_maximized(foreign_handle);

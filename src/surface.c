@@ -1696,11 +1696,25 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	shale_pointer_rebase(toplevel->server);
 }
 
+/* The locked flag stops each request to close, from a command and from a taskbar. A kill passes. */
+static bool toplevel_is_locked(const struct shale_toplevel *toplevel) {
+	if (toplevel->node != NULL) {
+		return (toplevel->node->flags & NODE_FLAG_LOCKED) != 0;
+	}
+	return toplevel->scratchpad_entry != NULL &&
+	       (toplevel->scratchpad_entry->flags & NODE_FLAG_LOCKED) != 0;
+}
+
 /* Send close immediately; retained animation begins when unmap occurs. */
-void shale_toplevel_close(struct shale_toplevel *toplevel) {
+bool shale_toplevel_close(struct shale_toplevel *toplevel) {
+	if (toplevel_is_locked(toplevel)) {
+		shale_log_info("window %u is locked and stays open", toplevel->id);
+		return false;
+	}
 	/* A close request may open a save dialog or be cancelled. Keep the
 	 * live window visible and managed; unmap owns the closing snapshot. */
 	shale_toplevel_send_close_now(toplevel);
+	return true;
 }
 
 void shale_toplevel_kill(struct shale_toplevel *toplevel) {

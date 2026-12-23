@@ -318,6 +318,11 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             assert selected['visible'] and selected['focused'], selected
             assert not json.loads(ipc('query', '-T', '-n', window['id']))['root']['flags'], 'still hidden'
             command('keyboard-release')
+            # A taskbar does not close a locked window.
+            for flag, count in (('locked=on', 0), ('locked=off', 1)):
+                ipc('node', window['id'], '-g', flag)
+                command('foreign-close')
+                assert client_log.read_text().count('close-request') == count, flag
             # A taskbar maximizes a tiled window: the user asked. Restored under its fullscreen, it has its
             # space back at once (shale-4lg3).
             beside, _ = start('HEADLESS_CLIENT_BIN', 'beside', {'SHALE_HEADLESS_APP_ID': 'beside'})
