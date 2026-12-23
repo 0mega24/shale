@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """A window with the rule capture=off is on the screen and black in each picture of it (shale-t26a.7)."""
 import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -19,7 +21,7 @@ config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] 
 
 class Screens(Stage):
     def __init__(self):
-        super().__init__(CONFIG)
+        super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='3')
         if FAKES:  # the release build takes no shim: there only the pictures are tested
             self.env['LD_PRELOAD'] += ':' + os.environ['SCREEN_MEMORY_SO']
             self.env['SCREEN_MEMORY'] = str(self.path)
@@ -65,6 +67,12 @@ class Screens(Stage):
         width, height = round(box['width'] * scale), round(box['height'] * scale)
         return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
                 '270': (height - y - h, x, h, w)}[monitor['transform']]
+
+    def still(self):
+        """No screen draws any more."""
+        before = None
+        while before != (before := self.query('--perf')['screens']):
+            time.sleep(.2)
 
     def box(self, name, dx=0, dy=0, w=20, h=20):
         x, y = self.at(name, dx, dy)
@@ -192,8 +200,29 @@ def copies(stage, x):
     assert f'watch {RIGHT} {WHITE}' not in recorder.events, recorder.events
     stage.ipc('rule', '-r', 'all')
     stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the mirror in the recording')
+    # A busy recorder misses a frame. It gets the last picture when it asks, also when nothing draws any more
+    recorder('sync')
+    stage.still()
+    os.kill(recorder.process.pid, signal.SIGSTOP)
+    stage.ipc('rule', '-a', 'x', 'capture=off')
+    stage.still()
+    stage.ipc('rule', '-r', 'all')
+    stage.still()
+    os.kill(recorder.process.pid, signal.SIGCONT)
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {BLACK}'), 'the picture that the busy recorder waited for')
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the picture that the busy recorder missed')
     stage.ipc('monitor', RIGHT, '--mirror', 'off')
     recorder.kill()
+
+    # Alone on its screen, without the pointer, a window can be the frame itself. That is no picture for a mirror
+    stage.ipc('monitor', RIGHT, '--mirror', LEFT)
+    stage.move(stage.width - 100, 300)
+    alone = stage.open('alone')
+    stage.node('alone', '-t', 'fullscreen')
+    stage.settle()
+    alone('blink', 'alone')
+    if FAKES:
+        stage.until(lambda: stage.shown(RIGHT, 41, 41, 6, 6) == WHITE, 'the mirror to show the fullscreen window')
 
 
 def neighbours(stage, x):

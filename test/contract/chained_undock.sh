@@ -65,7 +65,7 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["Floating"])')
 	wait_until "chained_undock: a dragged window left" 3 cu_at HEADLESS-1/3 HEADLESS-3/4
 	"$SHALEC_BIN" node "$cu_floating" -d HEADLESS-3/3 || fail "chained_undock: move failed"
 
-	# A reload without the role: its tag is worth nothing, so the windows follow primary.
+	# A reload without the role: the windows can be on any output, and stay where they are.
 	cu_signal HUP 2
 	sed -i -e 's/^\trole(name/\tif i < 3 then role(name/' -e 's/"laptop"})$/& end/' -e 's/, secondary = n//' \
 		"$XDG_CONFIG_HOME/shale/init.lua"
@@ -76,7 +76,7 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["Floating"])')
 	wait_until "chained_undock: role not dropped" 5 cu_dropped
 	cu_signal HUP 1
 	cu_signal USR2 2
-	wait_until "chained_undock: windows of a dropped role" 3 cu_at HEADLESS-2/3 HEADLESS-2/4
+	wait_until "chained_undock: windows of a dropped role" 3 cu_at HEADLESS-1/3 HEADLESS-1/4
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null

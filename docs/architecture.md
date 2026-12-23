@@ -48,14 +48,16 @@ Lua, so its tests need no session.
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each screen, workspace,
-section and window, one for the focus and one for the session (`records.h`), in the words of the
-[roadmap](roadmap.md#words). A window has an `id` for its whole life, and shale never uses one again in the
+section, window and card of the Overview, and one for the focus, the session and the open Overview
+(`records.h`), in the words of the [roadmap](roadmap.md#words). A window has an `id` for its whole life, and shale never uses one again in the
 same run. The node id changes when a window goes through the scratchpad.
 
 - Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section,
-  the focus or the session, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
-  gives its windows the new screen. A mark costs nothing more until the turn of the event loop
+  a card, the Overview, the focus or the session, or `shale_events_mark_window()`. When a section goes
+  to another screen, the compare step gives its windows the new screen. A mark costs nothing more until the turn of the event loop
   ends.
+- The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
+  gets the full state at the end of the turn, when these are there.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
   sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
 - Before that it brings along what follows a window: the state that its client and the bars see, popups,
@@ -146,7 +148,7 @@ each video. The leaf of a floating window has none: `apply_layout_edges` gives t
 The walks over the leaves (`shale_first_extrema`, `shale_next_leaf`) skip a place, so no query, selector, focus
 or rotation finds one. What works on the split of a node uses `shale_node_outer`, which goes past the splits
 that do not show. A place is on the desktop of its window. It ends when the window closes, moves to another
-desktop or becomes a scratchpad, and when the role of its monitor parks or collapses. It wins over a
+desktop or becomes a scratchpad. It wins over a
 preselection.
 
 **Maximize.** A maximize request of a client counts only for a floating window: Firefox asks for it before it
@@ -169,7 +171,7 @@ a drag, and then no window gets the keyboard or a touch.
 ## Unplug and replug
 
 A connector names a port; make, model and serial name the screen. Shale remembers a screen by that identity
-(`unknown:unknown:<connector>` when it has none), because a monitor is freed at unplug and its id is used again.
+(`unknown:unknown:<connector>` when it has none), because the port can be another one.
 `monitor()` and `config_for()` of the config are stored by identity and apply when the screen connects, on any
 port. Roles and groups have stores of their own, so a role outlives its monitor.
 
@@ -177,34 +179,36 @@ port. Roles and groups have stores of their own, so a role outlives its monitor.
 returns. That is no unplug: the monitors keep their desktops and get their new outputs by identity, after
 every backend has looked again. Only a screen that is still absent then counts as unplugged.
 
-**Guests.** The desktops of an unplugged monitor go to the primary monitor (`shale_monitor_hand_over`), or to
-the focused one when the primary leaves or has no output. Each desktop keeps the identity of its owner in
-`home`, and `home_visible` says if it was the visible one. A chained unplug keeps the first home. A permanent
-move (`move_to_fallback`) does not tag. A desktop is a `guest` until it comes home, is reclaimed, or the user
-moves or swaps it to another monitor.
+**Where a desktop is.** Core decides, and nothing else moves a desktop. `src/placement.c` gives core one line for
+each desktop, a list of screens with the best one first, and copies the answer to the monitors:
 
-**Return** (`shale_monitor_restore_home`). The monitor drops its empty desktops, takes back every desktop with
-its identity in ring order, and shows the one with `home_visible`. A monitor whose visible desktop leaves shows
-the one that it showed before (`desktop_after`). Then a role gets its merged windows back, and the `desktop`
-list of the profile applies if it changed since the output got it last. The last step is `shale_refocus`.
+- First its own monitor (`home`), then those of the fallback roles, then any, the primary first. With the policy
+  `park` only its own.
+- The group of a desktop is its workspace. Without a group it has its own name as workspace. The parts of the shown
+  workspace that are on one screen are side by side, each with its own tree (`beside`, `area`). An empty one takes
+  no space.
+- A screen on which nobody opened anything shows the first workspace that is at home there, and a guest only
+  without one.
 
-**Floating windows** can get another place on a smaller monitor. The place at home waits in the floating entry,
-and the window goes back there with its desktop unless the user moved it (`lodge_floating`, `unlodge_floating`).
-They move with the rectangle of their monitor (`shale_monitor_set_rect`): a new output binds at an automatic
-position, and its profile moves it after that.
+Nothing keeps a history of where a desktop was. So each unplug and replug, in any order, ends at the same place,
+and no step has to return something. A monitor stays in memory for good (`server->known_monitors`) with its id,
+desktops and what it showed last. `monitor -s`, `desktop -m` and `group -m` change `home`. With
+`SHALE_CHECK_MODEL=1` each turn compares the monitors with core (`shale_placement_check`).
 
-**Collapse.** When a role collapses, a desktop that shares a workspace group with a desktop of the destination
-merges into it as one split, so both keep their layout. The root of that split and each moved window have the
-role and desktop name in `home`: names, not pointers, because a monitor or desktop may be gone when they are
-read. The tag moves with a window in a swap or a rotation, and a window that opened inside the split has none, so
-it stays when the split goes home. When a tagged root goes because a window closed, the split in its place gets
-the tag. A reload that renames a role renames its tags. The empty desktop stays as a guest.
+**Unknown screens.** A screen that shale does not know and that comes while no other one is live is a `stranger`.
+While only strangers are here, `park` does not count: nobody would see the windows of a laptop with a closed lid. A
+known dock that goes for a moment shows nothing of a parked laptop.
 
-**Last output.** When the last output goes away, its monitor stays as a placeholder without an output and keeps
-every window. A role then parks. When the same output returns it binds the placeholder again. Another monitor
-first takes its own desktops from the placeholders (`adopt_placeholders`), then each placeholder hands over its
-ring with the home tag, so its own output gets the desktops back later. A placeholder with a role collapses, also
-a parked one: with the lid closed the dock shows the windows of the laptop.
+**Blank screens.** When the config names desktops for a screen, one that it does not name is blank, and its `desk`
+is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
+
+**Floating windows** go with their desktop to the same place on the other screen, moved in where that is smaller.
+The place at home waits in the floating entry, and the window goes back there unless the user moved it
+(`shale_monitor_carry_floating`). They move with the rectangle of their monitor (`shale_monitor_set_rect`): a new
+output binds at an automatic position, and its profile moves it after that.
+
+**Last output.** When the last output goes away, each desktop stays on the monitor that it is on, with every
+window. The next output decides as each other one.
 
 An output that goes away leaves the scene first, before its lock cover, its mirrors and its desktops go
 (`output_destroy`). wlroots drops what a surface holds on an output only through the destroy signal of the
@@ -231,7 +235,7 @@ of that window gets the focus instead.
 | A workspace group is activated | The members in turn, the desktop on the initiating monitor last | The initiating one |
 | A shown desktop moves or is swapped (`desktop -m`, `-s`, `monitor -s`) | Unchanged while the focused window is on the screen, else the window of the desktop on the focused monitor | The one that now shows the focused window |
 | A window moves (`node -d`, `-m`, `-n`) | The same rule | Unchanged |
-| A monitor is unplugged | The same rule, also when a collapse merged the window. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
+| A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
 | A monitor returns, or a role is reclaimed (`group -m`) | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused desktop is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
 | A new window with a rule for another desktop | Unchanged. With `follow`: that desktop, then the window | Unchanged. With `follow`: that of the desktop |

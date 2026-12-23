@@ -8,9 +8,9 @@
 #include "ipc.h"
 
 /* The kinds that a client gets, in the order of the message. */
-static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN,  SHALE_RECORD_WORKSPACE,
-						    SHALE_RECORD_SECTION, SHALE_RECORD_WINDOW,
-						    SHALE_RECORD_FOCUS,	  SHALE_RECORD_SESSION};
+static const enum shale_record_kind sent_kinds[] = {
+    SHALE_RECORD_SCREEN, SHALE_RECORD_WORKSPACE, SHALE_RECORD_SECTION,	SHALE_RECORD_WINDOW,
+    SHALE_RECORD_CARD,	 SHALE_RECORD_FOCUS,	 SHALE_RECORD_OVERVIEW, SHALE_RECORD_SESSION};
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
 
@@ -223,12 +223,15 @@ static void add_entry(yyjson_mut_doc *doc, yyjson_mut_val *map, uint32_t id,
 	yyjson_mut_obj_add(map, yyjson_mut_strcpy(doc, key), value);
 }
 
-/* The map of a kind, or its one record. */
+/* The map of a kind, or its one record, null for none. */
 static void add_kind(yyjson_mut_doc *doc, yyjson_mut_val *root,
 		     const struct shale_record_type *type, yyjson_mut_val *map) {
 	if (type->single) {
-		yyjson_mut_obj_add(root, yyjson_mut_str(doc, type->name),
-				   yyjson_mut_obj_get(map, "1"));
+		yyjson_mut_val *value = yyjson_mut_obj_get(map, "1");
+		if (value == NULL) {
+			value = yyjson_mut_null(doc);
+		}
+		yyjson_mut_obj_add(root, yyjson_mut_str(doc, type->name), value);
 		return;
 	}
 	char key[32];

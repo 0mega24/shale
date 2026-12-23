@@ -70,7 +70,6 @@ const struct ipc_name ipc_event_types[] = {
     {EVENT_IDLE_STATE, "idle_state"},
     {EVENT_ROLE_PARK, "role_park"},
     {EVENT_ROLE_COLLAPSE, "role_collapse"},
-    {EVENT_ROLE_MOVE_TO_FALLBACK, "role_move_to_fallback"},
     {EVENT_ROLE_RESTORE, "role_restore"},
     {0, NULL},
 };

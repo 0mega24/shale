@@ -418,6 +418,7 @@ static void xwayland_surface_set_title(struct wl_listener *listener, void *data)
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
 	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
+	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -426,6 +427,7 @@ static void xwayland_surface_set_class(struct wl_listener *listener, void *data)
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_class);
 	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
+	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
 

@@ -343,7 +343,7 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 			d = shale_focused_desktop(server);
 		}
 		if (d != NULL && d->monitor != NULL) {
-			server->mon = d->monitor;
+			shale_desktop_set_current(server, d);
 		}
 		if (d != NULL) {
 			d->focus = toplevel->node;
@@ -356,7 +356,10 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 		wl_list_remove(&toplevel->floating_entry->link);
 		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
 		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-		if (m != NULL) {
+		if (toplevel->floating_entry->desktop != NULL &&
+		    toplevel->floating_entry->desktop->monitor == m) {
+			shale_desktop_set_current(server, toplevel->floating_entry->desktop);
+		} else if (m != NULL) {
 			server->mon = m;
 		}
 	}
@@ -627,9 +630,11 @@ struct fallback_search {
 };
 
 static bool fallback_candidate(struct fallback_search *search, struct shale_toplevel *top) {
-	return top != NULL && top != search->leaving && top->node != NULL && !top->minimized &&
-	       top->scene_tree->node.enabled && shale_toplevel_surface(top) != NULL &&
-	       shale_toplevel_surface(top)->mapped;
+	return top != NULL && top != search->leaving &&
+	       (top->node != NULL ||
+		(top->scratchpad_entry != NULL && !shale_toplevel_hiding(top))) &&
+	       !top->minimized && top->scene_tree->node.enabled &&
+	       shale_toplevel_surface(top) != NULL && shale_toplevel_surface(top)->mapped;
 }
 
 static void fallback_visit(struct shale_node *n, void *data) {
