@@ -221,8 +221,9 @@ void shale_mirror_render(struct shale_output *output) {
 	bool show = source->wlr_output->enabled && source->mirror_frame != NULL &&
 		    !output->power_off_pending;
 	/* Each commit brings the next frame event: without this a mirror draws at full rate for
-	 * ever. */
-	if (!output->mirror_stale && !(server->session_locked && !output->lock_presented) &&
+	 * ever. A recording that missed a frame asks for one (needs_frame). */
+	if (!output->mirror_stale && !wo->needs_frame &&
+	    !(server->session_locked && !output->lock_presented) &&
 	    !(output->power_off_pending && !output->power_black_committed)) {
 		return;
 	}
