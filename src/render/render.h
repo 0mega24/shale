@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#ifndef SHALE_RENDER_RENDER_H
+#define SHALE_RENDER_RENDER_H
+
+#include "base/geometry.h"
+
+struct fx_corner_radii;
+struct shale_desktop;
+struct shale_feedback;
+struct shale_layer_surface;
+struct shale_node;
+struct shale_output;
+struct shale_server;
+struct shale_toplevel;
+struct wlr_output;
+struct wlr_scene_buffer;
+struct wlr_scene_node;
+struct wlr_scene_rect;
+struct wlr_scene_tree;
+
+/* How a blur node gets its backdrop on the most recent frame.  Cached paths
+ * sample SceneFX's preblurred background; live paths re-blur the framebuffer
+ * whenever damage lands within the kernel's reach. */
+enum shale_blur_path {
+	SHALE_BLUR_PATH_OFF,
+	SHALE_BLUR_PATH_CACHED,
+	SHALE_BLUR_PATH_XRAY,
+	SHALE_BLUR_PATH_LIVE_ANIMATING,
+	SHALE_BLUR_PATH_LIVE_NO_CACHE,
+	SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT,
+	SHALE_BLUR_PATH_LIVE_BACKDROP,
+	SHALE_BLUR_PATH_LIVE_STRENGTH,
+	SHALE_BLUR_PATH_LIVE_LAYER,
+};
+
+/* Stable SceneFX strata in bottom-to-top order. Parentage defines effect
+ * ordering because backdrop blur samples at its scene position. */
+enum shale_fx_layer {
+	SHALE_FX_BACKGROUND,
+	SHALE_FX_BOTTOM,
+	SHALE_FX_BLUR_CACHE,
+	SHALE_FX_TILED_BELOW,
+	SHALE_FX_TILED_NORMAL,
+	SHALE_FX_TILED_ABOVE,
+	SHALE_FX_FLOATING_BELOW,
+	SHALE_FX_FLOATING_NORMAL,
+	SHALE_FX_FLOATING_ABOVE,
+	SHALE_FX_SCRATCHPAD,
+	SHALE_FX_TOP,
+	SHALE_FX_FULLSCREEN,
+	SHALE_FX_POPUP,
+	SHALE_FX_FADE,
+	SHALE_FX_OVERLAY,
+	SHALE_FX_UI,
+	SHALE_FX_MODAL,	      /* overview: above all that maps meanwhile */
+	SHALE_FX_ABOVE_MODAL, /* layer surfaces with the rule above_overview */
+	SHALE_FX_LOCK,
+	SHALE_FX_LAYER_COUNT,
+};
+
+/* Per-node blur render accounting, refreshed before each output frame. */
+struct shale_blur_stats {
+	enum shale_blur_path path;
+
+	/* Scene node that kept the backdrop live (compared, never
+	 * dereferenced: it may be gone by the time it is reported). */
+	const void *blocker;
+
+	enum shale_fx_layer blocker_layer;
+
+	/* Frames where damage reached the node: re-blurred vs served from the
+	 * background cache. */
+	uint64_t live_frames, cached_frames;
+};
+
+struct shale_animation_effect {
+	int window_open;
+	int window_close;
+	int move;
+	int resize;
+};
+
+enum shale_curve_kind {
+	SHALE_CURVE_LINEAR,
+	SHALE_CURVE_EASE_OUT_SMOOTHSTEP,
+	SHALE_CURVE_CUBIC_BEZIER,
+};
+
+struct shale_curve {
+	enum shale_curve_kind kind;
+	double x1, y1, x2, y2;
+};
+
+enum shale_anim_track {
+	SHALE_ANIM_TRACK_OPACITY = 1 << 0,
+	SHALE_ANIM_TRACK_SCALE = 1 << 1,
+	SHALE_ANIM_TRACK_OFFSET = 1 << 2, /* reserved; no independent offset track is implemented */
+};
+
+struct shale_animation_state {
+	bool active;
+	uint32_t tracks;
+	uint32_t start_ms;
+	uint32_t duration_ms;
+	struct shale_curve curve;
+
+	double opacity_from, opacity_to;
+	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
+
+	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
+	void *on_complete_data;
+};
+
+enum shale_anim_kind {
+	SHALE_ANIM_KIND_OPEN,
+	SHALE_ANIM_KIND_SHOW,
+	SHALE_ANIM_KIND_HIDE,
+	SHALE_ANIM_KIND_CLOSE,
+	SHALE_ANIM_KIND_GEOMETRY,
+};
+
+struct shale_anim_kind_spec {
+	uint32_t tracks;
+	uint32_t duration_ms; /* 0 = disabled for this kind */
+	struct shale_curve curve;
+	double opacity_from, opacity_to;
+	double scale_from;	  /* box-center-anchored, to 1.0 */
+	int offset_dx, offset_dy; /* pixels, for slide profiles */
+};
+
+struct shale_anim_profile_def {
+	struct shale_anim_kind_spec open, show, hide, close, geometry;
+};
+
+/* Pixels that clients gave the renderer since it last let go of its context (context.c). */
+struct shale_uploads {
+	struct wl_listener new_surface;
+	struct wl_event_source *idle;
+	size_t bytes;
+};
+
+/* One operation on the four edges and four corners of a border; NULL slots are skipped.
+ * DESTROY also sets each slot to NULL. */
+enum shale_rects_op {
+	SHALE_RECTS_SHOW,
+	SHALE_RECTS_HIDE,
+	SHALE_RECTS_RAISE,
+	SHALE_RECTS_DESTROY,
+};
+
+struct shale_opacity {
+	float opacity;
+};
+
+/* animation.c */
+double shale_curve_eval(struct shale_curve curve, double t);
+bool shale_curve_parse(const char *text, struct shale_curve *out);
+/* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
+double shale_animation_progress(const struct shale_animation_state *anim, uint32_t now);
+/* An active state that starts now; the caller sets the from/to values of its tracks. */
+struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t duration_ms,
+						   struct shale_curve curve);
+double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
+
+/* animation_profile.c */
+void shale_anim_profile_store_init(struct shale_server *server);
+void shale_anim_profile_store_reset(struct shale_server *server);
+bool shale_anim_profile_builtin_get(const char *name, struct shale_anim_profile_def *out);
+void shale_anim_profile_store_finish(struct shale_server *server);
+bool shale_anim_profile_store_get(struct shale_server *server, const char *name,
+				  struct shale_anim_profile_def *out);
+void shale_anim_profile_store_set(struct shale_server *server, const char *name,
+				  const struct shale_anim_profile_def *def, bool from_lua);
+const struct shale_anim_kind_spec *shale_anim_profile_resolve_kind(struct shale_server *server,
+								   const char *name,
+								   enum shale_anim_kind kind);
+const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel);
+struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
+						    struct shale_toplevel *toplevel,
+						    int legacy_duration_ms);
+
+/* context.c */
+void shale_context_init(struct shale_server *server);
+void shale_context_finish(struct shale_server *server);
+void shale_context_keep(struct wlr_output *output);
+
+/* fx.c */
+void shale_fx_blur_configure(struct shale_server *server);
+float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desktop *desktop);
+const char *shale_blur_path_name(enum shale_blur_path path);
+bool shale_blur_path_is_live(enum shale_blur_path path);
+void shale_fx_blur_describe_blocker(struct shale_server *server,
+				    const struct shale_blur_stats *stats, char *out, size_t len);
+bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
+void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
+void shale_fx_blur_prepare_output(struct shale_output *output);
+void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
+void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
+bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value);
+void shale_fx_blur_output_create(struct shale_output *output);
+void shale_fx_blur_output_update(struct shale_output *output);
+void shale_fx_blur_output_destroy(struct shale_output *output);
+void shale_fx_blur_output_dirty(struct shale_output *output);
+
+/* scene_effects.c */
+/* Compositor effects implemented against unmodified SceneFX public APIs. */
+void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
+struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
+void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					struct fx_corner_radii corners);
+bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
+void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
+void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
+
+/* syncobj.c */
+bool shale_syncobj_output_allowed(struct shale_server *server, struct wlr_output *output);
+bool shale_syncobj_init(struct shale_server *server);
+void shale_syncobj_finish(struct shale_server *server);
+void shale_syncobj_track_scene(struct shale_server *server);
+void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);
+
+/* tree_effects.c */
+/* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
+struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
+bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
+struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
+							     struct shale_node *n);
+double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
+int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
+bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
+int shale_toplevel_border_width(struct shale_toplevel *toplevel);
+struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
+void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
+			     bool urgent, bool hide);
+void shale_border_update(struct shale_toplevel *toplevel, bool focused);
+void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      enum shale_rects_op op);
+/* box is the outside of the border, in the coordinates of the parent of the rects. */
+void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      struct wlr_box box, int bw, int radius, const float color[4]);
+void shale_feedback_apply(struct shale_feedback *feedback, enum shale_rects_op op);
+bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
+
+/* window_animation.c */
+struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
+					    const struct shale_anim_kind_spec *spec);
+/* Starts a retained close snapshot before unmap tears down live content. */
+void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
+					     struct wlr_box to, uint32_t duration_ms,
+					     struct shale_curve curve);
+/* Returns current animated geometry, or fallback when no geometry track is
+ * active. Use it as the origin when retargeting an animation. */
+struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
+						   struct wlr_box fallback);
+void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel);
+void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
+					 void (*on_complete)(struct shale_toplevel *toplevel,
+							     void *user_data),
+					 void *user_data);
+void shale_toplevel_finish_animation(struct shale_toplevel *toplevel);
+uint32_t shale_now_msec(void);
+void shale_animation_kick(struct shale_server *server);
+/* Applies the current layer animation frame now, so input matches it from map on. */
+void shale_layer_animation_apply(struct shale_layer_surface *surface);
+double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
+void shale_animation_init(struct shale_server *server);
+bool shale_animation_tick(struct shale_server *server);
+/* Animates a retained buffer snapshot in parent-relative coordinates. The
+ * snapshot self-destructs; zero tracks or duration is a no-op. */
+bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
+				      struct wlr_scene_node *source_root, struct wlr_box box_from,
+				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
+				      double opacity_to, uint32_t duration_ms,
+				      struct shale_curve curve);
+void shale_scene_close_snapshots_finish(struct shale_server *server);
+void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
+void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box);
+bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel);
+struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok);
+void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel);
+bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
+
+/* window_effects.c */
+/* The outer box a window has, or moves to while it animates. */
+struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel);
+void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
+void shale_effects_apply_all(struct shale_server *server);
+void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
+void shale_rule_effects_reapply_all(struct shale_server *server);
+void shale_opacity_set_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
+struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel);
+
+#endif /* SHALE_RENDER_RENDER_H */

@@ -13,7 +13,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 
 | Path | Contents |
 |---|---|
-| `src/` | The compositor. `main.c` starts it, `shale.h` declares the server and what the files share |
+| `src/` | The compositor. `main.c` starts it, `shale.h` declares the server and includes the header of each folder, such as `window/window.h` |
 | `src/input/` | Seat, keyboard, binds, gestures, touch, pen, drags, input methods |
 | `src/output/` | Screens with their profiles and roles, frames, mirrors, what a recording gets |
 | `src/window/` | Wayland and X11 windows, the split tree, floating windows, rules, the scratchpad |
@@ -83,7 +83,7 @@ same run. The node id changes when a window goes through the scratchpad.
 
 ## Scene
 
-`enum shale_fx_layer` in `shale.h` is the stacking order, from the background to the lock: layer-shell
+`enum shale_fx_layer` in `render/render.h` is the stacking order, from the background to the lock: layer-shell
 background and bottom, the blur cache, tiled, floating, scratchpad, layer-shell top, fullscreen, popups,
 fades, layer-shell overlay, shale's own marks (drag icon, drop preview, input-method popup, idle dim), the Overview,
 layer surfaces with the rule `above_overview`, the lock. `shale_scene_restack` puts the

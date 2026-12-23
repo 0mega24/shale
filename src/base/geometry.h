@@ -5,6 +5,20 @@
 #include <math.h>
 #include <wlr/util/box.h>
 
+/* Small value types that stand in for adjacent same-typed parameters. */
+struct shale_ipoint {
+	int x;
+	int y;
+};
+struct shale_dpoint {
+	double x;
+	double y;
+};
+struct shale_isize {
+	int width;
+	int height;
+};
+
 static inline int clamp_int(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static inline int max_int(int a, int b) { return a > b ? a : b; }

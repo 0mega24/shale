@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
+#include <wlr/xwayland.h>
 
 #include "base/geometry.h"
 #include "shale.h"

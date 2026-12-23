@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/types/wlr_cursor.h>
 
 #include "base/geometry.h"
 #include "shale.h"

@@ -8,6 +8,7 @@
 #include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/render/wlr_texture.h>
+#include <wlr/types/wlr_cursor.h>
 #include <wlr/util/region.h>
 #include <wlr/util/transform.h>
 

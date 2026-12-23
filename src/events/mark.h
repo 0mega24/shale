@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: BSD-2-Clause
+/* What the rest of shale tells src/events/. */
+#ifndef SHALE_EVENTS_MARK_H
+#define SHALE_EVENTS_MARK_H
+
+#include "ipc/server.h"
+
+/* The state records of src/events/, as bits. A window (1 << 3) has a mark of its own. */
+enum shale_events_kind {
+	SHALE_EVENTS_SCREENS = 1 << 0,
+	SHALE_EVENTS_WORKSPACES = 1 << 1,
+	SHALE_EVENTS_SECTIONS = 1 << 2,
+	SHALE_EVENTS_FOCUS = 1 << 4,
+	SHALE_EVENTS_SESSION = 1 << 5,
+	SHALE_EVENTS_CARDS = 1 << 6,
+	SHALE_EVENTS_OVERVIEW = 1 << 7,
+};
+
+/* compare.c */
+void shale_events_init(struct shale_server *server);
+void shale_events_finish(struct shale_server *server);
+/* Call after a change of something that a record holds. The records are compared once, when the
+ * turn of the event loop ends. With SHALE_CHECK_MODEL=1 a change that nobody marked aborts. */
+void shale_events_mark(struct shale_server *server, unsigned int kinds);
+void shale_events_mark_window(struct shale_toplevel *toplevel);	  /* NULL: no window */
+void shale_events_forget_window(struct shale_toplevel *toplevel); /* before its memory is freed */
+
+/* stream.c */
+bool shale_stream_init(struct shale_server *server); /* finishes with the events */
+
+#endif /* SHALE_EVENTS_MARK_H */

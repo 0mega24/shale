@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <wlr/xwayland.h>
 
 #include "lua_internal.h"
 

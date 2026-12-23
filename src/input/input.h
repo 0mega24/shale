@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#ifndef SHALE_INPUT_INPUT_H
+#define SHALE_INPUT_INPUT_H
+
+#include "output/output.h"
+
+struct wlr_cursor;
+
+enum shale_cursor_mode {
+	SHALE_CURSOR_PASSTHROUGH,
+	SHALE_CURSOR_MOVE,
+	SHALE_CURSOR_RESIZE,
+	SHALE_CURSOR_MOVE_TILED,
+	SHALE_CURSOR_RESIZE_TILED,
+};
+
+enum shale_chord_flag {
+	CHORD_REPLAY = 1 << 0,	/* '~': also forward the event to the client */
+	CHORD_RELEASE = 1 << 1, /* '@': trigger on key release, not press */
+};
+
+#define SHALE_MAX_CHAIN_LEN 8
+
+#define SHALE_MAX_BIND_ARGS 16
+
+struct shale_chord {
+	uint32_t modifiers;
+	xkb_keysym_t keysym;
+	unsigned int flags; /* enum shale_chord_flag bitmask */
+};
+
+/* One already brace-expanded binding (Lua's bind() stages one entry per call
+ * directly). */
+struct shale_binding {
+	char combo[256];
+	struct shale_chord chords[SHALE_MAX_CHAIN_LEN];
+	bool locked_after[SHALE_MAX_CHAIN_LEN]; /* ':' follows this chord */
+	int chord_count;
+	char command_argv[SHALE_MAX_BIND_ARGS][256];
+	int command_argc;
+	bool from_lua;
+	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
+	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
+	int lua_function;	/* what bind() got in place of a command, or 0 */
+	struct wl_list link;
+};
+
+struct shale_hkd_state {
+	struct wl_list bindings; /* shale_binding.link */
+	int depth;		 /* 0 = idle, no chain in progress */
+	int lock_depth;		 /* -1 = not locked; else the frozen chain depth */
+	uint32_t chain_changes;	 /* goes up when a chain starts, goes on or ends */
+	struct shale_binding **candidates;
+	int candidate_count;
+	struct shale_binding **lock_candidates;
+	int lock_candidate_count;
+	struct wl_event_source *chain_timeout;
+	struct wl_event_source *repeat_timer;
+	struct shale_binding *repeat_binding;
+};
+
+/* What bindings have of a scroll on one axis. */
+struct shale_trigger_scroll {
+	xkb_keysym_t sym;
+	double sum; /* moved since the last step */
+	bool taken; /* a finger movement that no window gets the rest of */
+};
+
+struct shale_triggers {
+	uint32_t buttons; /* held, and no window got the press: bits from BTN_LEFT */
+	struct shale_trigger_scroll scroll[2];
+};
+
+struct shale_move_chord {
+	bool active;
+	uint32_t node_id; /* window being moved */
+
+	/* chosen drop target, 0 before the first key */
+	uint32_t target_id;
+
+	/* chosen empty desktop on another monitor */
+	uint32_t target_desktop_id;
+
+	struct wlr_scene_tree *hints; /* key badges for the possible motions */
+};
+
+struct shale_keyboard {
+	struct wl_list link;
+	struct shale_server *server;
+	struct wlr_keyboard *wlr_keyboard;
+
+	uint8_t forwarded_keycodes[32];
+	struct wlr_input_method_keyboard_grab_v2 *ime_key_grabs[256];
+
+	struct wl_listener modifiers;
+	struct wl_listener key;
+	struct wl_listener destroy;
+};
+
+/* Mirrors X11 touch delivery: clients that bound wl_touch receive every
+ * contact as wl_touch; clients without it get one pointer-emulating contact.
+ * See docs/architecture.md (Windows).
+ */
+enum shale_touch_contact_mode {
+	SHALE_TOUCH_CONTACT_PENDING,  /* emulating, tap-vs-drag undecided */
+	SHALE_TOUCH_CONTACT_DRAGGING, /* emulating, pointer button held */
+	SHALE_TOUCH_CONTACT_REAL,     /* delivered as wl_touch */
+	SHALE_TOUCH_CONTACT_IGNORED,  /* extra contact on a non-touch client */
+};
+
+/* One tablet-v2 bridge per WLR_INPUT_DEVICE_TABLET input device. */
+struct shale_tablet {
+	struct wl_list link; /* server->tablets */
+	struct shale_server *server;
+	struct wlr_tablet *wlr_tablet;
+	struct wlr_tablet_v2_tablet *tablet_v2;
+	struct wl_listener destroy;
+};
+
+/* Lazily-created tablet tool, cached in wlr_tablet_tool->data. */
+struct shale_tablet_tool {
+	struct shale_server *server;
+	struct shale_tablet *tablet;
+	bool fallback, fallback_down;
+	uint32_t fallback_buttons;
+	struct wl_listener set_cursor;
+	struct wl_list link; /* server->tablet_tools */
+	struct wlr_tablet_tool *wlr_tool;
+	struct wlr_tablet_v2_tablet_tool *tool_v2;
+	struct wl_listener destroy;
+};
+
+#define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
+
+enum shale_gesture {
+	SHALE_SWIPE_LEFT,
+	SHALE_SWIPE_RIGHT,
+	SHALE_SWIPE_UP,
+	SHALE_SWIPE_DOWN,
+	SHALE_PINCH_IN,
+	SHALE_PINCH_OUT,
+	SHALE_GESTURES,
+};
+
+/* constraints.c */
+bool shale_constraints_init(struct shale_server *server);
+void shale_constraints_finish(struct shale_server *server);
+void shale_constraints_release(struct shale_server *server);
+bool shale_constraints_motion(struct shale_server *server, double *dx, double *dy);
+
+/* dnd.c */
+bool shale_dnd_init(struct shale_server *server);
+void shale_dnd_finish(struct shale_server *server);
+void shale_dnd_update(struct shale_server *server);
+void shale_drag_cancel(struct wlr_drag *drag);
+bool shale_dnd_cancel(struct shale_server *server); /* true: there was a drag */
+bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
+			    int32_t id);
+bool shale_dnd_attach_seat(struct shale_server *server, struct wlr_seat *seat,
+			   struct wlr_cursor *cursor);
+void shale_dnd_detach_seat(struct shale_server *server, struct wlr_seat *seat);
+void shale_dnd_position_for_seat(struct shale_server *server, struct wlr_seat *seat, double *x,
+				 double *y);
+struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *server,
+						   struct wlr_seat *seat, double lx, double ly,
+						   double *sx, double *sy);
+
+/* focus.c */
+void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
+/* Moves focus off a window that is leaving view to the most recently focused
+ * visible window on the focused workspace, or clears keyboard focus. */
+void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
+/* Most recent window of the history on the desktop that can take focus. */
+struct shale_toplevel *shale_focus_history(struct shale_server *server,
+					   struct shale_desktop *desktop,
+					   struct shale_toplevel *leaving, bool tiled_only);
+struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
+void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
+/* False: its screen is disconnected, and shale_focus_toplevel leaves the focus where it is. */
+bool shale_toplevel_has_screen(struct shale_toplevel *toplevel);
+/* Before an explicit request for the focus. False: a layer surface holds the keyboard, and the
+ * request is done when it lets go. A choice of shale itself never shows a hidden window, and
+ * shale_focus_toplevel leaves the focus where it is. */
+bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
+void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
+struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint32_t id);
+struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
+
+/* gestures.c */
+bool shale_gestures_init(struct shale_server *server);
+void shale_gestures_finish(struct shale_server *server);
+void shale_gestures_cancel(struct shale_server *server);
+
+/* input.c */
+void shale_input_init(struct shale_server *server);
+void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device);
+void shale_input_finish(struct shale_server *server);
+/* Whether a pointer button, or a touch or pen press that emulates one, is held. */
+bool shale_input_press_held(struct shale_server *server);
+size_t shale_input_forwarded_keys(struct shale_server *server, struct wlr_keyboard *wlr_keyboard,
+				  uint32_t keycodes[WLR_KEYBOARD_KEYS_CAP]);
+bool shale_input_is_modal(const struct shale_server *server);
+/* Whether the serial is of the press on the surface. A touch or pen press ends for the client and
+ * goes on as an emulated one. */
+bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial);
+/* Call after a press of a pen or a finger: the last one ends a window move or resize. */
+void shale_input_press_ended(struct shale_server *server);
+/* True when the input and keyboard settings read through get are valid and their keymap
+ * compiles: the same checks shale_input_reconfigure makes. */
+bool shale_input_settings_valid(shale_setting_get get, void *ctx);
+bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_configure_devices(struct shale_server *server);
+void shale_input_apply_startup_numlock(struct shale_server *server);
+void shale_input_update_capabilities(struct shale_server *server);
+void shale_input_note_user_action(struct shale_server *server);
+/* Report seat input to idle-notify clients and shale's idle stages. */
+void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
+
+/* input_devices.c */
+/* The factor for what this pointer scrolls (input.scroll_speed). */
+double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
+
+/* input_method.c */
+bool shale_input_method_init(struct shale_server *server);
+void shale_input_method_finish(struct shale_server *server);
+bool shale_input_method_update_popups(struct shale_server *server); /* true: one changed */
+bool shale_input_method_key(struct shale_server *server, struct shale_keyboard *keyboard,
+			    struct wlr_keyboard_key_event *event);
+bool shale_input_method_modifiers(struct shale_server *server, struct wlr_keyboard *keyboard);
+
+/* keybind.c */
+void shale_bindings_cancel(struct shale_server *server);
+bool shale_modifier_from_name(const char *name, uint32_t *out);
+void shale_bindings_init(struct shale_server *server);
+void shale_bindings_finish(struct shale_server *server);
+void shale_bindings_add_defaults(struct shale_server *server);
+bool shale_bindings_add(struct shale_server *server, const char *combo, char **argv, int argc,
+			char *err, size_t errlen);
+/* True when combo parses as a binding; else false with the reason in err. */
+bool shale_binding_check(const char *combo, char *err, size_t errlen);
+bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
+			    char *err, size_t errlen);
+bool shale_bindings_remove(struct shale_server *server, const char *combo);
+struct shale_binding *shale_bindings_find(struct shale_server *server, const char *combo);
+/* True when combo and a binding that Lua does not own have the same keys, or one starts the
+ * chain of the other: the shorter one would hide the longer one. */
+bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
+/* JSON: [{"keys": "super+q", "command": the arguments with a space between them}, ...] */
+char *shale_bindings_list(struct shale_server *server);
+/* The arguments with a space between them. */
+void shale_binding_command_text(const struct shale_binding *b,
+				char text[SHALE_BINDING_COMMAND_SIZE]);
+/* One chord as the config has it, such as "super+w". */
+void shale_binding_chord_text(const struct shale_binding *b, int index, char text[256]);
+bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
+			       bool released, bool *out_replay);
+void shale_bindings_stop_repeat(struct shale_server *server);
+bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
+/* For the lid, tablet mode and gestures: they have no part in a chain. The lock does not stop them
+ * here; gestures.c lets no gesture through while it is locked. */
+bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym);
+void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym);
+
+/* move_chord.c */
+bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
+			    int first_dir, char *err, size_t errlen);
+bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
+void shale_move_chord_cancel(struct shale_server *server);
+
+/* pointer.c */
+void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
+			 double sy);
+void shale_pointer_hold_here(struct shale_server *server);
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time);
+void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
+			  enum wl_pointer_button_state state);
+/* Gives pointer focus to the surface under the cursor after the scene changed
+ * without pointer motion, so a hidden surface keeps no focus or constraint.
+ * Runs once when the current event is done, however many windows changed. */
+void shale_pointer_rebase(struct shale_server *server);
+/* Call when a held button goes up or a client has drawn: runs a lookup that waited for it. */
+void shale_pointer_rebase_if_due(struct shale_server *server);
+/* Moves the window in the scene. */
+void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
+/* Call after a change of the focused window or monitor. When the current event is done, the
+ * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
+ * pointer, touch or pen (by_pointer) made the change. */
+void shale_pointer_follow(struct shale_server *server, bool by_pointer);
+/* Tells the surface with the pointer its point, also when it is the last one: X may have moved the
+ * window since then. */
+void shale_pointer_send_point(struct shale_server *server, double sx, double sy);
+struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
+						 struct wlr_surface **surface, double *sx,
+						 double *sy);
+/* The window at the point; where nothing is drawn, the one that has still to draw there. */
+struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
+				       struct wlr_surface **surface, double *sx, double *sy);
+struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
+							  struct wlr_seat *seat, double lx,
+							  double ly, struct wlr_surface **surface,
+							  double *sx, double *sy);
+void shale_cursor_handle_motion(struct wl_listener *listener, void *data);
+void shale_cursor_handle_motion_absolute(struct wl_listener *listener, void *data);
+void shale_cursor_handle_button(struct wl_listener *listener, void *data);
+void shale_cursor_handle_axis(struct wl_listener *listener, void *data);
+void shale_cursor_handle_frame(struct wl_listener *listener, void *data);
+
+/* pointer_drag.c */
+void shale_reset_cursor_mode(struct shale_server *server);
+/* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */
+void shale_cursor_set_xcursor(struct shale_server *server, const char *name);
+void shale_cursor_hide(struct shale_server *server);
+/* Moves or resizes the grabbed window to the cursor. False when none is grabbed. */
+bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time);
+void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			     uint32_t edges);
+/* A client asks for a move or resize with the serial of its pointer, touch or pen press. */
+void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial);
+void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
+
+/* protocols.c */
+bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */
+bool shale_protocols_idle_inhibited(struct shale_server *server);
+void shale_protocols_relative_motion(struct shale_server *server, uint32_t time_msec, double dx,
+				     double dy, double raw_dx, double raw_dy);
+bool shale_protocols_shortcuts_inhibited(struct shale_server *server);
+void shale_protocols_release_shortcuts(struct shale_server *server);
+bool shale_protocols_init(struct shale_server *server);
+void shale_protocols_finish(struct shale_server *server);
+void shale_protocols_relative_motion_for_seat(struct shale_server *server, struct wlr_seat *seat,
+					      uint32_t time, double dx, double dy, double raw_dx,
+					      double raw_dy);
+
+/* seat.c */
+void shale_seat_init(struct shale_server *server);
+void shale_seat_cursor_configure(struct shale_server *server);
+void shale_seat_finish(struct shale_server *server);
+
+/* tablet.c */
+void shale_tablet_cancel_all(struct shale_server *server);
+bool shale_tablet_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			      uint32_t serial);
+void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
+void shale_tablet_pad_new_input(struct shale_server *server, struct wlr_input_device *device);
+void shale_tablet_init(struct shale_server *server);
+void shale_tablet_finish(struct shale_server *server);
+
+/* text_input.c */
+bool shale_text_input_init(struct shale_server *server);
+void shale_text_input_finish(struct shale_server *server);
+struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *server);
+struct wl_signal *shale_text_input_signal(struct shale_server *server);
+void shale_text_input_refresh(struct shale_server *server);
+
+/* tiled_move.c */
+enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx, double ly,
+						struct wlr_box *preview);
+bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
+/* The drop-preview rectangle shared by pointer drags and keyboard chords. */
+void shale_tiled_move_preview_begin(struct shale_server *server);
+void shale_tiled_move_preview_show(struct shale_server *server, struct shale_desktop *d,
+				   struct wlr_box box, bool empty_target);
+void shale_tiled_move_preview_hide(struct shale_server *server);
+void shale_tiled_move_preview_end(struct shale_server *server);
+/* Ends a move like a pointer drop: the moved window keeps focus and its
+ * monitor becomes the focused one. */
+void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved);
+struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
+void shale_tiled_move_handle_motion(struct shale_server *server);
+void shale_tiled_move_finish(struct shale_server *server);
+
+/* toplevel_drag.c */
+bool shale_toplevel_drag_init(struct shale_server *server);
+void shale_toplevel_drag_finish(struct shale_server *server);
+void shale_toplevel_drag_update(struct shale_server *server);
+bool shale_toplevel_drag_selection_allowed(struct shale_server *server,
+					   struct wlr_data_source *source);
+void shale_toplevel_drag_started(struct shale_server *server, struct wlr_drag *drag);
+void shale_toplevel_drag_drop(struct shale_server *server, struct wlr_drag *drag);
+struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *server, struct wlr_seat *seat);
+
+/* touch.c */
+void shale_touch_cancel_all(struct shale_server *server);
+bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial);
+bool shale_touch_press_held(struct shale_server *server);
+void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
+void shale_touch_init(struct shale_server *server);
+void shale_touch_finish(struct shale_server *server);
+
+/* transient_seat.c */
+bool shale_transient_seats_init(struct shale_server *server);
+void shale_transient_seats_finish(struct shale_server *server);
+void shale_transient_seats_reconfigure(struct shale_server *server);
+/* Moves the cursors to the new server->cursor_mgr; call it before the old one is freed. */
+void shale_transient_seats_cursor_configure(struct shale_server *server);
+bool shale_transient_seats_update(struct shale_server *server); /* true: one lost its focus */
+bool shale_transient_seats_focuses(struct shale_server *server, struct shale_toplevel *toplevel);
+bool shale_transient_seats_add_device(struct shale_server *server, struct wlr_seat *seat,
+				      struct wlr_input_device *device, struct wlr_output *output);
+
+/* triggers.c */
+/* triggers.c: XKB_KEY_NoSymbol when the name is none. */
+xkb_keysym_t shale_trigger_from_name(const char *name);
+bool shale_trigger_has_release(xkb_keysym_t sym);
+bool shale_trigger_is_switch(xkb_keysym_t sym);
+/* True when a binding took the event, so no window gets it. */
+bool shale_trigger_button(struct shale_server *server,
+			  const struct wlr_pointer_button_event *event);
+bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_axis_event *event);
+void shale_trigger_new_switch(struct shale_server *server, struct wlr_input_device *input);
+xkb_keysym_t shale_gesture_sym(enum shale_gesture gesture, unsigned fingers);
+/* "swipe:3:left"; XKB_KEY_NoSymbol for anything else. */
+xkb_keysym_t shale_gesture_from_name(const char *name);
+
+#endif /* SHALE_INPUT_INPUT_H */

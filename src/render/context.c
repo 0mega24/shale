@@ -8,6 +8,7 @@
 
 #include <wlr/render/egl.h>
 #include <wlr/render/swapchain.h>
+#include <wlr/xwayland.h>
 
 #define GIVE_BACK (16 << 20)
 

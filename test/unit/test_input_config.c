@@ -7,6 +7,7 @@
 #include <wlr/backend/interface.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
+#include <wlr/types/wlr_cursor.h>
 #include "shale.h"
 /* Each state that takes the input from the windows, alone. */
 static void test_modal_states(void) {

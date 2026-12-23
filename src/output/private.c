@@ -12,6 +12,7 @@
 #include <wlr/render/wlr_texture.h>
 #include <wlr/util/region.h>
 #include <wlr/util/transform.h>
+#include <wlr/xwayland.h>
 
 #include "shale.h"
 

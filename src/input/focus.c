@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include <wlr/xwayland.h>
 
 #include "shale.h"
 

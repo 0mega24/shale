@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#ifndef SHALE_CONFIG_CONFIG_H
+#define SHALE_CONFIG_CONFIG_H
+
+#include "render/render.h"
+
+struct shale_binding;
+struct shale_monitor;
+
+/* Small value types that stand in for adjacent same-typed parameters. */
+struct shale_config_kv {
+	const char *key;
+	const char *value;
+};
+
+#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
+
+struct shale_config_entry {
+	char key[128];
+	char value[256];
+	bool from_lua;
+	struct wl_list link;
+	uint32_t hash;
+	struct shale_config_entry *hash_next;
+};
+
+#define SHALE_CONFIG_BUCKETS 512
+
+struct shale_config {
+	struct wl_list entries; /* shale_config_entry.link */
+
+	/* Hashed index over entries: effects code reads config on every
+	 * client commit, so lookups must not scan the list. */
+	struct shale_config_entry *buckets[SHALE_CONFIG_BUCKETS];
+
+	/* Scoped keys ("desktop:", "monitor:") present, so scoped
+	 * reads can skip building and probing keys that cannot exist. */
+	unsigned scoped_desktop, scoped_monitor;
+
+	/* Set while a Lua reload applies its configs: the reload reconfigures input once at the
+	 * end, so the order of keyboard keys cannot matter. */
+	bool defer_input;
+};
+
+#define SHALE_MAX_CONFIG_ERRORS 32
+
+/* What the last init.lua load reported, in order. text holds the first SHALE_MAX_CONFIG_ERRORS,
+ * count is all of them. */
+struct shale_config_errors {
+	char text[SHALE_MAX_CONFIG_ERRORS][512];
+	int count;
+};
+
+/* Reads one config value for a check that runs before the value is stored. */
+typedef const char *(*shale_setting_get)(void *ctx, const char *key);
+
+/* "device:NAME:KEY" with the longest name and key. The store takes keys up to 127 bytes. */
+#define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 136)
+
+struct shale_config_device {
+	const char *name;
+	const char *type; /* or NULL */
+};
+
+/* config.c */
+void shale_config_init(struct shale_server *server);
+void shale_config_finish(struct shale_server *server);
+const char *shale_config_get(struct shale_server *server, const char *key);
+/* Checks key and value against the config schema. False with a message in err when the key is
+ * unknown or the value does not fit its type. Every config write calls it. */
+bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
+bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
+bool shale_config_set(struct shale_server *server, const char *key, const char *value);
+bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
+/* Reapplies what a config write touches. A NULL key means that any key may have changed. */
+void shale_config_applied(struct shale_server *server, const char *key);
+/* Every Lua-owned key that is not in keep takes its built-in default again, or goes when it has
+ * none. Returns true if there was one. */
+bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
+				  size_t count);
+/* The key of a setting for one input device. match is its name, or "type:" and its type. */
+void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key);
+/* The value for the name, else for the type, else the global one. */
+const char *shale_config_get_for_device(struct shale_server *server,
+					struct shale_config_device device, const char *key);
+/* The built-in default of a global key, or NULL for a scoped or dynamic key. */
+const char *shale_config_default(const char *key);
+const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
+					 const char *key);
+/* The setting of its workspace, else of its monitor, else the global one. */
+const char *shale_config_get_for_desktop(struct shale_server *server, struct shale_desktop *d,
+					 const char *key);
+/* from_lua marks the entry as owned by the Lua config, so a reload clears it. */
+bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
+				  struct shale_config_kv kv, bool from_lua);
+/* For all sections of the workspace. */
+bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desktop *d,
+				  struct shale_config_kv kv, bool from_lua);
+double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
+int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
+bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
+void shale_config_get_color(struct shale_server *server, const char *key, float out[4]);
+double shale_config_get_double_for_desktop(struct shale_server *server, struct shale_desktop *d,
+					   const char *key, double fallback);
+int shale_config_get_int_for_desktop(struct shale_server *server, struct shale_desktop *d,
+				     const char *key, int fallback);
+/* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
+bool shale_config_parse_bool(const char *text, bool *value);
+/* The border_width setting, never negative. NULL: the global one. */
+int shale_desktop_border_width(struct shale_server *server, struct shale_desktop *d);
+bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale_desktop *d,
+				       const char *key, bool fallback);
+void shale_config_get_color_for_desktop(struct shale_server *server, struct shale_desktop *d,
+					const char *key, float out[4]);
+
+/* lua_apply.c */
+void shale_autostart_run(struct shale_server *server);
+
+/* lua_calls.c */
+/* Calls the function of the bind. It can remove the bind and change anything that a command can. */
+void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b);
+
+/* lua_hooks.c */
+/* Calls the functions of on() for what changed in the last turn. call = false: only takes note of
+ * it. */
+void shale_lua_run_hooks(struct shale_server *server, bool call);
+bool shale_lua_has_hook(struct shale_server *server, unsigned int kinds); /* shale_events_kind */
+
+/* lua_load.c */
+void shale_lua_init(struct shale_server *server);
+void shale_lua_finish(struct shale_server *server);
+bool shale_lua_reload(struct shale_server *server);
+/* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
+ * each error on stderr and returns the exit status. */
+int shale_lua_check(const char *path);
+
+#endif /* SHALE_CONFIG_CONFIG_H */

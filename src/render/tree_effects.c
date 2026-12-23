@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <fnmatch.h>
+#include <scenefx/types/fx/clipped_region.h>
+#include <scenefx/types/wlr_scene.h>
 #include <stdio.h>
 #include <string.h>
-#include <scenefx/types/fx/clipped_region.h>
 #include <wlr/types/wlr_compositor.h>
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/xwayland.h>
 
 #include "base/geometry.h"
 #include "shale.h"

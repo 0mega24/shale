@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include <wlr/xwayland.h>
 
 #include "base/geometry.h"
 #include "shale.h"

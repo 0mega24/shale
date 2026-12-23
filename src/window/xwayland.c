@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <poll.h>
+#include <scenefx/types/wlr_scene.h>
 #include <stdlib.h>
 #include <string.h>
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/util/log.h>
-#include <xcb/xproto.h>
 #include <wlr/xwayland.h>
+#include <xcb/xproto.h>
 
 #include "shale.h"
 

@@ -17,7 +17,7 @@ static int failures;
 		}                                                                                  \
 	} while (0)
 
-/* The seat.c button path: the overview may consume the event first. */
+/* The button path of input/pointer.c: the overview may consume the event first. */
 static void button(struct shale_server *server, bool pressed) {
 	if (shale_overview_handle_button(server, BTN_LEFT, pressed)) {
 		return;

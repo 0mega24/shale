@@ -2,6 +2,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
+#include <wlr/xwayland.h>
 
 #include "shale.h"
 
