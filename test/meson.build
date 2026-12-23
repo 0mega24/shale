@@ -473,10 +473,13 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_VRR_SO': shared_library('fake_vrr', 'fake_vrr.c', dependencies: [wlroots, wayland_server]),
                         'SCREEN_MEMORY_SO': shared_library('screen_memory', 'screen_memory.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_INPUT_SO': shared_library('fake_input', 'fake_input.c', 'fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
+      contract_tests += {'name': 'vrr', 'prog': 'contract/vrr.py', 'bins': ['WAYLAND_CLIENT_BIN', 'FAKE_VRR_SO'],
+                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endif
     contract_tests += {'name': 'stream_commands', 'prog': 'contract/stream_commands.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}

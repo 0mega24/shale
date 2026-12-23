@@ -534,6 +534,10 @@ static void test_monitor_output_fields_validate(void) {
 	CHECK(!shale_lua_reload(&server));
 	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {enabled=\"false\"})\n");
 	CHECK(!shale_lua_reload(&server));
+	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {vrr=\"fullscreen\"})\n");
+	CHECK(shale_lua_reload(&server));
+	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {vrr=\"yes\"})\n");
+	CHECK(!shale_lua_reload(&server));
 
 	teardown_server(&server);
 }
@@ -970,7 +974,7 @@ static void test_bad_item_is_skipped(void) {
 	    {"config(\"animation.curve\", \"bogus\")", "animation.curve", NULL},
 	    {"profile(\"x\", {open={curve=\"cubic-bezier(9,0,1,1)\"}})",
 	     "profile('x', ...) open: invalid curve", NULL},
-	    {"monitor(\"G:H:I\", {vrr=true, scale=1})", "monitor('G:H:I', ...): no field 'vrr'",
+	    {"monitor(\"G:H:I\", {hdr=true, scale=1})", "monitor('G:H:I', ...): no field 'hdr'",
 	     NULL},
 	    {"monitor(\"G:H:I\", {mode=1920})", "mode", NULL},
 	    {"monitor(\"G:H:I\", {pos={1}})", "pos", NULL},

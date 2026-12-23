@@ -30,6 +30,7 @@ shale_lib_sources = files(
 	'overview.c',
   'move_chord.c',
   'mirror.c',
+  'vrr.c',
   'private.c',
   'fx.c',
   'output.c',

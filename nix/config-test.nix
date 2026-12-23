@@ -68,6 +68,7 @@ let
     monitors."DEL:U2720Q:ABC123" = {
       name = "desk";
       scale = 1.5;
+      vrr = "fullscreen";
       pos = [
         0
         (-1440)
@@ -192,6 +193,7 @@ let
     "a rule without a pattern" = refused { rules = [ { desktop = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
     "a scale that shale does not take" = refused { monitors.a.scale = 9; };
+    "a refresh rate that shale does not know" = refused { monitors.a.vrr = "yes"; };
     "a monitor with an empty desktop list" = refused { monitors.a.desktop = [ ]; };
     "a fraction of a pixel in an animation" = refused { profiles.a.open.offset_dx = 0.5; };
     "an unknown setting of a scope" = refused { scopes.desk.no_such = 1; };

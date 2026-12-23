@@ -124,6 +124,14 @@ char *ipc_json_tree(struct shale_server *server, struct shale_node *root) {
 	return sb.data;
 }
 
+static void append_vrr(struct strbuf *sb, const struct shale_output *output) {
+	struct shale_vrr_state vrr = shale_vrr_get_state(output);
+	sb_appendf(sb, ",\"vrr\":{\"supported\":%s,\"setting\":\"%s\",\"active\":%s}}",
+		   vrr.supported ? "true" : "false",
+		   ipc_name_of(ipc_vrr_settings, (int)vrr.setting, "off"),
+		   vrr.active ? "true" : "false");
+}
+
 char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
 			struct shale_desktop *scope_d) {
 	if (scope_d != NULL) {
@@ -174,11 +182,12 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 			   ",\"scale\":%.4f,\"enabled\":%s,"
 			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
 			   "\"height\":%d},\"content_rectangle\":{\"x\":%d,\"y\":%d,"
-			   "\"width\":%d,\"height\":%d}}",
+			   "\"width\":%d,\"height\":%d}",
 			   m->output != NULL ? m->output->wlr_output->scale : 1.0,
 			   m->output != NULL && m->output->wlr_output->enabled ? "true" : "false",
 			   m->rectangle.x, m->rectangle.y, m->rectangle.width, m->rectangle.height,
 			   content.x, content.y, content.width, content.height);
+		append_vrr(&sb, m->output);
 	}
 	/* Mirrors have no logical monitor; list them so shells can tell which
 	 * wl_output only clones another (`mirror_of` is the source connector).
@@ -219,9 +228,10 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 			   ",\"mirror_frames\":%u,\"mirror_showing\":%s,"
 			   "\"mirror_region\":%s,\"scale\":%.4f,"
 			   "\"enabled\":true,\"rectangle\":"
-			   "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}}",
+			   "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}",
 			   output->mirror_frames, output->mirror_showing ? "true" : "false",
 			   output->mirror_region ? "true" : "false", o->scale, x, y, width, height);
+		append_vrr(&sb, output);
 	}
 	sb_append(&sb, "]");
 	return sb.data;

@@ -403,6 +403,7 @@ Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. Wi
 | `pos` | `{x, y}` | Integer layout coordinates |
 | `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
+| `vrr` | string | Variable refresh rate: `off` (default), `on`, or `fullscreen`, only while a fullscreen window is on the screen. A screen without support gets a line in the log and no error. See `--vrr` in [the IPC page](ipc.md) |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
 | `desktop` | string array | Desktops of the output, in this order |

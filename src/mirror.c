@@ -314,7 +314,7 @@ void shale_mirror_render(struct shale_output *output) {
 		output->lock_frame_pending = true;
 		output->lock_commit_seq = wo->commit_seq + 1;
 	}
-	ok = ok && wlr_output_commit_state(wo, &state);
+	ok = ok && shale_vrr_commit(output, &state);
 	wlr_output_state_finish(&state);
 	if (!ok) {
 		if (lock_attempt) {

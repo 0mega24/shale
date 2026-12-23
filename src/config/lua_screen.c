@@ -2,13 +2,14 @@
 #include <string.h>
 
 #include "config/lua_internal.h"
+#include "ipc.h"
 
 /* The monitor() option of each profile field. */
 const char *const shale_lua_monitor_fields[] = {
     [MON_PROFILE_POS] = "pos",	       [MON_PROFILE_MODE] = "mode",
     [MON_PROFILE_SCALE] = "scale",     [MON_PROFILE_TRANSFORM] = "transform",
     [MON_PROFILE_ENABLED] = "enabled", [MON_PROFILE_DESKTOPS] = "desktop",
-    [MON_PROFILE_NAME] = "name",
+    [MON_PROFILE_NAME] = "name",       [MON_PROFILE_VRR] = "vrr",
 };
 
 #define MONITOR_FIELD_COUNT (sizeof(shale_lua_monitor_fields) / sizeof(shale_lua_monitor_fields[0]))
@@ -75,7 +76,7 @@ static int monitor_item(lua_State *L) {
 	    [MON_PROFILE_POS] = LUA_TTABLE,	  [MON_PROFILE_MODE] = LUA_TSTRING,
 	    [MON_PROFILE_SCALE] = LUA_TNUMBER,	  [MON_PROFILE_TRANSFORM] = LUA_TSTRING,
 	    [MON_PROFILE_ENABLED] = LUA_TBOOLEAN, [MON_PROFILE_DESKTOPS] = LUA_TTABLE,
-	    [MON_PROFILE_NAME] = LUA_TSTRING,
+	    [MON_PROFILE_NAME] = LUA_TSTRING,	  [MON_PROFILE_VRR] = LUA_TSTRING,
 	};
 	const char *name = shale_lua_key_name(L, 2);
 	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, name);
@@ -117,6 +118,15 @@ static int monitor_item(lua_State *L) {
 			return luaL_error(L, "invalid transform '%s'", lua_tostring(L, 3));
 		}
 		break;
+	case MON_PROFILE_VRR: {
+		int setting;
+		if (!ipc_value_of(ipc_vrr_settings, lua_tostring(L, 3), &setting)) {
+			return luaL_error(L, "vrr must be off, on or fullscreen, not '%s'",
+					  lua_tostring(L, 3));
+		}
+		v.vrr = (enum shale_vrr)setting;
+		break;
+	}
 	case MON_PROFILE_ENABLED:
 		v.enabled = lua_toboolean(L, 3);
 		break;

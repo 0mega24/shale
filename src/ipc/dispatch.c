@@ -839,6 +839,11 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			config.transform = act->transform;
 			has_output_action = true;
 			break;
+		case MACT_VRR:
+			config.has_vrr = true;
+			config.vrr = (enum shale_vrr)act->vrr;
+			has_output_action = true;
+			break;
 		case MACT_ENABLED:
 			config.has_enabled = true;
 			config.enabled = act->enabled;
@@ -857,13 +862,19 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 				"logical monitor actions");
 	}
 	if (config.has_enabled && !config.enabled &&
-	    (config.has_mode || config.has_scale || config.has_transform || config.has_position)) {
+	    (config.has_mode || config.has_scale || config.has_transform || config.has_position ||
+	     config.has_vrr)) {
 		return resp_err("--enabled false cannot be combined with other "
 				"output settings");
 	}
 	if (has_output_action) {
 		if (output == NULL) {
 			return resp_err("no such output");
+		}
+		if (config.has_vrr && config.vrr != SHALE_VRR_OFF &&
+		    !output->wlr_output->adaptive_sync_supported) {
+			return resp_err("%s has no variable refresh rate",
+					output->wlr_output->name);
 		}
 		char err[256];
 		bool was_unbound = output->monitor == NULL;
@@ -985,6 +996,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		case MACT_SCALE:
 		case MACT_POS:
 		case MACT_TRANSFORM:
+		case MACT_VRR:
 		case MACT_ENABLED:
 		case MACT_PRIMARY:
 		case MACT_MIRROR:

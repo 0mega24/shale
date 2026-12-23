@@ -22,6 +22,7 @@ struct shale_screen_record {
 	struct wlr_box box, area; /* of the last time that it was connected, as the next line */
 	float scale;
 	enum wl_output_transform transform;
+	struct shale_vrr_state vrr;
 };
 
 /* A group, or a desktop that is in no group. */
@@ -118,6 +119,7 @@ enum shale_field_kind {
 	SHALE_FIELD_BOOL,
 	SHALE_FIELD_BOX,
 	SHALE_FIELD_TRANSFORM,
+	SHALE_FIELD_VRR,
 	SHALE_FIELD_WORD,  /* an enum */
 	SHALE_FIELD_FLAGS, /* bits */
 	SHALE_FIELD_IDLE,  /* from here on: changes with what session.c writes */

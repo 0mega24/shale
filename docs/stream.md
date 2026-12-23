@@ -25,7 +25,8 @@ client: {"type":"watch"}
 shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
-         "scale":1.0,"transform":"normal"}},
+         "scale":1.0,"transform":"normal",
+         "vrr":{"supported":false,"setting":"off","active":false}}},
          "workspaces":{"65537":{"id":65537,"name":"1"},"65538":{"id":65538,"name":"2"}},
          "sections":{"2":{"id":2,"name":"1","workspace":65537,"screen":1,"order":0,"layout":"tiled","shown":true},
          "3":{"id":3,"name":"2","workspace":65538,"screen":1,"order":1,"layout":"tiled","shown":false}},
@@ -35,7 +36,8 @@ shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:u
 shale:  {"type":"patch","revision":2,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","role":"","stack":[1],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
-         "scale":1.0,"transform":"normal"}},
+         "scale":1.0,"transform":"normal",
+         "vrr":{"supported":false,"setting":"off","active":false}}},
          "windows":{"1":{"id":1,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
@@ -53,7 +55,8 @@ shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","
 shale:  {"type":"patch","revision":4,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
-         "scale":1.0,"transform":"normal"}},
+         "scale":1.0,"transform":"normal",
+         "vrr":{"supported":false,"setting":"off","active":false}}},
          "windows":{"1":null},"focus":{"window":null,"screen":1,"section":2}}
 ```
 
@@ -95,6 +98,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `primary` | the one that `monitor.primary` names, or else the top-left one. A screen that sleeps stays the primary |
 | `box`, `area` | the whole screen, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
+| `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |
 
 | Workspace | |
 |---|---|

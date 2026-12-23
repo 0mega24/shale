@@ -256,6 +256,16 @@ static void test_monitor_transform_and_enabled(void) {
 	CHECK(enabled_cmd.u.monitor.actions[0].kind == MACT_ENABLED);
 	CHECK(!enabled_cmd.u.monitor.actions[0].enabled);
 
+	char *vrr[] = {"monitor", "--vrr", "fullscreen"};
+	struct ipc_command vrr_cmd;
+	CHECK(parse(vrr, 3, &vrr_cmd));
+	CHECK(vrr_cmd.u.monitor.actions[0].kind == MACT_VRR);
+	CHECK(vrr_cmd.u.monitor.actions[0].vrr == SHALE_VRR_FULLSCREEN);
+	char *bad_vrr[] = {"monitor", "--vrr", "yes"};
+	struct ipc_command bad_vrr_cmd;
+	CHECK(!parse(bad_vrr, 3, &bad_vrr_cmd));
+	CHECK(!parse(bad_vrr, 2, &bad_vrr_cmd));
+
 	char *bad_transform[] = {"monitor", "--transform", "45"};
 	struct ipc_command bad_transform_cmd;
 	CHECK(!parse(bad_transform, 3, &bad_transform_cmd));

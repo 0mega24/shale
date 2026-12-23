@@ -30,6 +30,9 @@ const struct ipc_name ipc_dirs[] = {
 const struct ipc_name ipc_layouts[] = {
     {DESKTOP_TILED, "tiled"}, {DESKTOP_MONOCLE, "monocle"}, {0, NULL}};
 
+const struct ipc_name ipc_vrr_settings[] = {
+    {SHALE_VRR_OFF, "off"}, {SHALE_VRR_ON, "on"}, {SHALE_VRR_FULLSCREEN, "fullscreen"}, {0, NULL}};
+
 const struct ipc_name ipc_role_policies[] = {
     {ROLE_POLICY_PARK, "park"},
     {ROLE_POLICY_COLLAPSE, "collapse"},

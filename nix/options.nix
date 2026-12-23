@@ -153,6 +153,11 @@ let
       "flipped-180"
       "flipped-270"
     ]) "Rotation.";
+    vrr = optional (types.enum [
+      "off"
+      "on"
+      "fullscreen"
+    ]) "Variable refresh rate. `fullscreen` has it only while a fullscreen window is on the output.";
     enabled = optional types.bool "Whether the output is on.";
     desktop = optional (types.nonEmptyListOf types.str) "Desktops of the output, in this order.";
   };
