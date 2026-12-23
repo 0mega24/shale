@@ -70,7 +70,7 @@ NODE = [
     ('layers', 'open a; ' + '; '.join(f'node -l {to}; is a layer {to}' for to in ('below', 'normal', 'above'))),
     # the focus, and what is on the monitor
     ('hidden gives the focus away', f'{AB}; node a -f; focus a; node a -g hidden=on; focus b; node b -g hidden=on; focus -; '
-     'node a -g hidden=off; focus -; node b -f; focus b; flags b'),
+     'node a -g hidden=off; focus a; node b -f; focus b; flags b'),
     ('only a window that is not hidden, on a subspace that is shown, is drawn', f'{AB}; node b -w far; '
      'is b visible False; node b -g hidden=on; is b visible False; node b -g hidden=off; is b visible False; '
      'node a -t floating; is a visible True; node a -g hidden=on; is a visible False; node a -t tiled; is a visible False; '

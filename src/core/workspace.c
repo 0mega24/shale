@@ -153,6 +153,37 @@ void shale_core_subspace_touch(struct shale_model *model, shale_id id) {
 	}
 }
 
+bool shale_core_subspace_focus(struct shale_model *model, shale_id id) {
+	const struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+	if (subspace == NULL) {
+		return false;
+	}
+	shale_core_subspace_open(model, id);
+	if (model->now.monitors[shale_id_row(model->now.focus_monitor)].workspace == 0) {
+		open_on_unlisted(model, id);
+	}
+	struct shale_core_monitor *monitor =
+	    shale_core_monitor_find(model, model->now.subspaces[shale_id_row(id)].monitor);
+	if (monitor == NULL) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	const struct shale_window *focus = shale_window_find(model, model->focus);
+	if (focus == NULL || focus->subspace != id ||
+	    !model->now.windows[shale_id_row(focus->id)].visible) {
+		model->focus = 0;
+		model->focus_subspace = id;
+		model->focus_empty = true;
+	}
+	if (!model->now.subspaces[shale_id_row(id)].visible) {
+		shale_workspace_touch(model, subspace->workspace);
+	}
+	monitor->focused = ++model->clock;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
 shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused) {
 	const struct shale_core_subspace *now = shale_core_subspace_find(model, focused);
 	shale_id last = 0;

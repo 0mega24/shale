@@ -359,10 +359,6 @@ void shale_tiled_move_finish(struct shale_server *server) {
 }
 
 void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved) {
-	struct shale_subspace *owner = shale_node_owning_subspace(server, moved->node);
-	if (owner != NULL && owner->monitor != NULL) {
-		shale_monitor_focus(server, owner->monitor);
-	}
 	shale_focus_toplevel(moved, shale_toplevel_surface(moved));
-	shale_refocus_monitor(server);
+	shale_refocus(server);
 }

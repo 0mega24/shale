@@ -239,18 +239,6 @@ struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx,
 	return best;
 }
 
-void shale_subspace_set_current(struct shale_server *server, struct shale_subspace *d) {
-	struct shale_monitor *m = d->monitor;
-	if (d->beside) {
-		m->subspace->beside = true;
-		d->beside = false;
-		m->subspace = d;
-	}
-	server->mon = m;
-	shale_placement_tell_focus(server);
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
-}
-
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->node == NULL) {
@@ -329,41 +317,16 @@ struct wlr_box shale_subspace_full_rect(struct shale_subspace *d) {
 	return shale_monitor_content_rect(d->monitor);
 }
 
-static void focus_subspace_window(struct shale_server *server, struct shale_subspace *d);
-static void clear_keyboard_focus(struct shale_server *server);
-
-/* Focus a window that the focused monitor shows, or none. */
-static void focus_monitor_window(struct shale_server *server) {
-	struct shale_monitor *m = server->mon;
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		if (d->beside && shale_subspace_focus_target(server, m->subspace) == NULL &&
-		    shale_subspace_focus_target(server, d) != NULL) {
-			shale_subspace_set_current(server, d);
-		}
-	}
-	if (m->subspace != NULL) {
-		focus_subspace_window(server, m->subspace);
-	} else {
-		clear_keyboard_focus(server);
-	}
-}
-
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	/* A parked or suspended monitor shows nothing: focus there would hide new windows. */
 	if (m == NULL || m->output == NULL) {
 		return false;
 	}
-	server->mon = m;
-	shale_placement_tell_focus(server);
+	shale_core_monitor_focus(&server->model, m->core_monitor);
+	shale_focus_sync(server);
 	shale_layer_forget_focus(server);
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);
-	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
-	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
-	if (!busy ||
-	    (m->subspace != NULL && shale_subspace_focus_target(server, m->subspace) != NULL)) {
-		focus_monitor_window(server);
-	}
+	shale_focus_give(server);
 	shale_tree_relayout_monitor(server, m);
 	return true;
 }
@@ -435,58 +398,6 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 	return shale_monitor_live(m) ? m : NULL;
 }
 
-/* The window with the keyboard, also behind the session lock. */
-static struct shale_toplevel *focus_holder(const struct shale_server *server) {
-	return server->session_locked ? server->restore_focus : server->focused_toplevel;
-}
-
-void shale_refocus(struct shale_server *server) {
-	shale_pointer_follow(server, false);
-	struct shale_monitor *m = shale_monitor_showing(server, focus_holder(server));
-	if (m != NULL) {
-		server->mon = m;
-		if (server->session_locked) {
-			return;
-		}
-		/* A fullscreen window that came to this subspace can cover the focused one. */
-		struct shale_toplevel *cover =
-		    server->focused_toplevel->scratchpad_entry == NULL
-			? shale_toplevel_covered_by(server, server->focused_toplevel)
-			: NULL;
-		if (cover != NULL) {
-			shale_focus_toplevel(cover, shale_toplevel_surface(cover));
-		}
-		return;
-	}
-	if (!shale_monitor_live(server->mon)) {
-		m = shale_placement_focused(server);
-		if (m != NULL) {
-			server->mon = m;
-		} else if (server->mon == NULL || !server->mon->listed) {
-			server->mon = server->mon_head;
-		}
-	}
-	/* Without a focused window, a focused surface is a layer surface: it keeps the keyboard. */
-	if (server->seat == NULL || (!server->session_locked && server->focused_toplevel == NULL &&
-				     server->seat->keyboard_state.focused_surface != NULL)) {
-		return;
-	}
-	if (server->mon == NULL || server->mon->output == NULL) {
-		clear_keyboard_focus(server);
-	} else {
-		focus_monitor_window(server);
-	}
-}
-
-void shale_refocus_monitor(struct shale_server *server) {
-	struct shale_monitor *m = shale_monitor_showing(server, focus_holder(server));
-	if (m == NULL || !shale_monitor_live(server->mon)) {
-		shale_refocus(server);
-	} else if (m != server->mon) {
-		focus_monitor_window(server);
-	}
-}
-
 void shale_monitor_place(struct shale_server *server, struct shale_monitor *m) {
 	shale_placement_update(server);
 	/* A window that opened while no monitor was here is not drawn yet. */
@@ -512,71 +423,6 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	shale_refocus(server);
 }
 
-static struct shale_toplevel *last_floating_toplevel(struct shale_server *server,
-						     struct shale_subspace *d) {
-	struct shale_floating_entry *entry;
-	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
-		if (entry->subspace == d && entry->visits == 0 && entry->toplevel != NULL &&
-		    entry->toplevel->node != NULL && !(entry->toplevel->flags & NODE_FLAG_HIDDEN)) {
-			return entry->toplevel;
-		}
-	}
-	return NULL;
-}
-
-struct shale_toplevel *shale_subspace_focus_target(struct shale_server *server,
-						   struct shale_subspace *d) {
-	struct shale_toplevel *target = last_floating_toplevel(server, d);
-	if (!d->focus_floating || target == NULL) {
-		struct shale_node *n = d->focus;
-		if (n == NULL || n->client == NULL || (n->client->flags & NODE_FLAG_HIDDEN)) {
-			for (n = shale_first_extrema(d->root); n != NULL;
-			     n = shale_next_leaf(n, d->root)) {
-				if (n->client != NULL && !(n->client->flags & NODE_FLAG_HIDDEN)) {
-					break;
-				}
-			}
-		}
-		if (n != NULL) {
-			target = n->client;
-		}
-	}
-	struct shale_toplevel *cover =
-	    target != NULL ? shale_toplevel_covered_by(server, target) : NULL;
-	return cover != NULL ? cover : target;
-}
-
-static void focus_subspace_window(struct shale_server *server, struct shale_subspace *d) {
-	struct shale_toplevel *target = shale_subspace_focus_target(server, d);
-	if (server->session_locked) {
-		server->restore_focus = target;
-		return;
-	}
-	if (target != NULL) {
-		shale_focus_toplevel(target, shale_toplevel_surface(target));
-		return;
-	}
-	clear_keyboard_focus(server);
-}
-
-static void clear_keyboard_focus(struct shale_server *server) {
-	if (server->session_locked) {
-		server->restore_focus = NULL;
-	}
-	if (server->seat == NULL || server->session_locked || shale_layer_focus_exclusive(server)) {
-		return;
-	}
-	struct shale_toplevel *previous = server->focused_toplevel;
-	server->focused_toplevel = NULL;
-	shale_keyboard_enter(server, NULL);
-	if (previous != NULL) {
-		shale_toplevel_set_activated(previous, false);
-		shale_border_update(previous, false);
-		shale_effects_apply_toplevel(previous);
-	}
-	shale_scratchpad_hide_others(server, NULL);
-}
-
 bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d) {
 	if (d == NULL) {
 		return false;
@@ -590,14 +436,7 @@ bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d) 
 	shale_placement_open(server, d);
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
-	if (shale_subspace_shown(d)) {
-		shale_subspace_set_current(server, d);
-		return true;
-	}
-	shale_placement_show(server, d);
-	shale_subspace_set_current(server, d);
-	shale_protocols_update_idle(server);
-	shale_pointer_rebase(server);
+	shale_placement_focus_subspace(server, d);
 	return true;
 }
 
@@ -607,21 +446,25 @@ bool shale_subspace_focus(struct shale_server *server, struct shale_subspace *d)
 	if (!shale_subspace_show(server, d)) {
 		return false;
 	}
-	if (!focused) {
-		focus_subspace_window(server, d);
+	if (focused) {
+		shale_refocus(server); /* a scratchpad window can have had it; a layer keeps it */
+	} else {
+		shale_focus_give(server);
 	}
 	return true;
 }
 
 bool shale_workspace_show_all(struct shale_server *server, const char *name) {
+	const struct shale_subspace *before = shale_focused_subspace(server);
 	if (!shale_placement_show_workspace(server, name)) {
 		return false;
 	}
 	/* The focus stays on its monitor, also when that has no part of the workspace. */
-	if (server->mon != NULL) {
-		shale_subspace_focus(server, server->mon->subspace);
+	shale_refocus_monitor(server);
+	if (shale_focused_subspace(server) != before) {
+		shale_layer_forget_focus(server);
+		shale_focus_give(server);
 	}
-	shale_refocus(server);
 	return true;
 }
 
@@ -666,9 +509,6 @@ bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
 	}
 	shale_core_subspace_swap(&server->model, a->core_subspace, b->core_subspace);
 	shale_tree_sync(server);
-	bool focus_floating = a->focus_floating;
-	a->focus_floating = b->focus_floating;
-	b->focus_floating = focus_floating;
 	swap_floating(server, a, b);
 	redraw(server, a);
 	redraw(server, b);

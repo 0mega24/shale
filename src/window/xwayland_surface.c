@@ -155,10 +155,12 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_keyboard_enter(server, NULL);
 		struct wlr_xwayland_surface *x11_parent = toplevel->xwayland_surface->parent;
 		struct shale_toplevel *parent = x11_parent != NULL ? x11_parent->data : NULL;
-		if (parent != NULL && parent->node != NULL && (parent->flags & NODE_FLAG_HIDDEN)) {
-			shale_refocus(server); /* nobody asked for the hidden parent */
-		} else if (parent != NULL) {
+		bool hidden = parent != NULL && parent->node != NULL &&
+			      (parent->flags & NODE_FLAG_HIDDEN); /* nobody asked for it */
+		if (parent != NULL && !hidden) {
 			shale_toplevel_activate_visible(parent);
+		} else {
+			shale_refocus(server);
 		}
 	}
 }
@@ -431,6 +433,7 @@ static void xwayland_surface_set_parent(struct wl_listener *listener, void *data
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
 	shale_private_update(top->server);
+	shale_placement_tell_parent(top);
 	shale_foreign_toplevel_update(top);
 }
 static void xwayland_surface_size_hints(struct wl_listener *listener, void *data) {

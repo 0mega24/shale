@@ -442,16 +442,17 @@ static const struct shale_core_monitor *newest_monitor(const struct shale_model 
 	return newest;
 }
 
-/* The newest window of the workspace that the monitor shows, not below a fullscreen one. A sticky
- * window of another workspace is only a guest there. */
+/* The newest window of the workspace that the monitor shows, or of one subspace of it, not below a
+ * fullscreen one. A sticky window of another workspace is only a guest there. */
 static const struct shale_window *newest_window(const struct shale_model *model,
 						const struct shale_arrangement *result,
-						shale_id monitor) {
+						shale_id monitor, shale_id subspace) {
 	const struct shale_window *newest = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
 		if (place->visible && !place->covered && place->monitor == monitor &&
 		    result->subspaces[shale_id_row(window->subspace)].visible &&
+		    (subspace == 0 || window->subspace == subspace) &&
 		    (newest == NULL || is_newer(model, window, newest))) {
 			newest = window;
 		}
@@ -459,7 +460,8 @@ static const struct shale_window *newest_window(const struct shale_model *model,
 	return newest;
 }
 
-/* 6. The stored focus if it is visible, else the newest monitor: its newest window. */
+/* 6. The stored focus if it is visible, else the newest monitor: its newest window, first of the
+ * subspace that had the focus. */
 static void place_focus(const struct shale_model *model, struct shale_arrangement *result) {
 	const struct shale_core_monitor *monitor = newest_monitor(model);
 	const struct shale_window *focus = shale_window_find(model, model->focus);
@@ -484,7 +486,21 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	}
 	const struct shale_core_monitor_place *shown =
 	    &result->monitors[shale_id_row(result->focus_monitor)];
-	const struct shale_window *newest = newest_window(model, result, result->focus_monitor);
+	const struct shale_core_subspace *last =
+	    shale_core_subspace_find(model, model->focus_subspace);
+	if (last != NULL &&
+	    (!result->subspaces[shale_id_row(last->id)].visible ||
+	     result->subspaces[shale_id_row(last->id)].monitor != result->focus_monitor)) {
+		last = NULL;
+	}
+	const struct shale_window *newest = NULL;
+	if (last != NULL) {
+		newest = newest_window(model, result, result->focus_monitor, last->id);
+	}
+	bool stays_empty = last != NULL && model->focus_empty && shown->cover == 0;
+	if (newest == NULL && !stays_empty) {
+		newest = newest_window(model, result, result->focus_monitor, 0);
+	}
 	if (result->focus == 0 && newest != NULL) {
 		result->focus = newest->id;
 	}
@@ -494,25 +510,29 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 		result->focus_subspace = focus->subspace;
 	} else if (newest != NULL) {
 		result->focus_subspace = newest->subspace;
+	} else if (last != NULL) {
+		result->focus_subspace = last->id;
 	} else {
 		result->focus_subspace = shale_core_subspace_find_for(
 		    model, result, shown->workspace, result->focus_monitor);
 	}
 }
 
-/* 7. Scratch windows wait on the focused monitor, and the focused one is visible. */
+/* 7. Scratch windows wait on the focused monitor. One is visible while it or a dialog of it has the
+ * focus. */
 static void place_scratch(const struct shale_model *model, struct shale_arrangement *result) {
 	const struct shale_core_monitor *monitor =
 	    shale_core_monitor_find(model, result->focus_monitor);
 	struct shale_box area = monitor != NULL ? monitor->area : PARKED_AREA;
 	struct shale_box box = {0, 0, (int)(area.width * model->layout.scratch_width),
 				(int)(area.height * model->layout.scratch_height)};
+	const struct shale_window *focus = shale_window_find(model, result->focus);
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->mode == SHALE_WINDOW_SCRATCH) {
-			result->windows[shale_id_row(window->id)] =
-			    (struct shale_window_place){.monitor = result->focus_monitor,
-							.visible = window->id == result->focus,
-							.box = center_box(box, area)};
+			result->windows[shale_id_row(window->id)] = (struct shale_window_place){
+			    .monitor = result->focus_monitor,
+			    .visible = shale_window_is_in_family(model, focus, window->id),
+			    .box = center_box(box, area)};
 		}
 	}
 }

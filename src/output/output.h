@@ -286,18 +286,9 @@ bool shale_monitor_live(const struct shale_monitor *m);
 /* The live monitor that shows t, or NULL. */
 struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
-/* The last step of a hotplug or workspace change. A focused window still on screen keeps the
- * keyboard and its monitor is the focused one; else a live monitor is, with a window it shows or
- * none. */
-void shale_refocus(struct shale_server *server);
-/* After a window moved: the focused monitor stays, and when the focused window is not on it, the
- * keyboard goes to a window there, or to none. */
-void shale_refocus_monitor(struct shale_server *server);
 /* The windows of a subspace, not its borders in the tree. */
 void shale_subspace_set_visible(struct shale_server *server, struct shale_subspace *d,
 				bool visible);
-/* The focus is on this shown subspace, and new windows go there. */
-void shale_subspace_set_current(struct shale_server *server, struct shale_subspace *d);
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);
@@ -316,8 +307,6 @@ bool shale_string_is_monitor_identity(const char *s);
 bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d);
 /* The same, and the last window of the subspace gets the keyboard. */
 bool shale_subspace_focus(struct shale_server *server, struct shale_subspace *d);
-struct shale_toplevel *shale_subspace_focus_target(struct shale_server *server,
-						   struct shale_subspace *d);
 bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
 			 struct shale_subspace *b, char *err, size_t errlen);
 /* Each monitor that has a subspace of the workspace shows it. The focus stays on its monitor.

@@ -423,9 +423,35 @@ def step(rng):
     ))
 
 
+def menu_keeps():
+    """An X11 menu keeps the keyboard when a window behind it hides, and gives it back when it closes."""
+    clients, good = {name: spawn(name) for name in 'PQ'}, True
+    ipc('node', nodes['P'], '-f')
+    ipc('rule', '-a', 'XStep', 'focus=on')
+
+    def focused(what, want):
+        try:
+            wait_until(lambda: [n for n, w in windows().items() if w['focused']] == want, 2)
+        except AssertionError:
+            print(f'FAIL: {what}: the focus is not {want}: {windows()}', file=sys.stderr)
+            return False
+        return True
+    menu, _ = session.start([session.env['X11_CLIENT_BIN'], 'override-redirect', 'on', 'map', 'press'], 'menu')
+    good &= focused('a menu opens', [])
+    ipc('node', nodes['Q'], '-g', 'hidden=on')
+    time.sleep(.2)
+    good &= focused('a window hides behind a menu', [])
+    menu.kill()
+    menu.wait()
+    good &= focused('the menu closes', ['P'])
+    ipc('rule', '-r', 'all')
+    close(clients)
+    return good
+
+
 def cases():
     ok = True
-    for case in fades, below_closed, over_fullscreen, maximizes, slides, undrawn, behind:
+    for case in fades, below_closed, over_fullscreen, maximizes, slides, undrawn, behind, menu_keeps:
         ok &= case()
     menu_gone()
     return ok

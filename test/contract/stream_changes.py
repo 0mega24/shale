@@ -49,7 +49,8 @@ ROWS = [
     ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'subspace': 'two'},
                         'focus': {'window': None, 'subspace': 'two'}}),
-    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),  # it stays, and belongs to this subspace
+    # It stays, belongs to this subspace, and is in front of all the others.
+    ('node {b} -t fullscreen', {'b': {'fullscreen': True}, 'focus': {'window': 'b'}}),
     ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
                         'focus': {'window': 'a', 'subspace': 'one'}}),
     ('node {b} -t floating', {'b': {'fullscreen': False, 'visible': True, 'subspace': 'one'}}),
@@ -62,9 +63,10 @@ ROWS = [
     ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),  # not on another monitor
     ('subspace one -f', {'focus': {'window': 'a', 'monitor': 'left', 'subspace': 'one'}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled', 'flags': ['marked']}}),
-    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),
+    ('node {b} -t fullscreen', {'b': {'fullscreen': True}, 'focus': {'window': 'b'}}),
     ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled', 'fullscreen': False, 'flags': ['marked']}}),
+    ('node {a} -f', {'focus': {'window': 'a'}}),
     ('node {b} -f', {'focus': {'window': 'b'}}),
     ('node {b} -g hidden=on', {'b': {'flags': ['hidden', 'marked'], 'visible': False}, 'focus': {'window': 'a'}}),
     ('node {b} -g hidden=off', {'b': {'flags': ['marked'], 'visible': True}}),

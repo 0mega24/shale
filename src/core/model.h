@@ -29,7 +29,7 @@ enum shale_axis { SHALE_HORIZONTAL, SHALE_VERTICAL };
 
 /* Tiled: fills its cell. Pseudo-tiled: keeps its own size in the middle of its cell. Floating: has
  * a box, and can keep a cell as its place in the tree. Scratch: in no subspace, and visible above
- * all other windows exactly while it has the focus. */
+ * all other windows exactly while it or a dialog of it has the focus. */
 enum shale_window_mode {
 	SHALE_WINDOW_TILED,
 	SHALE_WINDOW_PSEUDO_TILED,
@@ -190,7 +190,9 @@ struct shale_model {
 	uint64_t clock;
 	shale_id primary; /* monitor: the first choice for "any", and for the focus at the start */
 	shale_id focus;	  /* 0 = the newest focused monitor decides */
-	bool focus_covered; /* the user focused it below a fullscreen window */
+	bool focus_covered;	 /* the user focused it below a fullscreen window */
+	shale_id focus_subspace; /* its windows come before those of one beside it */
+	bool focus_empty;	 /* the user focused this subspace, which has no window */
 	struct shale_arrangement now;
 };
 
@@ -283,6 +285,10 @@ static inline bool shale_core_subspace_is_unopened(const struct shale_core_subsp
 void shale_model_init(struct shale_model *model);
 void shale_model_finish(struct shale_model *model);
 void shale_model_update(struct shale_model *model);
+/* A command that can move the focus calls this first and last. It stores the focus that the user
+ * sees, so that later steps start from it. A plug or an unplug does not: the old focus returns,
+ * unless the caller stores the one in between. */
+void shale_model_store_focus(struct shale_model *model);
 
 /* Reads the model, writes the arrangement and changes nothing else. The arrangement starts zeroed
  * and can be used again. */
@@ -322,8 +328,9 @@ void shale_core_subspace_open(struct shale_model *model, shale_id id);
 shale_id shale_core_subspace_find_for(const struct shale_model *model,
 				      const struct shale_arrangement *arrangement,
 				      shale_id workspace, shale_id monitor);
-/* The user is on this visible subspace now, for shale_core_subspace_find_last. */
-void shale_core_subspace_touch(struct shale_model *model, shale_id id);
+/* The user goes to this subspace, which shows then: to its newest window, or to none when it is
+ * empty. */
+bool shale_core_subspace_focus(struct shale_model *model, shale_id id);
 /* The subspace that had the focus before `focused`, or 0. Those of one workspace count as one, and
  * a parked one does not count. */
 shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused);
@@ -348,6 +355,10 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 bool shale_window_close(struct shale_model *model, shale_id id);
 /* This also shows a hidden window, a hidden workspace or a scratch window. */
 bool shale_window_focus(struct shale_model *model, shale_id id);
+/* The window that had the focus last before a clock value; 0 = from the newest one on. A scratch
+ * window does not count. NULL: none. */
+const struct shale_window *shale_window_find_before(const struct shale_model *model,
+						    uint64_t clock);
 /* 0 = none. False: the parent is a dialog of the window. */
 bool shale_window_set_parent(struct shale_model *model, shale_id id, shale_id parent);
 bool shale_window_set_hidden(struct shale_model *model, shale_id id, bool hidden);

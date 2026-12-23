@@ -23,7 +23,7 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 	}
 	struct shale_server *s = top->server;
 	if (minimized) {
-		shale_focus_fallback(s, top);
+		shale_refocus(s);
 	}
 	shale_overview_request_rebuild(s);
 	shale_output_schedule_all_frames(s);
@@ -149,11 +149,11 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 			}
 			shale_tree_move_toplevel_to_subspace(s, top,
 							     shale_placement_open_blank(s, m));
-			shale_refocus(s); /* the keyboard goes along with the focused window */
 			break;
 		}
 	}
 	shale_tree_set_fullscreen(s, top, enabled);
+	shale_refocus(s); /* the keyboard goes along with the focused window */
 	shale_toplevel_update_window_state(top);
 	shale_foreign_toplevel_update(top);
 }

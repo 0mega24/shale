@@ -48,8 +48,7 @@ static void add_window(struct shale_server *server, struct shale_toplevel *t,
 	struct shale_monitor *m = d->monitor;
 	struct shale_subspace *shown = m->subspace;
 	struct shale_monitor *mon = server->mon;
-	shale_placement_show(server, d);
-	server->mon = m;
+	shale_placement_focus_subspace(server, d);
 	shale_tree_insert_receptacle(server);
 	*t = (struct shale_toplevel){.server = server, .node = d->root};
 	t->node->client = t;
@@ -59,8 +58,9 @@ static void add_window(struct shale_server *server, struct shale_toplevel *t,
 	} else if (kind == FULLSCREEN) {
 		shale_tree_set_fullscreen(server, t, true);
 	}
-	shale_placement_show(server, shown);
-	server->mon = mon;
+	shale_placement_tell(t);
+	shale_placement_focus_subspace(server, shown);
+	shale_monitor_focus(server, mon);
 }
 
 /* A hide animation keeps the node enabled until it ends. */
@@ -106,7 +106,7 @@ static void fixture_init(struct fixture *f, const char *monitors) {
 	add_window(s, &f->tiled, f->b1, TILED);
 	add_window(s, &f->floating, f->b2, FLOATING);
 	add_window(s, &f->full, f->b3, FULLSCREEN);
-	s->mon = f->a;
+	shale_monitor_focus(s, f->a);
 	CHECK(shale_model_check(s));
 }
 
@@ -117,7 +117,9 @@ static void fixture_finish(struct fixture *f) {
 }
 
 /* Show subspace d on its monitor, as 'subspace -f' does without the keyboard. */
-static void show(struct shale_server *s, struct shale_subspace *d) { shale_placement_show(s, d); }
+static void show(struct shale_server *s, struct shale_subspace *d) {
+	shale_placement_focus_subspace(s, d);
+}
 
 /* The side windows sit on m, and show only on the subspace m shows. */
 static void check_side_on(struct fixture *f, struct shale_monitor *m) {
@@ -188,7 +190,7 @@ static void test_collapse_without_destination(void) {
 	struct fixture f;
 	fixture_init(&f, "B,any");
 	struct shale_server *s = &f.server;
-	s->mon = f.a;
+	shale_monitor_focus(s, f.a);
 	shale_monitor_unbind_output(s, f.a);
 	shale_monitor_unbind_output(s, f.c);
 	shale_monitor_unbind_output(s, f.b);

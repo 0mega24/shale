@@ -267,8 +267,7 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}
-	if (toplevel ==
-	    (server->session_locked ? server->restore_focus : server->focused_toplevel)) {
-		shale_subspace_set_current(server, d);
+	if (toplevel->core_window == server->model.now.focus) {
+		shale_focus_sync(server);
 	}
 }

@@ -146,7 +146,7 @@ static void restore_keyboard(struct shale_server *s) {
 			shale_focus_toplevel(top, shale_toplevel_surface(top));
 		}
 	} else if (kept != NULL && wlr_layer_surface_v1_try_from_wlr_surface(kept) == NULL) {
-		shale_monitor_focus(s, s->mon);
+		shale_focus_give(s);
 	}
 }
 /* A drag took the grabs of an open menu, and wlroots does not give them back: the menu would get no

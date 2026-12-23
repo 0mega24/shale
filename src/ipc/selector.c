@@ -247,8 +247,12 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	}
 	case SEL_LAST:
 		if (focused != NULL) {
-			result = shale_history_last_node(server,
-							 focused_node(server, candidates, ncand));
+			const struct shale_window *now =
+			    shale_window_find(&server->model, server->model.now.focus);
+			const struct shale_window *last = shale_window_find_before(
+			    &server->model, now != NULL ? now->focused : 0);
+			result =
+			    last != NULL ? shale_placement_window(server, last->id)->node : NULL;
 		}
 		break;
 	case SEL_NEWEST: {

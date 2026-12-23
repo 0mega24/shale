@@ -136,10 +136,10 @@ void shale_overview_destroy(struct shale_server *server) {
 	server->overview.layout_animating = false;
 	server->overview.rebuild_pending = false;
 	shale_pacing_wake(server);
-	if (was_active) {
-		shale_refocus_monitor(server); /* another monitor can have the focus now */
-	}
 	shale_pointer_rebase(server);
+	if (was_active) {
+		shale_refocus(server); /* another monitor can have the focus now */
+	}
 	shale_output_schedule_all_frames(server);
 }
 

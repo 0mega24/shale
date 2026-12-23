@@ -470,6 +470,24 @@ static const struct test_case CASES[] = {
     {"it moves to the next monitor on an unplug", "desktop",
      "show 4; monitor secondary; open s - scratch; focus s; unplug secondary",
      "primary 4: *s 250,150 500x300; reference 4"},
+    {"it stays while a dialog of it has the focus", "one",
+     "open a; open s - scratch; focus s; open d - float of-s",
+     "primary 1: a 0,0 1000x600, s 250,150 500x300, *d 250,120 500x360"},
+    {"the dialog gives the focus back to it", "one",
+     "open a; open s - scratch; focus s; open d - float of-s; close d",
+     "primary 1: a 0,0 1000x600, *s 250,150 500x300"},
+    {"it hides when the user goes to its monitor", "one",
+     "open a; open s - scratch; focus s; monitor primary", "primary 1: *a 0,0 1000x600; hidden s"},
+    {"it shows again when the only monitor is back", "one",
+     "open a; open s - scratch; focus s; unplug primary; plug primary",
+     "primary 1: a 0,0 1000x600, *s 250,150 500x300"},
+    {"not when it hid while the monitor was away", "one",
+     "open a; open s - scratch; focus s; unplug primary; hide s; plug primary",
+     "primary 1: *a 0,0 1000x600; hidden s"},
+    {"it does not count as the last window", "one",
+     "open a; open b; open s - scratch; focus s; focus b; last a",
+     "primary 1: a 0,0 500x600, "
+     "*b 500,0 500x600; hidden s"},
 
     /* sticky */
     {"a sticky window shows on each workspace", "one", "open a; sticky a; show 2; open b",
@@ -595,6 +613,24 @@ static const struct test_case MONITOR_CASES[] = {
      "show 4; open a; open b 4/secondary; open f 4/secondary float; unplug secondary; plug "
      "secondary",
      "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600, f 1250,120 500x360; reference 4"},
+
+    {"the focus stays in the subspace of a window that closes", "desktop",
+     "show 4; open a; open b 4/secondary; open c 4/secondary; unplug secondary; focus b; focus a; "
+     "focus c; close c",
+     "primary 4: a 0,0 500x600, *b 500,0 500x600; reference 4"},
+    {"until that is empty", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; focus b; close b",
+     "primary 4: *a 0,0 1000x600; reference 4"},
+    {"a user who goes to an empty one opens a window there", "desktop",
+     "show 4; open a; unplug secondary; go 4/secondary; open b; plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
+    {"the other monitors keep their workspace when it shows already", "desktop",
+     "show 4; monitor secondary; show 6; go 4/primary", "primary 4; secondary 6; reference 4"},
+    {"a fullscreen window in front of it keeps the focus", "desktop",
+     "show 4; open a; fullscreen a; unplug secondary; go 4/secondary",
+     "primary 4: *a 0,0 1000x600; reference 4"},
+    {"and no window has the focus before that", "desktop",
+     "show 4; open a; unplug secondary; go 4/secondary", "primary 4: a 0,0 1000x600; reference 4"},
 
     /* no choice is connected: parked */
     {"a parked window is still listed", "desktop",
@@ -1178,6 +1214,15 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "show") == 0) {
 		return shale_workspace_show(model, workspace_named(model, words[1]));
+	}
+	if (strcmp(verb, "go") == 0) {
+		return shale_core_subspace_focus(model, subspace_named(model, words[1]));
+	}
+	if (strcmp(verb, "last") == 0) {
+		const struct shale_window *focus = shale_window_find(model, model->now.focus);
+		const struct shale_window *last =
+		    shale_window_find_before(model, focus != NULL ? focus->focused : 0);
+		return last != NULL && last->id == window;
 	}
 	if (strcmp(verb, "monitor") == 0) {
 		return shale_core_monitor_focus(model, monitor_named(model, words[1]));

@@ -190,32 +190,14 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	}
 
 	struct shale_subspace *d = shale_node_owning_subspace(server, n);
-	if (d == NULL) {
-		d = shale_focused_subspace(server);
-	}
-	/* Unmap clears focused_toplevel first, and a killed client's surface may leave the seat
-	 * first: an empty seat still counts as this window's focus. */
-	struct wlr_surface *seat_focus =
-	    server->seat != NULL ? server->seat->keyboard_state.focused_surface : NULL;
-	bool had_keyboard = server->focused_toplevel == NULL &&
-			    (seat_focus == NULL || shale_toplevel_is_focused(server, toplevel));
-	bool removed_focus = d->focus == n && had_keyboard;
 	n->client = NULL; /* with its cell gone from core, the next copy frees it */
 	toplevel->node = NULL;
-	shale_placement_close_window(toplevel);
+	if (!shale_placement_is_scratch(toplevel)) {
+		shale_placement_close_window(toplevel);
+	}
 	shale_events_mark_window(toplevel);
 
-	shale_tree_relayout_monitor(server, d->monitor);
-	if (removed_focus && shale_subspace_shown(d)) {
-		/* Windows that never had focus are not in the history. */
-		struct shale_toplevel *target = shale_focus_history(server, d, toplevel, false);
-		if (target == NULL) {
-			target = shale_subspace_focus_target(server, d);
-		}
-		if (target != NULL) {
-			shale_focus_toplevel(target, shale_toplevel_surface(target));
-		}
-	}
+	shale_tree_relayout_monitor(server, d != NULL ? d->monitor : NULL);
 }
 
 bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -243,9 +225,6 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	entry->subspace = owner;
 	wl_list_insert(server->floating.entries.prev, &entry->link);
 	toplevel->floating_entry = entry;
-	if (owner != NULL && server->focused_toplevel == toplevel) {
-		owner->focus_floating = true;
-	}
 	shale_placement_tell(toplevel); /* it keeps its cell as its place in the tree */
 	shale_tree_relayout_monitor(server, owner != NULL ? owner->monitor : NULL);
 	shale_scene_restack(server);
@@ -273,9 +252,11 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 	end_floating(toplevel);
 	n->client = NULL;
 	toplevel->node = NULL;
-	shale_placement_close_window(toplevel);
+	if (!shale_placement_is_scratch(toplevel)) {
+		shale_placement_close_window(toplevel);
+	}
 	if (n->core_node == 0) {
-		shale_tree_free_node(server, n);
+		shale_tree_free_node(n);
 	}
 	if (had_space && d != NULL) {
 		shale_tree_relayout_monitor(server, d->monitor);
@@ -384,9 +365,6 @@ bool shale_tree_reattach_toplevel_on_subspace(struct shale_server *server,
 	toplevel->flags &= ~(unsigned int)NODE_FLAG_STICKY; /* only a floating window is */
 	/* It gets the cell that it left, or a new one. */
 	shale_placement_tell_on(toplevel, subspace);
-	if (server->focused_toplevel == toplevel) {
-		subspace->focus_floating = false;
-	}
 	follow_move(server, toplevel, NULL);
 	return true;
 }

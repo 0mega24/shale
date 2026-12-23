@@ -105,7 +105,7 @@ static void run(const struct row *row, int first, bool stranger) {
 		m[i] = plug(&s, &out[i], i);
 		add_window(&s, &t[i], m[i]);
 	}
-	s.mon = m[first];
+	shale_monitor_focus(&s, m[first]);
 	CHECK(shale_model_check(&s));
 
 	int order[2] = {first, 1 - first};
@@ -176,7 +176,7 @@ static void run_beside(enum then then) {
 	add_window(&s, &t[1], m[1]);
 	add_window(&s, &t[2], m[1]);
 	struct shale_node *root = side1->root;
-	s.mon = m[0];
+	shale_monitor_focus(&s, m[0]);
 
 	shale_monitor_unbind_output(&s, out[1].monitor);
 	CHECK(shale_model_check(&s));
@@ -282,7 +282,7 @@ static void run_place(const struct place_row *row) {
 	}
 	struct shale_monitor *start = m[row->start], *home = m[row->home];
 	struct shale_monitor *host = start == home ? m[0] : m[3 - row->start - row->home];
-	s.mon = host;
+	shale_monitor_focus(&s, host);
 	shale_config_set(&s, "monitor.primary", host->name);
 	t.scene_tree = wlr_scene_tree_create(&s.scene->tree);
 	shale_tree_add_floating_toplevel_on_subspace(
@@ -400,20 +400,20 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 		m[i] = plug_edid(&s, &out[i], &wlr[i], i);
 	}
 	for (int i = 0; i < 3; i++) {
-		shale_placement_show(&s, m[i]->subspace_head);
+		shale_placement_focus_subspace(&s, m[i]->subspace_head);
 		add_window(&s, &t[i][0], m[i]);
 	}
 	for (int i = 0; i < 3; i++) {
 		shown[i] = m[i]->subspace_head->next;
-		shale_placement_show(&s, shown[i]);
+		shale_placement_focus_subspace(&s, shown[i]);
 		add_window(&s, &t[i][1], m[i]);
 	}
 	bool named = shared && r->serials && row->parks;
 	if (named) {
 		snprintf(m[2]->name, sizeof(m[2]->name), "mine");
 	}
-	s.mon = m[1];
-	s.focused_toplevel = &t[1][1];
+	shale_monitor_focus(&s, m[1]);
+	shale_placement_focus_window(&t[1][1]);
 
 	for (int i = 1; i < 2 + r->both; i++) {
 		shale_monitor_unbind_output(&s, out[i].monitor);
@@ -450,9 +450,6 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 		if (r->serials) {
 			CHECK(m[i]->subspace == shown[i] && shown[i]->focus == t[i][1].node);
 		}
-	}
-	if (r->serials) {
-		CHECK(s.mon == m[1]); /* the monitor of the focused window */
 	}
 	teardown_server(&s);
 }

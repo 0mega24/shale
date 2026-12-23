@@ -22,39 +22,6 @@ struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, ui
 	return NULL;
 }
 
-/* Record a successful focus on the window's subspace, so a subspace switch can return to it. */
-void shale_subspace_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
-	shale_history_add(server, toplevel->node);
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
-	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
-		struct shale_subspace *d = shale_node_owning_subspace(server, toplevel->node);
-		if (d == NULL) {
-			d = shale_focused_subspace(server);
-		}
-		if (d != NULL && d->monitor != NULL) {
-			shale_subspace_set_current(server, d);
-		}
-		if (d != NULL) {
-			d->focus = toplevel->node; /* core gets it below */
-			d->focus_floating = false;
-		}
-	} else if (toplevel->floating_entry != NULL) {
-		if (toplevel->floating_entry->subspace != NULL) {
-			toplevel->floating_entry->subspace->focus_floating = true;
-		}
-		wl_list_remove(&toplevel->floating_entry->link);
-		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
-		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-		if (toplevel->floating_entry->subspace != NULL &&
-		    toplevel->floating_entry->subspace->monitor == m) {
-			shale_subspace_set_current(server, toplevel->floating_entry->subspace);
-		} else if (m != NULL) {
-			server->mon = m;
-		}
-	}
-	shale_window_focus(&server->model, toplevel->core_window);
-}
-
 /* The window or layer surface that a popup, or a popup of a popup, belongs to. */
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface) {
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
@@ -135,31 +102,12 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	return true;
 }
 
-void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
-	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
-	    toplevel_hidden(toplevel)) {
-		return;
-	}
-	struct shale_server *server = toplevel->server;
-	if (server->session_locked) {
-		return;
-	}
-	if (shale_layer_focus_exclusive(server)) {
-		return;
-	}
-	/* Menus/tooltips inherit their X11 owner's keyboard focus/grab. Moving
-	 * seat focus to an unfocusable OR popup deactivates the owner and makes
-	 * Wine dismiss the menu on the opening click's release. */
-	if (!shale_xwayland_wants_focus(toplevel)) {
-		return;
-	}
-	shale_layer_forget_focus(server);
-	shale_toplevel_set_minimized(toplevel, false);
-	/* A modal xdg child receives attempts to focus its parent. Nesting is
-	 * bounded even though wlroots rejects parent cycles. */
+/* The window that takes the keyboard in place of this one: a modal dialog of it, or itself. Nesting
+ * is bounded even though wlroots rejects parent cycles. */
+static struct shale_toplevel *front_dialog(struct shale_toplevel *toplevel) {
 	for (unsigned depth = 0; depth < 64 && toplevel->xdg_toplevel != NULL; depth++) {
 		struct shale_toplevel *child, *modal = NULL;
-		wl_list_for_each(child, &server->capture_toplevels, capture_link) {
+		wl_list_for_each(child, &toplevel->server->capture_toplevels, capture_link) {
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
 			    !shale_toplevel_surface(child)->mapped ||
@@ -177,18 +125,16 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 			break;
 		}
 		toplevel = modal;
-		surface = shale_toplevel_surface(modal);
 	}
-	struct shale_subspace *owner = shale_toplevel_subspace(toplevel);
-	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
-	 * Make that workspace visible before delivering keyboard focus. */
-	shale_subspace_show(server, owner);
-	struct wlr_seat *seat = server->seat;
-	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
-	struct wlr_surface *prev_root = NULL;
-	if (prev_surface != NULL) {
-		prev_root = wlr_surface_get_root_surface(prev_surface);
-	}
+	return toplevel;
+}
+
+/* What the seat and the client see of the focus. */
+static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	struct shale_server *server = toplevel->server;
+	struct wlr_surface *prev_surface = server->seat->keyboard_state.focused_surface;
+	struct wlr_surface *prev_root =
+	    prev_surface != NULL ? wlr_surface_get_root_surface(prev_surface) : NULL;
 	struct wlr_surface *root_surface = shale_toplevel_surface(toplevel);
 	/* A click on an xdg popup keeps keyboard focus on its toplevel.
 	 * Chrome menus take no grab and close on wl_keyboard.leave. */
@@ -210,117 +156,125 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		shale_keyboard_enter(server, root_surface);
 	}
 	server->focused_toplevel = toplevel;
-	/* Successful user focus acknowledges attention, including a repeat
-	 * focus request for the already focused surface. Denied focus above
-	 * must leave attention untouched. */
-	if (toplevel->node && (toplevel->flags & NODE_FLAG_URGENT)) {
-		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
-	}
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 		shale_border_update(prev_toplevel, false);
 		shale_effects_apply_toplevel(prev_toplevel);
 	}
 	shale_border_update(toplevel, true);
 	shale_effects_apply_toplevel(toplevel);
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
+}
 
-	shale_subspace_note_focus(server, toplevel);
+bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
+	    toplevel_hidden(toplevel)) {
+		return false;
+	}
+	struct shale_server *server = toplevel->server;
+	/* Menus/tooltips inherit their X11 owner's keyboard focus/grab. Moving
+	 * seat focus to an unfocusable OR popup deactivates the owner and makes
+	 * Wine dismiss the menu on the opening click's release. */
+	if (server->session_locked || shale_layer_focus_exclusive(server) ||
+	    !shale_xwayland_wants_focus(toplevel)) {
+		return false;
+	}
+	shale_layer_forget_focus(server);
+	shale_toplevel_set_minimized(toplevel, false);
+	struct shale_toplevel *front = front_dialog(toplevel);
+	if (front != toplevel) {
+		toplevel = front;
+		surface = shale_toplevel_surface(front);
+	}
+	shale_placement_focus_window(toplevel);
+	take_keyboard(toplevel, surface);
+	/* Successful user focus acknowledges attention, including a repeat
+	 * focus request for the already focused surface. Denied focus above
+	 * must leave attention untouched. */
+	if (toplevel->node && (toplevel->flags & NODE_FLAG_URGENT)) {
+		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
+	}
+	if (toplevel->floating_entry != NULL) { /* above the other ones */
+		wl_list_remove(&toplevel->floating_entry->link);
+		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
+	}
 	shale_pointer_follow(server, false);
-
-	shale_scratchpad_hide_others(server, toplevel);
-
+	shale_scratchpad_follow_focus(server);
 	shale_scene_restack(server);
+	return true;
 }
 
-struct fallback_search {
-	struct shale_server *server;
-	struct shale_toplevel *leaving;
-	struct shale_subspace *subspace;
-	bool tiled_only;
-	struct shale_toplevel *found;
-};
-
-static bool fallback_candidate(struct fallback_search *search, struct shale_toplevel *top) {
-	return top != NULL && top != search->leaving &&
-	       (top->node != NULL ||
-		(top->scratchpad_entry != NULL && !shale_toplevel_hiding(top))) &&
-	       !top->minimized && shale_toplevel_is_visible(top) &&
-	       shale_toplevel_surface(top) != NULL && shale_toplevel_surface(top)->mapped;
-}
-
-static void fallback_visit(struct shale_node *n, void *data) {
-	struct fallback_search *search = data;
-	if (search->found != NULL || !fallback_candidate(search, n->client)) {
+/* The focused monitor and its current subspace are the ones of core. While all monitors are away
+ * they stay. */
+void shale_focus_sync(struct shale_server *server) {
+	struct shale_monitor *m = shale_placement_focused(server);
+	if (m == NULL) {
+		if (server->mon == NULL || !server->mon->listed) {
+			server->mon = server->mon_head;
+		}
 		return;
 	}
-	struct shale_floating_entry *floating = n->client->floating_entry;
-	struct shale_subspace *owner =
-	    floating != NULL ? floating->subspace : shale_node_owning_subspace(search->server, n);
-	if (owner == search->subspace && (floating == NULL || !search->tiled_only)) {
-		search->found = n->client;
+	server->mon = m;
+	struct shale_subspace *d = shale_placement_focused_subspace(server);
+	if (d != NULL && d->monitor == m && d->beside) {
+		m->subspace->beside = true;
+		d->beside = false;
+		m->subspace = d;
 	}
+	shale_model_store_focus(&server->model);
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }
 
-struct shale_toplevel *shale_focus_history(struct shale_server *server,
-					   struct shale_subspace *subspace,
-					   struct shale_toplevel *leaving, bool tiled_only) {
-	struct fallback_search search = {
-	    .server = server, .leaving = leaving, .subspace = subspace, .tiled_only = tiled_only};
-	shale_history_for_each(server, fallback_visit, &search);
-	return search.found;
-}
-
-void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving) {
-	if (server->focused_toplevel != leaving) {
+static void drop_keyboard(struct shale_server *server) {
+	struct shale_toplevel *previous = server->focused_toplevel;
+	if (shale_layer_focus_exclusive(server)) {
 		return;
-	}
-	struct fallback_search search = {
-	    .server = server,
-	    .leaving = leaving,
-	    .subspace = shale_focused_subspace(server),
-	};
-	/* A closing dialog hands focus back to the window that owns it. */
-	struct shale_toplevel *parent = NULL;
-	if (leaving->xwayland_surface != NULL && leaving->xwayland_surface->parent != NULL) {
-		parent = leaving->xwayland_surface->parent->data;
-	} else if (leaving->xdg_toplevel != NULL &&
-		   (leaving->xdg_toplevel->parent != NULL ||
-		    leaving->parent.lost == server->user_actions)) {
-		/* A portal takes the parent away right before the unmap: the last one counts until
-		 * a press or key. */
-		struct shale_toplevel *top;
-		wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-			if (top->id == leaving->parent.id) {
-				parent = top;
-				break;
-			}
-		}
-	}
-	if (fallback_candidate(&search, parent)) {
-		search.found = parent;
-	}
-	if (search.found == NULL && search.subspace != NULL) {
-		search.found = shale_focus_history(server, search.subspace, leaving, false);
-		/* Focus moves floating entries to the tail: newest last. */
-		struct shale_floating_entry *entry;
-		wl_list_for_each_reverse(entry, &server->floating.entries, link) {
-			if (search.found != NULL) {
-				break;
-			}
-			if (entry->subspace == search.subspace &&
-			    fallback_candidate(&search, entry->toplevel)) {
-				search.found = entry->toplevel;
-			}
-		}
-	}
-	if (search.found != NULL) {
-		shale_focus_toplevel(search.found, shale_toplevel_surface(search.found));
-		if (server->focused_toplevel != leaving) {
-			return;
-		}
 	}
 	server->focused_toplevel = NULL;
-	shale_toplevel_set_activated(leaving, false);
-	shale_border_update(leaving, false);
 	shale_keyboard_enter(server, NULL);
+	if (previous != NULL) {
+		shale_toplevel_set_activated(previous, false);
+		shale_border_update(previous, false);
+		shale_effects_apply_toplevel(previous);
+	}
+	shale_scratchpad_follow_focus(server);
+}
+
+void shale_focus_give(struct shale_server *server) {
+	struct shale_toplevel *held = server->focused_toplevel;
+	struct shale_toplevel *next = shale_placement_window(server, server->model.now.focus);
+	if (server->seat == NULL || server->session_locked) {
+		return;
+	}
+	/* An open Overview or a grabbed window keeps the keyboard until there is a window for it.
+	 */
+	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
+	if (next == NULL && busy && shale_monitor_showing(server, held) != NULL) {
+		return;
+	}
+	if (next == NULL || !shale_focus_toplevel(next, shale_toplevel_surface(next))) {
+		drop_keyboard(server);
+	}
+}
+
+void shale_refocus(struct shale_server *server) {
 	shale_pointer_follow(server, false);
+	shale_focus_sync(server);
+	if (server->seat == NULL) {
+		return;
+	}
+	struct shale_toplevel *held = server->focused_toplevel;
+	/* A layer surface that has the keyboard keeps it, and so does a menu of X11. */
+	bool stays = held != NULL ? held->core_window == server->model.now.focus ||
+					(held->node == NULL && held->scratchpad_entry == NULL)
+				  : shale_layer_has_keyboard(server);
+	if (!stays) {
+		shale_focus_give(server);
+	}
+}
+
+void shale_refocus_monitor(struct shale_server *server) {
+	if (shale_monitor_live(server->mon) && shale_placement_focused(server) != server->mon) {
+		shale_core_monitor_focus(&server->model, server->mon->core_monitor);
+	}
+	shale_refocus(server);
 }

@@ -242,24 +242,29 @@ newest one.
 
 ## Focus rules
 
-The focused window is the authority: while a live monitor shows it, it keeps the keyboard and its monitor is the
-focused one. Only when it is not on screen any more does the focused monitor pick a window. Every hotplug path and `workspace -a`
-ends in `shale_refocus`, which does this. A layer surface that has the keyboard keeps it.
+Core decides the focus. `shale_arrangement_resolve` calculates the focused window, subspace and monitor (`model.now`)
+after each change, and nothing else chooses one. The focused window is the authority: while a live monitor shows it, it
+keeps the focus and its monitor is the focused one. Only when it is not on screen any more does the focused monitor pick
+a window. The seat follows in one function, `shale_refocus`: it gives the keyboard to the window that core names. A layer
+surface that has the keyboard keeps it, and so does an X11 menu. `shale_model_check` compares both after each command.
 
-"The window of a subspace" below is the one that a switch to it focuses: the floating window when the subspace's
-last focus was floating, else its remembered tile, else the first leaf, else none. A fullscreen window in front
-of that window gets the focus instead.
+"The window of a subspace" below is the one that a switch to it focuses: the one that had the focus last, tiled or
+floating, else none. A fullscreen window in front of that window gets the focus instead.
 
 | Event | Keyboard focus goes to | Focused monitor |
 | --- | --- | --- |
-| A window closes | Its parent, for a dialog or a floating window. Else the newest window of the history on that subspace, tiled or floating. Else the first leaf, or the newest floating window. Else none | Unchanged |
+| A window closes | Its parent, when that is on screen. Else the window of its subspace. Else, when a sibling shows beside it on the monitor, the window of that one. Else none | Unchanged |
+| A window goes fullscreen in front of the focused one | The fullscreen window | Unchanged |
+| A window hides | As for one that closes | Unchanged |
+| A hidden window shows again (`hidden=off`) | Unchanged, but when no window has the focus: that window | Unchanged |
+| A scratchpad window shows | That window. When it hides: the window that had the focus before. It hides when the focus goes to a window outside its family | Unchanged: it shows on the focused one |
 | Switch to a subspace (IPC, protocol, Overview) | The window of the subspace | The one that has the subspace |
 | Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, but while the Overview is open or a window is dragged or resized only at the end of that | That one |
 | `workspace -a` | The window of the subspace on the focused monitor | Unchanged |
 | A shown subspace moves or is swapped (`subspace -s`, a reload) | Unchanged while the focused window is on screen, else the window of the subspace on the focused monitor | The one that now shows the focused window |
 | A window moves (`node -w`, `-m`, `-n`, `-v`) | Unchanged while the focused window is on the focused monitor, else the window of the subspace there | Unchanged. It goes along with the focused window when that floats and `-v` moves it |
 | A bar asks for the focused window in fullscreen on another monitor. The window itself stays on its monitor, whatever output it names | Unchanged | That one |
-| A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
+| A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. A scratchpad window that shows goes along to the next monitor. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
 | A monitor returns | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused subspace is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
 | A new window with a rule for another subspace | Unchanged. With `follow`: that subspace, then the window | Unchanged. With `follow`: that of the subspace |

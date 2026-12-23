@@ -203,14 +203,12 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    top->scene_tree->node.enabled && (!d || !d->monitor || shale_subspace_shown(d))) {
 		return true;
 	}
-	/* Not shale_subspace_focus(): it gives the keyboard to the last window of the subspace
-	 * first. For a floating X11 modal that is its parent, which makes Qt request the modal
-	 * again, forever. */
-	shale_subspace_show(s, d);
+	if (!shale_focus_toplevel(top, shale_toplevel_surface(top))) {
+		shale_subspace_show(s, d); /* X11 windows can want no keyboard */
+	}
 	if (top->scene_tree) {
 		shale_toplevel_set_enabled(top, true);
 	}
-	shale_focus_toplevel(top, shale_toplevel_surface(top));
 	shale_tree_set_flag(top, NODE_FLAG_URGENT, false);
 	return true;
 }
@@ -419,7 +417,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	shale_effects_apply_toplevel(toplevel);
 	struct shale_subspace *owner = shale_node_owning_subspace(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
-		shale_subspace_focus(toplevel->server, owner);
+		shale_subspace_show(toplevel->server, owner);
 		allow_focus = true;
 	}
 	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
@@ -431,7 +429,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	    (owner == NULL || owner->monitor == NULL || shale_subspace_shown(owner)) &&
 	    !shale_layer_defer_activation(toplevel)) {
 		if (toplevel->server->session_locked) {
-			toplevel->server->restore_focus = toplevel;
+			shale_placement_focus_window(toplevel);
 		}
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
@@ -470,22 +468,20 @@ void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}
-	/* Tiled removal refocuses through the tree; floating, fullscreen and
-	 * scratchpad windows have no sibling to inherit focus. */
-	if (toplevel->scratchpad_entry != NULL || toplevel->floating_entry != NULL) {
-		shale_focus_fallback(toplevel->server, toplevel);
-	}
+	shale_placement_tell_parent(toplevel);
 	if (toplevel == toplevel->server->focused_toplevel) {
 		toplevel->server->focused_toplevel = NULL;
 	}
 
 	if (toplevel->scratchpad_entry != NULL) {
 		shale_scratchpad_remove(toplevel);
+		shale_placement_close_window(toplevel);
 	} else if (toplevel->floating_entry != NULL) {
 		shale_tree_remove_floating_toplevel(toplevel->server, toplevel);
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
+	shale_refocus(toplevel->server);
 	shale_overview_request_rebuild(toplevel->server);
 	shale_pointer_rebase(toplevel->server);
 }

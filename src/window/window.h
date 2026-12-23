@@ -111,12 +111,6 @@ struct shale_floating {
 	struct wl_list entries; /* shale_floating_entry.link */
 };
 
-struct shale_history {
-	struct shale_node *node;
-	struct shale_history *prev;
-	struct shale_history *next;
-};
-
 /* The live object of a subspace in core. shale_tree_sync writes the layout, the root and the focus,
  * and src/window/placement.c the second part. */
 struct shale_subspace {
@@ -125,7 +119,6 @@ struct shale_subspace {
 	enum shale_subspace_layout layout;
 	struct shale_node *root;
 	struct shale_node *focus;
-	bool focus_floating; /* the last focus here was a floating window, so it wins over focus */
 
 	struct wl_list line; /* server->subspaces, in the order of the config */
 	shale_id core_subspace;
@@ -154,6 +147,7 @@ struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
 	uint32_t focus; /* the window of its family that had the keyboard last; 0 = none */
+	const struct shale_monitor *monitor; /* that its box is for */
 	struct wl_list link;
 };
 
@@ -367,13 +361,6 @@ void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_bo
 void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
 				 bool keep_pad);
 
-/* history.c */
-void shale_history_add(struct shale_server *server, struct shale_node *n);
-void shale_history_remove(struct shale_server *server, struct shale_node *n);
-struct shale_node *shale_history_last_node(struct shale_server *server, struct shale_node *exclude);
-void shale_history_for_each(struct shale_server *server,
-			    void (*fn)(struct shale_node *n, void *data), void *data);
-
 /* map.c */
 void shale_toplevel_map(struct shale_toplevel *toplevel);
 /* Takes the window out of the layout; the close animation starts from its last picture. */
@@ -436,8 +423,6 @@ void shale_placement_move_monitor(struct shale_server *server, struct shale_moni
 void shale_placement_disconnect(struct shale_server *server, struct shale_monitor *m);
 /* After a change of the lines, or of the names or places of monitors. */
 void shale_placement_update(struct shale_server *server);
-/* Each monitor that has a part of the workspace of d shows it. The keyboard focus does not move. */
-void shale_placement_show(struct shale_server *server, struct shale_subspace *d);
 /* False: there is no such workspace. */
 bool shale_placement_show_workspace(struct shale_server *server, const char *name);
 /* The subspace of the workspace on the focused monitor, else on another one, else a parked one. */
@@ -457,13 +442,19 @@ struct shale_subspace *shale_placement_target(struct shale_server *server,
 /* Before a layout: core gets the free part of m and the settings of its subspaces, and those that m
  * shows side by side get their part of it. */
 void shale_placement_measure(struct shale_server *server, struct shale_monitor *m);
-/* The user is on this monitor and its subspace now: the `last` ones are those from before. */
-void shale_placement_tell_focus(struct shale_server *server);
 /* The ones that had the focus before, or NULL. */
 struct shale_monitor *shale_placement_last_monitor(struct shale_server *server);
 struct shale_subspace *shale_placement_last_subspace(struct shale_server *server);
-/* The newest focused monitor that has an output, or NULL. */
+/* The monitor and the subspace that have the focus in core. NULL: no monitor has an output. */
 struct shale_monitor *shale_placement_focused(struct shale_server *server);
+struct shale_subspace *shale_placement_focused_subspace(struct shale_server *server);
+/* Core gives the focus to it, and it shows. The keyboard comes after that, in focus.c. */
+void shale_placement_focus_subspace(struct shale_server *server, struct shale_subspace *d);
+void shale_placement_focus_window(struct shale_toplevel *toplevel);
+void shale_placement_tell_parent(struct shale_toplevel *toplevel);
+/* A new window, or one that leaves its subspace, is in the scratchpad now. */
+void shale_placement_make_scratch(struct shale_toplevel *toplevel);
+bool shale_placement_is_scratch(const struct shale_toplevel *toplevel);
 bool shale_placement_check(struct shale_server *server);
 
 /* popup.c */
@@ -499,7 +490,8 @@ void shale_scratchpad_hide_all(struct shale_server *server, const char *profile)
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
-void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
+/* After each change of the focus: the scratchpad window that core shows stays, the others go. */
+void shale_scratchpad_follow_focus(struct shale_server *server);
 /* For a new window: hides a dialog of a scratchpad window that is hidden. False for another one. */
 bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog);
 /* Shows the scratchpad window that this dialog was hidden with, and its dialogs. No new focus. */
@@ -625,7 +617,7 @@ void shale_tree_finish(struct shale_server *server);
 /* For shale_model_check. */
 bool shale_tree_is_synced(struct shale_server *server, const struct shale_subspace *d);
 struct shale_node *shale_make_node(struct shale_server *server);
-void shale_tree_free_node(struct shale_server *server, struct shale_node *n);
+void shale_tree_free_node(struct shale_node *n);
 
 /* tree_floating.c */
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box);
@@ -661,6 +653,8 @@ void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible)
 void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 			 struct shale_feedback *feedback, struct wlr_box box);
 /* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
+/* The window that it is a dialog of, or NULL. */
+struct shale_toplevel *shale_toplevel_parent(const struct shale_toplevel *toplevel);
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top);
 
 /* window_state.c */

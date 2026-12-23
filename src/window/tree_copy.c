@@ -14,26 +14,25 @@ struct shale_node *shale_make_node(struct shale_server *server) {
 	return n;
 }
 
-void shale_tree_free_node(struct shale_server *server, struct shale_node *n) {
+void shale_tree_free_node(struct shale_node *n) {
 	if (n->subspace != NULL && n->subspace->focus == n) {
 		n->subspace->focus = NULL;
 	}
-	shale_history_remove(server, n);
 	shale_feedback_apply(&n->queued, SHALE_RECTS_DESTROY);
 	free(n);
 }
 
-static void free_space(struct shale_server *server, struct shale_presel *presel) {
+static void free_space(struct shale_presel *presel) {
 	if (presel->space != NULL) {
-		shale_tree_free_node(server, presel->space);
-		shale_tree_free_node(server, presel->split);
+		shale_tree_free_node(presel->space);
+		shale_tree_free_node(presel->split);
 		presel->space = presel->split = NULL;
 	}
 }
 
-static void end_preselection(struct shale_server *server, struct shale_node *n) {
+static void end_preselection(struct shale_node *n) {
 	if (n->presel != NULL) {
-		free_space(server, n->presel);
+		free_space(n->presel);
 		shale_feedback_apply(&n->presel->feedback, SHALE_RECTS_DESTROY);
 		free(n->presel);
 		n->presel = NULL;
@@ -66,7 +65,7 @@ static struct shale_node *put_space(struct shale_server *server, struct shale_su
 	}
 	struct shale_presel *presel = n->presel;
 	if (shale_core_subspace_find(&server->model, d->core_subspace)->settings.preselect_covers) {
-		free_space(server, presel);
+		free_space(presel);
 		return n;
 	}
 	if (presel->space == NULL) {
@@ -106,7 +105,7 @@ static struct shale_node *link_tree(struct shale_server *server, struct shale_su
 		if (shown && cell->preselected) {
 			return put_space(server, d, n, cell);
 		}
-		end_preselection(server, n);
+		end_preselection(n);
 		return shown ? n : NULL;
 	}
 	struct shale_node *first = link_tree(server, d, cell->child[0]);
@@ -129,10 +128,10 @@ static void drop_dead_nodes(struct shale_server *server) {
 			continue;
 		}
 		server->nodes[row] = NULL;
-		end_preselection(server, n);
+		end_preselection(n);
 		n->core_node = 0;
 		if (n->client == NULL) {
-			shale_tree_free_node(server, n);
+			shale_tree_free_node(n);
 		}
 	}
 }

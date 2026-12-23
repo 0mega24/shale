@@ -535,11 +535,26 @@ class Walk:
         Path(self.session.env['FAKE_EDID']).write_text(monitor)
 
     def unplug(self):
-        """The one that came last goes first."""
+        """The one that came last goes first. A scratchpad window that shows there goes along with the focus."""
         if not self.plugged:
             return False
+        pad = next((w.name for w in self.windows.values() if w.in_scratchpad), None) if not self.locker else None
+        if pad and len(self.plugged) > 1:
+            self.session.ipc('monitor', self.plugged[-1].split()[0], '-f')
+            self.ipc('scratchpad', 'toggle', pad)
+            self.session.wait(lambda: self.has_focus(pad), f'the focus for {pad}')
         self.session.signal(signal.SIGHUP)
-        return self.plugged.pop()
+        gone = self.plugged.pop()
+        if pad and self.plugged:
+            self.session.wait(lambda: len(self.monitors()) == len(self.plugged), f'{gone} to go')
+            assert self.has_focus(pad), f'{pad} lost the focus with {gone}: {self.stream.focus}'
+            self.ipc('scratchpad', 'hide', pad)
+        return gone
+
+    def has_focus(self, name):
+        self.stream.catch_up()
+        focus = self.stream.windows.get(str(self.stream.focus['window']))
+        return focus is not None and focus['app_id'] == name
 
     def places(self):
         """Where each window is on its monitor, which can have another position in the layout. Under a

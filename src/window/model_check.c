@@ -127,19 +127,19 @@ static bool check_floating(struct shale_server *server) {
 	return true;
 }
 
-/* The keyboard is with a window on the focused monitor. An open Overview and a grab keep it with
- * the window that has it, until they end. */
+/* The keyboard is with the window that core says, or with none: a panel, the lock or an X11 menu
+ * can have it. An open Overview and a grab keep it with the window that has it, until they end. */
 static bool check_focus(struct shale_server *server) {
-	struct shale_toplevel *focused = server->focused_toplevel;
-	bool placed =
-	    focused != NULL && (focused->node != NULL || focused->scratchpad_entry != NULL);
-	if (!placed || server->seat == NULL || !shale_monitor_live(server->mon) ||
-	    server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
-		return true;
+	const struct shale_monitor *m = shale_placement_focused(server);
+	if (m != NULL && m != server->mon) {
+		shale_log_error("model: the focused monitor is not the one of core, %u", m->id);
+		return false;
 	}
-	if (shale_monitor_showing(server, focused) != server->mon) {
-		shale_log_error("model: the focused window %u is not on the focused monitor %u",
-				focused->id, server->mon->id);
+	const struct shale_toplevel *focused = server->focused_toplevel;
+	if (server->seat != NULL && focused != NULL && focused->core_window != 0 &&
+	    focused->core_window != server->model.now.focus && !server->overview.active &&
+	    server->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
+		shale_log_error("model: window %u has the keyboard, against core", focused->id);
 		return false;
 	}
 	return true;
