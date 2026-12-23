@@ -253,7 +253,9 @@ bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
 
 void shale_layer_forget_focus(struct shale_server *server) {
 	server->pending_activation = NULL;
-	server->restore_focus = NULL;
+	if (!server->session_locked) { /* behind the lock the next choice replaces it */
+		server->restore_focus = NULL;
+	}
 }
 
 bool shale_layer_focus_surface(struct shale_server *s, struct wlr_surface *surface) {

@@ -252,7 +252,7 @@ of that window gets the focus instead.
 | A new window with a rule for another subspace | Unchanged. With `follow`: that subspace, then the window | Unchanged. With `follow`: that of the subspace |
 | A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the subspace | Unchanged. A surface without an output goes to the focused monitor |
 | A window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, and its subspace shows. While an exclusive layer surface has the keyboard, or without a recent input, it is only marked urgent | That of the window |
-| Unlock | The window of the subspace | Unchanged |
+| Unlock | The window that had it at the lock. What happens behind the lock moves the focus by the rules above, but no window can ask for it, and `node -f` does nothing | Unchanged |
 | The pointer moves | Unchanged. With `focus_follows_pointer`: the window that it enters. An empty area changes nothing | Unchanged, or that of the entered window |
 | A click on a window | That window, and its subspace shows | That of the window |
 | A window is dragged to another monitor or subspace | The dragged window | The one that now holds it |

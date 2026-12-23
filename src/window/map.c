@@ -428,6 +428,9 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (allow_focus && !unseen &&
 	    (owner == NULL || owner->monitor == NULL || shale_subspace_shown(owner)) &&
 	    !shale_layer_defer_activation(toplevel)) {
+		if (toplevel->server->session_locked) {
+			toplevel->server->restore_focus = toplevel;
+		}
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending || toplevel->activation_urgent) {

@@ -444,11 +444,19 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 	return shale_monitor_live(m) ? m : NULL;
 }
 
+/* The window with the keyboard, also behind the session lock. */
+static struct shale_toplevel *focus_holder(const struct shale_server *server) {
+	return server->session_locked ? server->restore_focus : server->focused_toplevel;
+}
+
 void shale_refocus(struct shale_server *server) {
 	shale_pointer_follow(server, false);
-	struct shale_monitor *m = shale_monitor_showing(server, server->focused_toplevel);
+	struct shale_monitor *m = shale_monitor_showing(server, focus_holder(server));
 	if (m != NULL) {
 		server->mon = m;
+		if (server->session_locked) {
+			return;
+		}
 		/* A fullscreen window that came to this subspace can cover the focused one. */
 		struct shale_toplevel *cover =
 		    server->focused_toplevel->scratchpad_entry == NULL
@@ -468,7 +476,7 @@ void shale_refocus(struct shale_server *server) {
 		}
 	}
 	/* Without a focused window, a focused surface is a layer surface: it keeps the keyboard. */
-	if (server->seat == NULL || (server->focused_toplevel == NULL &&
+	if (server->seat == NULL || (!server->session_locked && server->focused_toplevel == NULL &&
 				     server->seat->keyboard_state.focused_surface != NULL)) {
 		return;
 	}
@@ -480,7 +488,7 @@ void shale_refocus(struct shale_server *server) {
 }
 
 void shale_refocus_monitor(struct shale_server *server) {
-	struct shale_monitor *m = shale_monitor_showing(server, server->focused_toplevel);
+	struct shale_monitor *m = shale_monitor_showing(server, focus_holder(server));
 	if (m == NULL || !shale_monitor_live(server->mon)) {
 		shale_refocus(server);
 	} else if (m != server->mon) {
@@ -549,6 +557,10 @@ struct shale_toplevel *shale_subspace_focus_target(struct shale_server *server,
 
 static void focus_subspace_window(struct shale_server *server, struct shale_subspace *d) {
 	struct shale_toplevel *target = shale_subspace_focus_target(server, d);
+	if (server->session_locked) {
+		server->restore_focus = target;
+		return;
+	}
 	if (target != NULL) {
 		shale_focus_toplevel(target, shale_toplevel_surface(target));
 		return;
@@ -557,6 +569,9 @@ static void focus_subspace_window(struct shale_server *server, struct shale_subs
 }
 
 static void clear_keyboard_focus(struct shale_server *server) {
+	if (server->session_locked) {
+		server->restore_focus = NULL;
+	}
 	if (server->seat == NULL || server->session_locked || shale_layer_focus_exclusive(server)) {
 		return;
 	}
