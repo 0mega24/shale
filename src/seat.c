@@ -1515,7 +1515,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 					server->grabbed_toplevel = toplevel;
 					shale_tiled_move_preview_begin(server);
 					shale_cursor_set_xcursor(server, "grab");
-					wlr_seat_pointer_clear_focus(server->seat);
+					wlr_seat_pointer_notify_clear_focus(server->seat);
 					emit_pointer_action(server, n, "move_begin");
 				}
 			} else {
