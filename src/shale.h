@@ -1954,7 +1954,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
 bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
-void shale_bindings_run_switch(struct shale_server *server, xkb_keysym_t keysym);
+/* For the lid, tablet mode and gestures: they have no part in a chain. The lock does not stop them
+ * here; gestures.c lets no gesture through while it is locked. */
+bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym);
+void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym);
 
 /* triggers.c: XKB_KEY_NoSymbol when the name is none. */
 xkb_keysym_t shale_trigger_from_name(const char *name);
@@ -1965,6 +1968,18 @@ bool shale_trigger_button(struct shale_server *server,
 			  const struct wlr_pointer_button_event *event);
 bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_axis_event *event);
 void shale_trigger_new_switch(struct shale_server *server, struct wlr_input_device *input);
+enum shale_gesture {
+	SHALE_SWIPE_LEFT,
+	SHALE_SWIPE_RIGHT,
+	SHALE_SWIPE_UP,
+	SHALE_SWIPE_DOWN,
+	SHALE_PINCH_IN,
+	SHALE_PINCH_OUT,
+	SHALE_GESTURES,
+};
+xkb_keysym_t shale_gesture_sym(enum shale_gesture gesture, unsigned fingers);
+/* "swipe:3:left"; XKB_KEY_NoSymbol for anything else. */
+xkb_keysym_t shale_gesture_from_name(const char *name);
 
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
