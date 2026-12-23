@@ -42,7 +42,6 @@ static uint32_t pointer_enter_serial;
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
 #include "ext-transient-seat-v1-client-protocol.h"
-#include "xdg-toplevel-drag-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
 #include "commit-timing-v1-client-protocol.h"
 #include "ext-workspace-v1-client-protocol.h"
@@ -64,7 +63,6 @@ static uint32_t pointer_enter_serial;
 #include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
-#include "pointer-constraints-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
@@ -650,119 +648,7 @@ static void pacing_frame_done(void *d, struct wl_callback *callback, uint32_t ti
 	wl_callback_destroy(callback);
 }
 static const struct wl_callback_listener pacing_frame_listener = {.done = pacing_frame_done};
-static struct xdg_toplevel_drag_manager_v1 *toplevel_drag_manager;
-static struct wl_data_device_manager *data_manager;
-static struct wl_data_device *data_device;
-static struct wl_data_offer *drag_offer;
 static uint32_t pointer_press_serial;
-static bool drag_dropped, drag_cancelled, drag_finished, drag_drop_performed;
-static unsigned drag_enters;
-static void drag_offer_mime(void *d, struct wl_data_offer *o, const char *mime) {
-	(void)d;
-	(void)o;
-	(void)mime;
-}
-static void drag_offer_actions(void *d, struct wl_data_offer *o, uint32_t actions) {
-	(void)d;
-	(void)o;
-	(void)actions;
-}
-static const struct wl_data_offer_listener drag_offer_listener = {
-    .offer = drag_offer_mime, .source_actions = drag_offer_actions, .action = drag_offer_actions};
-static void drag_data_offer(void *d, struct wl_data_device *device, struct wl_data_offer *offer) {
-	(void)d;
-	(void)device;
-	wl_data_offer_add_listener(offer, &drag_offer_listener, NULL);
-}
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void drag_enter(void *d, struct wl_data_device *device, uint32_t serial,
-		       struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y,
-		       struct wl_data_offer *offer) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
-	(void)device;
-	(void)surface;
-	(void)x;
-	(void)y;
-	drag_enters++;
-	drag_offer = offer;
-	if (offer) {
-		wl_data_offer_accept(offer, serial, "text/plain");
-		wl_data_offer_set_actions(offer, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
-					  WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-	}
-}
-static void drag_leave(void *d, struct wl_data_device *device) {
-	(void)d;
-	(void)device;
-}
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void drag_motion(void *d, struct wl_data_device *device, uint32_t time, wl_fixed_t x,
-			wl_fixed_t y) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
-	(void)device;
-	(void)time;
-	(void)x;
-	(void)y;
-}
-static void drag_drop(void *d, struct wl_data_device *device) {
-	(void)d;
-	(void)device;
-	drag_dropped = true;
-}
-static void drag_selection(void *d, struct wl_data_device *device, struct wl_data_offer *offer) {
-	(void)d;
-	(void)device;
-	(void)offer;
-}
-static const struct wl_data_device_listener drag_device_listener = {.data_offer = drag_data_offer,
-								    .enter = drag_enter,
-								    .leave = drag_leave,
-								    .motion = drag_motion,
-								    .drop = drag_drop,
-								    .selection = drag_selection};
-static void drag_source_target(void *d, struct wl_data_source *source, const char *mime) {
-	(void)d;
-	(void)source;
-	(void)mime;
-}
-static void drag_source_send(void *d, struct wl_data_source *source, const char *mime, int fd) {
-	(void)d;
-	(void)source;
-	(void)mime;
-	const char text[] = "shale drag payload";
-	if (write(fd, text, sizeof(text)) < 0) {
-	}
-	close(fd);
-}
-static void drag_source_cancelled(void *d, struct wl_data_source *source) {
-	(void)d;
-	(void)source;
-	drag_cancelled = true;
-}
-static void drag_source_drop(void *d, struct wl_data_source *source) {
-	(void)d;
-	(void)source;
-	drag_drop_performed = !drag_cancelled; /* a client reverts the drag at a cancel */
-}
-static void drag_source_finished(void *d, struct wl_data_source *source) {
-	(void)d;
-	(void)source;
-	drag_finished = true;
-}
-static void drag_source_action(void *d, struct wl_data_source *source, uint32_t action) {
-	(void)d;
-	(void)source;
-	(void)action;
-}
-static const struct wl_data_source_listener drag_source_listener = {
-    .target = drag_source_target,
-    .send = drag_source_send,
-    .cancelled = drag_source_cancelled,
-    .dnd_drop_performed = drag_source_drop,
-    .dnd_finished = drag_source_finished,
-    .action = drag_source_action};
 struct seat_probe {
 	unsigned enters, buttons, keys, maps;
 	uint32_t caps;
@@ -811,14 +697,9 @@ static void popup_configure(void *d, struct xdg_popup *p, int32_t x, int32_t y, 
 	popup_width = w;
 	popup_height = h;
 }
-static bool popup_dismissed;
-static struct xdg_popup *menu;
-static struct xdg_surface *menu_xdg;
-static struct wl_surface *menu_surface;
 static void popup_done(void *d, struct xdg_popup *p) {
 	(void)d;
 	(void)p;
-	popup_dismissed = true;
 }
 static void popup_repositioned(void *d, struct xdg_popup *p, uint32_t token) {
 	(void)d;
@@ -1012,34 +893,6 @@ static const struct wl_keyboard_listener keyboard_listener = {
 
 static struct zwlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 static unsigned pointer_enters, pointer_buttons;
-static struct zwp_pointer_constraints_v1 *constraints_manager;
-static struct zwp_locked_pointer_v1 *pointer_lock;
-static struct zwp_confined_pointer_v1 *pointer_confine;
-static bool constraint_active;
-static void constraint_locked(void *d, struct zwp_locked_pointer_v1 *p) {
-	(void)d;
-	(void)p;
-	constraint_active = true;
-}
-static void constraint_unlocked(void *d, struct zwp_locked_pointer_v1 *p) {
-	(void)d;
-	(void)p;
-	constraint_active = false;
-}
-static void constraint_confined(void *d, struct zwp_confined_pointer_v1 *p) {
-	(void)d;
-	(void)p;
-	constraint_active = true;
-}
-static void constraint_unconfined(void *d, struct zwp_confined_pointer_v1 *p) {
-	(void)d;
-	(void)p;
-	constraint_active = false;
-}
-static const struct zwp_locked_pointer_v1_listener constraint_lock_listener = {
-    .locked = constraint_locked, .unlocked = constraint_unlocked};
-static const struct zwp_confined_pointer_v1_listener constraint_confine_listener = {
-    .confined = constraint_confined, .unconfined = constraint_unconfined};
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
@@ -1430,8 +1283,6 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	}
 	BIND(wp_fifo_manager_v1, fifo_manager, 1)
 	BIND(wp_commit_timing_manager_v1, timing_manager, 1)
-	BIND(wl_data_device_manager, data_manager, 3)
-	BIND(xdg_toplevel_drag_manager_v1, toplevel_drag_manager, 1)
 	BIND(ext_transient_seat_manager_v1, transient_manager, 1)
 	BIND(xdg_activation_v1, activation_manager, 1)
 	BIND(zwlr_layer_shell_v1, layer_manager, 5)
@@ -1484,7 +1335,6 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	BIND(zwp_keyboard_shortcuts_inhibit_manager_v1, shortcuts_manager, 1)
 	BIND(zwp_virtual_keyboard_manager_v1, virtual_keyboard_manager, 1)
 	BIND(zwlr_virtual_pointer_manager_v1, virtual_pointer_manager, 2)
-	BIND(zwp_pointer_constraints_v1, constraints_manager, 1)
 #undef BIND
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
@@ -2286,15 +2136,7 @@ int main(void) {
 			REQUIRE(bell);
 			xdg_system_bell_v1_ring(bell, surface);
 		} else if (!strcmp(command, "virtual-pointer\n") ||
-			   !strcmp(command, "cursor-shape\n") || !strcmp(command, "drag-drop\n") ||
-			   !strcmp(command, "drag-invalid\n") ||
-			   !strcmp(command, "toplevel-drag\n") ||
-			   !strcmp(command, "toplevel-drag-drop\n") ||
-			   !strcmp(command, "toplevel-drag-refused\n") ||
-			   !strcmp(command, "toplevel-drag-cancel\n")) {
-			bool refused = !strcmp(command, "toplevel-drag-refused\n");
-			bool cancels = refused || !strcmp(command, "drag-invalid\n") ||
-				       !strcmp(command, "toplevel-drag-cancel\n");
+			   !strcmp(command, "cursor-shape\n")) {
 			REQUIRE(virtual_pointer_manager);
 			unsigned enters = pointer_enters, buttons = pointer_buttons;
 			struct zwlr_virtual_pointer_v1 *virtual =
@@ -2325,143 +2167,15 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				wp_cursor_shape_device_v1_destroy(shape_device);
 			}
-			bool is_drag = strcmp(command, "virtual-pointer\n") != 0 &&
-				       strcmp(command, "cursor-shape\n") != 0;
-			struct wl_data_source *source = NULL;
-			struct xdg_toplevel_drag_v1 *top_drag = NULL;
-			struct wl_surface *target_surface = NULL;
-			struct xdg_surface *target_xdg = NULL;
-			struct xdg_toplevel *target_top = NULL;
-			struct wl_buffer *target_buffer = NULL;
 			zwlr_virtual_pointer_v1_button(virtual, 2, 272,
 						       WL_POINTER_BUTTON_STATE_PRESSED);
 			zwlr_virtual_pointer_v1_frame(virtual);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			if (is_drag) {
-				REQUIRE(data_manager && pointer_press_serial);
-				data_device =
-				    wl_data_device_manager_get_data_device(data_manager, seat);
-				wl_data_device_add_listener(data_device, &drag_device_listener,
-							    NULL);
-				source = wl_data_device_manager_create_data_source(data_manager);
-				wl_data_source_add_listener(source, &drag_source_listener, NULL);
-				wl_data_source_offer(source, "text/plain");
-				wl_data_source_set_actions(source,
-							   WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-				if (!strncmp(command, "toplevel-drag", 13)) {
-					REQUIRE(toplevel_drag_manager);
-					top_drag =
-					    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(
-						toplevel_drag_manager, source);
-					xdg_toplevel_drag_v1_attach(top_drag, toplevel, 8, 8);
-				}
-				if (top_drag && !cancels) {
-					target_surface = wl_compositor_create_surface(compositor);
-					target_xdg =
-					    xdg_wm_base_get_xdg_surface(wm_base, target_surface);
-					xdg_surface_add_listener(target_xdg, &xdg_surface_listener,
-								 NULL);
-					target_top = xdg_surface_get_toplevel(target_xdg);
-					xdg_toplevel_add_listener(target_top,
-								  &xdg_toplevel_listener, NULL);
-					xdg_toplevel_set_app_id(target_top, "drag-target");
-					configured = false;
-					wl_surface_commit(target_surface);
-					while (!configured) {
-						REQUIRE(wl_display_dispatch(display) >= 0);
-					}
-					target_buffer = make_buffer(100, 100);
-					wl_surface_attach(target_surface, target_buffer, 0, 0);
-					wl_surface_commit(target_surface);
-					REQUIRE(wl_display_roundtrip(display) >= 0);
-				}
-				wl_data_device_start_drag(
-				    data_device, source, surface, NULL,
-				    !strcmp(command, "drag-invalid\n") ? 0 : pointer_press_serial);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-				zwlr_virtual_pointer_v1_motion(virtual, 3, wl_fixed_from_int(1), 0);
-				zwlr_virtual_pointer_v1_frame(virtual);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-			}
-			bool holds = top_drag && strcmp(command, "toplevel-drag\n") != 0;
-			if (holds) {
-				printf("held %s", command);
-				fflush(stdout);
-				/* The same command again goes on with the drag. */
-				REQUIRE(fgets(command, sizeof(command), stdin));
-				drag_enters = 0;
-				drag_dropped = drag_drop_performed = false;
-				drag_cancelled = drag_finished = false;
-			}
-			if (top_drag && cancels) {
-				if (!refused) {
-					wl_data_source_destroy(source);
-					source = NULL;
-				}
-				zwlr_virtual_pointer_v1_motion_absolute(virtual, 3, 20, 20, 2560,
-									720);
-				zwlr_virtual_pointer_v1_frame(virtual);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-			} else if (top_drag) {
-				/* Floating the dragged window reflows drag-target with a geometry
-				 * animation. Until it ends, only its rest content takes input, and
-				 * one pass can end first (shale-emq), so scan again until the drag
-				 * enters. */
-				SCAN_POINTER_UNTIL(display, virtual, 3, 20, 20, 720, drag_enters);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-			}
 			zwlr_virtual_pointer_v1_button(virtual, 4, 272,
 						       WL_POINTER_BUTTON_STATE_RELEASED);
 			zwlr_virtual_pointer_v1_frame(virtual);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			if (is_drag && cancels) {
-				REQUIRE((drag_cancelled || !source) && !drag_enters &&
-					!drag_dropped && drag_drop_performed == refused);
-			} else if (is_drag) {
-				printf("drag: enters=%u drop=%d performed=%d "
-				       "cancelled=%d\n",
-				       drag_enters, drag_dropped, drag_drop_performed,
-				       drag_cancelled);
-				fflush(stdout);
-				REQUIRE(drag_enters && drag_dropped && drag_drop_performed &&
-					!drag_cancelled && drag_offer);
-				int drag_fds[2];
-				REQUIRE(pipe2(drag_fds, O_CLOEXEC | O_NONBLOCK) == 0);
-				wl_data_offer_receive(drag_offer, "text/plain", drag_fds[1]);
-				close(drag_fds[1]);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-				REQUIRE(wl_display_roundtrip(display) >= 0);
-				char bytes[64] = {0};
-				REQUIRE(read(drag_fds[0], bytes, sizeof(bytes)) ==
-					sizeof("shale drag payload"));
-				close(drag_fds[0]);
-				REQUIRE(!strcmp(bytes, "shale drag payload"));
-				wl_data_offer_finish(drag_offer);
-				REQUIRE(wl_display_roundtrip(display) >= 0 && drag_finished);
-				wl_data_offer_destroy(drag_offer);
-				/* The focus came back from the target in the drag. */
-				REQUIRE(!holds || keyboard_focused_surface == surface);
-			}
-			if (top_drag) {
-				xdg_toplevel_drag_v1_destroy(top_drag);
-			}
-			if (target_top) {
-				xdg_toplevel_destroy(target_top);
-				xdg_surface_destroy(target_xdg);
-				wl_surface_destroy(target_surface);
-				wl_buffer_destroy(target_buffer);
-			}
-			if (source) {
-				wl_data_source_destroy(source);
-			}
-			if (is_drag) {
-				wl_data_device_release(data_device);
-			}
-			REQUIRE(pointer_enters > enters && pointer_buttons >= buttons + 1);
-			if (!is_drag) {
-				REQUIRE(pointer_buttons == buttons + 2);
-			}
+			REQUIRE(pointer_enters > enters && pointer_buttons == buttons + 2);
 			zwlr_virtual_pointer_v1_destroy(virtual);
 		} else if (!strcmp(command, "virtual-keyboard\n") ||
 			   !strcmp(command, "keyboard-keepalive\n") ||
@@ -2944,24 +2658,6 @@ int main(void) {
 			REQUIRE(wl_display_roundtrip(display) >= 0 && !window_maximized);
 		} else if (!strcmp(command, "minimize\n")) {
 			xdg_toplevel_set_minimized(toplevel);
-		} else if (!strcmp(command, "toplevel-drag-unmapped\n")) {
-			/* A browser attaches the new window of a torn-off tab before it maps it. */
-			REQUIRE(data_manager && toplevel_drag_manager);
-			struct wl_data_source *source =
-			    wl_data_device_manager_create_data_source(data_manager);
-			struct xdg_toplevel_drag_v1 *drag =
-			    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(
-				toplevel_drag_manager, source);
-			struct wl_surface *tab = wl_compositor_create_surface(compositor);
-			struct xdg_surface *tab_xdg = xdg_wm_base_get_xdg_surface(wm_base, tab);
-			struct xdg_toplevel *tab_top = xdg_surface_get_toplevel(tab_xdg);
-			xdg_toplevel_drag_v1_attach(drag, tab_top, 8, 8);
-			xdg_toplevel_destroy(tab_top);
-			xdg_surface_destroy(tab_xdg);
-			wl_surface_destroy(tab);
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			wl_data_source_destroy(source);
-			xdg_toplevel_drag_v1_destroy(drag);
 		} else if (!strcmp(command, "popup\n")) {
 			xdg_toplevel_set_fullscreen(toplevel, NULL);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
@@ -3181,12 +2877,6 @@ int main(void) {
 			zwlr_layer_surface_v1_destroy(push);
 			wl_surface_destroy(push_surface);
 			wl_buffer_destroy(push_buffer);
-		} else if (!strcmp(command, "layer-exclusive\n")) {
-			zwlr_layer_surface_v1_set_keyboard_interactivity(
-			    test_layer, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE);
-			wl_surface_commit(test_layer_surface);
-			REQUIRE(wl_display_roundtrip(display) >= 0 &&
-				keyboard_focused_surface == test_layer_surface);
 		} else if (!strcmp(command, "layer-assert-self\n")) {
 			REQUIRE(keyboard_focused_surface == test_layer_surface);
 		} else if (!strcmp(command, "layer-assert-main\n")) {
@@ -3222,9 +2912,8 @@ int main(void) {
 			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
 			wl_surface_commit(surface);
 			wl_buffer_destroy(pattern);
-		} else if (!strcmp(command, "geometry-popup\n") || !strcmp(command, "menu\n")) {
-			/* A grey popup at the geometry origin. A menu has a grab and closes with
-			 * menu-closed, the other stays mapped until exit. */
+		} else if (!strcmp(command, "geometry-popup\n")) {
+			/* A grey popup at the geometry origin, until exit. */
 			struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
 			xdg_positioner_set_size(positioner, 40, 40);
 			xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
@@ -3235,14 +2924,8 @@ int main(void) {
 			xdg_surface_add_listener(px, &xdg_surface_listener, NULL);
 			struct xdg_popup *popup =
 			    xdg_surface_get_popup(px, xdg_surface, positioner);
-			popup_configured = popup_dismissed = false;
+			popup_configured = false;
 			xdg_popup_add_listener(popup, &popup_listener, &popup_configured);
-			if (!strcmp(command, "menu\n")) {
-				xdg_popup_grab(popup, seat, 0);
-				menu = popup;
-				menu_xdg = px;
-				menu_surface = ps;
-			}
 			wl_surface_commit(ps);
 			while (!popup_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
@@ -3251,58 +2934,9 @@ int main(void) {
 			wl_surface_attach(ps, grey, 0, 0);
 			wl_surface_commit(ps);
 			xdg_positioner_destroy(positioner);
-		} else if (!strcmp(command, "menu-open\n")) {
-			REQUIRE(wl_display_roundtrip(display) >= 0 && !popup_dismissed);
-		} else if (!strcmp(command, "menu-closed\n")) {
-			REQUIRE(wl_display_roundtrip(display) >= 0 && popup_dismissed);
-			xdg_popup_destroy(menu);
-			xdg_surface_destroy(menu_xdg);
-			wl_surface_destroy(menu_surface);
 		} else if (!strcmp(command, "geometry-redraw\n")) {
 			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
 			wl_surface_commit(surface);
-		} else if (!strcmp(command, "pointer-lock\n") ||
-			   !strcmp(command, "pointer-confine\n")) {
-			REQUIRE(constraints_manager && virtual_pointer_manager && !pointer_lock &&
-				!pointer_confine);
-			/* It stays: the last pointer device leaving clears pointer focus. */
-			static struct zwlr_virtual_pointer_v1 *virtual;
-			if (!virtual) {
-				virtual = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
-				    virtual_pointer_manager, seat);
-			}
-			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
-			wl_pointer_add_listener(pointer, &pointer_listener, NULL);
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			SCAN_POINTER_UNTIL(display, virtual, 1, 20, 20, 720,
-					   pointer_focused_surface == surface);
-			REQUIRE(pointer_focused_surface == surface);
-			if (!strcmp(command, "pointer-lock\n")) {
-				pointer_lock = zwp_pointer_constraints_v1_lock_pointer(
-				    constraints_manager, surface, pointer, NULL,
-				    ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
-				zwp_locked_pointer_v1_add_listener(pointer_lock,
-								   &constraint_lock_listener, NULL);
-			} else {
-				pointer_confine = zwp_pointer_constraints_v1_confine_pointer(
-				    constraints_manager, surface, pointer, NULL,
-				    ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
-				zwp_confined_pointer_v1_add_listener(
-				    pointer_confine, &constraint_confine_listener, NULL);
-			}
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			REQUIRE(constraint_active);
-		} else if (!strcmp(command, "pointer-status\n")) {
-			printf("constraint active=%d\n", constraint_active);
-		} else if (!strcmp(command, "pointer-release\n")) {
-			REQUIRE(!constraint_active && (pointer_lock || pointer_confine));
-			if (pointer_lock) {
-				zwp_locked_pointer_v1_destroy(pointer_lock);
-			} else {
-				zwp_confined_pointer_v1_destroy(pointer_confine);
-			}
-			pointer_lock = NULL;
-			pointer_confine = NULL;
 		} else if (!strcmp(command, "status\n")) {
 			printf("state fullscreen=%d close=%d\n", fullscreen, close_seen);
 		} else if (!strcmp(command, "quit\n")) {

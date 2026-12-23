@@ -90,7 +90,9 @@ def main():
             assert 'last enabled output' in str(error), error
         session.ipc('monitor', LEFT, '--enabled', 'true')
         assert lit() == [LEFT] and size(LEFT) == (500, 400), screens()
-        subprocess.run([os.environ['SCREENCOPY_CLIENT_BIN'], '--expect-not-black', LEFT], env=session.env, check=True)
+        client('look', LEFT, '0', '0', '1000', '800')
+        picture = session.wait(lambda: next((e for e in client.events if e.startswith('look ')), None), 'the picture')
+        assert picture != f'look {LEFT} 000000', 'the screen is black'
         wake(LEFT, RIGHT)
 
         # One dark screen of two keeps its windows.
