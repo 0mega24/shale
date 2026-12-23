@@ -167,11 +167,6 @@ remove_monitor() {
 	wait_until "remove_monitor: focus" 3 focus_valid
 }
 
-# Extracts "x y width height" from a query -T rectangle field.
-rect_of() {
-	echo "$1" | sed -n 's/.*"rectangle":{"x":\(-\{0,1\}[0-9]*\),"y":\(-\{0,1\}[0-9]*\),"width":\([0-9]*\),"height":\([0-9]*\)}.*/\1 \2 \3 \4/p'
-}
-
 # Extracts the hex ids of windowed (client != null) leaves from a query -T JSON blob.
 # Each chunk split on "{"id": holds only that node's own fields, so the grep cannot
 # match a child's "rectangle". Unlike `query -N`, empty receptacles are skipped.

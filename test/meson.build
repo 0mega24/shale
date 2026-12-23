@@ -366,9 +366,8 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'contract_tree': ['overview', 'query', 'desktop', 'wm', 'rule', 'scratchpad', 'node', 'transient', 'config'],
     'contract_events': ['subscribe', 'reload', 'queue'],
-    'contract_monitor': ['desktop', 'monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
+    'contract_monitor': ['monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
     'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
     'contract_groups': ['daily_bugs', 'group'],
     'focus_close_history': ['focus_close_history'],
@@ -510,6 +509,7 @@ if wayland_client.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'commands', 'prog': 'contract/commands.py', 'bins': devices}
     contract_tests += {'name': 'contract_repeat', 'prog': 'contract/repeat.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}

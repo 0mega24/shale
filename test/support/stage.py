@@ -192,6 +192,17 @@ class Stage(Session):
             else:
                 getattr(self, word)(*args)
 
+    def box(self, name, *want):
+        self.until(lambda: list(self.windows()[name]['rectangle'].values()) == [*map(int, want)],
+                   lambda: f'{name} at {want}, not {self.windows()[name]["rectangle"]}')
+
+    def is_(self, name, key, want):
+        self.until(lambda: str(self.windows()[name][key]) == want, lambda: f'{name} to be {key} {want}: {self.windows()[name]}')
+
+    def flags(self, name, *want):
+        got = self.query('-T', '-n', self.windows()[name]['id'])['root']['flags']
+        assert got == list(want), f'{name} has the flags {got}, not {want}'
+
     def heard(self, name, *event):
         """Waits for an event of a client."""
         self.wait(lambda: ' '.join(event) in self.named[name].events, lambda: f'{event} of {name}, which got {self.named[name].events}')

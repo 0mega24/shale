@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-#include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
@@ -19,7 +18,6 @@ static struct wl_subcompositor *subcompositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
 static bool configured;
-static bool child_configured;
 static bool running = true;
 static bool suspended;
 static double pointer_x, pointer_y;
@@ -63,14 +61,9 @@ static void xdg_toplevel_handle_configure(void *data, struct xdg_toplevel *xdg_t
 					  int32_t width, int32_t height, struct wl_array *states) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)xdg_toplevel;
-	int *child_size = data;
-	if (child_size != NULL) {
-		child_size[0] = width;
-		child_size[1] = height;
-	} else {
-		configured_width = width;
-		configured_height = height;
-	}
+	(void)data;
+	configured_width = width;
+	configured_height = height;
 	bool now = false;
 	uint32_t *state;
 	wl_array_for_each(state, states) {
@@ -276,10 +269,8 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	munmap(data, size);
 
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, size);
-	struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, w, h, stride,
-							     getenv("SHALE_HEADLESS_OPAQUE") != NULL
-								 ? WL_SHM_FORMAT_XRGB8888
-								 : WL_SHM_FORMAT_ARGB8888);
+	struct wl_buffer *buffer =
+	    wl_shm_pool_create_buffer(pool, 0, w, h, stride, WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return buffer;
@@ -392,14 +383,6 @@ int main(void) {
 	if (benchmark) {
 		struct benchmark_buffer dynamic[2] = {0};
 		unsigned animation_frame = 0;
-		struct wl_surface *painted = surface;
-		/* on a desynchronized subsurface */
-		if (getenv("SHALE_HEADLESS_BENCH_SUB") != NULL) {
-			painted = wl_compositor_create_surface(compositor);
-			wl_subsurface_set_desync(
-			    wl_subcompositor_get_subsurface(subcompositor, painted, surface));
-			wl_surface_commit(surface);
-		}
 		char command[64];
 		while (fgets(command, sizeof(command), stdin) != NULL) {
 			int frames, full;
@@ -445,12 +428,12 @@ int main(void) {
 					animation_frame++;
 				}
 				bool done = false;
-				struct wl_callback *callback = wl_surface_frame(painted);
+				struct wl_callback *callback = wl_surface_frame(surface);
 				wl_callback_add_listener(callback, &benchmark_frame_listener,
 							 &done);
-				wl_surface_attach(painted, next_buffer, 0, 0);
-				wl_surface_damage_buffer(painted, x, y, w, h);
-				wl_surface_commit(painted);
+				wl_surface_attach(surface, next_buffer, 0, 0);
+				wl_surface_damage_buffer(surface, x, y, w, h);
+				wl_surface_commit(surface);
 				while (!done) {
 					if (wl_display_dispatch(display) < 0) {
 						return 1;
@@ -502,138 +485,7 @@ int main(void) {
 		}
 	}
 
-	const char *recommit_after = getenv("SHALE_HEADLESS_RECOMMIT_AFTER_MS");
-	if (recommit_after != NULL) {
-		int ms = atoi(recommit_after);
-		if (ms > 0) {
-			struct timespec ts = {.tv_sec = ms / 1000,
-					      .tv_nsec = (long)(ms % 1000) * 1000000L};
-			nanosleep(&ts, NULL);
-		}
-		wl_surface_attach(surface, buffer, 0, 0);
-		wl_surface_damage(surface, 0, 0, 100, 100);
-		wl_surface_commit(surface);
-		wl_display_roundtrip(display);
-		printf("recommitted\n");
-		fflush(stdout);
-	}
-
-	const char *resize_after = getenv("SHALE_HEADLESS_RESIZE_AFTER_MS");
-	if (resize_after != NULL) {
-		int ms = atoi(resize_after);
-		if (ms > 0) {
-			struct timespec ts = {.tv_sec = ms / 1000,
-					      .tv_nsec = (long)(ms % 1000) * 1000000L};
-			nanosleep(&ts, NULL);
-		}
-		struct wl_buffer *resized_buffer = make_buffer(60, 45);
-		wl_surface_attach(surface, resized_buffer, 0, 0);
-		wl_surface_damage(surface, 0, 0, 60, 45);
-		wl_surface_commit(surface);
-		wl_display_roundtrip(display);
-		wl_buffer_destroy(buffer);
-		buffer = resized_buffer;
-		printf("resized\n");
-		fflush(stdout);
-	}
-
-	struct xdg_toplevel *child_toplevel = NULL;
-	struct xdg_surface *child_xdg_surface = NULL;
-	struct wl_surface *child_surface = NULL;
-	struct wl_buffer *child_buffer = NULL;
-	/* When the child gets its parent: 1 before its map, "late" after it, "answered" after it
-	 * drew at the size of its tile, "wait" when a byte comes on stdin after that. "fits" is
-	 * late, and its first frame has the size of its tile, until it may choose. */
-	const char *child = getenv("SHALE_HEADLESS_CHILD");
-	if (child != NULL) {
-		child_surface = wl_compositor_create_surface(compositor);
-		child_xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, child_surface);
-		xdg_surface_add_listener(child_xdg_surface, &xdg_surface_listener,
-					 &child_configured);
-		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
-		static int child_size[2];
-		xdg_toplevel_add_listener(child_toplevel, &xdg_toplevel_listener, child_size);
-		bool fits = strcmp(child, "fits") == 0;
-		xdg_toplevel_set_title(child_toplevel, "shale-contract-test-child");
-		bool waits = strcmp(child, "wait") == 0;
-		bool answers = waits || strcmp(child, "answered") == 0;
-		if (!answers && !fits && strcmp(child, "late") != 0) {
-			xdg_toplevel_set_parent(child_toplevel, toplevel);
-		}
-
-		child_configured = false;
-		wl_surface_commit(child_surface);
-		while (!child_configured) {
-			wl_display_dispatch(display);
-		}
-
-		child_buffer = make_buffer(80, 60);
-		wl_surface_attach(child_surface,
-				  fits ? make_buffer(child_size[0], child_size[1]) : child_buffer,
-				  0, 0);
-		wl_surface_damage(child_surface, 0, 0, 80, 60);
-		/* Before the commit: the configure after it can come in any later roundtrip. */
-		child_configured = false;
-		wl_surface_commit(child_surface);
-		if (answers) {
-			while (!child_configured) {
-				wl_display_dispatch(display);
-			}
-			wl_surface_attach(child_surface, make_buffer(200, 100), 0, 0);
-			wl_surface_damage(child_surface, 0, 0, 200, 100);
-			wl_surface_commit(child_surface);
-			wl_display_roundtrip(display);
-		}
-		if (waits) {
-			printf("child-answered\n");
-			fflush(stdout);
-			(void)getchar();
-		}
-		xdg_toplevel_set_parent(child_toplevel, toplevel);
-		wl_display_roundtrip(display);
-		if (fits) {
-			while (child_size[0] != 0) {
-				wl_display_dispatch(display);
-			}
-			wl_surface_attach(child_surface, child_buffer, 0, 0);
-			wl_surface_damage(child_surface, 0, 0, 80, 60);
-			wl_surface_commit(child_surface);
-			wl_display_roundtrip(display);
-		}
-
-		printf("child-mapped\n");
-		fflush(stdout);
-
-		/* The child takes another size of its own, after it has the first one. */
-		int child_width, child_height;
-		const char *child_resize = getenv("SHALE_HEADLESS_CHILD_RESIZE");
-		if (child_resize != NULL &&
-		    sscanf(child_resize, "%dx%d", &child_width, &child_height) == 2) {
-			while (!child_configured) {
-				wl_display_dispatch(display);
-			}
-			struct wl_buffer *resized_buffer = make_buffer(child_width, child_height);
-			wl_surface_attach(child_surface, resized_buffer, 0, 0);
-			wl_surface_damage(child_surface, 0, 0, child_width, child_height);
-			wl_surface_commit(child_surface);
-			wl_display_roundtrip(display);
-			wl_buffer_destroy(child_buffer);
-			child_buffer = resized_buffer;
-			printf("child-resized\n");
-			fflush(stdout);
-		}
-	}
-
 	while (running && wl_display_dispatch(display) != -1) {
-	}
-	if (child_toplevel != NULL) {
-		wl_surface_attach(child_surface, NULL, 0, 0);
-		wl_surface_commit(child_surface);
-		wl_display_roundtrip(display);
-		xdg_toplevel_destroy(child_toplevel);
-		xdg_surface_destroy(child_xdg_surface);
-		wl_surface_destroy(child_surface);
-		wl_buffer_destroy(child_buffer);
 	}
 	wl_surface_attach(surface, NULL, 0, 0);
 	wl_surface_commit(surface);
