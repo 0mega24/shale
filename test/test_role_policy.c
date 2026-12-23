@@ -320,18 +320,27 @@ static const struct place_row {
 	struct wlr_box
 	    changed; /* what the client or the user makes of the box on A; empty: nothing */
 	struct wlr_box after;
+	bool swap; /* start is parked, and a swap brings the desktop of the window */
 } places[] = {
-    {"nothing changed", 1, 1, {100, 50, 100, 100}, {0}, {100, 50, 100, 100}},
+    {"nothing changed", 1, 1, {100, 50, 100, 100}, {0}, {100, 50, 100, 100}, false},
     {"the client took another size",
      1,
      1,
      {100, 50, 100, 100},
      {302, 54, 96, 92},
-     {102, 54, 96, 92}},
-    {"it hangs over the edge", 1, 1, {-20, 50, 100, 100}, {0}, {-20, 50, 100, 100}},
-    {"the user moved it", 1, 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {0, 10, 100, 100}},
-    {"the user moved it to a third monitor", 1, 2, {60, 0, 100, 100}, {0}, {60, 0, 100, 100}},
-    {"a third monitor, the same offset", 2, 0, {0}, {0}, {200, 0, 100, 100}},
+     {102, 54, 96, 92},
+     false},
+    {"it hangs over the edge", 1, 1, {-20, 50, 100, 100}, {0}, {-20, 50, 100, 100}, false},
+    {"the user moved it", 1, 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {0, 10, 100, 100}, false},
+    {"the user moved it to a third monitor",
+     1,
+     2,
+     {60, 0, 100, 100},
+     {0},
+     {60, 0, 100, 100},
+     false},
+    {"a third monitor, the same offset", 2, 0, {0}, {0}, {200, 0, 100, 100}, false},
+    {"its desktop swapped, the same offset", 2, 1, {0}, {0}, {200, 0, 100, 100}, true},
 };
 
 static void run_place(const struct place_row *row) {
@@ -340,6 +349,12 @@ static void run_place(const struct place_row *row) {
 	struct shale_toplevel t = {.server = &s};
 	struct shale_monitor *m[3];
 	setup_server(&s);
+	if (row->swap) {
+		char identity[64];
+		snprintf(identity, sizeof(identity), "unknown:unknown:%s", names[row->start]);
+		shale_monitor_role_declare(&s, (struct shale_identity_name){identity, "start"},
+					   ROLE_POLICY_PARK, NULL, false);
+	}
 	for (int i = 0; i < 3; i++) {
 		m[i] = i < 2 || row->start != row->home ? plug(&s, &out[i], i) : NULL;
 	}
@@ -354,7 +369,12 @@ static void run_place(const struct place_row *row) {
 		CHECK(!"the window is missing");
 		return;
 	}
-	if (start != home) {
+	if (row->swap) {
+		char err[64];
+		shale_monitor_unbind_output(&s, start);
+		CHECK(shale_desktop_swap(&s, start->desk, home->desk, err, sizeof(err)));
+		CHECK(shale_toplevel_monitor(&s, &t) == home);
+	} else if (start != home) {
 		shale_monitor_unbind_output(&s, start);
 		CHECK(shale_toplevel_monitor(&s, &t) == host);
 		CHECK(shale_tree_move_toplevel_to_desktop(&s, &t, home->desk));

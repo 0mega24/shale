@@ -621,6 +621,9 @@ struct shale_overview {
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
 	uint32_t transition_duration_ms;
+	struct wl_event_source *preview_timer; /* the next frames of hidden windows */
+	bool preview_armed;
+	uint32_t preview_ms; /* the last ones */
 	struct shale_curve transition_curve;
 	bool layout_animating;
 	bool rebuild_pending;
@@ -1063,7 +1066,7 @@ struct shale_toplevel {
 	struct shale_curve animation_curve_override;
 	struct shale_rule_effects rule_effects;
 	struct shale_applied_effects applied_effects;
-	int capture_sessions;
+	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
 	/* Profile kept across promote/demote so the window keeps its key. */
 	char scratchpad_profile[64];
@@ -1924,7 +1927,8 @@ bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
-void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now);
+void shale_overview_send_frame_done(struct shale_output *output);
+bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface);
 void shale_overview_request_rebuild(struct shale_server *server);
 
 void shale_child_reset_signals(void);
@@ -2112,6 +2116,10 @@ bool shale_pacing_init(struct shale_server *server);
 void shale_pacing_finish(struct shale_server *server);
 void shale_pacing_latched(struct shale_server *server, struct wlr_output *output);
 bool shale_pacing_waits(struct shale_server *server, struct wlr_surface *surface);
+/* The Overview closed: what waited for it goes on. */
+void shale_pacing_wake(struct shale_server *server);
+/* A surface that is on no screen was shown in another way. */
+void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface);
 
 bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
@@ -2176,6 +2184,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximize
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
 bool shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
+void shale_toplevel_demand(struct shale_toplevel *toplevel, int change);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,
 				       struct wlr_output *output);
 /* Tell the client, the bars and the popups what changed. The events module calls them at the end of

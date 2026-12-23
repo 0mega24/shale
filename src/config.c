@@ -142,6 +142,7 @@ static const struct default_kv defaults[] = {
     {"overview.workspace_strip_height", "0.30", CONFIG_DOUBLE},
     {"overview.activities_strip_height", "0.16", CONFIG_DOUBLE},
     {"overview.workspace_background_color", "#20242bd9", CONFIG_COLOR},
+    {"preview.max_fps", "30", CONFIG_INT},
     {"layout.min_window_width", "80", CONFIG_INT},
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
@@ -177,6 +178,7 @@ static const struct number_range {
     {"input.accel_speed", -1, 1},	{"border_width", 0, 10000},
     {"window_gap", 0, 10000},		{"window_gap_inner", 0, 10000},
     {"shadow.offset_x", -10000, 10000}, {"shadow.offset_y", -10000, 10000},
+    {"preview.max_fps", 1, 1000},
 };
 
 /* The options of a window or layer rule. */
