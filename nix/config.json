@@ -880,7 +880,7 @@
   {
    "key": "locked",
    "type": "bool",
-   "help": "Initial flags/placement behavior"
+   "help": "The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it"
   },
   {
    "key": "marked",
