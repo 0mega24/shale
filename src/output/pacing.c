@@ -167,6 +167,12 @@ void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
 		struct wlr_surface_output *surface_output;
 		wl_list_for_each(surface_output, &entry->surface->current_outputs, link) {
 			if (surface_output->output == output) {
+				/* A hidden surface never leaves its monitor (wlroots), but the
+				 * Overview has a pace of its own for it. */
+				if (surface_output->WLR_PRIVATE.suspended &&
+				    shale_overview_shows(s, entry->surface)) {
+					break;
+				}
 				entry->barrier = false;
 				if (!wl_list_empty(&entry->commits)) {
 					schedule(s->pacing);

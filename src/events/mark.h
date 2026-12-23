@@ -14,6 +14,7 @@ enum shale_events_kind {
 	SHALE_EVENTS_SESSION = 1 << 5,
 	SHALE_EVENTS_CARDS = 1 << 6,
 	SHALE_EVENTS_OVERVIEW = 1 << 7,
+	SHALE_EVENTS_STACK = 1 << 8,
 };
 
 /* compare.c */

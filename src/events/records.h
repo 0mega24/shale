@@ -5,8 +5,9 @@
 #include "shale.h"
 
 /* What shale tells others about its state, in the words of docs/roadmap.md: one record for each
- * monitor, workspace, subspace, window and card of the Overview, and one for the focus, the session
- * and the open Overview. The strings of a new record are borrowed from the live state. */
+ * monitor, workspace, subspace, window and card of the Overview, and one for the focus, the stack,
+ * the session and the open Overview. The strings of a new record are borrowed from the live state.
+ */
 
 /* Each record starts with it. */
 struct shale_record {
@@ -71,6 +72,12 @@ struct shale_focus_record {
 	uint32_t monitor, subspace;
 };
 
+/* There is always one, as for the focus: the stack of a monitor, but for all of them. */
+struct shale_stack_record {
+	struct shale_record head;
+	const char *windows;
+};
+
 /* There is always one, as for the focus. session.c writes the last three from the live state. */
 struct shale_session_record {
 	struct shale_record head;
@@ -102,6 +109,7 @@ enum shale_record_kind {
 	SHALE_RECORD_SESSION,
 	SHALE_RECORD_CARD,
 	SHALE_RECORD_OVERVIEW,
+	SHALE_RECORD_STACK,
 	SHALE_RECORD_KINDS,
 };
 

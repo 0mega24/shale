@@ -192,7 +192,8 @@ static void take_turn(struct shale_events *events) {
 	update_marked(events);
 	update_followed(events);
 	/* These are few, and any other change can move the focus or change a stack. */
-	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_MONITORS;
+	unsigned int marked =
+	    events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_STACK | SHALE_EVENTS_MONITORS;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {

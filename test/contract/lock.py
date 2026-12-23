@@ -218,6 +218,44 @@ def focus_after(stage):
     assert a['focused'] and a['visible'], a
 
 
+
+# With a and b on the first monitor, c on the second and the focus on a: the steps, who has the focus then, and the way back
+CHANGES = [
+    ('nothing', '', 'a', ''),
+    ('it floats', 'node a -t floating', 'a', 'node a -t tiled'),
+    ('the other one floats', 'node b -t floating', 'a', 'node b -t tiled'),
+    ('it hides', 'node a -g hidden=on', 'b', 'node a -g hidden=off'),
+    ('it goes to the other monitor', 'node a -m HEADLESS-2', 'b', 'node a -m HEADLESS-1'),
+    ('its workspace changes places', 'ipc subspace HEADLESS-1/home -s HEADLESS-2/side', 'a', 'ipc subspace HEADLESS-1/home -s HEADLESS-2/side'),
+    ('the other monitor gets the focus', 'ipc monitor HEADLESS-2 -f', 'c', ''),
+    ('its monitor goes and comes back', 'ipc monitor HEADLESS-1 --enabled false; ipc monitor HEADLESS-1 --enabled true', 'c', ''),
+    ('a floating window opens', 'new: open float', 'float', 'new: close float'),
+]
+
+
+def focus_behind():
+    """What a command does to the focus is the same on an open session and behind the lock (shale-hrz8)."""
+    with Stage('workspace("home", {"HEADLESS-1", "any"}) workspace("side", {"HEADLESS-2", "any"})\n'
+               'rule("float", {state = "floating"})') as stage:
+        for name, monitor in (('c', 2), ('b', 1), ('a', 1)):
+            stage.do(f'ipc monitor HEADLESS-{monitor} -f')
+            stage.start(name)('open', name)
+        stage.start('new')
+        wrong = []
+        for what, steps, want, back in CHANGES:
+            for locked in (False, True):
+                stage.do('node a -f')
+                locker = lock(stage) if locked else None
+                stage.do(steps)
+                if locked:
+                    locker('unlock')
+                    locker.kill()
+                if (got := stage.focused()) != want:
+                    wrong.append(f'{what}, {"behind the lock" if locked else "open"}: {got} has the focus, not {want}')
+                stage.do(back)
+        assert not wrong, '\n' + '\n'.join(wrong)
+
+
 def main():
     with Stage() as stage:
         # Not in Lua: that runs /bin/sh, which cannot load the shims of the stage where it is not of Nix (CI)
@@ -248,6 +286,7 @@ def main():
         assert len(stage.bound) == 2, f'the binding ran {len(stage.bound)} times on two open sessions'
         focus_after(stage)
         lock(stage)  # and shale ends while it is locked
+    focus_behind()
 
 
 main()

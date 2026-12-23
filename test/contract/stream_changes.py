@@ -107,6 +107,14 @@ STACKS = [
     ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad demote', 'a b'),
     ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('subspace two -f', ''), ('subspace one -f', 'a b'),
 ]
+# The windows of both monitors after a step: a is of the left one and hangs over b on the right one. The stack of each
+# monitor stays the same, so only this one tells which of the two a click finds. The order can change alone.
+OVERHANG = [
+    ('client open a', 'a'), ('node {a} -t floating', 'a'), ('node {a} -v 600 0', 'a'), ('client open b', 'a b'),
+    ('node {b} -w three', 'a b'), ('node {b} -t floating', 'b a'), ('node {a} -f', 'a b'), ('node {b} -f', 'b a'),
+    ('node {a} -f', 'a b'), ('node {b} -l above', 'b a'), ('node {b} -l normal', 'a b'), ('subspace two -f', 'b'),
+    ('subspace one -f', 'a b'),
+]
 LEFT_OUT = ('stack', 'node', 'id', 'identifier')
 
 
@@ -211,8 +219,9 @@ def change(was, now):
             for name in was | now if was.get(name) != now.get(name)}
 
 
-def check_stacks(session, stream, client):
-    for step, want in STACKS:
+def check_stacks(session, stream, client, rows, stack):
+    for step, want in rows:
+        focus, stream.sent = stream.focus, []
         program, *words = step.format(**{w['app_id']: w['id'] for w in stream.windows.values()}).split()
         if program == 'client':
             client(*words)
@@ -220,9 +229,9 @@ def check_stacks(session, stream, client):
             stream.catch_up()
         else:
             assert (done := stream.do(program, *words))['ok'], (step, done)
-        left = next(s for s in stream.monitors.values() if s['connector'] == 'HEADLESS-1')
-        names = ' '.join(stream.windows[str(id)]['app_id'] for id in left['stack'])
+        names = ' '.join(stream.windows[str(id)]['app_id'] for id in stack(stream))
         assert names == want, f'{step}: {names}, not {want}'
+        assert ('focus' in stream.sent) == (stream.focus != focus), f'{step}: the focus came, and is as before: {focus}'
 
 
 def check(session, rows, boxes=False):
@@ -255,11 +264,13 @@ def check(session, rows, boxes=False):
 
 def main():
     # Also while a window moves or fades: one that hides leaves the stack at the start of its fade.
-    for profile in ('none', 'default'):
+    def left(stream):
+        return next(s for s in stream.monitors.values() if s['connector'] == 'HEADLESS-1')['stack']
+    for profile, rows, stack in (('none', STACKS, left), ('default', STACKS, left), ('none', OVERHANG, lambda stream: stream.stack['windows'])):
         with Session(f'{CONFIG}config("animation.profile", "{profile}")\n', WLR_HEADLESS_OUTPUTS='2') as session:
             stream = Stream(session)
             stream.apply()
-            check_stacks(session, stream, session.client())
+            check_stacks(session, stream, session.client(), rows, stack)
     for config, monitors, rows in ((CONFIG, '2', ROWS), ('', '1', MONITORS), (f'{CONFIG}config("border_width", 0)\n', '2', AWAY)):
         with Session(config, WLR_HEADLESS_OUTPUTS=monitors) as session:
             check(session, rows, boxes=rows is not ROWS)

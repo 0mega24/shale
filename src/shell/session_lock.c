@@ -179,8 +179,19 @@ static void clear_lock_input(struct shale_server *server) {
 	if (server->focused_toplevel != NULL) {
 		shale_toplevel_set_activated(server->focused_toplevel, false);
 		shale_border_update(server->focused_toplevel, false);
+		server->restore_focus = server->focused_toplevel;
 		server->focused_toplevel = NULL;
 	}
+}
+
+/* The window that had the keyboard at the lock, or that a change behind the lock gave it. */
+static void give_focus_back(struct shale_server *server) {
+	struct shale_toplevel *window = server->restore_focus;
+	if (shale_monitor_showing(server, window) == server->mon && window != NULL &&
+	    window->scene_tree->node.enabled && !shale_toplevel_hiding(window)) {
+		shale_focus_toplevel(window, shale_toplevel_surface(window));
+	}
+	shale_refocus(server);
 }
 
 static struct shale_output *
@@ -351,7 +362,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 		shale_session_lock_output_update(output);
 	}
 	shale_toplevel_capture_set_locked(server, false);
-	shale_refocus(server);
+	give_focus_back(server);
 	shale_pointer_return(server);
 	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
