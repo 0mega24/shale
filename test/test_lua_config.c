@@ -716,6 +716,10 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"input.accel_speed\", 1.5)",
 	    "config(\"input.accel_profile\", \"fast\")",
 	    "config(\"presel_feedback_mode\", \"over\")",
+	    "input(\"type:mouse\", {natural_scroll = true})",
+	    "input(\"A: B Touchpad\", {tablet_output = \"DP-1\"})",
+	    "input(\"A: B Touchpad\", {scroll_speed = 101})",
+	    "input(\"\", {natural_scroll = true})",
 	    "config(\"blur.tiled_backdrop\", \"wallpaper exact\")", /* two of its words */
 	    "config(\"overview.mode\", \"\")",
 	    "config(\"overview.filter\", \"current\")",

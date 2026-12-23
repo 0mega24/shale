@@ -7,12 +7,8 @@ environment. What people could want is there, and what is optional is off by def
 
 ## Words
 
-| Word | Meaning | Before stage 6 |
-|---|---|---|
-| Workspace | What a number key shows. It has one section or more | group |
-| Section | The part of a workspace for one screen, with its own tiled windows | desktop |
-| Screen | A display that shale remembers by its identity, also while unplugged | monitor |
-| Window | One app window, Wayland or X11 | toplevel, client |
+Workspace, section, screen and window: the [style guide](STYLE_GUIDE.md#words) says what each one means. Until stage 6
+the config and the old socket call them group, desktop, monitor and node.
 
 ## Stages
 

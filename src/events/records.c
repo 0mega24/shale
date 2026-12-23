@@ -39,7 +39,7 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 
 #define STACK_ENTRY sizeof("4294967295,")
 
-static const char *text(const char *s) { return s != NULL ? s : ""; }
+static const char *text_or_empty(const char *s) { return s != NULL ? s : ""; }
 
 static uint32_t live_screen(const struct shale_monitor *m) {
 	if (!shale_monitor_live(m)) {
@@ -156,12 +156,12 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	}
 	memset(r, 0, sizeof(*r)); /* records are compared as bytes, so no padding may differ */
 	r->head.id = toplevel->id;
-	r->title = text(shale_toplevel_title(toplevel));
-	r->app_id = text(shale_toplevel_app_id(toplevel));
+	r->title = text_or_empty(shale_toplevel_title(toplevel));
+	r->app_id = text_or_empty(shale_toplevel_app_id(toplevel));
 	if (toplevel->ext_foreign_handle != NULL) {
 		r->identifier = toplevel->ext_foreign_handle->identifier;
 	}
-	r->identifier = text(r->identifier);
+	r->identifier = text_or_empty(r->identifier);
 	r->maximized = toplevel->maximized;
 	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
 	if (n == NULL) {

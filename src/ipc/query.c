@@ -10,6 +10,7 @@
 #include <wlr/types/wlr_xdg_shell.h>
 
 #include "geometry.h"
+#include "input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
 
@@ -539,6 +540,53 @@ char *ipc_json_groups(struct shale_server *server) {
 	sb_append(&sb, "[");
 	struct groups_ctx ctx = {&sb, server, true};
 	shale_workspace_group_for_each(server, append_group, &ctx);
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
+static void append_device(struct strbuf *sb, struct input_record *record) {
+	const char *name = record->device->name;
+	if (name == NULL) {
+		name = "";
+	}
+	sb_append(sb, "{\"name\":");
+	json_escape_append(sb, name);
+	sb_appendf(sb, ",\"type\":\"%s\",\"settings\":{", shale_input_device_type(record->device));
+	struct shale_input_setting setting;
+	const char *comma = "";
+	for (size_t i = 0; shale_input_device_setting(record, i, &setting); i++) {
+		if (setting.has) {
+			const char *quote = "";
+			if (setting.is_word) {
+				quote = "\"";
+			}
+			sb_appendf(sb, "%s\"%s\":%s%s%s", comma, setting.name, quote, setting.text,
+				   quote);
+			comma = ",";
+		}
+	}
+	sb_append(sb, "},\"unsupported\":[");
+	comma = "";
+	for (size_t i = 0; shale_input_device_setting(record, i, &setting); i++) {
+		if (setting.lacks) {
+			sb_appendf(sb, "%s\"%s\"", comma, setting.name);
+			comma = ",";
+		}
+	}
+	sb_append(sb, "]}");
+}
+
+char *ipc_json_devices(struct shale_server *server) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	const char *comma = "";
+	struct input_record *record;
+	wl_list_for_each_reverse(record, &server->input_state->devices, link) {
+		sb_append(&sb, comma);
+		append_device(&sb, record);
+		comma = ",";
+	}
 	sb_append(&sb, "]");
 	return sb.data;
 }

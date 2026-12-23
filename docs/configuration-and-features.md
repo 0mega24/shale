@@ -8,6 +8,7 @@ A setting can be for everything or for a part. The first one that exists counts:
 
 ```text
 desktop -> monitor -> role -> global
+name of an input device -> its type -> global
 ```
 
 `config()` sets the global value and `config_for()` one for a monitor, desktop or role, also for a screen that is not
@@ -18,8 +19,20 @@ connected, by its identity. `shalec config` changes a running session, and the c
 
 A change holds for the devices that are connected and for later ones. A keymap that does not compile is refused, and the old
 one stays. Virtual keyboards keep their own keymap. `keyboard.repeat_*` is the repeat in applications; binds have
-`bindings.repeat_*`. A setting of libinput counts only where the device supports it. An output name in
-`input.tablet_output` that is not there means the whole layout.
+`bindings.repeat_*`. An output name in `input.tablet_output` that is not there means the whole layout.
+
+An `input.*` setting counts only where the device has the option. An empty value is the default of the device.
+`input()` sets them for one device or one type, except `input.tablet_output`:
+
+```lua
+config("input.natural_scroll", true)
+input("type:touchpad", {disable_while_typing = true, scroll_speed = 0.6})
+input("Logitech G Pro", {accel_profile = "flat", natural_scroll = false})
+```
+
+The types are `keyboard`, `pointer`, `touchpad`, `touch`, `tablet`, `tablet_pad` and `switch`; a pointer that knows taps
+is a `touchpad`. `shalec query --devices` has the name and the type of each device. An option of `input()` that the
+device lacks is in its `unsupported` list, and once in the log.
 
 The cursor changes at once, also over an X11 window that sets none and in a remote desktop. Programs that run keep their
 own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
@@ -34,11 +47,17 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `keyboard.repeat_rate` | integer Hz | `25` | Application key repeat rate; `0` disables client repeat |
 | `keyboard.numlock` | boolean | `false` | Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone |
 | `keyboard.repeat_delay_ms` | integer ms | `600` | Application key repeat delay |
-| `input.tap_to_click` | boolean | `true` | Touchpad tap-to-click where supported |
-| `input.natural_scroll` | boolean | `false` | Reverse scroll direction where supported |
-| `input.left_handed` | boolean | `false` | Swap primary/secondary buttons where supported |
-| `input.accel_speed` | number | `0` | Pointer acceleration, -1 to 1 |
-| `input.accel_profile` | enum | `adaptive` | `adaptive` or `flat` |
+| `input.tap_to_click` | boolean | `true` | A tap on the touchpad is a click |
+| `input.drag_lock` | boolean | empty | A drag that began with a tap goes on for a moment after the finger lifts |
+| `input.natural_scroll` | boolean | empty | The content follows the fingers or the wheel |
+| `input.left_handed` | boolean | empty | Swap the left and the right button |
+| `input.accel_speed` | number | empty | Pointer acceleration, -1 to 1 |
+| `input.accel_profile` | enum | empty | `adaptive` or `flat` |
+| `input.scroll_method` | enum | empty | What scrolls: `none`, `two_finger`, `edge` or `on_button_down` |
+| `input.scroll_speed` | number | `1` | Factor for the distance of each scroll, 0 to 100 |
+| `input.click_method` | enum | empty | Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none` |
+| `input.middle_emulation` | boolean | empty | The left and the right button together are the middle button |
+| `input.disable_while_typing` | boolean | empty | The touchpad does nothing while you type |
 | `input.tablet_output` | output name | empty | Map tablets to one output; empty uses the whole layout |
 | `cursor.theme` | XCursor theme | empty | Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default |
 | `cursor.size` | integer px | `24` | Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later |
@@ -130,7 +149,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `config_for()` | At once, as the key itself |
 | `cursor.*` | At once for the shale cursor and the X11 root. Running clients keep their own cursor |
 | `keyboard.*` | At once, also for the clients. `keyboard.numlock` only for a keyboard that appears later |
-| `input.*` | At once for each device (from the code; not tested on hardware) |
+| `input.*`, `input()` | At once for each device (not tested on hardware) |
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
 | `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
@@ -201,6 +220,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
 | `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
+| `input` | `input(device, {option=value, ...})` | Sets `input.*` settings, without the `input.` in the name, for one [input device](#keyboard-and-input-devices): its name, or `type:` and its type. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
@@ -223,6 +243,7 @@ config error that names the line and skips the item; no value is cut. The
 | `autostart` command | 511 |
 | `config` key, `config_for` scope | 127 |
 | `config_for` key | 58 |
+| `input` device and option, together | 113 |
 | `monitor` identity and `name`, `role` `identity`, animation `curve` | 127 |
 | `monitor` `mode` | 63 |
 | `profile`, `role`, `group`, role, desktop and `fallback` names | 63 |

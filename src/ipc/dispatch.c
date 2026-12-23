@@ -12,6 +12,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
 
+#include "input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
 
@@ -1288,6 +1289,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (cmd->groups) {
 		return resp_ok(ipc_json_groups(server));
 	}
+	if (cmd->devices) {
+		return resp_ok(ipc_json_devices(server));
+	}
 	if (cmd->blur) {
 		return resp_ok(ipc_json_blur(server));
 	}
@@ -1477,8 +1481,31 @@ static struct ipc_response exec_rule(struct shale_server *server,
 	return resp_err("unknown rule verb");
 }
 
+static struct ipc_response exec_config_device(struct shale_server *server,
+					      const struct ipc_config_command *cmd) {
+	char key[SHALE_SCOPED_KEY_SIZE];
+	char err[384];
+	shale_config_device_key(key, cmd->device, cmd->key);
+	const char *value = "";
+	if (cmd->has_value) {
+		value = cmd->value;
+	}
+	if (!shale_config_check((struct shale_config_kv){key, value}, err, sizeof(err))) {
+		return resp_err("%s", err);
+	}
+	if (cmd->has_value) {
+		shale_config_set(server, key, value);
+		return resp_ok(NULL);
+	}
+	struct shale_config_device device = {cmd->device, shale_input_type_of(server, cmd->device)};
+	return resp_ok(strdup(shale_config_get_for_device(server, device, cmd->key)));
+}
+
 static struct ipc_response exec_config(struct shale_server *server,
 				       const struct ipc_config_command *cmd) {
+	if (cmd->device[0] != '\0') {
+		return exec_config_device(server, cmd);
+	}
 	struct shale_monitor *scope_m = NULL;
 	struct shale_desktop *scope_d = NULL;
 	if (cmd->has_scope && cmd->scope_is_role) {

@@ -3,12 +3,14 @@
 
 input.py TABLE. A row is a name, steps (Stage.do) and what each client gets; a client without an entry
 gets nothing. The events are those of test/clients/wayland_input.c without the name of the client."""
+import json
 import signal
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
 HOME = (1290, 470)  # on the second screen, beside its window
@@ -703,6 +705,9 @@ DRAGS = [
     ('over nothing it leaves the last window, and the release drops nothing',
      'to a 50 50; press; a: drag a; to b 90 80; move 1500 300; settle; release',
      {'a': 'enter 50 50; press; leave; drag-cancelled', 'b': 'leave; drag-enter 90 80; drag-leave'}),
+    ('the focus goes to another window in a drag and back: only one is active',
+     'to a 50 50; press; a: drag a; node b -f; node a -f; settle; release',
+     {'a': 'enter 50 50; press; leave; drag-cancelled; enter 50 50'}),
 ]
 
 
@@ -855,6 +860,110 @@ def keyboard():
         launcher(stage)
 
 
+# --- settings: what each device of fake_libinput.c has in effect. A step is the new init.lua, a list for shalec or
+# steps for the stage. Then come the settings that changed, or the error of the command.
+PAD, MOUSE = 'type:touchpad', 'fake mouse'
+SETTINGS = [
+    ('a global setting is for each device that has it', ['config', 'input.natural_scroll', 'true'],
+     {'fake touchpad': {'natural_scroll': True}, 'fake mouse': {'natural_scroll': True}}),
+    ('a type wins over it', ['config', '-i', PAD, 'input.natural_scroll', 'false'],
+     {'fake touchpad': {'natural_scroll': False}}),
+    ('a name wins over the type', ['config', '-i', 'fake touchpad', 'input.natural_scroll', 'on'],
+     {'fake touchpad': {'natural_scroll': True}}),
+    ('empty is the default of the device', ['config', '-i', 'fake touchpad', 'input.natural_scroll', ''],
+     {'fake touchpad': {'natural_scroll': False}}),
+    ('the global one again', ['config', 'input.natural_scroll', ''], {'fake mouse': {'natural_scroll': False}}),
+    ('a file with each option',
+     'input("type:touchpad", {tap_to_click = false, drag_lock = true, natural_scroll = true, left_handed = true, '
+     'accel_speed = -0.5, accel_profile = "flat", scroll_method = "edge", scroll_speed = 0.5, '
+     'click_method = "clickfinger", middle_emulation = true, disable_while_typing = false})\n'
+     'input("fake mouse", {accel_speed = 0.25, scroll_method = "on_button_down"})',
+     {'fake touchpad': {'tap_to_click': False, 'drag_lock': True, 'left_handed': True,
+                        'accel_speed': -0.5, 'accel_profile': 'flat', 'scroll_method': 'edge', 'scroll_speed': 0.5,
+                        'click_method': 'clickfinger', 'middle_emulation': True, 'disable_while_typing': False},
+      'fake mouse': {'accel_speed': 0.25, 'scroll_method': 'on_button_down'}}),
+    ('a device that comes back gets them', 'fake mouse unplug; fake mouse plug', {}),
+    ('a line that goes', 'input("type:touchpad", {tap_to_click = false, scroll_speed = 0.5, scroll_method = "none"})',
+     {'fake touchpad': {'drag_lock': False, 'left_handed': False, 'accel_speed': 0,
+                        'accel_profile': 'adaptive', 'scroll_method': 'none', 'click_method': 'button_areas',
+                        'middle_emulation': False, 'disable_while_typing': True},
+      'fake mouse': {'accel_speed': 0, 'scroll_method': 'none'}}),
+    ('a bad option keeps its live value, and the others change',
+     'input("type:touchpad", {tap_to_click = "maybe", scroll_method = "edge", no_such = 1, scroll_speed = 0.5})',
+     {'fake touchpad': {'scroll_method': 'edge'}}),
+    ('a bad call keeps all of them', 'input("type:touchpad", "flat")', {}),
+    ('a type that does not exist', ['config', '-i', 'type:trackpad', 'input.tap_to_click', 'true'],
+     "invalid value 'trackpad' for type, not one of: "),
+    ('a setting that is not for one device', ['config', '-i', PAD, 'input.tablet_output', 'DP-1'],
+     "'input.tablet_output' is not a setting of one device"),
+    ('nor is a setting of something else', ['config', '-i', PAD, 'window_gap', '4'],
+     "'window_gap' is not a setting of one device"),
+]
+LACKS = "'fake mouse' has no "
+
+
+def settings():
+    with Stage('config("focus_follows_pointer", true)') as stage:
+        def devices():
+            return {d['name']: d for d in json.loads(stage.ipc('query', '--devices'))}
+
+        def save(text):
+            (stage.path/'config/shale/init.lua').write_text(text)
+            stage.signal(signal.SIGUSR1)
+
+        def reports():
+            return [line.split(LACKS)[1] for line in stage.log.read_text().splitlines() if LACKS in line]
+        stage.fake('mouse plug')
+        got = devices()
+        assert [got[f'fake {name}']['type'] for name in ('panel', 'tablet', 'pad', 'touchpad', 'mouse')] == [
+            'touch', 'tablet', 'tablet_pad', 'touchpad', 'pointer'], got
+        assert got['fake touchpad']['settings']['tap_to_click'] is True, 'the default of shale'
+        assert 'tap_to_click' not in got['fake mouse']['settings'], got['fake mouse']
+        for what, step, want in SETTINGS:
+            before = devices()
+            if isinstance(step, list):
+                try:
+                    stage.ipc(*step)
+                except Failed as error:
+                    assert isinstance(want, str) and want in str(error), f'{what}: {error}'
+                    want = {}
+            elif 'input(' in step:
+                save(step)
+            else:
+                stage.do(step)
+            assert isinstance(want, dict), f'{what}: no error'
+            now = devices()
+            got = {name: {key: value for key, value in d['settings'].items() if before[name]['settings'][key] != value}
+                   for name, d in now.items()}
+            assert {name: changed for name, changed in got.items() if changed} == want, f'{what}: {got}, not {want}'
+        # The answer for a device is the setting that wins
+        for match, value in (('fake touchpad', 'edge'), (PAD, 'edge'), (MOUSE, ''), ('not there', '')):
+            assert stage.ipc('config', '-i', match, 'input.scroll_method').strip() == value, match
+
+        # An option that the device lacks is told once, and stays in the answer of the query.
+        assert reports() == [] and now[MOUSE]['unsupported'] == [], (reports(), now[MOUSE])
+        for comment in ('-- one', '-- two'):
+            save(f'input("fake mouse", {{drag_lock = true, scroll_method = "edge"}}) {comment}')
+        assert sorted(reports()) == ['input.drag_lock = true', 'input.scroll_method = edge'], reports()
+        assert devices()[MOUSE]['unsupported'] == ['drag_lock', 'scroll_method']
+        save('')
+        assert devices()[MOUSE]['unsupported'] == []
+
+        # wm -r drops them all
+        stage.ipc('config', '-i', PAD, 'input.tap_to_click', 'false')
+        stage.ipc('wm', '-r')
+        assert devices()['fake touchpad']['settings']['tap_to_click'] is True
+
+        # The speed of the scroll is for each device
+        stage.open('a', 'pointer')
+        stage.do('to a 30 30; forget')
+        save('input("type:pointer", {scroll_speed = 2})\ninput("type:touchpad", {scroll_speed = 0.5})')
+        stage.do('fake mouse scroll 10; fake touchpad scroll 10')
+        stage.expect('scroll', a='scroll 20; scroll 5')
+        stage.do('fake mouse unplug')
+        assert MOUSE not in devices()
+
+
 # --- changes: what the pointer or the client does to the window under the pointer
 CHANGES = [
     ('two windows swap by the pointer',
@@ -982,5 +1091,5 @@ def focus():
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
           'fades': fades, 'slides': slides, 'keyboard': keyboard, 'touch': touch_and_pen, 'panels': panels,
-          'games': games, 'drags': drags}
+          'games': games, 'drags': drags, 'settings': settings}
 TABLES[sys.argv[1]]()

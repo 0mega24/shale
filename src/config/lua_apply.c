@@ -109,6 +109,20 @@ void shale_lua_keep_config(struct shale_lua_pending *pending, const struct lua_p
 	}
 }
 
+/* All live settings of the device in keep->name. */
+void shale_lua_keep_input(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+	const struct lua_pending_config *live;
+	wl_list_for_each(live, &pending->live->configs, link) {
+		if (live->scope_kind == PENDING_CONFIG_DEVICE &&
+		    strcmp(live->scope_name + strlen("device:"), keep->name) == 0) {
+			struct lua_pending_keep one = {0};
+			SHALE_STR_COPY(one.scope, live->scope_name);
+			SHALE_STR_COPY(one.name, live->key);
+			shale_lua_keep_config(pending, &one);
+		}
+	}
+}
+
 /* The value a key has after this reload: that of a new line, else the live one, which a command can
  * have set, else the built-in default when the file drops its line. Sets *where for a line. */
 static const char *candidate_value(struct shale_lua_pending *pending, const char *key,
@@ -527,6 +541,8 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 	out[0] = '\0';
 	if (c->scope_kind == PENDING_CONFIG_GLOBAL) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s", c->key);
+	} else if (c->scope_kind == PENDING_CONFIG_DEVICE) {
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s:%s", c->scope_name, c->key);
 	} else if (resolve_config_for_scope(pending->server, scope, &m, &d)) {
 		if (m != NULL) {
 			snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);

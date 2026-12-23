@@ -338,8 +338,8 @@ bool shale_ipc_init(struct shale_server *server) {
 	const char *check_model = getenv("SHALE_CHECK_MODEL");
 	server->ipc.check_model = check_model != NULL && strcmp(check_model, "1") == 0;
 
-	int fd =
-	    shale_listen(IPC_SOCKET_NAME, server->ipc.socket_path, sizeof(server->ipc.socket_path));
+	int fd = shale_socket_listen(IPC_SOCKET_NAME, server->ipc.socket_path,
+				     sizeof(server->ipc.socket_path));
 	if (fd < 0) {
 		return false;
 	}

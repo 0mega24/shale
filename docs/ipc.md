@@ -221,6 +221,7 @@ shalec group -a 1
 | `-S`, `--stack` | | dump stacking order as JSON |
 | `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON |
 | `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON |
+| `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop |
 | `--effects` | | dump the effect settings as JSON |
@@ -249,10 +250,12 @@ shalec config <KEY> [VALUE]           # get or set, at once
 shalec config -m <SEL> <KEY> [VALUE]  # for one monitor
 shalec config -d <SEL> <KEY> [VALUE]  # for one desktop
 shalec config -r <ROLE> <KEY> [VALUE] # for the screen of a role
+shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
 ```
 
 The keys are in the [configuration reference](configuration-and-features.md#runtime-configuration-keys). A value for a
-desktop wins over one for the monitor, then the role, then the global one.
+desktop wins over one for the monitor, then the role, then the global one. One for the name of an input device wins over
+one for its type, then the global one; the device does not have to be connected.
 
 ### `wm` — shale itself
 
