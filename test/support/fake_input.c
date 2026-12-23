@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim: a touch panel, a pen, a tablet pad and a touchpad for a headless shale. They do
- * what each line in the pipe $FAKE_INPUT says. X and Y go from 0 to 1 over the screen.
+ * what each line in the pipe $FAKE_INPUT says. X and Y go from 0 to 1 over the monitor.
  *
  * - touch down|motion ID X Y, touch up|cancel ID, touch frame
- * - panel OUTPUT: the screen that the touch panel belongs to; without a name: not known
+ * - panel OUTPUT: the monitor that the touch panel belongs to; without a name: not known
  * - pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for each axis
  * - pad attach, pad ring
  * - swipe|pinch|hold begin FINGERS|end|cancel, swipe|pinch update DX DY SCALE; each number has a

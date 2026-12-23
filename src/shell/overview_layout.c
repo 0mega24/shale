@@ -31,13 +31,13 @@ static double fit_scale(const struct shale_overview_rect *source, struct shale_o
 static bool valid_options(const struct shale_overview_layout_options *options, size_t count) {
 	return options != NULL && count > 0 && options->bounds.width > 0 &&
 	       options->bounds.height > 0 && options->outer_gap >= 0 && options->inner_gap >= 0 &&
-	       options->section_gap >= 0 && options->section_label_height >= 0 &&
+	       options->subspace_gap >= 0 && options->subspace_label_height >= 0 &&
 	       options->min_preview_short_edge >= 0;
 }
 
-static bool section_seen_before(const struct shale_overview_layout_item *items, size_t at) {
+static bool subspace_seen_before(const struct shale_overview_layout_item *items, size_t at) {
 	for (size_t i = 0; i < at; i++) {
-		if (items[i].section_id == items[at].section_id) {
+		if (items[i].subspace_id == items[at].subspace_id) {
 			return true;
 		}
 	}
@@ -77,9 +77,9 @@ static void stable_sort_indices(size_t *indices, size_t count,
 	}
 }
 
-static bool layout_grid_section(struct shale_overview_layout_item *items, size_t *indices,
-				size_t count, struct shale_overview_rect bounds,
-				const struct shale_overview_layout_options *options) {
+static bool layout_grid_subspace(struct shale_overview_layout_item *items, size_t *indices,
+				 size_t count, struct shale_overview_rect bounds,
+				 const struct shale_overview_layout_options *options) {
 	int gap = options->inner_gap;
 	int min_short_edge = options->min_preview_short_edge;
 	double max_scale = options->max_preview_scale;
@@ -214,9 +214,9 @@ static void clamp_rect(struct shale_overview_rect *r, struct shale_overview_rect
 	}
 }
 
-static bool layout_natural_section(struct shale_overview_layout_item *items, size_t *indices,
-				   size_t count, struct shale_overview_rect bounds,
-				   const struct shale_overview_layout_options *options) {
+static bool layout_natural_subspace(struct shale_overview_layout_item *items, size_t *indices,
+				    size_t count, struct shale_overview_rect bounds,
+				    const struct shale_overview_layout_options *options) {
 	int gap = options->inner_gap;
 	int min_short_edge = options->min_preview_short_edge;
 	double max_scale = options->max_preview_scale;
@@ -334,62 +334,62 @@ static bool layout_natural_section(struct shale_overview_layout_item *items, siz
 	return true;
 }
 
-/* Places the items of one section: indices are the count items of it. */
-typedef bool (*layout_section)(struct shale_overview_layout_item *items, size_t *indices,
-			       size_t count, struct shale_overview_rect bounds,
-			       const struct shale_overview_layout_options *options);
+/* Places the items of one subspace: indices are the count items of it. */
+typedef bool (*layout_subspace)(struct shale_overview_layout_item *items, size_t *indices,
+				size_t count, struct shale_overview_rect bounds,
+				const struct shale_overview_layout_options *options);
 
-static bool layout_sections(struct shale_overview_layout_item *items, size_t count,
-			    const struct shale_overview_layout_options *options,
-			    layout_section layout) {
-	size_t section_count = 0;
+static bool layout_subspaces(struct shale_overview_layout_item *items, size_t count,
+			     const struct shale_overview_layout_options *options,
+			     layout_subspace layout) {
+	size_t subspace_count = 0;
 	for (size_t i = 0; i < count; i++) {
-		if (!section_seen_before(items, i)) {
-			section_count++;
+		if (!subspace_seen_before(items, i)) {
+			subspace_count++;
 		}
 	}
 	int content_x = options->bounds.x + options->outer_gap;
 	int content_y = options->bounds.y + options->outer_gap;
 	int content_w = options->bounds.width - options->outer_gap * 2;
 	int content_h = options->bounds.height - options->outer_gap * 2;
-	int reserved = (int)(section_count - 1) * options->section_gap +
-		       (int)section_count * options->section_label_height;
+	int reserved = (int)(subspace_count - 1) * options->subspace_gap +
+		       (int)subspace_count * options->subspace_label_height;
 	if (content_w <= 0 || content_h <= reserved) {
 		return false;
 	}
 	int cards_height = content_h - reserved;
-	int base_height = cards_height / (int)section_count;
-	int remainder = cards_height % (int)section_count;
-	int section_y = content_y;
-	size_t section_index = 0;
+	int base_height = cards_height / (int)subspace_count;
+	int remainder = cards_height % (int)subspace_count;
+	int subspace_y = content_y;
+	size_t subspace_index = 0;
 	size_t *indices = calloc(count, sizeof(*indices));
 	if (indices == NULL) {
 		return false;
 	}
 
 	for (size_t first = 0; first < count; first++) {
-		if (section_seen_before(items, first)) {
+		if (subspace_seen_before(items, first)) {
 			continue;
 		}
-		size_t in_section = 0;
+		size_t in_subspace = 0;
 		for (size_t i = first; i < count; i++) {
-			if (items[i].section_id == items[first].section_id) {
-				indices[in_section++] = i;
+			if (items[i].subspace_id == items[first].subspace_id) {
+				indices[in_subspace++] = i;
 			}
 		}
-		int height = base_height + (section_index < (size_t)remainder ? 1 : 0);
-		struct shale_overview_rect section_bounds = {
+		int height = base_height + (subspace_index < (size_t)remainder ? 1 : 0);
+		struct shale_overview_rect subspace_bounds = {
 		    .x = content_x,
-		    .y = section_y + options->section_label_height,
+		    .y = subspace_y + options->subspace_label_height,
 		    .width = content_w,
 		    .height = height,
 		};
-		if (!layout(items, indices, in_section, section_bounds, options)) {
+		if (!layout(items, indices, in_subspace, subspace_bounds, options)) {
 			free(indices);
 			return false;
 		}
-		section_y += options->section_label_height + height + options->section_gap;
-		section_index++;
+		subspace_y += options->subspace_label_height + height + options->subspace_gap;
+		subspace_index++;
 	}
 	free(indices);
 	return true;
@@ -398,8 +398,8 @@ static bool layout_sections(struct shale_overview_layout_item *items, size_t cou
 bool shale_overview_layout_natural(struct shale_overview_layout_item *items, size_t count,
 				   const struct shale_overview_layout_options *options) {
 	return items != NULL && valid_options(options, count) &&
-	       (layout_sections(items, count, options, layout_natural_section) ||
-		layout_sections(items, count, options, layout_grid_section));
+	       (layout_subspaces(items, count, options, layout_natural_subspace) ||
+		layout_subspaces(items, count, options, layout_grid_subspace));
 }
 
 bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, size_t count,

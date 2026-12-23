@@ -16,7 +16,7 @@ enum shale_pointer_action {
 	POINTER_ACTION_RESIZE_CORNER,
 };
 
-/* By the picture on the screen. */
+/* By the picture on the monitor. */
 static struct shale_toplevel *drawn_toplevel_at(struct shale_server *server, struct wlr_seat *seat,
 						double lx, double ly, struct wlr_surface **surface,
 						double *sx, double *sy) {
@@ -103,8 +103,8 @@ void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surfac
 static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, double *sx,
 						   double *sy, struct shale_toplevel **toplevel) {
 	struct wlr_surface *surface = NULL;
-	*toplevel = shale_desktop_toplevel_at(server, server->cursor->x, server->cursor->y,
-					      &surface, sx, sy);
+	*toplevel = shale_subspace_toplevel_at(server, server->cursor->x, server->cursor->y,
+					       &surface, sx, sy);
 	if (*toplevel == NULL) {
 		shale_session_lock_default_cursor(server);
 	}
@@ -130,7 +130,7 @@ struct settle_search {
 	struct wlr_surface *focused;	/* root of the surface that has the pointer */
 	struct shale_toplevel *hit;	/* what the lookup found */
 	struct wlr_scene_tree *dragged; /* a window on the pointer is never under it */
-	bool focused_shown;		/* its window is still on the screen */
+	bool focused_shown;		/* its window is still on the monitor */
 	bool animated;			/* only a window that an animation moves can be next */
 	struct shale_toplevel *next;	/* another window that will be under the point soon */
 };
@@ -170,7 +170,7 @@ static void settle_visit(struct shale_toplevel *top, struct settle_search *searc
 	}
 }
 
-/* Visits the windows on the screen; surface is what the lookup found there. */
+/* Visits the windows on the monitor; surface is what the lookup found there. */
 static void settle_find(struct shale_server *server, struct wlr_seat *seat,
 			struct wlr_surface *surface, struct settle_search *search) {
 	search->dragged = shale_toplevel_drag_tree(server, seat);
@@ -194,10 +194,10 @@ static void settle_find(struct shale_server *server, struct wlr_seat *seat,
 
 /* X has a window at its new place while an animation still moves the picture there. So the place at
  * the end counts, for the choice of the window and for the point in it, and for Wayland too. */
-struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
-							  struct wlr_seat *seat, double lx,
-							  double ly, struct wlr_surface **surface,
-							  double *sx, double *sy) {
+struct shale_toplevel *shale_subspace_toplevel_at_for_seat(struct shale_server *server,
+							   struct wlr_seat *seat, double lx,
+							   double ly, struct wlr_surface **surface,
+							   double *sx, double *sy) {
 	struct shale_toplevel *hit = drawn_toplevel_at(server, seat, lx, ly, surface, sx, sy);
 	struct settle_search search = {.x = lx, .y = ly, .hit = hit, .animated = true};
 	settle_find(server, seat, *surface, &search);
@@ -220,17 +220,17 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *s
 	return top;
 }
 
-struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
-						 struct wlr_surface **surface, double *sx,
-						 double *sy) {
-	return shale_desktop_toplevel_at_for_seat(server, server->seat, lx, ly, surface, sx, sy);
+struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, double lx, double ly,
+						  struct wlr_surface **surface, double *sx,
+						  double *sy) {
+	return shale_subspace_toplevel_at_for_seat(server, server->seat, lx, ly, surface, sx, sy);
 }
 
 /* Looks under the pointer if that is due. It stays due while a button or a grab holds the pointer:
  * the window that got the press must also get its release, even when it is hidden by then. Until
  * the window under the pointer has settled, a shown window keeps the pointer: it may be the same
- * one, and no click is lost. A press is for the window on the screen, drawn or not, and waits for X
- * in shale_xwayland_hold_press. */
+ * one, and no click is lost. A press is for the window on the monitor, drawn or not, and waits for
+ * X in shale_xwayland_hold_press. */
 static void pointer_lookup(struct shale_server *server, bool press) {
 	if ((!server->pointer_rebase_due && !press) ||
 	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
@@ -240,7 +240,7 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	}
 	double sx, sy;
 	struct wlr_surface *surface = NULL, *focused = server->seat->pointer_state.focused_surface;
-	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(
+	struct shale_toplevel *toplevel = shale_subspace_toplevel_at(
 	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	struct settle_search search = {
 	    .x = server->cursor->x,
@@ -373,7 +373,7 @@ void shale_pointer_hold_here(struct shale_server *server) {
  * the implicit grab of wl_pointer. wlroots forgets the buttons when the focus changes, so a count
  * means that the focused surface got the press. A drag and drop enters the surfaces under it, and
  * so does a menu that opened after the press. The pointer also moves without a motion, when its
- * screen goes. False: the motion is not for a hold. */
+ * monitor goes. False: the motion is not for a hold. */
 bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time) {
 	struct wlr_seat_pointer_state *state = &server->seat->pointer_state;
 	struct wlr_xdg_popup *menu = shale_seat_open_menu(server);
@@ -416,7 +416,7 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
 				       struct wlr_surface **surface, double *sx, double *sy) {
 	struct settle_search search = {.x = x, .y = y};
-	search.hit = shale_desktop_toplevel_at(server, x, y, surface, sx, sy);
+	search.hit = shale_subspace_toplevel_at(server, x, y, surface, sx, sy);
 	settle_find(server, server->seat, *surface, &search);
 	if (search.next == NULL) {
 		return search.hit;
@@ -583,8 +583,8 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	if (server->session_locked) {
 		double sx, sy;
 		struct wlr_surface *surface = NULL;
-		shale_desktop_toplevel_at(server, server->cursor->x, server->cursor->y, &surface,
-					  &sx, &sy);
+		shale_subspace_toplevel_at(server, server->cursor->x, server->cursor->y, &surface,
+					   &sx, &sy);
 		if (surface != NULL) {
 			wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 			wlr_seat_pointer_notify_button(server->seat, event->time_msec,

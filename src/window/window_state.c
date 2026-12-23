@@ -5,9 +5,9 @@
 #include <wlr/xwayland.h>
 #include "shale.h"
 
-struct shale_desktop *shale_toplevel_desktop(struct shale_toplevel *top) {
-	return top->floating_entry ? top->floating_entry->desktop
-				   : shale_node_owning_desktop(top->server, top->node);
+struct shale_subspace *shale_toplevel_subspace(struct shale_toplevel *top) {
+	return top->floating_entry ? top->floating_entry->subspace
+				   : shale_node_owning_subspace(top->server, top->node);
 }
 void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 	if (!top || !top->node || top->minimized == minimized) {
@@ -40,12 +40,12 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	if (!top->node) {
 		return false;
 	}
-	struct shale_desktop *d = shale_toplevel_desktop(top);
+	struct shale_subspace *d = shale_toplevel_subspace(top);
 	if (!d || !d->monitor) {
 		return false;
 	}
 	bool changed = false;
-	struct wlr_box box = shale_desktop_layout_rect(d);
+	struct wlr_box box = shale_subspace_layout_rect(d);
 	if (top->maximized && top->state != NODE_FULLSCREEN) {
 		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
@@ -83,7 +83,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		top->maximized = maximized;
 		return;
 	}
-	struct shale_desktop *d = shale_toplevel_desktop(top);
+	struct shale_subspace *d = shale_toplevel_subspace(top);
 	if (top->maximized != maximized) {
 		if (maximized) {
 			top->maximize_restore_state =
@@ -106,7 +106,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 				top->floating_entry = NULL;
 			}
 			top->state = top->maximize_restore_state;
-			shale_tree_reattach_toplevel_on_desktop(top->server, top, d);
+			shale_tree_reattach_toplevel_on_subspace(top->server, top, d);
 			shale_tree_relayout_monitor(top->server, d->monitor);
 		} else {
 			shale_toplevel_apply_outer_box_immediate(top, shale_placement_box(top));
@@ -147,8 +147,8 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 			if (!m->output || m->output->wlr_output != output) {
 				continue;
 			}
-			shale_tree_move_toplevel_to_desktop(s, top,
-							    shale_placement_open_blank(s, m));
+			shale_tree_move_toplevel_to_subspace(s, top,
+							     shale_placement_open_blank(s, m));
 			break;
 		}
 	}

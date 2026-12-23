@@ -46,11 +46,11 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 		   ipc_name_of(ipc_node_states, state, "tiled"),
 		   ipc_name_of(ipc_layers, layer, "normal"));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
-	/* A cell without a window shows the settings of its desktop. */
-	struct shale_desktop *d = config_desktop_for_node(server, n);
+	/* A cell without a window shows the settings of its subspace. */
+	struct shale_subspace *d = config_subspace_for_node(server, n);
 	const char *animation_profile = "default";
-	double opacity = desktop_effective_opacity(server, d);
-	int corner = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
+	double opacity = subspace_effective_opacity(server, d);
+	int corner = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
 	if (n->client != NULL) {
 		animation_profile = shale_toplevel_resolved_profile(n->client);
 		opacity = shale_toplevel_effective_opacity(n->client);
@@ -133,7 +133,7 @@ static void append_vrr(struct strbuf *sb, const struct shale_output *output) {
 }
 
 char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
-			struct shale_desktop *scope_d) {
+			struct shale_subspace *scope_d) {
 	if (scope_d != NULL) {
 		scope_m = scope_d->monitor;
 	}
@@ -260,7 +260,7 @@ char *ipc_json_stack(struct shale_server *server) {
 	sb_append(&sb, "[");
 	bool first = true;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
 			     leaf = shale_next_leaf(leaf, d->root)) {
 				if (!first) {
@@ -287,7 +287,7 @@ char *ipc_json_stack(struct shale_server *server) {
 }
 
 static bool window_matches_scope(struct shale_server *server, struct shale_node *n,
-				 struct shale_monitor *scope_m, struct shale_desktop *scope_d,
+				 struct shale_monitor *scope_m, struct shale_subspace *scope_d,
 				 struct shale_node *scope_node) {
 	if (n == NULL || n->client == NULL) {
 		return false;
@@ -295,7 +295,7 @@ static bool window_matches_scope(struct shale_server *server, struct shale_node 
 	if (scope_node != NULL && n != scope_node) {
 		return false;
 	}
-	struct shale_desktop *d = shale_toplevel_desktop(n->client);
+	struct shale_subspace *d = shale_toplevel_subspace(n->client);
 	if (d != NULL) {
 		return (scope_d == NULL || d == scope_d) &&
 		       (scope_m == NULL || d->monitor == scope_m);
@@ -304,7 +304,7 @@ static bool window_matches_scope(struct shale_server *server, struct shale_node 
 	if (scope_m != NULL && m != scope_m) {
 		return false;
 	}
-	return scope_d == NULL || (m != NULL && m->desk == scope_d);
+	return scope_d == NULL || (m != NULL && m->subspace == scope_d);
 }
 
 static void append_window(struct strbuf *sb, struct shale_server *server, struct shale_node *n,
@@ -318,7 +318,7 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 	*first = false;
 
 	struct shale_toplevel *toplevel = n->client;
-	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
 	if (d != NULL) {
 		m = d->monitor;
@@ -387,11 +387,11 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 		}
 		json_escape_append(sb, name);
 		sb_append(sb, "}");
-	} else if (m != NULL && m->desk != NULL) {
-		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->desk->id);
+	} else if (m != NULL && m->subspace != NULL) {
+		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->subspace->id);
 		const char *name = "0";
-		if (m->desk->name[0] != '\0') {
-			name = m->desk->name;
+		if (m->subspace->name[0] != '\0') {
+			name = m->subspace->name;
 		}
 		json_escape_append(sb, name);
 		sb_append(sb, "}");
@@ -402,13 +402,13 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 }
 
 char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
-		       struct shale_desktop *scope_d, struct shale_node *scope_node) {
+		       struct shale_subspace *scope_d, struct shale_node *scope_node) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "[");
 	bool first = true;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
 			     leaf = shale_next_leaf(leaf, d->root)) {
 				if (window_matches_scope(server, leaf, scope_m, scope_d,
@@ -432,7 +432,7 @@ char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_
 	return sb.data;
 }
 
-char *ipc_json_groups(struct shale_server *server) {
+char *ipc_json_workspaces(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "[");
@@ -443,9 +443,9 @@ char *ipc_json_groups(struct shale_server *server) {
 		json_escape_append(&sb, workspace->name);
 		sb_append(&sb, ",\"members\":[");
 		const char *separator = "";
-		struct shale_desktop *d;
-		wl_list_for_each(d, &server->sections, line) {
-			if (shale_desktop_workspace(server, d) != workspace->id) {
+		struct shale_subspace *d;
+		wl_list_for_each(d, &server->subspaces, line) {
+			if (shale_subspace_workspace(server, d) != workspace->id) {
 				continue;
 			}
 			sb_appendf(&sb, "%s{\"desktop\":\"0x%x\",\"monitor\":", separator, d->id);

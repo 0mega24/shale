@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include <limits.h>
+#include <string.h>
+
+#include "internal.h"
+
+/* Two connected displays with one identity are told apart by their port from then on. */
+static struct shale_core_monitor *add_monitor(struct shale_model *model,
+					      struct shale_display display, shale_id twin) {
+	struct shale_core_monitor *monitor = shale_table_add(&model->monitors);
+	if (monitor == NULL) {
+		return NULL;
+	}
+	shale_text_copy(monitor->identity, sizeof(monitor->identity), display.identity);
+	struct shale_core_monitor *other = shale_core_monitor_find(model, twin);
+	if (other != NULL) {
+		other->by_port = true;
+		monitor->by_port = true;
+	}
+	return monitor;
+}
+
+static bool is_area_of(struct shale_box area, struct shale_box box) {
+	return area.width > 0 && area.height > 0 && area.x >= box.x && area.y >= box.y &&
+	       (long)area.x + area.width <= (long)box.x + box.width &&
+	       (long)area.y + area.height <= (long)box.y + box.height;
+}
+
+shale_id shale_core_monitor_connect(struct shale_model *model, struct shale_display display) {
+	char identity[SHALE_IDENTITY_SIZE], port[SHALE_NAME_SIZE];
+	if (!shale_text_copy(identity, sizeof(identity), display.identity) ||
+	    !shale_text_copy(port, sizeof(port), display.port) ||
+	    !is_area_of(display.area, display.box)) {
+		return 0;
+	}
+	struct shale_core_monitor *found = NULL;
+	bool changed = false;
+	shale_id twin = 0;
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		if (strcmp(monitor->identity, identity) != 0) {
+			continue;
+		}
+		twin = monitor->id;
+		if (strcmp(monitor->port, port) == 0 ||
+		    (!monitor->by_port && !monitor->connected)) {
+			found = monitor;
+		}
+	}
+	if (found == NULL) {
+		found = add_monitor(model, display, twin);
+		changed = true;
+	}
+	if (found == NULL) {
+		return 0;
+	}
+	shale_id id = found->id;
+	memcpy(found->port, port, sizeof(port));
+	found->box = display.box;
+	found->area = display.area;
+	found->connected = true;
+	changed = changed || found->external != display.external;
+	found->external = display.external;
+	if (changed) {
+		shale_rules_apply(model);
+	} else {
+		shale_model_update(model);
+	}
+	/* A window can be older than the first monitor. */
+	shale_for_each(struct shale_window, window, &model->windows) {
+		shale_core_subspace_open(model, window->subspace);
+	}
+	return id;
+}
+
+bool shale_core_monitor_disconnect(struct shale_model *model, shale_id id) {
+	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+	if (monitor == NULL || !monitor->connected) {
+		return false;
+	}
+	monitor->connected = false;
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const char *name) {
+	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+	char copy[SHALE_NAME_SIZE];
+	if (monitor == NULL || !shale_text_copy(copy, sizeof(copy), name) ||
+	    strcmp(copy, "any") == 0) {
+		return false;
+	}
+	shale_for_each(struct shale_core_monitor, other, &model->monitors) {
+		if (other != monitor && strcmp(other->name, copy) == 0) {
+			return false;
+		}
+	}
+	memcpy(monitor->name, copy, sizeof(copy));
+	shale_rules_apply(model); /* a line can name it now */
+	return true;
+}
+
+bool shale_core_monitor_set_area(struct shale_model *model, shale_id id, struct shale_box area) {
+	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+	if (monitor == NULL || !is_area_of(area, monitor->box)) {
+		return false;
+	}
+	monitor->area = area;
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_core_monitor_focus(struct shale_model *model, shale_id id) {
+	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+	if (monitor == NULL || !monitor->connected) {
+		return false;
+	}
+	if (model->now.focus_monitor == id) {
+		return true;
+	}
+	shale_model_store_focus(model);
+	model->focus = 0;
+	monitor->focused = ++model->clock;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
+shale_id shale_core_monitor_find_last(const struct shale_model *model) {
+	const struct shale_core_monitor *last = NULL;
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		if (monitor->connected && monitor->focused != 0 &&
+		    monitor->id != model->now.focus_monitor &&
+		    (last == NULL || monitor->focused > last->focused)) {
+			last = monitor;
+		}
+	}
+	return last != NULL ? last->id : 0;
+}
+
+bool shale_core_monitor_set_primary(struct shale_model *model, shale_id id) {
+	if (model->primary == id || (id != 0 && shale_core_monitor_find(model, id) == NULL)) {
+		return false;
+	}
+	model->primary = id;
+	shale_model_update(model);
+	return true;
+}
+
+shale_id shale_core_monitor_find_newest(const struct shale_model *model) {
+	const struct shale_core_monitor *newest =
+	    shale_core_monitor_find(model, model->now.focus_monitor);
+	if (newest != NULL) {
+		return newest->id;
+	}
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		if (newest == NULL || monitor->focused > newest->focused) {
+			newest = monitor;
+		}
+	}
+	return newest != NULL ? newest->id : 0;
+}
+
+/* The gap between two monitors in a direction; negative when `to` is not on that side. */
+static long gap_toward(struct shale_box from, struct shale_box to, enum shale_direction direction) {
+	switch (direction) {
+	case SHALE_WEST:
+		return (long)from.x - to.x - to.width;
+	case SHALE_EAST:
+		return (long)to.x - from.x - from.width;
+	case SHALE_NORTH:
+		return (long)from.y - to.y - to.height;
+	case SHALE_SOUTH:
+	default:
+		return (long)to.y - from.y - from.height;
+	}
+}
+
+shale_id shale_core_monitor_find_toward(const struct shale_model *model, shale_id from,
+					enum shale_direction direction) {
+	const struct shale_core_monitor *start = shale_core_monitor_find(model, from);
+	if (start == NULL) {
+		return 0;
+	}
+	struct shale_box a = start->area;
+	shale_id best = 0;
+	bool best_beside = false;
+	long best_gap = LONG_MAX;
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		struct shale_box b = monitor->area;
+		long gap = gap_toward(a, b, direction);
+		if (monitor == start || !monitor->connected || gap < 0) {
+			continue;
+		}
+		bool beside = a.y < b.y + b.height && b.y < a.y + a.height;
+		if (shale_direction_is_stacked(direction)) {
+			beside = a.x < b.x + b.width && b.x < a.x + a.width;
+		}
+		if (best == 0 || (beside && !best_beside) ||
+		    (beside == best_beside && gap < best_gap)) {
+			best = monitor->id;
+			best_beside = beside;
+			best_gap = gap;
+		}
+	}
+	return best;
+}

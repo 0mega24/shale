@@ -27,15 +27,15 @@ struct shale_monitor {
 	struct shale_output *output;
 	bool session_suspended;
 
-	shale_id screen;      /* of core; 0 = server->nowhere */
-	struct wl_list known; /* server->known_monitors */
-	bool listed;	      /* in server->mon_head: it is live, or has desktops */
-	bool shares;	      /* it shows more than one desktop */
+	shale_id core_monitor; /* of core; 0 = server->nowhere */
+	struct wl_list known;  /* server->known_monitors */
+	bool listed;	       /* in server->mon_head: it is live, or has subspaces */
+	bool shares;	       /* it shows more than one subspace */
 	bool rearranged;
-	struct shale_desktop *desk; /* where a new window goes. NULL: the screen is blank */
-	struct shale_desktop blank; /* then this is the target of a drop there */
-	struct shale_desktop *desk_head;
-	struct shale_desktop *desk_tail;
+	struct shale_subspace *subspace; /* where a new window goes. NULL: the monitor is blank */
+	struct shale_subspace blank;	 /* then this is the target of a drop there */
+	struct shale_subspace *subspace_head;
+	struct shale_subspace *subspace_tail;
 	struct shale_monitor *prev;
 	struct shale_monitor *next;
 };
@@ -43,7 +43,7 @@ struct shale_monitor {
 enum shale_vrr {
 	SHALE_VRR_OFF,
 	SHALE_VRR_ON,
-	SHALE_VRR_FULLSCREEN, /* while a fullscreen window is on the screen */
+	SHALE_VRR_FULLSCREEN, /* while a fullscreen window is on the monitor */
 };
 
 struct shale_output {
@@ -97,7 +97,7 @@ struct shale_output {
 	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 
-	/* How much larger the screen shows a part of itself, 1 for not, and the top left corner of
+	/* How much larger the monitor shows a part of itself, 1 for not, and the top left corner of
 	 * that part in its logical pixels. The swapchain has the picture before that. */
 	double zoom;
 
@@ -202,7 +202,7 @@ struct shale_monitor_profile_value {
 bool shale_toplevel_capture_create(struct shale_toplevel *toplevel);
 void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked);
 struct wlr_scene *shale_capture_scene_create(void);
-/* Call after a frame of a screen, and when a screen stops having frames. */
+/* Call after a frame of a monitor, and when a monitor stops having frames. */
 void shale_capture_answer_waiting(struct shale_server *server);
 bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture);
 
@@ -229,7 +229,7 @@ void shale_mirror_overlap_reconcile(struct shale_server *server);
 
 /* monitor.c */
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
-struct shale_desktop *shale_focused_desktop(struct shale_server *server);
+struct shale_subspace *shale_focused_subspace(struct shale_server *server);
 struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 						 struct shale_monitor *from, enum shale_dir dir);
 /* In server->mon_head, top left first, or not. Also after its position changed. */
@@ -241,18 +241,19 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 				  struct wlr_box *box);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
-/* A screen shows it now. Do not compare with monitor->desk, which is where a new window goes. */
-bool shale_desktop_shown(const struct shale_desktop *d);
-/* The shown desktop at the point, or NULL. */
-struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly);
-struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
+/* A monitor shows it now. Do not compare with monitor->subspace, which is where a new window goes.
+ */
+bool shale_subspace_shown(const struct shale_subspace *d);
+/* The shown subspace at the point, or NULL. */
+struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx, double ly);
+struct wlr_box shale_subspace_layout_rect(struct shale_subspace *d);
 struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
-struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
+struct wlr_box shale_subspace_full_rect(struct shale_subspace *d);
 /* An output came. It gets its old monitor back, which shows nothing until shale_monitor_place. */
 struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
 						  struct shale_output *output, const char *name,
 						  struct wlr_box rect);
-/* With the size and the name from the config: m gets its desktops. */
+/* With the size and the name from the config: m gets its subspaces. */
 void shale_monitor_place(struct shale_server *server, struct shale_monitor *m);
 /* Both. */
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
@@ -266,15 +267,16 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 /* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
  * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
 void shale_refocus(struct shale_server *server);
-/* shale_refocus, only when no screen shows the focused window: the focused monitor stays. */
+/* shale_refocus, only when no monitor shows the focused window: the focused monitor stays. */
 void shale_refocus_hidden(struct shale_server *server);
 /* The windows of d go to dest. */
-void shale_desktop_merge(struct shale_server *server, struct shale_desktop *d,
-			 struct shale_desktop *dest);
-/* The windows of a desktop, not its borders in the tree. */
-void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop *d, bool visible);
-/* The focus is on this shown desktop, and new windows go there. */
-void shale_desktop_set_current(struct shale_server *server, struct shale_desktop *d);
+void shale_subspace_merge(struct shale_server *server, struct shale_subspace *d,
+			  struct shale_subspace *dest);
+/* The windows of a subspace, not its borders in the tree. */
+void shale_subspace_set_visible(struct shale_server *server, struct shale_subspace *d,
+				bool visible);
+/* The focus is on this shown subspace, and new windows go there. */
+void shale_subspace_set_current(struct shale_server *server, struct shale_subspace *d);
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);
@@ -285,17 +287,17 @@ bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
-/* Puts the desktop on its monitor, and new windows go there. The keyboard stays where it is, for a
- * caller that gives it to a window. False: the monitor has no screen. */
-bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d);
-/* The same, and the last window of the desktop gets the keyboard. */
-bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
-struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
-						  struct shale_desktop *d);
-bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
-			struct shale_desktop *b, char *err, size_t errlen);
-/* Each screen that has a section of the workspace shows it. The focus stays on its screen. False:
- * there is no such workspace. */
+/* Puts the subspace on its monitor, and new windows go there. The keyboard stays where it is, for a
+ * caller that gives it to a window. False: the monitor is away. */
+bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d);
+/* The same, and the last window of the subspace gets the keyboard. */
+bool shale_subspace_focus(struct shale_server *server, struct shale_subspace *d);
+struct shale_toplevel *shale_subspace_focus_target(struct shale_server *server,
+						   struct shale_subspace *d);
+bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
+			 struct shale_subspace *b, char *err, size_t errlen);
+/* Each monitor that has a subspace of the workspace shows it. The focus stays on its monitor.
+ * False: there is no such workspace. */
 bool shale_workspace_show_all(struct shale_server *server, const char *name);
 
 /* monitor_profile.c */
@@ -355,9 +357,9 @@ struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx
 /* Reschedules a frame after a rejected commit, backing off up to 1s so a
  * lost DRM master or a rejected state cannot spin the compositor. */
 void shale_output_retry_frame(struct shale_output *output);
-/* Draws the whole screen again, for its viewers too. */
+/* Draws the whole monitor again, for its viewers too. */
 void shale_output_redraw(struct shale_output *output);
-/* A swapchain of this size with buffers like those of the screen. */
+/* A swapchain of this size with buffers like those of the monitor. */
 bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
 				  int width, int height);
 void shale_output_commit_succeeded(struct shale_output *output);
@@ -375,7 +377,7 @@ void shale_pacing_latched(struct shale_server *server, struct wlr_output *output
 bool shale_pacing_waits(struct shale_server *server, struct wlr_surface *surface);
 /* The Overview closed: what waited for it goes on. */
 void shale_pacing_wake(struct shale_server *server);
-/* A surface that is on no screen was shown in another way. */
+/* A surface that is on no monitor was shown in another way. */
 void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface);
 
 /* private.c */
@@ -394,7 +396,7 @@ struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output);
 bool shale_vrr_is_active(const struct shale_output *output);
 /* The next frame changes the rate. */
 bool shale_vrr_update(struct shale_output *output);
-/* The commit of a frame, with the change. When the screen refuses that, without it. */
+/* The commit of a frame, with the change. When the monitor refuses that, without it. */
 bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *state);
 void shale_vrr_set(struct shale_output *output, enum shale_vrr setting);
 
@@ -406,7 +408,7 @@ void shale_zoom_off(struct shale_output *output);
 void shale_zoom_configure(struct shale_server *server);
 /* The pointer moved: the view goes along. */
 void shale_zoom_follow(struct shale_server *server);
-/* From a place on the glass to the one that shows there, both in the logical pixels of the screen.
+/* From a place on the glass to the one that shows there, both in the logical pixels of the monitor.
  */
 struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
 /* From the pixels of the scene to those of the frame that is committed now. */

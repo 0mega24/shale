@@ -17,9 +17,9 @@ struct ipc_response {
 
 enum ipc_subject {
 	SUBJ_NODE,
-	SUBJ_DESKTOP,
+	SUBJ_SUBSPACE,
 	SUBJ_MONITOR,
-	SUBJ_GROUP,
+	SUBJ_WORKSPACE,
 	SUBJ_QUERY,
 	SUBJ_RULE,
 	SUBJ_CONFIG,
@@ -71,7 +71,7 @@ struct ipc_selector {
 
 enum ipc_node_action_kind {
 	NACT_FOCUS,
-	NACT_TO_DESKTOP,
+	NACT_TO_SUBSPACE,
 	NACT_TO_MONITOR,
 	NACT_TO_NODE,
 	NACT_SWAP,
@@ -112,22 +112,22 @@ struct ipc_node_command {
 	int action_count;
 };
 
-enum ipc_desktop_action_kind {
+enum ipc_subspace_action_kind {
 	DACT_FOCUS,
 	DACT_SWAP,
 	DACT_LAYOUT,
 	DACT_ADD_VOID,
 };
 
-struct ipc_desktop_action {
-	enum ipc_desktop_action_kind kind;
+struct ipc_subspace_action {
+	enum ipc_subspace_action_kind kind;
 	struct ipc_selector sel;
 	char str[64];
 };
 
-struct ipc_desktop_command {
+struct ipc_subspace_command {
 	struct ipc_selector target;
-	struct ipc_desktop_action actions[8];
+	struct ipc_subspace_action actions[8];
 	int action_count;
 };
 
@@ -163,18 +163,18 @@ struct ipc_monitor_command {
 };
 
 /* Shows a workspace. */
-struct ipc_group_action {
-	char group_name[64];
+struct ipc_workspace_action {
+	char workspace_name[64];
 };
 
-struct ipc_group_command {
-	struct ipc_group_action actions[8];
+struct ipc_workspace_command {
+	struct ipc_workspace_action actions[8];
 	int action_count;
 };
 
 struct ipc_query_command {
-	bool nodes, desktops, monitors, tree, history, stack, windows, effects, perf, blur;
-	bool groups, devices;
+	bool nodes, subspaces, monitors, tree, history, stack, windows, effects, perf, blur;
+	bool workspaces, devices;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
@@ -269,9 +269,9 @@ struct ipc_command {
 	bool window_ids; /* a number names a window by its lasting id, not a node */
 	union {
 		struct ipc_node_command node;
-		struct ipc_desktop_command desktop;
+		struct ipc_subspace_command subspace;
 		struct ipc_monitor_command monitor;
-		struct ipc_group_command group;
+		struct ipc_workspace_command workspace;
 		struct ipc_query_command query;
 		struct ipc_rule_command rule;
 		struct ipc_config_command config;
@@ -288,8 +288,8 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 bool ipc_parse_id(const char *text, int base, uint32_t *id);
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel);
-struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
-						       const struct ipc_selector *sel);
+struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
+							 const struct ipc_selector *sel);
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel);
 
@@ -320,10 +320,10 @@ char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);
 char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
-		       struct shale_desktop *scope_d, struct shale_node *scope_node);
+		       struct shale_subspace *scope_d, struct shale_node *scope_node);
 char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
-			struct shale_desktop *scope_d);
-char *ipc_json_groups(struct shale_server *server);
+			struct shale_subspace *scope_d);
+char *ipc_json_workspaces(struct shale_server *server);
 char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 

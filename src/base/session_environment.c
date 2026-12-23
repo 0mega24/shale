@@ -80,7 +80,7 @@ void shale_session_start(void) {
 	if (!shale_session_import_environment()) {
 		return;
 	}
-	/* Units of an earlier session hold a dead display. The screen is black until this returns,
+	/* Units of an earlier session hold a dead display. The monitor is black until this returns,
 	 * so a unit that hangs gets 5 s: the start below replaces a stop that is still queued. */
 	if (run((char *[]){"timeout", "5", "systemctl", "--user", "stop",
 			   "graphical-session.target", NULL}) == 124) {

@@ -149,75 +149,75 @@ static void test_node_split_even(void) {
 	CHECK(!parse(huge, 4, &bad_cmd));
 }
 
-static void test_desktop_layout(void) {
+static void test_subspace_layout(void) {
 	char *argv[] = {"desktop", "-l", "monocle"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.subject == SUBJ_DESKTOP);
-	CHECK(cmd.u.desktop.actions[0].kind == DACT_LAYOUT);
-	CHECK(strcmp(cmd.u.desktop.actions[0].str, "monocle") == 0);
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.actions[0].kind == DACT_LAYOUT);
+	CHECK(strcmp(cmd.u.subspace.actions[0].str, "monocle") == 0);
 }
 
 static void test_workspace_alias(void) {
 	char *argv[] = {"workspace", "-f", "web"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.subject == SUBJ_DESKTOP);
-	CHECK(cmd.u.desktop.actions[0].kind == DACT_FOCUS);
-	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
-	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "web") == 0);
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.actions[0].kind == DACT_FOCUS);
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "web") == 0);
 }
 
 static void test_focus_uses_command_target(void) {
 	struct ipc_command cmd;
-	char *desktop[] = {"desktop", "eDP-1/3", "-f"};
-	CHECK(parse(desktop, 3, &cmd));
-	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
-	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
+	char *subspace[] = {"desktop", "eDP-1/3", "-f"};
+	CHECK(parse(subspace, 3, &cmd));
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "eDP-1/3") == 0);
 	char *node[] = {"node", "0x123", "-f"};
 	CHECK(parse(node, 3, &cmd));
 	CHECK(cmd.u.node.actions[0].sel.ref == cmd.u.node.target.ref);
 	CHECK(strcmp(cmd.u.node.actions[0].sel.name, "0x123") == 0);
 	char *override[] = {"desktop", "eDP-1/3", "-f", "eDP-1/2"};
 	CHECK(parse(override, 4, &cmd));
-	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/2") == 0);
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "eDP-1/2") == 0);
 }
 
-static void test_desktop_monitor_qualified_swap(void) {
+static void test_subspace_monitor_qualified_swap(void) {
 	char *argv[] = {"desktop", "^2/2", "-s", "^1/3"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 4, &cmd));
-	CHECK(cmd.subject == SUBJ_DESKTOP);
-	CHECK(cmd.u.desktop.target.ref == SEL_NAME);
-	CHECK(strcmp(cmd.u.desktop.target.name, "^2/2") == 0);
-	CHECK(cmd.u.desktop.actions[0].kind == DACT_SWAP);
-	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
-	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "^1/3") == 0);
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.target.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.target.name, "^2/2") == 0);
+	CHECK(cmd.u.subspace.actions[0].kind == DACT_SWAP);
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "^1/3") == 0);
 }
 
-static void test_desktop_layout_cycle(void) {
+static void test_subspace_layout_cycle(void) {
 	char *argv[] = {"desktop", "-l", "next"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.u.desktop.actions[0].kind == DACT_LAYOUT);
-	CHECK(strcmp(cmd.u.desktop.actions[0].str, "next") == 0);
+	CHECK(cmd.u.subspace.actions[0].kind == DACT_LAYOUT);
+	CHECK(strcmp(cmd.u.subspace.actions[0].str, "next") == 0);
 
 	char *argv2[] = {"desktop", "-l", "prev"};
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 3, &cmd2));
-	CHECK(strcmp(cmd2.u.desktop.actions[0].str, "prev") == 0);
+	CHECK(strcmp(cmd2.u.subspace.actions[0].str, "prev") == 0);
 }
 
-static void test_desktop_add_void(void) {
+static void test_subspace_add_void(void) {
 	char *argv[] = {"desktop", "--add-void", "focused"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.subject == SUBJ_DESKTOP);
-	CHECK(cmd.u.desktop.actions[0].kind == DACT_ADD_VOID);
-	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_FOCUSED);
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.actions[0].kind == DACT_ADD_VOID);
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_FOCUSED);
 }
 
-static void test_desktop_invalid_layout(void) {
+static void test_subspace_invalid_layout(void) {
 	char *argv[] = {"desktop", "-l", "bogus"};
 	struct ipc_command cmd;
 	CHECK(!parse(argv, 3, &cmd));
@@ -338,16 +338,16 @@ static void test_removed_options(void) {
 	}
 }
 
-static void test_group_activate(void) {
+static void test_workspace_activate(void) {
 	char *argv[] = {"group", "-a", "1"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.subject == SUBJ_GROUP);
-	CHECK(cmd.u.group.action_count == 1);
-	CHECK(strcmp(cmd.u.group.actions[0].group_name, "1") == 0);
+	CHECK(cmd.subject == SUBJ_WORKSPACE);
+	CHECK(cmd.u.workspace.action_count == 1);
+	CHECK(strcmp(cmd.u.workspace.actions[0].workspace_name, "1") == 0);
 }
 
-static void test_group_unknown_flag(void) {
+static void test_workspace_unknown_flag(void) {
 	char *argv[] = {"group", "--bogus"};
 	struct ipc_command cmd;
 	CHECK(!parse(argv, 2, &cmd));
@@ -765,17 +765,17 @@ int main(void) {
 	test_node_multi_action();
 	test_node_presel_dir_and_insert_receptacle_flags();
 	test_node_split_even();
-	test_desktop_layout();
+	test_subspace_layout();
 	test_workspace_alias();
-	test_desktop_monitor_qualified_swap();
-	test_desktop_layout_cycle();
-	test_desktop_add_void();
-	test_desktop_invalid_layout();
+	test_subspace_monitor_qualified_swap();
+	test_subspace_layout_cycle();
+	test_subspace_add_void();
+	test_subspace_invalid_layout();
 	test_monitor_pos_and_mode();
 	test_monitor_transform_and_enabled();
 	test_removed_options();
-	test_group_activate();
-	test_group_unknown_flag();
+	test_workspace_activate();
+	test_workspace_unknown_flag();
 	test_query_requires_flag();
 	test_query_tree_with_scope();
 	test_query_windows();

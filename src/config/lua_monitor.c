@@ -145,24 +145,24 @@ int shale_lua_call_monitor(lua_State *L) {
 	return 0;
 }
 
-static const struct lua_pending_section *find_section(const struct shale_lua_pending *set,
-						      const struct shale_section_line *line) {
-	const struct lua_pending_section *s;
-	wl_list_for_each(s, &set->sections, link) {
-		if (shale_section_line_same(&s->line, line)) {
+static const struct lua_pending_subspace *find_subspace(const struct shale_lua_pending *set,
+							const struct shale_subspace_line *line) {
+	const struct lua_pending_subspace *s;
+	wl_list_for_each(s, &set->subspaces, link) {
+		if (shale_subspace_line_same(&s->line, line)) {
 			return s;
 		}
 	}
 	return NULL;
 }
 
-/* The place of a live section in the last config, or after all of them. */
+/* The place of a live subspace in the last config, or after all of them. */
 static int live_order(const struct shale_lua_pending *pending,
-		      const struct shale_section_line *line) {
+		      const struct shale_subspace_line *line) {
 	int order = 0;
-	const struct lua_pending_section *s;
-	wl_list_for_each(s, &pending->live->sections, link) {
-		if (shale_section_line_same(&s->line, line)) {
+	const struct lua_pending_subspace *s;
+	wl_list_for_each(s, &pending->live->subspaces, link) {
+		if (shale_subspace_line_same(&s->line, line)) {
 			break;
 		}
 		order++;
@@ -170,110 +170,110 @@ static int live_order(const struct shale_lua_pending *pending,
 	return order;
 }
 
-/* The sections of the workspace go back to where they were: the order is the one of the keys. */
+/* The subspaces of the workspace go back to where they were: the order is the one of the keys. */
 void shale_lua_keep_workspace(struct shale_lua_pending *pending,
 			      const struct lua_pending_keep *keep) {
-	struct lua_pending_section *s;
-	wl_list_for_each(s, &pending->sections, link) {
+	struct lua_pending_subspace *s;
+	wl_list_for_each(s, &pending->subspaces, link) {
 		if (strcmp(s->line.workspace, keep->name) == 0) {
 			return;
 		}
 	}
-	const struct lua_pending_section *live;
-	wl_list_for_each(live, &pending->live->sections, link) {
+	const struct lua_pending_subspace *live;
+	wl_list_for_each(live, &pending->live->subspaces, link) {
 		if (strcmp(live->line.workspace, keep->name) != 0) {
 			continue;
 		}
-		struct wl_list *place = &pending->sections;
-		wl_list_for_each_reverse(s, &pending->sections, link) {
+		struct wl_list *place = &pending->subspaces;
+		wl_list_for_each_reverse(s, &pending->subspaces, link) {
 			if (live_order(pending, &s->line) > live_order(pending, &live->line)) {
 				place = &s->link;
 			}
 		}
-		struct lua_pending_section kept = *live;
+		struct lua_pending_subspace kept = *live;
 		STAGE(pending, place, kept);
 	}
 }
 
-static int section_error(lua_State *L, const struct shale_section_line *line, const char *text) {
+static int subspace_error(lua_State *L, const struct shale_subspace_line *line, const char *text) {
 	return luaL_error(L, "workspace('%s', ...): %s", line->workspace, text);
 }
 
-/* Reads one list of screens at the index: {"a", "b"}, or what each() gives. */
-static void parse_section(lua_State *L, int index, struct shale_section_line *line) {
+/* Reads one list of monitors at the index: {"a", "b"}, or what each() gives. */
+static void parse_subspace(lua_State *L, int index, struct shale_subspace_line *line) {
 	if (lua_type(L, index) != LUA_TTABLE) {
-		section_error(L, line, "a section must be a list of screens");
+		subspace_error(L, line, "a section must be a list of screens");
 	}
 	lua_getfield(L, index, "each");
 	if (!lua_isnil(L, -1)) {
 		if (lua_type(L, -1) != LUA_TSTRING ||
 		    strcmp(lua_tostring(L, -1), "external") != 0) {
-			section_error(L, line, "each() takes \"external\" first");
+			subspace_error(L, line, "each() takes \"external\" first");
 		}
 		line->each_external = true;
 	} else if (!shale_lua_is_list(L, index)) {
-		section_error(L, line, "a section must be a list of screens");
+		subspace_error(L, line, "a section must be a list of screens");
 	}
 	lua_pop(L, 1);
 	int count = (int)lua_objlen(L, index);
 	if (count == 0 && !line->each_external) {
-		section_error(L, line, "a section needs a screen");
+		subspace_error(L, line, "a section needs a screen");
 	}
 	if (count > SHALE_PREFERENCES_MAX) {
-		section_error(L, line,
-			      lua_pushfstring(L, "a section has more than %d screens",
-					      SHALE_PREFERENCES_MAX));
+		subspace_error(L, line,
+			       lua_pushfstring(L, "a section has more than %d screens",
+					       SHALE_PREFERENCES_MAX));
 	}
 	for (int i = 0; i < count; i++) {
 		lua_rawgeti(L, index, i + 1);
 		if (lua_type(L, -1) != LUA_TSTRING || lua_objlen(L, -1) == 0) {
-			section_error(L, line, "a screen must be a name");
+			subspace_error(L, line, "a screen must be a name");
 		}
-		STAGE_STR(L, line->screens[i], lua_tostring(L, -1), "screen name");
+		STAGE_STR(L, line->monitors[i], lua_tostring(L, -1), "screen name");
 		for (int k = 0; k < i; k++) {
-			if (strcmp(line->screens[k], line->screens[i]) == 0) {
-				section_error(L, line,
-					      lua_pushfstring(L, "a section has '%s' twice",
-							      line->screens[i]));
+			if (strcmp(line->monitors[k], line->monitors[i]) == 0) {
+				subspace_error(L, line,
+					       lua_pushfstring(L, "a section has '%s' twice",
+							       line->monitors[i]));
 			}
 		}
 		lua_pop(L, 1);
 	}
 }
 
-/* workspace(name, list, ...): one section for each list of screens, the best one first. */
+/* workspace(name, list, ...): one subspace for each list of monitors, the best one first. */
 int shale_lua_call_workspace(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
-	struct lua_pending_section all[SHALE_WORKSPACE_SECTIONS_MAX] = {0};
+	struct lua_pending_subspace all[SHALE_WORKSPACE_SUBSPACES_MAX] = {0};
 	char name[sizeof(all[0].line.workspace)];
 	STAGE_STR(L, name, luaL_checkstring(L, 1), "workspace name");
-	/* IPC writes MONITOR/WORKSPACE, and a stored setting has "desktop:NAME:KEY". */
+	/* IPC writes MONITOR/WORKSPACE, and a stored setting has "workspace:NAME:KEY". */
 	if (name[0] == '\0' || strpbrk(name, ":/") != NULL) {
 		return luaL_error(L, "workspace('%s', ...): the name is empty, or has a ':' or '/'",
 				  name);
 	}
 	int count = lua_gettop(L) - 1;
-	if (count == 0 || count > SHALE_WORKSPACE_SECTIONS_MAX) {
+	if (count == 0 || count > SHALE_WORKSPACE_SUBSPACES_MAX) {
 		return luaL_error(L, "workspace('%s', ...): needs 1 to %d lists of screens", name,
-				  SHALE_WORKSPACE_SECTIONS_MAX);
+				  SHALE_WORKSPACE_SUBSPACES_MAX);
 	}
 	for (int i = 0; i < count; i++) {
-		struct shale_section_line *line = &all[i].line;
+		struct shale_subspace_line *line = &all[i].line;
 		SHALE_STR_COPY(line->workspace, name);
-		parse_section(L, i + 2, line);
-		bool twice = find_section(pending, line) != NULL;
+		parse_subspace(L, i + 2, line);
+		bool twice = find_subspace(pending, line) != NULL;
 		for (int k = 0; k < i; k++) {
-			twice |= shale_section_line_same(&all[k].line, line);
+			twice |= shale_subspace_line_same(&all[k].line, line);
 		}
 		if (twice) {
 			return luaL_error(L, "workspace('%s', ...): two sections start with %s",
-					  name, line->each_external ? "each()" : line->screens[0]);
+					  name, line->each_external ? "each()" : line->monitors[0]);
 		}
 	}
 	shale_lua_push_where(L);
 	for (int i = 0; i < count; i++) {
 		SHALE_STR_COPY(all[i].where, lua_tostring(L, -1));
-		STAGE(pending, &pending->sections, all[i]);
+		STAGE(pending, &pending->subspaces, all[i]);
 	}
 	return 0;
 }
@@ -298,7 +298,7 @@ int shale_lua_call_each(lua_State *L) {
 	return 1;
 }
 
-static bool is_known_screen(const struct shale_lua_pending *pending, const char *name) {
+static bool is_known_monitor(const struct shale_lua_pending *pending, const char *name) {
 	const struct lua_pending_monitor *m;
 	wl_list_for_each(m, &pending->monitors, link) {
 		if (strcmp(m->identity, name) == 0 ||
@@ -315,18 +315,18 @@ static bool is_known_screen(const struct shale_lua_pending *pending, const char 
 	return strcmp(name, "any") == 0;
 }
 
-void shale_lua_warn_unknown_screens(const struct shale_lua_pending *pending) {
-	const struct lua_pending_section *s, *before;
-	wl_list_for_each(s, &pending->sections, link) {
-		for (int i = 0; i < SHALE_PREFERENCES_MAX && s->line.screens[i][0] != '\0'; i++) {
-			const char *name = s->line.screens[i];
-			bool told = is_known_screen(pending, name);
-			wl_list_for_each(before, &pending->sections, link) {
+void shale_lua_warn_unknown_monitors(const struct shale_lua_pending *pending) {
+	const struct lua_pending_subspace *s, *before;
+	wl_list_for_each(s, &pending->subspaces, link) {
+		for (int i = 0; i < SHALE_PREFERENCES_MAX && s->line.monitors[i][0] != '\0'; i++) {
+			const char *name = s->line.monitors[i];
+			bool told = is_known_monitor(pending, name);
+			wl_list_for_each(before, &pending->subspaces, link) {
 				if (before == s) {
 					break;
 				}
 				for (int k = 0; k < SHALE_PREFERENCES_MAX && !told; k++) {
-					told = strcmp(before->line.screens[k], name) == 0;
+					told = strcmp(before->line.monitors[k], name) == 0;
 				}
 			}
 			if (told) {

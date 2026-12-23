@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim: a headless screen whose name is in $VRR_SCREENS has a variable refresh rate.
+/* LD_PRELOAD shim: a headless monitor whose name is in $VRR_MONITORS has a variable refresh rate.
  * What the file $VRR_REFUSE says fails: "on" that the rate becomes variable, "commit" the same but
  * only in the commit and not in its test, "mode" a new mode while it is variable. Each commit of
- * such a screen, and each test of a new rate, is a line in the file $VRR_LOG. */
+ * such a monitor, and each test of a new rate, is a line in the file $VRR_LOG. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>
@@ -33,10 +33,10 @@ static bool is_refused(const char *what) {
 static bool run(const char *name, struct wlr_output *output, const struct wlr_output_state *state) {
 	state_fn next;
 	*(void **)&next = dlsym(RTLD_NEXT, name);
-	const char *screens = getenv("VRR_SCREENS");
+	const char *monitors = getenv("VRR_MONITORS");
 	static bool
 	    inside; /* wlroots tests its buffers from here, with the state that we changed */
-	if (inside || screens == NULL || strstr(screens, output->name) == NULL) {
+	if (inside || monitors == NULL || strstr(monitors, output->name) == NULL) {
 		return next(output, state);
 	}
 	output->adaptive_sync_supported = true;

@@ -5,15 +5,15 @@
 
 #include "shale.h"
 
-struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint32_t id) {
+struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, uint32_t id) {
 	if (id == 0) {
 		return NULL;
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->desk == NULL && m->blank.id == id) {
+		if (m->subspace == NULL && m->blank.id == id) {
 			return &m->blank;
 		}
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			if (d->id == id) {
 				return d;
 			}
@@ -22,32 +22,32 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 	return NULL;
 }
 
-/* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
-void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
+/* Record a successful focus on the window's subspace, so a subspace switch can return to it. */
+void shale_subspace_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
 	shale_history_add(server, toplevel->node);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
-		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
+		struct shale_subspace *d = shale_node_owning_subspace(server, toplevel->node);
 		if (d == NULL) {
-			d = shale_focused_desktop(server);
+			d = shale_focused_subspace(server);
 		}
 		if (d != NULL && d->monitor != NULL) {
-			shale_desktop_set_current(server, d);
+			shale_subspace_set_current(server, d);
 		}
 		if (d != NULL) {
 			d->focus = toplevel->node;
 			d->focus_floating = false;
 		}
 	} else if (toplevel->floating_entry != NULL) {
-		if (toplevel->floating_entry->desktop != NULL) {
-			toplevel->floating_entry->desktop->focus_floating = true;
+		if (toplevel->floating_entry->subspace != NULL) {
+			toplevel->floating_entry->subspace->focus_floating = true;
 		}
 		wl_list_remove(&toplevel->floating_entry->link);
 		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
 		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-		if (toplevel->floating_entry->desktop != NULL &&
-		    toplevel->floating_entry->desktop->monitor == m) {
-			shale_desktop_set_current(server, toplevel->floating_entry->desktop);
+		if (toplevel->floating_entry->subspace != NULL &&
+		    toplevel->floating_entry->subspace->monitor == m) {
+			shale_subspace_set_current(server, toplevel->floating_entry->subspace);
 		} else if (m != NULL) {
 			server->mon = m;
 		}
@@ -107,9 +107,9 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	    seat, surface, keys, count, keyboard != NULL ? &keyboard->modifiers : NULL);
 }
 
-bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {
-	/* A scratchpad window or an X11 menu has no desktop: it shows on the focused monitor. */
-	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel) {
+	/* A scratchpad window or an X11 menu has no subspace: it shows on the focused monitor. */
+	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	struct shale_monitor *m = d != NULL ? d->monitor : shale_focused_monitor(toplevel->server);
 	return m == NULL || shale_monitor_live(m);
 }
@@ -123,9 +123,9 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	if (shale_layer_defer_activation(toplevel)) {
 		return false;
 	}
-	struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
-	if (!toplevel_hidden(toplevel) || desktop == NULL ||
-	    !shale_monitor_live(desktop->monitor) || server->session_locked) {
+	struct shale_subspace *subspace = shale_toplevel_subspace(toplevel);
+	if (!toplevel_hidden(toplevel) || subspace == NULL ||
+	    !shale_monitor_live(subspace->monitor) || server->session_locked) {
 		return true;
 	}
 	shale_scratchpad_show_family(toplevel);
@@ -135,7 +135,8 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 }
 
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
-	if (toplevel == NULL || !shale_toplevel_has_screen(toplevel) || toplevel_hidden(toplevel)) {
+	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
+	    toplevel_hidden(toplevel)) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -161,7 +162,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
 			    !shale_toplevel_surface(child)->mapped ||
-			    !shale_toplevel_has_screen(child) || toplevel_hidden(child)) {
+			    !shale_toplevel_has_monitor(child) || toplevel_hidden(child)) {
 				continue;
 			}
 			struct wlr_xdg_dialog_v1 *dialog =
@@ -177,10 +178,10 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		toplevel = modal;
 		surface = shale_toplevel_surface(modal);
 	}
-	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
+	struct shale_subspace *owner = shale_toplevel_subspace(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
-	shale_desktop_show(server, owner);
+	shale_subspace_show(server, owner);
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct wlr_surface *prev_root = NULL;
@@ -221,7 +222,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_border_update(toplevel, true);
 	shale_effects_apply_toplevel(toplevel);
 
-	shale_desktop_note_focus(server, toplevel);
+	shale_subspace_note_focus(server, toplevel);
 	shale_pointer_follow(server, false);
 
 	shale_scratchpad_hide_others(server, toplevel);
@@ -232,7 +233,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 struct fallback_search {
 	struct shale_server *server;
 	struct shale_toplevel *leaving;
-	struct shale_desktop *desktop;
+	struct shale_subspace *subspace;
 	bool tiled_only;
 	struct shale_toplevel *found;
 };
@@ -251,18 +252,18 @@ static void fallback_visit(struct shale_node *n, void *data) {
 		return;
 	}
 	struct shale_floating_entry *floating = n->client->floating_entry;
-	struct shale_desktop *owner =
-	    floating != NULL ? floating->desktop : shale_node_owning_desktop(search->server, n);
-	if (owner == search->desktop && (floating == NULL || !search->tiled_only)) {
+	struct shale_subspace *owner =
+	    floating != NULL ? floating->subspace : shale_node_owning_subspace(search->server, n);
+	if (owner == search->subspace && (floating == NULL || !search->tiled_only)) {
 		search->found = n->client;
 	}
 }
 
 struct shale_toplevel *shale_focus_history(struct shale_server *server,
-					   struct shale_desktop *desktop,
+					   struct shale_subspace *subspace,
 					   struct shale_toplevel *leaving, bool tiled_only) {
 	struct fallback_search search = {
-	    .server = server, .leaving = leaving, .desktop = desktop, .tiled_only = tiled_only};
+	    .server = server, .leaving = leaving, .subspace = subspace, .tiled_only = tiled_only};
 	shale_history_for_each(server, fallback_visit, &search);
 	return search.found;
 }
@@ -274,7 +275,7 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 	struct fallback_search search = {
 	    .server = server,
 	    .leaving = leaving,
-	    .desktop = shale_focused_desktop(server),
+	    .subspace = shale_focused_subspace(server),
 	};
 	/* A closing dialog hands focus back to the window that owns it. */
 	struct shale_toplevel *parent = NULL;
@@ -296,15 +297,15 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 	if (fallback_candidate(&search, parent)) {
 		search.found = parent;
 	}
-	if (search.found == NULL && search.desktop != NULL) {
-		search.found = shale_focus_history(server, search.desktop, leaving, false);
+	if (search.found == NULL && search.subspace != NULL) {
+		search.found = shale_focus_history(server, search.subspace, leaving, false);
 		/* Focus moves floating entries to the tail: newest last. */
 		struct shale_floating_entry *entry;
 		wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 			if (search.found != NULL) {
 				break;
 			}
-			if (entry->desktop == search.desktop &&
+			if (entry->subspace == search.subspace &&
 			    fallback_candidate(&search, entry->toplevel)) {
 				search.found = entry->toplevel;
 			}

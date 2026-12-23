@@ -105,7 +105,7 @@ def main():
     log, refuse = folder/'vrr.log', folder/'refuse'
     log.write_text('')
     refuse.write_text('')
-    with Session(CONFIG.format(fields='', right=''), WLR_HEADLESS_OUTPUTS='2', VRR_SCREENS=LEFT, VRR_LOG=str(log),
+    with Session(CONFIG.format(fields='', right=''), WLR_HEADLESS_OUTPUTS='2', VRR_MONITORS=LEFT, VRR_LOG=str(log),
                  VRR_REFUSE=str(refuse), LD_PRELOAD=os.environ['FAKE_VRR_SO']) as session:
         screens = Screens(session, log, refuse)
         client = screens.client = session.client()

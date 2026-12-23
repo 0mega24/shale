@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim: no frame reaches the screen whose name is in the file $FAIL_COMMIT, as when the
+/* LD_PRELOAD shim: no frame reaches the monitor whose name is in the file $FAIL_COMMIT, as when the
  * GPU refuses the commit, and each frame has new damage. With "once" after the name it is one
- * frame. An empty file: every screen works. */
+ * frame. An empty file: every monitor works. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>

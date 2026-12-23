@@ -120,7 +120,7 @@ static bool commit_configuration(struct shale_server *server,
 	}
 
 	/* The change of the refresh rate goes with the next frame, so that a mode never fails with
-	 * it. A test tells whether the screen has a variable one at all. */
+	 * it. A test tells whether the monitor has a variable one at all. */
 	bool possible = true;
 	for (size_t i = 0; i < states_len; i++) {
 		struct wlr_output_state *state = &states[i].base;

@@ -5,7 +5,7 @@
 #include "base/geometry.h"
 
 struct fx_corner_radii;
-struct shale_desktop;
+struct shale_subspace;
 struct shale_feedback;
 struct shale_layer_surface;
 struct shale_node;
@@ -186,7 +186,7 @@ void shale_context_keep(struct wlr_output *output);
 
 /* fx.c */
 void shale_fx_blur_configure(struct shale_server *server);
-float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desktop *desktop);
+float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace);
 const char *shale_blur_path_name(enum shale_blur_path path);
 bool shale_blur_path_is_live(enum shale_blur_path path);
 void shale_fx_blur_describe_blocker(struct shale_server *server,
@@ -220,8 +220,8 @@ void shale_syncobj_track_scene(struct shale_server *server);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);
 
 /* tree_effects.c */
-/* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
-struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
+/* Where a window takes its settings from; a scratchpad window shows on the focused subspace. */
+struct shale_subspace *shale_toplevel_config_subspace(struct shale_toplevel *toplevel);
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
@@ -233,7 +233,7 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
-struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
+struct shale_subspace *config_subspace_for_node(struct shale_server *server, struct shale_node *n);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);

@@ -78,7 +78,7 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 
 /* Where a window waits while it takes its new size: it moves first along an axis on which it grows,
  * and last along one on which it shrinks. So it never reaches over its old and its new box, which
- * would draw a frame on the screen beside it. */
+ * would draw a frame on the monitor beside it. */
 static struct shale_ipoint resize_position(const struct shale_animation_state *anim,
 					   const struct wlr_scene_node *node,
 					   struct shale_ipoint to) {
@@ -484,7 +484,7 @@ bool shale_animation_tick(struct shale_server *server) {
 #define SHALE_ANIMATION_WATCHDOG_MS 200
 #define SHALE_ANIMATION_STEP_MS 4
 
-/* A step of an animation damages the screens that it is on, and each frame brings the next step. A
+/* A step of an animation damages the monitors that it is on, and each frame brings the next step. A
  * step that changes no pixel brings no frame: then this timer makes the next one. */
 void shale_animation_defer_watchdog(struct shale_server *server, bool any_active) {
 	if (server->animation_timer == NULL) {

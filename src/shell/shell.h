@@ -128,8 +128,8 @@ void shale_layer_effects_reapply_all(struct shale_server *server);
 void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);
 bool shale_layer_focus_exclusive(struct shale_server *server);
 bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
-/* The user asked for another desktop or monitor: when the exclusive layer lets go, a window of that
- * one gets the focus. */
+/* The user asked for another subspace or monitor: when the exclusive layer lets go, a window of
+ * that one gets the focus. */
 void shale_layer_forget_focus(struct shale_server *server);
 bool shale_layer_focus_surface(struct shale_server *server, struct wlr_surface *surface);
 

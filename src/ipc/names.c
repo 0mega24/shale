@@ -28,7 +28,7 @@ const struct ipc_name ipc_dirs[] = {
     {DIR_WEST, "west"}, {DIR_EAST, "east"}, {DIR_NORTH, "north"}, {DIR_SOUTH, "south"}, {0, NULL}};
 
 const struct ipc_name ipc_layouts[] = {
-    {DESKTOP_TILED, "tiled"}, {DESKTOP_MONOCLE, "monocle"}, {0, NULL}};
+    {SUBSPACE_TILED, "tiled"}, {SUBSPACE_MONOCLE, "monocle"}, {0, NULL}};
 
 const struct ipc_name ipc_vrr_settings[] = {
     {SHALE_VRR_OFF, "off"}, {SHALE_VRR_ON, "on"}, {SHALE_VRR_FULLSCREEN, "fullscreen"}, {0, NULL}};

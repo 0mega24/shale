@@ -26,8 +26,8 @@ static void draw(xcb_connection_t *c, xcb_window_t w, xcb_gcontext_t gc, uint8_t
 }
 
 int main(int argc, char **argv) {
-	int screen_number;
-	xcb_connection_t *c = xcb_connect(NULL, &screen_number);
+	int monitor_number;
+	xcb_connection_t *c = xcb_connect(NULL, &monitor_number);
 	assert(!xcb_connection_has_error(c));
 	xcb_screen_t *s = xcb_setup_roots_iterator(xcb_get_setup(c)).data;
 	xcb_window_t w = xcb_generate_id(c);

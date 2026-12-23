@@ -38,7 +38,7 @@ struct shale_section_record {
 	uint32_t screen; /* 0 = parked */
 	uint32_t order;	 /* on its screen */
 	const char *name;
-	enum shale_desktop_layout layout;
+	enum shale_subspace_layout layout;
 	bool shown;
 };
 

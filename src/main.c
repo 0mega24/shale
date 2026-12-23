@@ -152,7 +152,7 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, 
 	enum shale_log_level level;
 	switch (importance) {
 	case WLR_ERROR:
-		/* The retry tells whether a busy screen is an error (shale_output_retry_frame). */
+		/* The retry tells whether a busy monitor is an error (shale_output_retry_frame). */
 		level = errno == EBUSY && strstr(fmt, "Atomic commit failed") != NULL
 			    ? SHALE_LOG_DEBUG
 			    : SHALE_LOG_ERROR;
@@ -254,7 +254,7 @@ struct capture_session {
 	struct wl_listener destroy, frame;
 };
 
-/* A recording lets a FIFO client go on when no screen does. */
+/* A recording lets a FIFO client go on when no monitor does. */
 static void capture_session_frame(struct wl_listener *listener, void *data) {
 	struct capture_session *session = wl_container_of(listener, session, frame);
 	struct wlr_surface *surface = shale_toplevel_surface(session->toplevel);
@@ -658,7 +658,7 @@ int main(int argc, char *argv[]) {
 	shale_image_copy_capture_finish(&server);
 	shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 	wl_display_destroy(server.wl_display);
-	/* Last, so that nothing above can read a monitor or a desktop that is gone. */
+	/* Last, so that nothing above can read a monitor or a subspace that is gone. */
 	shale_placement_finish(&server);
 	return started ? 0 : 1;
 }

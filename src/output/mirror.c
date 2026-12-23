@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* Output mirroring. A mirror leaves the logical layout (no monitor, desktops
+/* Output mirroring. A mirror leaves the logical layout (no monitor, subspaces
  * or layer surfaces) but stays powered, and each of its frames copies the
  * source output's latest committed buffer, letterboxed to the mirror's mode.
  * An output positioned overlapping a larger one becomes a region mirror: it
@@ -144,7 +144,7 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 	 * hardware stays on to show the copies. */
 	shale_output_sync_configuration(server, output, false, false, 0, 0);
 	shale_layer_close_output(server, output->wlr_output);
-	/* Clients see one logical screen. A wl_output outside the layout
+	/* Clients see one logical monitor. A wl_output outside the layout
 	 * would also trip wlroots' xdg-output, which requires layout
 	 * membership for every advertised output. */
 	wlr_output_destroy_global(output->wlr_output);

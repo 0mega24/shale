@@ -81,7 +81,7 @@ static void cache_output_identity(struct shale_monitor *m, const struct wlr_outp
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect) {
 	shale_events_mark(server, SHALE_EVENTS_SCREENS);
-	shale_placement_move_screen(server, m, rect);
+	shale_placement_move_monitor(server, m, rect);
 }
 
 struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
@@ -120,12 +120,12 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
 	return server->mon_head;
 }
 
-struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
+struct shale_subspace *shale_focused_subspace(struct shale_server *server) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	if (m == NULL) {
 		return NULL;
 	}
-	return m->desk;
+	return m->subspace;
 }
 
 /* Adjacent monitor in `dir`: overlapping spans first, then the nearest edge. */
@@ -188,7 +188,7 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		/* One with no screen keeps its rectangle, and a live one can be there now. */
+		/* One that is away keeps its rectangle, and a live one can be there now. */
 		if (shale_monitor_live(m) && wlr_box_contains_point(&m->rectangle, lx, ly)) {
 			return m;
 		}
@@ -205,19 +205,19 @@ void shale_monitor_press(struct shale_server *server, double lx, double ly) {
 	}
 }
 
-bool shale_desktop_shown(const struct shale_desktop *d) {
-	return d != NULL && d->monitor != NULL && (d->beside || d->monitor->desk == d);
+bool shale_subspace_shown(const struct shale_subspace *d) {
+	return d != NULL && d->monitor != NULL && (d->beside || d->monitor->subspace == d);
 }
 
-struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly) {
+struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx, double ly) {
 	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
-	if (m == NULL || m->desk == NULL) {
+	if (m == NULL || m->subspace == NULL) {
 		return m != NULL ? &m->blank : NULL;
 	}
-	struct shale_desktop *best = m->desk;
-	/* The area of one without a tiled window is the whole screen, below the other ones. */
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		if (wlr_box_contains_point(&d->area, lx, ly) && shale_desktop_shown(d) &&
+	struct shale_subspace *best = m->subspace;
+	/* The area of one without a tiled window is the whole monitor, below the other ones. */
+	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		if (wlr_box_contains_point(&d->area, lx, ly) && shale_subspace_shown(d) &&
 		    (!wlr_box_contains_point(&best->area, lx, ly) ||
 		     d->area.width * d->area.height < best->area.width * best->area.height)) {
 			best = d;
@@ -226,12 +226,12 @@ struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, d
 	return best;
 }
 
-void shale_desktop_set_current(struct shale_server *server, struct shale_desktop *d) {
+void shale_subspace_set_current(struct shale_server *server, struct shale_subspace *d) {
 	struct shale_monitor *m = d->monitor;
 	if (d->beside) {
-		m->desk->beside = true;
+		m->subspace->beside = true;
 		d->beside = false;
-		m->desk = d;
+		m->subspace = d;
 	}
 	server->mon = m;
 	shale_placement_tell_focus(server);
@@ -243,12 +243,12 @@ struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return NULL;
 	}
-	struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
+	struct shale_subspace *d = shale_node_owning_subspace(server, toplevel->node);
 	if (d != NULL) {
 		return d->monitor;
 	}
-	if (toplevel->floating_entry != NULL && toplevel->floating_entry->desktop != NULL) {
-		return toplevel->floating_entry->desktop->monitor;
+	if (toplevel->floating_entry != NULL && toplevel->floating_entry->subspace != NULL) {
+		return toplevel->floating_entry->subspace->monitor;
 	}
 	struct wlr_box r = toplevel->node->rectangle;
 	return shale_monitor_at(server, r.x + r.width / 2.0, r.y + r.height / 2.0);
@@ -296,7 +296,7 @@ struct wlr_box shale_monitor_content_rect(struct shale_monitor *m) {
 	return box;
 }
 
-struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
+struct wlr_box shale_subspace_layout_rect(struct shale_subspace *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
@@ -309,21 +309,21 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	return shale_monitor_content_rect(d->monitor);
 }
 
-struct wlr_box shale_desktop_full_rect(struct shale_desktop *d) {
+struct wlr_box shale_subspace_full_rect(struct shale_subspace *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
 	return shale_monitor_content_rect(d->monitor);
 }
 
-void shale_desktop_merge(struct shale_server *server, struct shale_desktop *d,
-			 struct shale_desktop *dest) {
-	bool shown = shale_desktop_shown(d);
+void shale_subspace_merge(struct shale_server *server, struct shale_subspace *d,
+			  struct shale_subspace *dest) {
+	bool shown = shale_subspace_shown(d);
 	bool take_focus = shown || shale_first_extrema(dest->root) == NULL;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop == d && entry->visits == 0) {
-			entry->desktop = dest;
+		if (entry->subspace == d && entry->visits == 0) {
+			entry->subspace = dest;
 			shale_events_mark_window(entry->toplevel);
 		}
 	}
@@ -336,30 +336,30 @@ void shale_desktop_merge(struct shale_server *server, struct shale_desktop *d,
 	if (shown) {
 		dest->focus_floating = d->focus_floating;
 	}
-	shale_desktop_set_visible(server, dest, dest->drawn);
+	shale_subspace_set_visible(server, dest, dest->drawn);
 }
 
-static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
+static void focus_subspace_window(struct shale_server *server, struct shale_subspace *d);
 static void clear_keyboard_focus(struct shale_server *server);
 
 /* Focus a window that the focused monitor shows, or none. */
 static void focus_monitor_window(struct shale_server *server) {
 	struct shale_monitor *m = server->mon;
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		if (d->beside && shale_desktop_focus_target(server, m->desk) == NULL &&
-		    shale_desktop_focus_target(server, d) != NULL) {
-			shale_desktop_set_current(server, d);
+	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		if (d->beside && shale_subspace_focus_target(server, m->subspace) == NULL &&
+		    shale_subspace_focus_target(server, d) != NULL) {
+			shale_subspace_set_current(server, d);
 		}
 	}
-	if (m->desk != NULL) {
-		focus_desktop_window(server, m->desk);
+	if (m->subspace != NULL) {
+		focus_subspace_window(server, m->subspace);
 	} else {
 		clear_keyboard_focus(server);
 	}
 }
 
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
-	/* A parked or suspended monitor has no screen: focus there would hide new windows. */
+	/* A parked or suspended monitor shows nothing: focus there would hide new windows. */
 	if (m == NULL || m->output == NULL) {
 		return false;
 	}
@@ -370,15 +370,17 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	shale_pointer_follow(server, false);
 	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
 	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
-	if (!busy || (m->desk != NULL && shale_desktop_focus_target(server, m->desk) != NULL)) {
+	if (!busy ||
+	    (m->subspace != NULL && shale_subspace_focus_target(server, m->subspace) != NULL)) {
 		focus_monitor_window(server);
 	}
 	shale_tree_relayout_monitor(server, m);
 	return true;
 }
 
-void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop *d, bool visible) {
-	shale_desktop_feedback_set_visible(d, visible);
+void shale_subspace_set_visible(struct shale_server *server, struct shale_subspace *d,
+				bool visible) {
+	shale_subspace_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
 		if (n->client != NULL) {
@@ -388,7 +390,7 @@ void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop != d || entry->toplevel == NULL) {
+		if (entry->subspace != d || entry->toplevel == NULL) {
 			continue;
 		}
 		shale_toplevel_set_visible(entry->toplevel,
@@ -432,11 +434,11 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 		return NULL;
 	}
 	struct shale_monitor *m = NULL;
-	struct shale_desktop *d = shale_toplevel_desktop(t);
+	struct shale_subspace *d = shale_toplevel_subspace(t);
 	if (t->scratchpad_entry != NULL) {
 		struct wlr_box box = t->scratchpad_box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (shale_desktop_shown(d) && !(t->flags & NODE_FLAG_HIDDEN)) {
+	} else if (shale_subspace_shown(d) && !(t->flags & NODE_FLAG_HIDDEN)) {
 		m = d->monitor;
 	}
 	return shale_monitor_live(m) ? m : NULL;
@@ -447,7 +449,7 @@ void shale_refocus(struct shale_server *server) {
 	struct shale_monitor *m = shale_monitor_showing(server, server->focused_toplevel);
 	if (m != NULL) {
 		server->mon = m;
-		/* A fullscreen window that came to this desktop can cover the focused one. */
+		/* A fullscreen window that came to this subspace can cover the focused one. */
 		struct shale_toplevel *cover =
 		    server->focused_toplevel->scratchpad_entry == NULL
 			? shale_toplevel_covered_by(server, server->focused_toplevel)
@@ -485,9 +487,9 @@ void shale_refocus_hidden(struct shale_server *server) {
 
 void shale_monitor_place(struct shale_server *server, struct shale_monitor *m) {
 	shale_placement_update(server);
-	/* A window that opened while no screen was here is not drawn yet. */
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		shale_desktop_set_visible(server, d, d->drawn);
+	/* A window that opened while no monitor was here is not drawn yet. */
+	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		shale_subspace_set_visible(server, d, d->drawn);
 	}
 	shale_refocus(server);
 }
@@ -509,10 +511,10 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 }
 
 static struct shale_toplevel *last_floating_toplevel(struct shale_server *server,
-						     struct shale_desktop *d) {
+						     struct shale_subspace *d) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
-		if (entry->desktop == d && entry->visits == 0 && entry->toplevel != NULL &&
+		if (entry->subspace == d && entry->visits == 0 && entry->toplevel != NULL &&
 		    entry->toplevel->node != NULL && !(entry->toplevel->flags & NODE_FLAG_HIDDEN)) {
 			return entry->toplevel;
 		}
@@ -520,8 +522,8 @@ static struct shale_toplevel *last_floating_toplevel(struct shale_server *server
 	return NULL;
 }
 
-struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
-						  struct shale_desktop *d) {
+struct shale_toplevel *shale_subspace_focus_target(struct shale_server *server,
+						   struct shale_subspace *d) {
 	struct shale_toplevel *target = last_floating_toplevel(server, d);
 	if (!d->focus_floating || target == NULL) {
 		struct shale_node *n = d->focus;
@@ -542,8 +544,8 @@ struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
 	return cover != NULL ? cover : target;
 }
 
-static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d) {
-	struct shale_toplevel *target = shale_desktop_focus_target(server, d);
+static void focus_subspace_window(struct shale_server *server, struct shale_subspace *d) {
+	struct shale_toplevel *target = shale_subspace_focus_target(server, d);
 	if (target != NULL) {
 		shale_focus_toplevel(target, shale_toplevel_surface(target));
 		return;
@@ -566,35 +568,36 @@ static void clear_keyboard_focus(struct shale_server *server) {
 	shale_scratchpad_hide_others(server, NULL);
 }
 
-bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d) {
+bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d) {
 	if (d == NULL) {
 		return false;
 	}
 	bool can_open = shale_monitor_live(server->mon) && shale_placement_is_unopened(server, d);
-	/* With no screen nobody sees the desktop: the focus stays where it is. */
+	/* With no monitor nobody sees the subspace: the focus stays where it is. */
 	if (!shale_monitor_live(d->monitor) && !can_open) {
 		return false;
 	}
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
-	if (shale_desktop_shown(d)) {
-		shale_desktop_set_current(server, d);
+	if (shale_subspace_shown(d)) {
+		shale_subspace_set_current(server, d);
 		return true;
 	}
 	shale_placement_show(server, d);
-	shale_desktop_set_current(server, d);
+	shale_subspace_set_current(server, d);
 	shale_protocols_update_idle(server);
 	shale_pointer_rebase(server);
 	return true;
 }
 
-bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
-	bool focused = shale_desktop_shown(d) && server->mon == d->monitor && d->monitor->desk == d;
-	if (!shale_desktop_show(server, d)) {
+bool shale_subspace_focus(struct shale_server *server, struct shale_subspace *d) {
+	bool focused =
+	    shale_subspace_shown(d) && server->mon == d->monitor && d->monitor->subspace == d;
+	if (!shale_subspace_show(server, d)) {
 		return false;
 	}
 	if (!focused) {
-		focus_desktop_window(server, d);
+		focus_subspace_window(server, d);
 	}
 	return true;
 }
@@ -603,31 +606,32 @@ bool shale_workspace_show_all(struct shale_server *server, const char *name) {
 	if (!shale_placement_show_workspace(server, name)) {
 		return false;
 	}
-	/* The focus stays on its screen, also when that has no part of the workspace. */
+	/* The focus stays on its monitor, also when that has no part of the workspace. */
 	if (server->mon != NULL) {
-		shale_desktop_focus(server, server->mon->desk);
+		shale_subspace_focus(server, server->mon->subspace);
 	}
 	shale_refocus(server);
 	return true;
 }
 
-/* A floating window keeps its place on the screen. */
-static void swap_floating(struct shale_server *server, struct shale_desktop *a,
-			  struct shale_desktop *b) {
+/* A floating window keeps its place on the monitor. */
+static void swap_floating(struct shale_server *server, struct shale_subspace *a,
+			  struct shale_subspace *b) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel->node == NULL || (entry->desktop != a && entry->desktop != b)) {
+		if (entry->toplevel->node == NULL ||
+		    (entry->subspace != a && entry->subspace != b)) {
 			continue;
 		}
 		shale_placement_tell(entry->toplevel);
-		entry->desktop = entry->desktop == a ? b : a;
+		entry->subspace = entry->subspace == a ? b : a;
 		shale_events_mark_window(entry->toplevel);
 		shale_placement_place(entry->toplevel);
 	}
 }
 
-static void redraw(struct shale_server *server, struct shale_desktop *d) {
-	shale_desktop_set_visible(server, d, d->drawn);
+static void redraw(struct shale_server *server, struct shale_subspace *d) {
+	shale_subspace_set_visible(server, d, d->drawn);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
 		shale_events_mark_window(n->client);
@@ -635,8 +639,8 @@ static void redraw(struct shale_server *server, struct shale_desktop *d) {
 	shale_tree_relayout_monitor(server, d->monitor);
 }
 
-bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
-			struct shale_desktop *b, char *err, size_t errlen) {
+bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
+			 struct shale_subspace *b, char *err, size_t errlen) {
 	if (a == NULL || b == NULL || a->monitor == NULL || b->monitor == NULL) {
 		snprintf(err, errlen, "no such desktop");
 		return false;

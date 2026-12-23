@@ -37,7 +37,7 @@ static GLuint query;
 static bool in_pass, has_box;
 static double pixels;	  /* drawn in this pass */
 static double box_pixels; /* of the box that the next draw is a part of */
-static double screen_pixels;
+static double monitor_pixels;
 static const GLfloat *corners;
 
 static void start(void) {
@@ -77,7 +77,7 @@ void glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
 		fprintf(out, "%llu %.0f\n", disjoint ? 0ULL : (unsigned long long)ns, pixels);
 	}
 	pixels = 0;
-	screen_pixels = (double)width * height;
+	monitor_pixels = (double)width * height;
 	in_pass = true;
 	begin_query(GL_TIME_ELAPSED_EXT, query);
 }
@@ -106,7 +106,7 @@ __eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *name) {
 }
 
 /* SceneFX draws parts of a box from (0, 0) to (1, 1). The first matrix after glUseProgram puts it
- * on the screen. */
+ * on the monitor. */
 void glUseProgram(GLuint program) {
 	NEXT(glUseProgram);
 	next(program);
@@ -118,7 +118,7 @@ void glUniformMatrix3fv(GLint location, GLsizei count, GLboolean transpose, cons
 	next(location, count, transpose, value);
 	if (!has_box) {
 		has_box = true;
-		box_pixels = fabs(value[0] * value[4] - value[1] * value[3]) * screen_pixels / 4;
+		box_pixels = fabs(value[0] * value[4] - value[1] * value[3]) * monitor_pixels / 4;
 	}
 }
 

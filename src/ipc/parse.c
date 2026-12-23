@@ -178,7 +178,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			if (!take_arg(argc, &i, "-d requires a desktop selector", err, errlen)) {
 				return false;
 			}
-			act->kind = NACT_TO_DESKTOP;
+			act->kind = NACT_TO_SUBSPACE;
 			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
@@ -463,8 +463,8 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 	return true;
 }
 
-static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out, char *err,
-			  size_t errlen) {
+static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *out, char *err,
+			   size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && argv[i][0] != '-') {
@@ -482,7 +482,7 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			snprintf(err, errlen, "too many desktop actions");
 			return false;
 		}
-		struct ipc_desktop_action *act = &out->actions[out->action_count];
+		struct ipc_subspace_action *act = &out->actions[out->action_count];
 		memset(act, 0, sizeof(*act));
 
 		if (flag_is(a, "-f", "--focus")) {
@@ -694,8 +694,8 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 	return true;
 }
 
-static bool parse_group(int argc, char **argv, struct ipc_group_command *out, char *err,
-			size_t errlen) {
+static bool parse_workspace(int argc, char **argv, struct ipc_workspace_command *out, char *err,
+			    size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 
@@ -709,10 +709,10 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 				snprintf(err, errlen, "too many group actions");
 				return false;
 			}
-			struct ipc_group_action *act = &out->actions[out->action_count];
+			struct ipc_workspace_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
-			if (!copy_arg(act->group_name, sizeof(act->group_name), argv[i], err,
-				      errlen)) {
+			if (!copy_arg(act->workspace_name, sizeof(act->workspace_name), argv[i],
+				      err, errlen)) {
 				return false;
 			}
 			out->action_count++;
@@ -733,7 +733,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 		if (flag_is(a, "-N", "--nodes")) {
 			out->nodes = true;
 		} else if (flag_is(a, "-D", "--desktops")) {
-			out->desktops = true;
+			out->subspaces = true;
 		} else if (flag_is(a, "-M", "--monitors")) {
 			out->monitors = true;
 		} else if (flag_is(a, "-T", "--tree")) {
@@ -751,7 +751,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 		} else if (strcmp(a, "--blur") == 0) {
 			out->blur = true;
 		} else if (flag_is(a, "-G", "--groups")) {
-			out->groups = true;
+			out->workspaces = true;
 		} else if (strcmp(a, "--devices") == 0) {
 			out->devices = true;
 		} else if (strcmp(a, "--json") == 0) {
@@ -785,9 +785,9 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			return false;
 		}
 	}
-	if (!out->nodes && !out->desktops && !out->monitors && !out->tree && !out->history &&
+	if (!out->nodes && !out->subspaces && !out->monitors && !out->tree && !out->history &&
 	    !out->stack && !out->windows && !out->effects && !out->perf && !out->blur &&
-	    !out->groups && !out->devices) {
+	    !out->workspaces && !out->devices) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
 			 "-N/-D/-M/-T/-H/-S/-G/--windows/--effects/--perf/"
@@ -1148,16 +1148,16 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 		return parse_node(rargc, rargv, &out->u.node, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "desktop") == 0 || strcmp(subj, "workspace") == 0) {
-		out->subject = SUBJ_DESKTOP;
-		return parse_desktop(rargc, rargv, &out->u.desktop, errbuf, errbuf_len);
+		out->subject = SUBJ_SUBSPACE;
+		return parse_subspace(rargc, rargv, &out->u.subspace, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "monitor") == 0) {
 		out->subject = SUBJ_MONITOR;
 		return parse_monitor(rargc, rargv, &out->u.monitor, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "group") == 0) {
-		out->subject = SUBJ_GROUP;
-		return parse_group(rargc, rargv, &out->u.group, errbuf, errbuf_len);
+		out->subject = SUBJ_WORKSPACE;
+		return parse_workspace(rargc, rargv, &out->u.workspace, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "query") == 0) {
 		out->subject = SUBJ_QUERY;

@@ -24,8 +24,8 @@ class Screens(Stage):
     def __init__(self):
         super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='3')
         if FAKES:  # the release build takes no shim: there only the pictures are tested
-            self.env['LD_PRELOAD'] += ':' + os.environ['SCREEN_MEMORY_SO']
-            self.env['SCREEN_MEMORY'] = str(self.path)
+            self.env['LD_PRELOAD'] += ':' + os.environ['MONITOR_MEMORY_SO']
+            self.env['MONITOR_MEMORY'] = str(self.path)
 
     def shown(self, screen, x, y, w, h):
         """The color on the screen itself."""

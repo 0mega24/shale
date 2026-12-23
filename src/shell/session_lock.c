@@ -138,7 +138,7 @@ bool shale_session_lock_surface_allowed(struct shale_server *server, struct wlr_
 	return false;
 }
 
-/* The arrow where no client sets a cursor. A lock with no mapped surface shows a black screen
+/* The arrow where no client sets a cursor. A lock with no mapped surface leaves the monitor black
  * (fail closed), so it shows no cursor either. */
 void shale_session_lock_default_cursor(struct shale_server *server) {
 	if (server->cursor == NULL || server->cursor_mgr == NULL) {
@@ -342,7 +342,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, session_lock_unlock);
 	clear_lock_input(server);
 	server->session_locked = false;
-	/* The screens too: no window is suspended any more. */
+	/* The monitors too: no window is suspended any more. */
 	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
 	shale_session_lock_default_cursor(server);
 	wlr_scene_node_set_enabled(&server->session_lock_tree->node, false);
@@ -381,7 +381,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	server->session_locked = true;
 	shale_drm_lease_lock(server);
 	server->session_lock_acknowledged = false;
-	/* The screens too: each window is suspended. */
+	/* The monitors too: each window is suspended. */
 	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
 	shale_overview_abort(server);
 	shale_move_chord_cancel(server);

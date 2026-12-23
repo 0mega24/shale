@@ -16,12 +16,12 @@ bool shale_text_copy(char *target, size_t size, const char *text) {
 
 void shale_model_init(struct shale_model *model) {
 	*model = (struct shale_model){
-	    .screens.row_size = sizeof(struct shale_screen),
+	    .monitors.row_size = sizeof(struct shale_core_monitor),
 	    .views.row_size = sizeof(struct shale_view),
 	    .workspaces.row_size = sizeof(struct shale_workspace),
-	    .sections.row_size = sizeof(struct shale_section),
+	    .subspaces.row_size = sizeof(struct shale_core_subspace),
 	    .windows.row_size = sizeof(struct shale_window),
-	    .nodes.row_size = sizeof(struct shale_node),
+	    .nodes.row_size = sizeof(struct shale_core_node),
 	    .layout = {.min_width = 80,
 		       .min_height = 60,
 		       .min_ratio = 0.1,
@@ -34,8 +34,8 @@ void shale_model_init(struct shale_model *model) {
 }
 
 void shale_model_finish(struct shale_model *model) {
-	struct shale_table *tables[] = {&model->screens,  &model->views,   &model->workspaces,
-					&model->sections, &model->windows, &model->nodes};
+	struct shale_table *tables[] = {&model->monitors,  &model->views,   &model->workspaces,
+					&model->subspaces, &model->windows, &model->nodes};
 	for (size_t i = 0; i < sizeof(tables) / sizeof(tables[0]); i++) {
 		free(tables[i]->rows);
 		free(tables[i]->generations);
@@ -50,11 +50,12 @@ void shale_model_update(struct shale_model *model) {
 }
 
 void shale_model_store_focus(struct shale_model *model) {
-	struct shale_screen *screen = shale_screen_find(model, model->now.focus_screen);
-	if (screen == NULL) {
+	struct shale_core_monitor *monitor =
+	    shale_core_monitor_find(model, model->now.focus_monitor);
+	if (monitor == NULL) {
 		return;
 	}
-	screen->focused = ++model->clock;
+	monitor->focused = ++model->clock;
 	model->focus_covered = model->focus_covered && model->focus == model->now.focus;
 	model->focus = model->now.focus;
 	struct shale_window *window = shale_window_find(model, model->focus);

@@ -185,8 +185,8 @@ static void setup_server(void) {
 				   .second_child = &right};
 	left = (struct shale_node){.id = 2, .rectangle = {0, 0, 100, 100}, .parent = &root};
 	right = (struct shale_node){.id = 3, .rectangle = {100, 0, 100, 100}, .parent = &root};
-	server.mon->desk->root = &root;
-	server.mon->desk->focus = &left;
+	server.mon->subspace->root = &root;
+	server.mon->subspace->focus = &left;
 }
 
 static bool run_selector(const struct input *in, char *err, size_t errlen) {
@@ -197,7 +197,7 @@ static bool run_selector(const struct input *in, char *err, size_t errlen) {
 		return false;
 	}
 	ipc_selector_resolve_node(&server, &cmd.u.query.n_sel);
-	ipc_selector_resolve_desktop_ptr(&server, &cmd.u.query.n_sel);
+	ipc_selector_resolve_subspace_ptr(&server, &cmd.u.query.n_sel);
 	ipc_selector_resolve_monitor_ptr(&server, &cmd.u.query.n_sel);
 	return true;
 }

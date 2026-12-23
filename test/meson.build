@@ -65,12 +65,12 @@ test_tree_exe = executable(
 )
 test('tree', test_tree_exe, suite: 'unit')
 
-test_section_move_exe = executable(
-  'test_section_move',
+test_subspace_move_exe = executable(
+  'test_subspace_move',
   files('unit/test_subspace_move.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('section_move', test_section_move_exe, suite: 'unit')
+test('subspace_move', test_subspace_move_exe, suite: 'unit')
 
 test_unplug_exe = executable(
   'test_unplug',
@@ -449,7 +449,7 @@ if wayland_client.found()
       dependencies: xcb)
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream_changes.py', 'bins': ['WAYLAND_CLIENT_BIN']}
-    contract_tests += {'name': 'other_screens', 'prog': 'contract/other_screens.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'other_monitors', 'prog': 'contract/other_monitors.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'small_damage', 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN']}
@@ -457,7 +457,7 @@ if wayland_client.found()
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_VRR_SO': shared_library('fake_vrr', 'support/fake_vrr.c', dependencies: [wlroots, wayland_server]),
-                        'SCREEN_MEMORY_SO': shared_library('screen_memory', 'support/monitor_memory.c', dependencies: [wlroots, wayland_server]),
+                        'MONITOR_MEMORY_SO': shared_library('monitor_memory', 'support/monitor_memory.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_INPUT_SO': shared_library('fake_input', 'support/fake_input.c', 'support/fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
@@ -472,7 +472,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']}
-    contract_tests += {'name': 'dark_screens', 'prog': 'contract/dark_screens.py',
+    contract_tests += {'name': 'dark_monitors', 'prog': 'contract/dark_monitors.py',
                        'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
@@ -485,7 +485,7 @@ if wayland_client.found()
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
     foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'zoom', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
-                         'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
+                         'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
@@ -506,7 +506,7 @@ if wayland_client.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
-    if not bundled # these need a touch panel, a pen, a touchpad or a named screen
+    if not bundled # these need a touch panel, a pen, a touchpad or a named monitor
       input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif
     foreach table : input_tables

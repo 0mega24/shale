@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The zoom: a screen shows a part of itself larger, and the part follows the pointer. The scene is
+/* The zoom: a monitor shows a part of itself larger, and the part follows the pointer. The scene is
  * drawn as always, into a picture of our own, and a crop of it fills the frame. The cursor is part
  * of the picture, so it stays at the place that it points at. */
 #include <math.h>
@@ -17,7 +17,7 @@
 #define ZOOM_STEP 0.5
 #define ZOOM_EDGE 0.2 /* of the view: a pointer closer to its edge moves the view */
 
-/* The part of the screen that shows, in its logical pixels. */
+/* The part of the monitor that shows, in its logical pixels. */
 static struct wlr_fbox view_of(struct shale_output *output) {
 	int width, height;
 	wlr_output_transformed_resolution(output->wlr_output, &width, &height);
@@ -30,7 +30,7 @@ static struct wlr_fbox view_of(struct shale_output *output) {
 	return view;
 }
 
-/* The same part in the buffer of the screen. */
+/* The same part in the buffer of the monitor. */
 static struct wlr_fbox crop_of(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
 	struct wlr_fbox crop = view_of(output);
@@ -44,7 +44,7 @@ static struct wlr_fbox crop_of(struct shale_output *output) {
 	return crop;
 }
 
-/* The pointer in the logical pixels of the screen, or false when it is on another one. */
+/* The pointer in the logical pixels of the monitor, or false when it is on another one. */
 static bool pointer_on(struct shale_output *output, struct shale_dpoint *at) {
 	struct wlr_box box;
 	wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, &box);
@@ -92,13 +92,13 @@ static void set_level(struct shale_output *output, double level) {
 	output->zoom_corner.y = at.y - (at.y - old.y) * output->zoom / level;
 	output->zoom = level;
 	if (was_on != on) {
-		wlr_output_lock_attach_render(wo, on); /* a window on the screen has no crop */
+		wlr_output_lock_attach_render(wo, on); /* a window on the monitor has no crop */
 		wlr_output_lock_software_cursors(wo, on);
 	}
 	if (!on) {
 		wlr_swapchain_destroy(output->zoom_swapchain);
 		output->zoom_swapchain = NULL;
-		/* The buffers of the screen have the large picture. */
+		/* The buffers of the monitor have the large picture. */
 		shale_output_redraw(output);
 	}
 	wlr_output_update_needs_frame(wo);

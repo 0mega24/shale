@@ -49,7 +49,7 @@ static struct wlr_box floating_bounds(struct shale_server *server,
 	if (m != NULL) {
 		return m->rectangle;
 	}
-	return shale_desktop_layout_rect(shale_focused_desktop(server));
+	return shale_subspace_layout_rect(shale_focused_subspace(server));
 }
 
 static bool parse_length(const char **text, struct shale_length *length) {
@@ -127,15 +127,15 @@ struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box 
 }
 
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
-				    struct shale_desktop *d) {
+				    struct shale_subspace *d) {
 	struct wlr_box bounds = floating_bounds(server, toplevel);
 	if (d != NULL) {
-		bounds = shale_desktop_layout_rect(d);
+		bounds = shale_subspace_layout_rect(d);
 	}
 	double width_ratio = clamp_ratio(
-	    shale_config_get_double_for_desktop(server, d, "floating.width_ratio", 0.5), 0.5);
+	    shale_config_get_double_for_subspace(server, d, "floating.width_ratio", 0.5), 0.5);
 	double height_ratio = clamp_ratio(
-	    shale_config_get_double_for_desktop(server, d, "floating.height_ratio", 0.6), 0.6);
+	    shale_config_get_double_for_subspace(server, d, "floating.height_ratio", 0.6), 0.6);
 	struct wlr_box box = {.width = (int)((double)bounds.width * width_ratio),
 			      .height = (int)((double)bounds.height * height_ratio)};
 	return shale_rule_place(toplevel, fit_box_to_bounds(box_center_in(box, bounds), bounds),
@@ -234,31 +234,31 @@ void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, s
 	}
 }
 
-void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
+void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->server == NULL || toplevel->node == NULL ||
 	    toplevel->floating_entry == NULL || toplevel->state != NODE_FLOATING) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
 	struct wlr_box box = toplevel->node->rectangle;
-	struct shale_desktop *there =
-	    shale_desktop_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	struct shale_desktop *d = shale_placement_target(server, there);
+	struct shale_subspace *there =
+	    shale_subspace_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
+	struct shale_subspace *d = shale_placement_target(server, there);
 	if (d == NULL || d->monitor != there->monitor) {
 		return;
 	}
 	if (!wlr_box_equal(&box, &toplevel->node->rectangle)) {
-		/* A workspace opened on the blank screen, which pulled it back to its old one. */
+		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 	}
-	if (toplevel->floating_entry->desktop != d) {
-		toplevel->floating_entry->desktop = d;
+	if (toplevel->floating_entry->subspace != d) {
+		toplevel->floating_entry->subspace = d;
 		shale_events_mark_window(toplevel);
 		shale_tree_drop_places(server);
-		/* Its old desktop may be hidden, and the window with it. */
+		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}
 	if (server->focused_toplevel == toplevel) {
-		shale_desktop_set_current(server, d);
+		shale_subspace_set_current(server, d);
 	}
 }

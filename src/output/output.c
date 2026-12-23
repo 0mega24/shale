@@ -172,7 +172,7 @@ static void handle_session_active(struct wl_listener *listener, void *data) {
 			wl_event_source_remove(server->session_resume_idle);
 			server->session_resume_idle = NULL;
 		}
-		shale_log_info("session inactive: preserving monitor desktop "
+		shale_log_info("session inactive: preserving monitor subspace "
 			       "rings for VT switch");
 		return;
 	}
@@ -268,7 +268,7 @@ static bool commit_enabled(struct shale_output *output, bool enabled, bool with_
 	return ok;
 }
 
-/* With the mode that it was given while it was dark. If the screen refuses that, with the old one.
+/* With the mode that it was given while it was dark. If the monitor refuses that, with the old one.
  */
 static bool wake(struct shale_output *output) {
 	bool with_mode = output->wake_width > 0;
@@ -746,16 +746,16 @@ static void perf_record_commit(struct shale_server *server, struct commit_sample
 
 static bool wants_tearing(struct shale_output *output) {
 	struct shale_server *s = output->server;
-	struct shale_desktop *desktop = output->monitor ? output->monitor->desk : NULL;
-	if (!s->tearing_manager || !desktop || shale_input_is_modal(s) ||
+	struct shale_subspace *subspace = output->monitor ? output->monitor->subspace : NULL;
+	if (!s->tearing_manager || !subspace || shale_input_is_modal(s) ||
 	    s->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
-	    !shale_config_get_bool_for_desktop(s, desktop, "render.allow_tearing", false)) {
+	    !shale_config_get_bool_for_subspace(s, subspace, "render.allow_tearing", false)) {
 		return false;
 	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
 		if (!toplevel->node || toplevel->state != NODE_FULLSCREEN ||
-		    (shale_toplevel_desktop(toplevel)) != desktop) {
+		    (shale_toplevel_subspace(toplevel)) != subspace) {
 			continue;
 		}
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);

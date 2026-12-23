@@ -65,7 +65,7 @@ struct lua_pending_rule {
 
 enum lua_pending_config_scope {
 	PENDING_CONFIG_GLOBAL,
-	PENDING_CONFIG_MONITOR_OR_DESKTOP,
+	PENDING_CONFIG_MONITOR_OR_SUBSPACE,
 	PENDING_CONFIG_DEVICE, /* scope_name is "device:" and the name or type */
 };
 
@@ -102,14 +102,14 @@ struct lua_pending_autostart {
 };
 
 /* One list of workspace(name, list, ...). */
-struct lua_pending_section {
+struct lua_pending_subspace {
 	struct wl_list link;
 	int module;
-	struct shale_section_line line;
+	struct shale_subspace_line line;
 	char where[160]; /* "file:line:" of the call */
 };
 
-#define SHALE_WORKSPACE_SECTIONS_MAX 16
+#define SHALE_WORKSPACE_SUBSPACES_MAX 16
 
 /* idle(list): the last one wins. */
 struct lua_pending_idle {
@@ -161,7 +161,7 @@ struct shale_lua_pending {
 	struct wl_list profiles;
 	struct wl_list monitors;
 	struct wl_list autostarts;
-	struct wl_list sections;
+	struct wl_list subspaces;
 	struct wl_list idles;
 	struct wl_list modules;
 	const struct lua_module *last_good; /* the next module load runs this text, not a file */
@@ -200,7 +200,7 @@ ASSERT_ITEM(struct lua_pending_config);
 ASSERT_ITEM(struct lua_pending_profile);
 ASSERT_ITEM(struct lua_pending_monitor);
 ASSERT_ITEM(struct lua_pending_autostart);
-ASSERT_ITEM(struct lua_pending_section);
+ASSERT_ITEM(struct lua_pending_subspace);
 ASSERT_ITEM(struct lua_pending_keep);
 ASSERT_ITEM(struct lua_pending_idle);
 ASSERT_ITEM(struct lua_module);
@@ -294,7 +294,7 @@ const struct lua_pending_bind *shale_lua_find_bind(const struct shale_lua_pendin
 						   const char *combo);
 int shale_lua_call_rule(lua_State *L);
 
-/* lua_screen.c */
+/* lua_monitor.c */
 extern const char *const shale_lua_monitor_fields[];
 
 const struct lua_pending_monitor *shale_lua_find_monitor(const struct shale_lua_pending *set,
@@ -308,8 +308,8 @@ void shale_lua_keep_workspace(struct shale_lua_pending *pending,
 			      const struct lua_pending_keep *keep);
 int shale_lua_call_workspace(lua_State *L);
 int shale_lua_call_each(lua_State *L);
-/* Not an error: it can be a port, or a screen that comes later. */
-void shale_lua_warn_unknown_screens(const struct shale_lua_pending *pending);
+/* Not an error: it can be a port, or a monitor that comes later. */
+void shale_lua_warn_unknown_monitors(const struct shale_lua_pending *pending);
 int shale_lua_call_monitors(lua_State *L);
 
 /* lua_timers.c */

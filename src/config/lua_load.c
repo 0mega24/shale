@@ -41,7 +41,7 @@ static struct shale_lua_pending *pending_create(struct shale_server *server) {
 	wl_list_init(&pending->profiles);
 	wl_list_init(&pending->monitors);
 	wl_list_init(&pending->autostarts);
-	wl_list_init(&pending->sections);
+	wl_list_init(&pending->subspaces);
 	wl_list_init(&pending->idles);
 	wl_list_init(&pending->modules);
 	return pending;
@@ -83,7 +83,7 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 	shale_lua_drop_items(&pending->profiles, module);
 	shale_lua_drop_items(&pending->monitors, module);
 	shale_lua_drop_items(&pending->autostarts, module);
-	shale_lua_drop_items(&pending->sections, module);
+	shale_lua_drop_items(&pending->subspaces, module);
 	shale_lua_drop_items(&pending->idles, module);
 	shale_lua_drop_items(&pending->modules, module);
 }

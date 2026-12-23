@@ -34,31 +34,32 @@ static bool check_monitors(struct shale_server *server) {
 }
 
 static bool check_ring(struct shale_monitor *m) {
-	if (m->desk_head != NULL && m->desk_head->prev != NULL) {
-		shale_log_error("model: monitor %u desktop head has a prev", m->id);
+	if (m->subspace_head != NULL && m->subspace_head->prev != NULL) {
+		shale_log_error("model: monitor %u subspace head has a prev", m->id);
 		return false;
 	}
-	bool desk_found = m->desk == NULL;
-	struct shale_desktop *last = NULL;
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+	bool subspace_found = m->subspace == NULL;
+	struct shale_subspace *last = NULL;
+	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 		if (d->monitor != m) {
-			shale_log_error("model: desktop %u in monitor %u ring has another monitor",
+			shale_log_error("model: subspace %u in monitor %u ring has another monitor",
 					d->id, m->id);
 			return false;
 		}
 		if (d->next != NULL && d->next->prev != d) {
-			shale_log_error("model: desktop %u next/prev disagree", d->id);
+			shale_log_error("model: subspace %u next/prev disagree", d->id);
 			return false;
 		}
-		desk_found = desk_found || d == m->desk;
+		subspace_found = subspace_found || d == m->subspace;
 		last = d;
 	}
-	if (m->desk_tail != last) {
-		shale_log_error("model: monitor %u desktop tail is not the last desktop", m->id);
+	if (m->subspace_tail != last) {
+		shale_log_error("model: monitor %u subspace tail is not the last subspace", m->id);
 		return false;
 	}
-	if (!desk_found) {
-		shale_log_error("model: monitor %u desk %u is not in its ring", m->id, m->desk->id);
+	if (!subspace_found) {
+		shale_log_error("model: monitor %u subspace %u is not in its ring", m->id,
+				m->subspace->id);
 		return false;
 	}
 	return true;
@@ -92,9 +93,9 @@ static bool check_subtree(struct shale_node *n) {
 	       (n->second_child == NULL || check_subtree(n->second_child));
 }
 
-static bool check_desktop(struct shale_server *server, struct shale_desktop *d) {
+static bool check_subspace(struct shale_server *server, struct shale_subspace *d) {
 	if (d->root != NULL && d->root->parent != NULL) {
-		shale_log_error("model: desktop %u root has a parent", d->id);
+		shale_log_error("model: subspace %u root has a parent", d->id);
 		return false;
 	}
 	if (d->root != NULL && !check_subtree(d->root)) {
@@ -103,17 +104,17 @@ static bool check_desktop(struct shale_server *server, struct shale_desktop *d) 
 	if (d->focus == NULL) {
 		return true;
 	}
-	if (!shale_is_leaf(d->focus) || shale_node_owning_desktop(server, d->focus) != d) {
-		shale_log_error("model: desktop %u focus %u is not a leaf of it", d->id,
+	if (!shale_is_leaf(d->focus) || shale_node_owning_subspace(server, d->focus) != d) {
+		shale_log_error("model: subspace %u focus %u is not a leaf of it", d->id,
 				d->focus->id);
 		return false;
 	}
 	return true;
 }
 
-static bool desktop_in_ring(struct shale_server *server, struct shale_desktop *target) {
+static bool subspace_in_ring(struct shale_server *server, struct shale_subspace *target) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			if (d == target) {
 				return true;
 			}
@@ -125,15 +126,16 @@ static bool desktop_in_ring(struct shale_server *server, struct shale_desktop *t
 static bool check_floating(struct shale_server *server) {
 	struct shale_floating_entry *e;
 	wl_list_for_each(e, &server->floating.entries, link) {
-		if (e->desktop != NULL && !desktop_in_ring(server, e->desktop)) {
-			shale_log_error("model: floating entry desktop is not in a ring");
+		if (e->subspace != NULL && !subspace_in_ring(server, e->subspace)) {
+			shale_log_error("model: floating entry subspace is not in a ring");
 			return false;
 		}
 		struct shale_node *n = e->toplevel->node;
 		if (n != NULL && n->place != NULL &&
 		    (n->place->place_of != n ||
-		     shale_node_owning_desktop(server, n->place) != e->desktop)) {
-			shale_log_error("model: the place of node %u is not on its desktop", n->id);
+		     shale_node_owning_subspace(server, n->place) != e->subspace)) {
+			shale_log_error("model: the place of node %u is not on its subspace",
+					n->id);
 			return false;
 		}
 	}
@@ -152,8 +154,8 @@ bool shale_model_check(struct shale_server *server) {
 		if (!check_ring(m)) {
 			return false;
 		}
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			if (!check_desktop(server, d)) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+			if (!check_subspace(server, d)) {
 				return false;
 			}
 		}

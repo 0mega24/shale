@@ -128,14 +128,14 @@ static void collect_sections(struct shale_server *server, const struct shale_rec
 	(void)was;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		uint32_t order = 0;
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			struct shale_section_record *r = shale_records_add(now, d->id);
-			r->workspace = shale_desktop_workspace(server, d);
+			r->workspace = shale_subspace_workspace(server, d);
 			r->screen = live_screen(m);
 			r->order = order++;
 			r->name = d->name;
 			r->layout = d->layout;
-			r->shown = shale_desktop_shown(d) && r->screen != 0;
+			r->shown = shale_subspace_shown(d) && r->screen != 0;
 		}
 	}
 }
@@ -177,7 +177,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 		r->box = toplevel->scratchpad_box;
 		return true;
 	}
-	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	const struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	r->section = d != NULL ? d->id : 0;
 	r->screen = live_screen(shale_toplevel_monitor(toplevel->server, toplevel));
 	r->node = n->id;
@@ -209,8 +209,8 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 		r->window = toplevel->id;
 	}
 	r->screen = live_screen(server->mon);
-	if (r->screen != 0 && server->mon->desk != NULL) {
-		r->section = server->mon->desk->id;
+	if (r->screen != 0 && server->mon->subspace != NULL) {
+		r->section = server->mon->subspace->id;
 	}
 }
 

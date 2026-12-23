@@ -6,7 +6,7 @@
 
 struct shale_overview_card {
 	struct wl_list link;
-	uint32_t node_id, desktop_id, monitor_id;
+	uint32_t node_id, subspace_id, monitor_id;
 	uint32_t window_id; /* the window that it asks to draw; 0: none yet */
 	struct wlr_scene_tree *tree, *preview;
 	struct wlr_scene_rect *highlight;
@@ -22,7 +22,7 @@ struct shale_overview_card {
 
 struct shale_overview_collect {
 	struct shale_server *server;
-	struct shale_desktop *desktop;
+	struct shale_subspace *subspace;
 	const char *app_id;
 	int count;
 	bool failed;

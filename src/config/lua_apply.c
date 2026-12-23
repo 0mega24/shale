@@ -31,7 +31,7 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 	struct lua_pending_config *c;
 	wl_list_for_each(c, &pending->configs, link) {
 		const char *scope = config_scope(pending, c);
-		if (c->scope_kind == PENDING_CONFIG_MONITOR_OR_DESKTOP &&
+		if (c->scope_kind == PENDING_CONFIG_MONITOR_OR_SUBSPACE &&
 		    shale_string_is_monitor_identity(scope)) {
 			struct shale_monitor_profile_value v = {.field = MON_PROFILE_CONFIG};
 			SHALE_STR_COPY(v.key, c->key);
@@ -248,7 +248,7 @@ void shale_lua_resolve_pending(struct shale_lua_pending *pending) {
 	shale_lua_keep_rules(pending);
 	check_keymap(pending);
 	resolve_idle(pending);
-	shale_lua_warn_unknown_screens(pending);
+	shale_lua_warn_unknown_monitors(pending);
 }
 
 /* Stages the live settings of the output in place of the ones that the backend refused. */
@@ -334,14 +334,14 @@ static void apply_outputs(struct shale_lua_pending *pending) {
 	free((void *)outputs);
 }
 
-struct screen_name {
+struct monitor_name {
 	const char *identity;
 	const char *now;
 	const char *connector;
 };
 
 /* A changed name of the file, the connector for a dropped one, or NULL to keep the name. */
-static const char *changed_name(const struct shale_lua_pending *pending, struct screen_name name) {
+static const char *changed_name(const struct shale_lua_pending *pending, struct monitor_name name) {
 	const struct lua_pending_monitor *want =
 	    shale_lua_find_monitor(pending, name.identity, MON_PROFILE_NAME);
 	const struct lua_pending_monitor *live =
@@ -376,8 +376,8 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 			shale_output_identity_string(output->wlr_output, identity,
 						     sizeof(identity));
 			const char *name =
-			    changed_name(pending, (struct screen_name){identity, output->name,
-								       output->wlr_output->name});
+			    changed_name(pending, (struct monitor_name){identity, output->name,
+									output->wlr_output->name});
 			if (name != NULL) {
 				snprintf(output->name, sizeof(output->name), "%s", name);
 			}
@@ -386,8 +386,8 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 	struct shale_monitor *m;
 	wl_list_for_each(m, &server->known_monitors, known) {
 		/* Also one that is away: config_for and workspace() see the new name. */
-		const char *name =
-		    changed_name(pending, (struct screen_name){m->identity, m->name, m->connector});
+		const char *name = changed_name(
+		    pending, (struct monitor_name){m->identity, m->name, m->connector});
 		if (name != NULL) {
 			snprintf(m->name, sizeof(m->name), "%s", name);
 			shale_events_mark(server, SHALE_EVENTS_SCREENS);
@@ -522,12 +522,12 @@ static bool apply_configs(struct shale_lua_pending *pending) {
 	return changed;
 }
 
-static void apply_sections(struct shale_lua_pending *pending) {
+static void apply_subspaces(struct shale_lua_pending *pending) {
 	size_t count = 0;
-	struct shale_section_line *lines =
-	    shale_xcalloc((size_t)wl_list_length(&pending->sections), sizeof(*lines));
-	const struct lua_pending_section *s;
-	wl_list_for_each(s, &pending->sections, link) {
+	struct shale_subspace_line *lines =
+	    shale_xcalloc((size_t)wl_list_length(&pending->subspaces), sizeof(*lines));
+	const struct lua_pending_subspace *s;
+	wl_list_for_each(s, &pending->subspaces, link) {
 		lines[count++] = s->line;
 	}
 	shale_placement_set_lines(pending->server, lines, count);
@@ -552,7 +552,7 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		}
 	}
 	apply_monitors(pending);
-	apply_sections(pending);
+	apply_subspaces(pending);
 	shale_placement_update(server);
 	shale_refocus(server);
 	apply_binds(pending);
@@ -563,7 +563,7 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		shale_anim_profile_store_set(server, p->name, &p->def, true);
 	}
 	changed |= apply_configs(pending);
-	shale_placement_update(server); /* the primary screen can be another one */
+	shale_placement_update(server); /* the primary monitor can be another one */
 
 	if (!server->autostart_ran) {
 		struct lua_pending_autostart *a;

@@ -235,10 +235,10 @@ static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *t
 	struct wlr_fbox point = {.x = x, .y = y};
 	wlr_fbox_transform(&point, &point, output->transform, 1, 1);
 	struct shale_dpoint at = {point.x * box.width, point.y * box.height};
-	struct shale_output *screen;
-	wl_list_for_each(screen, &server->outputs, link) {
-		if (screen->wlr_output == output) {
-			at = shale_zoom_point(screen, at);
+	struct shale_output *shown;
+	wl_list_for_each(shown, &server->outputs, link) {
+		if (shown->wlr_output == output) {
+			at = shale_zoom_point(shown, at);
 		}
 	}
 	*lx = box.x + at.x;

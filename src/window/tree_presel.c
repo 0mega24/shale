@@ -14,23 +14,23 @@ static void presel_collapse_receptacle(struct shale_server *server, struct shale
 	}
 	struct shale_node *ghost = p->receptacle;
 	p->receptacle = NULL;
-	struct shale_desktop *d = shale_node_owning_desktop(server, ghost);
+	struct shale_subspace *d = shale_node_owning_subspace(server, ghost);
 	if (d == NULL) {
-		d = shale_focused_desktop(server);
+		d = shale_focused_subspace(server);
 	}
 	shale_unlink_from_tree(server, d, ghost);
 	shale_feedback_apply(&ghost->queued, SHALE_RECTS_DESTROY);
 	free(ghost);
 	if (d->root != NULL) {
-		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
+		shale_apply_layout(server, d->root, shale_subspace_layout_rect(d));
 	}
 }
 
 static void presel_split_receptacle(struct shale_server *server, struct shale_node *target) {
 	struct shale_presel *p = target->presel;
-	struct shale_desktop *d = shale_node_owning_desktop(server, target);
+	struct shale_subspace *d = shale_node_owning_subspace(server, target);
 	if (d == NULL) {
-		d = shale_focused_desktop(server);
+		d = shale_focused_subspace(server);
 	}
 	struct shale_node *ghost = shale_make_node(server);
 	struct shale_node *c = shale_make_node(server);
@@ -40,7 +40,7 @@ static void presel_split_receptacle(struct shale_server *server, struct shale_no
 	p->receptacle = ghost;
 	p->applied_dir = p->split_dir;
 	p->applied_ratio = p->split_ratio;
-	shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
+	shale_apply_layout(server, d->root, shale_subspace_layout_rect(d));
 }
 
 void shale_presel_update(struct shale_server *server, struct shale_node *n) {
@@ -48,8 +48,8 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		return;
 	}
 	struct shale_presel *p = n->presel;
-	struct shale_desktop *d = config_desktop_for_node(server, n);
-	const char *mode = shale_config_get_for_desktop(server, d, "presel_feedback_mode");
+	struct shale_subspace *d = config_subspace_for_node(server, n);
+	const char *mode = shale_config_get_for_subspace(server, d, "presel_feedback_mode");
 	bool retile = mode == NULL || strcmp(mode, "overlay") != 0;
 	bool changed = false;
 	struct wlr_box pr;
@@ -65,13 +65,13 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		} else if (p->applied_ratio != p->split_ratio) {
 			p->receptacle->parent->split_ratio = p->split_ratio;
 			p->applied_ratio = p->split_ratio;
-			struct shale_desktop *owner = shale_node_owning_desktop(server, n);
+			struct shale_subspace *owner = shale_node_owning_subspace(server, n);
 			if (owner == NULL) {
-				owner = shale_focused_desktop(server);
+				owner = shale_focused_subspace(server);
 			}
 			if (owner->root != NULL) {
 				shale_apply_layout(server, owner->root,
-						   shale_desktop_layout_rect(owner));
+						   shale_subspace_layout_rect(owner));
 			}
 			changed = true;
 		}

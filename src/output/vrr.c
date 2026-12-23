@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The variable refresh rate of a screen. A change goes with a frame: a commit of its own would cost
- * the screen one. */
+/* The variable refresh rate of a monitor. A change goes with a frame: a commit of its own would
+ * cost the monitor one. */
 #include <wlr/types/wlr_output.h>
 
 #include "ipc/ipc.h"
@@ -19,7 +19,7 @@ struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output) {
 					.active = shale_vrr_is_active(output)};
 }
 
-/* The home of the window counts: one that hangs over from the next screen is not in front here. */
+/* The home of the window counts: one that hangs over from the next monitor is not in front here. */
 static bool has_fullscreen(struct shale_server *server, const struct shale_monitor *m) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
