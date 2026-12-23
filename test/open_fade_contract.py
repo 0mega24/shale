@@ -12,7 +12,9 @@ from desktop_session import capture, headless_env, pixel, start_shale, wait_unti
 # Slow and linear: the change comes in the fade, also on a busy machine.
 SLOW = 'duration_ms=4000, curve="linear"'
 FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}}})'
-SLIDE = f'profile("test", {{open={{{SLOW}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
+# It is past the half in about a second and stands near 0.9 for ten minutes.
+STANDS = 'duration_ms=600000, curve="cubic-bezier(0, 1.7, 0, 0.5)"'
+SLIDE = f'profile("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
 NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
 PLACE = f'profile("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
 FULLSCREEN = ['node', 'ID', '-t', 'fullscreen']
@@ -72,7 +74,9 @@ def run(name, profile, state, change, late, owner):
                 act(change)
                 if name == 'gap':
                     inside, left = wait_until(lambda: (now := shown())[0][1] > 128 and now, desc='half of the fade')
-                    assert inside[1] < 255 and left == (0, 0, 0), f'drawn at the old box, {inside} {left}'
+                    assert inside[1] < 255, f'the fade was over before the picture, {inside} {left}'
+                    assert left == (0, 0, 0), f'drawn at the old box in the fade, {inside} {left}'
+                    return  # the other cases wait for the end of a fade
             wait_until(lambda: shown()[0] == (0, 255, 0), desc=lambda: f'full opacity, last {shown()}')
             if not late:
                 return
