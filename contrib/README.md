@@ -3,6 +3,7 @@
 Files here are installed or tested by the Meson build.
 
 - `shale-session`: the launcher that a display manager starts.
+- `shale-doctor`: names each missing part of a running session.
 - `wayland-sessions/`: display-manager session entry (`shale.desktop.in`).
 - `xdg-desktop-portal/`: portal selection file for Shale.
 - `systemd/`: the user target that Shale starts with a session.

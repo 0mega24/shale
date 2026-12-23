@@ -1,6 +1,6 @@
 # Session and portal integration
 
-Install Shale with Meson, then select **Shale** in the display manager. The package installs `shale`, `shalec`, `shale-session`, a Wayland session desktop entry, `shale-portals.conf` and the systemd user target `shale-session.target`. With a prefix outside `/usr` and `/usr/local`, link the last three to where their readers look:
+Install Shale with Meson, then select **Shale** in the display manager. The package installs `shale`, `shalec`, `shale-session`, `shale-doctor`, a Wayland session desktop entry, `shale-portals.conf` and the systemd user target `shale-session.target`. With a prefix outside `/usr` and `/usr/local`, link the last three to where their readers look:
 
 | File | Link it into |
 |---|---|
@@ -18,6 +18,14 @@ Install these runtime services separately through the distribution's package man
 - A supported chooser for xdg-desktop-portal-wlr's default screencast picker.
 
 The portal configuration selects **wlr** for Screenshot and ScreenCast, **gnome-keyring** for Secret, no backend for Inhibit (browsers then use the idle-inhibit protocol) and **gtk** for other interfaces, including file selection. Secret needs the `gnome-keyring` package. User configuration can override this. Shale supplies capture and foreign-parent protocols; the portal services supply consent UI, PipeWire streams and desktop-bus APIs. Installing compositor files alone does not install or certify those services.
+
+After the login, run `shale-doctor` in a terminal of the session. It names each part that is missing or wrong:
+
+```sh
+shale-doctor
+```
+
+`missing:` is a part that a normal day needs, and the exit status is then 1: the launcher, one version of `shale` and `shalec`, Xwayland, PipeWire, the systemd target, the portal with screens and windows, and notifications. `warning:` is a locked or missing keyring, no tray, or a portal backend of another desktop. It asks only D-Bus (through `busctl`, from systemd or elogind) and never reads a keyring item. It cannot check the polkit agent, because polkit does not list agents.
 
 `meson test -C build session_packaging` stages the package into a temporary directory, verifies installed files and launch environment, and runs the import helper against an isolated stub. It tests a start through a link, and the systemd and non-systemd paths, without contacting the user's real session bus. Full acceptance still requires a fresh packaged login, file-picker parenting and OBS/browser ScreenCast with the real services. No live desktop was replaced during implementation.
 
