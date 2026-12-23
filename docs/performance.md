@@ -63,6 +63,36 @@ With the software renderer the times are those of the CPU: good for a test of th
 **A row that costs nothing extra** can be right: new content does not draw the border or the shadow again, because
 they lie outside of it.
 
+### RTX 5060, 2026-12-23
+
+Two runs of #389 with a free clock. The pixels are the same in both. The whole floating window (1280x864) or a whole tile
+(1280x1440) is new:
+
+| Effect | Screen | GPU, ms per frame | Pixels drawn |
+|---|---|---|---|
+| nothing | 2560x1440 | 0.012 and 0.012 | 1105920 |
+| opacity | 2560x1440 | 0.044 and 0.043 | 3317760 |
+| opacity, live blur | 2560x1440 | 0.795 and 0.772 | 11266559 |
+| all | 2560x1440 | 0.797 and 0.810 | 13248835 |
+| usual profile | 2560x1440 | 0.694 and 0.747 | 11183305 |
+| usual profile, a tile | 2560x1440 | 0.537 and 0.525 | 10089245 |
+| recorded | 3840x2160 | 0.022 and 0.022 | 2488320 |
+| recorded, a window has `capture = false` | 3840x2160 | 0.195 and 0.195 | 12234240 |
+
+An 8x16 change of the floating window:
+
+| Effect | GPU, ms per frame | Pixels drawn |
+|---|---|---|
+| opacity | 0.006 and 0.006 | 384 |
+| opacity, live blur | 1.012 and 1.051 | 846658 |
+| usual profile | 0.656 and 0.507 | 852790 |
+| all | 0.536 and 1.086 | 910131 |
+
+**Do not compare the small rows with each other.** The GPU goes to a lower clock when it has little to do (P3, 2.0 to
+2.5 GHz and half the memory clock, instead of P0 and 2.86 GHz). So 8x16 pixels under live blur cost 0.5 to 1.1 ms, and
+nothing finer can be said. The small screen took longer than the big one, 1.5 and 2.1 ms, with a third of the pixels: that
+row does not show that the time follows the area. For small changes, count the pixels.
+
 ## Compare two builds
 
 Give both build folders to one run. They draw in turns, so other work on the machine hits both. Give the
