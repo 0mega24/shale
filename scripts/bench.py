@@ -252,4 +252,5 @@ def main():
               f'{result["starts"]} process starts, {result["frames"]} frames')
 
 
-main()
+if __name__ == '__main__':
+    main()

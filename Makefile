@@ -213,10 +213,13 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Analysis (reports, not gates)
-.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu bench
+.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu bench pictures
 # LOWPRIO=0, or other work on the machine changes the numbers more than it must.
 bench: build-release ## CPU per frame, and wakeups in an idle minute; ARGS=--effects: GPU per effect (LOWPRIO=0; docs/performance.md)
 	$(DEV) scripts/bench.py $(ARGS) $(B)-release
+
+pictures: build-release ## Pictures of each effect at five scales into the folder ARGS (docs/performance.md)
+	$(DEV) scripts/pictures.py $(B)-release $(ARGS)
 
 size: ## Files and lines per area
 	@for area in src shalec test scripts docs; do \
