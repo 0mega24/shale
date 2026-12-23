@@ -9,6 +9,7 @@
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
  * - inhibit NAME: the window keeps the session awake until it closes.
+ * - activate NAME [press]: asks for the focus, with the last press as the reason or with none.
  * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
  * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the screen, or with height
  * 0 over all of it; again: another keyboard mode.
@@ -42,6 +43,7 @@
 #include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#include "xdg-activation-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 struct screen {
@@ -79,6 +81,7 @@ static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
 static struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
+static struct xdg_activation_v1 *activation;
 static struct zwlr_layer_shell_v1 *layer_shell;
 static struct ext_session_lock_manager_v1 *lock_manager;
 static struct ext_session_lock_v1 *lock;
@@ -431,6 +434,25 @@ static bool cmd_inhibit(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	zwp_idle_inhibit_manager_v1_create_inhibitor(must(idle_inhibit_manager), w->surface);
 	return true;
+}
+
+static void token_done(void *data, struct xdg_activation_token_v1 *token, const char *value) {
+	xdg_activation_v1_activate(activation, value, data);
+	xdg_activation_token_v1_destroy(token);
+}
+
+static const struct xdg_activation_token_v1_listener token_listener = {.done = token_done};
+
+static bool cmd_activate(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	struct xdg_activation_token_v1 *token =
+	    xdg_activation_v1_get_activation_token(must(activation));
+	xdg_activation_token_v1_add_listener(token, &token_listener, w->surface);
+	if (argc > 2) {
+		xdg_activation_token_v1_set_serial(token, input_serial(), input_seat());
+	}
+	xdg_activation_token_v1_commit(token);
+	return wl_display_roundtrip(display) >= 0;
 }
 
 static void frame_done(void *data, struct wl_callback *callback, UNUSED uint32_t time) {
@@ -808,6 +830,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&zwp_idle_inhibit_manager_v1_interface, 1, (void **)&idle_inhibit_manager},
+	    {&xdg_activation_v1_interface, 1, (void **)&activation},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
 	     (void **)&source_manager},
 	    {&ext_output_image_capture_source_manager_v1_interface, 1,
@@ -877,13 +900,13 @@ static void receive(void) { check(wl_display_dispatch(display)); }
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},   {"close", 2, cmd_close},
-    {"popup", 7, cmd_popup},	 {"layer", 4, cmd_layer},   {"freeze", 2, cmd_freeze},
-    {"thaw", 2, cmd_freeze},	 {"draw", 2, cmd_draw},	    {"blink", 2, cmd_draw},
-    {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
-    {"look", 6, cmd_look},	 {"watch", 6, cmd_look},    {"list", 1, cmd_list},
-    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},   {"parent", 3, cmd_parent},
-    {"inhibit", 2, cmd_inhibit},
+    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
+    {"popup", 7, cmd_popup},	 {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
+    {"thaw", 2, cmd_freeze},	 {"draw", 2, cmd_draw},		{"blink", 2, cmd_draw},
+    {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock},	{"capture", 2, cmd_capture},
+    {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
+    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 3, cmd_parent},
+    {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
 };
 
 static bool run_command(int argc, char **argv) {

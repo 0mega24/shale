@@ -934,6 +934,16 @@
    ]
   },
   {
+   "key": "activation",
+   "type": "choice",
+   "help": "What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden desktop; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it",
+   "choices": [
+    "focus",
+    "urgent",
+    "off"
+   ]
+  },
+  {
    "key": "opacity",
    "type": "double",
    "help": "Per-window opacity override"

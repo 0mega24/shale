@@ -49,6 +49,23 @@ IDLES = [
         ('ipc desktop -f HEADLESS-1/away', True), ('node w -t tiled', False)]),
 ]
 
+# Steps after which another window has the focus, the window that then asks for it, and what it gets with each rule.
+ASKS = [
+    ('w: open w; node b -f; w: activate w', 'w', {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
+    ('x: open x; node b -f; x: activate x', 'x', {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
+    # After a press in another window of the same client
+    ('w: open w; node main -f; to main 9 9; press; release; w: activate w press', 'w',
+     {'': 'focused', 'urgent': 'urgent', 'off': ''}),
+    # On a hidden desktop
+    ('w: open w; node w -d away; w: activate w', 'w', {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
+    # Before it is on the screen, where a new window gets no focus
+    ('w: open w; w: unmap w; ipc rule -a w desktop=other; w: activate w; w: open w', 'w',
+     {'': 'urgent', 'focus': 'focused', 'urgent': 'urgent', 'off': ''}),
+    # What locks the session keeps the keyboard
+    ('w: open w; node b -f; b: lock; heard b locked; w: activate w; settle; b: unlock', 'w',
+     {'focus': 'urgent', 'off': ''}),
+]
+
 
 def rule(stage, *words):
     stage.ipc('rule', '-r', 'all')
@@ -103,11 +120,33 @@ def idles(stage):
     stage.do('b: close b')
 
 
+def asks(stage):
+    stream = Stream(stage)
+    stream.apply()
+    stage.start('b')('open', 'b')
+    for steps, name, results in ASKS:
+        for value, want in results.items():
+            stage.ipc('desktop', '-f', 'HEADLESS-1/home')
+            rule(stage, *([name, f'activation={value}'] if value else []))
+            stage.named['b'].events.clear()
+            stage.do(steps)
+            stage.settle()
+            stream.do('query', '-D')
+            window = next(w for w in stream.windows.values() if w['app_id'] == name)
+            got = ' '.join(['focused'] * (stream.focus['window'] == window['id']) + ['urgent'] * ('urgent' in window['flags']))
+            assert got == want, f'activation={value}: {steps}: {got or "nothing"}'
+            stage.do(f'{name}: close {name}')
+            stage.wait(lambda: name not in stage.windows(), 'the window to close')
+    stage.do('b: close b')
+
+
 with Stage(args=['-d']) as stage:  # the debug log says when the session is held
     stage.ipc('monitor', 'HEADLESS-1', '-d', 'home', 'away')
+    stage.ipc('monitor', 'HEADLESS-2', '-d', 'other')
     stage.x11_display()
-    stage.start('w')('open', 'main')
+    stage.start('w', 'pointer')('open', 'main')
     stage.start('x', program='X11_TEST_CLIENT_BIN')
     stage.start('bar')('layer', 'bar', 'top', '40')
     places(stage)
     idles(stage)
+    asks(stage)

@@ -25,7 +25,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   eight transforms, mirroring and region mirroring, underscan insets and a primary monitor.
 - Monitor identity profiles keyed by EDID, and hybrid workspace groups with monitor roles.
 - Named scratchpad windows outside the tree, with rule capture, promotion and demotion.
-- Window rules for floating, fullscreen, layer, flags, desktop, monitor, center, borders and effects.
+- Window rules for floating, fullscreen, layer, flags, desktop, monitor, center, size, position, borders, effects,
+  idle inhibition and activation.
 - `shalec` IPC client with bspwm-style commands, selectors, JSON queries, a state dump,
   and an event stream.
 - LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,

@@ -399,10 +399,9 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	bool visible = shale_desktop_shown(owner) && toplevel->scene_tree &&
 		       toplevel->scene_tree->node.enabled;
-	if (family && visible && shale_toplevel_activate_visible(toplevel)) {
-		return;
-	}
-	shale_toplevel_request_attention(toplevel, "x11-activation-request");
+	shale_toplevel_apply_activation(toplevel,
+					shale_toplevel_find_activation(toplevel, family && visible),
+					"x11-activation-request");
 }
 
 static void xwayland_surface_request_fullscreen(struct wl_listener *listener, void *data) {

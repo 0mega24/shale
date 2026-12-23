@@ -957,6 +957,7 @@ static void test_bad_item_is_skipped(void) {
 	    {"rule(\"x\", {position=\"20x40\"})", "position", NULL},
 	    {"rule(\"x\", {position=\"-5%,0\"})", "position", NULL},
 	    {"rule(\"x\", {idle_inhibit=true})", "idle_inhibit", NULL},
+	    {"rule(\"x\", {activation=\"on\"})", "activation", NULL},
 	    {"rule(\"x\", {animation_curve=\"bogus\"})", "animation_curve", NULL},
 	    {"config(\"animation.curve\", \"bogus\")", "animation.curve", NULL},
 	    {"profile(\"x\", {open={curve=\"cubic-bezier(9,0,1,1)\"}})",

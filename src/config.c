@@ -191,6 +191,7 @@ static const struct choice {
     {"state", "tiled floating fullscreen scratch"},
     {"layer", "below normal above"},
     {"idle_inhibit", "off visible focus fullscreen"},
+    {"activation", "focus urgent off"},
 };
 
 /* The options of a window or layer rule. */
@@ -215,6 +216,7 @@ static const struct rule_option {
     {"size", CONFIG_SIZE},
     {"position", CONFIG_POSITION},
     {"idle_inhibit", CONFIG_CHOICE},
+    {"activation", CONFIG_CHOICE},
     {"opacity", CONFIG_DOUBLE},
     {"corner", CONFIG_INT},
     {"blur", CONFIG_BOOL},

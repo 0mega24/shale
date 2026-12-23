@@ -2020,6 +2020,35 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	return true;
 }
 
+/* The rule of the window decides, else what the server allows. A rule takes no focus from a drag or
+ * from what holds all input. */
+enum shale_activation shale_toplevel_find_activation(struct shale_toplevel *toplevel,
+						     bool allowed) {
+	struct shale_server *server = toplevel->server;
+	char value[16];
+	if (shale_rule_match_option(server, toplevel, "activation", value, sizeof(value))) {
+		if (strcmp(value, "off") == 0) {
+			return SHALE_ACTIVATION_OFF;
+		}
+		if (strcmp(value, "urgent") == 0) {
+			return SHALE_ACTIVATION_URGENT;
+		}
+		allowed =
+		    allowed || (strcmp(value, "focus") == 0 && !shale_input_is_modal(server) &&
+				server->cursor_mode == SHALE_CURSOR_PASSTHROUGH);
+	}
+	return allowed ? SHALE_ACTIVATION_FOCUS : SHALE_ACTIVATION_URGENT;
+}
+
+void shale_toplevel_apply_activation(struct shale_toplevel *toplevel,
+				     enum shale_activation activation, const char *reason) {
+	if (activation == SHALE_ACTIVATION_OFF ||
+	    (activation == SHALE_ACTIVATION_FOCUS && shale_toplevel_activate_visible(toplevel))) {
+		return;
+	}
+	shale_toplevel_request_attention(toplevel, reason);
+}
+
 static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
 	char layer[32];
 	if (shale_rule_match_option(toplevel->server, toplevel, "layer", layer, sizeof(layer))) {
@@ -2181,15 +2210,14 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	    !shale_layer_defer_activation(toplevel)) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
-	if (toplevel->activation_pending) {
-		toplevel->activation_pending = false;
-		if (unseen || !shale_toplevel_activate_visible(toplevel)) {
-			toplevel->activation_urgent = true;
+	if (toplevel->activation_pending || toplevel->activation_urgent) {
+		enum shale_activation activation =
+		    shale_toplevel_find_activation(toplevel, toplevel->activation_pending);
+		if (unseen && activation == SHALE_ACTIVATION_FOCUS) {
+			activation = SHALE_ACTIVATION_URGENT;
 		}
-	}
-	if (toplevel->activation_urgent && toplevel->node) {
-		toplevel->activation_urgent = false;
-		shale_toplevel_request_attention(toplevel, "xdg-initial-activation");
+		toplevel->activation_pending = toplevel->activation_urgent = false;
+		shale_toplevel_apply_activation(toplevel, activation, "xdg-initial-activation");
 	}
 	shale_overview_request_rebuild(toplevel->server);
 }
@@ -2931,12 +2959,9 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 	if (!event->surface->mapped || !top->node) {
 		top->activation_pending = allowed;
 		top->activation_urgent = !allowed;
-	} else if (allowed) {
-		if (!shale_toplevel_activate_visible(top)) {
-			shale_toplevel_request_attention(top, "xdg-activation");
-		}
 	} else {
-		shale_toplevel_request_attention(top, "xdg-activation");
+		shale_toplevel_apply_activation(top, shale_toplevel_find_activation(top, allowed),
+						"xdg-activation");
 	}
 }
 
