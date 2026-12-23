@@ -1930,7 +1930,7 @@ static void keep_config(struct shale_lua_pending *pending, const struct lua_pend
 		value = live_lua_value(server, kept.key);
 	} else {
 		const char *scope = config_scope(pending, &kept);
-		char scoped[272];
+		char scoped[sizeof("role::") + sizeof(kept.scope_name) + sizeof(kept.key)];
 		struct shale_monitor *m = NULL;
 		struct shale_desktop *d = NULL;
 		resolve_config_for_scope(server, scope, &m, &d);
