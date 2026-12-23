@@ -97,6 +97,14 @@ def pixel(frame, x, y):
     return tuple(pixels[offset:offset + 3])
 
 
+def count_color(image, color):
+    """The number of pixels of this color. A mask for each channel: a loop in Python takes 0.5 s a picture."""
+    from PIL import ImageChops
+    red, green, blue = (channel.point([255 * (value == want) for value in range(256)])
+                        for channel, want in zip(image.split(), color))
+    return ImageChops.darker(ImageChops.darker(red, green), blue).histogram()[255]
+
+
 class DesktopSession:
     def __init__(self, config='', directory=None, input_first=True):
         self.temporary = tempfile.TemporaryDirectory(prefix='shale-repair-') if directory is None else None
