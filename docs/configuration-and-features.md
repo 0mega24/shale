@@ -155,6 +155,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
 | `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below); a dropped one leaves the desktops |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
+| `rule()` `capture` | At once, also over IPC, for a recording that runs too |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
 | `role()`, `group()` | At once. One changed line sets all roles and groups of the file again |
@@ -214,7 +215,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a key binding that starts a shell command, or calls a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
+| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window`, the `focus` or the `session`: [hooks](#hooks). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -460,7 +461,7 @@ Ranges are still applied by the consumer through clamping.
 | `focus_follows_pointer` | boolean | `false` | The pointer gives keyboard focus to a window it enters |
 | `pointer_follows_focus` | boolean | `false` | A keyboard focus change moves the pointer to the center of the focused window |
 | `pointer_follows_monitor` | boolean | `false` | A monitor focus change moves the pointer to the center of that monitor |
-| `pointer_modifier` | enum | `super` | `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5` |
+| `pointer_modifier` | enum | `super` | `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over `pointer_action1/2/3` |
 | `pointer_action1` | enum | `move` | Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click |
 | `pointer_action2` | enum | `resize_side` | Modifier + button 2, the same words |
 | `pointer_action3` | enum | `resize_corner` | Modifier + button 3, the same words |
@@ -533,7 +534,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
-| `overview.mode` | enum | `expose` | Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental |
+| `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
 | `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
@@ -550,10 +551,6 @@ and animation selection are desktop/monitor/role scope-aware.
 | `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
 | `overview.selection_color` | color | `#5CC4C4FF` | Selected-card outline |
 | `overview.selection_width` | integer px | `4` | Selected-card outline width, clamped to 1–32 |
-| `overview.workspace_gap` | integer px | `20` | Gap between workspace miniatures |
-| `overview.workspace_strip_height` | number | `0.30` | Fraction of each monitor reserved for its workspace strip |
-| `overview.workspace_background_color` | color | `#20242bd9` | Workspace miniature background |
-| `overview.activities_strip_height` | number | `0.16` | Fraction of each monitor reserved for the `activities` mode's workspace strip |
 | `preview.max_fps` | integer | `30` | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |
@@ -594,6 +591,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
+| `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
@@ -604,9 +602,31 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `animation` | profile name | Per-window profile override |
 | `animation_curve` | curve string | Per-window curve override |
 
+For `capture` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
+
 Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
 value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
+
+### Private windows
+
+```lua
+rule("org.keepassxc.KeePassXC", {capture = false})
+rule("firefox:*:*Private Browsing*", {capture = false})
+```
+
+Such a window looks normal on the screen, in the Overview and on a mirror. In each picture of a screen
+(wlr-screencopy, ext-image-copy-capture, wlr-export-dmabuf) it is black, and so are its popups and X11 menus,
+the popup of an input method, what is dragged out of it, its last picture while it fades out, and the live
+blur of it in other windows. A capture of the window alone gets no picture, and one that runs ends when the
+window gets the rule. A mirror is black as a whole in a recording while its source shows such a window.
+
+- A dialog is a window of its own and needs a rule that matches it too.
+- A title counts from the moment the program sets it, which can be after its first picture. The class has no such gap.
+- X11 programs can read each other's windows through Xwayland. Shale does not see that.
+- `shalec rule -a` takes any value, and one that is no boolean hides the window. In Lua it is an error and the
+  option is skipped, so run `shale --check-config` after an edit.
+- The title and the app ID stay in the window list.
 
 ## CRT underscan
 

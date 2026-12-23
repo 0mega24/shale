@@ -171,7 +171,7 @@ void shale_scratchpad_hide_others(struct shale_server *server, struct shale_topl
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (entry->toplevel->scene_tree->node.enabled &&
-		    (except == NULL || !shale_toplevel_in_family_of(except, entry->toplevel))) {
+		    !shale_toplevel_in_family_of(except, entry->toplevel)) {
 			shale_toplevel_set_visible(entry->toplevel, false);
 		}
 	}

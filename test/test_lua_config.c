@@ -766,7 +766,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config(\"input.accel_speed\", -0)\n"
 		       "config(\"shadow.offset_x\", -4)\n"
-		       "config{[\"overview.mode\"] = \"activities\", pointer_action3 = \"none\"}\n"
+		       "config{[\"overview.mode\"] = \"switch\", pointer_action3 = \"none\"}\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);

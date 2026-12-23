@@ -370,6 +370,9 @@ static bool transient_child_of(struct shale_toplevel *child, struct shale_toplev
 }
 
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
+	if (toplevel == NULL) {
+		return false;
+	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	while (x != NULL && x != top->xwayland_surface) {
 		x = x->parent;

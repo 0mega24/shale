@@ -15,6 +15,7 @@ struct shale_dnd {
 	struct wlr_scene_tree *icon;
 	struct wl_listener request, destroy, icon_destroy, started, touch_grab;
 	double x, y;
+	struct wlr_addon private_mark;
 };
 static struct shale_dnd *for_seat(struct shale_server *s, struct wlr_seat *seat) {
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
@@ -198,6 +199,8 @@ static void requested(struct wl_listener *listener, void *data) {
 		if (dnd->icon) {
 			dnd->icon_destroy.notify = icon_destroyed;
 			wl_signal_add(&dnd->icon->node.events.destroy, &dnd->icon_destroy);
+			shale_private_mark(&dnd->private_mark, &dnd->icon->node,
+					   shale_private_surface(s, event->origin));
 		}
 	}
 	if (pointer || pen) {

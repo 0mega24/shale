@@ -97,6 +97,7 @@ let
         command = "latticectl lock";
         repeats = false;
       };
+      "super+scroll_up" = "shalec desktop -f prev";
       "super+w".lua = ''
         shale.run("node", "-f", "west")
       '';
