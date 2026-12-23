@@ -252,15 +252,20 @@ enum shale_desktop_layout {
 	DESKTOP_MONOCLE,
 };
 
+/* The coloured frame on a place that takes the next window. */
+struct shale_feedback {
+	struct wlr_scene_rect *fill;
+	struct wlr_scene_rect *edge[4];	  /* north, south, west, east */
+	struct wlr_scene_rect *corner[4]; /* nw, ne, se, sw */
+};
+
 struct shale_presel {
 	double split_ratio;
 	enum shale_dir split_dir;
 	enum shale_dir applied_dir;
 	double applied_ratio;
 	struct shale_node *receptacle; /* ephemeral node splitting the tree for live retile */
-	struct wlr_scene_rect *fill;
-	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
-	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
+	struct shale_feedback feedback;
 };
 
 struct shale_node {
@@ -285,9 +290,7 @@ struct shale_node {
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
 	bool accepts_next_client;
-	struct wlr_scene_rect *queued_fill;
-	struct wlr_scene_rect *queued_border[4];
-	struct wlr_scene_rect *queued_border_corner[4];
+	struct shale_feedback queued;
 	bool skip_open_animation;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
@@ -1187,7 +1190,6 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 					  const struct ipc_selector *sel);
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
 const char *shale_output_transform_name(enum wl_output_transform transform);
-void shale_output_identity_string(struct shale_output *output, char *out, size_t outlen);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
 void shale_fx_blur_configure(struct shale_server *server);
@@ -1322,6 +1324,8 @@ struct shale_monitor_identity {
 	const char *model;
 	const char *serial;
 };
+struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output);
+void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
@@ -1486,8 +1490,6 @@ void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscr
 void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
-bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
-void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
 					     struct shale_curve curve);
@@ -1521,8 +1523,11 @@ void shale_animation_kick(struct shale_server *server);
 /* Applies the current layer animation frame now, so input matches it from map on. */
 void shale_layer_animation_apply(struct shale_layer_surface *surface);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
+/* Takes the window out of the layout; the close animation starts from its last picture. */
+void shale_toplevel_unmap(struct shale_toplevel *toplevel);
+void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel);
+void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
@@ -1679,6 +1684,8 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,
 					     struct shale_desktop *desktop);
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n);
+/* The desktop of a floating or tiled window; NULL for one in the scratchpad. */
+struct shale_desktop *shale_toplevel_desktop(struct shale_toplevel *toplevel);
 /* Log the first broken monitor, desktop, node or window link and return false. */
 bool shale_model_check(struct shale_server *server);
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
@@ -1760,10 +1767,6 @@ bool shale_is_first_child(struct shale_node *n);
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double desktop_effective_opacity(struct shale_server *server, struct shale_desktop *d);
 struct shale_node *shale_make_node(struct shale_server *server);
-void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
-			struct clipped_region clips[4]);
-void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
-				  int radius, int bw, const float color[4]);
 void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
 			      struct shale_node *r);
 void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
@@ -1771,15 +1774,11 @@ void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
-int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
-			   struct shale_isize size);
-void schedule_toplevel_frame(struct shale_toplevel *toplevel);
 struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
 int min_layout_width(struct shale_server *server, struct shale_desktop *d);
 int min_layout_height(struct shale_server *server, struct shale_desktop *d);
-void destroy_queued_feedback(struct shale_node *n);
 
 void shale_history_add(struct shale_server *server, struct shale_node *n);
 void shale_history_remove(struct shale_server *server, struct shale_node *n);
@@ -1799,6 +1798,13 @@ enum shale_rects_op {
 };
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      enum shale_rects_op op);
+/* box is the outside of the border, in the coordinates of the parent of the rects. */
+void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      struct wlr_box box, int bw, int radius, const float color[4]);
+void shale_feedback_apply(struct shale_feedback *feedback, enum shale_rects_op op);
+/* Draws feedback in box, on top, and shows it when d is on the screen. */
+void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
+			 struct shale_feedback *feedback, struct wlr_box box);
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);
@@ -1926,6 +1932,10 @@ double shale_config_get_double_for_desktop(struct shale_server *server, struct s
 					   const char *key, double fallback);
 int shale_config_get_int_for_desktop(struct shale_server *server, struct shale_desktop *d,
 				     const char *key, int fallback);
+/* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
+bool shale_config_parse_bool(const char *text, bool *value);
+/* The border_width setting, never negative. NULL: the global one. */
+int shale_desktop_border_width(struct shale_server *server, struct shale_desktop *d);
 bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale_desktop *d,
 				       const char *key, bool fallback);
 void shale_config_get_color_for_desktop(struct shale_server *server, struct shale_desktop *d,

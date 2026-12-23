@@ -82,41 +82,14 @@ static void insert_monitor_sorted(struct shale_server *server, struct shale_moni
 	}
 }
 
-static void cache_output_identity(struct shale_monitor *m, struct shale_output *output,
-				  const char *connector) {
-	struct wlr_output *wlr_output = output != NULL ? output->wlr_output : NULL;
-	const char *safe_connector = connector != NULL ? connector : "";
-	const char *make = "unknown";
-	const char *model = "unknown";
-	const char *serial = safe_connector;
-	if (wlr_output != NULL) {
-		if (wlr_output->name != NULL && wlr_output->name[0] != '\0') {
-			safe_connector = wlr_output->name;
-		}
-		if (wlr_output->make != NULL && wlr_output->make[0] != '\0') {
-			make = wlr_output->make;
-		}
-		if (wlr_output->model != NULL && wlr_output->model[0] != '\0') {
-			model = wlr_output->model;
-		}
-		if (wlr_output->serial != NULL && wlr_output->serial[0] != '\0') {
-			serial = wlr_output->serial;
-		} else {
-			serial = safe_connector;
-		}
-	}
-	snprintf(m->connector, sizeof(m->connector), "%s", safe_connector);
-	snprintf(m->make, sizeof(m->make), "%s", make);
-	snprintf(m->model, sizeof(m->model), "%s", model);
-	snprintf(m->serial, sizeof(m->serial), "%s", serial);
-	snprintf(m->identity, sizeof(m->identity), "%s:%s:%s", make, model, serial);
-}
-
-static void output_identity(struct shale_output *output, const char *connector, char *identity,
-			    size_t identity_len) {
-	struct shale_monitor scratch = {0};
-	cache_output_identity(&scratch, output, connector);
-	snprintf(identity, identity_len, "%s", scratch.identity);
+static void cache_output_identity(struct shale_monitor *m, const struct wlr_output *output) {
+	struct shale_monitor_identity id = shale_output_identity_parts(output);
+	snprintf(m->connector, sizeof(m->connector), "%s",
+		 output->name != NULL ? output->name : "");
+	snprintf(m->make, sizeof(m->make), "%s", id.make);
+	snprintf(m->model, sizeof(m->model), "%s", id.model);
+	snprintf(m->serial, sizeof(m->serial), "%s", id.serial);
+	shale_output_identity_string(output, m->identity, sizeof(m->identity));
 }
 
 static struct shale_monitor *find_output_less_monitor(struct shale_server *server,
@@ -186,8 +159,12 @@ static void adopt_placeholders(struct shale_server *server, struct shale_monitor
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
+	/* A unit fixture can bind an output that has only a name. */
+	const struct wlr_output named = {.name = (char *)name};
+	const struct wlr_output *wlr_output =
+	    output->wlr_output != NULL ? output->wlr_output : &named;
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	output_identity(output, name, identity, sizeof(identity));
+	shale_output_identity_string(wlr_output, identity, sizeof(identity));
 	struct shale_monitor *m = find_output_less_monitor(server, identity);
 	/* After zero outputs, a new monitor takes the placeholders' rings instead of an empty
 	 * desktop (shale-lee). */
@@ -217,7 +194,7 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
 	bool named_by_connector =
 	    strcmp(m->name, m->connector[0] != '\0' ? m->connector : bootstrap_name) == 0;
-	cache_output_identity(m, output, name);
+	cache_output_identity(m, wlr_output);
 	if (named_by_connector) {
 		snprintf(m->name, sizeof(m->name), "%s", m->connector);
 	}
@@ -856,9 +833,7 @@ static struct shale_monitor *monitor_showing(struct shale_server *server,
 		return NULL;
 	}
 	struct shale_monitor *m = NULL;
-	struct shale_desktop *d = t->floating_entry != NULL
-				      ? t->floating_entry->desktop
-				      : shale_node_owning_desktop(server, t->node);
+	struct shale_desktop *d = shale_toplevel_desktop(t);
 	if (t->scratchpad_entry != NULL) {
 		struct wlr_box box = t->scratchpad_box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
@@ -1501,34 +1476,26 @@ const char *shale_monitor_connector(struct shale_monitor *m) {
 }
 
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m) {
-	struct shale_monitor_identity id;
-	struct wlr_output *o = NULL;
-	if (m != NULL && m->output != NULL) {
-		o = m->output->wlr_output;
+	if (m->output != NULL && m->output->wlr_output != NULL) {
+		return shale_output_identity_parts(m->output->wlr_output);
 	}
-	id.make = m != NULL && m->make[0] != '\0' ? m->make : "unknown";
-	if (o != NULL && o->make != NULL && o->make[0] != '\0') {
-		id.make = o->make;
-	}
-	id.model = m != NULL && m->model[0] != '\0' ? m->model : "unknown";
-	if (o != NULL && o->model != NULL && o->model[0] != '\0') {
-		id.model = o->model;
-	}
-	id.serial = m != NULL && m->serial[0] != '\0' ? m->serial : shale_monitor_connector(m);
-	if (o != NULL && o->serial != NULL && o->serial[0] != '\0') {
-		id.serial = o->serial;
-	}
-	return id;
+	return (struct shale_monitor_identity){
+	    .make = m->make[0] != '\0' ? m->make : "unknown",
+	    .model = m->model[0] != '\0' ? m->model : "unknown",
+	    .serial = m->serial[0] != '\0' ? m->serial : m->connector,
+	};
 }
 
+/* Without an output it is the stored one: the stored parts can be cut. */
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen) {
-	/* Without an output only this one is whole: the stored parts can be cut. */
-	if (m->output == NULL && m->identity[0] != '\0') {
+	if (m->output != NULL && m->output->wlr_output != NULL) {
+		shale_output_identity_string(m->output->wlr_output, out, outlen);
+	} else if (m->identity[0] != '\0') {
 		snprintf(out, outlen, "%s", m->identity);
-		return;
+	} else {
+		struct shale_monitor_identity id = shale_monitor_identity_parts(m);
+		snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 	}
-	struct shale_monitor_identity id = shale_monitor_identity_parts(m);
-	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 }
 
 bool shale_string_is_monitor_identity(const char *s) {

@@ -283,10 +283,7 @@ static bool value_fits(enum config_type type, const char *value) {
 		return end != value && *end == '\0' && isfinite(v);
 	}
 	case CONFIG_BOOL:
-		return value[0] == '\0' || strcmp(value, "true") == 0 ||
-		       strcmp(value, "false") == 0 || strcmp(value, "on") == 0 ||
-		       strcmp(value, "off") == 0 || strcmp(value, "1") == 0 ||
-		       strcmp(value, "0") == 0;
+		return value[0] == '\0' || shale_config_parse_bool(value, &(bool){false});
 	case CONFIG_COLOR: {
 		size_t len = strlen(value);
 		return value[0] == '#' && (len == 7 || len == 9) &&
@@ -648,28 +645,31 @@ bool shale_config_set_for_role(struct shale_server *server, const char *role_nam
 	return config_set(server, scoped, from_lua, kv.value);
 }
 
-double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
-	const char *v = shale_config_get(server, key);
-	if (v == NULL || v[0] == '\0') {
-		return fallback;
+bool shale_config_parse_bool(const char *text, bool *value) {
+	static const struct {
+		const char *word;
+		bool value;
+	} words[] = {{"true", true},   {"on", true},   {"1", true},
+		     {"false", false}, {"off", false}, {"0", false}};
+	for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+		if (strcmp(text, words[i].word) == 0) {
+			*value = words[i].value;
+			return true;
+		}
 	}
-	return atof(v);
+	return false;
+}
+
+double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
+	return shale_config_get_double_for_desktop(server, NULL, key, fallback);
 }
 
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback) {
-	const char *v = shale_config_get(server, key);
-	if (v == NULL || v[0] == '\0') {
-		return fallback;
-	}
-	return atoi(v);
+	return shale_config_get_int_for_desktop(server, NULL, key, fallback);
 }
 
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback) {
-	const char *v = shale_config_get(server, key);
-	if (v == NULL || v[0] == '\0') {
-		return fallback;
-	}
-	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
+	return shale_config_get_bool_for_desktop(server, NULL, key, fallback);
 }
 
 static void parse_color_value(const char *value, float out[4]) {
@@ -714,7 +714,14 @@ bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
-	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
+	bool value = false;
+	shale_config_parse_bool(v, &value);
+	return value;
+}
+
+int shale_desktop_border_width(struct shale_server *server, struct shale_desktop *d) {
+	int width = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
+	return width > 0 ? width : 0;
 }
 
 void shale_config_get_color_for_desktop(struct shale_server *server, struct shale_desktop *d,

@@ -439,6 +439,7 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
+	wl_list_init(&server->outputs);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
@@ -785,6 +786,7 @@ static void content_test_toplevel_committed(struct wl_listener *listener, void *
 static void test_subsurface_content_transform(void) {
 	struct shale_server server;
 	setup_server(&server, 100, 100);
+	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	server.scene = wlr_scene_create();
 	CHECK(shale_fx_scene_init(&server));
@@ -845,6 +847,7 @@ static void test_subsurface_content_transform(void) {
 	};
 	wl_list_init(&server.layer_surfaces);
 	wl_list_init(&server.close_snapshots);
+	wl_list_insert(&server.capture_toplevels, &top.capture_link);
 	shale_animation_tick(&server);
 	shale_effects_apply_toplevel(&top);
 	CHECK(cs->buffer->dst_width == 100); /* not the 200 physical pixels */
@@ -1347,9 +1350,9 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	for (int i = 1; i < 4; i++) {
 		REQUIRE(leaves[i] != NULL);
 		CHECK(leaves[i]->accepts_next_client);
-		CHECK(leaves[i]->queued_fill != NULL);
+		CHECK(leaves[i]->queued.fill != NULL);
 		for (int j = 0; j < 4; j++) {
-			CHECK(leaves[i]->queued_border[j] != NULL);
+			CHECK(leaves[i]->queued.edge[j] != NULL);
 		}
 		CHECK(leaves[i]->rectangle.x == 200);
 		CHECK(leaves[i]->rectangle.width == 200);
@@ -1367,9 +1370,9 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 		CHECK(filled[i].node == leaves[i + 1]);
 		CHECK(leaves[i + 1]->client == &filled[i]);
 		CHECK(!leaves[i + 1]->accepts_next_client);
-		CHECK(leaves[i + 1]->queued_fill == NULL);
+		CHECK(leaves[i + 1]->queued.fill == NULL);
 		for (int j = 0; j < 4; j++) {
-			CHECK(leaves[i + 1]->queued_border[j] == NULL);
+			CHECK(leaves[i + 1]->queued.edge[j] == NULL);
 		}
 	}
 	count = 0;
@@ -2144,7 +2147,7 @@ static void test_presel_live_retile(void) {
 	struct shale_node *split = a->parent;
 	second_ghost->accepts_next_client = true;
 	shale_tree_relayout(&server);
-	CHECK(second_ghost->queued_fill != NULL);
+	CHECK(second_ghost->queued.fill != NULL);
 	server.resize_fence_v = split;
 	server.resize_fence_h = split;
 	shale_presel_free(&server, a);
@@ -2175,7 +2178,8 @@ static void test_presel_space_is_taken(void) {
 		struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, NULL);
 		server.mon->desk = other;
 		shale_presel_update(&server, a);
-		CHECK(!a->presel->fill->node.enabled && !a->presel->border[0]->node.enabled);
+		CHECK(!a->presel->feedback.fill->node.enabled &&
+		      !a->presel->feedback.edge[0]->node.enabled);
 		server.mon->desk = d;
 
 		struct shale_node *space = a->presel->receptacle;
@@ -2437,7 +2441,7 @@ static void test_scratchpad_zero_border_width(void) {
 	blur_box_teardown(&f);
 }
 
-/* Window border corners and feedback corners clip the same inner arc: radius 8, border 3. */
+/* The corners of a border clip the inner arc: radius 8, border 3. */
 static void test_corner_clip_regions(void) {
 	static const struct {
 		struct wlr_box area;
@@ -2453,20 +2457,12 @@ static void test_corner_clip_regions(void) {
 	f.top.rule_effects.corner_radius = 5;
 	f.top.rule_effects.corner_radius_set = true;
 	shale_border_update_box(&f.top, (struct wlr_box){0, 0, 100, 80}, false, false, false);
-	const float color[4] = {1, 1, 1, 1};
-	struct wlr_scene_rect *feedback[4];
 	for (int i = 0; i < 4; i++) {
-		feedback[i] = wlr_scene_rect_create(&f.server.scene->tree, 1, 1, color);
-	}
-	update_feedback_corner_nodes(feedback, &(struct wlr_box){0, 0, 100, 80}, 8, 3, color);
-	for (int i = 0; i < 4; i++) {
-		struct wlr_scene_rect *rects[] = {f.top.border_corner[i], feedback[i]};
-		for (int k = 0; k < 2; k++) {
-			struct clipped_region clip = rects[k]->clipped_region;
-			CHECK(wlr_box_equal(&clip.area, &want[i].area));
-			CHECK(memcmp(&clip.corners, &want[i].radii, sizeof(clip.corners)) == 0);
-			CHECK(rects[k]->width == 8 && rects[k]->height == 8);
-		}
+		struct wlr_scene_rect *corner = f.top.border_corner[i];
+		CHECK(wlr_box_equal(&corner->clipped_region.area, &want[i].area));
+		CHECK(memcmp(&corner->clipped_region.corners, &want[i].radii,
+			     sizeof(want[i].radii)) == 0);
+		CHECK(corner->width == 8 && corner->height == 8);
 	}
 	blur_box_teardown(&f);
 }

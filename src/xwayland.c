@@ -78,13 +78,10 @@ bool shale_xwayland_wants_focus(struct shale_toplevel *top) {
 		return true;
 	}
 	char value[32];
-	if (shale_rule_match_option(top->server, top, "focus", value, sizeof(value))) {
-		if (!strcmp(value, "true") || !strcmp(value, "on") || !strcmp(value, "1")) {
-			return true;
-		}
-		if (!strcmp(value, "false") || !strcmp(value, "off") || !strcmp(value, "0")) {
-			return false;
-		}
+	bool focus;
+	if (shale_rule_match_option(top->server, top, "focus", value, sizeof(value)) &&
+	    shale_config_parse_bool(value, &focus)) {
+		return focus;
 	}
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	if (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_INPUT) && !x->hints->input) {
@@ -112,9 +109,10 @@ void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated) {
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	bool unmanaged = x->override_redirect;
 	char value[32];
-	bool explicit_focus =
-	    shale_rule_match_option(top->server, top, "focus", value, sizeof(value)) &&
-	    (!strcmp(value, "true") || !strcmp(value, "on") || !strcmp(value, "1"));
+	bool explicit_focus = false;
+	if (shale_rule_match_option(top->server, top, "focus", value, sizeof(value))) {
+		shale_config_parse_bool(value, &explicit_focus);
+	}
 	if (unmanaged && explicit_focus) {
 		x->override_redirect = false;
 	}
@@ -126,51 +124,27 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL) {
 		return;
 	}
-	/* A new window can get this address, and must still count as a focus change. */
-	if (toplevel->server->pointer_follow_toplevel == toplevel) {
-		toplevel->server->pointer_follow_toplevel = NULL;
-	}
-	shale_layer_forget_toplevel(toplevel->server, toplevel);
-	shale_pointer_rebase(toplevel->server);
-	if (toplevel->xwayland_surface->override_redirect) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
-		if (toplevel->server->focused_toplevel == toplevel) {
-			shale_xwayland_set_activated(toplevel, false);
-			toplevel->server->focused_toplevel = NULL;
-			shale_keyboard_enter(toplevel->server, NULL);
-			if (toplevel->xwayland_surface->parent &&
-			    toplevel->xwayland_surface->parent->data) {
-				shale_toplevel_activate_visible(
-				    toplevel->xwayland_surface->parent->data);
-			}
-		}
+	if (!toplevel->xwayland_surface->override_redirect) {
+		shale_toplevel_unmap(toplevel);
 		return;
 	}
-	if (!toplevel->close_snapshot_started) {
-		toplevel->close_snapshot_started = shale_toplevel_start_close_snapshot(toplevel);
+	struct shale_server *server = toplevel->server;
+	/* A new window can get this address, and must still count as a focus change. */
+	if (server->pointer_follow_toplevel == toplevel) {
+		server->pointer_follow_toplevel = NULL;
 	}
-	shale_foreign_toplevel_destroy(toplevel);
-	shale_toplevel_reset_animation_state(toplevel);
-	if (toplevel == toplevel->server->grabbed_toplevel) {
-		shale_reset_cursor_mode(toplevel->server);
+	shale_layer_forget_toplevel(server, toplevel);
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	shale_pointer_rebase(server);
+	if (server->focused_toplevel == toplevel) {
+		shale_xwayland_set_activated(toplevel, false);
+		server->focused_toplevel = NULL;
+		shale_keyboard_enter(server, NULL);
+		struct wlr_xwayland_surface *parent = toplevel->xwayland_surface->parent;
+		if (parent != NULL && parent->data != NULL) {
+			shale_toplevel_activate_visible(parent->data);
+		}
 	}
-	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
-		shale_move_chord_cancel(toplevel->server);
-	}
-	if (toplevel->scratchpad_entry != NULL || toplevel->floating_entry != NULL) {
-		shale_focus_fallback(toplevel->server, toplevel);
-	}
-	if (toplevel == toplevel->server->focused_toplevel) {
-		toplevel->server->focused_toplevel = NULL;
-	}
-	if (toplevel->scratchpad_entry != NULL) {
-		shale_scratchpad_remove(toplevel);
-	} else if (toplevel->floating_entry != NULL) {
-		shale_tree_remove_floating_toplevel(toplevel->server, toplevel);
-	} else {
-		shale_tree_remove_toplevel(toplevel->server, toplevel);
-	}
-	shale_overview_request_rebuild(toplevel->server);
 }
 
 static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
@@ -226,28 +200,12 @@ static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
 		wl_list_remove(&toplevel->unmap.link);
 		wl_list_remove(&toplevel->commit.link);
 	}
-	if (toplevel->scene_tree != NULL) {
-		wlr_scene_node_destroy(&toplevel->scene_tree->node);
-		toplevel->scene_tree = NULL;
-		toplevel->content_tree = NULL;
-		toplevel->blur = NULL;
-		for (int i = 0; i < 4; i++) {
-			toplevel->border[i] = NULL;
-			toplevel->border_corner[i] = NULL;
-		}
-		toplevel->dim_overlay = NULL;
-		toplevel->shadow = NULL;
-	}
 	/* The subsurface tree is a wl_surface addon and may already have
 	 * destroyed itself before Xwayland's dissociate listener runs (Wine
 	 * reuses menu XIDs with fresh wl_surfaces). Only the independent scene
 	 * root is owned here; destroying the cached child is a double free. */
-	if (toplevel->image_capture_scene != NULL) {
-		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
-		toplevel->image_capture_scene = NULL;
-		toplevel->image_capture_tree = NULL;
-		toplevel->image_capture_source = NULL;
-	}
+	shale_toplevel_scene_destroy(toplevel);
+	shale_toplevel_capture_destroy(toplevel);
 }
 
 static void xwayland_surface_dissociate(struct wl_listener *listener, void *data) {
@@ -267,8 +225,7 @@ static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 		return;
 	}
 	if (!shale_fx_blur_toplevel_create(toplevel)) {
-		wlr_scene_node_destroy(&toplevel->scene_tree->node);
-		toplevel->scene_tree = NULL;
+		shale_toplevel_scene_destroy(toplevel);
 		return;
 	}
 	/* Capture snapshots on unmap before scene helper teardown. */
@@ -278,9 +235,7 @@ static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 	    toplevel->scene_tree, toplevel->xwayland_surface->surface);
 	if (toplevel->content_tree == NULL) {
 		wl_list_remove(&toplevel->unmap.link);
-		wlr_scene_node_destroy(&toplevel->scene_tree->node);
-		toplevel->scene_tree = NULL;
-		toplevel->blur = NULL;
+		shale_toplevel_scene_destroy(toplevel);
 		return;
 	}
 	if (!toplevel->server->session_locked) {
@@ -295,10 +250,7 @@ static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 	}
 	if (!toplevel->server->session_locked && toplevel->image_capture_tree == NULL) {
 		wl_list_remove(&toplevel->unmap.link);
-		wlr_scene_node_destroy(&toplevel->scene_tree->node);
-		toplevel->scene_tree = NULL;
-		toplevel->content_tree = NULL;
-		toplevel->blur = NULL;
+		shale_toplevel_scene_destroy(toplevel);
 		return;
 	}
 	toplevel->scene_tree->node.data = toplevel;
@@ -446,9 +398,7 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 		}
 		family = root == other;
 	}
-	struct shale_desktop *owner =
-	    toplevel->floating_entry ? toplevel->floating_entry->desktop
-				     : shale_node_owning_desktop(toplevel->server, toplevel->node);
+	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	bool visible = owner && owner->monitor && owner->monitor->desk == owner &&
 		       toplevel->scene_tree && toplevel->scene_tree->node.enabled;
 	if (family && visible && shale_toplevel_activate_visible(toplevel)) {
@@ -558,25 +508,8 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 
 	if (toplevel->scene_tree != NULL) {
 		xwayland_toplevel_unmap(toplevel);
-		wl_list_remove(&toplevel->commit.link);
-		wlr_scene_node_destroy(&toplevel->scene_tree->node);
-		toplevel->scene_tree = NULL;
-		toplevel->content_tree = NULL;
-		toplevel->blur = NULL;
-		for (int i = 0; i < 4; i++) {
-			toplevel->border[i] = NULL;
-			toplevel->border_corner[i] = NULL;
-		}
-		toplevel->dim_overlay = NULL;
-		toplevel->shadow = NULL;
 	}
-	shale_border_rects_apply(toplevel->border, toplevel->border_corner, SHALE_RECTS_DESTROY);
-	if (toplevel->image_capture_scene != NULL) {
-		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
-		toplevel->image_capture_scene = NULL;
-		toplevel->image_capture_tree = NULL;
-		toplevel->image_capture_source = NULL;
-	}
+	xwayland_toplevel_dissociate(toplevel);
 	wl_list_remove(&toplevel->capture_link);
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);

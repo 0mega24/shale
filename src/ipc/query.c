@@ -275,10 +275,7 @@ static bool window_matches_scope(struct shale_server *server, struct shale_node 
 	if (scope_node != NULL && n != scope_node) {
 		return false;
 	}
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	if (d == NULL && n->client->floating_entry != NULL) {
-		d = n->client->floating_entry->desktop;
-	}
+	struct shale_desktop *d = shale_toplevel_desktop(n->client);
 	if (d != NULL) {
 		return (scope_d == NULL || d == scope_d) &&
 		       (scope_m == NULL || d->monitor == scope_m);
@@ -301,10 +298,7 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 	*first = false;
 
 	struct shale_toplevel *toplevel = n->client;
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	if (d == NULL && toplevel->floating_entry != NULL) {
-		d = toplevel->floating_entry->desktop;
-	}
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
 	if (d != NULL) {
 		m = d->monitor;

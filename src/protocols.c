@@ -63,10 +63,7 @@ static bool surface_visible(struct shale_server *server, struct wlr_surface *sur
 		    !surface->mapped) {
 			continue;
 		}
-		struct shale_desktop *desktop =
-		    toplevel->floating_entry != NULL ? toplevel->floating_entry->desktop
-		    : toplevel->node ? shale_node_owning_desktop(server, toplevel->node)
-				     : NULL;
+		struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
 		if (desktop != NULL &&
 		    (desktop->monitor == NULL || desktop->monitor->desk != desktop ||
 		     desktop->monitor->output == NULL ||

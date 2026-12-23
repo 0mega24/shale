@@ -268,9 +268,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 			}
 
-			struct shale_desktop *src_d =
-			    tl->floating_entry != NULL ? tl->floating_entry->desktop
-						       : shale_node_owning_desktop(server, target);
+			struct shale_desktop *src_d = shale_toplevel_desktop(tl);
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;
@@ -314,9 +312,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 			}
 
-			struct shale_desktop *src_d =
-			    tl->floating_entry != NULL ? tl->floating_entry->desktop
-						       : shale_node_owning_desktop(server, target);
+			struct shale_desktop *src_d = shale_toplevel_desktop(tl);
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;

@@ -2082,7 +2082,7 @@ static void take_list(struct wl_list *to, struct wl_list *from) {
 /* Stages the live settings of the output in place of the ones that the backend refused. */
 static void keep_live_output(struct shale_lua_pending *pending, struct shale_output *output) {
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	shale_output_identity_string(output, identity, sizeof(identity));
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
 	struct lua_pending_monitor *mp, *tmp;
 	wl_list_for_each_safe(mp, tmp, &pending->monitors, link) {
 		if (mp->v.field <= MON_PROFILE_ENABLED && strcmp(mp->identity, identity) == 0) {

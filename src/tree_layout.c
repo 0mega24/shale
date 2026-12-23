@@ -5,74 +5,6 @@
 #include "geometry.h"
 #include "shale.h"
 
-void destroy_queued_feedback(struct shale_node *n) {
-	if (n == NULL) {
-		return;
-	}
-	if (n->queued_fill != NULL) {
-		wlr_scene_node_destroy(&n->queued_fill->node);
-		n->queued_fill = NULL;
-	}
-	shale_border_rects_apply(n->queued_border, n->queued_border_corner, SHALE_RECTS_DESTROY);
-}
-
-/* Each corner rect rounds its outer arc and clips the inner arc so the border stays bw wide. */
-void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
-			struct clipped_region clips[4]) {
-	radii[0] = corner_radii_new(radius, 0, 0, 0);
-	radii[1] = corner_radii_new(0, radius, 0, 0);
-	radii[2] = corner_radii_new(0, 0, radius, 0);
-	radii[3] = corner_radii_new(0, 0, 0, radius);
-	for (int i = 0; i < 4; i++) {
-		clips[i] = clipped_region_get_default();
-	}
-	int inner_radius = positive_or_zero(radius - bw);
-	if (inner_radius > 0) {
-		clips[0] = (struct clipped_region){
-		    .area = {bw, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(inner_radius, 0, 0, 0),
-		};
-		clips[1] = (struct clipped_region){
-		    .area = {0, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, inner_radius, 0, 0),
-		};
-		clips[2] = (struct clipped_region){
-		    .area = {0, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, inner_radius, 0),
-		};
-		clips[3] = (struct clipped_region){
-		    .area = {bw, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, 0, inner_radius),
-		};
-	}
-}
-
-void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
-				  int radius, int bw, const float color[4]) {
-	if (radius <= 0) {
-		for (int i = 0; i < 4; i++) {
-			if (corner[i] != NULL) {
-				wlr_scene_node_set_enabled(&corner[i]->node, false);
-			}
-		}
-		return;
-	}
-	struct fx_corner_radii radii[4];
-	struct clipped_region clips[4];
-	shale_corner_clips(radius, bw, radii, clips);
-	int x[4] = {r->x, r->x + r->width - radius, r->x + r->width - radius, r->x};
-	int y[4] = {r->y, r->y, r->y + r->height - radius, r->y + r->height - radius};
-	for (int i = 0; i < 4; i++) {
-		wlr_scene_node_set_enabled(&corner[i]->node, true);
-		wlr_scene_rect_set_color(corner[i], color);
-		wlr_scene_rect_set_size(corner[i], radius, radius);
-		wlr_scene_rect_set_corner_radii(corner[i], radii[i]);
-		wlr_scene_rect_set_clipped_region(corner[i], clips[i]);
-		wlr_scene_node_set_position(&corner[i]->node, x[i], y[i]);
-		wlr_scene_node_raise_to_top(&corner[i]->node);
-	}
-}
-
 static void emit_node_geometry_if_changed(struct shale_server *server, struct shale_node *n,
 					  struct wlr_box old_rect, struct wlr_box new_rect) {
 	if (n->client == NULL || wlr_box_equal(&old_rect, &new_rect)) {
@@ -201,155 +133,75 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	shale_toplevel_apply_outer_box(n->client, inset);
 }
 
-int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
-			   struct shale_isize size) {
-	int w = size.width, h = size.height;
-	int radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
-	if (radius < 0) {
-		radius = 0;
-	}
-	if (radius > w / 2) {
-		radius = w / 2;
-	}
-	if (radius > h / 2) {
-		radius = h / 2;
-	}
-	return radius;
-}
-
-static void update_queued_feedback(struct shale_server *server, struct shale_desktop *d,
-				   struct shale_node *n) {
-	if (n == NULL || !n->accepts_next_client || n->client != NULL || server->scene == NULL) {
-		destroy_queued_feedback(n);
-		return;
-	}
-	struct wlr_box r = n->rectangle;
-	int w = positive_or_one(r.width);
-	int h = positive_or_one(r.height);
+void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
+			 struct shale_feedback *feedback, struct wlr_box box) {
+	box.width = positive_or_one(box.width);
+	box.height = positive_or_one(box.height);
 
 	float outline_color[4];
 	shale_config_get_color_for_desktop(server, d, "presel_feedback_color", outline_color);
-	double feedback_opacity = desktop_effective_opacity(server, d);
-	scene_rect_color_apply_opacity(outline_color, feedback_opacity);
+	double opacity = desktop_effective_opacity(server, d);
+	scene_rect_color_apply_opacity(outline_color, opacity);
 	double fill_alpha =
 	    shale_config_get_double_for_desktop(server, d, "presel_feedback_fill_alpha", 0.12);
 	float fill_color[4] = {
 	    outline_color[0] * (float)fill_alpha,
 	    outline_color[1] * (float)fill_alpha,
 	    outline_color[2] * (float)fill_alpha,
-	    (float)(fill_alpha * feedback_opacity),
+	    (float)(fill_alpha * opacity),
 	};
 
-	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
-	if (bw <= 0) {
-		bw = BORDER_WIDTH;
-	}
-	if (bw * 2 > w) {
-		bw = positive_or_one(w / 2);
-	}
-	if (bw * 2 > h) {
-		int half_h = h / 2;
-		if (half_h > 0) {
-			bw = half_h;
-		}
-	}
+	int half = positive_or_one((box.width < box.height ? box.width : box.height) / 2);
+	/* A preselection stays visible when windows have no border. */
+	int bw = shale_desktop_border_width(server, d);
+	bw = clamp_int(bw > 0 ? bw : BORDER_WIDTH, 1, half);
+	int radius =
+	    clamp_int(shale_config_get_int_for_desktop(server, d, "corner.radius", 0), 0, half);
 
-	if (n->queued_fill == NULL) {
-		n->queued_fill =
-		    wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI), 0, 0, fill_color);
-		n->queued_fill->accepts_input = false;
+	if (feedback->fill == NULL) {
+		struct wlr_scene_tree *layer = shale_fx_layer(server, SHALE_FX_UI);
+		feedback->fill = wlr_scene_rect_create(layer, 0, 0, fill_color);
+		feedback->fill->accepts_input = false;
 		for (int i = 0; i < 4; i++) {
-			n->queued_border[i] = wlr_scene_rect_create(
-			    shale_fx_layer(server, SHALE_FX_UI), 0, 0, outline_color);
-			n->queued_border[i]->accepts_input = false;
-			n->queued_border_corner[i] = wlr_scene_rect_create(
-			    shale_fx_layer(server, SHALE_FX_UI), 0, 0, outline_color);
-			n->queued_border_corner[i]->accepts_input = false;
+			feedback->edge[i] = wlr_scene_rect_create(layer, 0, 0, outline_color);
+			feedback->edge[i]->accepts_input = false;
+			feedback->corner[i] = wlr_scene_rect_create(layer, 0, 0, outline_color);
+			feedback->corner[i]->accepts_input = false;
 		}
 	}
-
-	wlr_scene_rect_set_color(n->queued_fill, fill_color);
-	wlr_scene_rect_set_size(n->queued_fill, w, h);
-	wlr_scene_node_set_position(&n->queued_fill->node, r.x, r.y);
-	wlr_scene_node_raise_to_top(&n->queued_fill->node);
-
-	int radius = feedback_corner_radius(server, d, (struct shale_isize){w, h});
-	wlr_scene_rect_set_corner_radius(n->queued_fill, radius);
-	int horizontal_x = r.x;
-	int horizontal_w = w;
-	int vertical_y = r.y + bw;
-	int vertical_h = h - bw * 2;
-	if (radius > 0) {
-		horizontal_x = r.x + radius;
-		horizontal_w = w - radius * 2;
-		vertical_y = r.y + radius;
-		vertical_h = h - radius * 2;
-	}
-	if (horizontal_w < 1) {
-		horizontal_w = 1;
-	}
-	if (vertical_h < 1) {
-		vertical_h = 1;
-	}
-
-	wlr_scene_rect_set_color(n->queued_border[0], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[0], horizontal_w, bw);
-	wlr_scene_node_set_position(&n->queued_border[0]->node, horizontal_x, r.y);
-	wlr_scene_rect_set_color(n->queued_border[1], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[1], horizontal_w, bw);
-	wlr_scene_node_set_position(&n->queued_border[1]->node, horizontal_x, r.y + h - bw);
-	wlr_scene_rect_set_color(n->queued_border[2], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[2], bw, vertical_h);
-	wlr_scene_node_set_position(&n->queued_border[2]->node, r.x, vertical_y);
-	wlr_scene_rect_set_color(n->queued_border[3], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[3], bw, vertical_h);
-	wlr_scene_node_set_position(&n->queued_border[3]->node, r.x + w - bw, vertical_y);
-	for (int i = 0; i < 4; i++) {
-		wlr_scene_node_set_enabled(&n->queued_border[i]->node,
-					   n->queued_fill->node.enabled);
-		wlr_scene_node_raise_to_top(&n->queued_border[i]->node);
-	}
-	update_feedback_corner_nodes(n->queued_border_corner, &r, radius, bw, outline_color);
+	wlr_scene_rect_set_color(feedback->fill, fill_color);
+	wlr_scene_rect_set_size(feedback->fill, box.width, box.height);
+	wlr_scene_rect_set_corner_radius(feedback->fill, radius);
+	wlr_scene_node_set_position(&feedback->fill->node, box.x, box.y);
+	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, outline_color);
+	bool shown = d->monitor != NULL && d->monitor->desk == d;
+	shale_feedback_apply(feedback, shown ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE);
+	shale_feedback_apply(feedback, SHALE_RECTS_RAISE);
 }
 
-static void raise_leaf_feedback(struct shale_node *n, void *data) {
-	(void)data;
-	if (n->queued_fill != NULL) {
-		wlr_scene_node_raise_to_top(&n->queued_fill->node);
+static void update_queued_feedback(struct shale_server *server, struct shale_desktop *d,
+				   struct shale_node *n) {
+	if (!n->accepts_next_client || n->client != NULL || server->scene == NULL) {
+		shale_feedback_apply(&n->queued, SHALE_RECTS_DESTROY);
+		return;
 	}
-	shale_border_rects_apply(n->queued_border, n->queued_border_corner, SHALE_RECTS_RAISE);
+	shale_feedback_draw(server, d, &n->queued, n->rectangle);
+}
+
+static void feedback_apply_leaf(struct shale_node *n, void *data) {
+	enum shale_rects_op op = *(enum shale_rects_op *)data;
+	shale_feedback_apply(&n->queued, op);
 	if (n->presel != NULL) {
-		if (n->presel->fill != NULL) {
-			wlr_scene_node_raise_to_top(&n->presel->fill->node);
-		}
-		shale_border_rects_apply(n->presel->border, n->presel->border_corner,
-					 SHALE_RECTS_RAISE);
+		shale_feedback_apply(&n->presel->feedback, op);
 	}
 }
 
 static void raise_all_feedback(struct shale_server *server) {
+	enum shale_rects_op op = SHALE_RECTS_RAISE;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			shale_tree_for_each_leaf(d->root, raise_leaf_feedback, NULL);
+			shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
 		}
-	}
-}
-
-static void feedback_set_visible_leaf(struct shale_node *n, void *data) {
-	bool visible = *(bool *)data;
-	enum shale_rects_op op = SHALE_RECTS_HIDE;
-	if (visible) {
-		op = SHALE_RECTS_SHOW;
-	}
-	if (n->queued_fill != NULL) {
-		wlr_scene_node_set_enabled(&n->queued_fill->node, visible);
-	}
-	shale_border_rects_apply(n->queued_border, n->queued_border_corner, op);
-	if (n->presel != NULL) {
-		if (n->presel->fill != NULL) {
-			wlr_scene_node_set_enabled(&n->presel->fill->node, visible);
-		}
-		shale_border_rects_apply(n->presel->border, n->presel->border_corner, op);
 	}
 }
 
@@ -357,7 +209,8 @@ void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible) {
 	if (d == NULL || d->root == NULL) {
 		return;
 	}
-	shale_tree_for_each_leaf(d->root, feedback_set_visible_leaf, &visible);
+	enum shale_rects_op op = visible ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE;
+	shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
 }
 
 /* A preselection update can free or make the parent and the brother of its leaf, not the leaf. */
@@ -459,9 +312,7 @@ static bool in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel 
 
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel) {
-	struct shale_desktop *d = toplevel->floating_entry != NULL
-				      ? toplevel->floating_entry->desktop
-				      : shale_node_owning_desktop(server, toplevel->node);
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		struct shale_toplevel *top = entry->toplevel;

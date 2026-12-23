@@ -6,6 +6,7 @@
 #include <scenefx/types/wlr_scene.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 static const enum shale_dir all_dirs[] = {DIR_WEST, DIR_SOUTH, DIR_NORTH, DIR_EAST};
@@ -222,11 +223,7 @@ static void show_zones(struct shale_server *server, struct shale_toplevel *movin
 	 * none pokes past the window. */
 	struct shale_desktop *d = shale_node_owning_desktop(server, target);
 	struct wlr_box r = target->rectangle;
-	int bw = shale_config_get_int_for_desktop(server, d, "border_width", 2);
-	if (bw < 0) {
-		bw = 0;
-	}
-	struct wlr_box inner = {r.x + bw, r.y + bw, r.width - 2 * bw, r.height - 2 * bw};
+	struct wlr_box inner = box_inset(r, shale_desktop_border_width(server, d));
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
 		enum shale_tiled_drop_zone zone = dir_zone(all_dirs[i]);
 		if (!shale_tree_can_move_toplevel_to_edge(server, moving, target, zone)) {

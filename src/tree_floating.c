@@ -58,15 +58,9 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 	    shale_config_get_double_for_desktop(server, d, "floating.width_ratio", 0.5), 0.5);
 	double height_ratio = clamp_ratio(
 	    shale_config_get_double_for_desktop(server, d, "floating.height_ratio", 0.6), 0.6);
-	int width = (int)((double)bounds.width * width_ratio);
-	int height = (int)((double)bounds.height * height_ratio);
-	struct wlr_box box = {
-	    .x = bounds.x + (bounds.width - width) / 2,
-	    .y = bounds.y + (bounds.height - height) / 2,
-	    .width = width,
-	    .height = height,
-	};
-	return fit_box_to_bounds(box, bounds);
+	struct wlr_box box = {.width = (int)((double)bounds.width * width_ratio),
+			      .height = (int)((double)bounds.height * height_ratio)};
+	return fit_box_to_bounds(box_center_in(box, bounds), bounds);
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
@@ -112,13 +106,12 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	shale_xwayland_frame_extents(toplevel, bw);
 	toplevel->applied_border_width = bw;
 	toplevel->node->rectangle = box;
-	int width = positive_or_one(box.width - bw * 2);
-	int height = positive_or_one(box.height - bw * 2);
+	struct wlr_box content = box_inset(box, bw);
 	if (!animate) {
 		if (box_changed) {
 			toplevel->anim.box_to = box; /* a running open must end at the new box */
 		}
-		shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
+		shale_toplevel_set_position(toplevel, content.x, content.y);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
 			      toplevel->node->state == NODE_PSEUDO_TILED ||
@@ -134,11 +127,11 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		}
 	}
 	if (is_tiled_state) {
-		shale_toplevel_request_tiled_size(toplevel, width, height);
+		shale_toplevel_request_tiled_size(toplevel, content.width, content.height);
 	} else {
-		shale_toplevel_set_size(toplevel, width, height);
+		shale_toplevel_set_size(toplevel, content.width, content.height);
 	}
-	schedule_toplevel_frame(toplevel);
+	shale_output_schedule_all_frames(toplevel->server);
 	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;
 	if (toplevel->node->state == NODE_FLOATING) {
