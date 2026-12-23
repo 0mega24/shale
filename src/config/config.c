@@ -218,7 +218,6 @@ static const struct rule_option {
     {"hidden", CONFIG_BOOL},
     {"border", CONFIG_BOOL},
     {"capture", CONFIG_BOOL},
-    {"center", CONFIG_BOOL},
     {"size", CONFIG_SIZE},
     {"position", CONFIG_POSITION},
     {"idle_inhibit", CONFIG_CHOICE},

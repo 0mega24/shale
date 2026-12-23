@@ -13,7 +13,7 @@ from stream import Stream  # noqa: E402
 
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
-RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on center=on opacity=0.8 '
+RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on opacity=0.8 '
         'corner=6 blur=on')
 
 NODE = [

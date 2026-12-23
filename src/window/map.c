@@ -23,20 +23,6 @@ static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key, un
 	}
 }
 
-static void apply_rule_center(struct shale_toplevel *toplevel, struct shale_subspace *dest) {
-	struct shale_length position[2];
-	bool value;
-	if (!shale_toplevel_rule_bool(toplevel->server, toplevel, "center", &value) || !value ||
-	    shale_rule_get_position(toplevel, position) || toplevel->node == NULL ||
-	    toplevel->state != NODE_FLOATING) {
-		return;
-	}
-
-	shale_toplevel_apply_outer_box(
-	    toplevel, box_center_in(toplevel->node->rectangle, shale_subspace_layout_rect(dest)));
-	shale_border_update(toplevel, false);
-}
-
 static struct shale_subspace *rule_subspace(struct shale_server *server, const char *value) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
@@ -406,7 +392,6 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, toplevel->node));
 	if (floating && !transient) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
-		apply_rule_center(toplevel, dest);
 	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}

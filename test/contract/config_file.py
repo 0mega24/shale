@@ -253,10 +253,10 @@ FILES = [
         '$ wm --bind super+z -- live', '$ config window_gap 5', '$ rule -a mine state=floating',
         (A, '', 'window_gap=5 z=live a mine{state=floating}'),
         ('', '', 'window_gap=5 builtin z=live mine{state=floating}')]),
-    ('an error that ends the file', [
     ('workspaces are in the order of their lines', [
         ('workspace("a", {"@"}) workspace("b", {"@"})', '', 'builtin a[+] b[+]'),
         ('workspace("b", {"@"}) workspace("c", {"@"}) workspace("a", {"@"})', '', 'builtin b[+] c[+] a[+]')]),
+    ('an error that ends the file', [
         (A + 'config("border_width", 3) workspace("w", {"A:B:C"})', '', KEPT),
         ('config("border_width", 77) bind("super+c", "true")\nerror("boom")', 'init.lua:2: boom', KEPT),
         ('config("border_width", 77) bind("super+c" -- no end',
