@@ -428,11 +428,6 @@ void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_bo
 	}
 }
 
-static bool animation_equal(struct shale_animation_effect a, struct shale_animation_effect b) {
-	return a.window_open == b.window_open && a.window_close == b.window_close &&
-	       a.move == b.move && a.resize == b.resize;
-}
-
 static uint32_t now_msec(void) {
 	struct timespec ts;
 	clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -498,6 +493,16 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 	return anim_opacity_at(&toplevel->anim, eased);
 }
 
+/* Where a window waits while it takes its new size: it moves first along an axis on which it grows,
+ * and last along one on which it shrinks. So it never reaches over its old and its new box, which
+ * would draw a frame on the screen beside it. */
+static struct shale_ipoint resize_position(const struct shale_animation_state *anim,
+					   const struct wlr_scene_node *node,
+					   struct shale_ipoint to) {
+	return (struct shale_ipoint){anim->box_to.width < anim->box_from.width ? node->x : to.x,
+				     anim->box_to.height < anim->box_from.height ? node->y : to.y};
+}
+
 static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
@@ -511,14 +516,17 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	if (box.height > bw * 2) {
 		height = box.height - bw * 2;
 	}
-	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
+	struct shale_ipoint to = {box.x + bw, box.y + bw};
+	struct shale_ipoint first =
+	    resize_position(&toplevel->anim, &toplevel->scene_tree->node, to);
+	shale_toplevel_set_position(toplevel, first.x, first.y);
 	sync_toplevel_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
 				toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT),
 				bw == 0);
 	shale_fx_blur_toplevel_update_box(toplevel, box);
-	shale_output_schedule_all_frames(toplevel->server);
+	shale_toplevel_set_position(toplevel, to.x, to.y);
 }
 
 void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
@@ -554,7 +562,9 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, set_buffer_opacity,
 					       &ctx);
 		shale_fx_blur_toplevel_update(toplevel);
-		if (toplevel->node != NULL) {
+		if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
+			/* The box below brings the border too. */
+		} else if (toplevel->node != NULL) {
 			shale_border_update(toplevel,
 					    shale_toplevel_is_focused(toplevel->server, toplevel));
 		} else if (toplevel->scratchpad_entry != NULL) {
@@ -804,7 +814,9 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
-		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
+		struct shale_ipoint first =
+		    resize_position(anim, &snap->tree->node, (struct shale_ipoint){box.x, box.y});
+		wlr_scene_node_set_position(&snap->tree->node, first.x, first.y);
 		/* Scale all captured buffers around the snapshot's original
 		 * box. */
 		double scale_x =
@@ -827,6 +839,7 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 			wlr_scene_node_set_position(&rec->node->node, x, y);
 			wlr_scene_buffer_set_dest_size(rec->node, w, h);
 		}
+		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
 	}
 	if (done) {
 		close_snapshot_destroy(snap);
@@ -878,14 +891,28 @@ bool shale_animation_tick(struct shale_server *server) {
 }
 
 #define SHALE_ANIMATION_WATCHDOG_MS 200
+#define SHALE_ANIMATION_STEP_MS 4
+
+/* A step of an animation damages the screens that it is on, and each frame brings the next step. A
+ * step that changes no pixel brings no frame: then this timer makes the next one. */
+void shale_animation_defer_watchdog(struct shale_server *server, bool any_active) {
+	if (server->animation_timer == NULL) {
+		return;
+	}
+	int timeout = any_active ? SHALE_ANIMATION_STEP_MS : 0;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (any_active && output->wlr_output->enabled &&
+		    (output->wlr_output->needs_frame || output->wlr_output->frame_pending)) {
+			timeout = SHALE_ANIMATION_WATCHDOG_MS;
+		}
+	}
+	wl_event_source_timer_update(server->animation_timer, timeout);
+}
 
 static int animation_timer_cb(void *data) {
 	struct shale_server *server = data;
-	bool any_active = shale_animation_tick(server);
-	shale_output_schedule_all_frames(server);
-	if (any_active) {
-		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
-	}
+	shale_animation_defer_watchdog(server, shale_animation_tick(server));
 	return 0;
 }
 
@@ -902,21 +929,9 @@ void shale_animation_kick(struct shale_server *server) {
 		return;
 	}
 	server->animation_tick_valid = false;
-	shale_output_schedule_all_frames(server);
 	if (server->animation_timer != NULL) {
-		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
+		wl_event_source_timer_update(server->animation_timer, 1);
 	}
-}
-
-void shale_animation_defer_watchdog(struct shale_server *server, bool any_active) {
-	if (server == NULL || server->animation_timer == NULL) {
-		return;
-	}
-	int timeout = 0;
-	if (any_active) {
-		timeout = SHALE_ANIMATION_WATCHDOG_MS;
-	}
-	wl_event_source_timer_update(server->animation_timer, timeout);
 }
 
 uint32_t shale_now_msec(void) { return now_msec(); }
@@ -1156,10 +1171,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 			     ? shale_node_effective_animation(toplevel->server, toplevel->node)
 			     : applied->animation,
 	};
-	bool dirty = !applied->initialized || applied->blur != now.blur ||
-		     applied->opacity != now.opacity ||
-		     applied->corner_radius != now.corner_radius ||
-		     !animation_equal(applied->animation, now.animation);
 	struct opacity_ctx ctx = {
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
 	};
@@ -1168,9 +1179,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct wlr_box content =
 	    box_inset(effect_outer_box(toplevel), shale_toplevel_border_width(toplevel));
 	sync_toplevel_content(toplevel, content.width, content.height, false);
-	if (dirty) {
-		shale_output_schedule_all_frames(toplevel->server);
-	}
 	*applied = now;
 	restack_toplevel_effects(toplevel);
 }
@@ -2548,6 +2556,8 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
+	/* The restack brings it up to its place, and the windows above that stay. */
+	wlr_scene_node_lower_to_bottom(&toplevel->scene_tree->node);
 	/* Capture snapshots on unmap before scene helper teardown. */
 	toplevel->unmap.notify = xdg_toplevel_unmap;
 	wl_signal_add(&xdg_toplevel->base->surface->events.unmap, &toplevel->unmap);

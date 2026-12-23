@@ -259,24 +259,34 @@ static void pile_add(struct wl_array *pile, struct shale_toplevel *toplevel,
 	}
 }
 
-/* From the top down, so that a window in its place does not move: each move redraws the window. */
+/* Each move redraws a window, so one in its place does not move. */
 static void pile_settle(struct wl_array *pile) {
 	struct pile_item *items = pile->data;
 	size_t count = pile->size / sizeof(*items);
+	/* First the windows that change their layer. They come in at the bottom: on top, all the
+	 * others would have to pass them. */
+	for (size_t i = 0; i < count; i++) {
+		for (size_t j = i + 1; j < count; j++) {
+			if (items[j].node == items[i].node) {
+				items[i].layer = NULL;
+			}
+		}
+		if (items[i].layer != NULL && items[i].node->parent != items[i].layer) {
+			wlr_scene_node_reparent(items[i].node, items[i].layer);
+			wlr_scene_node_lower_to_bottom(items[i].node);
+		}
+	}
+	/* Then from the top down. */
 	for (size_t i = count; i-- > 0;) {
 		struct wlr_scene_node *above = NULL;
-		bool placed = false;
-		for (size_t j = i + 1; j < count && !placed; j++) {
-			placed = items[j].node == items[i].node;
-			if (above == NULL && items[j].layer == items[i].layer) {
+		for (size_t j = i + 1; j < count && above == NULL; j++) {
+			if (items[j].layer == items[i].layer) {
 				above = items[j].node;
 			}
 		}
-		if (placed) {
-			items[i].layer = NULL;
+		if (items[i].layer == NULL) {
 			continue;
 		}
-		wlr_scene_node_reparent(items[i].node, items[i].layer);
 		if (above != NULL) {
 			wlr_scene_node_place_below(items[i].node, above);
 		} else {
