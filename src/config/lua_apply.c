@@ -644,7 +644,6 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		shale_input_reconfigure(server);
 		shale_config_applied(server, NULL);
 		shale_rule_effects_reapply_all(server);
-		shale_layer_effects_reapply_all(server);
 	}
 }
 

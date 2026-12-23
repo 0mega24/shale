@@ -117,9 +117,9 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         ipc('monitor', '-f', 'HEADLESS-1')
         client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_INITIAL_MAXIMIZED': '1'} if case in initial_maximized else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
         wait_for(client, client_log, 'ready')
-        assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
+        assert case in {'all', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', *initial_maximized, 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved', 'parked-focus'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', *initial_maximized, 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved', 'parked-focus'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -220,46 +220,6 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                 frame = capture(env)
                 return pixel(frame, *point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}
             wait_until(popup_drawn, 5, lambda: ('popup', box, point, pixel(frame, *point)))
-        if case == 'pointer-constraint':
-            window = next(w for w in json.loads(ipc('query', '--windows'))
-                          if w['app_id'] == 'desktop-protocol-test')
-            origin = window['monitor']['name'] + '/' + window['desktop']['name']
-            ipc('node', '-f', window['id'])
-            ipc('monitor', '-a', 'pointer-away')
-
-            def released():
-                command('pointer-status')
-                return client_log.read_text().rsplit('constraint active=', 1)[1].startswith('0')
-            # A tiled target on the hidden desktop for the reinsert case.
-            ipc('desktop', '-f', 'pointer-away')
-            other, other_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'other')
-            wait_for(other, other_log, 'ready')
-            other_id = next(w['id'] for w in json.loads(ipc('query', '--windows'))
-                            if w['id'] != window['id'])
-            # Hiding the window that holds a lock or confine releases it
-            # without pointer motion.
-            for constraint, hide, restore in (
-                    ('lock', ('node', window['id'], '-g', 'hidden=on'),
-                     ('node', window['id'], '-g', 'hidden=off')),
-                    ('lock', ('node', window['id'], '-n', other_id),
-                     ('node', window['id'], '-d', origin)),
-                    ('lock', ('node', window['id'], '-d', 'pointer-away'), None)):
-                ipc('desktop', '-f', origin)
-                # The hide fade of the other window ends in a rebase; let it end first.
-                wait_until(lambda: not any(w['visible'] for w in json.loads(ipc('query', '--windows'))
-                                           if w['id'] == other_id), 5, 'other window hidden')
-                ipc('node', '-f', window['id'])
-                command('pointer-' + constraint)
-                ipc(*hide)
-                wait_until(released, 5, lambda: (hide, client_log.read_text()[-4000:]))
-                command('pointer-release')
-                if restore:
-                    ipc(*restore)
-            other.stdin.write('quit\n')
-            other.stdin.flush()
-            wait_until(lambda: all(w['id'] != other_id
-                                   for w in json.loads(ipc('query', '--windows'))), 5,
-                       lambda: ipc('query', '--windows'))
         if case == 'workspace-focus':
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
@@ -440,22 +400,6 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
-        if case in ('all', 'layer-focus'):
-            # The open animation scales the layer node after the pointer entered it,
-            # so the click hit-test can miss (shale-3sw). This case tests focus, not animation.
-            ipc('config', 'animation.layer.protocol-layer-test', 'none')
-            command('keyboard-keepalive')
-            window = next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
-            command('layer-demand')
-            reserved = next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
-            assert reserved['rectangle']['y'] >= 40, reserved
-            ipc('node', '-f', window['id'])
-            command('layer-assert-main')
-            command('layer-exclusive')
-            ipc('node', '-f', window['id'])
-            command('layer-assert-self')
-            command('layer-none')
-            command('keyboard-release')
         if case in ('layer-animated', 'layer-moved'):
             ipc('config', 'animation.layer.protocol-layer-test', 'slow-open')
             command('keyboard-keepalive')
@@ -550,73 +494,6 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                 return {240 * 160 - 40 * 40, 40 * 40} <= set(areas)
             wait_until(popups_drawn, 5, 'the popup and the nested popup that come again')
             command('popup')
-        if case == 'menu-grab':
-            # A menu keeps the keyboard until the focus goes to another surface (shale-m1dp).
-            command('keyboard-keepalive')
-            home = ipc('query', '-d', 'focused', '-D').strip()
-            ipc('monitor', 'HEADLESS-1', '-a', 'away', 'empty')
-            ipc('config', 'animation.profile', 'none')
-
-            def window(app):
-                return next((w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == app), None)
-
-            def pointer(text):
-                subprocess.run([env['INPUT_DRIVER_BIN']], input=text + 'quit\n', env=env, text=True,
-                               check=True, capture_output=True)
-            main = window('desktop-protocol-test')
-            box = main['rectangle']
-            menu_x, menu_y = box['x'] + box['width'] // 2 - 40, box['y'] + box['height'] // 2 - 40
-            click = f'move {menu_x} {menu_y} 2560 720\nbutton 1\nbutton 0\n'
-
-            command('menu')
-            ipc('node', main['id'], '-f')
-            command('menu-open')  # its own window
-            ipc('rule', '-a', 'menu-other', 'desktop=away')
-            start('HEADLESS_CLIENT_BIN', 'other', {'SHALE_HEADLESS_APP_ID': 'menu-other'})
-            wait_until(lambda: window('menu-other'), 5, 'the other window')
-            command('menu-open')  # a new window without the focus
-            ipc('config', 'focus_follows_pointer', 'true')
-            pointer(f'move {box["x"] + 5} {box["y"] + 5} 2560 720\n' + click)
-            command('menu-open')  # the pointer on the menu
-            command('layer-assert-main')
-
-            other = window('menu-other')['id']
-            for args, back in ((('desktop', '-f', 'empty'), True), (('desktop', '-f', 'away'), True),
-                               (('node', other, '-f'), True), (('layer-demand', 'layer-exclusive'), False)):
-                if back:
-                    ipc(*args)
-                    command('keyboard-assert-none')
-                else:
-                    for text in args:
-                        command(text)
-                command('menu-closed')
-                if back:
-                    ipc('desktop', '-f', home)
-                else:
-                    command('layer-none')
-                command('layer-assert-main')
-                command('menu')
-            # The menu of a window without the focus: a click on it moves the focus, not the menu.
-            ipc('node', other, '-d', home)
-            command('menu-open')
-            ipc('node', other, '-f')
-            command('menu-closed')
-            command('menu')
-            box = window('desktop-protocol-test')['rectangle']
-            menu_x, menu_y = box['x'] + box['width'] // 2 - 40, box['y'] + box['height'] // 2 - 40
-            pointer(f'move {menu_x} {menu_y} 2560 720\nbutton 1\nbutton 0\n')
-            command('layer-assert-main')
-            command('menu-open')
-            ipc('node', main['id'], '-t', 'floating')
-            command('menu-open')
-            ipc('scratchpad', 'move', 'probe')
-            command('menu-closed')
-            ipc('scratchpad', 'toggle', 'probe')
-            command('layer-assert-main')
-            command('menu')
-            ipc('scratchpad', 'toggle', 'probe')
-            command('keyboard-assert-none')
-            command('menu-closed')
         if case == 'urgency':
             target = json.loads(ipc('query', '-T'))['root']['id']
             def target_node():
@@ -878,48 +755,6 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                                (['transient-cursor-hide'], 0), (('config', 'cursor.size', '24'), 0)):
                 (command if len(step) == 1 else ipc)(*step)
                 wait_until(lambda: cursor_is(size), 3, f'{step}: a cursor of {size}')
-        if case in ('all', 'toplevel-drag'):
-            command('toplevel-drag-unmapped')
-            command('toplevel-drag')
-            windows = json.loads(ipc('query', '--windows'))
-            target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')
-            assert target['state'] == 'floating', target
-            # The focus changes in a drag, and the keyboard is there after it. First the desktop of the
-            # window leaves the screen, and a cancel takes the window back there; then a drop.
-            owner = target['desktop']['name']
-            ipc('monitor', 'HEADLESS-1', '-a', 'drag-away')
-
-            def dragged():
-                return next(w for w in json.loads(ipc('query', '--windows')) if w['id'] == target['id'])
-
-            def held(drag, *changes):
-                before = client_log.read_text().count('held ')
-                client.stdin.write(drag + '\n')
-                client.stdin.flush()
-                wait_until(lambda: client_log.read_text().count('held ') > before, 5, drag)
-                for change in changes:
-                    ipc(*change)
-                command(drag)
-            command('keyboard-keepalive')
-            away = ('desktop', '-f', 'drag-away')
-            for changes in ([away], [('node', target['id'], '-d', 'drag-away'), away]):  # then it has the focus
-                held('toplevel-drag-cancel', *changes)
-                wait_until(lambda: dragged()['desktop']['name'] == owner and not dragged()['visible'],
-                           2, dragged)
-                command('keyboard-assert-none')
-                ipc('desktop', '-f', owner)
-                assert dragged()['visible'], dragged()
-            # A drop that no window accepts: the window stays where it is.
-            held('toplevel-drag-refused')
-            wait_until(lambda: (dragged()['rectangle']['x'], dragged()['rectangle']['y']) == (12, 12), 2, dragged)
-            assert dragged()['state'] == 'floating', dragged()
-            ipc('node', target['id'], '-d', owner)
-            held('toplevel-drag-drop', ('node', target['id'], '-f'))
-            command('keyboard-release')
-        if case in ('all', 'drag-drop'):
-            command('drag-drop')
-        if case == 'drag-invalid':
-            command('drag-invalid')
         if case in ('all', 'pacing'):
             command('pacing')
             print(next(line for line in client_log.read_text().splitlines() if line.startswith('pacing:')))
@@ -1053,10 +888,6 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             time.sleep(.1)  # nothing happens: the inhibited binding must not run
             assert ipc('config', 'border_width').strip() == '2'
             ipc('wm', '--unbind', 'a')
-        if case in ('all', 'virtual-keyboard'):
-            command('virtual-keyboard')
-        if case in ('all', 'virtual-pointer'):
-            command('virtual-pointer')
         if case in ('all', 'content-type'):
             command('content-type')
         client.stdin.write('quit\n')

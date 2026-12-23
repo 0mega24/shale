@@ -22,7 +22,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `test/` | Tests and their registration ([testing](testing.md)) |
 | `protocol/` | Protocol XML that the build needs |
 | `scripts/` | What the Makefile, Meson and CI call. The head of each file says what it does |
-| `contrib/` | The installed session files ([session](session-integration.md)) and the generated `reference-config.lua` |
+| `contrib/` | The installed session files ([session](session-integration.md)) the generated `reference-config.lua`, and example plugins |
 | `nix/` | NixOS and home-manager modules, their options and tests |
 | `subprojects/` | Pins of wlroots, SceneFX, wayland-protocols and yyjson. Only the wraps are tracked |
 
@@ -274,7 +274,11 @@ removes what `shalec` set.
 
 The state of the applied load stays, for the functions of `bind()` and `on()`. They run inside shale: the next key sees
 what the function did. A count hook ends a loop, and what would wait is refused. The JIT is off, because LuaJIT
-calls no hook in compiled code. What a user sees of all this is in the
+calls no hook in compiled code.
+
+`plugin()` is `require()` with a time limit and a module number of its own. Each staged item has the number of the module
+that set it, so after an error exactly those of the plugin go. Its limit of 500 ms is inside that of the load: without
+it, a loop in a plugin would cost the whole config. What a user sees of all this is in the
 [configuration reference](configuration-and-features.md).
 
 ## Start, children and shutdown

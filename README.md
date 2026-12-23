@@ -6,7 +6,7 @@ Shale is a tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5. You config
 - Binary space partitioning, with floating, fullscreen, monocle and scratchpad windows.
 - Several monitors: profiles by EDID identity, workspace groups, mirroring, and windows that come home after a replug.
 - Blur, shadows, rounded corners, opacity and animations.
-- `init.lua`: binds, rules, hooks, autostart and idle policy. A reload changes only what changed in the file.
+- `init.lua`: binds, rules, hooks, plugins, autostart and idle policy. A reload changes only what changed in the file.
 - A socket for commands and queries, and an event stream with the full state.
 - Xwayland, session lock, screen sharing, touch, tablets and input methods.
 

@@ -197,6 +197,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a key binding that starts a shell command, or calls a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window`, the `focus` or the `session`: [hooks](#hooks). |
+| `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
 | `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
@@ -287,6 +288,33 @@ and a text ends after 200 bytes. All hooks of a kind get the same tables, so do 
 - **Time:** the 100 ms are for all calls of one hook after a change; the calls that are left do not run. A hook that is
   too slow three times in a row is off until the next load, with an error that says so.
 - `shale --no-hooks` starts a session that calls none of them.
+
+### Plugins
+
+A plugin is a folder `plugins/<name>` beside `init.lua`. Its `init.lua` returns a function that takes the options:
+
+```lua
+-- plugins/terminal/init.lua
+return function(options)
+    bind(options.key or "super+Return", options.program or "foot")
+end
+```
+
+```lua
+-- init.lua
+plugin("terminal", {program = "ghostty"})
+```
+
+- **Off by default:** only a `plugin` line loads one. `enabled = false` in its options turns it off.
+- **Order:** a plugin runs where its line stands. A line below it overrules it: a later `bind` or `config` of the same
+  key wins. For `rule` the first match wins, so put your own rules above.
+- **What it can do:** all that `init.lua` can, with [functions](#functions) and [hooks](#hooks). `shale` keeps `enabled`
+  for itself, the other options are the plugin's. More files of the folder load with `require("plugins.<name>.<file>")`.
+- **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
+  it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
+
+`contrib/plugins/smart_gaps` is an example: no gap around a window that is alone on its desktop. Copy the folder to
+`plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with `src`, `options` and `enable`.
 
 ### Structured Lua values
 

@@ -215,7 +215,14 @@ struct shale_lua_limit {
 	int ms;
 	const char *error;
 };
+struct shale_lua_running {
+	struct shale_lua_limit limit;
+	struct timespec end;
+};
 void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit);
+/* A limit inside another one, which goes on after the second call. */
+struct shale_lua_running shale_lua_push_limit(lua_State *L, struct shale_lua_limit limit);
+void shale_lua_pop_limit(lua_State *L, const struct shale_lua_running *outer);
 /* Before and after a lua_pcall of a call. The second reports an error, after what. */
 void shale_lua_start_call(struct shale_lua_pending *config);
 bool shale_lua_end_call(struct shale_lua_pending *config, int status, const char *what);
@@ -284,6 +291,7 @@ int shale_lua_call_monitors(lua_State *L);
 
 /* lua_modules.c */
 void shale_lua_report_looped(lua_State *L, struct shale_lua_pending *pending);
+int shale_lua_call_plugin(lua_State *L);
 void shale_lua_register_modules(lua_State *L);
 
 /* lua_apply.c */
