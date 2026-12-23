@@ -1215,12 +1215,17 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer) {
 	}
 }
 
+/* The surface with a held button knows that the pointer is here. */
+void shale_pointer_hold_here(struct shale_server *server) {
+	server->hold_told = (struct shale_dpoint){server->cursor->x, server->cursor->y};
+}
+
 /* The surface that got the press keeps the pointer until the last release, also outside its box:
  * the implicit grab of wl_pointer. wlroots forgets the buttons when the focus changes, so a count
  * means that the focused surface got the press. A drag and drop enters the surfaces under it, and
- * so does a menu that opened after the press. False: the motion is not for a hold. */
-bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
-			       struct shale_dpoint from) {
+ * so does a menu that opened after the press. The pointer also moves without a motion, when its
+ * screen goes. False: the motion is not for a hold. */
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time) {
 	struct wlr_seat_pointer_state *state = &server->seat->pointer_state;
 	struct wlr_xdg_popup *menu = open_menu(server);
 	if (state->button_count == 0 || server->seat->drag != NULL ||
@@ -1228,6 +1233,8 @@ bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
 	    (menu != NULL && menu != server->press_menu)) {
 		return false;
 	}
+	struct shale_dpoint from = server->hold_told;
+	shale_pointer_hold_here(server);
 	wlr_seat_pointer_notify_motion(server->seat, time, state->sx + server->cursor->x - from.x,
 				       state->sy + server->cursor->y - from.y);
 	return true;
@@ -1240,6 +1247,7 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 	struct wlr_seat_pointer_state *pointer = &server->seat->pointer_state;
 	if (pointer->button_count == 0) {
 		server->press_menu = open_menu(server);
+		shale_pointer_hold_here(server);
 	}
 	struct wlr_drag *drag = server->seat->drag;
 	if (drag != NULL && drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_POINTER &&
@@ -1290,6 +1298,8 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 		process_tiled_move(server);
 		break;
 	}
+	/* The window goes along: its point under the pointer stays. */
+	shale_pointer_hold_here(server);
 	return true;
 }
 
@@ -1300,8 +1310,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	if (shale_overview_handle_motion(server)) {
 		return;
 	}
-	if (shale_cursor_mode_motion(server, time) ||
-	    shale_pointer_hold_motion(server, time, from)) {
+	if (shale_cursor_mode_motion(server, time) || shale_pointer_hold_motion(server, time)) {
 		return;
 	}
 
