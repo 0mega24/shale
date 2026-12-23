@@ -222,6 +222,29 @@ def neighbours(stage, x):
     c('close', 'c')
 
 
+def memory(stage, x):
+    """A client that got the memory of a picture reads it while shale draws later pictures into it."""
+    a = stage.open('a', fixed=True)
+    stage.do('node a -v 300 0')
+    recorder = stage.client()
+    recorder('watch', LEFT, *map(str, stage.box('a')))
+    width, height = (stage.windows()['x']['rectangle'][k] for k in ('width', 'height'))
+    readers = [subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], LEFT, '--export', '--until-changed', '--area',
+                                 *map(str, stage.box('x', 0, 0, width, height))], env=stage.env, stdout=subprocess.PIPE,
+                                text=True) for _ in range(3)]
+    for reader in readers:
+        assert reader.stdout.readline().startswith('captured')
+        assert reader.stdout.readline() == f'color {BLACK}\n'
+    for _ in range(200):
+        a('draw', 'a')
+        stage.wait(lambda: a.take('frame a'), 'a frame')
+    ended = [reader.stdout.readline().strip() for reader in readers if reader.poll() is not None]
+    for reader in readers:
+        reader.kill()
+        reader.wait()
+    assert not ended, f'private pixels in the memory of a picture: {ended}'
+
+
 def shapes(stage, x):
     stage.do('node x -v -300 -200')
     for scale, transform in ((2, 'normal'), (1, '90'), (1.5, '180'), (1.25, '270'), (1, 'normal')):
@@ -251,7 +274,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, BLACK, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, neighbours, shapes, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, neighbours, memory, shapes, ends)}
 
 
 def main(stage, part):
