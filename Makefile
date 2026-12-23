@@ -92,7 +92,7 @@ clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
-.PHONY: fmt fmt-check comments core-includes lint lint-nix lint-actions typos analyze docs-check shell-check
+.PHONY: fmt fmt-check comments names core-includes lint lint-nix lint-actions typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
 	$(DEV) nixfmt flake.nix nix/*.nix
@@ -104,9 +104,12 @@ fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
 comments: ## Definition-block comment rules (docs/STYLE_GUIDE.md)
 	$(C_FILES) | xargs -0 $(DEV) python3 scripts/check-comment-blocks.py
 
+names: ## Words and verbs in the names of new code (docs/STYLE_GUIDE.md)
+	$(DEV) python3 scripts/check-names.py
+
 # The Nix shell puts the wlroots headers on every include path, so the compiler does not see this.
 core-includes: ## src/core includes only itself, log.h and libc
-	! grep -HnE '^ *# *include' src/core/*.[ch] | grep -vE \
+	! git grep -nE '^ *# *include' -- 'src/core/*.[ch]' | grep -vE \
 	  '"(internal|model|log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'
 
 lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
@@ -188,7 +191,7 @@ sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer b
 .PHONY: quick check check-full fix
 # Aggregates enter the dev shell once: each `nix develop` costs about a second.
 quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
-	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments core-includes docs-check shell-check typos
+	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments names core-includes docs-check shell-check typos
 
 # Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
 check: ## Merge gate: quick, then build, lint, unit tests and the copied-code cap in parallel (the pre-push hook runs it)

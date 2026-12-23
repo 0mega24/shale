@@ -1,5 +1,5 @@
 # The options that become init.lua, the same for NixOS and home-manager. Settings and rule options come
-# from config.json, which scripts/gen-reference.py writes from the tables in src/config.c.
+# from config.json, which scripts/gen-reference.py writes from the tables of the settings.
 { lib, ... }:
 let
   inherit (lib) mkOption types;
@@ -69,6 +69,8 @@ let
         }
     ) options;
   settings = types.submodule { options = nested settingOptions; };
+  # What input() takes: shale refuses the tablet's screen for one device.
+  input = types.submodule { options = removeAttrs settingOptions.input [ "tablet_output" ]; };
 
   text = types.attrsOf types.str;
   fields = options: types.submodule { inherit options; };
@@ -222,6 +224,9 @@ in
     scopes = set settings {
       desk.window_gap = 12;
     } "`config_for()`: settings for one monitor, desktop or role.";
+    inputs = set input {
+      "type:touchpad".disable_while_typing = true;
+    } "`input()`: `settings.input` for one input device, by its name or `type:` and its type.";
     mirrors = set types.str { HDMI-A-1 = "primary"; } "Output that shows the picture of another one.";
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";

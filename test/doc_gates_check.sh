@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The doc gates of `make quick` must fail on a leftover, on drift in both directions and on an empty
-# list. Each case breaks one file in a copy of the tree.
+# list. Each case breaks one file in a copy of the tree. The tools must also find a file in a new folder.
 set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 git -C "$ROOT" rev-parse >/dev/null 2>&1 || { echo "SKIP: not a git checkout"; exit 77; }
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+copies=$(mktemp -d)
+trap 'rm -rf "$tmp" "$copies"' EXIT
 git -C "$ROOT" ls-files -z | tar -C "$ROOT" --null -T - -c | tar -C "$tmp" -x
 cd "$tmp"
 unset MAKEFLAGS MAKELEVEL MFLAGS
@@ -19,13 +20,18 @@ name=$(grep -m1 '^Names:' docs/removed.md | cut -d'`' -f2)
 api=docs/configuration-and-features.md
 script=bench # not with its suffix, or this file would count as a caller
 # File, sed script, and the text that the gate must print.
+planted() { # in a copy of its own, so that the cases run side by side
+	cp -r "$tmp" "$1" && cd "$1"
+	export GIT_DIR=$1/.git GIT_WORK_TREE=$1
+	sed -i "$3" "$2"
+	! cmp -s "$2" "$tmp/$2" || { echo "no change: $2 $3"; exit 1; }
+	! gates || { echo "passed with: $2 $3"; exit 1; }
+	grep -qF -- "$4" out || { cat out; echo "no '$4' with: $2 $3"; exit 1; }
+}
+jobs=()
 while IFS='@' read -r file script want; do
-	cp "$file" saved
-	sed -i "$script" "$file"
-	! cmp -s "$file" saved || { echo "no change: $file $script"; exit 1; }
-	! gates || { echo "passed with: $file $script"; exit 1; }
-	grep -qF -- "$want" out || { cat out; echo "no '$want' with: $file $script"; exit 1; }
-	mv saved "$file"
+	(planted "$copies/${#jobs[@]}" "$file" "$script" "$want") &
+	jobs+=($!)
 done <<CASES
 README.md@\$a $name@README.md:
 docs/removed.md@0,/^Names:/{/^Names:/d}@has no Names line
@@ -41,3 +47,36 @@ docs/architecture.md@s/^## Focus rules/## Focus/@docs/roadmap.md: no heading for
 Makefile@s/$script.py/planted.py/@scripts/$script.py: nothing calls it
 docs/ipc.md@s/^| \`-f\`, \`--focus\`/| \`-f\`, \`--planted\`/@stale: IPC word node --planted
 CASES
+for job in "${jobs[@]}"; do wait "$job"; done
+
+# In a new folder: the tables of the reference, then one planted fault for each tool.
+mkdir -p src/new src/core/new test/new
+git mv src/config.c src/config/lua_api.c src/ipc/names.c src/ipc/parse.c src/new
+gates || { cat out; echo "the reference does not find its tables in src/new"; exit 1; }
+finds() { # the text that the tool must print, the tool
+	want=$1
+	shift
+	! "$@" >out 2>&1 || { echo "passed with a fault in a new folder: $*"; exit 1; }
+	grep -qF -- "$want" out || { cat out; echo "no '$want' from: $*"; exit 1; }
+}
+echo '#include <wayland-server-core.h>' >src/core/new/planted.c
+echo 'true' >test/new/planted.sh
+echo "x = dir / name + '.xml'" >test/new/meson.build
+printf 'static inline int planted(int a) {\n\tif (a)\n\t\treturn 1;\n\treturn 0;\n}\n' >src/new/planted.h
+printf '#include "planted.h"\nint used(void);\nint used(void) {\n\treturn planted(1);\n}\n' >src/new/planted.c
+git add -A
+finds src/core/new/planted.c make DEV= core-includes
+finds new/planted.sh test/inventory.sh
+finds test/new/meson.build test/meson_path_check.sh
+# The words and verbs of the style guide, one fault of each kind.
+printf 'enum { PLANTED };\nvoid shale_section_sync(void) {\n}\nvoid shale_listen(void) {\n}\nstatic void find(void) {\n}\nstruct shale_desktops {\n\tint a;\n};\n' >src/new/words.c
+git add -A
+for want in 'PLANTED: a value' 'shale_section_sync: not "sync"' 'shale_listen: a public' 'find: a static' 'shale_desktops: not "desktop"'; do
+	finds "src/new/words.c: $want" make DEV= names
+done
+# The lint, on a tree with this one file: the whole tree needs a build and minutes.
+command -v clang-tidy >/dev/null || { echo "no clang-tidy here: the lint is not checked"; exit 0; }
+git rm -rqf --cached .
+git add src/new/planted.[ch]
+echo "[{\"directory\": \"$tmp\", \"file\": \"src/new/planted.c\", \"command\": \"cc -c src/new/planted.c\"}]" >compile_commands.json
+finds src/new/planted.h: scripts/clang-tidy.sh . --checks=-clang-analyzer-*

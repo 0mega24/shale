@@ -233,7 +233,7 @@
   {
    "key": "input.accel_profile",
    "type": "choice",
-   "default": "adaptive",
+   "default": "",
    "help": "`adaptive` or `flat`",
    "choices": [
     "adaptive",
@@ -243,7 +243,7 @@
   {
    "key": "input.accel_speed",
    "type": "double",
-   "default": "0",
+   "default": "",
    "help": "Pointer acceleration, -1 to 1",
    "range": [
     -1.0,
@@ -251,16 +251,67 @@
    ]
   },
   {
+   "key": "input.click_method",
+   "type": "choice",
+   "default": "",
+   "help": "Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none`",
+   "choices": [
+    "none",
+    "button_areas",
+    "clickfinger"
+   ]
+  },
+  {
+   "key": "input.disable_while_typing",
+   "type": "bool",
+   "default": "",
+   "help": "The touchpad does nothing while you type"
+  },
+  {
+   "key": "input.drag_lock",
+   "type": "bool",
+   "default": "",
+   "help": "A drag that began with a tap goes on for a moment after the finger lifts"
+  },
+  {
    "key": "input.left_handed",
    "type": "bool",
-   "default": "false",
-   "help": "Swap primary/secondary buttons where supported"
+   "default": "",
+   "help": "Swap the left and the right button"
+  },
+  {
+   "key": "input.middle_emulation",
+   "type": "bool",
+   "default": "",
+   "help": "The left and the right button together are the middle button"
   },
   {
    "key": "input.natural_scroll",
    "type": "bool",
-   "default": "false",
-   "help": "Reverse scroll direction where supported"
+   "default": "",
+   "help": "The content follows the fingers or the wheel"
+  },
+  {
+   "key": "input.scroll_method",
+   "type": "choice",
+   "default": "",
+   "help": "What scrolls: `none`, `two_finger`, `edge` or `on_button_down`",
+   "choices": [
+    "none",
+    "two_finger",
+    "edge",
+    "on_button_down"
+   ]
+  },
+  {
+   "key": "input.scroll_speed",
+   "type": "double",
+   "default": "1",
+   "help": "Factor for the distance of each scroll, 0 to 100",
+   "range": [
+    0.0,
+    100.0
+   ]
   },
   {
    "key": "input.tablet_output",
@@ -272,7 +323,7 @@
    "key": "input.tap_to_click",
    "type": "bool",
    "default": "true",
-   "help": "Touchpad tap-to-click where supported"
+   "help": "A tap on the touchpad is a click"
   },
   {
    "key": "keyboard.layout",

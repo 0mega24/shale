@@ -124,7 +124,7 @@ When `wayland-client` is available, Meson registers:
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
 - `lock`: each way in (key, binding, click, touch, pen, swipe, X11 grab, new window, layer, screen) on the open
   session and in each state of the lock, with a picture of each screen after it. `test/support/stage.py` moves the
-  devices; `test/fake_input.c` adds a touch panel, a pen and a touchpad;
+  devices; `test/fake_input.c` adds a touch panel, a pen, a touchpad and a mouse, and `test/fake_libinput.c` their options;
 - `input_TABLE` for each table of `test/contract/input.py`: what each client gets from the pointer, the keyboard, a
   touch panel, a pen, a touchpad and a drag. A row is a name, the steps and the events. A new case is a new row;
 - `layer_shell_smoke`, `cli_contract`.
