@@ -329,10 +329,11 @@ void shale_transient_seats_cursor_configure(struct shale_server *s) {
 		}
 	}
 }
-void shale_transient_seats_update(struct shale_server *s) {
+bool shale_transient_seats_update(struct shale_server *s) {
 	if (!s->transient_seats) {
-		return;
+		return false;
 	}
+	bool changed = false;
 	struct transient_seat *seat;
 	wl_list_for_each(seat, &s->transient_seats->seats, link) {
 		struct wlr_surface *focus = seat->seat->keyboard_state.focused_surface;
@@ -340,11 +341,14 @@ void shale_transient_seats_update(struct shale_server *s) {
 		if (!allowed(seat) ||
 		    (focus && (!focus->mapped ||
 			       (top && top->scene_tree && !top->scene_tree->node.enabled)))) {
+			changed |=
+			    focus || seat->seat->pointer_state.focused_surface || seat->cursor_name;
 			wlr_seat_pointer_clear_focus(seat->seat);
 			wlr_seat_keyboard_clear_focus(seat->seat);
 			hide_cursor(seat);
 		}
 	}
+	return changed;
 }
 static void seat_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;

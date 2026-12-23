@@ -163,6 +163,7 @@ static bool sync_followers(struct shale_server *server) {
 	if (shale_input_is_modal(server)) {
 		changed |= shale_dnd_cancel(server);
 	}
+	changed |= shale_transient_seats_update(server);
 	return shale_protocols_update_idle(server) || changed;
 }
 
