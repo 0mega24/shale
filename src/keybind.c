@@ -145,6 +145,17 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers, bool 
 	return mask == c->modifiers;
 }
 
+/* The press before the release that an @ chord waits for. It belongs to the chord, so no window
+ * gets it, and it ends no chain. With ~ the window gets it too. */
+static bool press_of_release_chord(const struct shale_chord *c, uint32_t modifiers, bool released,
+				   xkb_keysym_t keysym, bool *out_replay) {
+	if (released || !chord_matches(c, modifiers, true, keysym)) {
+		return false;
+	}
+	*out_replay = (c->flags & CHORD_REPLAY) != 0;
+	return true;
+}
+
 /* The last step of its callers: a Lua function can free the bind and end the chain. */
 static void run_command(struct shale_server *server, struct shale_binding *b) {
 	if (b->lua_function != 0) {
@@ -513,6 +524,12 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		}
 		if (count == 0) {
 			free((void *)cands);
+			wl_list_for_each(b, &hkd->bindings, link) {
+				if (press_of_release_chord(&b->chords[0], modifiers, released,
+							   keysym, out_replay)) {
+					return true;
+				}
+			}
 			return false;
 		}
 
@@ -569,6 +586,12 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 
 	if (next_count == 0) {
 		free((void *)next);
+		for (int i = 0; i < base_count; i++) {
+			if (press_of_release_chord(&base[i]->chords[check_depth], modifiers,
+						   released, keysym, out_replay)) {
+				return true;
+			}
+		}
 		if (was_locked) {
 			return true;
 		}
