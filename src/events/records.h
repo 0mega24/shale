@@ -73,7 +73,7 @@ struct shale_session_record {
 	struct shale_record head;
 	bool locked;
 	int idle_stage; /* -1 = active */
-	uint32_t chain_changes, config_loads;
+	uint32_t chain_changes, config_changes;
 };
 
 enum shale_record_kind {

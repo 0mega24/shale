@@ -5,12 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
 
 #include "config/lua_internal.h"
 
-#define EVAL_DEADLINE_SEC 2
-#define EVAL_HOOK_COUNT 10000
+#define LOAD_LIMIT_MS 2000
 
 static const char *default_init_lua = "bind(\"super+Return\", \"foot\")\n"
 				      "bind(\"super+shift+q\", \"shalec node -k\")\n"
@@ -35,6 +33,7 @@ static struct shale_lua_pending *pending_create(struct shale_server *server) {
 	pending->server = server;
 	wl_list_init(&pending->keeps);
 	wl_list_init(&pending->binds);
+	wl_list_init(&pending->hooks);
 	wl_list_init(&pending->rules);
 	wl_list_init(&pending->configs);
 	wl_list_init(&pending->profiles);
@@ -75,6 +74,7 @@ void shale_lua_drop_items(struct wl_list *list, int module) {
 void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 	shale_lua_drop_items(&pending->keeps, module);
 	shale_lua_drop_items(&pending->binds, module);
+	shale_lua_drop_items(&pending->hooks, module);
 	shale_lua_drop_items(&pending->rules, module);
 	shale_lua_drop_items(&pending->configs, module);
 	shale_lua_drop_items(&pending->profiles, module);
@@ -87,6 +87,9 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 }
 
 static void pending_destroy(struct shale_lua_pending *pending) {
+	if (pending->L != NULL) {
+		lua_close(pending->L);
+	}
 	shale_lua_drop_module(pending, -1);
 	free(pending);
 }
@@ -96,6 +99,7 @@ static void apply(struct shale_lua_pending *pending) {
 	shale_lua_apply_pending(pending);
 	shale_lua_drop_items(&pending->keeps, -1);
 	pending->live = NULL;
+	pending->loaded = true;
 	pending_destroy(server->lua_applied);
 	server->lua_applied = pending;
 }
@@ -139,27 +143,6 @@ static void add_require_path(lua_State *L, const char *script_path) {
 	lua_pop(L, 3);
 }
 
-/* Only one evaluation runs at a time: the compositor is single-threaded and the state closes
- * before shale_lua_load_and_run returns. */
-static struct timespec eval_deadline;
-
-static void eval_deadline_hook(lua_State *L, lua_Debug *ar) {
-	(void)ar;
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	if (now.tv_sec > eval_deadline.tv_sec ||
-	    (now.tv_sec == eval_deadline.tv_sec && now.tv_nsec >= eval_deadline.tv_nsec)) {
-		/* Raise on every instruction from now on, so code that catches the error with
-		 * pcall cannot run on. */
-		lua_sethook(L, eval_deadline_hook, LUA_MASKCOUNT, 1);
-		shale_lua_pending_from_registry(L)->fatal = true;
-		shale_lua_push_where(L); /* luaL_error names the caller, and init.lua has none */
-		lua_pushfstring(L, "config evaluation exceeded %d s", EVAL_DEADLINE_SEC);
-		lua_concat(L, 2);
-		lua_error(L);
-	}
-}
-
 /* For --check-config: commands do not run, and popen gives an empty stream, so that a config which
  * reads from it goes on. */
 static const char *check_mode_lua = "os.execute = function() return 0 end\n"
@@ -196,6 +179,7 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 	luaL_openlibs(L);
 	shale_lua_register_modules(L);
 	shale_lua_register_api(L);
+	shale_lua_register_calls(L);
 	if (path != NULL) {
 		add_require_path(L, path);
 	}
@@ -211,11 +195,12 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 		lua_pop(L, 1);
 	}
 
-	/* LuaJIT does not call hooks in compiled code; the state lives only for this evaluation. */
+	/* LuaJIT does not call hooks in compiled code. */
 	luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);
-	clock_gettime(CLOCK_MONOTONIC, &eval_deadline);
-	eval_deadline.tv_sec += EVAL_DEADLINE_SEC;
-	lua_sethook(L, eval_deadline_hook, LUA_MASKCOUNT, EVAL_HOOK_COUNT);
+	shale_lua_start_limit(L,
+			      (struct shale_lua_limit){.clock = CLOCK_MONOTONIC,
+						       .ms = LOAD_LIMIT_MS,
+						       .error = "config evaluation exceeded 2 s"});
 
 	int status;
 	if (path != NULL) {
@@ -241,7 +226,15 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 	if (result == LUA_LOAD_OK && pending->keep_live) {
 		result = LUA_LOAD_ERROR;
 	}
-	lua_close(L);
+	if (path == NULL) {
+		lua_close(L);
+		return result;
+	}
+	lua_sethook(L, NULL, 0, 0);
+	lua_settop(L, 0);
+	/* Now, not in a call: a pipe that nothing uses any more waits for its program. */
+	lua_gc(L, LUA_GCCOLLECT, 0);
+	pending->L = L;
 	return result;
 }
 

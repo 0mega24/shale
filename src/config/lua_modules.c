@@ -6,6 +6,8 @@
 
 #include "config/lua_internal.h"
 
+#define PLUGIN_LIMIT_MS 500
+
 struct module_text {
 	const char *name, *path, *text;
 	size_t len;
@@ -119,7 +121,7 @@ static int l_module_function(lua_State *L) {
 	int nargs = lua_gettop(L);
 	lua_pushvalue(L, lua_upvalueindex(1));
 	lua_insert(L, 1);
-	if (!from_init) {
+	if (!from_init || pending->loaded) {
 		lua_call(L, nargs, LUA_MULTRET);
 	} else if (!shale_lua_settle(L, lua_pcall(L, nargs, LUA_MULTRET, 0), false, "")) {
 		shale_lua_push_stand_in(L);
@@ -170,7 +172,6 @@ static bool is_missing_error(lua_State *L, const char *name) {
 static int l_require(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	lua_settop(L, 1);
-	const struct lua_module *good = live_module(pending, shale_lua_key_name(L, 1));
 	bool optional = shale_lua_called_by_pcall(L);
 	lua_getfield(L, LUA_REGISTRYINDEX, "_LOADED");
 	lua_getfield(L, 2, shale_lua_key_name(L, 1));
@@ -181,6 +182,11 @@ static int l_require(lua_State *L) {
 		pending->stand_ins += shale_lua_is_stand_in(L, -1);
 		return 1;
 	}
+	if (pending->loaded) {
+		return luaL_error(L, "require('%s') works only while the config loads",
+				  shale_lua_key_name(L, 1));
+	}
+	const struct lua_module *good = live_module(pending, shale_lua_key_name(L, 1));
 	int stand_ins = pending->stand_ins;
 	int status = run_require(L, pending);
 	/* A pcall takes the error of a module that did not work before, and that of a loop: such a
@@ -224,6 +230,82 @@ static int l_require(lua_State *L) {
 	/* The module may hold the lock stage: keep the live idle list if no other file sets one. */
 	shale_lua_keep_later(pending, "", shale_lua_keep_idle, "");
 	return 1;
+}
+
+/* Takes back the module and all that it loaded. Another require of one of these loads it again. */
+static void undo_modules(lua_State *L, struct shale_lua_pending *pending, int first) {
+	const struct lua_module *m;
+	lua_getfield(L, LUA_REGISTRYINDEX, "_LOADED");
+	wl_list_for_each(m, &pending->modules, link) {
+		if (m->module >= first) {
+			lua_pushnil(L);
+			lua_setfield(L, -2, m->name);
+		}
+	}
+	lua_pop(L, 1);
+	for (int module = first; module <= pending->module_count; module++) {
+		shale_lua_drop_module(pending, module);
+	}
+}
+
+/* Arguments: the name, the options. An error of the file is reported by require() already. */
+static int run_plugin(lua_State *L) {
+	const char *name = lua_tostring(L, 1);
+	lua_getglobal(L, "require");
+	lua_pushfstring(L, "plugins.%s", name);
+	lua_call(L, 1, 1);
+	if (shale_lua_is_stand_in(L, -1)) {
+		return 0;
+	}
+	if (!lua_isfunction(L, -1)) {
+		return luaL_error(L, "plugins/%s/init.lua must return a function", name);
+	}
+	lua_pushvalue(L, 2);
+	lua_call(L, 1, 0);
+	return 0;
+}
+
+/* plugin("name", {...}): plugins/name/init.lua returns a function that takes the options. After an
+ * error or at the time limit nothing of the plugin is left, and the config goes on. */
+int shale_lua_call_plugin(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
+	const char *name = luaL_checkstring(L, 1);
+	if (name[0] == '\0' || strpbrk(name, "./") != NULL) {
+		return luaL_error(L, "'%s' is no name of a folder in plugins/", name);
+	}
+	lua_settop(L, 2);
+	if (lua_isnil(L, 2)) {
+		lua_newtable(L);
+		lua_replace(L, 2);
+	}
+	luaL_checktype(L, 2, LUA_TTABLE);
+	lua_getfield(L, 2, "enabled");
+	if (!lua_isnil(L, -1) && !lua_isboolean(L, -1)) {
+		return luaL_error(L, "plugin() option 'enabled' must be a boolean");
+	}
+	if (lua_isboolean(L, -1) && !lua_toboolean(L, -1)) {
+		return 0;
+	}
+	lua_settop(L, 2);
+	lua_pushcfunction(L, run_plugin);
+	lua_insert(L, 1);
+	int caller = pending->module;
+	int module = pending->module = ++pending->module_count;
+	bool keep_live = pending->keep_live;
+	struct shale_lua_running outer = shale_lua_push_limit(
+	    L, (struct shale_lua_limit){.clock = CLOCK_THREAD_CPUTIME_ID,
+					.ms = PLUGIN_LIMIT_MS,
+					.error = "the plugin exceeded 500 ms"});
+	int status = lua_pcall(L, 2, 0, 0);
+	shale_lua_pop_limit(L, &outer);
+	pending->module = caller;
+	pending->keep_live = keep_live;
+	if (status == LUA_OK) {
+		return 0;
+	}
+	pending->fatal = status == LUA_ERRMEM;
+	undo_modules(L, pending, module);
+	return lua_error(L);
 }
 
 static char *real_folder(const char *file) {

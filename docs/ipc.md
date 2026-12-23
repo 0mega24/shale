@@ -146,7 +146,7 @@ relevant table here, not a parser change.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when the layer lets go, the desktop of the window is shown and the window gets the focus. A later `desktop -f` or `monitor -f` takes its place |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the desktop of the window is shown and the window gets the focus. A later `desktop -f` or `monitor -f` takes its place |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
@@ -241,9 +241,10 @@ An output positioned overlapping a larger one becomes a region mirror of it
 Mode, scale, transform, enabled state, and position flags in one command are
 validated and committed together. Scale is a number from
 0.5 to 8, also a fraction such as 1.5. Disabling the last enabled output is
-rejected. A disabled output or a mirror keeps its name: output settings find it by
-its name, connector or `<MAKE>:<MODEL>:<SERIAL>` identity, and it comes back with its name, desktops
-and windows. When another monitor takes the name in the meantime, the name is of that one. Relative
+rejected. A screen that idle or an output-power client switched off is not disabled: it takes each
+change and stays dark. A new mode shows when it wakes, the rest at once. A disabled output or a
+mirror keeps its name: output settings find it by its name, connector or `<MAKE>:<MODEL>:<SERIAL>`
+identity, and it comes back with its name, desktops and windows. When another monitor takes the name in the meantime, the name is of that one. Relative
 selectors name only enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
 desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role

@@ -167,7 +167,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `input.*` | At once for each device (from the code; not tested on hardware) |
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
-| `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes |
+| `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
 | `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below); a dropped one leaves the desktops |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
@@ -229,7 +229,9 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
+| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a key binding that starts a shell command, or calls a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window`, the `focus` or the `session`: [hooks](#hooks). |
+| `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
 | `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
@@ -240,6 +242,9 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
+| `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](#functions). |
+| `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus` and `session`. They are as at the end of the last change, so without what the running function did. Only in a function. |
+| `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
 config error that names the line and skips the item; no value is cut. The
@@ -257,6 +262,93 @@ config error that names the line and skips the item; no value is cut. The
 | `profile`, `role`, `group`, role, desktop and `fallback` names | 63 |
 | `monitor` `desktop` list | 32 entries |
 | `idle` stages | 16 entries |
+
+### Functions
+
+`bind` and `on` take a Lua function.
+
+```lua
+bind("super+Return", function()
+    local gap = tonumber(shale.run("config", "window_gap"))
+    shale.run("config", "window_gap", gap == 0 and 8 or 0)
+end)
+```
+
+`shale.run` takes the words of `shalec`, one argument for each. The function runs inside shale, so shale stops for
+everything else until it returns. These rules keep a mistake from costing the session:
+
+- **Time:** a call that needs more than 100 ms of processor time ends with an error.
+- **Errors:** an error ends only that call, and the repeat of a held key. The other functions go on. It is in the list of config errors (`wm -d`,
+  and `config.errors` of the [event stream](stream.md)) until the next load.
+- **Waiting:** what waits for a program or a pipe is an error in a call: `os.execute`, `io.popen`, `io.read`, and a file
+  that is no plain file. `os.exit` too. `shale.spawn` starts a program.
+- **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
+  while the config loads.
+- `ffi`, `jit` and `debug.sethook` are not there, also not in the load: they go around the time limit.
+
+Known gap: the limit counts Lua steps, and one call of a string function is one step. A pattern with
+more than one `.-` or `.*` on a long text can stop shale for seconds: `("a"):rep(1000):find(".-.-b")` takes 1.3 s, and
+0.01 s on 200 characters, which is where shale cuts the texts of a hook. With three `.-` it takes 0.7 s there too, so
+keep patterns simple.
+
+All functions of one load share their variables, and a reload starts with new ones. A reload can not see whether a
+function changed, so it always takes the new one, but a bind that a command put on the same keys stays. A `bind` with a
+function that has a mistake in its keys or arguments is dropped until the file is right; one with a command keeps its
+last value.
+
+### Hooks
+
+```lua
+-- The music stops when the screen locks, and a video fills the screen from the start.
+on("session", function(new, old)
+    if new.locked and not old.locked then
+        shale.spawn("playerctl pause")
+    end
+end)
+on("window", function(new, old)
+    if new and not old and new.app_id == "mpv" then
+        shale.run("node", new.id, "-t", "fullscreen")
+    end
+end)
+```
+
+`new` and `old` are the object after and before the change, with the fields of the [event stream](stream.md#objects).
+`old` is `nil` for a new object and `new` is `nil` for one that is gone. A field that is `null` in the stream is `nil`,
+and a text ends after 200 bytes. All hooks of a kind get the same tables, so do not change them.
+
+- **When:** after everything that belongs to the change is done. Several changes at once are one call for each object.
+- **No loops:** what a hook changes calls no hook, not that one and no other. What an app does because of it does.
+- **Start and reload:** what is there when the config loads calls no hook. A reload takes the old hooks away.
+- **Time:** the 100 ms are for all calls of one hook after a change; the calls that are left do not run. A hook that is
+  too slow three times in a row is off until the next load, with an error that says so.
+- `shale --no-hooks` starts a session that calls none of them.
+
+### Plugins
+
+A plugin is a folder `plugins/<name>` beside `init.lua`. Its `init.lua` returns a function that takes the options:
+
+```lua
+-- plugins/terminal/init.lua
+return function(options)
+    bind(options.key or "super+Return", options.program or "foot")
+end
+```
+
+```lua
+-- init.lua
+plugin("terminal", {program = "ghostty"})
+```
+
+- **Off by default:** only a `plugin` line loads one. `enabled = false` in its options turns it off.
+- **Order:** a plugin runs where its line stands. A line below it overrules it: a later `bind` or `config` of the same
+  key wins. For `rule` the first match wins, so put your own rules above.
+- **What it can do:** all that `init.lua` can, with [functions](#functions) and [hooks](#hooks). `shale` keeps `enabled`
+  for itself, the other options are the plugin's. More files of the folder load with `require("plugins.<name>.<file>")`.
+- **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
+  it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
+
+`contrib/plugins/smart_gaps` is an example: no gap around a window that is alone on its desktop. Copy the folder to
+`plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with `src`, `options` and `enable`.
 
 ### Structured Lua values
 

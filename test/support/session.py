@@ -66,8 +66,30 @@ class Client:
         self.session.unwatch(self.process.stdout)
 
 
+class Keyboard:
+    """A virtual keyboard. Each call returns when shale has handled it."""
+
+    def __init__(self, session):
+        self.process = subprocess.Popen([os.environ['INPUT_DRIVER_BIN']], env=session.env, stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, text=True)
+        assert self.process.stdout.readline() == 'ready\n'
+
+    def __call__(self, *commands):
+        for command in commands:
+            print(command, file=self.process.stdin, flush=True)
+            assert self.process.stdout.readline() == f'done {command}\n'
+
+    def tap(self, key, modifiers=0):
+        self(f'modifiers {modifiers}', f'key {key} 1', f'key {key} 0', 'modifiers 0')
+
+    def close(self):
+        self.process.stdin.close()
+        self.process.wait()
+
+
 class Session:
-    def __init__(self, config='', **env):
+    def __init__(self, config='', args=(), **env):
+        self.args = args
         self.directory = tempfile.TemporaryDirectory(prefix='shale-')
         self.path = Path(self.directory.name)
         self.env = {**os.environ, 'XDG_RUNTIME_DIR': str(self.path), 'XDG_CONFIG_HOME': str(self.path/'config'),
@@ -159,7 +181,7 @@ class Session:
 
     def __enter__(self):
         with self.log.open('w') as log:
-            self.server = subprocess.Popen([os.environ['SHALE_BIN']], env=self.env, stdin=subprocess.DEVNULL,
+            self.server = subprocess.Popen([os.environ['SHALE_BIN'], *self.args], env=self.env, stdin=subprocess.DEVNULL,
                                            stdout=log, stderr=subprocess.STDOUT)
         try:
             end = time.monotonic() + HANG

@@ -9,6 +9,7 @@ let
   toLua = lib.generators.toLua { };
   # Drops what is not set, also in the tables below.
   clean = lib.filterAttrsRecursive (_: v: v != null && v != { });
+  function = args: body: lib.mkLuaInline "function(${args})\n${lib.removeSuffix "\n" body}\nend";
   call = name: args: "${name}(${lib.concatMapStringsSep ", " toLua args})\n";
   each = f: set: lib.concatStrings (lib.mapAttrsToList f set);
 
@@ -26,6 +27,21 @@ let
 
   init = lib.concatStrings [
     "-- Written by Nix (programs.shale).\n"
+    # The config overrules a plugin: the first rule that matches wins, and the last value of the rest.
+    (lib.concatMapStrings (
+      r:
+      call "rule" [
+        r.pattern
+        (clean (removeAttrs r [ "pattern" ]))
+      ]
+    ) cfg.rules)
+    (each (
+      name: p:
+      call "plugin" [
+        name
+        p.options
+      ]
+    ) plugins)
     (lib.optionalString (config != { }) (call "config" [ config ]))
     (each (
       name: p:
@@ -67,30 +83,43 @@ let
         ]
       ) (flat "" s)
     ) cfg.scopes)
-    (lib.concatMapStrings (
-      r:
-      call "rule" [
-        r.pattern
-        (clean (removeAttrs r [ "pattern" ]))
-      ]
-    ) cfg.rules)
     (each (
       keys: b:
       let
-        repeat = clean (removeAttrs b [ "command" ]);
+        repeat = clean (
+          removeAttrs b [
+            "command"
+            "lua"
+          ]
+        );
+        action =
+          if (b.command == null) == (b.lua == null) then
+            throw "programs.shale.binds.\"${keys}\" needs a command or lua, and not both"
+          else if b.lua != null then
+            function "" b.lua
+          else
+            b.command;
       in
       call "bind" (
         [
           keys
-          b.command
+          action
         ]
         ++ lib.optional (repeat != { }) repeat
       )
     ) cfg.binds)
+    (lib.concatMapStrings (
+      h:
+      call "on" [
+        h.on
+        (function "new, old" h.lua)
+      ]
+    ) cfg.hooks)
     (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
     (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
   ];
+  plugins = lib.filterAttrs (_: p: p.enable) cfg.plugins;
   files = {
     inherit init;
   }
@@ -101,5 +130,9 @@ pkgs.runCommand "shale-config" { } ''
   ${each (name: file: ''
     cp ${if lib.types.path.check file then file else pkgs.writeText "${name}.lua" file} $out/${name}.lua
   '') files}
+  ${each (name: p: ''
+    mkdir -p $out/plugins
+    cp -r ${p.src} $out/plugins/${name}
+  '') plugins}
   ${lib.getExe shale} --check-config $out
 ''

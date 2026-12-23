@@ -141,7 +141,7 @@ static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
 }
 
-/* Reapply effects to mapped layer surfaces after a Lua config reload. */
+/* Reapply effects to mapped layer surfaces after a rule or a setting changed. */
 void shale_layer_effects_reapply_all(struct shale_server *server) {
 	if (!layer_shell_ready(server)) {
 		return;
@@ -153,17 +153,11 @@ void shale_layer_effects_reapply_all(struct shale_server *server) {
 }
 
 void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	if (!layer_shell_ready(server)) {
-		return;
+	if (server->restore_focus == toplevel) {
+		server->restore_focus = NULL;
 	}
-	struct shale_layer_surface *surface;
-	wl_list_for_each(surface, &server->layer_surfaces, link) {
-		if (surface->restore_focus == toplevel) {
-			surface->restore_focus = NULL;
-		}
-		if (surface->pending_activation == toplevel) {
-			surface->pending_activation = NULL;
-		}
+	if (server->pending_activation == toplevel) {
+		server->pending_activation = NULL;
 	}
 }
 
@@ -207,7 +201,7 @@ static void focus_layer(struct shale_layer_surface *entry) {
 	}
 	struct wlr_surface *prev = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel) {
-		entry->restore_focus = s->focused_toplevel;
+		s->restore_focus = s->focused_toplevel;
 		shale_toplevel_set_activated(s->focused_toplevel, false);
 		shale_border_update(s->focused_toplevel, false);
 	}
@@ -237,16 +231,13 @@ bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
 	 * commit. Keep exclusive focus until that layer releases it, then honor
 	 * the last selection rather than restoring the window behind the
 	 * picker. */
-	exclusive(toplevel->server)->pending_activation = toplevel;
+	toplevel->server->pending_activation = toplevel;
 	return true;
 }
 
 void shale_layer_forget_focus(struct shale_server *server) {
-	struct shale_layer_surface *layer = exclusive(server);
-	if (layer != NULL) {
-		layer->pending_activation = NULL;
-		layer->restore_focus = NULL;
-	}
+	server->pending_activation = NULL;
+	server->restore_focus = NULL;
 }
 
 bool shale_layer_focus_surface(struct shale_server *s, struct wlr_surface *surface) {
@@ -472,28 +463,22 @@ static bool toplevel_on_shown_desktop(struct shale_toplevel *top) {
 }
 
 static void restore_layer_focus(struct shale_layer_surface *surface) {
-	if (shale_layer_focus_exclusive(surface->server)) {
-		surface->restore_focus = NULL;
-		surface->pending_activation = NULL;
+	struct shale_server *server = surface->server;
+	if (shale_layer_focus_exclusive(server)) {
 		return;
 	}
-	struct shale_server *server = surface->server;
 	struct wlr_surface *layer_wlr_surface = surface->layer_surface->surface;
 	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
 	if (focused != NULL && wlr_surface_get_root_surface(focused) != layer_wlr_surface) {
-		surface->restore_focus = NULL;
-		surface->pending_activation = NULL;
 		return;
 	}
-	struct shale_toplevel *pending = surface->pending_activation;
-	surface->pending_activation = NULL;
+	struct shale_toplevel *pending = server->pending_activation;
+	struct shale_toplevel *restore = server->restore_focus;
+	shale_layer_forget_focus(server);
 	if (pending != NULL && shale_toplevel_activate_visible(pending)) {
-		surface->restore_focus = NULL;
 		return;
 	}
 
-	struct shale_toplevel *restore = surface->restore_focus;
-	surface->restore_focus = NULL;
 	if (restore == NULL || restore->node == NULL || restore->scene_tree == NULL ||
 	    !restore->scene_tree->node.enabled || (restore->node->flags & NODE_FLAG_HIDDEN) ||
 	    !toplevel_on_shown_desktop(restore)) {

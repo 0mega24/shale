@@ -10,7 +10,6 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-#include "pointer_log.h"
 #include "xdg-shell-client-protocol.h"
 
 struct zwlr_layer_shell_v1;
@@ -289,7 +288,6 @@ int main(void) {
 	}
 	struct wl_output *output = output_index >= 0 ? outputs[output_index] : NULL;
 
-	pointer_log_start(display);
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	if (surface == NULL) {
 		fprintf(stderr, "layer_shell_client: failed to create surface\n");
@@ -384,9 +382,6 @@ int main(void) {
 	wl_surface_damage(surface, 0, 0, (int)configured_width, (int)configured_height);
 	wl_surface_commit(surface);
 	wl_display_roundtrip(display);
-	if (getenv("SHALE_LAYER_POPUP") != NULL) {
-		open_popup(layer_surface, 300, 16);
-	}
 	printf("mapped\n");
 	fflush(stdout);
 	/* "frames N FULL", as in headless_client.c: N frames, each with an 8x16 or a full damage.

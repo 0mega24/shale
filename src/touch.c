@@ -155,7 +155,7 @@ bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *su
 		return false;
 	}
 	cancel_client(server, contact->client);
-	wlr_seat_pointer_clear_focus(server->seat);
+	wlr_seat_pointer_notify_clear_focus(server->seat);
 	wlr_cursor_warp_closest(server->cursor, NULL, point->last_lx, point->last_ly);
 	point->mode = SHALE_TOUCH_CONTACT_DRAGGING;
 	return true;

@@ -79,6 +79,8 @@ through the scratchpad.
   most one unsent message, one answer to a command and the list of known ids for each client. A command runs at
   once, and its answer gets the revision when the turn ends. Until the answer is out, shale does not read from
   that client. `messages.c` writes the JSON.
+- Last, `end_turn()` calls the hooks of the config with what changed. Their own changes are compared and sent at
+  once, as one more turn that calls no hook. Without a hook this costs one look at an empty list.
 - With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
   that nobody marked, or when a follower is not where it belongs. The log names the record and the field.
 - A new field needs a line in the struct, a line in its field table, and a mark where it changes.
@@ -288,9 +290,10 @@ src/
 │   ├── lua_apply.c          # checks of the whole file, then the commit to the live stores
 │   ├── lua_bind.c           # bind() and rule()
 │   ├── lua_errors.c         # error reports, one item at a time
+│   ├── lua_hooks.c          # on() and shale.get()
 │   ├── lua_internal.h       # what these files share
 │   ├── lua_load.c           # the Lua state, startup, reload and --check-config
-│   ├── lua_modules.c        # require() and dofile()
+│   ├── lua_modules.c        # require(), dofile() and plugin()
 │   ├── lua_screen.c         # monitor(), role() and group()
 │   └── lua_values.c         # checks of Lua values
 └── ipc/
@@ -321,8 +324,9 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
 ### Lua evaluation lifecycle
 
 - A fresh LuaJIT `lua_State` is created for every load attempt (startup
-  and every `SIGUSR1` reload) and closed again once that attempt finishes
-  — there is no persistent VM held on `shale_server` between reloads.
+  and every `SIGUSR1` reload). The state of an applied load stays in `server->lua_applied` with its
+  items, for the functions that `bind()` and `on()` got (`config/lua_calls.c`, `config/lua_hooks.c`), and ends when the next load is applied. A failed
+  attempt ends its own state and leaves the old one.
 - `bind()`/`rule()`/`config()`/`config_for()` never touch the live
   config/rule/bind stores while the script is evaluating; they append to a
   `struct shale_lua_pending` staging list instead. Each API call runs in its own

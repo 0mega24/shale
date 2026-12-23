@@ -218,7 +218,7 @@ static void capabilities(struct transient_seat *seat) {
 	wlr_seat_set_keyboard(seat->seat, keyboard);
 	wlr_seat_set_capabilities(seat->seat, caps);
 	if (!(caps & WL_SEAT_CAPABILITY_POINTER)) {
-		wlr_seat_pointer_clear_focus(seat->seat);
+		wlr_seat_pointer_notify_clear_focus(seat->seat);
 		hide_cursor(seat);
 	}
 }
@@ -343,7 +343,7 @@ bool shale_transient_seats_update(struct shale_server *s) {
 			       (top && top->scene_tree && !top->scene_tree->node.enabled)))) {
 			changed |=
 			    focus || seat->seat->pointer_state.focused_surface || seat->cursor_name;
-			wlr_seat_pointer_clear_focus(seat->seat);
+			wlr_seat_pointer_notify_clear_focus(seat->seat);
 			wlr_seat_keyboard_clear_focus(seat->seat);
 			hide_cursor(seat);
 		}

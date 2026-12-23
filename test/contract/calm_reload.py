@@ -4,12 +4,11 @@ is, and with another line changed), and the state is still there. Then what the 
 import json
 import os
 import signal
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session  # noqa: E402
+from session import Keyboard, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 SCREEN = 'unknown:unknown:HEADLESS-1'
@@ -44,17 +43,10 @@ def main():
         stream = Stream(session)
         stream.apply()
         session.watch(stream.socket, stream.catch_up)
-        driver = subprocess.Popen([os.environ['INPUT_DRIVER_BIN']], env=session.env, stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, text=True)
-        assert driver.stdout.readline() == 'ready\n'
-
-        def send(*commands):
-            for command in commands:
-                print(command, file=driver.stdin, flush=True)
-                assert driver.stdout.readline() == f'done {command}\n'
+        send = Keyboard(session)
 
         def tap(key, modifiers=0):
-            send(f'modifiers {modifiers}', f'key {KEYS[key]} 1', f'key {KEYS[key]} 0', 'modifiers 0')
+            send.tap(KEYS[key], modifiers)
 
         def save(**changed):
             """Saves init.lua with these lines changed (None drops one) and reloads. Gives the patches of it."""
@@ -159,8 +151,7 @@ def main():
         save()
         assert session.ipc('config', 'border_width') == '7' and 'calm-rule' in session.ipc('rule', '-l')
         assert 'super+w;h' in binds()
-        driver.stdin.close()
-        driver.wait()
+        send.close()
 
 
 def dropped_monitor_fields():

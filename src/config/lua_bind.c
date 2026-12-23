@@ -25,7 +25,9 @@ static const struct lua_pending_bind *live_bind(const struct shale_lua_pending *
 
 void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	const struct lua_pending_bind *live = live_bind(pending, keep->name);
-	if (live != NULL && shale_lua_find_bind(pending, keep->name) == NULL) {
+	/* A function can not move to the new state. */
+	if (live != NULL && live->function == 0 &&
+	    shale_lua_find_bind(pending, keep->name) == NULL) {
 		struct lua_pending_bind kept = *live;
 		STAGE(pending, &pending->binds, kept);
 	}
@@ -80,22 +82,48 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 	}
 }
 
+/* The function at index 2, and where it is in the file for the list of binds. */
+static void bind_function(lua_State *L, struct lua_pending_bind *b) {
+	lua_Debug ar;
+	lua_pushvalue(L, 2);
+	lua_getinfo(L, ">S", &ar);
+	const char *file = strrchr(ar.short_src, '/');
+	if (file != NULL) {
+		file++;
+	} else {
+		file = ar.short_src;
+	}
+	b->argc = 2;
+	SHALE_STR_COPY(b->argv[0], "function");
+	snprintf(b->argv[1], sizeof(b->argv[1]), "%s:%d", file, ar.linedefined);
+	lua_pushvalue(L, 2);
+	b->function = luaL_ref(L, LUA_REGISTRYINDEX);
+}
+
 int shale_lua_call_bind(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	const char *combo = luaL_checkstring(L, 1);
-	const char *command = luaL_checkstring(L, 2);
+	bool function = lua_isfunction(L, 2);
+	if (!function && !lua_isstring(L, 2)) {
+		return luaL_argerror(L, 2, "command or function expected");
+	}
 
 	char err[128];
 	if (!shale_binding_check(combo, err, sizeof(err))) {
 		return luaL_error(L, "bind('%s'): %s", combo, err);
 	}
 
-	struct lua_pending_bind b = {.argc = 3, .repeat_delay_ms = -1, .repeat_interval_ms = -1};
+	struct lua_pending_bind b = {.repeat_delay_ms = -1, .repeat_interval_ms = -1};
 	bind_options(L, &b);
 	STAGE_STR(L, b.combo, combo, "bind combo");
-	SHALE_STR_COPY(b.argv[0], "/bin/sh");
-	SHALE_STR_COPY(b.argv[1], "-c");
-	STAGE_STR(L, b.argv[2], command, "bind command");
+	if (function) {
+		bind_function(L, &b);
+	} else {
+		b.argc = 3;
+		SHALE_STR_COPY(b.argv[0], "/bin/sh");
+		SHALE_STR_COPY(b.argv[1], "-c");
+		STAGE_STR(L, b.argv[2], lua_tostring(L, 2), "bind command");
+	}
 	STAGE(pending, &pending->binds, b);
 	return 0;
 }

@@ -1204,6 +1204,7 @@ void shale_effects_apply_all(struct shale_server *server) {
 			shale_effects_apply_toplevel(top);
 		}
 	}
+	shale_layer_effects_reapply_all(server);
 }
 
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
@@ -1810,6 +1811,7 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 		}
 		shale_xwayland_reconfigure_decorations(top);
 	}
+	shale_layer_effects_reapply_all(server);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -1998,17 +2000,10 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    top->scene_tree->node.enabled && (!d || !d->monitor || shale_desktop_shown(d))) {
 		return true;
 	}
-	if (d && d->monitor) {
-		if (!shale_desktop_shown(d)) {
-			shale_desktop_focus(s, d);
-		} else {
-			/* Not shale_monitor_focus(): it refocuses the desktop's
-			 * remembered window first. For a floating X11
-			 * modal that bounces focus to its parent, which makes
-			 * Qt request the modal again, forever. */
-			s->mon = d->monitor;
-		}
-	}
+	/* Not shale_desktop_focus(): it gives the keyboard to the last window of the desktop first.
+	 * For a floating X11 modal that is its parent, which makes Qt request the modal again,
+	 * forever. */
+	shale_desktop_show(s, d);
 	if (top->scene_tree) {
 		shale_toplevel_set_enabled(top, true);
 	}

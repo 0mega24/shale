@@ -26,12 +26,24 @@ attempt, evaluated once end to end with lua_pcall, and staged into a
 shale_lua_pending struct rather than mutating the live config/rule/binding
 stores directly. After the script ends, the staged items are compared with those of the last load,
 and only the differences go to the live stores. This is what lets a bad item be skipped on its own,
-what makes an error in init.lua itself leave the live state whole on a reload, and what
-makes a reload not need to keep the Lua VM alive between evaluations.
+and what makes an error in init.lua itself leave the live state whole on a reload.
+
+The state of the applied load stays for the functions of bind(). They run in the key handler of shale,
+not in another process: the next key then sees what the function did. A count hook ends a loop, and
+what would wait is refused (docs/configuration-and-features.md).
+
+A hook of on() runs inside shale too, at the end of a turn. What it changes calls no hook, as with the
+autocommands of Vim: two hooks that answer each other would never end, and a limit on the depth would end them
+in the middle. That is why the changes of the hooks get a turn of their own, at once: no other change can get
+into it and be missed.
 
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
 rather than installed.
+
+plugin() is require() with a time limit and a module number of its own: the items of a load carry the number
+of the module that set them, so after an error exactly those of the plugin go. The limit of 500 ms is inside the
+one of the load: without it, a loop in a plugin would cost the whole config.
 
 ## Monitor Profile Store
 

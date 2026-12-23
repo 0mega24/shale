@@ -90,7 +90,16 @@ let
         command = "latticectl lock";
         repeats = false;
       };
+      "super+w".lua = ''
+        shale.run("node", "-f", "west")
+      '';
     };
+    hooks = [
+      {
+        on = "window";
+        lua = "if not old then shale.spawn('true') end";
+      }
+    ];
     autostart = [ "latticectl start" ];
     idle = [
       {
@@ -98,6 +107,17 @@ let
         action = "dim";
       }
     ];
+    plugins = {
+      smart_gaps = {
+        src = ../contrib/plugins/smart_gaps;
+        options.gap = 12;
+      };
+      overruled.src = ./config-test-plugin;
+      left_out = {
+        enable = false;
+        src = ./no-such-folder;
+      };
+    };
     luaModules.extra = "return { setup = function() bind('super+F12', 'true') end }";
     extraLua = "require('extra').setup()";
   };
@@ -126,6 +146,13 @@ let
         }
       ];
     };
+    "a bind without a command" = refused { binds.F1.repeats = false; };
+    "a bind with a command and Lua" = refused {
+      binds.F1 = {
+        command = "true";
+        lua = "";
+      };
+    };
     "a rule without a pattern" = refused { rules = [ { desktop = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
     "a scale that shale does not take" = refused { monitors.a.scale = 9; };
@@ -150,6 +177,7 @@ assert lib.assertMsg (!(nixos { } ? "xdg/shale")) "NixOS writes a config though 
 pkgs.runCommand "shale-config-test" { nativeBuildInputs = [ shale ]; } ''
   diff ${expected} ${written example}
   diff ${expected} ${(nixos example)."xdg/shale".source}/init.lua
+  test -e ${(home example).xdg.configFile."shale/plugins/smart_gaps".source}/init.lua
   # shale has read every setting at its default, and the file has all of them.
   test "$(grep -o '\["[a-z_.0-9]*"\] = ' ${
     written { settings = defaults; }

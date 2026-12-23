@@ -30,6 +30,15 @@ void shale_lua_report_error(struct shale_lua_pending *pending, const char *messa
 			*c = ' ';
 		}
 	}
+	int listed = errors->count;
+	if (listed > SHALE_MAX_CONFIG_ERRORS) {
+		listed = SHALE_MAX_CONFIG_ERRORS;
+	}
+	for (int i = 0; pending->loaded && i < listed; i++) {
+		if (strcmp(errors->text[i], text) == 0) {
+			return; /* a key that fails again */
+		}
+	}
 	if (pending->check) {
 		fprintf(stderr, "%s\n", text);
 	} else if (errors->count < SHALE_MAX_CONFIG_ERRORS) {
@@ -37,6 +46,10 @@ void shale_lua_report_error(struct shale_lua_pending *pending, const char *messa
 		shale_log_error("config_lua: %s", text);
 	}
 	errors->count++;
+	if (pending->loaded) {
+		pending->server->config_call_errors++;
+		shale_events_mark(pending->server, SHALE_EVENTS_SESSION);
+	}
 }
 
 /* Pushes "file:line: " of the innermost Lua code that runs, also below pcall and C functions. */

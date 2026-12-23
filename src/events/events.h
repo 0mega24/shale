@@ -49,6 +49,12 @@ char *shale_done_line(struct yyjson_mut_doc *done, uint64_t revision, size_t *le
 void shale_known_ids_update(const struct shale_events *events, struct shale_known_ids *known);
 void shale_known_ids_finish(struct shale_known_ids *known);
 
+/* The object of a record. */
+struct yyjson_mut_val *shale_record_value(struct yyjson_mut_doc *doc,
+					  const struct shale_events *events,
+					  const struct shale_record_type *type,
+					  const struct shale_record *record);
+
 /* Any bytes as valid UTF-8, cut at SHALE_PROTOCOL_STRING_MAX. */
 struct yyjson_mut_val *shale_text_value(struct yyjson_mut_doc *doc, const char *text);
 struct yyjson_mut_val *shale_idle_value(struct yyjson_mut_doc *doc, struct shale_server *server);

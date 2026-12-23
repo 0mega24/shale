@@ -74,13 +74,43 @@ let
   fields = options: types.submodule { inherit options; };
 
   bind = fields {
-    command = mkOption {
-      type = types.str;
-      description = "Shell command.";
-    };
+    command = optional types.str "Shell command.";
+    lua = optional types.lines "Body of a Lua function, in place of a command: `shale.run(\"node\", \"-f\", \"west\")`.";
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
+  };
+
+  hook = fields {
+    on = mkOption {
+      type = types.str;
+      example = "window";
+      description = "What changes: `screen`, `workspace`, `section`, `window`, `focus` or `session`.";
+    };
+    lua = mkOption {
+      type = types.lines;
+      description = "Body of a Lua function that gets `new` and `old`.";
+    };
+  };
+
+  plugin = fields {
+    enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Whether to load it.";
+    };
+    src = mkOption {
+      type = types.path;
+      description = "Folder with an `init.lua` that returns a function.";
+    };
+    options = mkOption {
+      type = types.attrsOf types.anything;
+      default = { };
+      example = {
+        gap = 12;
+      };
+      description = "What the function gets.";
+    };
   };
 
   rule = fields (
@@ -217,7 +247,13 @@ in
     ] "`rule()`: window and layer rules, in this order.";
     binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
       "super+Return" = "ghostty";
-    } "`bind()`: a shell command for each key.";
+    } "`bind()`: a shell command or a Lua function for each key.";
+    hooks = list hook [
+      {
+        on = "session";
+        lua = ''if new.locked and not old.locked then shale.spawn("playerctl pause") end'';
+      }
+    ] "`on()`: Lua functions that shale calls after a change.";
     autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
     idle = list idle [
       {
@@ -230,6 +266,12 @@ in
       default = "";
       example = ''require("rules").setup()'';
       description = "Lua at the end of `init.lua`.";
+    };
+    plugins = mkOption {
+      type = types.attrsOf plugin;
+      default = { };
+      example = lib.literalExpression "{ smart_gaps.src = ./plugins/smart_gaps; }";
+      description = "`plugin()`: folders of Lua by name. They load in the order of the names. The other options overrule them: `rules` stand above the plugins in the file, the rest below.";
     };
     luaModules = mkOption {
       type = types.attrsOf (types.either types.path types.lines);
