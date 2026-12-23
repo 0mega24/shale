@@ -387,14 +387,7 @@ bool shale_tree_add_floating_toplevel_on_desktop(struct shale_server *server,
 		return false;
 	}
 	struct shale_node *n = shale_make_node(server);
-	if (n == NULL) {
-		return false;
-	}
 	struct shale_floating_entry *entry = shale_xcalloc(1, sizeof(*entry));
-	if (entry == NULL) {
-		free(n);
-		return false;
-	}
 	n->client = toplevel;
 	n->state = NODE_FLOATING;
 	n->rectangle = fit_box_to_bounds(box, shale_desktop_layout_rect(d));
@@ -927,9 +920,6 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 	struct shale_node *old_parent = target->parent;
 	bool was_first = shale_is_first_child(target);
 	struct shale_node **leaves = (struct shale_node **)shale_xcalloc(count, sizeof(*leaves));
-	if (leaves == NULL) {
-		return false;
-	}
 
 	bool target_first = dir == DIR_EAST || dir == DIR_SOUTH;
 	int target_index = count - 1;

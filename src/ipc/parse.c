@@ -973,8 +973,6 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			out->stack = true;
 		} else if (strcmp(a, "--windows") == 0) {
 			out->windows = true;
-		} else if (strcmp(a, "--names") == 0) {
-			out->names = true;
 		} else if (strcmp(a, "--effects") == 0) {
 			out->effects = true;
 		} else if (strcmp(a, "--perf") == 0) {

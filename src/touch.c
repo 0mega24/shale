@@ -431,7 +431,6 @@ struct shale_touch_device {
 static void touch_device_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_touch_device *dev = wl_container_of(listener, dev, destroy);
-	dev->server->touch_device_count--;
 	shale_input_update_capabilities(dev->server);
 	wl_list_remove(&dev->destroy.link);
 	free(dev);
@@ -439,7 +438,6 @@ static void touch_device_destroy(struct wl_listener *listener, void *data) {
 
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device) {
 	wlr_cursor_attach_input_device(server->cursor, device);
-	server->touch_device_count++;
 
 	struct shale_touch_device *dev = shale_xcalloc(1, sizeof(*dev));
 	dev->server = server;
@@ -449,7 +447,6 @@ void shale_touch_new_input(struct shale_server *server, struct wlr_input_device 
 
 void shale_touch_init(struct shale_server *server) {
 	wl_list_init(&server->touch_points);
-	server->touch_device_count = 0;
 
 	server->cursor_touch_down.notify = cursor_touch_down;
 	wl_signal_add(&server->cursor->events.touch_down, &server->cursor_touch_down);

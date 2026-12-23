@@ -225,8 +225,7 @@ bool shale_protocols_shortcuts_inhibited(struct shale_server *server) {
 	bool inhibited = false;
 	struct wlr_keyboard_shortcuts_inhibitor_v1 *entry;
 	wl_list_for_each(entry, &p->shortcuts_manager->inhibitors, link) {
-		bool active = entry->seat == server->seat && allowed &&
-			      entry->seat == server->seat && entry->surface == focused &&
+		bool active = entry->seat == server->seat && allowed && entry->surface == focused &&
 			      focused != p->shortcuts_suspended_surface;
 		if (active && !entry->active) {
 			shale_bindings_stop_repeat(server);

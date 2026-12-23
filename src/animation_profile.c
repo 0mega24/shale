@@ -352,8 +352,8 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 		}
 	}
 
-	if (!spec.allow_scale_fullscreen && kind != SHALE_ANIM_KIND_GEOMETRY &&
-	    toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN) {
+	if (kind != SHALE_ANIM_KIND_GEOMETRY && toplevel->node != NULL &&
+	    toplevel->node->state == NODE_FULLSCREEN) {
 		spec.tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	return spec;

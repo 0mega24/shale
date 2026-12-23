@@ -181,10 +181,6 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	a.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
 	b.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
 	CHECK(a.scene_tree != NULL && b.scene_tree != NULL);
-	wl_list_init(&a.corner_masks);
-	wl_list_init(&b.corner_masks);
-	a.corner_masks_initialized = true;
-	b.corner_masks_initialized = true;
 	left->client = &a;
 	right->client = &b;
 	a.last_outer_box = left->rectangle;
@@ -215,8 +211,6 @@ static void test_instant_show_cancels_running_hide(void) {
 	struct shale_toplevel t = {.server = &server, .node = n};
 	t.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
 	CHECK(t.scene_tree != NULL);
-	wl_list_init(&t.corner_masks);
-	t.corner_masks_initialized = true;
 	n->client = &t;
 	t.last_outer_box = n->rectangle;
 	t.has_outer_box = true;
@@ -272,8 +266,6 @@ static void test_edge_drop_changes_split_orientation(void) {
 	    .node = moving,
 	};
 	toplevel.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
-	wl_list_init(&toplevel.corner_masks);
-	toplevel.corner_masks_initialized = true;
 	moving->client = &toplevel;
 	toplevel.last_outer_box = moving->rectangle;
 	toplevel.has_outer_box = true;
@@ -1171,8 +1163,6 @@ static void test_remove_floating_toplevel_purges_history(void) {
 static void init_focus_toplevel(struct shale_server *server, struct shale_toplevel *top) {
 	top->server = server;
 	top->scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_TILED_NORMAL));
-	wl_list_init(&top->corner_masks);
-	top->corner_masks_initialized = true;
 }
 
 static struct shale_toplevel *add_tiled(struct shale_server *server, struct shale_toplevel *top) {
@@ -2503,8 +2493,6 @@ static void test_desktop_reshow_keeps_window_state(void) {
 	struct shale_monitor *m = f.server.mon;
 	struct shale_desktop *home = m->desk;
 	home->layout = DESKTOP_MONOCLE;
-	wl_list_init(&f.top.corner_masks);
-	f.top.corner_masks_initialized = true;
 	shale_border_update(&f.top, false);
 	CHECK(!any_border_enabled(&f.top));
 

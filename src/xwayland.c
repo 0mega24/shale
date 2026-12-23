@@ -171,7 +171,6 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
 	shale_overview_request_rebuild(toplevel->server);
-	shale_corner_update(toplevel);
 }
 
 static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
@@ -228,7 +227,6 @@ static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
 		wl_list_remove(&toplevel->commit.link);
 	}
 	if (toplevel->scene_tree != NULL) {
-		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
 		toplevel->content_tree = NULL;
@@ -542,7 +540,6 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	if (toplevel->scene_tree != NULL) {
 		xwayland_toplevel_unmap(toplevel);
 		wl_list_remove(&toplevel->commit.link);
-		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
 		toplevel->content_tree = NULL;
@@ -657,8 +654,6 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 		return;
 	}
 	wl_list_insert(&server->capture_toplevels, &toplevel->capture_link);
-	wl_list_init(&toplevel->corner_masks);
-	toplevel->corner_masks_initialized = true;
 	surface->data = toplevel;
 
 	toplevel->destroy.notify = xwayland_surface_destroy;

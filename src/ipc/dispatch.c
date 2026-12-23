@@ -1329,12 +1329,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 	}
 	if (cmd->effects) {
 		const char *rname = renderer_name(server->renderer);
-		bool corner_sdf_enabled =
-		    shale_config_get_bool(server, "corner.sdf.enabled", false);
-		const char *corner_visual = "scenefx";
-		if (strcmp(rname, "gles2") == 0 && corner_sdf_enabled) {
-			corner_visual = "sdf";
-		}
 		struct shale_desktop *focused_desktop = shale_focused_desktop(server);
 		bool opacity_enabled = shale_config_get_bool_for_desktop(server, focused_desktop,
 									 "opacity.enabled", true);
@@ -1371,8 +1365,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 		    shale_config_get_int_for_desktop(server, d, "animation.move", 0);
 		int animation_resize =
 		    shale_config_get_int_for_desktop(server, d, "animation.resize", 0);
-		int animation_workspace =
-		    shale_config_get_int_for_desktop(server, d, "animation.workspace", 0);
 		if (animation_window_open < 0) {
 			animation_window_open = 0;
 		}
@@ -1384,9 +1376,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 		}
 		if (animation_resize < 0) {
 			animation_resize = 0;
-		}
-		if (animation_workspace < 0) {
-			animation_workspace = 0;
 		}
 		const char *animation_profile =
 		    shale_config_get_for_desktop(server, d, "animation.profile");
@@ -1403,7 +1392,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		}
 		const char *animation_text = "false";
 		if (animation_window_open > 0 || animation_window_close > 0 || animation_move > 0 ||
-		    animation_resize > 0 || animation_workspace > 0) {
+		    animation_resize > 0) {
 			animation_text = "true";
 		}
 		struct strbuf sb;
@@ -1417,13 +1406,12 @@ static struct ipc_response exec_query(struct shale_server *server,
 		json_escape_append(&sb, blur_exclude);
 		sb_appendf(&sb,
 			   ",\"excluded\":%d},"
-			   "\"corner\":{\"configured_radius\":%d,\"visual\":\"%s\"},"
+			   "\"corner\":{\"configured_radius\":%d},"
 			   "\"animation\":{\"enabled\":%s,\"window_open\":%d,"
 			   "\"window_close\":%d,\"move\":%d,\"resize\":%d,"
-			   "\"workspace\":%d,\"profile\":",
-			   blur_excluded, corner_radius, corner_visual, animation_text,
-			   animation_window_open, animation_window_close, animation_move,
-			   animation_resize, animation_workspace);
+			   "\"profile\":",
+			   blur_excluded, corner_radius, animation_text, animation_window_open,
+			   animation_window_close, animation_move, animation_resize);
 		json_escape_append(&sb, animation_profile);
 		sb_append(&sb, "}}");
 		return resp_ok(sb.data);

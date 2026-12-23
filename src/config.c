@@ -15,14 +15,13 @@ enum config_type {
 	CONFIG_INT,
 	CONFIG_DOUBLE,
 	CONFIG_BOOL,
-	CONFIG_COLOR,		/* #RRGGBB or #RRGGBBAA */
-	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
-	CONFIG_CURSOR_SIZE,	/* integer 8 to 256 */
-	CONFIG_ACCEL_PROFILE,	/* "adaptive", "flat" or empty */
-	CONFIG_CURVE,		/* an animation curve, or empty */
-	CONFIG_BOOL_AUTO,	/* a boolean or "auto" */
-	CONFIG_STATE,		/* rule state */
-	CONFIG_LAYER,		/* rule layer */
+	CONFIG_COLOR,	      /* #RRGGBB or #RRGGBBAA */
+	CONFIG_CURSOR_SIZE,   /* integer 8 to 256 */
+	CONFIG_ACCEL_PROFILE, /* "adaptive", "flat" or empty */
+	CONFIG_CURVE,	      /* an animation curve, or empty */
+	CONFIG_BOOL_AUTO,     /* a boolean or "auto" */
+	CONFIG_STATE,	      /* rule state */
+	CONFIG_LAYER,	      /* rule layer */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -93,16 +92,12 @@ static const struct default_kv defaults[] = {
     {"dim_inactive.unfocused_color", "#000000FF", CONFIG_COLOR},
     {"dim_inactive.urgent_color", "#900000FF", CONFIG_COLOR},
     {"corner.radius", "0", CONFIG_INT},
-    {"corner.sdf.enabled", "false", CONFIG_BOOL},
-    /* reserved: inert since the SDF pass replaced scene masks */
-    {"corner.mask_color", "#00000000", CONFIG_COLOR},
     {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
     {"animation.window_open", "0", CONFIG_INT},
     {"animation.window_close", "0", CONFIG_INT},
     {"animation.move", "0", CONFIG_INT},
     {"animation.resize", "0", CONFIG_INT},
-    {"animation.workspace", "0", CONFIG_INT},
     {"animation.profile", "default", CONFIG_STRING},
     {"animation.curve", "", CONFIG_CURVE},
     {"scratchpad.spawn_command", "alacritty --class=shale-scratch", CONFIG_STRING},
@@ -151,8 +146,6 @@ static const struct default_kv defaults[] = {
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
     {"layout.min_window_height_ratio", "0.10", CONFIG_DOUBLE},
-    /* reserved: float is the only overflow behavior (F-14) */
-    {"bsp.overflow_policy", "float", CONFIG_OVERFLOW_POLICY},
     {"session.vt_switching", "true", CONFIG_BOOL},
     {"focus_follows_pointer", "false", CONFIG_BOOL},
     {"pointer_follows_focus", "false", CONFIG_BOOL},
@@ -198,7 +191,6 @@ static const struct rule_option {
     {"follow", CONFIG_BOOL},
     {"focus", CONFIG_BOOL},
     {"sticky", CONFIG_BOOL},
-    {"private", CONFIG_BOOL},
     {"locked", CONFIG_BOOL},
     {"marked", CONFIG_BOOL},
     {"urgent", CONFIG_BOOL},
@@ -315,8 +307,6 @@ static bool value_fits(enum config_type type, const char *value) {
 	case CONFIG_ACCEL_PROFILE:
 		return value[0] == '\0' || strcmp(value, "adaptive") == 0 ||
 		       strcmp(value, "flat") == 0;
-	case CONFIG_OVERFLOW_POLICY:
-		return strcmp(value, "float") == 0;
 	case CONFIG_CURSOR_SIZE: {
 		long v = strtol(value, &end, 10);
 		return end != value && *end == '\0' && v >= 8 && v <= 256;

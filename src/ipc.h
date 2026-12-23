@@ -49,7 +49,6 @@ enum ipc_sel_filter {
 	FILT_LEAF,
 	FILT_WINDOW,
 	FILT_STICKY,
-	FILT_PRIVATE,
 	FILT_LOCKED,
 	FILT_MARKED,
 	FILT_SCRATCH,
@@ -202,7 +201,7 @@ struct ipc_group_command {
 };
 
 struct ipc_query_command {
-	bool nodes, desktops, monitors, tree, history, stack, windows, names, effects, perf, blur;
+	bool nodes, desktops, monitors, tree, history, stack, windows, effects, perf, blur;
 	bool roles, groups;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
@@ -328,8 +327,6 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 						       const struct ipc_selector *sel);
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel);
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel);
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel);
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
 			     struct shale_ipc_connection *conn);

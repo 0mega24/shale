@@ -9,6 +9,18 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-22 Settings and options without an effect
+
+Last commit with them: 74e0af8.
+Lost: nothing. `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color` and
+`bsp.overflow_policy` changed no pixel and no layout, `query --names` changed no output, and no code
+acted on the `private` window flag.
+Config change: delete the four settings, the `private` key of `rule()` and each bind with
+`node -g private`. A config that still has one gets a reported error, and the rest applies.
+Changed output: `query --effects` has no `corner.visual`, it and `query -T` have no `workspace`
+duration, and `query --roles` has no `collapsed_onto_monitor_id`, which was always empty.
+Names: `animation.workspace` `corner.sdf` `corner.mask_color` `overflow_policy` `-g private` `NODE_FLAG_PRIVATE` `collapsed_onto_monitor_id` `corner_mask` `shale_corner_update`
+
 ## 2026-12-22 Settings for xdg-desktop-portal-wlr
 
 Decision: roadmap.md, 2026-12-22, point 11. Last commit with it: 784a003.

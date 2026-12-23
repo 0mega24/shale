@@ -42,11 +42,6 @@ struct shale_popup {
 	struct wl_listener destroy;
 };
 
-struct shale_corner_mask {
-	struct wlr_scene_rect *rect;
-	struct wl_list link;
-};
-
 struct opacity_ctx {
 	float opacity;
 };
@@ -61,7 +56,6 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
 	struct opacity_ctx *ctx = data;
@@ -402,7 +396,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 
 static bool animation_equal(struct shale_animation_effect a, struct shale_animation_effect b) {
 	return a.window_open == b.window_open && a.window_close == b.window_close &&
-	       a.move == b.move && a.resize == b.resize && a.workspace == b.workspace;
+	       a.move == b.move && a.resize == b.resize;
 }
 
 static uint32_t now_msec(void) {
@@ -656,7 +650,6 @@ void shale_layer_animation_apply(struct shale_layer_surface *surface) {
 struct shale_close_snapshot_buffer {
 	struct wlr_scene_buffer *node;
 	struct wlr_box orig; /* snapshot-relative geometry */
-	struct wlr_box clip;
 };
 
 struct shale_close_snapshot {
@@ -712,8 +705,6 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 
 	struct shale_close_snapshot_buffer *rec = &snap->buffers[snap->buffer_count++];
 	rec->node = copy;
-	/* Captured buffer is already cropped. */
-	rec->clip = (struct wlr_box){0};
 	rec->orig = (struct wlr_box){
 	    .x = relative_x,
 	    .y = relative_y,
@@ -741,9 +732,6 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 		return false;
 	}
 	struct shale_close_snapshot *snap = shale_xcalloc(1, sizeof(*snap));
-	if (snap == NULL) {
-		return false;
-	}
 	snap->tree = wlr_scene_tree_create(parent);
 	if (snap->tree == NULL) {
 		free(snap);
@@ -824,16 +812,6 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 			shale_scene_buffer_restore_clip(rec->node);
 			wlr_scene_node_set_position(&rec->node->node, x, y);
 			wlr_scene_buffer_set_dest_size(rec->node, w, h);
-			if (!wlr_box_empty(&rec->clip)) {
-				shale_scene_buffer_set_corner_clip(
-				    rec->node,
-				    &(struct wlr_box){
-					.x = (int)lround(rec->clip.x * scale_x),
-					.y = (int)lround(rec->clip.y * scale_y),
-					.width = (int)lround(rec->clip.width * scale_x),
-					.height = (int)lround(rec->clip.height * scale_y),
-				    });
-			}
 		}
 	}
 	if (done) {
@@ -1088,18 +1066,6 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	    spec.opacity_to, spec.duration_ms, spec.curve);
 }
 
-static void corner_masks_clear(struct shale_toplevel *toplevel) {
-	if (!toplevel->corner_masks_initialized) {
-		return;
-	}
-	struct shale_corner_mask *mask, *tmp;
-	wl_list_for_each_safe(mask, tmp, &toplevel->corner_masks, link) {
-		wl_list_remove(&mask->link);
-		wlr_scene_node_destroy(&mask->rect->node);
-		free(mask);
-	}
-}
-
 static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return NULL;
@@ -1176,19 +1142,6 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	if (toplevel->dim_overlay != NULL) {
 		wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 	}
-	if (toplevel->corner_masks_initialized) {
-		struct shale_corner_mask *mask;
-		wl_list_for_each(mask, &toplevel->corner_masks, link) {
-			wlr_scene_node_raise_to_top(&mask->rect->node);
-		}
-	}
-}
-
-void shale_corner_update(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
-	corner_masks_clear(toplevel);
 }
 
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
@@ -1250,7 +1203,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		toplevel->applied_blur = blur;
 		toplevel->applied_animation = animation;
 	}
-	shale_corner_update(toplevel);
 	restack_toplevel_effects(toplevel);
 }
 
@@ -1499,7 +1451,6 @@ void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel) {
 	/* Detach listeners before handle destruction emits a signal. */
 	if (toplevel->foreign_handle != NULL) {
 		foreign_unlink_listeners(toplevel);
-		toplevel->foreign_output = NULL;
 		wlr_foreign_toplevel_handle_v1_destroy(toplevel->foreign_handle);
 		toplevel->foreign_handle = NULL;
 	}
@@ -1516,7 +1467,6 @@ static void foreign_handle_destroy(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, toplevel, foreign_handle_destroy);
 	foreign_unlink_listeners(toplevel);
 	toplevel->foreign_handle = NULL;
-	toplevel->foreign_output = NULL;
 }
 
 static void ext_foreign_handle_destroy(struct wl_listener *listener, void *data) {
@@ -2270,7 +2220,6 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		}
 	}
 	apply_rule_flag(toplevel, "sticky", NODE_FLAG_STICKY);
-	apply_rule_flag(toplevel, "private", NODE_FLAG_PRIVATE);
 	apply_rule_flag(toplevel, "locked", NODE_FLAG_LOCKED);
 	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
@@ -2353,7 +2302,6 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
 	shale_overview_request_rebuild(toplevel->server);
-	corner_masks_clear(toplevel);
 	shale_pointer_rebase(toplevel->server);
 }
 
@@ -2553,7 +2501,6 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	toplevel->icon = NULL;
 
 	wl_list_remove(&toplevel->capture_link);
-	corner_masks_clear(toplevel);
 	if (toplevel->scene_tree != NULL) {
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 	}
@@ -2702,8 +2649,6 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	toplevel->scene_tree->node.data = toplevel;
 	toplevel->content_tree->node.data = toplevel;
 	xdg_toplevel->base->data = toplevel->content_tree;
-	wl_list_init(&toplevel->corner_masks);
-	toplevel->corner_masks_initialized = true;
 
 	toplevel->map.notify = toplevel_map;
 	wl_signal_add(&xdg_toplevel->base->surface->events.map, &toplevel->map);

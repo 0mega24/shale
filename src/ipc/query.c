@@ -46,11 +46,10 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb,
 		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 		   "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
-		   "\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":",
+		   "\"move\":%d,\"resize\":%d,\"profile\":",
 		   shale_node_effective_opacity(server, n),
 		   shale_node_effective_corner_radius(server, n), blur_enabled,
-		   animation.window_open, animation.window_close, animation.move, animation.resize,
-		   animation.workspace);
+		   animation.window_open, animation.window_close, animation.move, animation.resize);
 	json_escape_append(sb, animation_profile);
 	sb_append(sb, "}},");
 
@@ -469,9 +468,6 @@ static void append_role(struct shale_monitor_role *role, void *data) {
 	} else {
 		sb_append(ctx->sb, ",\"live_monitor_id\":\"\"");
 	}
-	/* Kept for the frozen shape: a collapsed role's desktops follow their home tag, not one id.
-	 */
-	sb_append(ctx->sb, ",\"collapsed_onto_monitor_id\":\"\"");
 	sb_append(ctx->sb, "}");
 }
 
