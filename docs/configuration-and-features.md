@@ -574,7 +574,7 @@ to no action.
 | --- | --- | --- | --- |
 | `opacity.enabled` | boolean | `true` | Master per-window opacity switch |
 | `opacity.default` | number | `1.0` | Window opacity, clamped to 0–1 |
-| `blur.enabled` | boolean | `false` | Enable SceneFX backdrop blur |
+| `blur.enabled` | boolean | `false` | Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them |
 | `blur.strength` | number | `-1` | `-1` means full/default; otherwise 0–10 mapped to 0–1 |
 | `blur.exclude` | pattern list | empty | Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs |
 | `blur.xray` | boolean | `false` | Use optimized bottom-layer blur sampling |

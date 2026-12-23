@@ -46,7 +46,7 @@
    "key": "blur.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Enable SceneFX backdrop blur"
+   "help": "Enable SceneFX backdrop blur. A window also needs a rule: `rule(\"*\", {blur = true})` for all of them"
   },
   {
    "key": "blur.exclude",

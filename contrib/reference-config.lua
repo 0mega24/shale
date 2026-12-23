@@ -76,7 +76,7 @@ config({
     ["blur.brightness"] = 0.9,
     -- number: Blur contrast, clamped to 0–2
     ["blur.contrast"] = 0.9,
-    -- boolean: Enable SceneFX backdrop blur
+    -- boolean: Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them
     ["blur.enabled"] = false,
     -- pattern list: Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs
     ["blur.exclude"] = "",
