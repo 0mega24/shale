@@ -937,6 +937,9 @@ struct shale_output {
 
 	struct shale_monitor *monitor;
 
+	/* The name that the monitor had when a mirror or a disabled output lost it. */
+	char name[128];
+
 	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
 	 * its latest committed buffer while anything mirrors it. */
 	struct shale_output *mirror_source;
