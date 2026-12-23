@@ -166,6 +166,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
 	r->layer = toplevel->layer;
 	r->flags = toplevel->flags;
+	r->private = toplevel->is_private;
 	if (n == NULL) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;
@@ -300,6 +301,7 @@ static const struct shale_record_field window_fields[] = {
     FIELD(window, box, BOX),
     WORDS(window, layer, WORD, ipc_layers),
     WORDS(window, flags, FLAGS, ipc_node_flags),
+    FIELD(window, private, BOOL),
 };
 static const struct shale_record_field focus_fields[] = {
     FIELD(focus, window, ID),
