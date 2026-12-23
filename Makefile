@@ -213,8 +213,8 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 ##@ Analysis (reports, not gates)
 .PHONY: size complexity dupes dupes-check cppcheck coverage iwyu bench
 # LOWPRIO=0, or other work on the machine changes the numbers more than it must.
-bench: build-release ## CPU per frame, and wakeups in an idle minute (LOWPRIO=0; docs/performance.md)
-	$(DEV) scripts/bench.py $(B)-release
+bench: build-release ## CPU per frame, and wakeups in an idle minute; ARGS=--effects: GPU per effect (LOWPRIO=0; docs/performance.md)
+	$(DEV) scripts/bench.py $(ARGS) $(B)-release
 
 size: ## Files and lines per area
 	@for area in src shalec test scripts docs; do \

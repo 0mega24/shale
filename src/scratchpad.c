@@ -166,11 +166,12 @@ static struct shale_scratchpad_entry *find_for_profile(struct shale_server *serv
 	return NULL;
 }
 
-/* A scratchpad window shows only while it has the keyboard or waits for it. */
+/* A scratchpad window shows only while it, or a dialog of it, has the keyboard or waits for it. */
 void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except) {
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		if (entry->toplevel != except && entry->toplevel->scene_tree->node.enabled) {
+		if (entry->toplevel->scene_tree->node.enabled &&
+		    !shale_toplevel_in_family_of(except, entry->toplevel)) {
 			shale_toplevel_set_visible(entry->toplevel, false);
 		}
 	}
@@ -203,11 +204,10 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	/* Resolve the target before the show animation captures its box. */
 	position_entry(server, toplevel, true);
 	shale_toplevel_set_visible(toplevel, true);
+	server->scratchpad.last_shown = toplevel;
 	shale_toplevel_show_for_focus(toplevel);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
-	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
-	shale_xwayland_restack(server);
-	server->scratchpad.last_shown = toplevel;
+	shale_scene_restack(server); /* also when the focus has to wait */
 }
 
 static bool is_focused_visible_scratch(struct shale_server *server,

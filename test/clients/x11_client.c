@@ -3,6 +3,7 @@
  *
  * - open NAME [fixed|menu]: a window with this class; fixed: of one size, so it floats; menu:
  * override-redirect. Says mapped NAME.
+ * - open NAME child PARENT: a dialog of the window PARENT (WM_TRANSIENT_FOR).
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
@@ -56,7 +57,7 @@ static void window_destroy(struct window **at) {
 	free(w);
 }
 
-static void window_create(const char *name, bool fixed, bool menu) {
+static void window_create(const char *name, const xcb_window_t *parent, const char *kind) {
 	struct window *w = calloc(1, sizeof(*w));
 	if (w == NULL) {
 		fail("out of memory");
@@ -66,7 +67,7 @@ static void window_create(const char *name, bool fixed, bool menu) {
 	w->next = windows;
 	windows = w;
 	const uint32_t values[] = {
-	    screen->white_pixel, menu,
+	    screen->white_pixel, kind[0] == 'm',
 	    XCB_EVENT_MASK_STRUCTURE_NOTIFY |
 		(listening ? XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
 				 XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
@@ -84,7 +85,11 @@ static void window_create(const char *name, bool fixed, bool menu) {
 			    XCB_ATOM_STRING, 8, (uint32_t)(2 * length), class);
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id, protocols, XCB_ATOM_ATOM, 32,
 			    1, &delete_window);
-	if (fixed) {
+	if (parent != NULL) {
+		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id,
+				    XCB_ATOM_WM_TRANSIENT_FOR, XCB_ATOM_WINDOW, 32, 1, parent);
+	}
+	if (kind[0] == 'f') {
 		uint32_t hints[18] = {[0] = 1u << 4 | 1u << 5, /* minimum and maximum size */
 				      [5] = 200,
 				      [6] = 150,
@@ -103,8 +108,12 @@ static bool run_command(int argc, char **argv) {
 	}
 	if (strcmp(argv[0], "open") == 0) {
 		if (*find_window(argv[1], 0) == NULL) {
-			window_create(argv[1], argc > 2 && argv[2][0] == 'f',
-				      argc > 2 && argv[2][0] == 'm');
+			struct window *parent = argc > 3 ? *find_window(argv[3], 0) : NULL;
+			if (argc > 3 && parent == NULL) {
+				return false;
+			}
+			window_create(argv[1], parent != NULL ? &parent->id : NULL,
+				      argc > 2 ? argv[2] : "");
 		}
 		xcb_map_window(connection, (*find_window(argv[1], 0))->id);
 		return true;
