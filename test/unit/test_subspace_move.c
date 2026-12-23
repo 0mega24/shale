@@ -18,16 +18,6 @@ static int failures = 0;
 		}                                                                                  \
 	} while (0)
 
-static void free_tree(struct shale_node *n) {
-	if (n == NULL) {
-		return;
-	}
-	free_tree(n->first_child);
-	free_tree(n->second_child);
-	free(n->presel);
-	free(n);
-}
-
 static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
@@ -44,10 +34,6 @@ static void setup_server(struct shale_server *server) {
 
 static void teardown_server(struct shale_server *server) {
 	CHECK(shale_model_check(server));
-	struct shale_subspace *d;
-	wl_list_for_each(d, &server->subspaces, line) {
-		free_tree(d->root);
-	}
 	shale_placement_finish(server);
 	wlr_scene_node_destroy(&server->scene->tree.node);
 	shale_anim_profile_store_finish(server);

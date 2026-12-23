@@ -147,15 +147,20 @@ A client that asks for no border gets none. Its corners and its shadow stay.
 
 ## Windows
 
-**Place of a window out of the tree.** A tiled window that floats or goes fullscreen leaves an empty leaf in the
-tree (`place`, `place_of`), and returns into it. Open, close, swap, flip and resize change the tree around the
-leaf, so it needs no update. The leaf of a fullscreen window has its space: the others do not redraw twice for
-each video. The leaf of a floating window has none: `apply_layout_edges` gives the split to the other child.
-The walks over the leaves (`shale_first_extrema`, `shale_next_leaf`) skip a place, so no query, selector, focus
-or rotation finds one. What works on the split of a node uses `shale_node_outer`, which goes past the splits
-that do not show. A place is on the subspace of its window. It ends when the window closes, moves to another
-subspace or becomes a scratchpad. It wins over a
-preselection.
+**The tree.** Core has the only tree of a subspace and makes each decision about it: where a window opens, what a close,
+a swap, a drop, a move by keyboard, a resize, a rotation or a preselection does, and each box. `src/window/tree.c` calls
+core, and then `shale_tree_relayout_monitor` (`tree_layout.c`) applies the answer: it gives core the free area and the
+minimum sizes, copies the trees, and gives each window its box, with gaps. It does that for hidden subspaces too, so
+their windows have the right box before they show.
+
+A `shale_node` is a copy of a cell or a split, for the code that reads the tree. Only `tree_copy.c` writes it. Its
+`core_node` is the id in core. A node stays with its cell, and moves with its window when the window gets a new cell.
+A preselected space is no cell in core. In the copy it is an empty node, with a split above it, and both have the id of
+the cell that keeps the space (`space_of`).
+
+**Place of a window out of the tree.** A window that floats or goes fullscreen keeps its cell in core and returns into it.
+The copy has no node there, so no query, selector, focus or rotation finds one. The cell of a fullscreen window has its
+space: the others do not redraw twice for each video. The cell of a floating window has none.
 
 **Maximize.** A maximize request of a client counts only for a floating window: Firefox asks for it before it
 maps, and a tile that got it covered the others. The request still gets its answer. The user decides over the
@@ -200,7 +205,7 @@ every backend has looked again. Only a monitor that is still absent then counts 
 Nothing keeps a history of where a subspace was. So each unplug and replug, in any order, ends at the same place,
 and no step has to return something. A monitor stays in memory for good (`server->known_monitors`) with its id,
 subspaces and what it showed last. `home` is the monitor that a subspace goes back to. With
-`SHALE_CHECK_MODEL=1` each turn compares the monitors with core (`shale_placement_check`).
+`SHALE_CHECK_MODEL=1` each turn compares the monitors and the trees with core (`shale_model_check`).
 
 **Only monitors that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody
 would see the windows of a laptop with a closed lid.

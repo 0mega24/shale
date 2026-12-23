@@ -21,16 +21,6 @@ static int failures = 0;
 		}                                                                                  \
 	} while (0)
 
-static void free_tree(struct shale_node *n) {
-	if (n == NULL) {
-		return;
-	}
-	free_tree(n->first_child);
-	free_tree(n->second_child);
-	free(n->presel);
-	free(n);
-}
-
 static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
@@ -46,10 +36,6 @@ static void setup_server(struct shale_server *server) {
 
 static void teardown_server(struct shale_server *server) {
 	CHECK(shale_model_check(server));
-	struct shale_subspace *d;
-	wl_list_for_each(d, &server->subspaces, line) {
-		free_tree(d->root);
-	}
 	shale_placement_finish(server);
 	wlr_scene_node_destroy(&server->scene->tree.node);
 	shale_anim_profile_store_finish(server);
@@ -59,13 +45,10 @@ static void teardown_server(struct shale_server *server) {
 /* A tiled window on the subspace m shows. */
 static void add_window(struct shale_server *server, struct shale_toplevel *t,
 		       struct shale_monitor *m) {
-	struct shale_monitor *mon = server->mon;
-	server->mon = m;
-	shale_tree_insert_receptacle(server);
-	*t = (struct shale_toplevel){.server = server, .node = m->subspace->focus};
-	t->node->client = t;
+	*t = (struct shale_toplevel){.server = server};
 	t->scene_tree = wlr_scene_tree_create(&server->scene->tree);
-	server->mon = mon;
+	t->content_tree = wlr_scene_tree_create(t->scene_tree);
+	shale_tree_insert_toplevel_on_subspace(server, t, m->subspace);
 }
 
 static bool in_list(struct shale_server *s, struct shale_monitor *want) {
@@ -126,11 +109,17 @@ static void run(const struct row *row, int first, bool stranger) {
 	CHECK(shale_model_check(&s));
 
 	int order[2] = {first, 1 - first};
+	struct wlr_box boxes[2] = {0};
 	for (int k = 0; k < 2; k++) {
+		boxes[0] = t[0].node->rectangle;
+		boxes[1] = t[1].node->rectangle;
 		shale_monitor_unbind_output(&s, out[order[k]].monitor);
 		CHECK(shale_model_check(&s));
 		check_focused_monitor(&s);
 	}
+	/* With no monitor a window keeps its box. */
+	CHECK(wlr_box_equal(&boxes[0], &t[0].node->rectangle));
+	CHECK(wlr_box_equal(&boxes[1], &t[1].node->rectangle));
 	/* The placeholder: no output anywhere, every client kept. */
 	for (struct shale_monitor *p = s.mon_head; p != NULL; p = p->next) {
 		CHECK(p->output == NULL);

@@ -185,11 +185,11 @@ config({
 
     -- layout
     -- integer px: Absolute minimum used by split feasibility
-    ["layout.min_window_height"] = "60",
+    ["layout.min_window_height"] = 60,
     -- number: Output-relative height floor
     ["layout.min_window_height_ratio"] = 0.10,
     -- integer px: Absolute minimum used by split feasibility
-    ["layout.min_window_width"] = "80",
+    ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
 

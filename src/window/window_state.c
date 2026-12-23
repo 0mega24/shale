@@ -95,6 +95,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			top->fullscreen_from_tiled =
 			    top->maximize_restore_state == NODE_TILED ||
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
+			shale_placement_tell(top);
 			if (d) { /* its place has space again */
 				shale_tree_relayout_monitor(top->server, d->monitor);
 			}
@@ -107,7 +108,6 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			}
 			top->state = top->maximize_restore_state;
 			shale_tree_reattach_toplevel_on_subspace(top->server, top, d);
-			shale_tree_relayout_monitor(top->server, d->monitor);
 		} else {
 			shale_toplevel_apply_outer_box_immediate(top, shale_placement_box(top));
 			shale_border_update(top, shale_toplevel_is_focused(top->server, top));

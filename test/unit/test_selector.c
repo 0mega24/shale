@@ -57,6 +57,10 @@ static void build_grid(struct shale_server *server) {
 	shale_monitor_bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
 	server->mon->subspace->root = root;
 	server->mon->subspace->focus = nw;
+	struct shale_node *nodes[] = {nw, ne, sw, se, west, east, root};
+	for (size_t i = 0; i < sizeof(nodes) / sizeof(*nodes); i++) {
+		nodes[i]->subspace = server->mon->subspace;
+	}
 }
 
 static void free_tree(struct shale_node *n) {
@@ -165,6 +169,8 @@ static void test_directional_filter_is_applied_during_search(void) {
 static void test_directional_crosses_active_monitors(void) {
 	struct shale_server server;
 	build_grid(&server);
+	struct shale_subspace *grid = server.mon->subspace;
+	struct shale_node *root = grid->root;
 	struct shale_output output_a = {0};
 	struct shale_output output_b = {0};
 	struct shale_monitor *monitor_a =
@@ -172,7 +178,9 @@ static void test_directional_crosses_active_monitors(void) {
 	struct shale_monitor *monitor_b =
 	    shale_monitor_bind_output(&server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
 	struct shale_node *east = make_leaf(5, (struct wlr_box){200, 0, 200, 200});
+	grid->root = root; /* core has no such tree, so the monitors took it away */
 	monitor_b->subspace->root = east;
+	east->subspace = monitor_b->subspace;
 	monitor_b->subspace->focus = east;
 	server.mon = monitor_a;
 	server.mon->subspace->focus = shale_tree_find_node(&server, 2);
@@ -305,10 +313,12 @@ static void test_subspace_index_selector(void) {
 static void test_monitor_qualified_subspace_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
+	struct shale_node *root = server.mon->subspace->root;
 	struct shale_monitor *left = server.mon;
 	struct shale_output out_right = {0};
 	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
 								(struct wlr_box){200, 0, 200, 200});
+	left->subspace->root = root; /* core has no such tree, so the monitor took it away */
 	struct shale_subspace *right_two = right->subspace;
 	snprintf(left->subspace->name, sizeof(left->subspace->name), "3");
 	snprintf(right_two->name, sizeof(right_two->name), "2");

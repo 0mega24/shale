@@ -316,29 +316,6 @@ struct wlr_box shale_subspace_full_rect(struct shale_subspace *d) {
 	return shale_monitor_content_rect(d->monitor);
 }
 
-void shale_subspace_merge(struct shale_server *server, struct shale_subspace *d,
-			  struct shale_subspace *dest) {
-	bool shown = shale_subspace_shown(d);
-	bool take_focus = shown || shale_first_extrema(dest->root) == NULL;
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->subspace == d && entry->visits == 0) {
-			entry->subspace = dest;
-			shale_events_mark_window(entry->toplevel);
-		}
-	}
-	if (d->root != NULL) {
-		shale_tree_graft_subtree(server, dest, d->root);
-	}
-	if (take_focus && d->focus != NULL) {
-		dest->focus = d->focus;
-	}
-	if (shown) {
-		dest->focus_floating = d->focus_floating;
-	}
-	shale_subspace_set_visible(server, dest, dest->drawn);
-}
-
 static void focus_subspace_window(struct shale_server *server, struct shale_subspace *d);
 static void clear_keyboard_focus(struct shale_server *server);
 
@@ -641,7 +618,6 @@ static void swap_floating(struct shale_server *server, struct shale_subspace *a,
 		    (entry->subspace != a && entry->subspace != b)) {
 			continue;
 		}
-		shale_placement_tell(entry->toplevel);
 		entry->subspace = entry->subspace == a ? b : a;
 		shale_events_mark_window(entry->toplevel);
 		shale_placement_place(entry->toplevel);
@@ -668,13 +644,14 @@ bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
 	}
 	shale_placement_open(server, a);
 	shale_placement_open(server, b);
-	struct shale_node *root = a->root, *focus = a->focus;
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		shale_placement_tell(entry->toplevel); /* their boxes, before they move */
+	}
+	shale_core_subspace_swap(&server->model, a->core_subspace, b->core_subspace);
+	shale_tree_sync(server);
 	bool focus_floating = a->focus_floating;
-	a->root = b->root;
-	a->focus = b->focus;
 	a->focus_floating = b->focus_floating;
-	b->root = root;
-	b->focus = focus;
 	b->focus_floating = focus_floating;
 	swap_floating(server, a, b);
 	redraw(server, a);

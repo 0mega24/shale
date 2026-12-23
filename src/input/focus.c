@@ -35,7 +35,7 @@ void shale_subspace_note_focus(struct shale_server *server, struct shale_topleve
 			shale_subspace_set_current(server, d);
 		}
 		if (d != NULL) {
-			d->focus = toplevel->node;
+			d->focus = toplevel->node; /* core gets it below */
 			d->focus_floating = false;
 		}
 	} else if (toplevel->floating_entry != NULL) {
@@ -52,6 +52,7 @@ void shale_subspace_note_focus(struct shale_server *server, struct shale_topleve
 			server->mon = m;
 		}
 	}
+	shale_window_focus(&server->model, toplevel->core_window);
 }
 
 /* The window or layer surface that a popup, or a popup of a popup, belongs to. */

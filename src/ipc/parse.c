@@ -390,9 +390,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			act->kind = NACT_FLIP;
 			if (strcmp(argv[i], "horizontal") == 0) {
-				act->ivalue = FLIP_HORIZONTAL;
+				act->ivalue = SHALE_HORIZONTAL;
 			} else if (strcmp(argv[i], "vertical") == 0) {
-				act->ivalue = FLIP_VERTICAL;
+				act->ivalue = SHALE_VERTICAL;
 			} else {
 				snprintf(err, errlen, "invalid flip '%s'", argv[i]);
 				return false;

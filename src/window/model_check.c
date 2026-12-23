@@ -78,17 +78,6 @@ static bool check_subtree(struct shale_node *n) {
 		shale_log_error("model: leaf %u toplevel points to another node", n->id);
 		return false;
 	}
-	if (n->presel != NULL && n->presel->receptacle != NULL &&
-	    (!shale_is_leaf(n->presel->receptacle) || n->presel->receptacle->client != NULL)) {
-		shale_log_error("model: receptacle of node %u is not an empty leaf", n->id);
-		return false;
-	}
-	if (n->place != NULL || (n->place_of != NULL && (!shale_is_leaf(n) || n->client != NULL ||
-							 n->place_of->place != n))) {
-		shale_log_error("model: node %u is not the place of a window out of the tree",
-				n->id);
-		return false;
-	}
 	return (n->first_child == NULL || check_subtree(n->first_child)) &&
 	       (n->second_child == NULL || check_subtree(n->second_child));
 }
@@ -99,6 +88,10 @@ static bool check_subspace(struct shale_server *server, struct shale_subspace *d
 		return false;
 	}
 	if (d->root != NULL && !check_subtree(d->root)) {
+		return false;
+	}
+	if (server->subspaces.next != NULL && !shale_tree_is_synced(server, d)) {
+		shale_log_error("model: the tree of subspace %u is not the one of core", d->id);
 		return false;
 	}
 	if (d->focus == NULL) {
@@ -128,14 +121,6 @@ static bool check_floating(struct shale_server *server) {
 	wl_list_for_each(e, &server->floating.entries, link) {
 		if (e->subspace != NULL && !subspace_in_ring(server, e->subspace)) {
 			shale_log_error("model: floating entry subspace is not in a ring");
-			return false;
-		}
-		struct shale_node *n = e->toplevel->node;
-		if (n != NULL && n->place != NULL &&
-		    (n->place->place_of != n ||
-		     shale_node_owning_subspace(server, n->place) != e->subspace)) {
-			shale_log_error("model: the place of node %u is not on its subspace",
-					n->id);
 			return false;
 		}
 	}

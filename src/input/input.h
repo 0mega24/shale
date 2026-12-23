@@ -14,6 +14,13 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_RESIZE_TILED,
 };
 
+/* The splits beside and above or below the window, which follow the pointer. 0 = none. */
+struct shale_tiled_resize {
+	shale_id window;
+	shale_id splits[2];
+	double offsets[2]; /* from the pointer to the split */
+};
+
 enum shale_chord_flag {
 	CHORD_REPLAY = 1 << 0,	/* '~': also forward the event to the client */
 	CHORD_RELEASE = 1 << 1, /* '@': trigger on key release, not press */

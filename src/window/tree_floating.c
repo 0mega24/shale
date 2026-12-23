@@ -254,7 +254,7 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	if (toplevel->floating_entry->subspace != d) {
 		toplevel->floating_entry->subspace = d;
 		shale_events_mark_window(toplevel);
-		shale_tree_drop_places(server);
+		shale_placement_tell(toplevel);
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}

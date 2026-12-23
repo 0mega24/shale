@@ -15,17 +15,7 @@
 #include "strbuf.h"
 
 static void append_node(struct strbuf *sb, struct shale_server *server, struct shale_node *n) {
-	/* A window out of the tree does not show here, nor its place and the split of that. */
-	while (n != NULL && !shale_is_leaf(n)) {
-		if (shale_first_extrema(n->first_child) == NULL) {
-			n = n->second_child;
-		} else if (shale_first_extrema(n->second_child) == NULL) {
-			n = n->first_child;
-		} else {
-			break;
-		}
-	}
-	if (n == NULL || n->place_of != NULL) {
+	if (n == NULL) {
 		sb_append(sb, "null");
 		return;
 	}
