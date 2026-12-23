@@ -369,8 +369,7 @@ static bool transient_child_of(struct shale_toplevel *child, struct shale_toplev
 	return false;
 }
 
-/* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. */
-static bool in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
+bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	while (x != NULL && x != top->xwayland_surface) {
 		x = x->parent;
@@ -392,7 +391,7 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 		    top->node->state != NODE_FULLSCREEN || (top->node->flags & NODE_FLAG_HIDDEN)) {
 			continue;
 		}
-		return in_family_of(toplevel, top) ? NULL : top;
+		return shale_toplevel_in_family_of(toplevel, top) ? NULL : top;
 	}
 	return NULL;
 }
@@ -405,8 +404,10 @@ static void raise_transient_children(struct wl_array *pile, struct wlr_scene_tre
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &parent->server->floating.entries, link) {
 		struct shale_toplevel *child = entry->toplevel;
-		if (child == parent || !child->node || !parent->node || !child->scene_tree ||
-		    !child->scene_tree->node.enabled || child->node->layer != parent->node->layer ||
+		/* A scratchpad window has no node: it is above each layer. */
+		if (child == parent || !child->node || !child->scene_tree ||
+		    !child->scene_tree->node.enabled ||
+		    (parent->node && child->node->layer != parent->node->layer) ||
 		    !transient_child_of(child, parent)) {
 			continue;
 		}
@@ -456,16 +457,15 @@ void shale_scene_restack(struct shale_server *server) {
 	restack_floating(server, &pile, LAYER_NORMAL);
 	restack_floating(server, &pile, LAYER_ABOVE);
 	struct shale_scratchpad_entry *scratch;
-	struct shale_toplevel *front = NULL; /* the one that was shown last */
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
 		if (scratch->toplevel->scene_tree != NULL &&
 		    scratch->toplevel->scene_tree->node.enabled) {
 			raise_toplevel(&pile, scratch->toplevel);
-			front = front == NULL ? scratch->toplevel : front;
 		}
 	}
-	if (front != NULL) {
-		raise_toplevel(&pile, front);
+	struct shale_toplevel *front = server->scratchpad.last_shown;
+	if (front != NULL && front->scene_tree != NULL && front->scene_tree->node.enabled) {
+		raise_transient_children(&pile, raise_toplevel(&pile, front), front, 0);
 	}
 	raise_fullscreen_toplevels(server, &pile);
 	pile_settle(&pile);
