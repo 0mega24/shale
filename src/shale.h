@@ -182,7 +182,7 @@ struct shale_server {
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
 	bool autostart_ran;
-	struct shale_config_errors config_errors; /* wm -d, the event stream */
+	struct shale_config_errors config_errors; /* for the event stream */
 	uint32_t config_loads;			  /* with or without errors */
 	uint32_t config_call_errors;		  /* since the start, beside those of the loads */
 	bool session_listener_attached;

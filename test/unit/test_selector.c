@@ -362,15 +362,13 @@ static void test_next_prev_subspace_without_monitor(void) {
 	CHECK(ipc_selector_resolve_subspace_ptr(&server, &prev) == NULL);
 }
 
-/* All outputs gone: commands on the focused subspace fail, and the state dump shows an empty tree.
- */
+/* All outputs gone: commands on the focused subspace fail, and the tree is empty. */
 static void test_commands_without_monitor(void) {
 	struct shale_server server;
 	memset(&server, 0, sizeof(server));
 	wl_list_init(&server.floating.entries);
 	shale_config_init(&server);
 	shale_rule_init(&server);
-	wl_list_init(&server.hkd.bindings); /* the dump only lists them */
 	struct {
 		char *argv[3];
 		int argc;
@@ -380,7 +378,7 @@ static void test_commands_without_monitor(void) {
 	    {{"node", "-f", "last"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "next"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "prev"}, 3, IPC_EXEC_ERROR},
-	    {{"wm", "-d"}, 2, IPC_OK},
+	    {{"query", "-T"}, 2, IPC_OK},
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
 		struct ipc_command cmd;

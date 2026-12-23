@@ -36,7 +36,7 @@ bytes  payload   (present only when length > 0)
 
 - `status = 0`, no payload — command succeeded, nothing to report.
 - `status = 0`, payload present — command succeeded and returned data
-  (`query`, `config get`, `wm --binds`, `wm -d`).
+  (`query`, `config get`, `wm --binds`).
 - `status = 1` — the argument grammar didn't parse. Payload is a one-line
   human-readable error, no trailing newline.
 - `status = 2` — the grammar parsed but execution failed (bad selector, no
@@ -243,13 +243,12 @@ one for its type, then the global one; the device does not have to be connected.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-d`, `--dump-state` | | dump full compositor state as JSON |
 | `-q`, `--quit` | | terminate the session |
 | `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | register a hotkey binding, matched and run by shale itself |
 | `--repeat-delay` | `MS` | with `--bind`: the binding's repeat delay; `0` disables its repeat |
 | `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
 | `--unbind` | `COMBO` | remove a binding |
-| `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them |
+| `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a repeat of its own has `repeat_delay_ms` and `repeat_interval_ms` too |
 
 **Chains and tables.** A bind has up to eight chords. `;` between them makes a chain that runs once, and `:` a
 key table that stays until Escape:
@@ -307,32 +306,6 @@ has the shortcuts, buttons and scrolls work without binds.
 
 A bind fires once for a press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
 repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape in a table and a lock end a repeat.
-
-**`wm -d`:**
-
-```json
-{
-  "version": 4,
-  "type": "state",
-  "tree": { "version": 4, "type": "tree", "root": null },
-  "config": {
-    "global": {"border_width": "2", "window_gap": "0", "...": "..."},
-    "monitors": {"<monitor-name>": {"<key>": "<value>", "..."}, "...": {}},
-    "workspaces": {"<workspace-name>": {"<key>": "<value>"}, "...": {}}
-  },
-  "rules": [{"pattern": "firefox", "options": "state=floating"}],
-  "bindings": [{"combo": "super+j", "command": ["shalec", "overview", "toggle"]},
-               {"combo": "super+Left", "command": ["sh", "-c", "..."], "repeat_interval_ms": 30}],
-  "monitors": [{"name": "desk-left", "subspaces": ["1", "2", "3"]}],
-  "config_error": "init.lua:2: config: unknown config key 'no_such.key'",
-  "config_errors": ["init.lua:2: config: unknown config key 'no_such.key'",
-                    "init.lua:9: bind('super+NotAKey'): unknown keysym 'NotAKey'"],
-  "config_error_count": 2
-}
-```
-
-`tree` is `query -T` of the focused subspace. `config_errors` has the first 32 errors of the last load, each up to 511 bytes
-with `...` in the middle of a longer one, and `config_error_count` counts all. `config_error` is the first one or `null`.
 
 ### `scratchpad` — windows on call
 

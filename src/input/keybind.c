@@ -479,6 +479,12 @@ char *shale_bindings_list(struct shale_server *server) {
 		json_escape_append(&sb, b->combo);
 		sb_append(&sb, ",\"command\":");
 		json_escape_append(&sb, command);
+		if (b->repeat_delay_ms >= 0) {
+			sb_appendf(&sb, ",\"repeat_delay_ms\":%d", b->repeat_delay_ms);
+		}
+		if (b->repeat_interval_ms >= 0) {
+			sb_appendf(&sb, ",\"repeat_interval_ms\":%d", b->repeat_interval_ms);
+		}
 		sb_append(&sb, "}");
 	}
 	sb_append(&sb, "]");

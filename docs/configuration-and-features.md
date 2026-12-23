@@ -118,9 +118,8 @@ Limits:
 - Globals that a module changed before it raised stay changed.
 
 Each error names the file and line, except for outputs that the backend refuses: that error names
-only the reason. The log and `shalec wm -d` (`config_errors`) show them until the
-next load, and so does `config` in the session of the [event stream](stream.md#objects). Both hold the first
-32 errors and the count of all.
+only the reason. The log has them all. `config` in the session of the [event stream](stream.md#objects) has the
+first 32 and the count of all until the next load.
 
 A call through `pcall(config, key, value)` or `pcall(require, name)` returns the error to the
 config and reports nothing. Use it for a key or a module that is not on every machine. The errors of
@@ -266,8 +265,8 @@ end)
 everything else until it returns. These rules keep a mistake from costing the session:
 
 - **Time:** a call that needs more than 100 ms of processor time ends with an error.
-- **Errors:** an error ends only that call, and the repeat of a held key. The other functions go on. It is in the list of config errors (`wm -d`,
-  and `config.errors` of the [event stream](stream.md)) until the next load.
+- **Errors:** an error ends only that call, and the repeat of a held key. The other functions go on. It is in the list of config errors
+  (`config.errors` of the [event stream](stream.md)) until the next load.
 - **Waiting:** what waits for a program or a pipe is an error in a call: `os.execute`, `io.popen`, `io.read`, and a file
   that is no plain file. `os.exit` too. `shale.spawn` starts a program.
 - **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only

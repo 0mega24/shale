@@ -193,7 +193,6 @@ struct ipc_config_command {
 };
 
 enum ipc_wm_verb {
-	WM_DUMP_STATE,
 	WM_QUIT,
 	WM_BIND,
 	WM_UNBIND,
@@ -294,7 +293,5 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 char *ipc_json_workspaces(struct shale_server *server);
 char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
-
-char *shale_wm_dump_state(struct shale_server *server);
 
 #endif /* SHALE_IPC_H */

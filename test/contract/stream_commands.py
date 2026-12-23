@@ -37,8 +37,9 @@ def check_answers(session, client):
         assert done == {'type': 'done', 'id': back, 'ok': True, 'output': session.ipc('query', '--subspaces'),
                         'revision': stream.revision}, done
     # A long output comes whole. A field of the state is cut at 2048 bytes.
-    whole = stream.do('wm', '--dump-state')['output']
-    assert len(whole) > 2048 and json.loads(whole), len(whole)
+    for _ in range(10):
+        assert stream.do('rule', '-a', 'x' * 250, 'state=floating')['ok']
+    assert stream.do('rule', '-l')['output'].count('x' * 250) == 10
     # A split has a node id, and that number names no window.
     split = session.query('-T')['root']['id']
     assert session.ipc('node', split, '-E') == ''

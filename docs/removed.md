@@ -12,6 +12,25 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 `wm -d`, the dump of the state
+
+Last commit with it: f3ab039a.
+Lost: `wm -d`, `--dump-state`: one JSON text with the tree, all settings, the rules, the binds and the errors of the config.
+Nothing lists all settings at once any more, and nothing tells a setting of one monitor from the value for all.
+Use instead:
+
+| Before | Now |
+|---|---|
+| `tree` | `query -T` |
+| `config` | `config KEY`, and with `-m`, `-w` or `-i` for one monitor, workspace or device |
+| `rules` | `rule -l` |
+| `bindings` | `wm --binds`, which has the two repeat times now |
+| `monitors` | the monitors and subspaces of the [stream](stream.md) |
+| `config_errors`, `config_error_count` | `session.config` of the stream: `errors`, `error_count` |
+
+Config change: none.
+Names: `dump-state` `shale_wm_dump_state` `WM_DUMP_STATE` `ipc/state.c`
+
 ## 2026-12-23 The four animation durations
 
 Last commit with them: 15e29e9e.
@@ -272,7 +291,7 @@ Names: `contrib/xdg-desktop-portal-wlr` `shale:wlroots` `wlroots:shale` `SHALE_S
 
 Decision: roadmap.md, 2026-12-08. Last commit with it: 053a444.
 Lost: the restore of config, rules, bindings and desktop rings from a state dump.
-Use instead: `init.lua`. `wm --dump-state` stays.
+Use instead: `init.lua`. The dump of the whole state left later, on 2026-12-23.
 Names: `load-state` `load_state`
 
 ## 2026-11-18 The ./dev script

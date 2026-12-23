@@ -911,10 +911,6 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 		return false;
 	}
 	const char *a = argv[0];
-	if (flag_is(a, "-d", "--dump-state")) {
-		out->verb = WM_DUMP_STATE;
-		return true;
-	}
 	if (flag_is(a, "-q", "--quit")) {
 		out->verb = WM_QUIT;
 		return true;

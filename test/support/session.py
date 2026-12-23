@@ -188,6 +188,15 @@ class Session:
     def query(self, *args):
         return json.loads(self.ipc('query', *args))
 
+    def config_errors(self):
+        """What is wrong in init.lua: the first 32."""
+        stream = Stream(self)
+        stream.apply()
+        stream.close()
+        config = stream.session['config']
+        assert len(config['errors']) == min(config['error_count'], 32), config
+        return config['errors']
+
     def signal(self, number):
         """Sends a signal and returns when shale has handled it."""
         self.server.send_signal(number)

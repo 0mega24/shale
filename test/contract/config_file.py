@@ -16,7 +16,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import HANG, Failed, Session  # noqa: E402
-from stream import Stream  # noqa: E402
 
 MONITOR = 'unknown:unknown:HEADLESS-1'  # "@" in the rows
 HOME = Path(__file__).resolve().parents[2]
@@ -410,7 +409,7 @@ CHECKS = [
       'two': SETUP.format('config("no_such.key", 1)')},
      "init.lua:1: one.lua:1: first && two.lua:1: config: unknown config key 'no_such.key'"),
     ('a loop', '\nwhile true do end', 'init.lua:2: config evaluation exceeded 2 s'),
-    ('more errors than wm -d keeps', 'for i = 1, 40 do config("no_such." .. i, 1) end',
+    ('more errors than the stream keeps', 'for i = 1, 40 do config("no_such." .. i, 1) end',
      ' && '.join(f"init.lua:1: config: unknown config key 'no_such.{i}'" for i in range(1, 41))),
     ('a monitor that nobody knows can be a port', 'workspace("1", {"desk", "any"}) workspace("2", {"dekc"}, {"desk"})\n'
      'workspace("3", {"dekc"}) monitor("D:E:F", {name="desk"})',
@@ -460,6 +459,13 @@ require("m{n}").f()
 pcall(require, "m{n}")""".splitlines()
 
 
+# The settings of the pictures, in their order. The last ones have no default. SCOPED can be of one monitor or workspace.
+SETTINGS = ['border_width', 'input.accel_speed', 'keyboard.layout', 'keyboard.variant', 'window_gap', 'window_gap_inner', 'split_ratio',
+            'focused_border_color', 'normal_border_color', 'shadow.offset_x', 'overview.mode', 'pointer_action3', 'scratchpad.default',
+            'animation.layer.dunst', 'mirror.DEL:U2720Q:ABC123']
+DEVICES, SCOPED = ('Pad', 'Pad: B'), ('border_width', 'window_gap')
+
+
 class Config(Session):
     def __enter__(self):
         self.prefix = self.env['XDG_CONFIG_HOME'] + '/shale/'  # of an error; Path makes a long one short
@@ -467,10 +473,10 @@ class Config(Session):
         self.folder.mkdir(parents=True, exist_ok=True)
         super().__enter__()
         self.save({'init': ''})
-        self.empty = self.dump()
-        self.builtin = {b['combo']: b for b in self.empty['bindings']}
+        self.empty = self.settings()
+        self.builtin = self.binds()
         self.save({'init': 'bind("super+a", "true")'})
-        self.always = {b['combo'] for b in self.dump()['bindings']} - {'super+a'}
+        self.always = self.binds().keys() - {'super+a'}
         return self
 
     def write(self, files):
@@ -484,41 +490,48 @@ class Config(Session):
         self.write(files)
         self.signal(signal.SIGUSR1)
 
-    def dump(self):
-        return json.loads(self.ipc('wm', '-d'))
+    def setting(self, *key):
+        try:
+            return self.ipc('config', *key)
+        except Failed:  # nobody set it, and it has no default
+            return None
+
+    def settings(self):
+        return {**{key: self.setting(key) for key in SETTINGS},
+                **{f'device:{name}:input.scroll_speed': self.setting('-i', name, 'input.scroll_speed') for name in DEVICES}}
+
+    def binds(self):
+        return {bind['keys']: bind for bind in json.loads(self.ipc('wm', '--binds'))}
 
     def errors(self):
-        """The first 32."""
-        stream = Stream(self)
-        stream.apply()
-        stream.close()
-        config = stream.session['config']
-        assert len(config['errors']) == min(config['error_count'], 32), config
-        return [error.replace(self.prefix, '').replace(MONITOR, '@') for error in config['errors']]
+        return [error.replace(self.prefix, '').replace(MONITOR, '@') for error in self.config_errors()]
 
     def picture(self):
         """All that is not as in an empty session, as one line. A workspace has a mark for each subspace: + it is on a monitor,
         - it waits for one. When no line names a monitor that is here, all are on one."""
-        state, parts = self.dump(), []
-        before = self.empty['config']['global']
-        parts += [f'{key}={value}' for key, value in state['config']['global'].items() if value != before.get(key)]
-        for scope in ('monitors', 'workspaces'):
-            parts += [f'{name}:{key}={value}' for name, keys in state['config'][scope].items() for key, value in keys.items()]
-        binds = {b['combo']: b for b in state['bindings']}
+        settings, monitors = self.settings(), self.query('-M', '--json')
+        workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-W')]
+        if {name for name, _ in workspaces} == {*'1234567890'}:
+            workspaces = []
+        parts = [f'{key}={value}' for key, value in settings.items() if value != self.empty[key]]
+        inherited = {(key, None) for key in SCOPED} | {(key, settings[key]) for key in SCOPED}
+        for scope, names in ('-m', [m['name'] for m in monitors]), ('-w', [name for name, _ in workspaces]):
+            own = [(name, key, self.setting(scope, name, key)) for name in names for key in SCOPED]
+            parts += [f'{name}:{key}={value}' for name, key, value in own if (key, value) not in inherited]
+            inherited |= {(key, value) for _, key, value in own}  # a workspace has the value of its monitor
+        binds = self.binds()
         if all(binds.get(combo) == bind for combo, bind in self.builtin.items()):
             parts.append('builtin')
             binds = {combo: b for combo, b in binds.items() if combo not in self.builtin}
         for combo, bind in binds.items():
             if combo not in self.always:
-                command = bind['command'][-1]
+                command = bind['command'].removeprefix('/bin/sh -c ')
                 parts.append(combo.replace('super+', '') + ('' if command == 'true' else f'={command}') +
-                             ''.join(f'/{v}' for k, v in bind.items() if k not in ('combo', 'command')))
-        parts += [f'{r["pattern"]}{{{r["options"]}}}' for r in state['rules']]
-        workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-W')]
-        if {name for name, _ in workspaces} != {*'1234567890'}:
-            parts += [name + '[' + ''.join({'live': '+', 'parked': '-', 'unopened': '?'}[s] for s in states) + ']'
-                      for name, states in workspaces]
-        for m in self.query('-M', '--json'):
+                             ''.join(f'/{v}' for k, v in bind.items() if k not in ('keys', 'command')))
+        parts += ['{1}{{{2}}}'.format(*rule.split(' ', 2)) for rule in self.ipc('rule', '-l').splitlines()]
+        parts += [name + '[' + ''.join({'live': '+', 'parked': '-', 'unopened': '?'}[s] for s in states) + ']'
+                  for name, states in workspaces]
+        for m in monitors:
             box = m['rectangle']
             text = (f'*{m["scale"]:g}' if m['scale'] != 1 else '') + (f'~{m["transform"]}' if m['transform'] != 'normal' else '') + (
                 f'@{box["x"]},{box["y"]}' if box['x'] or box['y'] else '')

@@ -1333,8 +1333,6 @@ static struct ipc_response exec_config(struct shale_server *server,
 
 static struct ipc_response exec_wm(struct shale_server *server, const struct ipc_wm_command *cmd) {
 	switch (cmd->verb) {
-	case WM_DUMP_STATE:
-		return resp_ok(shale_wm_dump_state(server));
 	case WM_QUIT:
 		wl_display_terminate(server->wl_display);
 		return resp_ok(NULL);

@@ -1342,7 +1342,7 @@ def gestures():
         for bad in ('swipe:2:left', 'swipe:3:in', 'pinch:3:left', 'hold:3', 'F11'):
             (stage.path/'config/shale/init.lua').write_text(f'gesture("{bad}", "true")\ngesture("swipe:4:up", "true")')
             stage.signal(signal.SIGUSR1)
-            errors = json.loads(stage.ipc('wm', '-d'))['config_errors']
+            errors = stage.config_errors()
             assert len(errors) == 1 and f"gesture('{bad}'): no such gesture" in errors[0], errors
             assert keys() == ['swipe:4:up'], bad
 
