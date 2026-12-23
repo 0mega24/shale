@@ -643,9 +643,10 @@ int main(void) {
 		child_buffer = make_buffer(80, 60);
 		wl_surface_attach(child_surface, child_buffer, 0, 0);
 		wl_surface_damage(child_surface, 0, 0, 80, 60);
+		/* Before the commit: the configure after it can come in any later roundtrip. */
+		child_configured = false;
 		wl_surface_commit(child_surface);
 		if (answers) {
-			child_configured = false;
 			while (!child_configured) {
 				wl_display_dispatch(display);
 			}
@@ -670,7 +671,6 @@ int main(void) {
 		const char *child_resize = getenv("SHALE_HEADLESS_CHILD_RESIZE");
 		if (child_resize != NULL &&
 		    sscanf(child_resize, "%dx%d", &child_width, &child_height) == 2) {
-			child_configured = false;
 			while (!child_configured) {
 				wl_display_dispatch(display);
 			}
