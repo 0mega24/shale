@@ -20,10 +20,17 @@ enum {
 	LAYOUT_EDGE_RIGHT = 1 << 1,
 	LAYOUT_EDGE_TOP = 1 << 2,
 	LAYOUT_EDGE_BOTTOM = 1 << 3,
+	LAYOUT_EDGES_ALL = (1 << 4) - 1,
+};
+
+/* With find, only calculates the box of that leaf. */
+struct leaf_search {
+	const struct shale_node *leaf;
+	struct wlr_box box;
 };
 
 static void apply_layout_edges(struct shale_server *server, struct shale_node *n,
-			       struct wlr_box rect, unsigned edges) {
+			       struct wlr_box rect, unsigned edges, struct leaf_search *find) {
 	if (n == NULL) {
 		return;
 	}
@@ -51,6 +58,12 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 		int w = positive_or_one(rect.width - gap_left - gap_right);
 		int h = positive_or_one(rect.height - gap_top - gap_bottom);
 		struct wlr_box inset = {rect.x + gap_left, rect.y + gap_top, w, h};
+		if (find != NULL) {
+			if (n == find->leaf) {
+				find->box = inset;
+			}
+			return;
+		}
 		struct wlr_box old_rect = n->rectangle;
 		n->rectangle = inset;
 		emit_node_geometry_if_changed(server, n, old_rect, inset);
@@ -58,11 +71,13 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 		return;
 	}
 
-	n->rectangle = rect;
+	if (find == NULL) {
+		n->rectangle = rect;
+	}
 	bool first_has_space = shale_node_has_space(n->first_child);
 	if (!first_has_space || !shale_node_has_space(n->second_child)) {
 		apply_layout_edges(server, first_has_space ? n->first_child : n->second_child, rect,
-				   edges);
+				   edges, find);
 		return;
 	}
 	struct wlr_box first_rect, second_rect;
@@ -91,14 +106,12 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 		first_edges = edges & ~LAYOUT_EDGE_BOTTOM;
 		second_edges = edges & ~LAYOUT_EDGE_TOP;
 	}
-	apply_layout_edges(server, n->first_child, first_rect, first_edges);
-	apply_layout_edges(server, n->second_child, second_rect, second_edges);
+	apply_layout_edges(server, n->first_child, first_rect, first_edges, find);
+	apply_layout_edges(server, n->second_child, second_rect, second_edges, find);
 }
 
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
-	apply_layout_edges(server, n, rect,
-			   LAYOUT_EDGE_LEFT | LAYOUT_EDGE_RIGHT | LAYOUT_EDGE_TOP |
-			       LAYOUT_EDGE_BOTTOM);
+	apply_layout_edges(server, n, rect, LAYOUT_EDGES_ALL, NULL);
 }
 
 struct relayout_ctx {
@@ -106,18 +119,31 @@ struct relayout_ctx {
 	struct shale_desktop *d;
 };
 
+static struct wlr_box monocle_box(struct shale_server *server, struct shale_desktop *d) {
+	int gap = 0;
+	if (!shale_config_get_bool_for_desktop(server, d, "gapless_monocle", true)) {
+		gap = shale_config_get_int_for_desktop(server, d, "window_gap", 0);
+	}
+	struct wlr_box rect = shale_desktop_layout_rect(d);
+	int w = positive_or_one(rect.width - gap * 2);
+	int h = positive_or_one(rect.height - gap * 2);
+	return (struct wlr_box){rect.x + gap, rect.y + gap, w, h};
+}
+
+struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_desktop *d,
+				   const struct shale_node *leaf) {
+	if (d->layout == DESKTOP_MONOCLE) {
+		return monocle_box(server, d);
+	}
+	struct leaf_search find = {.leaf = leaf};
+	apply_layout_edges(server, d->root, shale_desktop_layout_rect(d), LAYOUT_EDGES_ALL, &find);
+	return find.box;
+}
+
 static void monocle_leaf(struct shale_node *n, void *data) {
 	struct relayout_ctx *ctx = data;
 	struct shale_server *server = ctx->server;
-	bool gapless = shale_config_get_bool_for_desktop(server, ctx->d, "gapless_monocle", true);
-	int gap = 0;
-	if (!gapless) {
-		gap = shale_config_get_int_for_desktop(server, ctx->d, "window_gap", 0);
-	}
-	struct wlr_box rect = shale_desktop_layout_rect(ctx->d);
-	int w = positive_or_one(rect.width - gap * 2);
-	int h = positive_or_one(rect.height - gap * 2);
-	struct wlr_box inset = {rect.x + gap, rect.y + gap, w, h};
+	struct wlr_box inset = monocle_box(server, ctx->d);
 	struct wlr_box old_rect = n->rectangle;
 	n->rectangle = inset;
 	emit_node_geometry_if_changed(server, n, old_rect, inset);

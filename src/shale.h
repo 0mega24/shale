@@ -1684,6 +1684,13 @@ void shale_scene_restack(struct shale_server *server);
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+/* The content box that the window would get in the tree of d now, with these node flags. */
+struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
+				   struct shale_desktop *d, unsigned int flags);
+void shale_tree_split(struct shale_desktop *d, struct shale_node *f, struct shale_node *c,
+		      struct shale_node *n, enum shale_dir dir);
+struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_desktop *d,
+				   const struct shale_node *leaf);
 void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 					   struct shale_toplevel *toplevel,
 					   struct shale_desktop *d);
