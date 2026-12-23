@@ -199,9 +199,9 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_event
 	return NULL;
 }
 
-static yyjson_mut_val *record_value(yyjson_mut_doc *doc, const struct shale_events *events,
-				    const struct shale_record_type *type,
-				    const struct shale_record *record) {
+yyjson_mut_val *shale_record_value(yyjson_mut_doc *doc, const struct shale_events *events,
+				   const struct shale_record_type *type,
+				   const struct shale_record *record) {
 	yyjson_mut_val *object = yyjson_mut_obj(doc);
 	if (!type->single) {
 		yyjson_mut_obj_add_uint(doc, object, "id", record->id);
@@ -246,7 +246,8 @@ char *shale_full_message(const struct shale_events *events, size_t *length) {
 		yyjson_mut_val *map = yyjson_mut_obj(doc);
 		for (size_t i = 0; i < records->count; i++) {
 			const struct shale_record *record = shale_records_row(records, i);
-			add_entry(doc, map, record->id, record_value(doc, events, type, record));
+			add_entry(doc, map, record->id,
+				  shale_record_value(doc, events, type, record));
 		}
 		add_kind(doc, root, type, map);
 	}
@@ -268,7 +269,7 @@ char *shale_patch_message(const struct shale_events *events, uint64_t since,
 			const struct shale_record *record = shale_records_row(records, i);
 			if (record->revision > since) {
 				add_entry(doc, map, record->id,
-					  record_value(doc, events, type, record));
+					  shale_record_value(doc, events, type, record));
 			}
 		}
 		size_t next = 0;

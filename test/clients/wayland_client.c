@@ -4,6 +4,7 @@
  * NAME"
  * - unmap NAME: takes the window off the screen; open shows it again
  * - close NAME: destroys it, as an answer to the server too. Says "closed NAME"
+ * - title NAME TITLE
  * - draw NAME: commits new content and asks for its frame callback. Says "frame NAME"
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  *   "frame NAME" for the last
@@ -215,6 +216,12 @@ static bool cmd_unmap(UNUSED int argc, char **argv) {
 
 static bool cmd_close(UNUSED int argc, char **argv) {
 	window_destroy(must(find_window(argv[1])));
+	return true;
+}
+
+static bool cmd_title(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	xdg_toplevel_set_title(w->toplevel, argv[2]);
 	return true;
 }
 
@@ -574,6 +581,7 @@ static bool run_command(int argc, char **argv) {
 	    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap}, {"close", 2, cmd_close},
 	    {"draw", 2, cmd_draw},	 {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
 	    {"capture", 2, cmd_capture}, {"list", 1, cmd_list},	  {"flip", 3, cmd_flip},
+	    {"title", 3, cmd_title},
 	};
 	for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
 		if (strcmp(argv[0], commands[i].name) == 0) {

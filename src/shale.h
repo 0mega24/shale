@@ -696,6 +696,7 @@ struct shale_server {
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
+	bool hooks_off;	     /* --no-hooks */
 	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
@@ -2012,6 +2013,9 @@ void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
 /* Calls the function of the bind. It can remove the bind and change anything that a command can. */
 void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b);
+/* Calls the functions of on() for what changed in the last turn. call = false: only takes note of
+ * it. */
+void shale_lua_run_hooks(struct shale_server *server, bool call);
 /* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
 void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints

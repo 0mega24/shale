@@ -94,6 +94,12 @@ let
         shale.run("node", "-f", "west")
       '';
     };
+    hooks = [
+      {
+        on = "window";
+        lua = "if not old then shale.spawn('true') end";
+      }
+    ];
     autostart = [ "latticectl start" ];
     idle = [
       {
