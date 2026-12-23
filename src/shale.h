@@ -1877,6 +1877,7 @@ struct shale_binding *shale_bindings_find(struct shale_server *server, const cha
 bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
 void shale_bindings_remove_lua_owned(struct shale_server *server);
+/* JSON: [{"keys": "super+q", "command": the arguments with a space between them}, ...] */
 char *shale_bindings_list(struct shale_server *server);
 #define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
 /* The arguments with a space between them. */

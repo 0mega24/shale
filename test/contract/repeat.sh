@@ -82,7 +82,7 @@ reload_and_wait_bind() {
 }
 reload_and_wait_bind "bind(\"F10\", \"$mark\", {repeats=false})\n"
 f10_bound() {
-	"$SHALEC_BIN" wm --binds | grep -q "^F10 -- "
+	"$SHALEC_BIN" wm --binds | grep -q '"keys":"F10"'
 }
 wait_until "repeat: lua bind F10 not applied" 5 f10_bound
 expect_fires "lua repeats=false" "$KEY_F10" 1 1
@@ -93,7 +93,7 @@ for bad in '{repeat_delay_ms=-1}' '{repeat_interval_ms="x"}' '{repeats="no"}' '{
 	'{repeat_delay_ms=1.5}' '"fast"'; do
 	reload_and_wait_bind "bind(\"F10\", \"echo $bad_index\", $bad)\n"
 	f10_has_command() {
-		"$SHALEC_BIN" wm --binds | grep -q "^F10 -- /bin/sh -c echo $bad_index\$"
+		"$SHALEC_BIN" wm --binds | grep -qF "{\"keys\":\"F10\",\"command\":\"/bin/sh -c echo $bad_index\"}"
 	}
 	wait_until "repeat: lua $bad cost the binding" 5 f10_has_command
 	"$SHALEC_BIN" wm -d | grep -q '"config_error_count":1' || fail "repeat: lua $bad was not reported"

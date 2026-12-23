@@ -22,7 +22,7 @@ KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'x': 45, 'm': 50}
 
 
 def next_keys(*keys):
-    """A command as `wm --binds` prints it: a string of the config runs in a shell."""
+    """A command as in `wm --binds`: a string of the config runs in a shell."""
     return [{'key': key, 'command': command and f'/bin/sh -c {command}'} for key, command in keys]
 
 

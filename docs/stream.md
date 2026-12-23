@@ -121,7 +121,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 |---|---|
 | `locked` | `true` from the moment that the lock covers each screen, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a screen changed, it is `false` until each screen is covered again. Wait for it before a sleep |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
-| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as `wm --binds` prints it, and `null` when more keys follow |
+| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
 
 ## Rules for a client
