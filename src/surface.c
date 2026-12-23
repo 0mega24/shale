@@ -2040,8 +2040,11 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 	struct wlr_box box = {0};
 	bool border = true;
 	rule_bool(server, toplevel, "border", &border);
-	if (d == NULL || shale_rule_match_state(server, toplevel, "scratch") ||
-	    toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel)) {
+	if (d != NULL && shale_rule_match_state(server, toplevel, "scratch")) {
+		box =
+		    box_inset(shale_scratchpad_box(server), shale_toplevel_border_width(toplevel));
+	} else if (d == NULL || toplevel_is_transient(toplevel) ||
+		   toplevel_has_fixed_size(toplevel)) {
 		/* box stays empty */
 	} else if (xdg->requested.fullscreen ||
 		   shale_rule_match_state(server, toplevel, "fullscreen")) {

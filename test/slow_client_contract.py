@@ -21,6 +21,7 @@ RULES = '''rule("borderless", {border = false})
 rule("floats", {state = "floating"})
 rule("full", {state = "fullscreen"})
 rule("far", {desktop = "far"})
+rule("scratch", {state = "scratch"})
 '''
 # app: what comes before it opens. Each one opens beside the ones before.
 FIRST_FRAMES = {
@@ -28,7 +29,7 @@ FIRST_FRAMES = {
     'preselected': [('node', '-p', 'west'), ('node', '-o', '0.3')],
     'overlay': [('config', 'presel_feedback_mode', 'overlay'), ('node', '-p', 'north'), ('node', '-o', '0.7')],
     'receptacle': [('node', '-i')],
-    'borderless': [], 'floats': [], 'full': [], 'far': [], 'monocle': [('desktop', '-l', 'monocle')],
+    'borderless': [], 'floats': [], 'full': [], 'far': [], 'scratch': [], 'monocle': [('desktop', '-l', 'monocle')],
 }
 
 with DesktopSession('config("border_width", 0)\n' + RULES) as session:
@@ -124,6 +125,14 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
             session.ipc(*command)
         _, sizes = session.start([session.env['HEADLESS_CLIENT_BIN']], app, extra={
             'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_POINTER': 'log'})
+        if app == 'scratch':  # no query has it: the size that it keeps when it is shown
+            session.wait(lambda: 'size ' in sizes.read_text())
+            session.ipc('scratchpad', 'toggle', app)
+            time.sleep(.2)
+            if sizes.read_text().count('size ') != 1:
+                wrong.append(f'{app}: drew {sizes.read_text().splitlines()}')
+            session.ipc('scratchpad', 'hide', app)
+            continue
         session.wait(lambda: window(app))
         if app == 'far':
             session.ipc('desktop', '-f', 'far')
