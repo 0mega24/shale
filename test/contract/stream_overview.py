@@ -198,17 +198,24 @@ def main():
                 nodes = {str(window['id']): str(window['node']) for window in stream.windows.values()}
                 session.ipc(program, *(nodes.get(word, word) for word in words))
             session.wait(lambda: says(stream) == tuple(want), lambda: f'{step}: {says(stream)}, not {want}')
+            # A window draws at its new size, and the next frame moves the cards for that.
+            client('sync')
+            client('sync')
+            capture(session.env)
             check_picture(session, stream, step)
             if stream.overview is None:
                 places.clear()
                 continue
+            late = Stream(session)
+            late.apply()
+            session.watch(late.socket, late.catch_up)
+            session.wait(lambda: (late.overview, late.cards) == (stream.overview, stream.cards),
+                         lambda: f'{step}: {late.overview}, {late.cards}, not {stream.overview}, {stream.cards}')
+            session.unwatch(late.socket)
+            late.close()
             # The same windows have the same places, also after a search took some away.
             where = {id: card['box'] for id, card in stream.cards.items()}
             assert places.setdefault((*want[:2], *want[3]), where) == where, f'{step}: other places'
-            late = Stream(session)
-            late.apply()
-            assert (late.overview, late.cards) == (stream.overview, stream.cards), f'{step}: {late.overview}, {late.cards}'
-            late.close()
 
         # Enter took the window that the search found, on a workspace that was hidden.
         session.wait(lambda: stream.focus['window'] == ids['hidden'], lambda: f'the focus {stream.focus}')
