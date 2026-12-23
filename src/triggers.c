@@ -113,9 +113,11 @@ bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_ax
 	    &server->triggers.scroll[event->orientation == WL_POINTER_AXIS_HORIZONTAL_SCROLL];
 	bool fingers = event->source == WL_POINTER_AXIS_SOURCE_FINGER;
 	bool was_taken = fingers && scroll->taken;
-	if (event->delta == 0) { /* the fingers stopped */
+	/* The fingers stopped. The window hears it always: it can have the start of the movement.
+	 */
+	if (event->delta == 0) {
 		*scroll = (struct shale_trigger_scroll){0};
-		return was_taken;
+		return false;
 	}
 	uint32_t modifiers = modifiers_now(server);
 	xkb_keysym_t sym = TRIGGER_SCROLL + (2 * event->orientation) + (event->delta > 0);

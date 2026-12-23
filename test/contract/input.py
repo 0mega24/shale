@@ -966,7 +966,9 @@ TRIGGERS = [
     ('scroll_down', 'fake mouse scroll 45 360', '', 3),
     # The fingers: one step for each 40, and the rest of the movement goes to no window
     ('super+scroll_down', f'{SUPER_DOWN}; fake touchpad scroll 25; fake touchpad scroll 25; {SUPER_UP}; '
-     'fake touchpad scroll 25; fake touchpad scroll 0; fake touchpad scroll 5', 'scroll 5', 1),
+     'fake touchpad scroll 25; fake touchpad scroll 0; fake touchpad scroll 5', 'scroll-stop; scroll 5', 1),
+    ('super+scroll_down', f'fake touchpad scroll 10; {SUPER_DOWN}; fake touchpad scroll 45; fake touchpad scroll 0; {SUPER_UP}',
+     'scroll 10; scroll-stop', 1),
     ('lid_close', 'fake lid on; fake lid off', '', 1),
     ('lid_open', 'fake lid on; fake lid off', '', 1),
     ('tablet_mode_on', 'fake lid on; fake tablet_mode on; fake tablet_mode off', '', 1),
