@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#define _GNU_SOURCE /* strcasestr */
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
@@ -243,8 +242,42 @@ static bool app_matches(struct shale_toplevel *toplevel, const char *app_id) {
 	return candidate != NULL && strcmp(candidate, app_id) == 0;
 }
 
+/* Takes one character off the text. The same for each case of a letter, 0 at the end. A client can
+ * give text that is not UTF-8: then it is some other character. */
+static uint32_t take_letter(const char **text) {
+	uint32_t c = (unsigned char)*(*text)++;
+	int more = (c >= 0xc0) + (c >= 0xe0) + (c >= 0xf0);
+	if (more > 0) {
+		c &= 0x3fu >> more;
+	}
+	for (; more > 0 && (**text & 0xc0) == 0x80; more--) {
+		c = c << 6 | (**text & 0x3f);
+		(*text)++;
+	}
+	/* xkbcommon has the simple case mappings of Unicode. Up and down: both σ and ς have Σ. */
+	xkb_keysym_t letter = xkb_keysym_to_lower(xkb_keysym_to_upper(xkb_utf32_to_keysym(c)));
+	return letter != XKB_KEY_NoSymbol ? xkb_keysym_to_utf32(letter) : c;
+}
+
+static bool starts_with(const char *text, const char *part) {
+	while (*part != '\0') {
+		if (*text == '\0' || take_letter(&part) != take_letter(&text)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool has_text(const char *text, const char *part) {
-	return text != NULL && strcasestr(text, part) != NULL;
+	if (text == NULL) {
+		return false;
+	}
+	for (; *text != '\0'; take_letter(&text)) {
+		if (starts_with(text, part)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 static bool is_found(struct shale_toplevel *toplevel, const char *search) {
