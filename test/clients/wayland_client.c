@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it.
- * - open NAME [fixed]: a window with this app_id; fixed: of one size, so it floats. Says "mapped
- * NAME"
+ * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
+ *   its buffer is 20 pixels larger on each side. Says "mapped NAME"
  * - unmap NAME: takes the window off the screen; open shows it again
  * - close NAME: destroys it, as an answer to the server too. Says "closed NAME"
  * - draw NAME: commits new content and asks for its frame callback. Says "frame NAME"
+ * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
+ *   cursor of a terminal
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  *   "frame NAME" for the last
  * - lock, unlock: a session lock with a surface on each screen. Says "locked"
@@ -37,7 +39,8 @@ struct window {
 	struct xdg_surface *xdg_surface;
 	struct xdg_toplevel *toplevel;
 	int width, height; /* of the last configure; 0: the client chooses */
-	bool mapped;
+	int margin;	   /* of the buffer around the window */
+	bool mapped, cursor;
 };
 
 struct screen {
@@ -81,8 +84,9 @@ static void *must(void *object) {
 	return object;
 }
 
-/* A new buffer of one grey; the server keeps the memory until it releases it. */
-static struct wl_buffer *make_buffer(int width, int height, uint32_t format) {
+/* A new buffer of one grey, with a white cursor if its place is not 0; the server keeps the memory
+ * until it releases it. */
+static struct wl_buffer *make_buffer(int width, int height, uint32_t format, int cursor) {
 	int size = width * height * 4;
 	int fd = memfd_create("shale-test", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, size) != 0) {
@@ -90,6 +94,10 @@ static struct wl_buffer *make_buffer(int width, int height, uint32_t format) {
 	}
 	void *pixels = must(mmap(NULL, (size_t)size, PROT_WRITE, MAP_SHARED, fd, 0));
 	memset(pixels, 0x80, (size_t)size);
+	for (int y = cursor; cursor > 0 && y < cursor + 16; y++) {
+		memset((uint32_t *)pixels + (ptrdiff_t)y * width + cursor, 0xff,
+		       8 * sizeof(uint32_t));
+	}
 	munmap(pixels, (size_t)size);
 	struct wl_shm_pool *pool = wl_shm_create_pool(must(shm), fd, size);
 	struct wl_buffer *buffer =
@@ -106,7 +114,7 @@ static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
 static const struct wl_buffer_listener buffer_listener = {.release = buffer_release};
 
 static void draw(struct wl_surface *surface, int width, int height) {
-	struct wl_buffer *buffer = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888);
+	struct wl_buffer *buffer = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888, 0);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, width, height);
@@ -114,16 +122,31 @@ static void draw(struct wl_surface *surface, int width, int height) {
 }
 
 /* --- windows */
-static void window_draw(struct window *w) {
+static void window_draw(struct window *w, bool only_cursor) {
 	/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture
 	 * of another width (docs/known-issues.md). */
-	draw(w->surface, w->width >= 8 ? w->width & ~7 : 200, w->height > 0 ? w->height : 150);
+	int width = w->width >= 8 ? w->width & ~7 : 200, height = w->height > 0 ? w->height : 150;
+	int cursor = w->margin + 40;
+	struct wl_buffer *buffer = make_buffer(width + 2 * w->margin, height + 2 * w->margin,
+					       WL_SHM_FORMAT_XRGB8888, w->cursor ? cursor : 0);
+	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
+	wl_surface_attach(w->surface, buffer, 0, 0);
+	if (only_cursor) {
+		wl_surface_damage(w->surface, cursor, cursor, 8, 16);
+	} else {
+		wl_surface_damage(w->surface, 0, 0, INT32_MAX, INT32_MAX);
+	}
+	if (w->margin > 0) {
+		xdg_surface_set_window_geometry(w->xdg_surface, w->margin, w->margin, width,
+						height);
+	}
+	wl_surface_commit(w->surface);
 }
 
 static void xdg_surface_configure(void *data, struct xdg_surface *xdg_surface, uint32_t serial) {
 	struct window *w = data;
 	xdg_surface_ack_configure(xdg_surface, serial);
-	window_draw(w);
+	window_draw(w, false);
 	if (!w->mapped) {
 		w->mapped = true;
 		say("mapped %s", w->name);
@@ -192,7 +215,9 @@ static bool cmd_open(int argc, char **argv) {
 		xdg_toplevel_set_app_id(w->toplevel, w->name);
 		wl_list_insert(&windows, &w->link);
 	}
-	if (argc > 2) {
+	if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
+		w->margin = 20;
+	} else if (argc > 2) {
 		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
 		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
 	}
@@ -228,9 +253,11 @@ static const struct wl_callback_listener frame_listener = {.done = frame_done};
 
 static bool cmd_draw(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
+	bool blinks = strcmp(argv[0], "blink") == 0;
+	w->cursor = blinks && !w->cursor;
 	wl_callback_add_listener(wl_surface_frame(w->surface), &frame_listener,
 				 must(strdup(w->name)));
-	window_draw(w);
+	window_draw(w, blinks);
 	return true;
 }
 
@@ -244,7 +271,7 @@ static bool cmd_flip(UNUSED int argc, char **argv) {
 		if (left == 1) {
 			done = cmd_draw(2, argv); /* asks for the frame */
 		} else {
-			window_draw(w);
+			window_draw(w, false);
 		}
 	}
 	wp_fifo_v1_destroy(fifo);
@@ -431,7 +458,7 @@ static void session_done(void *data, UNUSED struct ext_image_copy_capture_sessio
 	if (!first) {
 		wl_buffer_destroy(c->buffer);
 	}
-	c->buffer = make_buffer(c->width, c->height, c->format);
+	c->buffer = make_buffer(c->width, c->height, c->format, 0);
 	if (first) {
 		capture_next(c);
 	}
@@ -574,6 +601,7 @@ static bool run_command(int argc, char **argv) {
 	    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap}, {"close", 2, cmd_close},
 	    {"draw", 2, cmd_draw},	 {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
 	    {"capture", 2, cmd_capture}, {"list", 1, cmd_list},	  {"flip", 3, cmd_flip},
+	    {"blink", 2, cmd_draw},
 	};
 	for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
 		if (strcmp(argv[0], commands[i].name) == 0) {

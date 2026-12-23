@@ -71,11 +71,13 @@ struct content_surface {
 	struct wlr_addon addon;
 	struct wl_listener commit;
 	struct shale_toplevel *toplevel;
+	struct wlr_scene_buffer *buffer;
 	wlr_scene_buffer_point_accepts_input_func_t accepts_input;
 	double scale_x, scale_y;
 	int radius;
 	bool transform_valid;
 	struct wlr_box transform_box, clip;
+	struct shale_ipoint placed; /* the node, after the crop */
 	struct wlr_fbox source;
 	enum wl_output_transform transform;
 };
@@ -238,7 +240,8 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	/* Registered after the scene helper: restore effects after it resets
 	 * the destination size and position, including on desynchronized
 	 * children. */
-	content->transform_valid = false;
+	content->transform_valid =
+	    content->transform_valid && shale_scene_buffer_kept(content->buffer);
 	shale_effects_apply_toplevel(content->toplevel);
 	if (content->toplevel->node != NULL) {
 		shale_overview_mark_dirty(content->toplevel->server, content->toplevel->node->id);
@@ -270,6 +273,7 @@ static struct content_surface *content_surface_get(struct shale_toplevel *toplev
 	shale_scene_buffer_restore_clip(buffer);
 	content = shale_xcalloc(1, sizeof(*content));
 	content->toplevel = toplevel;
+	content->buffer = buffer;
 	content->accepts_input = buffer->point_accepts_input;
 	wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
 	content->commit.notify = content_committed;
@@ -334,7 +338,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	 * state is identical. A client commit invalidates this cache because
 	 * the scene helper restores native geometry before our listener runs.
 	 */
-	if (content->transform_valid && wlr_box_equal(&content->transform_box, &box) &&
+	if (content->transform_valid && buffer->node.x == content->placed.x &&
+	    buffer->node.y == content->placed.y && wlr_box_equal(&content->transform_box, &box) &&
 	    wlr_box_equal(&content->clip, &clip) && wlr_fbox_equal(&content->source, &source) &&
 	    content->transform == surface->current.transform && content->radius == ctx->radius) {
 		return;
@@ -360,8 +365,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 			    (float)content->scale_y);
 	wlr_scene_buffer_set_opaque_region(buffer, &opaque);
 	pixman_region32_fini(&opaque);
-	wlr_scene_buffer_set_corner_radii(buffer, corner_radii_all(ctx->radius));
-	shale_scene_buffer_set_corner_clip(buffer, &clip);
+	shale_scene_buffer_set_corner_clip(buffer, &clip, corner_radii_all(ctx->radius));
+	content->placed = (struct shale_ipoint){buffer->node.x, buffer->node.y};
 }
 
 static void sync_content_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
@@ -414,6 +419,15 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
+	/* At each commit wlroots puts the buffer of the window at 0,0 of its tree, and that tree at
+	 * the negative offset of the geometry. So the padding is up here, and the buffer stays
+	 * there. */
+	if (toplevel->content_tree != NULL) {
+		int x = ctx.pad_x - (int)lround(geo.x * ctx.scale_x);
+		int y = ctx.pad_y - (int)lround(geo.y * ctx.scale_y);
+		wlr_scene_node_set_position(&toplevel->content_tree->node, geo.x + (x > 0 ? x : 0),
+					    geo.y + (y > 0 ? y : 0));
+	}
 	attach_content(toplevel, surface, &toplevel->scene_tree->node);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
 	shale_popups_sync(toplevel->server);
