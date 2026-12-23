@@ -15,6 +15,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Added
 
+- The configuration in Nix: `programs.shale` for NixOS and home-manager writes a checked `init.lua` from typed options.
 - BSP window tree from a tinywl base: split, rotate, flip, equalize, balance, circulate,
   preselection with visual feedback, receptacles, void spaces, count split and monocle.
 - Floating windows with pointer-modifier move and resize, live swap during tiled drag,

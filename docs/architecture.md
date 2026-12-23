@@ -400,7 +400,7 @@ Reload semantic validation and rollback limits are tracked by TD-07 in
 |---|---|
 | `Makefile` | Every build, test, lint and check target (`make help`). |
 | `.githooks/` | `pre-push` runs `make check`; `make hooks` enables it. |
-| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). `nix/module.nix` is the NixOS module and `nix/login-test.nix` its login test. |
+| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). `nix/module.nix` is the NixOS module and `nix/login-test.nix` its login test; `nix/home-module.nix` is the home-manager module. Both take `nix/options.nix` (from the generated `nix/config.json`), and `nix/lua.nix` writes `init.lua`. |
 | `src/` | Compositor implementation, shared declarations and library build rules. |
 | `shalec/` | Command-line IPC client and its Meson target. |
 | `test/` | C fixtures, protocol clients, shell/Python drivers and Meson test registration. `contract/` holds shared-session fragments; `protocol/` holds client protocol XML. |

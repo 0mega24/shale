@@ -1,0 +1,105 @@
+# Writes the options of options.nix as Lua, and has shale check it: a mistake fails the build.
+{
+  lib,
+  pkgs,
+  cfg,
+  shale,
+}:
+let
+  toLua = lib.generators.toLua { };
+  # Drops what is not set, also in the tables below.
+  clean = lib.filterAttrsRecursive (_: v: v != null && v != { });
+  call = name: args: "${name}(${lib.concatMapStringsSep ", " toLua args})\n";
+  each = f: set: lib.concatStrings (lib.mapAttrsToList f set);
+
+  flat =
+    prefix: set:
+    lib.concatMapAttrs (
+      name: v: if lib.isAttrs v then flat "${prefix}${name}." v else { ${prefix + name} = v; }
+    ) (clean set);
+  prefixed = prefix: lib.mapAttrs' (name: lib.nameValuePair (prefix + name));
+  config =
+    flat "" cfg.settings
+    // prefixed "mirror." cfg.mirrors
+    // prefixed "scratchpad.profile_" cfg.scratchpads
+    // prefixed "animation.layer." cfg.layerAnimations;
+
+  init = lib.concatStrings [
+    "-- Written by Nix (programs.shale).\n"
+    (lib.optionalString (config != { }) (call "config" [ config ]))
+    (each (
+      name: p:
+      call "profile" [
+        name
+        (clean p)
+      ]
+    ) cfg.profiles)
+    (each (
+      id: m:
+      call "monitor" [
+        id
+        (clean m)
+      ]
+    ) cfg.monitors)
+    (each (
+      name: r:
+      call "role" [
+        name
+        (clean r)
+      ]
+    ) cfg.roles)
+    (each (
+      name: g:
+      call "group" [
+        name
+        g
+      ]
+    ) cfg.groups)
+    # After the names of monitors and roles.
+    (each (
+      scope: s:
+      each (
+        key: v:
+        call "config_for" [
+          scope
+          key
+          v
+        ]
+      ) (flat "" s)
+    ) cfg.scopes)
+    (lib.concatMapStrings (
+      r:
+      call "rule" [
+        r.pattern
+        (clean (removeAttrs r [ "pattern" ]))
+      ]
+    ) cfg.rules)
+    (each (
+      keys: b:
+      let
+        repeat = clean (removeAttrs b [ "command" ]);
+      in
+      call "bind" (
+        [
+          keys
+          b.command
+        ]
+        ++ lib.optional (repeat != { }) repeat
+      )
+    ) cfg.binds)
+    (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
+    (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
+    (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
+  ];
+  files = {
+    inherit init;
+  }
+  // cfg.luaModules;
+in
+pkgs.runCommand "shale-config" { } ''
+  mkdir $out
+  ${each (name: file: ''
+    cp ${if lib.types.path.check file then file else pkgs.writeText "${name}.lua" file} $out/${name}.lua
+  '') files}
+  ${lib.getExe shale} --check-config $out
+''

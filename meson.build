@@ -130,7 +130,7 @@ custom_target('reference-html',
   build_always_stale: true,
   build_by_default: true)
 run_target('reference',
-  command: [python3, gen_reference, '--lua', '--html',
+  command: [python3, gen_reference, '--lua', '--nix', '--html',
             meson.current_build_dir() / 'reference.html'])
 test('reference_drift', python3, args: [gen_reference, '--check'], suite: 'unit')
 
