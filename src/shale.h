@@ -1277,6 +1277,7 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 /* Put m back in the top-left-first order after its position changed. */
 void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+void shale_monitor_press(struct shale_server *server, double lx, double ly);
 /* Each place that a floating window has or returns to. */
 void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
 /* A box with no part on a monitor moves onto home. */
@@ -1880,6 +1881,7 @@ void shale_scratchpad_hide_all(struct shale_server *server, const char *profile)
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
+void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,

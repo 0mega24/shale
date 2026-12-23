@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
+from stream import Stream  # noqa: E402
 
 HOME = (1290, 470)  # on the second screen, beside its window
 
@@ -789,7 +790,12 @@ LAUNCHER = [
     ('t: open t; t: close t', 'b'), ('node h -f; t: open t', 't'), ('t: open t; node h -f', 'h'),
     ('t: open t; ipc desktop -f HEADLESS-1/away', 'h'), ('node h -f; ipc rule -a t desktop=away; t: open t', 'h'),
     ('ipc rule -a t desktop=away follow=on; t: open t', 't'), ('ipc rule -a t hidden=on; t: open t', 'b'),
-    ('node b -t fullscreen; t: open t; node b -t tiled', 'b')]
+    ('node b -t fullscreen; t: open t; node b -t tiled', 'b'),
+    # A press on the layer: a capture tool takes its picture with it
+    ('ipc scratchpad toggle pad; move 100 10; press; release', 'd'),
+    ('ipc scratchpad toggle pad; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad; ipc desktop -f HEADLESS-1/empty', None)]
+if FAKES:
+    LAUNCHER += [('ipc scratchpad toggle pad; fake panel HEADLESS-1; fake touch down 7 0.1 0.01; fake touch up 7', 'd')]
 
 
 # A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
@@ -837,7 +843,12 @@ def launcher(stage):
                 assert got == [top], f'{opened}, before {layer} of {closed} closes: {got} has the keyboard, not {top}'
                 stage.do(f'{layer}: close {layer}')
             got = typed()
-            assert got == [want], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+            assert got == [want][:want is not None], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+            stream = Stream(stage)
+            stream.apply()
+            stream.close()
+            shown = any(w['visible'] for w in stream.windows.values() if w['app_id'] == 'd')
+            assert shown == (want == 'd'), f'{opened}, close {closed}: the scratchpad window is {"" if shown else "not "}visible'
             if 't' in stage.windows():
                 stage.do('t: close t')
     # A window that gets the keyboard ends the wait: the next launcher does not bring the old request back.
