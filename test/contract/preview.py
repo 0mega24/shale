@@ -74,6 +74,18 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     overview('close')
     asleep('after the Overview closed')
 
+    # A window that was on its monitor once is no different (shale-0a0o)
+    for workspace in ('b', 'a'):
+        session.ipc('subspace', '-f', f'HEADLESS-1/{workspace}')
+    frame('b', 'it was shown')
+    overview('open')
+    frame('d', 'its card is shown')
+    for act in draws, flips:
+        took = seconds(FPS, act)
+        assert took > .9 * (FPS - 1) / FPS, f'shown once: {FPS} frames in {took:.2f} s, for {FPS} in a second'
+    overview('close')
+    asleep('that was shown once')
+
     session.x11_display()
     x11 = session.client('X11_TEST_CLIENT_BIN')
     x11('open', 'd')
