@@ -294,7 +294,7 @@ PARKED = [
      'ipc group --policy side park; node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; screens SIGHUP 1; '
      'x.activate $token a; is b focused True; $t.activate s; is b focused True; refused node a -f; is b focused True; '
      'window c; is c focused True; is c visible True; screens SIGHUP 0; is c focused False; window d; '
-     'is d focused False; screens SIGUSR2 1; is c focused True; is c visible True; screens SIGUSR2 2'),
+     'is d focused False; screens SIGUSR2 1; is d focused True; is d visible True; is c visible True; screens SIGUSR2 2'),
 ]
 
 
