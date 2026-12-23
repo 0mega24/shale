@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session  # noqa: E402
+from session import HANG, Session  # noqa: E402
 
 RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(5))
 RULES += ''.join(f'rule("{screen}{i}", {{state = "floating"}})\n' for screen in 'abc' for i in (2, 3))
@@ -58,5 +58,16 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
         beside = 2 if least > 1 else 0
         if not least <= drawn[0] <= most or drawn[1] > beside or drawn[2]:
             wrong.append(f'{change}: the screens draw {drawn} frames, not {least} to {most}, {beside} and 0')
+    # The close draws the screens once without the cards, and nothing after that.
+    session.ipc('config', 'overview.animation', 'none')
+    session.ipc('overview', 'open')
+    before = frames()
+    client('key', '1', '1')  # Escape
+    client('key', '1', '0')
+    end = time.monotonic() + HANG
+    while 0 in (drawn := [now - then for now, then in zip(frames(), before)]) and time.monotonic() < end:
+        pass
+    if drawn != [1, 1, 1]:
+        wrong.append(f'Escape in the overview: the screens draw {drawn} frames, not one each')
     assert not wrong, '\n'.join(wrong)
     client.kill()
