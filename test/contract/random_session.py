@@ -37,7 +37,7 @@ def lua(value):
 CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
 # The last one is smaller than the others, as a laptop beside a dock.
-CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
+CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s, desktop = {"1", "2"}})' % (':'.join(m.split()[1:]), scale)
                   for m, scale in zip(MONITORS, (1, 1, 1.5)))
 
 
@@ -85,7 +85,12 @@ class Walk:
         return self.windows[name], self.ids()[name]
 
     def desktop(self):
-        return self.rng.choice(self.session.ipc('query', '-D').split())
+        """Of a window by its id, which also finds the guest of another monitor, or of a monitor by its name."""
+        ids = [w['desktop']['id'] for w in self.listed()]
+        if ids and self.rng.random() < 0.5:
+            return self.rng.choice(ids)
+        monitor = self.monitor()
+        return f"{monitor}/{self.rng.choice(self.session.ipc('query', '-D', '-m', monitor).split())}"
 
     def monitor(self):
         """Any monitor, also one that waits for its screen."""
