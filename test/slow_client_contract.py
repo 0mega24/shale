@@ -4,7 +4,7 @@ client whose event buffer is full, and the default of 4096 bytes is full after s
 motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded.
 
 A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
-A floating window that answers two resizes late keeps the last size.
+A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
 One of the user that is larger than the monitor stays so when its client rounds the size.
 One that sets its own size gets it, also when a new state (here the lost focus) is on its way to it.
 """
@@ -13,7 +13,7 @@ import os
 import signal
 import sys
 import time
-from desktop_session import DesktopSession
+from desktop_session import DesktopSession, capture, pixel
 
 BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
 
@@ -73,14 +73,18 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
     session.wait(fits)
     before = len(drawn())
     os.kill(client.pid, signal.SIGSTOP)
-    for grow in ('100', '-40'):
+    for grow in ('100', '-300'):
         session.ipc('node', window()['id'], '-z', 'right', grow, '0')
     box = window()['rectangle']
+    frame = capture(session.env)
+    right, middle = box['x'] + box['width'], box['y'] + box['height'] // 2
+    old = pixel(frame, right - 5, middle), pixel(frame, right + 5, middle)
     os.kill(client.pid, signal.SIGCONT)
     session.wait(lambda: len(drawn()) >= before + 2)
     time.sleep(.5)  # nothing more may come
     assert window()['rectangle'] == box and len(drawn()) == before + 2, \
         f"{box} became {window()['rectangle']}, sizes {drawn()[before:][:6]} of {len(drawn()) - before}"
+    assert old[0] != old[1], f'the old content {old[0]} stays outside the smaller window'
 
     # A window that the user made larger than the monitor stays so, also when its client rounds the size.
     cells, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'cells', extra={

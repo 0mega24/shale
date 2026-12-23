@@ -356,7 +356,9 @@ static void sync_content_buffer(struct wlr_scene_buffer *buffer, int sx, int sy,
 	wlr_surface_for_each_surface(ctx->surface, apply_content_surface, ctx);
 }
 
-static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, int dest_h) {
+/* keep_pad: old content that waits for the client does not jump to the middle of a larger box. */
+static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
+				  bool keep_pad) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
@@ -385,11 +387,25 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					  (struct shale_isize){dest_w, dest_h}),
 	};
+	if (keep_pad && ctx.pad_x > toplevel->content_pad_x) {
+		ctx.pad_x = toplevel->content_pad_x;
+	}
+	if (keep_pad && ctx.pad_y > toplevel->content_pad_y) {
+		ctx.pad_y = toplevel->content_pad_y;
+	}
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
 	attach_content(toplevel, surface, &toplevel->scene_tree->node);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
+}
+
+/* Clips the content to its new box at once: the client can take a while to draw the new size. */
+void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content) {
+	shale_toplevel_set_position(toplevel, content.x, content.y);
+	if (!scale_animating(toplevel)) {
+		sync_toplevel_content(toplevel, content.width, content.height, true);
+	}
 }
 
 static bool animation_equal(struct shale_animation_effect a, struct shale_animation_effect b) {
@@ -476,7 +492,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 		height = box.height - bw * 2;
 	}
 	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
-	sync_toplevel_content(toplevel, width, height);
+	sync_toplevel_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
 				toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT),
@@ -1127,7 +1143,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	shale_fx_blur_toplevel_update(toplevel);
 	struct wlr_box content =
 	    box_inset(effect_outer_box(toplevel), shale_toplevel_border_width(toplevel));
-	sync_toplevel_content(toplevel, content.width, content.height);
+	sync_toplevel_content(toplevel, content.width, content.height, false);
 	if (dirty) {
 		shale_output_schedule_all_frames(toplevel->server);
 	}

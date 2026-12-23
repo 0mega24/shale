@@ -112,7 +112,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		if (box_changed) {
 			toplevel->anim.box_to = box; /* a running open must end at the new box */
 		}
-		shale_toplevel_set_position(toplevel, content.x, content.y);
+		shale_toplevel_place_content(toplevel, content);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
 			      toplevel->node->state == NODE_PSEUDO_TILED ||
