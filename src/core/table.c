@@ -21,7 +21,7 @@ bool shale_table_has_room(const struct shale_table *table, uint32_t rows) {
 }
 
 void *shale_table_add(struct shale_table *table) {
-	uint32_t row = 0;
+	uint32_t row = table->first_free;
 	while (row < table->count && id_at(table, row) != 0) {
 		row++;
 	}
@@ -40,6 +40,7 @@ void *shale_table_add(struct shale_table *table) {
 	if (row == table->count) {
 		table->count++;
 	}
+	table->first_free = row + 1;
 	table->generations[row]++;
 	if (table->generations[row] == 0) {
 		table->generations[row] = 1;
@@ -54,5 +55,8 @@ void shale_table_remove(struct shale_table *table, shale_id id) {
 	void *row = shale_table_find(table, id);
 	if (row != NULL) {
 		memset(row, 0, table->row_size);
+		if (shale_id_row(id) < table->first_free) {
+			table->first_free = shale_id_row(id);
+		}
 	}
 }

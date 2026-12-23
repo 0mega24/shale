@@ -48,6 +48,7 @@ struct shale_table {
 	void *rows; /* each row starts with its id; 0 = free */
 	uint16_t *generations;
 	uint32_t count, capacity;
+	uint32_t first_free; /* no row before this one is free */
 	size_t row_size;
 };
 
