@@ -239,10 +239,13 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_s
 		    shale_config_get_int_for_subspace(server, d, "shadow.offset_y", 0);
 		float shadow_color[4];
 		shale_config_get_color_for_subspace(server, d, "shadow.color", shadow_color);
-		scene_rect_color_apply_opacity(shadow_color,
-					       shale_toplevel_render_opacity(toplevel));
-
+		double opacity = shale_toplevel_render_opacity(toplevel);
 		int sigma_i = (int)lroundf(shadow_blur_sigma);
+		if (shadow_blur_sigma > 0) { /* SceneFX multiplies this one itself */
+			shadow_color[3] *= (float)opacity;
+		} else {
+			scene_rect_color_apply_opacity(shadow_color, opacity);
+		}
 		wlr_scene_shadow_set_size(toplevel->shadow, r.width + sigma_i * 2,
 					  r.height + sigma_i * 2);
 		wlr_scene_node_set_position(&toplevel->shadow->node, shadow_offset_x - sigma_i - bw,
@@ -296,7 +299,7 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_sub
 	float dim_color[4];
 	shale_config_get_color_for_subspace(server, d, dim_color_key, dim_color);
 	double dim_alpha = focused ? 0.0 : toplevel_effective_dim_inactive(toplevel);
-	dim_color[3] = (float)(dim_color[3] * dim_alpha);
+	scene_rect_color_apply_opacity(dim_color, dim_alpha);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
 	wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
 	wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);

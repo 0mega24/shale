@@ -44,7 +44,8 @@ bool shale_idle_tick(struct shale_server *server, uint32_t now) {
 	}
 	float color[4];
 	memcpy(color, idle->dim_color, sizeof(color));
-	color[3] = (float)(color[3] * shale_animation_opacity_at(&idle->dim_animation, now));
+	scene_rect_color_apply_opacity(color,
+				       shale_animation_opacity_at(&idle->dim_animation, now));
 	wlr_scene_rect_set_color(idle->dim_overlay, color);
 	if (!idle->dim_animation.active && !idle->dim_active) {
 		wlr_scene_node_destroy(&idle->dim_overlay->node);
@@ -90,13 +91,11 @@ static void enter_dim(struct shale_server *server) {
 	if (!have_bounds) {
 		return;
 	}
-	float color[4];
-	shale_config_get_color(server, "idle.dim_color", color);
-	memcpy(idle->dim_color, color, sizeof(color));
-	color[3] = 0.0f;
+	shale_config_get_color(server, "idle.dim_color", idle->dim_color);
 	if (idle->dim_overlay == NULL) {
-		idle->dim_overlay = wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI),
-							  bounds.width, bounds.height, color);
+		idle->dim_overlay =
+		    wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI), bounds.width,
+					  bounds.height, (float[4]){0});
 	}
 	if (idle->dim_overlay == NULL) {
 		return;

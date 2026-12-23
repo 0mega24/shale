@@ -451,12 +451,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 			wlr_scene_blur_set_alpha(server->overview.blur, 0.0f);
 		}
 	}
-	float dim[4];
-	shale_config_get_color(server, "overview.dim_color", dim);
-	server->overview.dim_alpha = dim[3];
-	dim[3] = 0.0f;
-	server->overview.dim =
-	    wlr_scene_rect_create(server->overview.scene_tree, bounds.width, bounds.height, dim);
+	server->overview.dim = wlr_scene_rect_create(server->overview.scene_tree, bounds.width,
+						     bounds.height, (float[4]){0});
 	if (server->overview.dim == NULL) {
 		snprintf(err, errlen, "failed to create overview backdrop");
 		shale_overview_destroy(server);
@@ -679,22 +675,18 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 			       1.0);
 	double eased = shale_curve_eval(server->overview.transition_curve, raw);
 	double fade = clamp_double(eased, 0.0, 1.0); /* a curve can overshoot, an opacity not */
+	double shown = 1.0;
+	if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
+		shown = fade;
+	} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
+		shown = 1.0 - fade;
+	}
 	float dim[4];
 	shale_config_get_color(server, "overview.dim_color", dim);
-	if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
-		dim[3] = (float)(server->overview.dim_alpha * fade);
-	} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
-		dim[3] = (float)(server->overview.dim_alpha * (1.0 - fade));
-	}
+	scene_rect_color_apply_opacity(dim, shown);
 	wlr_scene_rect_set_color(server->overview.dim, dim);
 	if (server->overview.blur != NULL) {
-		float alpha = 1.0f;
-		if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
-			alpha = (float)fade;
-		} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
-			alpha = (float)(1.0 - fade);
-		}
-		wlr_scene_blur_set_alpha(server->overview.blur, alpha);
+		wlr_scene_blur_set_alpha(server->overview.blur, (float)shown);
 	}
 	struct shale_overview_card *card;
 	double layout_t = 1.0;

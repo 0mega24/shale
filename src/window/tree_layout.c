@@ -69,7 +69,7 @@ void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 	    outline_color[0] * (float)fill_alpha,
 	    outline_color[1] * (float)fill_alpha,
 	    outline_color[2] * (float)fill_alpha,
-	    (float)(fill_alpha * opacity),
+	    outline_color[3] * (float)fill_alpha,
 	};
 
 	int half = positive_or_one((box.width < box.height ? box.width : box.height) / 2);

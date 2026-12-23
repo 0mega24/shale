@@ -320,9 +320,7 @@ bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_no
 	}
 	float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.55f};
 	card->shadow = wlr_scene_shadow_create(card->tree, 1, 1, 12, 18.0f, shadow_color);
-	float selection[4];
-	shale_config_get_color(ctx->server, "overview.selection_color", selection);
-	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, selection);
+	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, (float[4]){0});
 	if (card->shadow == NULL || card->highlight == NULL ||
 	    !shale_overview_card_capture(card, node->client)) {
 		shale_overview_card_free(ctx->server, card);
@@ -433,7 +431,7 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 	wlr_scene_shadow_set_color(card->shadow, shadow_color);
 	float selection[4];
 	shale_config_get_color(server, "overview.selection_color", selection);
-	selection[3] = (float)(selection[3] * opacity);
+	scene_rect_color_apply_opacity(selection, opacity);
 	wlr_scene_rect_set_color(card->highlight, selection);
 }
 

@@ -496,7 +496,7 @@
    "key": "overview.selection_color",
    "type": "color",
    "default": "#5CC4C4FF",
-   "help": "Selected-card outline"
+   "help": "The mark of the chosen card: an outline, and behind the whole card the same color, which shows through a window with transparent parts. The alpha weakens both together, from `FF`, the strongest, to `00`, which marks nothing"
   },
   {
    "key": "overview.selection_width",

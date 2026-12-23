@@ -624,7 +624,7 @@ and animation selection can be for a monitor or a workspace.
 | `overview.min_preview_short_edge` | integer px | `48` | Preferred readability floor; falls back to 1px to keep every window visible |
 | `overview.max_preview_scale` | number | `1.0` | Maximum preview scale; positive values cap upscaling |
 | `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
-| `overview.selection_color` | color | `#5CC4C4FF` | Selected-card outline |
+| `overview.selection_color` | color | `#5CC4C4FF` | The mark of the chosen card: an outline, and behind the whole card the same color, which shows through a window with transparent parts. The alpha weakens both together, from `FF`, the strongest, to `00`, which marks nothing |
 | `overview.selection_width` | integer px | `4` | Selected-card outline width, clamped to 1–32 |
 | `preview.max_fps` | integer | `30` | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |

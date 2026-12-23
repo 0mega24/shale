@@ -122,10 +122,7 @@ static void hint_fill(struct shale_server *server, struct shale_subspace *d, int
 	}
 	float color[4];
 	shale_config_get_color_for_subspace(server, d, "pointer_move_preview_color", color);
-	color[3] *= alpha;
-	for (int i = 0; i < 3; i++) {
-		color[i] *= color[3]; /* scene colours are premultiplied */
-	}
+	scene_rect_color_apply_opacity(color, alpha);
 	int shorter = box.width < box.height ? box.width : box.height;
 	fill(tree, box, radius < shorter / 2 ? radius : shorter / 2, color);
 }
