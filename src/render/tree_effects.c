@@ -470,6 +470,15 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 				hide);
 }
 
+void shale_border_refresh(struct shale_toplevel *toplevel) {
+	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
+	if (toplevel->scratchpad_entry != NULL) {
+		shale_border_update_box(toplevel, toplevel->scratchpad_box, focused, false, false);
+	} else {
+		shale_border_update(toplevel, focused);
+	}
+}
+
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel) {
 	if (server == NULL || toplevel == NULL) {
 		return false;

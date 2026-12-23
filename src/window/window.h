@@ -627,6 +627,8 @@ void shale_tree_free_node(struct shale_server *server, struct shale_node *n);
 /* tree_floating.c */
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box);
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box);
+/* The border has another width: the content makes room for it. */
+void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel);
 void shale_floating_update_subspace(struct shale_toplevel *toplevel);
 bool shale_size_parse(const char *text, struct shale_length size[2]);
 bool shale_position_parse(const char *text, struct shale_length position[2]);

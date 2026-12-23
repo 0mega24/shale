@@ -226,6 +226,23 @@ void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, s
 	}
 }
 
+void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
+	int width = shale_toplevel_border_width(toplevel);
+	if (toplevel->applied_border_width == width) {
+		return;
+	}
+	if (toplevel->node == NULL) { /* in the scratchpad */
+		struct wlr_box content = box_inset(toplevel->scratchpad_box, width);
+		toplevel->applied_border_width = width;
+		shale_toplevel_place_content(toplevel, content);
+		shale_toplevel_set_size(toplevel, content.width, content.height);
+	} else if (toplevel->xwayland_surface != NULL) {
+		shale_xwayland_reconfigure_decorations(toplevel); /* its content stays */
+	} else {
+		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->node->rectangle);
+	}
+}
+
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->server == NULL || toplevel->node == NULL ||
 	    toplevel->floating_entry == NULL || toplevel->state != NODE_FLOATING) {

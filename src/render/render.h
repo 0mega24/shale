@@ -305,6 +305,9 @@ struct shale_subspace *config_subspace_for_node(struct shale_server *server, str
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
+/* The border, the shadow and the dimming of a window that stays where it is, also in the
+ * scratchpad. */
+void shale_border_refresh(struct shale_toplevel *toplevel);
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      enum shale_rects_op op);
 /* box is the outside of the border, in the coordinates of the parent of the rects. */

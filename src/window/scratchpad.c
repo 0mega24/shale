@@ -93,7 +93,8 @@ static void position_entry(struct shale_toplevel *toplevel, bool focused) {
 	struct wlr_box box = shale_scratchpad_box(toplevel);
 	toplevel->scratchpad_box = box;
 	shale_events_mark_window(toplevel);
-	struct wlr_box content = box_inset(box, shale_toplevel_border_width(toplevel));
+	toplevel->applied_border_width = shale_toplevel_border_width(toplevel);
+	struct wlr_box content = box_inset(box, toplevel->applied_border_width);
 	shale_toplevel_set_position(toplevel, content.x, content.y);
 	shale_toplevel_set_size(toplevel, content.width, content.height);
 	shale_border_update_box(toplevel, box, focused, false, false);
