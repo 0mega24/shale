@@ -44,6 +44,7 @@ int main(void) {
 	server.backend = wlr_headless_backend_create(wl_display_get_event_loop(server.wl_display));
 	server.scene = wlr_scene_create();
 	server.output_layout = wlr_output_layout_create(server.wl_display);
+	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
 	shale_config_init(&server);

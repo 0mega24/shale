@@ -2390,6 +2390,40 @@ struct wlr_scene *shale_capture_scene_create(void) {
 	return scene;
 }
 
+static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	struct wlr_output *capture = data;
+	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
+	if (scene_surface == NULL ||
+	    wl_list_empty(&scene_surface->surface->current.frame_callback_list)) {
+		return;
+	}
+	struct wlr_surface_output *shown;
+	wl_list_for_each(shown, &scene_surface->surface->current_outputs, link) {
+		if (shown->output != capture && !shown->WLR_PRIVATE.suspended) {
+			return; /* the next frame of that screen answers */
+		}
+	}
+	wlr_output_schedule_frame(capture);
+}
+
+/* wlroots schedules the answer to a frame callback at the commit, on the screen that shows the
+ * surface then. When no screen shows it any more, the capture has to answer (shale-abk6.11). */
+void shale_capture_answer_waiting(struct shale_server *server) {
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (toplevel->capture_sessions == 0 || toplevel->image_capture_scene == NULL) {
+			continue;
+		}
+		struct wlr_scene_output *capture;
+		wl_list_for_each(capture, &toplevel->image_capture_scene->outputs, link) {
+			wlr_scene_node_for_each_buffer(&toplevel->image_capture_scene->tree.node,
+						       schedule_waiting_surface, capture->output);
+		}
+	}
+}
+
 static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
 	/* A persistent X11 menu XID can be temporarily dissociated from its
 	 * wl_surface. Restore its capture scene on associate, not on unlock. */
@@ -2815,7 +2849,6 @@ static void new_kde_decoration(struct wl_listener *listener, void *data) {
 }
 
 void shale_surface_init(struct shale_server *server) {
-	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->popups);
 	/* Advertise the legacy server-decoration protocol for GTK clients that
 	 * use it instead of xdg-decoration. */

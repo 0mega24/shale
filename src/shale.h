@@ -1510,6 +1510,8 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* Shows or hides the window in the scene at once, without an animation. */
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 struct wlr_scene *shale_capture_scene_create(void);
+/* Call after a frame of a screen, and when a screen stops having frames. */
+void shale_capture_answer_waiting(struct shale_server *server);
 /* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);

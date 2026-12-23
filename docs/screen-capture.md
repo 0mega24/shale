@@ -53,6 +53,9 @@ exercises modern ext-image-copy output capture, foreign-toplevel discovery and
 isolated SHM window capture. It requires a renderer-capable test environment;
 the SceneFX GLES renderer cannot run in a container with no DRM render node.
 
+`capture_hidden` hides a captured window in each way that takes its screen away, and checks that
+the window keeps drawing. The capture then sets the pace of the window.
+
 ## Security model
 
 Capture globals are hidden from clients carrying a Wayland security context.

@@ -581,6 +581,7 @@ int main(int argc, char *argv[]) {
 	shale_easymotion_init(&server);
 	shale_overview_init(&server);
 	wl_list_init(&server.floating.entries);
+	wl_list_init(&server.capture_toplevels);
 	shale_monitor_init_single(&server);
 	shale_output_init(&server);
 	shale_output_management_init(&server);

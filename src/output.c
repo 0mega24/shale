@@ -254,6 +254,7 @@ static bool commit_power(struct shale_output *output, bool enabled) {
 	} else if (enabled) {
 		shale_session_lock_output_update(output);
 	}
+	shale_capture_answer_waiting(output->server);
 	shale_protocols_update_idle(output->server);
 	return ok;
 }
@@ -756,6 +757,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		wlr_scene_output_send_frame_done(output->scene_output, &now);
 		shale_overview_send_frame_done(output, &now);
+		shale_capture_answer_waiting(output->server);
 		if (animation_active) {
 			wlr_output_schedule_frame(output->wlr_output);
 		}
