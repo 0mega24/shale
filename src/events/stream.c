@@ -123,8 +123,8 @@ static char *state_message(struct stream_client *client, size_t *length) {
 	return message;
 }
 
-/* The next message, or NULL. An answer comes after the state that its command made, and before a
- * newer one, so that a client which reads slowly gets it too. */
+/* The next message, or NULL. An answer comes after the state that its command made. A client that
+ * reads slowly gets a newer state before it, and then the answer has the revision of that one. */
 static char *next_message(struct stream_client *client, size_t *length) {
 	uint64_t want = client->events->revision;
 	if (client->done_revision != 0) {
@@ -139,7 +139,11 @@ static char *next_message(struct stream_client *client, size_t *length) {
 	if (client->done_revision == 0) {
 		return NULL;
 	}
-	char *message = shale_done_line(client->done, client->done_revision, length);
+	uint64_t revision = client->done_revision;
+	if (client->revision > revision) {
+		revision = client->revision;
+	}
+	char *message = shale_done_line(client->done, revision, length);
 	client->done = NULL;
 	client->done_revision = 0;
 	return message;
