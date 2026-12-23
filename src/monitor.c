@@ -311,6 +311,15 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, d
 	return NULL;
 }
 
+/* For a press on no window. A layer that has the keyboard keeps it, so on the same monitor nothing
+ * changes and the window that waits for the keyboard goes on waiting. */
+void shale_monitor_press(struct shale_server *server, double lx, double ly) {
+	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
+	if (m != NULL && (m != server->mon || !shale_layer_focus_exclusive(server))) {
+		shale_monitor_focus(server, m);
+	}
+}
+
 bool shale_desktop_shown(const struct shale_desktop *d) {
 	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
 }
@@ -1303,7 +1312,6 @@ static void clear_keyboard_focus(struct shale_server *server) {
 		return;
 	}
 	struct shale_toplevel *previous = server->focused_toplevel;
-	struct wlr_surface *surface = server->seat->keyboard_state.focused_surface;
 	server->focused_toplevel = NULL;
 	shale_keyboard_enter(server, NULL);
 	if (previous != NULL) {
@@ -1311,7 +1319,7 @@ static void clear_keyboard_focus(struct shale_server *server) {
 		shale_border_update(previous, false);
 		shale_effects_apply_toplevel(previous);
 	}
-	shale_scratchpad_blur(server, surface, NULL);
+	shale_scratchpad_hide_others(server, NULL);
 }
 
 bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d) {
