@@ -102,15 +102,6 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 	case EVENT_IDLE_STATE:
 		snprintf(out, outlen, "idle_state %s", e->str_val);
 		break;
-	case EVENT_ROLE_PARK:
-		snprintf(out, outlen, "role_park 0x%x %s", e->monitor_id, e->str_val);
-		break;
-	case EVENT_ROLE_COLLAPSE:
-		snprintf(out, outlen, "role_collapse 0x%x %s", e->monitor_id, e->str_val);
-		break;
-	case EVENT_ROLE_RESTORE:
-		snprintf(out, outlen, "role_restore 0x%x %s", e->monitor_id, e->str_val);
-		break;
 	default:
 		out[0] = '\0';
 	}
@@ -176,6 +167,9 @@ char *shale_ipc_build_report(struct shale_server *server) {
 
 	struct shale_monitor *focused_m = shale_focused_monitor(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m == server->nowhere) {
+			continue;
+		}
 		const char *monitor_prefix = "m";
 		if (m == focused_m) {
 			monitor_prefix = "M";

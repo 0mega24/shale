@@ -7,58 +7,32 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-static bool split_scoped_key(const char *full_key, char *scope, size_t scope_len, uint32_t *id,
-			     const char **subkey) {
-	const char *first_colon = strchr(full_key, ':');
-	if (first_colon == NULL) {
+/* "desktop:<name>:<key>" or "monitor:<id>:<key>". The name points into the text. */
+static bool split_scoped_key(const char *full_key, int *name_len, const char **subkey) {
+	if (strncmp(full_key, "desktop:", 8) != 0 && strncmp(full_key, "monitor:", 8) != 0) {
 		return false;
 	}
-	const char *second_colon = strchr(first_colon + 1, ':');
-	if (second_colon == NULL) {
+	const char *colon = strchr(full_key + 8, ':');
+	if (colon == NULL) {
 		return false;
 	}
-	size_t scope_part_len = (size_t)(first_colon - full_key);
-	if (scope_part_len >= scope_len) {
-		return false;
-	}
-	memcpy(scope, full_key, scope_part_len);
-	scope[scope_part_len] = '\0';
-	if (strcmp(scope, "monitor") != 0 && strcmp(scope, "desktop") != 0) {
-		return false;
-	}
-	char idbuf[32];
-	size_t id_len = (size_t)(second_colon - (first_colon + 1));
-	if (id_len == 0 || id_len >= sizeof(idbuf)) {
-		return false;
-	}
-	memcpy(idbuf, first_colon + 1, id_len);
-	idbuf[id_len] = '\0';
-	char *end;
-	unsigned long parsed = strtoul(idbuf, &end, 10);
-	if (*end != '\0') {
-		return false;
-	}
-	*id = (uint32_t)parsed;
-	*subkey = second_colon + 1;
+	*name_len = (int)(colon - full_key);
+	*subkey = colon + 1;
 	return true;
 }
 
-/* Appends all scoped entries matching (want_scope, want_id) as bare
- * "key":"value" pairs (no surrounding braces) into a fresh strbuf. */
-static struct strbuf collect_scoped_entries(struct shale_server *server, const char *want_scope,
-					    uint32_t want_id) {
+/* Appends all entries of the scope, such as "monitor:3", as bare "key":"value" pairs (no
+ * surrounding braces) into a fresh strbuf. */
+static struct strbuf collect_scoped_entries(struct shale_server *server, const char *scope) {
 	struct strbuf entries;
 	sb_init(&entries);
 	bool first = true;
 	struct shale_config_entry *e;
 	wl_list_for_each_reverse(e, &server->config.entries, link) {
-		char scope[16];
-		uint32_t id;
+		int len;
 		const char *subkey;
-		if (!split_scoped_key(e->key, scope, sizeof(scope), &id, &subkey)) {
-			continue;
-		}
-		if (strcmp(scope, want_scope) != 0 || id != want_id) {
+		if (!split_scoped_key(e->key, &len, &subkey) || (size_t)len != strlen(scope) ||
+		    strncmp(e->key, scope, (size_t)len) != 0) {
 			continue;
 		}
 		if (!first) {
@@ -77,10 +51,9 @@ static void append_config_section(struct strbuf *sb, struct shale_server *server
 	bool first = true;
 	struct shale_config_entry *e;
 	wl_list_for_each_reverse(e, &server->config.entries, link) {
-		char scope[16];
-		uint32_t id;
+		int len;
 		const char *subkey;
-		if (split_scoped_key(e->key, scope, sizeof(scope), &id, &subkey)) {
+		if (split_scoped_key(e->key, &len, &subkey)) {
 			continue;
 		}
 		if (!first) {
@@ -95,7 +68,9 @@ static void append_config_section(struct strbuf *sb, struct shale_server *server
 
 	bool mon_first = true;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		struct strbuf entries = collect_scoped_entries(server, "monitor", m->id);
+		char scope[32];
+		snprintf(scope, sizeof(scope), "monitor:%u", m->id);
+		struct strbuf entries = collect_scoped_entries(server, scope);
 		if (entries.len > 0) {
 			if (!mon_first) {
 				sb_append(sb, ",");
@@ -111,23 +86,21 @@ static void append_config_section(struct strbuf *sb, struct shale_server *server
 	sb_append(sb, "},\"desktops\":{");
 
 	bool desk_first = true;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			struct strbuf entries = collect_scoped_entries(server, "desktop", d->id);
-			if (entries.len > 0) {
-				if (!desk_first) {
-					sb_append(sb, ",");
-				}
-				desk_first = false;
-				char qualified[sizeof(m->name) + sizeof(d->name)];
-				snprintf(qualified, sizeof(qualified), "%s/%s", m->name, d->name);
-				json_escape_append(sb, qualified);
-				sb_append(sb, ":{");
-				sb_append(sb, entries.data);
-				sb_append(sb, "}");
+	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
+		char scope[sizeof(workspace->name) + 8];
+		snprintf(scope, sizeof(scope), "desktop:%s", workspace->name);
+		struct strbuf entries = collect_scoped_entries(server, scope);
+		if (entries.len > 0) {
+			if (!desk_first) {
+				sb_append(sb, ",");
 			}
-			free(entries.data);
+			desk_first = false;
+			json_escape_append(sb, workspace->name);
+			sb_append(sb, ":{");
+			sb_append(sb, entries.data);
+			sb_append(sb, "}");
 		}
+		free(entries.data);
 	}
 	sb_append(sb, "}}");
 }
@@ -184,6 +157,9 @@ static void append_monitors_section(struct strbuf *sb, struct shale_server *serv
 	sb_append(sb, "\"monitors\":[");
 	bool first = true;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m == server->nowhere) {
+			continue;
+		}
 		if (!first) {
 			sb_append(sb, ",");
 		}
@@ -218,7 +194,7 @@ void ipc_json_append_config_errors(struct strbuf *sb, const struct shale_config_
 char *shale_wm_dump_state(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
-	sb_append(&sb, "{\"version\":2,\"type\":\"state\",\"tree\":");
+	sb_append(&sb, "{\"version\":3,\"type\":\"state\",\"tree\":");
 	struct shale_desktop *focused = shale_focused_desktop(server);
 	char *tree_json = ipc_json_tree(server, focused != NULL ? focused->root : NULL);
 	sb_append(&sb, tree_json);

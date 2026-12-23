@@ -7,8 +7,8 @@ environment. What people could want is there, and what is optional is off by def
 
 ## Words
 
-Workspace, section, screen and window: the [style guide](STYLE_GUIDE.md#words) says what each one means. Until stage 6
-the config and the old socket call them group, desktop, monitor and node.
+Workspace, section, screen and window: the [style guide](STYLE_GUIDE.md#words) says what each one means. The old
+socket still calls the last three desktop, monitor and node.
 
 ## Stages
 
@@ -36,6 +36,14 @@ Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost w
 ## Decision record
 
 Each scope or gate change has a dated entry here. How shale works is in the [architecture](architecture.md).
+
+### 2026-12-23: `workspace()` lines replace roles, groups and desktop lists (owner, shale-h52t.5)
+
+One line has a workspace and, for each of its sections, the screens in order of preference. It says all that three
+calls and their policies said, and core works with nothing else. Commands no longer make, name, move or remove
+workspaces: the config is the one place, and a reload keeps the windows. There is no bridge from the old calls,
+because the owner is the only user ([what to write instead](removed.md)). A screen name that nothing knows is a warning,
+because it can be a port. A screen that no line names is blank until somebody opens a workspace there.
 
 ### 2026-12-23: core decides which desktop is on which screen (owner, shale-h52t.4)
 

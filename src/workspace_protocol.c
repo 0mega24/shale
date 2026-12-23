@@ -26,14 +26,6 @@ struct shale_workspaces {
 	struct wl_listener commit;
 	struct wl_event_source *idle;
 };
-static struct shale_monitor *monitor(struct shale_server *s, uint32_t id) {
-	for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
-		if (m->id == id) {
-			return m;
-		}
-	}
-	return NULL;
-}
 static struct shale_desktop *desktop(struct shale_server *s, uint32_t id) {
 	for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d; d = d->next) {
@@ -60,8 +52,7 @@ static struct workspace_group *get_group(struct shale_workspaces *state, uint32_
 	}
 	group = shale_xcalloc(1, sizeof(*group));
 	group->id = id;
-	group->handle = wlr_ext_workspace_group_handle_v1_create(
-	    state->manager, EXT_WORKSPACE_GROUP_HANDLE_V1_GROUP_CAPABILITIES_CREATE_WORKSPACE);
+	group->handle = wlr_ext_workspace_group_handle_v1_create(state->manager, 0);
 	if (!group->handle) {
 		free(group);
 		return NULL;
@@ -84,10 +75,7 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 	char stable_id[64];
 	snprintf(stable_id, sizeof(stable_id), "shale-desktop-%u", id);
 	entry->handle = wlr_ext_workspace_handle_v1_create(
-	    state->manager, stable_id,
-	    EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE |
-		EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ASSIGN |
-		EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_REMOVE);
+	    state->manager, stable_id, EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE);
 	if (!entry->handle) {
 		free(entry);
 		return NULL;
@@ -124,13 +112,16 @@ static void update(void *data) {
 		entry->seen = false;
 	}
 	for (struct shale_monitor *m = state->server->mon_head; m; m = m->next) {
-		group = get_group(state, m->id);
-		if (!group) {
+		/* The workspaces that are on no screen have no group. */
+		group = m != state->server->nowhere ? get_group(state, m->id) : NULL;
+		if (!group && m != state->server->nowhere) {
 			continue;
 		}
-		group->seen = true;
 		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
-		if (output != group->output) {
+		if (group) {
+			group->seen = true;
+		}
+		if (group && output != group->output) {
 			if (group->output) {
 				wlr_ext_workspace_group_handle_v1_output_leave(group->handle,
 									       group->output);
@@ -151,7 +142,8 @@ static void update(void *data) {
 				continue;
 			}
 			entry->seen = true;
-			wlr_ext_workspace_handle_v1_set_group(entry->handle, group->handle);
+			wlr_ext_workspace_handle_v1_set_group(entry->handle,
+							      group ? group->handle : NULL);
 			wlr_ext_workspace_handle_v1_set_name(entry->handle, d->name);
 			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &index, 1);
 			wlr_ext_workspace_handle_v1_set_active(entry->handle,
@@ -189,11 +181,6 @@ static struct shale_desktop *from_handle(struct shale_server *s,
 	struct workspace *entry = handle ? handle->data : NULL;
 	return entry ? desktop(s, entry->id) : NULL;
 }
-static struct shale_monitor *from_group(struct shale_server *s,
-					struct wlr_ext_workspace_group_handle_v1 *handle) {
-	struct workspace_group *entry = handle ? handle->data : NULL;
-	return entry ? monitor(s, entry->id) : NULL;
-}
 static void committed(struct wl_listener *listener, void *data) {
 	struct shale_workspaces *state = wl_container_of(listener, state, commit);
 	struct shale_server *s = state->server;
@@ -203,48 +190,19 @@ static void committed(struct wl_listener *listener, void *data) {
 	}
 	struct wlr_ext_workspace_v1_request *request;
 	wl_list_for_each(request, event->requests, link) {
-		char err[256];
 		struct shale_desktop *d;
-		struct shale_monitor *m;
 		switch (request->type) {
-		case WLR_EXT_WORKSPACE_V1_REQUEST_CREATE_WORKSPACE:
-			m = from_group(s, request->create_workspace.group);
-			if (!m || !request->create_workspace.name[0] ||
-			    strlen(request->create_workspace.name) >= 64) {
-				break;
-			}
-			for (d = m->desk_head; d; d = d->next) {
-				if (!strcmp(d->name, request->create_workspace.name)) {
-					break;
-				}
-			}
-			if (!d) {
-				shale_monitor_add_desktop(s, m, request->create_workspace.name);
-			}
-			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE:
 			d = from_handle(s, request->activate.workspace);
 			if (d) {
 				shale_desktop_focus(s, d);
 			}
 			break;
+		case WLR_EXT_WORKSPACE_V1_REQUEST_CREATE_WORKSPACE:
 		case WLR_EXT_WORKSPACE_V1_REQUEST_ASSIGN:
-			d = from_handle(s, request->assign.workspace);
-			m = from_group(s, request->assign.group);
-			if (d && m) {
-				shale_desktop_move_to_monitor(s, d, m, err, sizeof(err));
-			}
-			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_REMOVE:
-			d = from_handle(s, request->remove.workspace);
-			if (d) {
-				shale_desktop_remove(s, d, err, sizeof(err));
-			}
-			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_DEACTIVATE:
-			/* A monitor always has an active desktop; not
-			 * advertised. */
-			break;
+			break; /* not advertised: only the config has workspaces */
 		}
 	}
 	shale_workspaces_schedule(s);

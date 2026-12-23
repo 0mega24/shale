@@ -34,7 +34,7 @@ Record the hardware, the driver, the commit and the result. A step that you cann
 - [ ] **Fresh install** with an empty config on Arch with greetd: log in, open windows, change desktops.
 - [ ] **Input**: key repeat, chains, release binds, pointer drag, touch, tablet.
 - [ ] **Lock and idle**: lock, unlock, a locker that crashes, dim, power off, suspend.
-- [ ] **Screens**: unplug, replug, another port, each role policy, scale, rotation, VT switch, kanshi, wlr-randr.
+- [ ] **Screens**: unplug, replug, another port, a workspace that waits and one that moves, scale, rotation, VT switch, kanshi, wlr-randr.
 - [ ] **Drawing**: GTK, a terminal, a browser, dialogs, popups, Xwayland, blur, corners, shadows, animations, Overview.
 - [ ] **Capture**: grim; a screen and a window in OBS, a browser and a video call, with the window hidden, resized and
       closed, with a hotplug, and while locked.
