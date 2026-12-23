@@ -737,6 +737,16 @@
    ]
   },
   {
+   "key": "preview.max_fps",
+   "type": "int",
+   "default": "30",
+   "help": "Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit",
+   "range": [
+    1.0,
+    1000.0
+   ]
+  },
+  {
    "key": "render.allow_tearing",
    "type": "bool",
    "default": "false",

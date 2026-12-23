@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""A window on a hidden workspace draws only while something asks for it (shale-8u6h.2). The Overview asks
+for each card, on all screens, and gets at most preview.max_fps frames, also from a client that paces itself
+with FIFO. A recording asks too and has no such limit. While the session is locked nobody can ask."""
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import Failed, Session  # noqa: E402
+
+FPS = 20
+HIDDEN = {'b': 'HEADLESS-1', 'd': 'HEADLESS-2'}  # workspace, and its window of the same name
+CONFIG = f'config("preview.max_fps", {FPS})\n' + ''.join(f'rule("{d}", {{desktop = "{d}"}})\n' for d in 'abcd')
+
+with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
+    session.ipc('monitor', 'HEADLESS-1', '-d', 'a', 'b')
+    session.ipc('monitor', 'HEADLESS-2', '-d', 'c', 'd')
+    client = session.client()
+    for name in 'abcd':
+        client('open', name)
+    assert {w['app_id'] for w in session.query('--windows') if not w['visible']} == set(HIDDEN)
+
+    def frame(name, why):
+        session.wait(lambda: client.take(f'frame {name}'), f'a frame of {name}: {why}')
+
+    def drawn():
+        """The frames of the screens, once they stand still."""
+        before = None
+        while before != (before := session.query('--perf')['frames']):
+            time.sleep(.1)
+        return before
+
+    def asleep(why):
+        """New content of a hidden window gets no answer, and no screen draws for it."""
+        before = drawn()
+        for name in HIDDEN:
+            client('draw', name)
+        time.sleep(.5)
+        client('sync')
+        assert not any(client.take(f'frame {name}') for name in HIDDEN), f'a hidden window draws {why}'
+        assert drawn() == before, f'a screen draws for a hidden window {why}'
+
+    def overview(verb):
+        session.ipc('overview', verb)
+        time.sleep(.5)  # the end of the animation has no event
+
+    def seconds(count, act):
+        start = time.monotonic()
+        act(count)
+        return time.monotonic() - start
+
+    def draws(count):
+        for _ in range(count):
+            client('draw', 'b')
+            frame('b', 'while something asks')
+
+    def flips(count):
+        client('flip', 'b', str(count))
+        frame('b', 'the last of a FIFO queue')
+
+    asleep('though nobody asks')
+    overview('open')
+    for name in HIDDEN:
+        frame(name, 'its card is shown')
+    for act in draws, flips:
+        took = seconds(FPS, act)
+        assert took > .9 * (FPS - 1) / FPS, f'{FPS} frames in {took:.2f} s, for {FPS} in a second'
+    overview('close')
+    asleep('after the Overview closed')
+
+    session.x11_display()
+    x11 = session.client('X11_TEST_CLIENT_BIN')
+    x11('open', 'd')
+    session.wait(lambda: x11.take('mapped d'), 'the X11 window')
+    session.wait(lambda: len(session.query('--windows')) == 5, 'shale to have it')
+    session.ipc('overview', 'open')
+    x11('unmap', 'd')  # its card stays until the animation ends
+    time.sleep(.5)
+    overview('close')
+    x11.kill()
+
+    client('capture', 'b')
+    frame('b', 'it is recorded')
+    session.ipc('config', 'preview.max_fps', '1')
+    overview('open')
+    for act in draws, flips:
+        took = seconds(FPS, act)
+        assert took < FPS / 2, f'a recording has the limit of a preview: {FPS} frames in {took:.2f} s'
+    frame('d', 'its card is shown')
+
+    locker = session.client()
+    locker('lock')
+    session.wait(lambda: locker.take('locked'), 'the lock')
+    asleep('under the lock')
+    try:
+        session.ipc('overview', 'open')
+        raise AssertionError('the Overview opens under the lock')
+    except Failed:
+        pass
+    client.kill()
+    locker('unlock')

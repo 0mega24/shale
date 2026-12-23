@@ -459,25 +459,23 @@ static bool apply_rules(struct shale_lua_pending *pending) {
 	return true;
 }
 
-#define STORED_KEY_SIZE 256
-
 /* The key of the line in the live store, or "" when its scope is nothing that exists. */
 static void stored_key(struct shale_lua_pending *pending, const struct lua_pending_config *c,
-		       char out[STORED_KEY_SIZE]) {
+		       char out[SHALE_SCOPED_KEY_SIZE]) {
 	const char *scope = config_scope(pending, c);
 	struct shale_monitor *m = NULL;
 	struct shale_desktop *d = NULL;
 	out[0] = '\0';
 	if (c->scope_kind == PENDING_CONFIG_GLOBAL) {
-		snprintf(out, STORED_KEY_SIZE, "%s", c->key);
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s", c->key);
 	} else if (resolve_config_for_scope(pending->server, scope, &m, &d)) {
 		if (m != NULL) {
-			snprintf(out, STORED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
+			snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
 		} else {
-			snprintf(out, STORED_KEY_SIZE, "desktop:%u:%s", d->id, c->key);
+			snprintf(out, SHALE_SCOPED_KEY_SIZE, "desktop:%u:%s", d->id, c->key);
 		}
 	} else if (pending_declares_role(pending, scope)) {
-		snprintf(out, STORED_KEY_SIZE, "role:%s:%s", scope, c->key);
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "role:%s:%s", scope, c->key);
 	} else if (c->where[0] != '\0' && !shale_string_is_monitor_identity(scope)) {
 		/* a kept value has no line: the error that kept it is reported */
 		char err[512];
@@ -493,7 +491,7 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 static bool apply_configs(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	size_t count = 0;
-	char (*keys)[STORED_KEY_SIZE] =
+	char (*keys)[SHALE_SCOPED_KEY_SIZE] =
 	    shale_xcalloc((size_t)wl_list_length(&pending->configs), sizeof(*keys));
 	struct lua_pending_config *c;
 	wl_list_for_each(c, &pending->configs, link) {

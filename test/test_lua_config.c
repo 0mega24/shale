@@ -1986,17 +1986,17 @@ static void test_random_reloads(void) {
  */
 static void test_reload_ends_as_a_start(void) {
 	static const char *const items[] = {
-	    "bind(\"super+%u\", \"echo %u\")",
-	    "bind(\"super+%u\", \"true\", {repeat_delay_ms=%u})",
-	    "rule(\"r%u\", {corner=%u, opacity=0.5, state=\"tiled\"})",
-	    "config(\"window_gap\", %u + %u)",
-	    "config(\"border_width\", %u + %u)",
-	    "config_for(\"A:B:%u\", \"border_width\", %u)",
-	    "monitor(\"A:B:%u\", {pos={%u, 0}})",
-	    "profile(\"p%u\", {open={duration_ms=%u}})",
-	    "role(\"o%u\", {identity=\"A:B:\" .. %u})",
-	    "group(\"g%u\", {o1=\"%u\", o2=\"1\"})",
-	    "idle({{timeout_ms=%u + %u, action=\"dim\"}})",
+	    "bind(\"super+%u\", \"echo %u\")\n",
+	    "bind(\"super+%u\", \"true\", {repeat_delay_ms=%u})\n",
+	    "rule(\"r%u\", {corner=%u, opacity=0.5, state=\"tiled\"})\n",
+	    "config(\"window_gap\", %u + %u)\n",
+	    "config(\"border_width\", %u + %u)\n",
+	    "config_for(\"A:B:%u\", \"border_width\", %u)\n",
+	    "monitor(\"A:B:%u\", {pos={%u, 0}})\n",
+	    "profile(\"p%u\", {open={duration_ms=%u}})\n",
+	    "role(\"o%u\", {identity=\"A:B:\" .. %u})\n",
+	    "group(\"g%u\", {o1=\"%u\", o2=\"1\"})\n",
+	    "idle({{timeout_ms=%u + %u, action=\"dim\"}})\n",
 	};
 	random_state = 2654435761U;
 	struct shale_server server;
@@ -2012,7 +2012,6 @@ static void test_reload_ends_as_a_start(void) {
 				 items[random_below(sizeof(items) / sizeof(items[0]))],
 				 random_below(RANDOM_MODULES), random_below(4));
 #pragma GCC diagnostic pop
-			strcat(text, "\n");
 		}
 		write_init_lua(text);
 		if (!shale_lua_reload(&server)) {

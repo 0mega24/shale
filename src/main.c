@@ -264,15 +264,12 @@ static void capture_session_frame(struct wl_listener *listener, void *data) {
 static void capture_session_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct capture_session *session = wl_container_of(listener, session, destroy);
-	session->toplevel->capture_sessions--;
-	shale_events_mark_window(session->toplevel);
-	shale_output_schedule_all_frames(session->toplevel->server);
+	shale_toplevel_demand(session->toplevel, -1);
 	wl_list_remove(&session->destroy.link);
 	wl_list_remove(&session->frame.link);
 	free(session);
 }
 
-/* A window that a session captures must keep drawing while it is hidden, so count its sessions. */
 static void handle_new_capture_session(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_capture_session);
 	struct wlr_ext_image_copy_capture_session_v1 *wlr_session = data;
@@ -289,9 +286,7 @@ static void handle_new_capture_session(struct wl_listener *listener, void *data)
 		    wl_container_of(toplevel->image_capture_scene->outputs.next, capture, link);
 		session->frame.notify = capture_session_frame;
 		wl_signal_add(&capture->output->events.frame, &session->frame);
-		toplevel->capture_sessions++;
-		shale_events_mark_window(toplevel);
-		shale_output_schedule_all_frames(server);
+		shale_toplevel_demand(toplevel, 1);
 		return;
 	}
 }
