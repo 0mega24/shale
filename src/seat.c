@@ -884,19 +884,17 @@ static void process_tiled_move(struct shale_server *server) {
 	}
 
 	/* An empty desktop uses its complete layout area as the drop target. */
-	struct shale_monitor *dest_m =
-	    shale_monitor_at(server, server->cursor->x, server->cursor->y);
-	struct shale_desktop *src_d = shale_node_owning_desktop(server, current);
-	if (dest_m != NULL && dest_m->desk != NULL &&
-	    shale_first_extrema(dest_m->desk->root) == NULL && dest_m->desk != src_d) {
+	struct shale_desktop *dest = shale_desktop_at(server, server->cursor->x, server->cursor->y);
+	if (dest != NULL && shale_first_extrema(dest->root) == NULL &&
+	    dest != shale_node_owning_desktop(server, current)) {
 		server->tiled_move_target_node_id = 0;
-		server->tiled_move_target_desktop_id = dest_m->desk->id;
+		server->tiled_move_target_desktop_id = dest->id;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
 		double scale = shale_config_get_double_for_desktop(
-		    server, dest_m->desk, "pointer_move_preview_empty_scale", 0.72);
+		    server, dest, "pointer_move_preview_empty_scale", 0.72);
 		struct wlr_box preview =
-		    shale_tiled_empty_drop_box(shale_desktop_layout_rect(dest_m->desk), scale);
-		shale_tiled_move_preview_show(server, dest_m->desk, preview, true);
+		    shale_tiled_empty_drop_box(shale_desktop_layout_rect(dest), scale);
+		shale_tiled_move_preview_show(server, dest, preview, true);
 		return;
 	}
 
@@ -1034,7 +1032,11 @@ static void settle_find(struct shale_server *server, struct wlr_seat *seat,
 	if (server->session_locked || m == NULL || m->desk == NULL) {
 		return;
 	}
-	shale_tree_for_each_leaf(m->desk->root, settle_visit, search);
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (shale_desktop_shown(d)) {
+			shale_tree_for_each_leaf(d->root, settle_visit, search);
+		}
+	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		if (entry->toplevel != NULL && entry->toplevel->node != NULL) {

@@ -9,6 +9,18 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 EasyMotion, cairo and pango
+
+Decision: roadmap.md, 2026-12-08, point 1. Last commit with it: e2c9c55.
+Lost: the window labels inside shale, their style settings and the default bind `super+space`. The hints of
+`node --chord` keep their letters, now built in, with a fixed look. shale no longer uses cairo, pango,
+fontconfig, freetype and gobject.
+Use instead: `latticectl labels [ACTION]`, with the same action. Another shell can do it with `stack` of a
+screen in the event stream.
+Config change: `shalec easymotion X` becomes `latticectl labels X`. Delete the `easymotion.*` settings: a
+config that still has one gets a reported error, and the rest applies.
+Names: `easymotion` `EasyMotion` `EASYMOTION` `pango` `Pango` `cairo` `fontconfig` `freetype`
+
 ## 2026-12-22 Settings and options without an effect
 
 Last commit with them: 74e0af8.

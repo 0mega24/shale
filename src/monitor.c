@@ -115,8 +115,7 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
-/* Each place that a floating window has or returns to. */
-static void floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
+void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
 	boxes[0] = &t->node->rectangle;
 	boxes[1] = &t->node->saved_geometry;
 	boxes[2] = &t->maximize_restore_box;
@@ -140,7 +139,7 @@ void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m
 			continue;
 		}
 		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-		floating_boxes(t, boxes);
+		shale_floating_boxes(t, boxes);
 		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 			boxes[i]->x += dx;
 			boxes[i]->y += dy;
@@ -310,6 +309,15 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, d
 		}
 	}
 	return NULL;
+}
+
+bool shale_desktop_shown(const struct shale_desktop *d) {
+	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
+}
+
+struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly) {
+	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
+	return m != NULL ? m->desk : NULL;
 }
 
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
@@ -520,7 +528,7 @@ static bool on_ring(struct shale_desktop *const *ring, int count, const struct s
 /* The windows of d go to dest on the same monitor, which is shown if d was. */
 static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_desktop *dest) {
-	bool shown = d->monitor->desk == d;
+	bool shown = shale_desktop_shown(d);
 	bool take_focus = shown || shale_first_extrema(dest->root) == NULL;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
@@ -788,7 +796,7 @@ static void place_floating_toplevel(struct shale_server *server, struct shale_to
 static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_monitor *dest) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	floating_boxes(toplevel, boxes);
+	shale_floating_boxes(toplevel, boxes);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 		clamp_box(boxes[i], dest->rectangle);
 	}
@@ -810,7 +818,7 @@ static bool same_place(const struct wlr_box *a, const struct wlr_box *b) {
 static void lodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
 			   const struct shale_monitor *removed, struct shale_monitor *dest) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	floating_boxes(entry->toplevel, boxes);
+	shale_floating_boxes(entry->toplevel, boxes);
 	/* A guest that nobody moved keeps its first home. */
 	struct wlr_box place = box_on(boxes[0], removed);
 	if (entry->home[0] == '\0' || !same_place(&place, &entry->guest_boxes[0])) {
@@ -829,7 +837,7 @@ static void lodge_floating(struct shale_server *server, struct shale_floating_en
 static void unlodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
 			     const struct shale_monitor *from, struct shale_monitor *m) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	floating_boxes(entry->toplevel, boxes);
+	shale_floating_boxes(entry->toplevel, boxes);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 		struct wlr_box *box = boxes[i], place = box_on(box, from);
 		const struct wlr_box *home = &entry->home_boxes[i], *guest = &entry->guest_boxes[i];
@@ -948,8 +956,7 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 	if (t->scratchpad_entry != NULL) {
 		struct wlr_box box = t->scratchpad_box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (d != NULL && d->monitor != NULL && d->monitor->desk == d &&
-		   !(t->node->flags & NODE_FLAG_HIDDEN)) {
+	} else if (shale_desktop_shown(d) && !(t->node->flags & NODE_FLAG_HIDDEN)) {
 		m = d->monitor;
 	}
 	return shale_monitor_live(m) ? m : NULL;

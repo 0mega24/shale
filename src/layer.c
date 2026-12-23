@@ -468,8 +468,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 /* A desktop switch can still be animating the old windows out, so they are
  * enabled and not HIDDEN yet; check the owning desktop is actually shown. */
 static bool toplevel_on_shown_desktop(struct shale_toplevel *top) {
-	struct shale_desktop *d = shale_toplevel_desktop(top);
-	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
+	return shale_desktop_shown(shale_toplevel_desktop(top));
 }
 
 static void restore_layer_focus(struct shale_layer_surface *surface) {

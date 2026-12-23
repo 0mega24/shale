@@ -17,7 +17,7 @@ session = DesktopSession('config("border_width", %d)\nconfig("window_gap", 0)\n'
                          'profile("still", {geometry = {duration_ms = 0}, open = {duration_ms = 0}, '
                          'hide = {duration_ms = 0}, show = {duration_ms = 0}, close = {duration_ms = 0}})\n'
                          'profile("moving", {geometry = {duration_ms = 100}})\n'
-                         'profile("slow", {show = {duration_ms = 2000, offset_dx = 60, tracks = {"opacity", "scale", "offset"}},'
+                         'profile("stands", {show = {duration_ms = 600000, offset_dx = 60, tracks = {"opacity", "scale", "offset"}},'
                          ' hide = {duration_ms = 0}})\n'
                          'config("animation.profile", "still")\n' % BORDER)
 session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_POINTER='click')
@@ -140,10 +140,15 @@ CASES = (
     ('end of fullscreen', (900, 500), lambda: node('C', '-t', 'tiled')),
 )
 
-with session:
+
+def open_tiles():
     move(5, 5)
     for name in 'ABC':
         spawn(name)
+
+
+def changes():
+    open_tiles()
     for profile, duration in (('still', 0), ('moving', .1)):
         session.ipc('config', 'animation.profile', profile)
         for what, (px, py), change in CASES:
@@ -159,10 +164,9 @@ with session:
                 print(f'FAIL: {what}: the focus went from {focus} to {focused()}', file=sys.stderr)
             click(what, px, py)
 
-    # The pointer is near the left edge, where the old content of a grown window does not reach.
-    session.ipc('config', 'animation.profile', 'still')
-    session.ipc('monitor', 'HEADLESS-1', '-a', 'two')
-    session.ipc('desktop', '-f', 'two')
+
+def under_the_pointer():
+    """The pointer is near the left edge, where the old content of a grown window does not reach."""
     move(60, 100)
     for app, action in (('P', 'click'), ('L', 'lock')):
         spawn(app, SHALE_HEADLESS_POINTER=action)
@@ -192,8 +196,10 @@ with session:
         session.ipc('config', 'animation.profile', 'still')
         node(app, '-c')
         session.wait(lambda: app not in windows())
-    session.ipc('desktop', '-f', 'Desktop')
 
+
+def clicks():
+    open_tiles()
     node('C', '-c')
     session.wait(lambda: 'C' not in windows() and drawn())
     node('A', '-r', '0.5')
@@ -251,17 +257,17 @@ with session:
 
     # A desktop slides in: a click in the animation is for its window, not for the one that leaves.
     session.ipc('config', 'animation.profile', 'still')
+    session.ipc('monitor', 'HEADLESS-1', '-a', 'two')
     session.ipc('desktop', '-f', 'two')
     move(900, 500)
     spawn('S')
     session.ipc('desktop', '-f', 'Desktop')
-    session.ipc('config', 'animation.profile', 'slow')
-    old, start = len(presses()), time.monotonic()
+    session.ipc('config', 'animation.profile', 'stands')
+    old = len(presses())
     session.ipc('desktop', '-f', 'two')
     time.sleep(.2)  # the slide has drawn a frame
     session.input('button 1')
     session.input('button 0')
-    assert time.monotonic() - start < 2, 'the slide was over before the click'
     if [press.split()[0] for press in presses()[old:]] != ['S']:
         failures.append('slide')
         print(f'FAIL: slide: the click went to {presses()[old:]}, not to S', file=sys.stderr)
@@ -290,6 +296,10 @@ with session:
               f'missing from about click {[max(i for i, n in enumerate(seen) if i - n <= k) for k in range(120 - first)]}',
               file=sys.stderr)
 
+
+PARTS = {part.__name__: part for part in (changes, under_the_pointer, clicks)}  # each one is a test of its own
+with session:
+    PARTS[sys.argv[1]]()
 if failures:
     sys.exit(1)
-print('pointer_geometry_contract: all checks passed')
+print(sys.argv[1] + ': all checks passed')

@@ -1232,30 +1232,6 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 	return false;
 }
 
-static bool parse_easymotion(int argc, char **argv, struct ipc_easymotion_command *out, char *err,
-			     size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	size_t used = 0;
-	for (int i = 0; i < argc; i++) {
-		if (i > 0) {
-			if (used + 1 >= sizeof(out->action)) {
-				snprintf(err, errlen, "easymotion action is too long");
-				return false;
-			}
-			out->action[used++] = ' ';
-			out->action[used] = '\0';
-		}
-		size_t len = strlen(argv[i]);
-		if (used + len >= sizeof(out->action)) {
-			snprintf(err, errlen, "easymotion action is too long");
-			return false;
-		}
-		memcpy(out->action + used, argv[i], len + 1);
-		used += len;
-	}
-	return true;
-}
-
 static bool parse_overview(int argc, char **argv, struct ipc_overview_command *out, char *err,
 			   size_t errlen) {
 	memset(out, 0, sizeof(*out));
@@ -1442,10 +1418,6 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 	if (strcmp(subj, "wm") == 0) {
 		out->subject = SUBJ_WM;
 		return parse_wm(rargc, rargv, &out->u.wm, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "easymotion") == 0) {
-		out->subject = SUBJ_EASYMOTION;
-		return parse_easymotion(rargc, rargv, &out->u.easymotion, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "overview") == 0) {
 		out->subject = SUBJ_OVERVIEW;

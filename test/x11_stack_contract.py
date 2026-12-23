@@ -5,8 +5,8 @@ is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4).
 Each X11 window has its own colour. After each change the colours of a capture are compared with the
 top X window at the same points: first the reviewed cases with a real click, then a random walk.
 
-To count clicks that go to the wrong window, before and after a change: SHALE_STACK_SWAPS=900 runs only so many
-swaps, SHALE_STACK_STOP=0.03 stops X in each of them until just after the click (22 ms and up to 0.03 s more).
+To count clicks that go to the wrong window, before and after a change: the part swaps with SHALE_STACK_SWAPS=900
+runs so many, SHALE_STACK_STOP=0.03 stops X in each of them until just after the click (22 ms and up to 0.03 s more).
 """
 import contextlib
 import json
@@ -30,8 +30,8 @@ SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '0')), float(os.environ.ge
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
-session = DesktopSession(STILL + 'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0},'
-                         ' geometry = {duration_ms = 3000}})\n'
+session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0},'
+                         ' geometry = {duration_ms = 600000, curve = "linear"}})\n'
                          'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env['WLR_HEADLESS_OUTPUTS'] = '1'
@@ -143,15 +143,14 @@ def fades():
         ipc('desktop', '-f', desktop)
         clients[name] = spawn(name)
     place('Q', 200, 200, 300, 200)  # over P, also while it fades
-    ipc('config', 'animation.profile', 'slow')
+    session.input(f'move 300 300 {WIDTH} {HEIGHT}')
+    ipc('config', 'animation.profile', 'stands')
     for name, desktop, stopped in (('P', 'one', 0), ('Q', 'two', 0), ('P', 'one', .3), ('Q', 'two', .3)):
-        start = time.monotonic()
         if stopped:
             stop_x(stopped)
         ipc('desktop', '-f', desktop)
         time.sleep(.1)  # X gets the new order
         got = still_click(clients)
-        assert time.monotonic() - start < 3, 'the fade was over before the click'
         if got != [name]:
             print(f'FAIL: fade to desktop {desktop}, X stopped for {stopped} s: the click went to {got}, not to {name}', file=sys.stderr)
             good = False
@@ -207,14 +206,13 @@ def animated():
         # The tile is at 640,0 640x720, the float at 320,144 640x432: only the float, both, only the tile.
         for x, y, want in ((500, 360, name), (800, 360, name), (1100, 60, 'P')):
             session.input(f'move 100 60 {WIDTH} {HEIGHT}', settle=.3)
-            ipc('config', 'animation.profile', 'slow')
-            start = time.monotonic()
+            ipc('config', 'animation.profile', 'stands')
+            stop_x(.1)  # the pointer gets there before X has moved the window
             ipc('node', nodes[name], '-t', 'floating')
-            session.input(f'move {x} {y} {WIDTH} {HEIGHT}')
+            session.input(f'move {x} {y} {WIDTH} {HEIGHT}', settle=.3)
             hover = next((n for n, w in windows().items() if w['focused']), None)
             clicked = still_click(clients)
             focus = next((n for n, w in windows().items() if w['focused']), None)
-            assert time.monotonic() - start < 3, 'the slide was over before the click'
             at = [line.split()[1:3] for line in logs[clicked[0]].read_text().splitlines() if line.startswith('press ')][-1]
             box = windows()[want]['rectangle']
             place_in = [str(x - box['x'] - BORDER), str(y - box['y'] - BORDER)]
@@ -229,12 +227,14 @@ def animated():
         panel, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'panel', extra={
             'SHALE_POINTER_LOG': 'log', 'SHALE_LAYER_LAYER': 'overlay', 'SHALE_LAYER_POPUP': '1'})
         session.wait(lambda: 'mapped' in log.read_text())
-        ipc('config', 'animation.profile', 'slow')
+        ipc('config', 'animation.profile', 'stands')
         ipc('node', nodes[name], '-t', 'fullscreen')
         session.input(f'move 300 16 {WIDTH} {HEIGHT}')
         session.input('button 1', settle=0)
         session.input('button 0')
-        if log.read_text().splitlines()[-3:] != ['enter 8 8', 'button 1', 'button 0']:
+        try:
+            wait_until(lambda: log.read_text().splitlines()[-3:] == ['enter 8 8', 'button 1', 'button 0'], 5)
+        except AssertionError:
             print(f'FAIL: {name} becomes fullscreen below the menu of a panel, the menu got '
                   f'{log.read_text().splitlines()}', file=sys.stderr)
             good = False
@@ -463,21 +463,17 @@ def step(rng):
     ))
 
 
-ok = True
-with session:
-    ipc('monitor', '-d', 'one', 'two')
-    ok &= swaps(SWAPS or 200)
-    if SWAPS:
-        raise SystemExit(not ok)
-    ok &= fades()
-    ok &= below_closed()
-    ok &= over_fullscreen()
-    ok &= maximizes()
-    ok &= slides()
-    ok &= animated()
-    ok &= undrawn()
-    ok &= behind()
+def cases():
+    ok = True
+    for case in fades, below_closed, over_fullscreen, maximizes, slides, animated, undrawn, behind:
+        ok &= case()
     menu_gone()
+    return ok
+
+
+def walk():
+    """A random walk; X and the screen have the windows in the same order after each step."""
+    ok = True
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)
@@ -507,6 +503,10 @@ with session:
     print(f'random walk, seed {SEED}: {wrong} of {STEPS} steps wrong')
     for title in list(logs):
         logs.pop(title)
-    ok &= behind(dies=True)
+    return behind(dies=True) and ok and not wrong
 
-assert ok and not wrong
+
+PARTS = {'swaps': lambda: swaps(SWAPS or 200), 'cases': cases, 'walk': walk}  # each one is a test of its own
+with session:
+    ipc('monitor', '-d', 'one', 'two')
+    assert PARTS[sys.argv[1]]()
