@@ -377,6 +377,7 @@ struct shale_monitor {
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
+	uint32_t focus; /* the window of its family that had the keyboard last; 0 = none */
 	struct wl_list link;
 };
 
@@ -1063,6 +1064,7 @@ struct shale_toplevel {
 	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
+	uint32_t hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 	struct shale_floating_entry *floating_entry;
 
 	enum shale_node_state state; /* these five last from the map to the unmap */
@@ -1982,6 +1984,10 @@ void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size
 /* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top);
 void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
+/* For a new window: hides a dialog of a scratchpad window that is hidden. False for another one. */
+bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog);
+/* Shows the scratchpad window that this dialog was hidden with, and its dialogs. No new focus. */
+void shale_scratchpad_show_family(struct shale_toplevel *dialog);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,

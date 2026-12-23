@@ -2148,6 +2148,7 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 	toplevel->state = NODE_TILED;
 	toplevel->layer = LAYER_NORMAL;
 	toplevel->flags = 0;
+	toplevel->hidden_with = 0;
 }
 
 /* The first configure has the size of the place that the window will get, so its first frame fits.
@@ -2250,6 +2251,9 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		apply_requested_fullscreen(toplevel);
 	}
 	apply_rule_layer_and_flags(toplevel);
+	if (shale_scratchpad_hide_dialog(toplevel)) {
+		toplevel->activation_urgent = true;
+	}
 	shale_toplevel_apply_rule_effects(toplevel);
 	shale_foreign_toplevel_create(toplevel);
 	if (animate) {
@@ -2261,7 +2265,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_desktop_focus(toplevel->server, owner);
 		allow_focus = true;
 	}
-	/* Under a fullscreen window, or with a hidden rule, nobody sees it: it waits there, also
+	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
 	 * when a launcher gave it an activation token. */
 	bool unseen = toplevel->node != NULL &&
 		      ((toplevel->flags & NODE_FLAG_HIDDEN) ||

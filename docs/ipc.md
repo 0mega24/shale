@@ -361,6 +361,8 @@ shalec scratchpad move [PROFILE]
 
 - A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `demote`.
 - One shows at a time, above all other windows. It hides when another window gets the focus.
+- Its dialogs hide with it and come back with it, on the screen where it shows. The one that had the focus gets it again.
+  One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
 - `promote` makes the visible one a normal window of this desktop, and `toggle` then focuses it. `demote` puts the
