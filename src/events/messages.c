@@ -14,7 +14,7 @@ static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN,  SHALE_
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
 
-static char *end(yyjson_mut_doc *doc, size_t *length) {
+static char *finish_message(yyjson_mut_doc *doc, size_t *length) {
 	char *line = yyjson_mut_write(doc, YYJSON_WRITE_NEWLINE_AT_END, length);
 	yyjson_mut_doc_free(doc);
 	if (line == NULL) {
@@ -24,7 +24,7 @@ static char *end(yyjson_mut_doc *doc, size_t *length) {
 	return line;
 }
 
-static yyjson_mut_val *begin(yyjson_mut_doc *doc, const char *type) {
+static yyjson_mut_val *start_message(yyjson_mut_doc *doc, const char *type) {
 	yyjson_mut_val *root = yyjson_mut_obj(doc);
 	yyjson_mut_doc_set_root(doc, root);
 	yyjson_mut_obj_add_str(doc, root, "type", type);
@@ -33,16 +33,16 @@ static yyjson_mut_val *begin(yyjson_mut_doc *doc, const char *type) {
 
 char *shale_hello_message(size_t *length) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
-	yyjson_mut_val *root = begin(doc, "hello");
+	yyjson_mut_val *root = start_message(doc, "hello");
 	yyjson_mut_obj_add_uint(doc, root, "protocol", 1);
 	yyjson_mut_obj_add_str(doc, root, "version", SHALE_VERSION);
-	return end(doc, length);
+	return finish_message(doc, length);
 }
 
 char *shale_error_message(const char *message, size_t *length) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
-	yyjson_mut_obj_add_str(doc, begin(doc, "error"), "message", message);
-	return end(doc, length);
+	yyjson_mut_obj_add_str(doc, start_message(doc, "error"), "message", message);
+	return finish_message(doc, length);
 }
 
 /* The bytes of the character at s, 0 when it is not valid UTF-8 (RFC 3629). */
@@ -110,7 +110,7 @@ yyjson_mut_val *shale_text_value(yyjson_mut_doc *doc, const char *text) {
 
 yyjson_mut_doc *shale_done_message(yyjson_val *id, bool ok, const char *text) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
-	yyjson_mut_val *root = begin(doc, "done");
+	yyjson_mut_val *root = start_message(doc, "done");
 	yyjson_mut_val *copy = yyjson_val_mut_copy(doc, id); /* NULL when there is none */
 	if (copy == NULL) {
 		copy = yyjson_mut_null(doc);
@@ -129,7 +129,7 @@ yyjson_mut_doc *shale_done_message(yyjson_val *id, bool ok, const char *text) {
 
 char *shale_done_line(yyjson_mut_doc *doc, uint64_t revision, size_t *length) {
 	yyjson_mut_obj_add_uint(doc, yyjson_mut_doc_get_root(doc), "revision", revision);
-	return end(doc, length);
+	return finish_message(doc, length);
 }
 
 static yyjson_mut_val *box_value(yyjson_mut_doc *doc, const struct wlr_box *box) {
@@ -238,7 +238,7 @@ static void add_kind(yyjson_mut_doc *doc, yyjson_mut_val *root,
 
 char *shale_full_message(const struct shale_events *events, size_t *length) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
-	yyjson_mut_val *root = begin(doc, "full");
+	yyjson_mut_val *root = start_message(doc, "full");
 	yyjson_mut_obj_add_uint(doc, root, "revision", events->revision);
 	for (size_t k = 0; k < SENT_KINDS; k++) {
 		const struct shale_record_type *type = &shale_record_types[sent_kinds[k]];
@@ -251,13 +251,13 @@ char *shale_full_message(const struct shale_events *events, size_t *length) {
 		}
 		add_kind(doc, root, type, map);
 	}
-	return end(doc, length);
+	return finish_message(doc, length);
 }
 
 char *shale_patch_message(const struct shale_events *events, uint64_t since,
 			  const struct shale_known_ids *known, size_t *length) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
-	yyjson_mut_val *root = begin(doc, "patch");
+	yyjson_mut_val *root = start_message(doc, "patch");
 	yyjson_mut_obj_add_uint(doc, root, "revision", events->revision);
 	bool empty = true;
 	for (size_t k = 0; k < SENT_KINDS; k++) {
@@ -287,7 +287,7 @@ char *shale_patch_message(const struct shale_events *events, uint64_t since,
 		yyjson_mut_doc_free(doc);
 		return NULL;
 	}
-	return end(doc, length);
+	return finish_message(doc, length);
 }
 
 void shale_known_ids_update(const struct shale_events *events, struct shale_known_ids *known) {
