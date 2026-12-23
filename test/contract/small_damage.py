@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A client that changes a few pixels, as the cursor of a terminal does, makes shale draw only these, whatever
-shale adds to its window (shale-uhce.9). The screen shows the change and nothing else moves."""
+shale adds to its window (shale-uhce.9). The screen shows the change and nothing else moves. When its tile has grown,
+a client that draws its old size again comes to the middle."""
 import sys
 import time
 from pathlib import Path
@@ -68,5 +69,29 @@ with Session(RULES) as session:
         if 'blur' not in case and boxes != ((8, 16), (0, 0)) or boxes[1] != (0, 0):
             wrong.append(f'{case}: the cursor changes {boxes[0]} pixels of the screen, and {boxes[1]} stay')
         client('close', window)
+
+    client('open', 'w0')
+    client('open', 'w1')
+    session.ipc('node', '-f', next(w['id'] for w in session.query('--windows') if w['app_id'] == 'w0'))
+    drawn()
+    client('freeze', 'w0')
+    client('close', 'w1')
+    change('draw', 'w0')
+    width, height, pixels = capture(session.env)
+    inside = [i for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
+    left, right = min(i//3 % width for i in inside), max(i//3 % width for i in inside)
+    if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
+        wrong.append(f'a window in a tile that grew is from {left} to {right} on a screen of {width}')
+    client('close', 'w0')
+    # Each window has its own count, so that a drawing one can be found.
+    for window in 'xy':
+        client('open', window)
+    drawn()
+    count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+    client('draw', 'y')
+    now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+    x, y = sorted(count, key=int)
+    if (now[x] - count[x], now[y] - count[y]) != (0, 1):
+        wrong.append(f'one commit of y: {count}, then {now}')
     client.kill()
     assert not wrong, '\n'.join(wrong)

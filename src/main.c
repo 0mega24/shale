@@ -667,5 +667,7 @@ int main(int argc, char *argv[]) {
 	shale_image_copy_capture_finish(&server);
 	shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 	wl_display_destroy(server.wl_display);
+	/* Last, so that nothing above can read a monitor or a desktop that is gone. */
+	shale_placement_finish(&server);
 	return started ? 0 : 1;
 }

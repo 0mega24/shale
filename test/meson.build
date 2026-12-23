@@ -489,6 +489,7 @@ if wayland_client.found()
       [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c,
        constraint_client_h, constraint_client_c, relative_client_h, relative_client_c, gesture_client_h, gesture_client_c],
     dependencies: [wayland_client, xkbcommon])
+  shared_library('gpu_time', 'gpu_time.c', dependencies: [dependency('egl'), dependency('glesv2')]) # make bench ARGS=--effects
   if xcb.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: xcb)
@@ -529,7 +530,7 @@ if wayland_client.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
-    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard']
+    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
       input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif
