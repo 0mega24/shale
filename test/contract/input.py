@@ -3,6 +3,7 @@
 
 input.py TABLE. A row is a name, steps (Stage.do) and what each client gets; a client without an entry
 gets nothing. The events are those of test/clients/wayland_input.c without the name of the client."""
+import itertools
 import json
 import signal
 import sys
@@ -1285,6 +1286,43 @@ def slides():
             stage.do('bar: close menu; bar: close bar; q: close q; move 100 60; forget')
 
 
+def undrawn():
+    """A press in the box of a window that has not drawn there yet is for this window, not for the one below. What is on
+    top there gets it: a float, or a panel over the scratchpad."""
+    with Stage('config("focus_follows_pointer", true)\n') as stage:
+        stage.x11_display()
+        stage.open('below', 'pointer')
+        wrong = []
+        programs = 'WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'
+        for program, name, top in itertools.product(programs, ('late', 'pad'), (None, 'top')):
+            wayland = program == 'WAYLAND_CLIENT_BIN'
+            stage.open(name, *['pointer'] * wayland, program=program)
+            stage.do(f'node {name} -t floating; node {name} -z right -336 0; node {name} -z bottom 0 -232; rest')  # 304x200
+            if name == 'late':
+                box = stage.windows()[name]['rectangle']
+                x, y, grows = box['x'] + 500, box['y'] + 180, f'node {name} -z right 300 0'
+            else:
+                x, y, grows = 940, 520, 'ipc scratchpad move pad; ipc scratchpad toggle pad'  # its box is 320 180 640 360
+            if top and name == 'late':
+                stage.open('top', 'pointer', fixed=True)
+                box = stage.windows()['top']['rectangle']
+                stage.do(f"node top -v {x - box['x'] - 20} {y - box['y'] - 20}")
+            elif top:
+                stage.start('top', 'pointer')('layer', 'top', 'overlay', '600')
+            stage.forget()
+            stage.do(f'{name}: freeze {name}' if wayland else 'x stop')
+            stage.do(f'{grows}; move {x} {y}; move {x + 2} {y}; press; release')
+            stage.do(f'{name}: thaw {name}' if wayland else 'x go')
+            pressed = lambda: [n for n, events in stage.news().items() if 'press' in events]  # noqa: E731
+            stage.until(pressed, 'a press')
+            if pressed() != [top or name]:
+                wrong.append(f'{program} {name}, {top} on top: the press goes to {pressed()}')
+            for window in [name] + [top] * bool(top):
+                stage.named[window]('close', window)
+            stage.until(lambda: list(stage.windows()) == ['below'], 'the end of the windows')
+        assert not wrong, '\n'.join(wrong)
+
+
 def holds():
     with Stage('config("focus_follows_pointer", true)\n') as stage:
         three(stage, 'pointer', 'keyboard', 'selection')
@@ -1303,7 +1341,7 @@ def focus():
 
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
-          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': dialogs, 'touch': touch_and_pen,
+          'fades': fades, 'slides': slides, 'undrawn': undrawn, 'keyboard': keyboard, 'dialogs': dialogs, 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
           'gestures': gestures}
 TABLES[sys.argv[1]]()

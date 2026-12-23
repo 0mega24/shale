@@ -987,9 +987,9 @@ struct settle_search {
 	struct shale_toplevel *next;	/* another window that will be under the point soon */
 };
 
-/* Whether the found window is drawn above the node. */
-static bool hit_above(const struct settle_search *search, struct wlr_scene_node *b) {
-	struct wlr_scene_node *a = &search->hit->scene_tree->node;
+/* Whether the window is drawn above the node. */
+static bool window_above(struct shale_toplevel *top, struct wlr_scene_node *b) {
+	struct wlr_scene_node *a = &top->scene_tree->node;
 	for (; a->parent != NULL; a = &a->parent->node) {
 		for (struct wlr_scene_node *c = b; c->parent != NULL; c = &c->parent->node) {
 			if (a->parent != c->parent || a == c) {
@@ -1006,23 +1006,23 @@ static bool hit_above(const struct settle_search *search, struct wlr_scene_node 
 	return false;
 }
 
-static void settle_visit(struct shale_node *n, void *data) {
-	struct settle_search *search = data;
-	struct shale_toplevel *top = n->client;
-	if (top == NULL || top->scene_tree == NULL || !top->scene_tree->node.enabled ||
+static void settle_visit(struct shale_toplevel *top, struct settle_search *search) {
+	int x, y;
+	if (top->scene_tree == NULL || !wlr_scene_node_coords(&top->scene_tree->node, &x, &y) ||
 	    top->scene_tree == search->dragged || shale_toplevel_hiding(top)) {
 		return;
 	}
 	search->focused_shown |= search->focused == shale_toplevel_surface(top);
 	bool settles = search->animated ? shale_toplevel_slides_to(top, search->x, search->y)
 					: shale_toplevel_settles_at(top, search->x, search->y);
+	struct shale_toplevel *above = search->next != NULL ? search->next : search->hit;
 	if (top != search->hit && settles &&
-	    (search->hit == NULL || !hit_above(search, &top->scene_tree->node))) {
+	    (above == NULL || !window_above(above, &top->scene_tree->node))) {
 		search->next = top;
 	}
 }
 
-/* Visits the windows on the monitor at the point; surface is what the lookup found there. */
+/* Visits the windows on the screen; surface is what the lookup found there. */
 static void settle_find(struct shale_server *server, struct wlr_seat *seat,
 			struct wlr_surface *surface, struct settle_search *search) {
 	search->dragged = shale_toplevel_drag_tree(server, seat);
@@ -1035,20 +1035,12 @@ static void settle_find(struct shale_server *server, struct wlr_seat *seat,
 			return;
 		}
 	}
-	struct shale_monitor *m = shale_monitor_at(server, search->x, search->y);
-	if (server->session_locked || m == NULL || m->desk == NULL) {
+	if (server->session_locked) {
 		return;
 	}
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		if (shale_desktop_shown(d)) {
-			shale_tree_for_each_leaf(d->root, settle_visit, search);
-		}
-	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel != NULL && entry->toplevel->node != NULL) {
-			settle_visit(entry->toplevel->node, search);
-		}
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		settle_visit(top, search);
 	}
 }
 
@@ -1092,7 +1084,8 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, do
  * one, and no click is lost. A press is for the window on the screen, drawn or not, and waits for X
  * in shale_xwayland_hold_press. */
 static void pointer_lookup(struct shale_server *server, bool press) {
-	if (!server->pointer_rebase_due || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	if ((!server->pointer_rebase_due && !press) ||
+	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    server->seat->pointer_state.button_count > 0) {
 		return;
@@ -1109,15 +1102,18 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	};
 	settle_find(server, server->seat, surface, &search);
 	bool x11 = toplevel != NULL && toplevel->xwayland_surface != NULL;
-	if (press && toplevel == NULL && search.next != NULL) {
+	if (press && search.next != NULL) {
 		/* It has not drawn the point yet, and gets the focus all the same. */
 		struct shale_dpoint point =
 		    shale_toplevel_rest_point(search.next, search.x, search.y);
 		shale_pointer_enter(server, shale_toplevel_surface(search.next), point.x, point.y);
 		return;
 	}
+	if (!server->pointer_rebase_due) {
+		return;
+	}
 	bool settles = search.next != NULL || (x11 && shale_xwayland_behind(server));
-	if (settles && search.focused_shown && (!press || search.next != NULL)) {
+	if (settles && search.focused_shown && !press) {
 		return;
 	}
 	server->pointer_rebase_due = settles;
@@ -1258,18 +1254,16 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 
 struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
 				       struct wlr_surface **surface, double *sx, double *sy) {
-	struct shale_toplevel *hit = shale_desktop_toplevel_at(server, x, y, surface, sx, sy);
-	if (hit != NULL) {
-		return hit;
-	}
 	struct settle_search search = {.x = x, .y = y};
+	search.hit = shale_desktop_toplevel_at(server, x, y, surface, sx, sy);
 	settle_find(server, server->seat, *surface, &search);
-	if (search.next != NULL) {
-		struct shale_dpoint point = shale_toplevel_rest_point(search.next, x, y);
-		*surface = shale_toplevel_surface(search.next);
-		*sx = point.x;
-		*sy = point.y;
+	if (search.next == NULL) {
+		return search.hit;
 	}
+	struct shale_dpoint point = shale_toplevel_rest_point(search.next, x, y);
+	*surface = shale_toplevel_surface(search.next);
+	*sx = point.x;
+	*sy = point.y;
 	return search.next;
 }
 
@@ -1317,10 +1311,8 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	    !pointer_focus_allowed(server)) {
 		return;
 	}
-	if (toplevel == NULL) {
-		toplevel = shale_window_at(server, server->cursor->x, server->cursor->y, &surface,
-					   &sx, &sy);
-	}
+	toplevel =
+	    shale_window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	struct wlr_surface *from_surface = NULL;
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
 	    shale_window_at(server, from.x, from.y, &from_surface, &sx, &sy) != toplevel) {
