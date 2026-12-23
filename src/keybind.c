@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <wlr/types/wlr_keyboard.h>
 
+#include "ipc/strbuf.h"
 #include "shale.h"
 
 struct modname_entry {
@@ -210,14 +211,6 @@ static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 	wl_event_source_timer_update(server->hkd.repeat_timer, delay);
 }
 
-static void free_binding(struct shale_hkd_state *hkd, struct shale_binding *b) {
-	if (hkd->repeat_binding == b) {
-		stop_repeat(hkd);
-	}
-	wl_list_remove(&b->link);
-	free(b);
-}
-
 static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 			     struct shale_binding *b) {
 	if (*count >= *cap) {
@@ -253,6 +246,28 @@ static void reset_chain(struct shale_hkd_state *hkd) {
 	if (hkd->chain_timeout != NULL) {
 		wl_event_source_timer_update(hkd->chain_timeout, 0);
 	}
+}
+
+static bool is_candidate(struct shale_binding *const *candidates, int count,
+			 const struct shale_binding *b) {
+	int i = 0;
+	while (i < count && candidates[i] != b) {
+		i++;
+	}
+	return i < count;
+}
+
+/* Ends the repeat or the chain that points to the bind. */
+static void free_binding(struct shale_hkd_state *hkd, struct shale_binding *b) {
+	if (hkd->repeat_binding == b) {
+		stop_repeat(hkd);
+	}
+	if (is_candidate(hkd->candidates, hkd->candidate_count, b) ||
+	    is_candidate(hkd->lock_candidates, hkd->lock_candidate_count, b)) {
+		reset_chain(hkd);
+	}
+	wl_list_remove(&b->link);
+	free(b);
 }
 
 void shale_bindings_cancel(struct shale_server *server) {
@@ -386,7 +401,6 @@ bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
 		if (strcmp(b->combo, combo) == 0) {
-			reset_chain(&server->hkd); /* a started chord can point to it */
 			free_binding(&server->hkd, b);
 			return true;
 		}
@@ -395,20 +409,9 @@ bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 }
 
 void shale_bindings_remove_all(struct shale_server *server) {
-	reset_chain(&server->hkd);
 	struct shale_binding *b, *tmp;
 	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
 		free_binding(&server->hkd, b);
-	}
-}
-
-void shale_bindings_remove_lua_owned(struct shale_server *server) {
-	reset_chain(&server->hkd);
-	struct shale_binding *b, *tmp;
-	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
-		if (b->from_lua) {
-			free_binding(&server->hkd, b);
-		}
 	}
 }
 
@@ -434,27 +437,24 @@ void shale_binding_chord_text(const struct shale_binding *b, int index, char tex
 }
 
 char *shale_bindings_list(struct shale_server *server) {
-	size_t cap = 4096;
-	char *buf = shale_xmalloc(cap);
-	buf[0] = '\0';
-
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
-		char line[sizeof(b->combo) + SHALE_BINDING_COMMAND_SIZE + 8];
 		char command[SHALE_BINDING_COMMAND_SIZE];
 		shale_binding_command_text(b, command);
-		snprintf(line, sizeof(line), "%s -- %s\n", b->combo, command);
-
-		size_t needed = strlen(buf) + strlen(line) + 1;
-		if (needed > cap) {
-			while (needed > cap) {
-				cap *= 2;
-			}
-			buf = shale_xrealloc(buf, cap);
+		if (b->link.prev != &server->hkd.bindings) {
+			sb_append(&sb, ",");
 		}
-		strncat(buf, line, cap - strlen(buf) - 1);
+		sb_append(&sb, "{\"keys\":");
+		json_escape_append(&sb, b->combo);
+		sb_append(&sb, ",\"command\":");
+		json_escape_append(&sb, command);
+		sb_append(&sb, "}");
 	}
-	return buf;
+	sb_append(&sb, "]");
+	return sb.data;
 }
 
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,

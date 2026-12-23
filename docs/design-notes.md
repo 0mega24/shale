@@ -24,8 +24,8 @@ and abort on out-of-memory. This keeps failures explicit and prevents unchecked
 A fresh LuaJIT state is created for every load/reload
 attempt, evaluated once end to end with lua_pcall, and staged into a
 shale_lua_pending struct rather than mutating the live config/rule/binding
-stores directly. After the script ends, apply_pending() clears prior Lua-owned state and
-commits the staged state in one pass. This is what lets a bad item be skipped on its own,
+stores directly. After the script ends, the staged items are compared with those of the last load,
+and only the differences go to the live stores. This is what lets a bad item be skipped on its own,
 what makes an error in init.lua itself leave the live state whole on a reload, and what
 makes a reload not need to keep the Lua VM alive between evaluations.
 
@@ -41,15 +41,12 @@ identity selector (`<MAKE>:<MODEL>:<SERIAL>`) is recorded here, keyed by identit
 string rather than by shale_monitor. Monitor ids are ephemeral (reused across
 unplug/replug, reassigned per connect), so identity is the only stable key
 across a physical monitor's whole lifetime. shale_monitor_profile_apply() is
-called both right after a fresh connect (src/output.c) and once per
-already-connected monitor at the end of every Lua apply (src/config_lua.c), so a
-declaration takes effect immediately if the monitor is already live, and again on
-every future reconnect regardless of which port it lands on.
+called right after a fresh connect (src/output.c), regardless of which port it lands on. A
+reload (src/config/lua_apply.c) gives a connected monitor only the fields that changed in the file.
 
 This store is entirely Lua-owned: nothing else in the tree writes to it, so every
 Lua apply (initial load or SIGUSR1 reload) wholesale-clears and rebuilds it from
-that run's monitor()/config_for() calls, the same atomic-replace shape
-config_lua.c already uses for binds/rules/config.
+that run's monitor()/config_for() calls.
 
 ## VT Output Preservation
 
@@ -191,8 +188,8 @@ monitor it is on is no guest: after zero outputs an output takes its own desktop
 A floating window gets a place on the other monitor, which can be smaller. Its place at home waits in
 its floating entry, from the corner of that monitor, and it goes back there with its desktop unless the
 user moved it meanwhile (`lodge_floating`, `unlodge_floating`, shale-fhom). The centre decides, because a
-client can take another size on the other monitor. A guest that the user moves to a third monitor has its
-home there from then on.
+client can take another size on the other monitor. A guest that the user moves to a third monitor, alone
+or with its desktop, has its home there from then on.
 
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
@@ -263,19 +260,22 @@ first.
 
 ## Blur Fast Path
 
-The "only blur bottom layer" fast path (should_only_blur_bottom_layer) samples
-the per-output cached optimized_blur backdrop instead of live-rendering whatever
-is beneath this window. That is correct only for tiled/pseudo-tiled/fullscreen
-nodes, which can never have anything but the desktop background behind them.
-shale_node_effective_blur() now refuses blur for exactly those states, and the
-scratchpad path never had a node to check state on. By the time control reaches
-shale_blur_update(), the toplevel is always either floating or scratchpad, both
-of which can overlap arbitrary content and need live rendering.
+SceneFX keeps one blurred picture of the background for each output. A window that reads it
+(`should_only_blur_bottom_layer`) costs little. Live blur renders again whatever is below the window,
+each time that something changes within reach of the kernel: a key press in a transparent terminal is enough.
 
-The cached fast path also turned out buggy for a tiled transparent terminal:
-blur was correct while toplevel->anim.active kept it off, then broke once
-anything switched it on after the open animation settled. Root cause remains
-unconfirmed, but the path now has no remaining caller.
+The cached picture is right when nothing but the background is below the window. `backdrop_path()` in `fx.c`
+decides that for each window:
+
+- A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
+  edge, or while it moves across them, is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
+  and with `"exact"`, the next rule holds.
+- Any other window, floating and scratchpad too, takes the cache when no node between the background and the
+  window is within reach.
+- A window that two outputs show blurs live: it has one path, but each output has its own cache. A part
+  outside of all outputs does not count.
+
+`query --blur` shows the path of each window and what blocks the cache.
 
 ## New Binary Without a Relogin
 
@@ -316,8 +316,8 @@ and workspace/monitor changes so pointer and protocol focus also refresh bars.
 IPC `node TARGET -f` and `desktop MONITOR/WORKSPACE -f` use TARGET when the focus
 flag has no additional selector; a selector following the flag overrides it.
 
-A foreign-toplevel selection from an exclusive layer-shell window picker can
-arrive before the panel commits its keyboard-focus release. Remember that
+A foreign-toplevel selection or a `node -f` from an exclusive layer-shell window
+picker can arrive before the panel commits its keyboard-focus release. Remember that
 activation on the layer until release, then activate and focus the selected
 window instead of restoring the prior window. This also activates an inactive
 target workspace. Clear queued references when their toplevel unmaps.
@@ -352,10 +352,10 @@ keyboard keeps it.
 | New window, no rule | The new window, when the focused desktop is visible. Under a fullscreen window: unchanged, the new one waits there, as after a desktop switch, and an activation token only marks it urgent. Nobody sees it, so the text that a person types would go to it blind. A dialog of the fullscreen window and a window that opens fullscreen are in front, so they get the focus. `node -f` still focuses a covered window. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`, `shale_toplevel_covered_by`) |
 | New window, rule `monitor` or `desktop` that names another desktop | Unchanged: the new window does not take focus. With rule `follow`, the target desktop is focused and then the window. | Unchanged; with `follow`, the target's monitor | `src/surface.c:shale_toplevel_map` (`allow_focus`, `follow`), `rule_monitor`, `rule_desktop` |
 | New window with an exclusive layer surface focused | None: the activation waits until the layer releases keyboard focus. | Unchanged | `src/surface.c:shale_toplevel_activate_visible`; `src/layer.c:shale_layer_defer_activation` |
-| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
+| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (if it is gone, or after a desktop or monitor switch: the window a switch to the focused desktop focuses). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
 | Unlock | The window a switch to the focused monitor's desktop focuses, else none. | Unchanged | `src/session_lock.c:session_lock_unlock`; `src/monitor.c:shale_refocus` |
-| Any of these when the window is hidden (`node -g hidden`, minimized, or a rule) | An explicit request (`node -f`, a taskbar click, an accepted activation) shows the window first, unless the session is locked, a layer surface holds the keyboard or the window has no screen. A choice of shale itself never takes a hidden window. | As its row says | `src/seat.c:shale_toplevel_show_for_focus`, `shale_focus_toplevel` |
+| Any of these when the window is hidden (`node -g hidden`, minimized, or a rule) | An explicit request (`node -f`, a taskbar click, an accepted activation) shows the window first, unless the session is locked or the window has no screen. While an exclusive layer surface holds the keyboard, the last request waits until it lets go, also a scratchpad toggle; after a desktop or monitor switch in that time, the window that the switch focuses gets the focus. A choice of shale itself never takes a hidden window. | As its row says | `src/seat.c:shale_toplevel_show_for_focus`, `shale_focus_toplevel` |
 | Any of these while a menu (a popup with a grab) is open | As its row says. The menu closes, as at a lock, when the focus goes to another surface or to none: wlroots gives a grab all keys. It stays open when its own window gets the focus. | As its row says | `src/seat.c:shale_keyboard_enter` |
 | Pointer moves to another window or monitor | Unchanged. While a button is held, the surface that got the press keeps the pointer (except in a drag and drop, and in a menu that opened after the press). With `focus_follows_pointer`, the window the pointer enters, also where that window has still to draw its new size; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
 | Pointer click on a window | That window, also where it has still to draw its new size; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |

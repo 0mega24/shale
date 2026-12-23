@@ -21,6 +21,7 @@ RULES = '''rule("borderless", {border = false})
 rule("floats", {state = "floating"})
 rule("full", {state = "fullscreen"})
 rule("far", {desktop = "far"})
+rule("scratch", {state = "scratch"})
 '''
 # app: what comes before it opens. Each one opens beside the ones before.
 FIRST_FRAMES = {
@@ -28,7 +29,7 @@ FIRST_FRAMES = {
     'preselected': [('node', '-p', 'west'), ('node', '-o', '0.3')],
     'overlay': [('config', 'presel_feedback_mode', 'overlay'), ('node', '-p', 'north'), ('node', '-o', '0.7')],
     'receptacle': [('node', '-i')],
-    'borderless': [], 'floats': [], 'full': [], 'far': [], 'monocle': [('desktop', '-l', 'monocle')],
+    'borderless': [], 'floats': [], 'full': [], 'far': [], 'scratch': [], 'monocle': [('desktop', '-l', 'monocle')],
 }
 
 with DesktopSession('config("border_width", 0)\n' + RULES) as session:
@@ -67,9 +68,23 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
         return 'press' in log.read_text() and 'release' in log.read_text()
     session.wait(answered)
 
-    session.ipc('node', window()['id'], '-t', 'floating')
     drawn = lambda: [line for line in log.read_text().splitlines() if line.startswith('size ')]
     fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['rectangle'])
+    # A tile draws each new size once, and the last one when two come at once.
+    beside, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'beside')
+    session.wait(lambda: window()['rectangle'] != box)  # until then the old size still fits
+    for ratios in ['0.3'], ['0.6', '0.3', '0.6']:
+        session.wait(fits)
+        time.sleep(.2)
+        before = len(drawn())
+        for ratio in ratios:
+            session.ipc('node', window()['id'], '-r', ratio)
+        session.wait(fits)
+        time.sleep(.2)  # nothing more may come
+        assert fits() and len(drawn()) - before <= len(ratios), f'{ratios}: drew {drawn()[before:]}, not {window()["rectangle"]}'
+    beside.kill()
+
+    session.ipc('node', window()['id'], '-t', 'floating')
     session.wait(fits)
     before = len(drawn())
     os.kill(client.pid, signal.SIGSTOP)
@@ -124,6 +139,14 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
             session.ipc(*command)
         _, sizes = session.start([session.env['HEADLESS_CLIENT_BIN']], app, extra={
             'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_POINTER': 'log'})
+        if app == 'scratch':  # no query has it: the size that it keeps when it is shown
+            session.wait(lambda: 'size ' in sizes.read_text())
+            session.ipc('scratchpad', 'toggle', app)
+            time.sleep(.2)
+            if sizes.read_text().count('size ') != 1:
+                wrong.append(f'{app}: drew {sizes.read_text().splitlines()}')
+            session.ipc('scratchpad', 'hide', app)
+            continue
         session.wait(lambda: window(app))
         if app == 'far':
             session.ipc('desktop', '-f', 'far')

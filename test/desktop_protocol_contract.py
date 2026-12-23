@@ -335,28 +335,21 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                           if w['app_id'] == 'desktop-protocol-test')
             origin = ipc('query', '-D', '-d', 'focused').strip()
             ipc('monitor', '-a', 'picker-target')
-            command('layer-picker')
-            ipc('node', window['id'], '-d', 'focused/picker-target')
-            command('foreign-activate')
-            command('layer-assert-self')
-            assert ipc('query', '-D', '-d', 'focused').strip() == origin
-            command('layer-none')
-            assert ipc('query', '-D', '-d', 'focused').strip() == 'picker-target'
-            selected = next(w for w in json.loads(ipc('query', '--windows'))
-                            if w['id'] == window['id'])
-            assert selected['visible'] and selected['focused'], selected
-            # Repeat with a floating target, whose ownership is outside BSP.
-            ipc('node', window['id'], '-t', 'floating')
-            command('layer-picker')
-            ipc('node', window['id'], '-d', 'focused/' + origin)
-            command('foreign-activate')
-            command('layer-assert-self')
-            command('layer-none')
-            assert ipc('query', '-D', '-d', 'focused').strip() == origin
-            selected = next(w for w in json.loads(ipc('query', '--windows'))
-                            if w['id'] == window['id'])
-            assert selected['visible'] and selected['focused'], selected
-            assert selected['state'] == 'floating', selected
+            # Tiled and floating, whose ownership is outside BSP. pointer_focus_contract has `node -f`.
+            for state, target in (('tiled', 'picker-target'), ('floating', origin)):
+                ipc('node', window['id'], '-t', state)
+                before = ipc('query', '-D', '-d', 'focused').strip()
+                command('layer-picker')
+                ipc('node', window['id'], '-d', 'focused/' + target)
+                command('foreign-activate')
+                command('layer-assert-self')
+                assert ipc('query', '-D', '-d', 'focused').strip() == before
+                command('layer-none')
+                assert ipc('query', '-D', '-d', 'focused').strip() == target
+                selected = next(w for w in json.loads(ipc('query', '--windows'))
+                                if w['id'] == window['id'])
+                assert selected['visible'] and selected['focused'], selected
+                assert selected['state'] == state, selected
             # A click in a taskbar shows a window that the hidden flag hides (shale-fhid).
             ipc('node', window['id'], '-g', 'hidden=on')
             command('foreign-activate')
@@ -972,16 +965,26 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             ipc('node', '-t', 'tiled')
             command('ime-keyboard')
             wait_for(ime, ime_log, 'ime-keys=2')
-            other, other_log = start('HEADLESS_CLIENT_BIN', 'ime-other-focus', {'SHALE_HEADLESS_APP_ID': 'ime-other-focus'})
+            keys, _ = start('INPUT_DRIVER_BIN', 'ime-held-key')
+            print('key 30 1', file=keys.stdin, flush=True)
+            wait_for(ime, ime_log, 'ime-keys=3')
+            other, other_log = start('HEADLESS_CLIENT_BIN', 'ime-other-focus', {
+                'SHALE_HEADLESS_APP_ID': 'ime-other-focus', 'SHALE_HEADLESS_POINTER': 'log', 'WAYLAND_DEBUG': 'client'})
             wait_for(other, other_log, 'mapped')
             wait_for(ime, ime_log, 'ime-inactive')
             command('text-focus')
             assert 'text-commit=unfocused' not in client_log.read_text()
-            other.terminate()
-            other.wait(timeout=3)
-            command('untext-input')
             ime.terminate()
             ime.wait(timeout=3)
+            # The input method got the press: no other window hears of that key (shale-bfq7).
+            print('key 30 0\nkey 31 1\nkey 31 0', file=keys.stdin, flush=True)
+            wait_for(other, other_log, ', 31, 0)')
+            heard = re.findall(r'wl_keyboard#\d+\.(?:enter|key)\(.*?(\d+, \d|array\[\d+\])\)', other_log.read_text())
+            assert heard == ['array[0]', '31, 1', '31, 0'], heard
+            for client_of_case in (other, keys):
+                client_of_case.terminate()
+                client_of_case.wait(timeout=3)
+            command('untext-input')
         if case in ('all', 'text-input'):
             command('text-input')
             other, other_log = start('HEADLESS_CLIENT_BIN', 'text-focus', {'SHALE_HEADLESS_APP_ID': 'text-focus'})

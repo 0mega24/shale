@@ -690,10 +690,35 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	top.anim.active = true;
 	shale_fx_blur_prepare_output(&output);
 	CHECK(!top.blur->should_only_blur_bottom_layer);
-	top.anim.active = false;
-	node.state = NODE_FLOATING;
+	/* The cached picture covers the output, so a tile keeps it while it moves. */
+	shale_config_set(&server, "blur.tiled_backdrop", "wallpaper");
 	shale_fx_blur_prepare_output(&output);
-	CHECK(!top.blur->should_only_blur_bottom_layer);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	top.anim.active = false;
+	/* A floating window blurs what is below it, in both modes. */
+	node.state = NODE_FLOATING;
+	wlr_scene_node_reparent(&top.scene_tree->node,
+				shale_fx_layer(&server, SHALE_FX_FLOATING_NORMAL));
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_BACKDROP);
+	CHECK(top.blur_stats.blocker == &back->node);
+	wlr_scene_node_set_position(&back->node, 700, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	top.anim.active = true;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_ANIMATING);
+	top.anim.active = false;
+	/* A window in the scratchpad has no node. */
+	top.node = NULL;
+	wlr_scene_node_set_position(&back->node, 60, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_BACKDROP);
+	wlr_scene_node_set_position(&back->node, 700, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	top.node = &node;
+	shale_config_set(&server, "blur.tiled_backdrop", "exact");
 	top.rule_effects.blur_xray_set = true;
 	top.rule_effects.blur_xray = true;
 	shale_fx_blur_prepare_output(&output);
@@ -701,9 +726,17 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(!top.blur_automatic_cache);
 	top.rule_effects.blur_xray = false;
 	node.state = NODE_TILED;
+	/* A part outside the screen does not count, unless another screen shows it. */
 	wlr_scene_node_set_position(&top.scene_tree->node, 1200, 40);
 	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	struct shale_monitor right = {.rectangle = {1280, 0, 1280, 800}};
+	struct shale_output other = {.server = &server, .monitor = &right};
+	wl_list_insert(&server.outputs, &other.link);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT);
 	CHECK(!top.blur->should_only_blur_bottom_layer);
+	wl_list_init(&server.outputs);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_backend_destroy(backend);
 	wl_display_destroy(display);
@@ -1465,7 +1498,7 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
 	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap_inner"), "9") == 0);
 
-	shale_config_clear_lua_owned(&server);
+	CHECK(shale_config_clear_lua_owned(&server, NULL, 0));
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(shale_config_get(&server, key) == NULL);
 	snprintf(key, sizeof(key), "desktop:%u:window_gap_inner", d->id);

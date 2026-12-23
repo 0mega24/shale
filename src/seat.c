@@ -424,19 +424,22 @@ static bool toplevel_hidden(struct shale_toplevel *toplevel) {
 	return toplevel->node != NULL && (toplevel->node->flags & NODE_FLAG_HIDDEN);
 }
 
-void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
+bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
+	if (shale_layer_defer_activation(toplevel)) {
+		return false;
+	}
 	struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
 	if (!toplevel_hidden(toplevel) || desktop == NULL ||
-	    !shale_monitor_live(desktop->monitor) || server->session_locked ||
-	    shale_layer_focus_exclusive(server)) {
-		return;
+	    !shale_monitor_live(desktop->monitor) || server->session_locked) {
+		return true;
 	}
 	shale_toplevel_set_minimized(toplevel, false);
 	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
 	struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, toplevel->node);
 	snprintf(e.str_val, sizeof(e.str_val), "hidden");
 	shale_ipc_emit(server, &e);
+	return true;
 }
 
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
@@ -553,10 +556,10 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 }
 
-struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
-							  struct wlr_seat *seat, double lx,
-							  double ly, struct wlr_surface **surface,
-							  double *sx, double *sy) {
+/* By the picture on the screen. */
+static struct shale_toplevel *drawn_toplevel_at(struct shale_server *server, struct wlr_seat *seat,
+						double lx, double ly, struct wlr_surface **surface,
+						double *sx, double *sy) {
 	*sx = 0.0;
 	*sy = 0.0;
 	if (server->session_locked) {
@@ -611,12 +614,6 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *s
 	}
 
 	return toplevel;
-}
-
-struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
-						 struct wlr_surface **surface, double *sx,
-						 double *sy) {
-	return shale_desktop_toplevel_at_for_seat(server, server->seat, lx, ly, surface, sx, sy);
 }
 
 struct fallback_search {
@@ -977,10 +974,12 @@ void shale_pointer_send_point(struct shale_server *server, double sx, double sy)
 
 struct settle_search {
 	double x, y;
-	struct wlr_surface *focused; /* root of the surface that has the pointer */
-	struct shale_toplevel *hit;  /* what the lookup found */
-	bool focused_shown;	     /* its window is still on the screen */
-	struct shale_toplevel *next; /* another window that will be under the point soon */
+	struct wlr_surface *focused;	/* root of the surface that has the pointer */
+	struct shale_toplevel *hit;	/* what the lookup found */
+	struct wlr_scene_tree *dragged; /* a window on the pointer is never under it */
+	bool focused_shown;		/* its window is still on the screen */
+	bool animated;			/* only a window that an animation moves can be next */
+	struct shale_toplevel *next;	/* another window that will be under the point soon */
 };
 
 /* Whether the found window is drawn above the node. */
@@ -1006,24 +1005,33 @@ static void settle_visit(struct shale_node *n, void *data) {
 	struct settle_search *search = data;
 	struct shale_toplevel *top = n->client;
 	if (top == NULL || top->scene_tree == NULL || !top->scene_tree->node.enabled ||
-	    shale_toplevel_hiding(top)) {
+	    top->scene_tree == search->dragged || shale_toplevel_hiding(top)) {
 		return;
 	}
 	search->focused_shown |= search->focused == shale_toplevel_surface(top);
-	if (top != search->hit && shale_toplevel_settles_at(top, search->x, search->y) &&
+	bool settles = search->animated ? shale_toplevel_slides_to(top, search->x, search->y)
+					: shale_toplevel_settles_at(top, search->x, search->y);
+	if (top != search->hit && settles &&
 	    (search->hit == NULL || !hit_above(search, &top->scene_tree->node))) {
 		search->next = top;
 	}
 }
 
 /* Visits the windows on the monitor at the point; surface is what the lookup found there. */
-static void settle_find(struct shale_server *server, struct wlr_surface *surface,
-			struct settle_search *search) {
-	struct wlr_layer_surface_v1 *layer =
-	    surface != NULL ? wlr_layer_surface_v1_try_from_wlr_surface(surface) : NULL;
+static void settle_find(struct shale_server *server, struct wlr_seat *seat,
+			struct wlr_surface *surface, struct settle_search *search) {
+	search->dragged = shale_toplevel_drag_tree(server, seat);
+	/* Only a window and the layers below it give way. A popup and a menu do not. */
+	struct wlr_surface *root = surface != NULL ? wlr_surface_get_root_surface(surface) : NULL;
+	if (root != NULL && (search->hit == NULL || root != shale_toplevel_surface(search->hit))) {
+		struct wlr_layer_surface_v1 *layer =
+		    wlr_layer_surface_v1_try_from_wlr_surface(root);
+		if (layer == NULL || layer->current.layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
+			return;
+		}
+	}
 	struct shale_monitor *m = shale_monitor_at(server, search->x, search->y);
-	if (server->session_locked || m == NULL || m->desk == NULL ||
-	    (layer != NULL && layer->current.layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP)) {
+	if (server->session_locked || m == NULL || m->desk == NULL) {
 		return;
 	}
 	shale_tree_for_each_leaf(m->desk->root, settle_visit, search);
@@ -1033,6 +1041,40 @@ static void settle_find(struct shale_server *server, struct wlr_surface *surface
 			settle_visit(entry->toplevel->node, search);
 		}
 	}
+}
+
+/* X has a window at its new place while an animation still moves the picture there. So the place at
+ * the end counts, for the choice of the window and for the point in it, and for Wayland too. */
+struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
+							  struct wlr_seat *seat, double lx,
+							  double ly, struct wlr_surface **surface,
+							  double *sx, double *sy) {
+	struct shale_toplevel *hit = drawn_toplevel_at(server, seat, lx, ly, surface, sx, sy);
+	struct settle_search search = {.x = lx, .y = ly, .hit = hit, .animated = true};
+	settle_find(server, seat, *surface, &search);
+	struct shale_toplevel *top = search.next;
+	if (top == NULL) {
+		if (hit == NULL || !shale_toplevel_scale_animating(hit) || *surface == NULL ||
+		    wlr_surface_get_root_surface(*surface) != shale_toplevel_surface(hit)) {
+			return hit;
+		}
+		top = hit;
+	}
+	struct shale_dpoint point = shale_toplevel_rest_point(top, lx, ly);
+	struct wlr_surface *root = shale_toplevel_surface(top);
+	*surface = wlr_surface_surface_at(root, point.x, point.y, sx, sy);
+	if (*surface == NULL) { /* not drawn there yet */
+		*surface = root;
+		*sx = point.x;
+		*sy = point.y;
+	}
+	return top;
+}
+
+struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
+						 struct wlr_surface **surface, double *sx,
+						 double *sy) {
+	return shale_desktop_toplevel_at_for_seat(server, server->seat, lx, ly, surface, sx, sy);
 }
 
 /* Looks under the pointer if that is due. It stays due while a button or a grab holds the pointer:
@@ -1056,7 +1098,7 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	    .focused = focused != NULL ? wlr_surface_get_root_surface(focused) : NULL,
 	    .hit = toplevel,
 	};
-	settle_find(server, surface, &search);
+	settle_find(server, server->seat, surface, &search);
 	bool x11 = toplevel != NULL && toplevel->xwayland_surface != NULL;
 	if (press && toplevel == NULL && search.next != NULL) {
 		/* It has not drawn the point yet, and gets the focus all the same. */
@@ -1212,7 +1254,7 @@ struct shale_toplevel *shale_window_at(struct shale_server *server, double x, do
 		return hit;
 	}
 	struct settle_search search = {.x = x, .y = y};
-	settle_find(server, *surface, &search);
+	settle_find(server, server->seat, *surface, &search);
 	if (search.next != NULL) {
 		struct shale_dpoint point = shale_toplevel_rest_point(search.next, x, y);
 		*surface = shale_toplevel_surface(search.next);

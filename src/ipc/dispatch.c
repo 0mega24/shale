@@ -1582,6 +1582,7 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 		shale_config_reset(server);
 		shale_rule_remove_all(server);
 		shale_bindings_remove_all(server);
+		shale_lua_forget(server);
 		shale_bindings_add_defaults(server);
 		shale_tree_relayout(server);
 		shale_effects_apply_all(server);

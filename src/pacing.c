@@ -45,6 +45,7 @@ static bool synchronized_subsurface(struct wlr_surface *surface) {
 	}
 	return false;
 }
+/* The Overview shows a hidden window too, at a pace of its own. */
 static bool can_ignore_barrier(struct pacing_surface *entry) {
 	if (!entry->surface->mapped || synchronized_subsurface(entry->surface)) {
 		return true;
@@ -55,7 +56,7 @@ static bool can_ignore_barrier(struct pacing_surface *entry) {
 			return false;
 		}
 	}
-	return true;
+	return !shale_overview_shows(entry->owner->server, entry->surface);
 }
 static int remaining_ms(struct pacing_commit *commit, struct timespec now) {
 	if (!commit->timestamp || commit->seconds < (uint64_t)now.tv_sec ||
@@ -172,6 +173,36 @@ void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
 				}
 				break;
 			}
+		}
+	}
+}
+/* A commit of the surface waits until the one before was shown. */
+bool shale_pacing_waits(struct shale_server *s, struct wlr_surface *surface) {
+	struct pacing_surface *entry;
+	if (!s->pacing) {
+		return false;
+	}
+	wl_list_for_each(entry, &s->pacing->surfaces, link) {
+		if (entry->surface == surface) {
+			return entry->barrier && !wl_list_empty(&entry->commits);
+		}
+	}
+	return false;
+}
+void shale_pacing_wake(struct shale_server *s) {
+	if (s->pacing) {
+		schedule(s->pacing);
+	}
+}
+void shale_pacing_shown(struct shale_server *s, struct wlr_surface *surface) {
+	struct pacing_surface *entry;
+	if (!s->pacing) {
+		return;
+	}
+	wl_list_for_each(entry, &s->pacing->surfaces, link) {
+		if (entry->surface == surface && entry->barrier) {
+			entry->barrier = false;
+			schedule(s->pacing);
 		}
 	}
 }

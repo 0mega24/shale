@@ -247,22 +247,29 @@ static void handle_ext_foreign_toplevel_image_capture_source_request(struct wl_l
 
 struct capture_session {
 	struct shale_toplevel *toplevel;
-	struct wl_listener destroy;
+	struct wl_listener destroy, frame;
 };
+
+/* A recording lets a FIFO client go on when no screen does. */
+static void capture_session_frame(struct wl_listener *listener, void *data) {
+	struct capture_session *session = wl_container_of(listener, session, frame);
+	struct wlr_surface *surface = shale_toplevel_surface(session->toplevel);
+	if (surface != NULL && shale_capture_answers(surface, data)) {
+		shale_pacing_latched(session->toplevel->server, data);
+	}
+}
 
 /* The window outlives its sessions: it destroys its capture source, which ends them, before it is
  * freed. */
 static void capture_session_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct capture_session *session = wl_container_of(listener, session, destroy);
-	session->toplevel->capture_sessions--;
-	shale_events_mark_window(session->toplevel);
-	shale_output_schedule_all_frames(session->toplevel->server);
+	shale_toplevel_demand(session->toplevel, -1);
 	wl_list_remove(&session->destroy.link);
+	wl_list_remove(&session->frame.link);
 	free(session);
 }
 
-/* A window that a session captures must keep drawing while it is hidden, so count its sessions. */
 static void handle_new_capture_session(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_capture_session);
 	struct wlr_ext_image_copy_capture_session_v1 *wlr_session = data;
@@ -275,9 +282,11 @@ static void handle_new_capture_session(struct wl_listener *listener, void *data)
 		session->toplevel = toplevel;
 		session->destroy.notify = capture_session_destroyed;
 		wl_signal_add(&wlr_session->events.destroy, &session->destroy);
-		toplevel->capture_sessions++;
-		shale_events_mark_window(toplevel);
-		shale_output_schedule_all_frames(server);
+		struct wlr_scene_output *capture =
+		    wl_container_of(toplevel->image_capture_scene->outputs.next, capture, link);
+		session->frame.notify = capture_session_frame;
+		wl_signal_add(&capture->output->events.frame, &session->frame);
+		shale_toplevel_demand(toplevel, 1);
 		return;
 	}
 }
@@ -580,7 +589,6 @@ int main(int argc, char *argv[]) {
 	shale_monitor_profile_store_init(&server);
 	shale_workspace_group_store_init(&server);
 	wl_list_init(&server.autostart_commands);
-	wl_list_init(&server.lua_modules);
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
 	shale_bindings_add_defaults(&server);

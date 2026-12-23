@@ -190,6 +190,9 @@ if wayland_client.found()
       input: protocol[1], output: protocol[0] + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
+    if protocol[0] == 'fifo-v1'
+      fifo_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
+    endif
     if protocol[0] == 'xdg-decoration-unstable-v1'
       decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
     endif
@@ -529,7 +532,7 @@ if wayland_client.found()
   endif
   # The clients that the new tests share (shale-b8fe.4).
   wayland_test_client = executable('wayland_test_client',
-    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated +
+    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated + fifo_client +
       [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c],
     dependencies: wayland_client)
   if xcb.found()
@@ -537,6 +540,8 @@ if wayland_client.found()
       dependencies: xcb)
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
+                       'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server])}
@@ -546,12 +551,18 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_commands', 'prog': 'contract/stream_commands.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
+    foreach seed : range(1, 9)
+      contract_tests += {'name': 'stream_clients_@0@'.format(seed), 'prog': 'contract/stream_clients.py',
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN'],
+                         'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
+    endforeach
     # One test per seed, so they run at once. These six caught every bug that was planted to try the
     # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
     contract_seeds = [9, 15, 21, 22, 26, 28]
     foreach seed : range(1, 47)
       contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',
-                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO'],
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'INPUT_DRIVER_BIN'],
                          'suite': contract_seeds.contains(seed) ? 'contract' : 'stress', 'timeout': 300}
     endforeach
   endif

@@ -108,12 +108,21 @@ let
     "an unknown setting in a group" = refused { settings.blur.no_such = true; };
     "a wrong type" = refused { settings.window_gap = "wide"; };
     "a number out of range" = refused { settings.input.accel_speed = 2; };
+    "a word that is no choice of a setting" = refused { settings.overview.mode = "grid"; };
     "a color without #" = refused { settings.focused_border_color = "112233"; };
     "an unknown rule option" = refused {
       rules = [
         {
           pattern = "a";
           colour = "red";
+        }
+      ];
+    };
+    "a word that is no choice of a rule option" = refused {
+      rules = [
+        {
+          pattern = "a";
+          layer = "top";
         }
       ];
     };

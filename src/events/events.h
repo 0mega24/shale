@@ -24,6 +24,7 @@ struct shale_events {
 	unsigned int marked;				  /* bits of enum shale_record_kind */
 	struct marked_window *windows;			  /* each marked window once */
 	size_t window_count, window_capacity;
+	char *stacks; /* what the screen records of a compare step borrow */
 	struct wl_event_source *idle, *check;
 	struct shale_stream *stream; /* NULL: not started */
 };

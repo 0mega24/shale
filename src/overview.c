@@ -31,6 +31,7 @@ struct shale_overview_buffer {
 struct shale_overview_card {
 	struct wl_list link;
 	uint32_t node_id, desktop_id, monitor_id;
+	uint32_t window_id; /* the window that it asks to draw; 0: none yet */
 	struct wlr_scene_tree *tree, *preview;
 	struct wlr_scene_rect *highlight;
 	struct wlr_scene_shadow *shadow;
@@ -117,7 +118,23 @@ static void card_buffers_clear(struct shale_overview_card *card) {
 	}
 }
 
-static void card_free(struct shale_overview_card *card) {
+/* The window goes on while a card is there; the node changes with the scratchpad. */
+static struct shale_toplevel *card_window(struct shale_server *server,
+					  const struct shale_overview_card *card) {
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (toplevel->id == card->window_id) {
+			return toplevel;
+		}
+	}
+	return NULL;
+}
+
+static void card_free(struct shale_server *server, struct shale_overview_card *card) {
+	struct shale_toplevel *toplevel = card_window(server, card);
+	if (toplevel != NULL) {
+		shale_toplevel_demand(toplevel, -1);
+	}
 	card_buffers_clear(card);
 	if (card->tree != NULL) {
 		wlr_scene_node_destroy(&card->tree->node);
@@ -195,7 +212,7 @@ static void overview_destroy(struct shale_server *server) {
 	struct shale_overview_card *card, *tmp;
 	wl_list_for_each_safe(card, tmp, &server->overview.cards, link) {
 		wl_list_remove(&card->link);
-		card_free(card);
+		card_free(server, card);
 	}
 	struct shale_overview_workspace *workspace, *workspace_tmp;
 	wl_list_for_each_safe(workspace, workspace_tmp, &server->overview.workspaces, link) {
@@ -220,6 +237,7 @@ static void overview_destroy(struct shale_server *server) {
 	server->overview.pending_desktop_id = 0;
 	server->overview.layout_animating = false;
 	server->overview.rebuild_pending = false;
+	shale_pacing_wake(server);
 	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
 }
@@ -378,7 +396,7 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	card->source_visible = node->client->scene_tree->node.enabled;
 	card->tree = wlr_scene_tree_create(ctx->server->overview.scene_tree);
 	if (card->tree == NULL) {
-		card_free(card);
+		card_free(ctx->server, card);
 		return false;
 	}
 	float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.55f};
@@ -387,12 +405,14 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	shale_config_get_color(ctx->server, "overview.selection_color", selection);
 	card->highlight = wlr_scene_rect_create(card->tree, 1, 1, selection);
 	if (card->shadow == NULL || card->highlight == NULL || !capture_card(card, node->client)) {
-		card_free(card);
+		card_free(ctx->server, card);
 		return false;
 	}
 	card->icon = wlr_scene_buffer_create(card->tree, NULL);
 	wlr_scene_node_set_enabled(&card->highlight->node, false);
 	wl_list_insert(ctx->server->overview.cards.prev, &card->link);
+	card->window_id = node->client->id;
+	shale_toplevel_demand(node->client, 1);
 	ctx->count++;
 	return true;
 }
@@ -910,23 +930,15 @@ static void select_next(struct shale_server *server, int direction) {
 }
 
 static bool options_valid(const struct shale_overview_options *options, char *err, size_t errlen) {
-	const char *mode = options->mode, *filter = options->filter;
-	const char *layout = options->layout, *action = options->action;
-	if (strcmp(mode, "expose") != 0 && strcmp(mode, "switch") != 0 &&
-	    strcmp(mode, "workspaces") != 0 && strcmp(mode, "activities") != 0) {
-		snprintf(err, errlen, "invalid overview mode '%s'", mode);
-		return false;
+	const struct shale_config_kv chosen[] = {{"overview.mode", options->mode},
+						 {"overview.filter", options->filter},
+						 {"overview.layout", options->layout}};
+	for (size_t i = 0; i < sizeof(chosen) / sizeof(chosen[0]); i++) {
+		if (!shale_config_check(chosen[i], err, errlen)) {
+			return false;
+		}
 	}
-	if (strcmp(filter, "all-desktops") != 0 && strcmp(filter, "current-desktop") != 0 &&
-	    strcmp(filter, "current-app") != 0) {
-		snprintf(err, errlen, "invalid overview filter '%s'", filter);
-		return false;
-	}
-	if (strcmp(layout, "grid") != 0 && strcmp(layout, "natural") != 0) {
-		snprintf(err, errlen, "invalid overview layout '%s'", layout);
-		return false;
-	}
-	if (strstr(action, "{}") == NULL) {
+	if (strstr(options->action, "{}") == NULL) {
 		snprintf(err, errlen, "overview action must contain '{}'");
 		return false;
 	}
@@ -966,7 +978,13 @@ void shale_overview_init(struct shale_server *server) {
 	server->overview.phase = SHALE_OVERVIEW_HIDDEN;
 }
 
-void shale_overview_finish(struct shale_server *server) { overview_destroy(server); }
+void shale_overview_finish(struct shale_server *server) {
+	overview_destroy(server);
+	if (server->overview.preview_timer != NULL) {
+		wl_event_source_remove(server->overview.preview_timer);
+		server->overview.preview_timer = NULL;
+	}
+}
 
 void shale_overview_close(struct shale_server *server) {
 	if (server == NULL || !server->overview.active ||
@@ -1385,32 +1403,97 @@ void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id) {
 	shale_animation_kick(server);
 }
 
-static void send_frame_done(struct wlr_surface *surface, int sx, int sy, void *data) {
+struct shown_ctx {
+	struct shale_server *server;
+	struct timespec now;
+};
+
+static void surface_shown(struct wlr_surface *surface, int sx, int sy, void *data) {
+	struct shown_ctx *ctx = data;
 	(void)sx;
 	(void)sy;
-	wlr_surface_send_frame_done(surface, data);
+	wlr_surface_send_frame_done(surface, &ctx->now);
+	shale_pacing_shown(ctx->server, surface);
 }
 
-/* The Overview can cover a window on screen, and the scene paces only what shows. Its card shows,
- * so the client keeps its frames. A window that is hidden without the Overview gets none. */
-void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now) {
+static void window_shown(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shown_ctx ctx = {.server = server};
+	clock_gettime(CLOCK_MONOTONIC, &ctx.now);
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	if (surface != NULL) {
+		wlr_surface_for_each_surface(surface, surface_shown, &ctx);
+	}
+}
+
+static int show_hidden(void *data) {
+	struct shale_server *server = data;
+	server->overview.preview_armed = false;
+	server->overview.preview_ms = shale_now_msec();
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		struct shale_toplevel *toplevel = card_window(server, card);
+		if (toplevel != NULL && toplevel->scene_tree != NULL &&
+		    !toplevel->scene_tree->node.enabled) {
+			window_shown(server, toplevel);
+		}
+	}
+	return 0;
+}
+
+/* Hidden windows draw for the Overview alone, so preview.max_fps limits them. */
+static void arm_previews(struct shale_server *server) {
+	struct shale_overview *overview = &server->overview;
+	if (overview->preview_armed) {
+		return;
+	}
+	if (overview->preview_timer == NULL) {
+		overview->preview_timer = wl_event_loop_add_timer(
+		    wl_display_get_event_loop(server->wl_display), show_hidden, server);
+	}
+	int fps = shale_config_get_int(server, "preview.max_fps", 30);
+	uint32_t interval = (uint32_t)((999 + fps) / fps),
+		 since = shale_now_msec() - overview->preview_ms;
+	overview->preview_armed = true;
+	wl_event_source_timer_update(overview->preview_timer,
+				     since < interval ? (int)(interval - since) : 1);
+}
+
+/* The scene paces only what shows on a screen, but the Overview can cover a window, and has cards
+ * of hidden ones. A frame of the screen with the card is the time to go on: at rest there is none.
+ */
+void shale_overview_send_frame_done(struct shale_output *output) {
 	struct shale_server *server = output->server;
 	if (!server->overview.active || output->monitor == NULL) {
 		return;
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		struct shale_node *node = shale_tree_find_node(server, card->node_id);
-		if (card->monitor_id != output->monitor->id || node == NULL ||
-		    node->client == NULL || node->client->scene_tree == NULL ||
-		    !node->client->scene_tree->node.enabled) {
+		struct shale_toplevel *toplevel = card_window(server, card);
+		if (card->monitor_id != output->monitor->id || toplevel == NULL ||
+		    toplevel->scene_tree == NULL) {
 			continue;
 		}
-		struct wlr_surface *surface = shale_toplevel_surface(node->client);
-		if (surface != NULL) {
-			wlr_surface_for_each_surface(surface, send_frame_done, now);
+		if (toplevel->scene_tree->node.enabled) {
+			window_shown(server, toplevel);
+		} else {
+			arm_previews(server);
 		}
 	}
+}
+
+bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface) {
+	struct shale_overview_card *card;
+	if (!server->overview.active) {
+		return false;
+	}
+	surface = wlr_surface_get_root_surface(surface);
+	wl_list_for_each(card, &server->overview.cards, link) {
+		struct shale_toplevel *toplevel = card_window(server, card);
+		if (toplevel != NULL && shale_toplevel_surface(toplevel) == surface) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void shale_overview_request_rebuild(struct shale_server *server) {
@@ -1466,7 +1549,7 @@ static bool reconcile_cards(struct shale_server *server) {
 			server->overview.selected = NULL;
 		}
 		wl_list_remove(&card->link);
-		card_free(card);
+		card_free(server, card);
 	}
 	bool needs_windows = strcmp(server->overview.mode, "workspaces") != 0 &&
 			     strcmp(server->overview.mode, "activities") != 0;

@@ -20,17 +20,17 @@ config({
     ["move_step"] = 20,
     -- color: Unfocused window border
     ["normal_border_color"] = "#2F4256",
-    -- enum: Modifier + button 1 action
+    -- enum: Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click
     ["pointer_action1"] = "move",
-    -- enum: Modifier + button 2 action
+    -- enum: Modifier + button 2, the same words
     ["pointer_action2"] = "resize_side",
-    -- enum: Modifier + button 3 action
+    -- enum: Modifier + button 3, the same words
     ["pointer_action3"] = "resize_corner",
     -- boolean: A keyboard focus change moves the pointer to the center of the focused window
     ["pointer_follows_focus"] = false,
     -- boolean: A monitor focus change moves the pointer to the center of that monitor
     ["pointer_follows_monitor"] = false,
-    -- modifier: `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper`
+    -- enum: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`
     ["pointer_modifier"] = "super",
     -- color: Tiled drag/drop preview color
     ["pointer_move_preview_color"] = "#5CC4C4",
@@ -102,7 +102,7 @@ config({
     ["blur.saturation"] = 1.1,
     -- number: `-1` means full/default; otherwise 0–10 mapped to 0–1
     ["blur.strength"] = -1,
-    -- string: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
+    -- enum: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
     ["blur.tiled_backdrop"] = "wallpaper",
     -- boolean: Use optimized bottom-layer blur sampling
     ["blur.xray"] = false,
@@ -266,6 +266,10 @@ config({
     ["overview.workspace_gap"] = 20,
     -- number: Fraction of each monitor reserved for its workspace strip
     ["overview.workspace_strip_height"] = 0.30,
+
+    -- preview
+    -- integer: Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit
+    ["preview.max_fps"] = 30,
 
     -- render
     -- boolean: Let fullscreen tearing hints request asynchronous commits

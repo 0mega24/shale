@@ -145,6 +145,11 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 				return output;
 			}
 		}
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->monitor == NULL && strcmp(output->name, sel->name) == 0) {
+				return output;
+			}
+		}
 		return NULL;
 	}
 	struct shale_monitor *monitor = ipc_selector_resolve_monitor_ptr(server, sel);
@@ -381,6 +386,7 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 	if (!enabled) {
 		if (output->monitor != NULL) {
 			struct shale_monitor *monitor = output->monitor;
+			snprintf(output->name, sizeof(output->name), "%s", monitor->name);
 			shale_monitor_unbind_output(server, monitor);
 			output->monitor = NULL;
 		}
@@ -716,7 +722,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		wlr_scene_output_send_frame_done(output->scene_output, &now);
-		shale_overview_send_frame_done(output, &now);
+		shale_overview_send_frame_done(output);
 		shale_capture_answer_waiting(output->server);
 		if (animation_active) {
 			wlr_output_schedule_frame(output->wlr_output);
@@ -842,7 +848,6 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_server *server = output->server;
 	free(output);
 	shale_mirror_overlap_reconcile(server);
-	shale_primary_monitor_refresh(server);
 	shale_session_lock_maybe_acknowledge(server);
 	shale_output_management_update(server);
 }
@@ -955,7 +960,6 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 				output->monitor->identity);
 	}
 	shale_mirror_reconcile(server);
-	shale_primary_monitor_refresh(server);
 	/* A default-profile output may never call the reconfiguration path.
 	 * Publish it immediately so newly bound output managers see heads. */
 	shale_output_management_update(server);

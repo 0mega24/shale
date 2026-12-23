@@ -23,7 +23,7 @@ Long lines are wrapped here.
 shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
 client: {"type":"watch"}
 shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","role":"","connected":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal"}},
          "workspaces":{"2":{"id":2,"name":"1"},"3":{"id":3,"name":"2"}},
@@ -32,19 +32,29 @@ shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:u
          "windows":{},"focus":{"window":null,"screen":1,"section":2},
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
-shale:  {"type":"patch","revision":2,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
-         "screen":1,"node":1,"mode":"tiled","fullscreen":false,"maximized":false,"visible":true,
+shale:  {"type":"patch","revision":2,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","role":"","stack":[1],"connected":true,"primary":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "scale":1.0,"transform":"normal"}},
+         "windows":{"1":{"id":1,"title":"","app_id":"editor",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
+         "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}},
          "focus":{"window":1,"screen":1,"section":2}}
 client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
-shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
-         "screen":1,"node":1,"mode":"tiled","fullscreen":true,"maximized":false,"visible":true,
+shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
+         "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
 # the editor closes
-shale:  {"type":"patch","revision":4,"windows":{"1":null},"focus":{"window":null,"screen":1,"section":2}}
+shale:  {"type":"patch","revision":4,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "scale":1.0,"transform":"normal"}},
+         "windows":{"1":null},"focus":{"window":null,"screen":1,"section":2}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
@@ -80,7 +90,8 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `identity` | make, model and serial, which shale remembers the screen by |
 | `connector`, `name`, `role` | the port, the name for commands, and the role, `""` for none |
 | `connected` | `false` for a screen that is unplugged and whose role parks. It keeps the values of the last time. Without such a role the screen leaves the stream |
-| `primary` | the one that `monitor.primary` or shale chose |
+| `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, panels and the menus of X11 are not in it |
+| `primary` | the one that `monitor.primary` names, or else the top-left one. A screen that sleeps stays the primary |
 | `box`, `area` | the whole screen, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 
@@ -100,6 +111,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
+| `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
 | `section`, `screen` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `screen` is `null` while its section is parked |
 | `node` | the id that the commands take today. It changes when the window goes to the scratchpad and back, and leaves in stage 6. `null` in the scratchpad |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
@@ -118,7 +130,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 |---|---|
 | `locked` | `true` from the moment that the lock covers each screen, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a screen changed, it is `false` until each screen is covered again. Wait for it before a sleep |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
-| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as `wm --binds` prints it, and `null` when more keys follow |
+| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
 
 ## Rules for a client

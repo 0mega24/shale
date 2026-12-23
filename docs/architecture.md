@@ -224,7 +224,6 @@ src/
 ├── animation_profile.c      # Runtime animation profile store
 ├── child.c                  # Child process spawn and reap helpers
 ├── config.c                 # Scoped config values and defaults
-├── config_lua.c             # Lua parsing, staging, validation and apply
 ├── constraints.c            # Pointer constraint lifetime and activation
 ├── dnd.c                    # Drag icon and data-device drag state
 ├── drm_lease.c              # DRM lease protocol wiring
@@ -285,6 +284,16 @@ src/
 │   ├── records.c, records.h
 │   ├── session.c            # the nested parts of the session object
 │   └── stream.c             # the clients of the stream
+├── config/                  # init.lua: load, staged items, apply
+│   ├── lua_api.c            # config(), profile(), autostart(), idle() and the table of all calls
+│   ├── lua_apply.c          # checks of the whole file, then the commit to the live stores
+│   ├── lua_bind.c           # bind() and rule()
+│   ├── lua_errors.c         # error reports, one item at a time
+│   ├── lua_internal.h       # what these files share
+│   ├── lua_load.c           # the Lua state, startup, reload and --check-config
+│   ├── lua_modules.c        # require() and dofile()
+│   ├── lua_screen.c         # monitor(), role() and group()
+│   └── lua_values.c         # checks of Lua values
 └── ipc/
     ├── dispatch.c           # Command execution by subject
     ├── names.c              # Name/value tables for IPC enums
@@ -307,7 +316,7 @@ contrib/                     # Session/portal integration and the reference conf
 ```
 
 Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
-(`wm --bind`) or by `config_lua.c`'s `bind()`, both funneling through the same
+(`wm --bind`) or by the `bind()` of `config/lua_bind.c`, both funneling through the same
 `shale_bindings_add()`/`_add_lua()` pair.
 
 ### Lua evaluation lifecycle
@@ -319,25 +328,25 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   config/rule/bind stores while the script is evaluating; they append to a
   `struct shale_lua_pending` staging list instead. Each API call runs in its own
   `lua_pcall` (`l_api`): an error in it is reported and only that item is skipped.
-  After the script ends, `resolve_pending()` stages the live values of skipped
-  items and does the checks that need the whole file, then `apply_pending()` clears
-  prior Lua-owned state and commits the staged state in one pass.
+  After the script ends, `shale_lua_resolve_pending()` stages the last value of skipped
+  items and does the checks that need the whole file. Then `shale_lua_apply_pending()` compares
+  the items with `server->lua_applied`, those of the last load, and applies the differences: a line
+  that did not change touches nothing, so an IPC value, a key chain, a held repeat and the idle time
+  stay. The new items then take the place of `server->lua_applied`.
 - Provenance: `shale_config_entry`/`shale_binding`/`shale_rule` each carry
   a `bool from_lua`. Anything set directly through `shalec` (IPC) is
-  `from_lua == false` and survives a Lua reload untouched;
-  `shale_config_clear_lua_owned()`/`shale_bindings_remove_lua_owned()`/
-  `shale_rule_remove_lua_owned()` only ever remove `from_lua == true`
-  entries.
+  `from_lua == false`. A reload never removes it, and only a new or changed line of the file
+  replaces it.
 - Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
   `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
-  default `init.lua` string in `config_lua.c`. Errors are logged and kept in
+  default `init.lua` string in `config/lua_load.c`. Errors are logged and kept in
   `server->config_errors` (`wm -d`). The built-in string runs when no file exists, when the load hit
   the deadline or ran out of memory, and when it staged no bind; there is no meson `install()`
   target yet, so the `/etc/xdg` path only ever resolves on a system that
   ships one out of band.
 - `SIGUSR1` reload only retries the user's own `init.lua` — no fallback to
   `/etc/xdg`, since that is strictly a first-load safety net. The built-in binds are added when the
-  load staged none. `server->lua_modules` keeps the source of each module of the applied config; a
+  load staged none. `server->lua_applied` keeps the source of each module too; a
   reload runs it when the file does not load. A reload with errors emits one `config_reload_error`; an
   error in `init.lua` itself leaves the live state untouched.
 - Crash isolation: every Lua evaluation runs inside `lua_pcall`, so a
@@ -360,15 +369,13 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   `monitor_profile.c` holds an identity-keyed (`<MAKE>:<MODEL>:<SERIAL>`,
   docs/ipc.md §11) pending-profile store, entirely Lua-owned (wholesale
   cleared and rebuilt on every apply). `shale_monitor_profile_apply()` runs
-  both right after a fresh connect (`src/output.c`) and once per
-  already-connected monitor at the end of every Lua apply, so a declaration
-  takes effect immediately if the identity is already live and again on
-  every future reconnect regardless of port. `shale.monitors()` returns the
+  right after a fresh connect (`src/output.c`), regardless of port. A reload
+  applies the changed fields to the monitors that are connected. `shale.monitors()` returns the
   currently connected identities as a plain string array.
 - `autostart{...}`: staged like everything else during evaluation, but only
   ever copied into the persistent `server->autostart_commands` list from
   the very first Lua evaluation (`server->autostart_ran` gates this in
-  `apply_pending()`) — main() calls `shale_autostart_run()` once, after
+  `shale_lua_apply_pending()`) — main() calls `shale_autostart_run()` once, after
   `WAYLAND_DISPLAY` is set and the IPC socket is up, which is always before
   any `SIGUSR1` reload can occur.
 - `idle{{timeout_ms = N, action = "dim" | "off" | "<command>"}, ...}`:
@@ -445,7 +452,7 @@ identifies its main responsibility.
 - **Input:** `constraints.c`, `dnd.c`, `gestures.c`, `input.c`,
   `input_method.c`, `keybind.c`, `move_chord.c`, `seat.c`, `tablet.c`,
   `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
-- **Config/Lua:** `animation_profile.c`, `config.c`, `config_lua.c`,
+- **Config/Lua:** `animation_profile.c`, `config.c`, `config/*`,
   `monitor_profile.c`, `rule.c`, `workspace_group.c`.
 - **Modal UI:** `easymotion.c`, `overview.c`, `overview_layout.c`,
   `overview_layout.h`.

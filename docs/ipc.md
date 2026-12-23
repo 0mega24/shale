@@ -146,7 +146,7 @@ relevant table here, not a parser change.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked or a layer surface holds the keyboard it stays hidden |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when the layer lets go, the desktop of the window is shown and the window gets the focus. A later `desktop -f` or `monitor -f` takes its place |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
@@ -241,9 +241,10 @@ An output positioned overlapping a larger one becomes a region mirror of it
 Mode, scale, transform, enabled state, and position flags in one command are
 validated and committed together. Scale is a number from
 0.5 to 8, also a fraction such as 1.5. Disabling the last enabled output is
-rejected. A disabled physical output can be targeted for re-enabling by its
-connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
-enabled logical monitors. `--enabled false` must be issued alone; it cannot be
+rejected. A disabled output or a mirror keeps its name: output settings find it by
+its name, connector or `<MAKE>:<MODEL>:<SERIAL>` identity, and it comes back with its name, desktops
+and windows. When another monitor takes the name in the meantime, the name is of that one. Relative
+selectors name only enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
 desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
 monitor, or a suspended one) is rejected with `monitor has no output`. `node -f` and `desktop -f`
@@ -276,7 +277,7 @@ answer the same for a window or a desktop of a disconnected monitor. The focus s
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
 | `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`) (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
-| `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `not-tiled`, `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
+| `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
 | `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
@@ -366,6 +367,7 @@ Shale-extension namespaces:
 | `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
 | `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
 | `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width`, `workspace_gap`, `workspace_strip_height`, `workspace_background_color` |
+| `preview.*` | `max_fps` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `navigation.*` | `cross_monitor` |
 | `session.*` | `vt_switching` |
@@ -423,7 +425,7 @@ Escape in a table and a session lock end a held repeat.
 | `--repeat-delay` | `MS` | with `--bind`: the binding's repeat delay; `0` disables its repeat |
 | `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
 | `--unbind` | `COMBO` | remove a binding |
-| `--binds` | | list all active bindings, one per line: `COMBO -- CMD...` |
+| `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them |
 
 > Unlike `bspc wm -r`, shale's compositor process *is* the display server
 > — there's no separate X server keeping client connections alive across a
@@ -525,7 +527,8 @@ across the complete output layout; repeated invocations cycle and releasing
 `overview.switch_release_key` commits. Opening and closing interpolate retained
 multi-buffer cards between source and target boxes using
 `overview.animation` (default `skippy`) without resizing clients. Source commits
-are coalesced to one retained-preview refresh per output frame.
+are coalesced to one retained-preview refresh per output frame. The card of a
+window on a hidden desktop moves too, at most `preview.max_fps` times a second.
 
 `workspaces` mode is the experimental workspace carousel. It renders every desktop,
 including empty desktops, as an aspect-correct miniature on its owning monitor.
@@ -935,11 +938,11 @@ monitor("DEL:U2720Q:ABC123", {
 ```
 
 `scale` is an integer number, `transform` uses the values documented for the
-IPC flag, and `enabled` is a Lua boolean. Invalid values reject the whole Lua
-evaluation. A backend-rejected live output state fails reload and retains the
-previous profile store. Output fields omitted by a later reload are not reset;
+IPC flag, and `enabled` is a Lua boolean. An invalid value costs only its field. When the backend
+refuses the output state, the outputs keep their settings and the rest of the file applies.
+Output fields omitted by a later reload are not reset;
 set the desired replacement explicitly. A live IPC or output-management change
-overrides a persistent profile until the next reload or reconnect.
+overrides a persistent profile until its line in the file changes or the monitor reconnects.
 
 **What "resets to default" on a genuinely new monitor.** An identity never
 seen before gets shale's existing bootstrap behavior: default desktop
@@ -1130,6 +1133,6 @@ about existing `desktop`/`workspace`/`monitor` semantics changes.
 **Role-scoped config.** Lua's `config_for(role_name, key, value)` resolves
 against a role name when the value isn't a live monitor/desktop selector
 or a bare EDID identity (see `resolve_config_for_scope()` /
-`shale_config_set_for_role_lua()` in `src/config_lua.c`). There is no
+`shale_config_set_for_role_lua()` in `src/config/lua_apply.c`). There is no
 `shalec config -r` equivalent yet — role-scoped config is currently
 Lua-only.

@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Commands over the event stream: what they answer, and that shale loses none of a client that sends many and
 reads nothing. test/contract/stream.py has what a command changes."""
+import ctypes
 import json
+import os
+import select
+import socket
 import sys
 from pathlib import Path
 
@@ -57,24 +61,48 @@ def check_answers(session):
     stream.close()
 
 
+def shale_end(session, path):
+    """Shale's end of the only connection to its stream."""
+    pid = session.server.pid
+    process = os.pidfd_open(pid)
+    for name in os.listdir(f'/proc/{pid}/fd'):
+        fd = ctypes.CDLL(None).syscall(438, process, int(name), 0)  # pidfd_getfd
+        if fd < 0:
+            continue  # closed since listdir()
+        if not os.readlink(f'/proc/self/fd/{fd}').startswith('socket:'):
+            os.close(fd)
+            continue
+        end = socket.socket(fileno=fd)
+        if end.getsockname() == path and not end.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN):
+            os.close(process)
+            return end
+    raise AssertionError('shale has no connection to its stream')
+
+
 def check_many(session):
     """Shale stops to read a client that does not read, so its commands wait in the socket. Then it gets each
     answer once, in order, and with the state of its revision."""
     stream = Stream(session)
     stream.apply()
     window = next(w['id'] for w in stream.windows.values() if w['app_id'] == 'b')
+    shale = shale_end(session, stream.socket.getpeername())
     stream.socket.settimeout(1)
-    sent = 0
-    try:
-        while sent < 200000:
+    sent = pauses = 0
+    rest = b''
+    while True:
+        if not rest:
             on = 'on' if sent % 2 == 0 else 'off'
             rest = json.dumps({'type': 'do', 'id': sent, 'args': ['node', str(window), '-g', f'marked={on}']}).encode() + b'\n'
-            while rest:
-                rest = rest[stream.socket.send(rest):]
-            sent += 1
-    except TimeoutError:
-        pass
-    assert 100 < sent < 200000, sent
+        try:
+            rest = rest[stream.socket.send(rest):]
+            sent += not rest
+        except TimeoutError:
+            if not select.select([], [shale], [], 0)[1]:
+                break  # no room for a command, and none for an answer
+            pauses += 1
+            assert pauses < 10, f'shale has room for answers and takes no command after {sent}'
+        assert sent < 200000, 'shale takes commands without end'
+    shale.close()
     session.query('--windows')  # shale serves the others
     stream.socket.settimeout(10)
     other = Stream(session)
@@ -96,8 +124,8 @@ def main():
         client = session.client()
         client('open', 'a')
         client('open', 'b')
+        check_many(session)  # first: it needs the only connection
         check_answers(session)
-        check_many(session)
 
 
 main()

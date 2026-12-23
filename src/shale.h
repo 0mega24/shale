@@ -83,7 +83,6 @@ enum shale_blur_path {
 	SHALE_BLUR_PATH_OFF,
 	SHALE_BLUR_PATH_CACHED,
 	SHALE_BLUR_PATH_XRAY,
-	SHALE_BLUR_PATH_LIVE_NOT_TILED,
 	SHALE_BLUR_PATH_LIVE_ANIMATING,
 	SHALE_BLUR_PATH_LIVE_NO_CACHE,
 	SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT,
@@ -622,6 +621,9 @@ struct shale_overview {
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
 	uint32_t transition_duration_ms;
+	struct wl_event_source *preview_timer; /* the next frames of hidden windows */
+	bool preview_armed;
+	uint32_t preview_ms; /* the last ones */
 	struct shale_curve transition_curve;
 	bool layout_animating;
 	bool rebuild_pending;
@@ -792,7 +794,6 @@ struct shale_server {
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
 	uint64_t desktop_switches;
-	uint32_t primary_monitor_id; /* last published primary, 0 = none */
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
 	uint32_t next_monitor_id;
@@ -821,9 +822,9 @@ struct shale_server {
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
-	struct wl_list lua_modules;
+	struct shale_lua_pending
+	    *lua_applied;	       /* the items of init.lua that the last load applied */
 	struct shale_history *history; /* windows by last focus, newest first */
-	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
 
@@ -938,6 +939,9 @@ struct shale_output {
 	uint64_t blur_frames, blur_cache_rebuilds;
 
 	struct shale_monitor *monitor;
+
+	/* The name that the monitor had when a mirror or a disabled output lost it. */
+	char name[128];
 
 	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
 	 * its latest committed buffer while anything mirrors it. */
@@ -1062,7 +1066,7 @@ struct shale_toplevel {
 	struct shale_curve animation_curve_override;
 	struct shale_rule_effects rule_effects;
 	struct shale_applied_effects applied_effects;
-	int capture_sessions;
+	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
 	/* Profile kept across promote/demote so the window keeps its key. */
 	char scratchpad_profile[64];
@@ -1086,17 +1090,12 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
-	int last_requested_tiled_w;
-	int last_requested_tiled_h;
-	int last_reasserted_tiled_w;
-	int last_reasserted_tiled_h;
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
-	bool tiled_wiggle_pending;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
@@ -1295,6 +1294,8 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen);
 bool shale_monitor_live(const struct shale_monitor *m);
+/* The live monitor that shows t, or NULL. */
+struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 /* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
  * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
@@ -1324,9 +1325,6 @@ const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
  * EDID identity; otherwise the top-left enabled monitor. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
-/* Re-resolves the primary after hotplug or config changes and publishes a
- * monitor_primary event when it moved. */
-void shale_primary_monitor_refresh(struct shale_server *server);
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
 struct shale_monitor_identity {
 	const char *make;
@@ -1375,6 +1373,11 @@ struct shale_monitor_profile_value {
 	char key[128];
 	char value[256];
 };
+bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *a,
+				      const struct shale_monitor_profile_value *b);
+/* Sets the field in config. Returns false for one that is no setting of the output itself. */
+bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config);
 void shale_monitor_profile_add(struct shale_server *server, const char *identity,
 			       const struct shale_monitor_profile_value *value);
 /* The stored value with the field (and the key, for MON_PROFILE_CONFIG) of want, or NULL. */
@@ -1496,7 +1499,6 @@ const char *shale_toplevel_title(struct shale_toplevel *toplevel);
 #define SHALE_PROTOCOL_STRING_MAX 2048
 const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_MAX + 1]);
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
-void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
 void shale_toplevel_close(struct shale_toplevel *toplevel);
@@ -1524,6 +1526,7 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 struct wlr_scene *shale_capture_scene_create(void);
 /* Call after a frame of a screen, and when a screen stops having frames. */
 void shale_capture_answer_waiting(struct shale_server *server);
+bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture);
 /* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
@@ -1611,9 +1614,10 @@ struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
 /* False: its screen is disconnected, and shale_focus_toplevel leaves the focus where it is. */
 bool shale_toplevel_has_screen(struct shale_toplevel *toplevel);
-/* Before an explicit request for the focus. A choice of shale itself never shows a hidden window,
- * and shale_focus_toplevel leaves the focus where it is. */
-void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
+/* Before an explicit request for the focus. False: a layer surface holds the keyboard, and the
+ * request is done when it lets go. A choice of shale itself never shows a hidden window, and
+ * shale_focus_toplevel leaves the focus where it is. */
+bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
@@ -1633,8 +1637,11 @@ void shale_pointer_rebase(struct shale_server *server);
 void shale_pointer_rebase_if_due(struct shale_server *server);
 /* Call after the window moved or changed its size. In an animation the lookup waits for the end. */
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel);
+bool shale_toplevel_scale_animating(const struct shale_toplevel *toplevel);
 /* Whether the window will have the point, but still moves or its client has not drawn its size. */
 bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
+/* Whether an animation moves the window and its content covers the point at the end. */
+bool shale_toplevel_slides_to(struct shale_toplevel *top, double x, double y);
 /* The surface point at x, y once the window has drawn its size. */
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* Moves the window in the scene. */
@@ -1843,6 +1850,7 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n);
 struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf);
 
 void shale_scratchpad_init(struct shale_server *server);
+struct wlr_box shale_scratchpad_box(struct shale_server *server);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
@@ -1882,7 +1890,7 @@ struct shale_binding *shale_bindings_find(struct shale_server *server, const cha
  * chain of the other: the shorter one would hide the longer one. */
 bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
-void shale_bindings_remove_lua_owned(struct shale_server *server);
+/* JSON: [{"keys": "super+q", "command": the arguments with a space between them}, ...] */
 char *shale_bindings_list(struct shale_server *server);
 #define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
 /* The arguments with a space between them. */
@@ -1919,7 +1927,8 @@ bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
-void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now);
+void shale_overview_send_frame_done(struct shale_output *output);
+bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface);
 void shale_overview_request_rebuild(struct shale_server *server);
 
 void shale_child_reset_signals(void);
@@ -1940,8 +1949,12 @@ bool shale_config_set(struct shale_server *server, const char *key, const char *
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
 void shale_config_applied(struct shale_server *server, const char *key);
-/* Lua-owned keys with a built-in default take that default again; other Lua-owned keys go. */
-void shale_config_clear_lua_owned(struct shale_server *server);
+/* "role:NAME:KEY" with the longest name and key. The store takes keys up to 127 bytes. */
+#define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 136)
+/* Every Lua-owned key that is not in keep takes its built-in default again, or goes when it has
+ * none. Returns true if there was one. */
+bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
+				  size_t count);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
@@ -2004,6 +2017,8 @@ void shale_xwayland_finish(struct shale_server *server);
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
+/* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
+void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
  * each error on stderr and returns the exit status. */
 int shale_lua_check(const char *path);
@@ -2103,6 +2118,11 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 bool shale_pacing_init(struct shale_server *server);
 void shale_pacing_finish(struct shale_server *server);
 void shale_pacing_latched(struct shale_server *server, struct wlr_output *output);
+bool shale_pacing_waits(struct shale_server *server, struct wlr_surface *surface);
+/* The Overview closed: what waited for it goes on. */
+void shale_pacing_wake(struct shale_server *server);
+/* A surface that is on no screen was shown in another way. */
+void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface);
 
 bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
@@ -2167,6 +2187,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximize
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
 bool shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
+void shale_toplevel_demand(struct shale_toplevel *toplevel, int change);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,
 				       struct wlr_output *output);
 /* Tell the client, the bars and the popups what changed. The events module calls them at the end of
@@ -2177,6 +2198,9 @@ void shale_popup_unconstrain(struct shale_server *server, struct wlr_xdg_popup *
 
 bool shale_layer_focus_exclusive(struct shale_server *server);
 bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
+/* The user asked for another desktop or monitor: when the exclusive layer lets go, a window of that
+ * one gets the focus. */
+void shale_layer_forget_focus(struct shale_server *server);
 bool shale_layer_focus_surface(struct shale_server *server, struct wlr_surface *surface);
 
 #endif /* SHALE_H */

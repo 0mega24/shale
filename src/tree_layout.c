@@ -389,6 +389,9 @@ static void raise_fullscreen_toplevels(struct shale_server *server) {
 }
 
 void shale_scene_restack(struct shale_server *server) {
+	/* The end of the turn looks at the stacks. The order can change without the focus: a
+	 * request waits behind a launcher. */
+	shale_events_mark(server, 0);
 	restack_tiled(server, LAYER_BELOW);
 	restack_tiled(server, LAYER_NORMAL);
 	restack_tiled(server, LAYER_ABOVE);

@@ -92,7 +92,7 @@ static const struct wlr_addon_interface content_surface_impl = {
     .destroy = content_surface_destroy,
 };
 
-static bool scale_animating(const struct shale_toplevel *toplevel) {
+bool shale_toplevel_scale_animating(const struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE);
 }
 
@@ -134,38 +134,49 @@ static struct wlr_box rest_content_box(struct shale_toplevel *toplevel) {
 	};
 }
 
+static bool awaits_size(struct shale_toplevel *toplevel, struct wlr_surface *surface);
+
+/* The part of the content box that the window fills at rest. X has the new size at once. A Wayland
+ * client can keep its own size, so only what it has drawn is sure. */
+static struct wlr_box rest_filled_box(struct shale_toplevel *toplevel,
+				      struct wlr_surface *surface) {
+	struct wlr_box box = rest_content_box(toplevel);
+	if (toplevel->xwayland_surface != NULL && awaits_size(toplevel, surface)) {
+		return box;
+	}
+	struct wlr_box geo = content_geometry(toplevel, surface);
+	return (struct wlr_box){
+	    .x = box.x + rest_pad(geo.width, box.width),
+	    .y = box.y + rest_pad(geo.height, box.height),
+	    .width = geo.width < box.width ? geo.width : box.width,
+	    .height = geo.height < box.height ? geo.height : box.height,
+	};
+}
+
 /* A scale animation stretches the buffer over the moving tile. Accept only points the content
  * covers at rest, so a pointer that enters now still hits it when the animation ends. */
-static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_toplevel *toplevel,
-				  struct shale_dpoint point) {
-	struct wlr_surface *root = shale_toplevel_surface(toplevel);
-	if (root == NULL) {
+static bool rest_contains(struct shale_toplevel *toplevel, double x, double y) {
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	if (surface == NULL) {
 		return false;
 	}
-	int buffer_x, buffer_y;
-	wlr_scene_node_coords(&buffer->node, &buffer_x, &buffer_y);
+	struct wlr_box filled = rest_filled_box(toplevel, surface);
 	struct wlr_box dest = rest_content_box(toplevel);
-	struct wlr_box geo = content_geometry(toplevel, root);
-	struct wlr_box content = {
-	    .x = dest.x + rest_pad(geo.width, dest.width),
-	    .y = dest.y + rest_pad(geo.height, dest.height),
-	    .width = geo.width < dest.width ? geo.width : dest.width,
-	    .height = geo.height < dest.height ? geo.height : dest.height,
-	};
-	struct shale_dpoint layout = {buffer_x + point.x, buffer_y + point.y};
 	int radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					 (struct shale_isize){dest.width, dest.height});
-	return wlr_box_contains_point(&content, layout.x, layout.y) &&
-	       rounded_box_contains(dest, radius, layout);
+	return wlr_box_contains_point(&filled, x, y) &&
+	       rounded_box_contains(dest, radius, (struct shale_dpoint){x, y});
 }
 
 static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
 	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	struct shale_dpoint point = {*sx, *sy};
+	int x, y;
+	wlr_scene_node_coords(&buffer->node, &x, &y);
 	if (shale_toplevel_hiding(content->toplevel) ||
-	    (scale_animating(content->toplevel) &&
-	     !rest_content_contains(buffer, content->toplevel, point))) {
+	    (shale_toplevel_scale_animating(content->toplevel) &&
+	     !rest_contains(content->toplevel, x + point.x, y + point.y))) {
 		return false;
 	}
 	shale_scene_buffer_unclip_point(buffer, &point);
@@ -181,7 +192,7 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 }
 
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel) {
-	if (scale_animating(toplevel)) {
+	if (shale_toplevel_scale_animating(toplevel)) {
 		toplevel->server->pointer_rebase_due = true;
 	} else {
 		shale_pointer_rebase(toplevel->server);
@@ -204,12 +215,20 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
 	struct wlr_surface *surface = shale_toplevel_surface(top);
 	struct wlr_box box = rest_content_box(top);
 	return surface != NULL && wlr_box_contains_point(&box, x, y) &&
-	       (scale_animating(top) || awaits_size(top, surface));
+	       (shale_toplevel_scale_animating(top) || awaits_size(top, surface));
+}
+
+bool shale_toplevel_slides_to(struct shale_toplevel *top, double x, double y) {
+	return shale_toplevel_scale_animating(top) && rest_contains(top, x, y);
 }
 
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y) {
+	struct wlr_surface *surface = shale_toplevel_surface(top);
 	struct wlr_box box = rest_content_box(top);
-	struct wlr_box geo = content_geometry(top, shale_toplevel_surface(top));
+	struct wlr_box geo = content_geometry(top, surface);
+	if (rest_contains(top, x, y)) {
+		box = rest_filled_box(top, surface);
+	}
 	return (struct shale_dpoint){x - box.x + geo.x, y - box.y + geo.y};
 }
 
@@ -371,7 +390,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	}
 	/* Scale only inside a scale animation; at rest a client that keeps its own size is drawn
 	 * at native size, centered when smaller and clipped when larger, never stretched. */
-	bool animating = scale_animating(toplevel);
+	bool animating = shale_toplevel_scale_animating(toplevel);
 	struct content_transform_ctx ctx = {
 	    .toplevel = toplevel,
 	    .surface = surface,
@@ -404,7 +423,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 /* Clips the content to its new box at once: the client can take a while to draw the new size. */
 void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content) {
 	shale_toplevel_set_position(toplevel, content.x, content.y);
-	if (!scale_animating(toplevel)) {
+	if (!shale_toplevel_scale_animating(toplevel)) {
 		sync_toplevel_content(toplevel, content.width, content.height, true);
 	}
 }
@@ -435,7 +454,7 @@ static struct wlr_box anim_frame_box(const struct shale_animation_state *anim, d
 
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 						   struct wlr_box fallback) {
-	if (toplevel == NULL || !scale_animating(toplevel)) {
+	if (toplevel == NULL || !shale_toplevel_scale_animating(toplevel)) {
 		return fallback;
 	}
 	bool done;
@@ -952,7 +971,8 @@ static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *
 static struct shale_animation_state *replace_animation(struct shale_toplevel *toplevel,
 						       const struct shale_anim_kind_spec *spec,
 						       uint32_t tracks, struct wlr_box box) {
-	bool unplaced = scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
+	bool unplaced =
+	    shale_toplevel_scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
 	toplevel->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
 	if (unplaced) {
 		animation_apply_box(toplevel, box);
@@ -1642,6 +1662,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 		return;
 	}
 	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	shale_events_mark_window(toplevel); /* it leaves the stack of its screen */
 	shale_xwayland_restack(toplevel->server);
 	shale_pointer_rebase(toplevel->server);
 }
@@ -1932,12 +1953,14 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct shale_server *s = top->server;
-	if (s->session_locked || !top->node || !shale_toplevel_surface(top)->mapped ||
-	    !shale_toplevel_has_screen(top)) {
+	bool shown_scratch = top->scratchpad_entry != NULL && top->scene_tree->node.enabled &&
+			     !shale_toplevel_hiding(top);
+	if (s->session_locked || (top->node == NULL && !shown_scratch) ||
+	    !shale_toplevel_surface(top)->mapped || !shale_toplevel_has_screen(top)) {
 		return false;
 	}
-	if (shale_layer_focus_exclusive(s)) {
-		return shale_layer_defer_activation(top);
+	if (!shale_toplevel_show_for_focus(top)) {
+		return true;
 	}
 	struct shale_desktop *d = shale_toplevel_desktop(top);
 	/* Re-activating the window that already holds keyboard focus is a
@@ -1950,7 +1973,6 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    top->scene_tree->node.enabled && (!d || !d->monitor || d->monitor->desk == d)) {
 		return true;
 	}
-	shale_toplevel_show_for_focus(top);
 	if (d && d->monitor) {
 		if (d->monitor->desk != d) {
 			shale_desktop_focus(s, d);
@@ -2019,8 +2041,11 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 	struct wlr_box box = {0};
 	bool border = true;
 	rule_bool(server, toplevel, "border", &border);
-	if (d == NULL || shale_rule_match_state(server, toplevel, "scratch") ||
-	    toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel)) {
+	if (d != NULL && shale_rule_match_state(server, toplevel, "scratch")) {
+		box =
+		    box_inset(shale_scratchpad_box(server), shale_toplevel_border_width(toplevel));
+	} else if (d == NULL || toplevel_is_transient(toplevel) ||
+		   toplevel_has_fixed_size(toplevel)) {
 		/* box stays empty */
 	} else if (xdg->requested.fullscreen ||
 		   shale_rule_match_state(server, toplevel, "fullscreen")) {
@@ -2284,64 +2309,6 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
-/* Asks for one pixel less first: a client can ignore a size that it thinks it has. */
-static void tiled_size_start_wiggle(struct shale_toplevel *toplevel) {
-	int width = toplevel->last_requested_tiled_w;
-	toplevel->tiled_wiggle_pending = true;
-	shale_toplevel_set_size(toplevel, width > 1 ? width - 1 : width + 1,
-				toplevel->last_requested_tiled_h);
-}
-
-void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int width, int height) {
-	bool changed =
-	    width != toplevel->last_requested_tiled_w || height != toplevel->last_requested_tiled_h;
-	toplevel->last_requested_tiled_w = width;
-	toplevel->last_requested_tiled_h = height;
-	toplevel->last_reasserted_tiled_w = width;
-	toplevel->last_reasserted_tiled_h = height;
-	struct shale_isize drawn;
-	bool fits = toplevel_content_size(toplevel, &drawn) && drawn.width == width &&
-		    drawn.height == height;
-	/* Only the commit of an xdg_toplevel sends the second step: X11 gets the size at once. */
-	if (!changed || fits || toplevel->xdg_toplevel == NULL) {
-		toplevel->tiled_wiggle_pending = false;
-		shale_toplevel_set_size(toplevel, width, height);
-		return;
-	}
-	tiled_size_start_wiggle(toplevel);
-}
-
-static void reassert_tiled_size_if_undersized(struct shale_toplevel *toplevel) {
-	if (toplevel->last_requested_tiled_w <= 0 || toplevel->last_requested_tiled_h <= 0) {
-		return;
-	}
-	struct shale_isize current;
-	if (!toplevel_content_size(toplevel, &current)) {
-		return;
-	}
-	if (toplevel->tiled_wiggle_pending) {
-		toplevel->tiled_wiggle_pending = false;
-		if (current.width == toplevel->last_requested_tiled_w &&
-		    current.height == toplevel->last_requested_tiled_h) {
-			return;
-		}
-		shale_toplevel_set_size(toplevel, toplevel->last_requested_tiled_w,
-					toplevel->last_requested_tiled_h);
-		return;
-	}
-	if (current.width == toplevel->last_requested_tiled_w &&
-	    current.height == toplevel->last_requested_tiled_h) {
-		return;
-	}
-	if (toplevel->last_reasserted_tiled_w == toplevel->last_requested_tiled_w &&
-	    toplevel->last_reasserted_tiled_h == toplevel->last_requested_tiled_h) {
-		return;
-	}
-	toplevel->last_reasserted_tiled_w = toplevel->last_requested_tiled_w;
-	toplevel->last_reasserted_tiled_h = toplevel->last_requested_tiled_h;
-	tiled_size_start_wiggle(toplevel);
-}
-
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
@@ -2358,10 +2325,6 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	} else if (toplevel->node != NULL) {
 		if (toplevel->node->state == NODE_FLOATING && !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
-		} else if (toplevel->node->state == NODE_TILED ||
-			   toplevel->node->state == NODE_PSEUDO_TILED ||
-			   toplevel->node->state == NODE_FULLSCREEN) {
-			reassert_tiled_size_if_undersized(toplevel);
 		}
 		shale_effects_apply_toplevel(toplevel);
 	}
@@ -2478,37 +2441,51 @@ struct wlr_scene *shale_capture_scene_create(void) {
 	return scene;
 }
 
+bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture) {
+	struct wlr_surface_output *shown;
+	wl_list_for_each(shown, &surface->current_outputs, link) {
+		if (shown->output != capture && !shown->WLR_PRIVATE.suspended) {
+			return false; /* the next frame of that screen answers */
+		}
+	}
+	return true;
+}
+
+struct waiting_ctx {
+	struct shale_server *server;
+	struct wlr_output *capture;
+};
+
 static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
 	(void)sx;
 	(void)sy;
-	struct wlr_output *capture = data;
+	struct waiting_ctx *ctx = data;
 	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
-	if (scene_surface == NULL ||
-	    wl_list_empty(&scene_surface->surface->current.frame_callback_list)) {
+	if (scene_surface == NULL) {
 		return;
 	}
-	struct wlr_surface_output *shown;
-	wl_list_for_each(shown, &scene_surface->surface->current_outputs, link) {
-		if (shown->output != capture && !shown->WLR_PRIVATE.suspended) {
-			return; /* the next frame of that screen answers */
-		}
+	struct wlr_surface *surface = scene_surface->surface;
+	if ((!wl_list_empty(&surface->current.frame_callback_list) ||
+	     shale_pacing_waits(ctx->server, surface)) &&
+	    shale_capture_answers(surface, ctx->capture)) {
+		wlr_output_schedule_frame(ctx->capture);
 	}
-	wlr_output_schedule_frame(capture);
 }
 
 /* wlroots schedules the answer to a frame callback at the commit, on the screen that shows the
- * surface then. When no screen shows it any more, the capture has to answer. Each frame has to ask,
- * as test/contract/random_session.py proves (check_recorded). */
+ * surface then. When no screen shows it any more, the capture has to answer, also a FIFO client.
+ * Each frame has to ask, as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (toplevel->capture_sessions == 0 || toplevel->image_capture_scene == NULL) {
+		if (toplevel->demand == 0 || toplevel->image_capture_scene == NULL) {
 			continue;
 		}
 		struct wlr_scene_output *capture;
 		wl_list_for_each(capture, &toplevel->image_capture_scene->outputs, link) {
+			struct waiting_ctx ctx = {server, capture->output};
 			wlr_scene_node_for_each_buffer(&toplevel->image_capture_scene->tree.node,
-						       schedule_waiting_surface, capture->output);
+						       schedule_waiting_surface, &ctx);
 		}
 	}
 }

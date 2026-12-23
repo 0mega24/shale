@@ -32,21 +32,7 @@ let
       int = if s ? range then types.ints.between (builtins.floor low) (builtins.floor high) else count;
       double = if s ? range then types.numbers.between low high else types.number;
       cursor_size = types.ints.between 8 256;
-      accel_profile = types.enum [
-        "adaptive"
-        "flat"
-      ];
-      state = types.enum [
-        "tiled"
-        "floating"
-        "fullscreen"
-        "scratch"
-      ];
-      layer = types.enum [
-        "below"
-        "normal"
-        "above"
-      ];
+      choice = types.enum s.choices;
       inherit color;
       # shale --check-config reads the curve.
       curve = types.str;

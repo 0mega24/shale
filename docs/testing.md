@@ -13,12 +13,13 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
 | Random walk (`test/contract/random_session.py`): one seed; `make test-contract` runs 6 and `make check-full` 40 more with sanitizers | `make test-random SEED=N` | as contract | 5 s | as contract |
+| Random clients of the [event stream](stream.md) (`test/contract/stream_clients.py`): they come, stall, break and go; `make test-contract` runs one seed and `make check-full` 7 more with sanitizers | `meson test -C build shale:stream_clients_N` | as contract | 15 s | as contract |
 | Unit and contract on the release build, which has wlroots and SceneFX in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
 | Compile of the release build, which `make promote` installs. `-O3` finds warnings that the debug build does not | `make build-release` | none | 25 s from nothing | yes |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
-| Contracts and the stress suite on the sanitizer build: 40 random walks and the hotplug run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays); fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
+| Contracts and the stress suite on the sanitizer build: 40 random walks, 7 runs of random stream clients and the hotplug run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays); fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 
@@ -119,6 +120,7 @@ When `wayland-client` is available, Meson registers:
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `capture_smoke`, `capture_hidden`, `security_context_smoke`;
+- `preview`: a hidden window draws only while the Overview or a recording asks for it;
 - `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
 - `session_lock_contract`, a two-output real lock-protocol/capture regression;

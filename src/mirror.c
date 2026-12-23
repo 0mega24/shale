@@ -135,7 +135,6 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 	output->mirror_frames = 0;
 	wlr_output_schedule_frame(source->wlr_output);
 	schedule_mirror(output);
-	shale_primary_monitor_refresh(server);
 	shale_output_management_update(server);
 	return true;
 }
@@ -162,7 +161,6 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 		}
 	}
 	wlr_output_schedule_frame(output->wlr_output);
-	shale_primary_monitor_refresh(server);
 	shale_output_management_update(server);
 }
 

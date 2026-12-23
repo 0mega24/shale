@@ -194,6 +194,14 @@ void shale_idle_set_entries(struct shale_server *server, const struct shale_idle
 	if (entry_count > SHALE_MAX_IDLE_ENTRIES) {
 		entry_count = SHALE_MAX_IDLE_ENTRIES;
 	}
+	bool same = entry_count == idle->entry_count;
+	for (int i = 0; same && i < entry_count; i++) {
+		same = entries[i].timeout_ms == idle->entries[i].timeout_ms &&
+		       strcmp(entries[i].action, idle->entries[i].action) == 0;
+	}
+	if (same) {
+		return; /* the idle time goes on */
+	}
 	memcpy(idle->entries, entries, (size_t)entry_count * sizeof(*entries));
 	idle->entry_count = entry_count;
 	shale_idle_notify_activity(server);

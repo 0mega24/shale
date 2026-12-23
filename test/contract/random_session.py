@@ -11,6 +11,7 @@ check its own model after each command, and the sanitizer build stops at the fir
 import os
 import random
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -32,6 +33,10 @@ RULES = {
 }
 # As fake_edid.so reads them. One is longer than most: 128 bytes did not hold it (shale-abk6.5).
 MONITORS = ['DP-1 Acme One 1', f'DP-2 {"Long" * 15} {"Name" * 15} {"2" * 30}', 'DP-3 Acme Three 3']
+
+
+def covers(box, x, y):
+    return box['x'] <= x < box['x'] + box['width'] and box['y'] <= y < box['y'] + box['height']
 
 
 def lua(value):
@@ -68,6 +73,7 @@ class Walk:
         self.locker = None
         self.loads = 1  # of the config
         self.recorder = None
+        self.lister = session.client()
         self.recorded = []
         self.stream = Stream(session)
         self.route = random.Random(SEED)  # its own, so that the steps of a seed stay the same
@@ -128,9 +134,10 @@ class Walk:
 
     # --- the rules
     def draw_recorded(self):
-        """Before a step. A step that hides the window must not take the answer away (shale-abk6.11)."""
+        """Before a step. A step that hides the window must not take the answer away (shale-abk6.11), also not
+        from a client that waits for each frame with FIFO."""
         for window in self.recorded:
-            window.client('draw', window.name)
+            window.client(*(['flip', window.name, '3'] if self.opened % 2 else ['draw', window.name]))
         return list(self.recorded)
 
     def check_recorded(self, drawn):
@@ -156,8 +163,8 @@ class Walk:
         for w in listed:
             self.check_traits(self.windows[w['app_id']], w['id'])
         # A turn between a query and the look at the stream makes them differ once.
-        self.session.wait(lambda: any(self.stream_says() == self.queries_say() for _ in range(3)),
-                          lambda: f'the stream to have {self.queries_say()}, not {self.stream_says()}')
+        self.session.wait(lambda: any(self.stream_says() == self.queries_say() for _ in range(3)), lambda: 'the stream to have '
+                          + ' '.join(f'{want}, not {has}' for want, has in zip(self.queries_say(), self.stream_says()) if want != has))
 
     def queries_say(self):
         """What the stream has too, in its words."""
@@ -173,13 +180,16 @@ class Walk:
                                     w['desktop']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
             focus = w['app_id'] if w['focused'] else focus
         scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
+        self.lister.events.clear()
+        self.lister('list')
+        identifiers = sorted(self.lister.events)
         focused = self.session.query('-M', '-m', 'focused', '--json')[0]
         focused = (focused['id'], self.session.ipc('query', '-D', '-d', 'focused').strip()) if focused['id'] in live else None
         sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
                     for m in monitors if m['enabled']}
         session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
                    'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
-        return screens, sections, windows, scratch, focus, focused, session
+        return screens, sections, windows, scratch, focus, focused, session, identifiers
 
     def stream_says(self):
         self.stream.catch_up()
@@ -203,7 +213,9 @@ class Walk:
         shown = [s['screen'] for s in self.stream.sections.values() if s['shown']]
         assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
         focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
-        return screens, sections, windows, scratch, window, focused, self.stream.session
+        identifiers = sorted(f"listed {w['app_id']} {w['identifier']}" for w in self.stream.windows.values()
+                             if w['identifier'] or w['mode'] != 'scratch')
+        return screens, sections, windows, scratch, window, focused, self.stream.session, identifiers
 
     def check_rest(self, scene):
         """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""
@@ -326,6 +338,32 @@ class Walk:
             assert w['focused'], f'{window.name} does not get the focus: {w}'
         return w['focused']
 
+    def click(self):
+        """In the middle of a window, if possible one with others there. The one that is in front gets the focus."""
+        if self.locker or not self.windows:
+            return False
+        screens = [screen for screen in self.stream.screens.values() if screen['connected']]
+        spots = []
+        for screen in screens:
+            stack = [self.stream.windows[str(id)] for id in screen['stack']]
+            for box in [w['box'] for w in stack]:
+                x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
+                there = [w for w in stack if covers(w['box'], x, y)]
+                if covers(screen['box'], x, y):
+                    spots.append((x, y, there))
+        if not spots:
+            return False
+        x, y, there = self.rng.choice([spot for spot in spots if len(spot[2]) > 1] or spots)
+        left, top = (min(s['box'][at] for s in screens) for at in 'xy')
+        right, bottom = (max(s['box'][at] + s['box'][size] for s in screens) for at, size in (('x', 'width'), ('y', 'height')))
+        subprocess.run([os.environ['INPUT_DRIVER_BIN']], env=self.session.env, check=True, text=True, stdout=subprocess.DEVNULL,
+                       input=f'move {x - left} {y - top} {right - left} {bottom - top}\nbutton 1\nbutton 0\nquit\n')
+        self.stream.catch_up()
+        names = [w['app_id'] for w in there]
+        focus = self.stream.windows.get(str(self.stream.focus['window']))
+        assert focus and focus['app_id'] == names[0], f'{names} are at {x},{y}, and the click went to {focus}'
+        return names
+
     def desktops(self):
         a, b = self.desktop(), self.desktop()
         command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-m', self.monitor()), (a, '-l', 'next')])
@@ -341,6 +379,18 @@ class Walk:
         self.plugged.append(monitor)
         self.session.signal(signal.SIGUSR2)
         return monitor
+
+    def arrange(self):
+        """The last screen goes to the left of the others, where it is the primary, and back."""
+        boxes = [(screen['connector'], screen['rectangle']) for screen in self.screens()]
+        if len(boxes) < 2:
+            return False
+        name, box = boxes[-1]
+        self.session.ipc('monitor', name, '--pos', f"{boxes[0][1]['x'] - box['width']},{box['y']}")
+        self.check()
+        for connector, box in boxes:  # all: a screen without a set position gives way to the others
+            self.session.ipc('monitor', connector, '--pos', f"{box['x']},{box['y']}")
+        return name
 
     def edid(self, monitor):
         Path(self.session.env['FAKE_EDID']).write_text(monitor)
@@ -438,7 +488,10 @@ class Walk:
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
         self.check_rest('a desktop')
-        for scene, begin, end in REST:
+        source, mirror, _ = (m['name'] for m in self.screens())  # a release build has names of its own
+        for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
+                                  ('a mirror', ('monitor', mirror, '--mirror', source),
+                                   ('monitor', mirror, '--mirror', 'off'))):
             self.session.ipc(*begin)
             self.check_rest(scene)
             self.session.ipc(*end)
@@ -449,12 +502,8 @@ class Walk:
         self.lock()
 
 
-# Scenes at rest: how each begins and ends.
-REST = [('the overview', ('overview', 'open'), ('overview', 'close')),
-        ('a mirror', ('monitor', 'DP-2', '--mirror', 'DP-1'), ('monitor', 'DP-2', '--mirror', 'off'))]
-
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
-                Walk.focus: 3, Walk.desktops: 3, Walk.plug: 2, Walk.unplug: 1, Walk.replug: 3,
+                Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3,
                 Walk.roles: 1, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
 
 

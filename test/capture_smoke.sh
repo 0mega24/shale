@@ -97,6 +97,11 @@ out=$(WAYLAND_DISPLAY=wayland-0 timeout 10 "$EXT_IMAGE_COPY_CLIENT_BIN" hidden-t
 count_matches "$CLIENT_LOG" '^resumed$' 1 ||
 	fail "hidden window: suspended during its capture: $(cat "$CLIENT_LOG")"
 wait_until "hidden window: not suspended after its capture" 5 count_matches "$CLIENT_LOG" '^suspended$' 2
+# The Overview asks through the same counter.
+"$SHALEC_BIN" overview open || fail "overview open failed"
+wait_until "hidden window: suspended while its card is shown" 5 count_matches "$CLIENT_LOG" '^resumed$' 2
+"$SHALEC_BIN" overview close || fail "overview close failed"
+wait_until "hidden window: not suspended after the Overview" 5 count_matches "$CLIENT_LOG" '^suspended$' 3
 
 # A window that goes away ends its sessions.
 CAPTURE_LOG="$XDG_RUNTIME_DIR/capture.log"

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it.
- *   open NAME [fixed]   a window with this app_id; fixed: of one size, so it floats   -> mapped
- * NAME unmap NAME          takes the window off the screen; open shows it again close NAME destroys
- * it, as an answer to the server too                   -> closed NAME draw NAME           commits
- * new content and asks for its frame callback            -> frame NAME lock, unlock        a
- * session lock with a surface on each screen                   -> locked capture NAME        a
- * capture session of any window, frame after frame             -> captured NAME
+ * - open NAME [fixed]: a window with this app_id; fixed: of one size, so it floats. Says "mapped
+ * NAME"
+ * - unmap NAME: takes the window off the screen; open shows it again
+ * - close NAME: destroys it, as an answer to the server too. Says "closed NAME"
+ * - draw NAME: commits new content and asks for its frame callback. Says "frame NAME"
+ * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
+ *   "frame NAME" for the last
+ * - lock, unlock: a session lock with a surface on each screen. Says "locked"
+ * - capture NAME: a capture session of any window, frame after frame. Says "captured NAME"
  */
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -21,6 +24,7 @@
 #include "ext-image-capture-source-v1-client-protocol.h"
 #include "ext-image-copy-capture-v1-client-protocol.h"
 #include "ext-session-lock-v1-client-protocol.h"
+#include "fifo-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 /* The parameters of an event that this client does not use. */
@@ -48,6 +52,7 @@ struct listed {
 	struct wl_list link;
 	struct ext_foreign_toplevel_handle_v1 *handle;
 	char name[64];
+	char identifier[64];
 };
 
 struct capture {
@@ -62,6 +67,7 @@ static struct wl_display *display;
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
+static struct wp_fifo_manager_v1 *fifo_manager;
 static struct ext_session_lock_manager_v1 *lock_manager;
 static struct ext_session_lock_v1 *lock;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1 *source_manager;
@@ -228,6 +234,23 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	return true;
 }
 
+static bool cmd_flip(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	struct wp_fifo_v1 *fifo = wp_fifo_manager_v1_get_fifo(must(fifo_manager), w->surface);
+	bool done = false;
+	for (int left = atoi(argv[2]); left > 0; left--) {
+		wp_fifo_v1_set_barrier(fifo);
+		wp_fifo_v1_wait_barrier(fifo);
+		if (left == 1) {
+			done = cmd_draw(2, argv); /* asks for the frame */
+		} else {
+			window_draw(w);
+		}
+	}
+	wp_fifo_v1_destroy(fifo);
+	return done;
+}
+
 /* --- session lock */
 static void lock_surface_configure(void *data, struct ext_session_lock_surface_v1 *lock_surface,
 				   uint32_t serial, uint32_t width, uint32_t height) {
@@ -295,6 +318,12 @@ static void listed_app_id(void *data, UNUSED struct ext_foreign_toplevel_handle_
 static void listed_string(UNUSED void *data, UNUSED struct ext_foreign_toplevel_handle_v1 *handle,
 			  UNUSED const char *text) {}
 
+static void listed_identifier(void *data, UNUSED struct ext_foreign_toplevel_handle_v1 *handle,
+			      const char *identifier) {
+	struct listed *l = data;
+	snprintf(l->identifier, sizeof(l->identifier), "%s", identifier);
+}
+
 static void listed_done(UNUSED void *data, UNUSED struct ext_foreign_toplevel_handle_v1 *handle) {}
 
 static void listed_closed(void *data, struct ext_foreign_toplevel_handle_v1 *handle) {
@@ -309,7 +338,7 @@ static const struct ext_foreign_toplevel_handle_v1_listener listed_listener = {
     .done = listed_done,
     .title = listed_string,
     .app_id = listed_app_id,
-    .identifier = listed_string,
+    .identifier = listed_identifier,
 };
 
 static void list_toplevel(UNUSED void *data, UNUSED struct ext_foreign_toplevel_list_v1 *l,
@@ -445,6 +474,14 @@ static bool cmd_capture(UNUSED int argc, char **argv) {
 	return false;
 }
 
+static bool cmd_list(UNUSED int argc, UNUSED char **argv) {
+	struct listed *l;
+	wl_list_for_each(l, &list, link) {
+		say("listed %s %s", l->name, l->identifier);
+	}
+	return true;
+}
+
 /* --- connection */
 static void wm_base_ping(UNUSED void *data, struct xdg_wm_base *base, uint32_t serial) {
 	xdg_wm_base_pong(base, serial);
@@ -463,6 +500,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&wl_shm_interface, 1, (void **)&shm},
 	    {&xdg_wm_base_interface, 1, (void **)&wm_base},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
+	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
 	     (void **)&source_manager},
 	    {&ext_image_copy_capture_manager_v1_interface, 1, (void **)&capture_manager},
@@ -535,7 +573,7 @@ static bool run_command(int argc, char **argv) {
 	} commands[] = {
 	    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap}, {"close", 2, cmd_close},
 	    {"draw", 2, cmd_draw},	 {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
-	    {"capture", 2, cmd_capture},
+	    {"capture", 2, cmd_capture}, {"list", 1, cmd_list},	  {"flip", 3, cmd_flip},
 	};
 	for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
 		if (strcmp(argv[0], commands[i].name) == 0) {

@@ -215,6 +215,12 @@ def table_names(src, table):
     return re.findall(r'\{(?:\w+, )?"([^"]+)"', rows.group(1)) if rows else []
 
 
+def setting_choices(config_src):
+    """The words of each setting and rule option that takes one of a few."""
+    rows = re.search(r'choices\[\] = \{(.*?)\n\};', config_src, re.S).group(1)
+    return {key: words.split() for key, words in re.findall(r'"([^"]+)",\s*"([^"]+)"', rows)}
+
+
 def config_doc_names(heading, cell):
     """Names in backticks in one column of the first table under a heading of the config doc."""
     section = CONFIG_DOC.read_text().split(f'\n{heading}\n', 1)[-1]
@@ -468,7 +474,7 @@ def render_lua(keys):
 
 
 def render_nix(keys):
-    """The types and ranges are those of the schema in src/config.c, which checks every write."""
+    """The types, ranges and choices are those of the schema in src/config.c, which checks every write."""
     src = strip_comments((SRC / 'config.c').read_text())
 
     def rows(table, row):
@@ -477,6 +483,7 @@ def render_nix(keys):
     types = dict(rows('defaults', r'"([^"]+)",\s*(?:"[^"]*"\s*)+,\s*CONFIG_(\w+)'))
     ranges = {key: [float(low), float(high)] for key, low, high in
               rows('ranges', r'"([^"]+)", (-?[\d.]+), (-?[\d.]+)')}
+    choices = setting_choices(src)
     section = CONFIG_DOC.read_text().split('\n## Rules\n', 1)[-1].split('\n## ', 1)[0]
     rule_help = {name: text.strip() for names, text in
                  re.findall(r'^\| ([^|]+) \| [^|]+ \| ([^|]+) \|$', section, re.M)
@@ -484,9 +491,11 @@ def render_nix(keys):
     model = {
         'settings': [{'key': key, 'type': types[key].lower(), 'default': entry['default'],
                       'help': entry['doc']['desc'] if entry['doc'] else '',
-                      **({'range': ranges[key]} if key in ranges else {})}
+                      **({'range': ranges[key]} if key in ranges else {}),
+                      **({'choices': choices[key]} if key in choices else {})}
                      for key, entry in sorted(keys.items()) if key in types],
-        'rules': [{'key': key, 'type': kind.lower(), 'help': rule_help.get(key, '')}
+        'rules': [{'key': key, 'type': kind.lower(), 'help': rule_help.get(key, ''),
+                   **({'choices': choices[key]} if key in choices else {})}
                   for key, kind in rows('rule_options', r'"(\w+)", CONFIG_(\w+)')],
         'dynamic': rows('dynamic_prefixes', r'"([^"]+)"'),
     }
@@ -516,10 +525,11 @@ def build_model():
     sources = {str(p.relative_to(ROOT)): strip_comments(p.read_text())
                for p in sorted(SRC.rglob('*.c'))}
     keys, patterns, cfgdocs = config_model(sources)
-    lua_src = sources['src/config_lua.c']
-    shale_table = re.findall(r'lua_pushcfunction\(L, l_shale_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
+    lua_src = sources['src/config/lua_api.c']
+    shale_table = re.findall(r'lua_pushcfunction\(L, shale_lua_call_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
     lua_globals = sorted(table_names(lua_src, 'lua_apis') + ['shale.' + name for name in shale_table])
     literals = {lit for text in sources.values() for lit in STRING.findall(text)}
+    literals.update(*setting_choices(sources['src/config.c']).values())
     found = problems(subjects, ipcdocs, keys, cfgdocs, lists, set(lua_globals), literals)
     return {
         'subjects': subjects,
