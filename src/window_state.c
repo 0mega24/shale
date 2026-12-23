@@ -64,6 +64,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	if (!top) {
 		return;
 	}
+	shale_events_mark_window(top);
 	if (!top->node) {
 		top->maximized = maximized;
 		return;
@@ -145,6 +146,7 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 					     ? m->rectangle.y - old->monitor->rectangle.y
 					     : 0;
 				top->floating_entry->desktop = m->desk;
+				shale_events_mark_window(top);
 				shale_tree_drop_places(s, NULL);
 				if (top->node->state == NODE_FULLSCREEN) {
 					top->node->saved_geometry.x += dx;

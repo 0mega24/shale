@@ -58,6 +58,22 @@ Lua, so its tests need no session.
 - Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
   list of a section. A command that would pass a limit is refused.
 
+## State records
+
+`src/events/` holds what shale tells others about its state: one record for each screen, workspace,
+section and window (`records.h`), in the words of the [roadmap](roadmap.md). A window has an `id` for its
+whole life, and shale never uses one again in the same run. The node id changes when a window goes
+through the scratchpad.
+
+- Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace or a
+  section, or `shale_events_mark_window()`. A mark costs nothing more until the turn of the event loop
+  ends.
+- Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
+  sends what changed. Today that is `monitor_geometry`; the event stream of stage 2 is built on it.
+- With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
+  that nobody marked. The log names the record and the field.
+- A new field needs a line in the struct, a line in its field table, and a mark where it changes.
+
 ## Scene-graph structure
 
 ```
@@ -247,6 +263,9 @@ src/
 ├── workspace_group.c        # Role and workspace group state plus migration
 ├── workspace_protocol.c     # Workspace protocol publication
 ├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
+├── events/                  # state records, compared at the end of an event-loop turn
+│   ├── compare.c
+│   └── records.c, records.h
 └── ipc/
     ├── dispatch.c           # Command execution by subject
     ├── names.c              # Name/value tables for IPC enums
@@ -413,7 +432,7 @@ identifies its main responsibility.
   `overview_layout.h`.
 - **Runtime/shared:** `child.c`, `log.c`, `log.h`, `main.c`,
   `session_environment.c`, `shale.h`.
-- **IPC:** `src/ipc/*.c`, `src/ipc/*.h` and `src/ipc.h`.
+- **IPC:** `src/ipc/*.c`, `src/ipc/*.h`, `src/ipc.h` and the state records in `src/events/`.
 - **Client shalec:** `shalec/main.c` and `shalec/meson.build`.
 
 ### Tests and registration

@@ -2288,12 +2288,14 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
+	shale_events_mark_window(toplevel);
 	shale_foreign_toplevel_update(toplevel);
 }
 
 static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
+	shale_events_mark_window(toplevel);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -2344,6 +2346,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->request_minimize.link);
 	wl_list_remove(&toplevel->request_fullscreen.link);
 
+	shale_events_forget_window(toplevel);
 	free(toplevel);
 }
 
@@ -2468,6 +2471,7 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	struct wlr_xdg_toplevel *xdg_toplevel = data;
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
+	toplevel->id = ++server->next_window_id;
 	toplevel->server = server;
 	toplevel->xdg_toplevel = xdg_toplevel;
 	toplevel->scene_tree =

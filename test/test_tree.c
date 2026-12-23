@@ -130,6 +130,7 @@ static void test_equalize_and_balance(void) {
 }
 
 static void test_circulate(void) {
+	struct shale_server server = {0};
 	struct shale_node *root = fixture();
 	struct shale_toplevel clients[4] = {0};
 	struct shale_desktop desktop = {.root = root};
@@ -137,6 +138,7 @@ static void test_circulate(void) {
 
 	for (struct shale_node *n = shale_first_extrema(root); n != NULL;
 	     n = shale_next_leaf(n, root)) {
+		clients[i].server = &server;
 		n->client = &clients[i];
 		clients[i].node = n;
 		i++;
@@ -1046,7 +1048,7 @@ static void test_remove_prefers_sibling_before_focus_history(void) {
 	shale_history_add(&server, a);
 	shale_history_add(&server, c);
 
-	struct shale_toplevel fake = {.node = c};
+	struct shale_toplevel fake = {.server = &server, .node = c};
 	shale_tree_remove_toplevel(&server, &fake);
 
 	CHECK(fake.node == NULL);
@@ -1067,7 +1069,7 @@ static void test_detach_and_reattach_receptacle(void) {
 	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *b = server.mon->desk->focus;
-	struct shale_toplevel fake = {.node = b};
+	struct shale_toplevel fake = {.server = &server, .node = b};
 
 	CHECK(shale_tree_detach_toplevel(&server, &fake));
 	CHECK(b->parent == NULL);
@@ -1088,7 +1090,7 @@ static void test_reattach_targets_explicit_desktop(void) {
 	struct shale_desktop *dest = shale_monitor_add_desktop(&server, server.mon, "other");
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *node = source->root;
-	struct shale_toplevel fake = {.node = node};
+	struct shale_toplevel fake = {.server = &server, .node = node};
 
 	CHECK(shale_tree_detach_toplevel(&server, &fake));
 	CHECK(shale_tree_reattach_toplevel_on_desktop(&server, &fake, dest));
@@ -1106,7 +1108,7 @@ static void test_detach_toplevel_keeps_history_entry(void) {
 	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *b = server.mon->desk->focus;
-	struct shale_toplevel fake = {.node = b};
+	struct shale_toplevel fake = {.server = &server, .node = b};
 
 	shale_history_add(&server, a);
 	shale_history_add(&server, b);
@@ -1134,7 +1136,7 @@ static void test_remove_floating_toplevel_purges_history(void) {
 	struct shale_node *b = server.mon->desk->focus;
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *c = server.mon->desk->focus;
-	struct shale_toplevel floating = {.node = b};
+	struct shale_toplevel floating = {.server = &server, .node = b};
 	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
 	entry->toplevel = &floating;
 	wl_list_insert(&server.floating.entries, &entry->link);
@@ -1149,10 +1151,10 @@ static void test_remove_floating_toplevel_purges_history(void) {
 	shale_tree_remove_floating_toplevel(&server, &floating);
 	CHECK(shale_history_last_node(&server, c) == a);
 
-	struct shale_toplevel close_c = {.node = c};
+	struct shale_toplevel close_c = {.server = &server, .node = c};
 	shale_tree_remove_toplevel(&server, &close_c);
 	CHECK(server.mon->desk->focus == a);
-	struct shale_toplevel close_a = {.node = a};
+	struct shale_toplevel close_a = {.server = &server, .node = a};
 	shale_tree_remove_toplevel(&server, &close_a);
 	CHECK(server.mon->desk->root == NULL);
 	teardown_server(&server);
@@ -1190,7 +1192,7 @@ static void test_desktop_focus_target_skips_closed_and_moved_window(void) {
 	setup_anim_server(&server, 300, 100);
 	struct shale_desktop *d = server.mon->desk;
 	struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, "other");
-	struct shale_toplevel a = {0}, b = {0}, c = {0};
+	struct shale_toplevel a = {.server = &server}, b = a, c = a;
 	add_tiled(&server, &a);
 	add_tiled(&server, &b);
 	add_tiled(&server, &c);
@@ -1215,7 +1217,7 @@ static void test_desktop_focus_target_prefers_last_focused_floating(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 300, 100);
 	struct shale_desktop *d = server.mon->desk;
-	struct shale_toplevel f = {0}, g = {0}, a = {0};
+	struct shale_toplevel f = {.server = &server}, g = f, a = f;
 	add_floating(&server, &f);
 	add_floating(&server, &g);
 	CHECK(shale_desktop_focus_target(&server, d) == &g);

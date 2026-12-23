@@ -129,7 +129,10 @@ death by signal or a non-zero exit status, then prints the last 50 log lines.
 `exit_check_contract` proves this with `test/fixtures/exit_fixture.sh`, which
 aborts or hangs after a real shale exits.
 
-`HEADLESS_ENV` sets `SHALE_CHECK_MODEL=1`: shale then runs `shale_model_check` after each IPC command, logs the first broken monitor, desktop, node or window link, and aborts.
+The shell and the Python sessions set `SHALE_CHECK_MODEL=1`. Shale then runs `shale_model_check` after each
+IPC command, and after each turn of the event loop it looks for a change of a
+[state record](architecture.md#state-records) that nobody marked. It logs the first broken link or the
+changed field, and aborts.
 
 The lock unit models presentation events without rendering. The lock contract
 asserts pixels, locker crash/recovery, capture revocation, output configuration

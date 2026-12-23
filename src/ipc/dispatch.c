@@ -430,6 +430,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (tl->maximized) {
 				shale_toplevel_set_maximized(tl, false);
 			}
+			shale_events_mark_window(tl);
 			enum shale_node_state want = (enum shale_node_state)act->ivalue;
 			enum shale_node_state cur = target->state;
 			if (want == NODE_FULLSCREEN && cur == NODE_FULLSCREEN) {
@@ -743,6 +744,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 				ipc_value_of(ipc_layouts, act->str, &layout);
 				target->layout = (enum shale_desktop_layout)layout;
 			}
+			shale_events_mark(server, SHALE_EVENTS_SECTIONS);
 			shale_tree_relayout_monitor(server, target->monitor);
 			{
 				struct shale_event e = {0};
@@ -757,6 +759,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 		}
 		case DACT_RENAME:
 			snprintf(target->name, sizeof(target->name), "%s", act->str);
+			shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 			break;
 		case DACT_REMOVE: {
 			char err[256];
@@ -963,6 +966,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		}
 		case MACT_RENAME:
 			snprintf(m->name, sizeof(m->name), "%s", act->str);
+			shale_events_mark(server, SHALE_EVENTS_SCREENS);
 			break;
 		case MACT_MODE:
 		case MACT_SCALE:

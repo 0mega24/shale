@@ -349,14 +349,6 @@ struct shale_desktop {
 	uint32_t home_ring; /* ring of its home monitor */
 };
 
-/* What a monitor_geometry event reports a change of. */
-struct shale_monitor_geometry {
-	struct wlr_box rectangle;
-	struct wlr_box content;
-	float scale;
-	enum wl_output_transform transform;
-};
-
 struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
@@ -372,7 +364,6 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output;
 	bool session_suspended;
-	struct shale_monitor_geometry sent_geometry; /* of the last monitor_geometry event */
 
 	struct shale_desktop *desk;
 	struct shale_desktop *desk_head;
@@ -697,6 +688,7 @@ struct shale_server {
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
+	struct shale_events *events;
 	struct shale_pacing *pacing;
 	struct shale_dnd *dnd;
 	struct shale_dnd *dnd_seats;
@@ -801,6 +793,7 @@ struct shale_server {
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
 	uint32_t next_monitor_id;
+	uint32_t next_window_id;
 	uint32_t animation_tick_ms;
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
@@ -896,7 +889,6 @@ struct shale_server {
 	struct wl_listener output_layout_change;
 	struct wl_listener session_active;
 	struct wl_event_source *session_resume_idle;
-	struct wl_event_source *monitor_geometry_idle;
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
@@ -1029,6 +1021,8 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
 	struct shale_server *server;
+	uint32_t id; /* of the window, for its whole life; a node id can change */
+	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct shale_floating_entry *floating_entry;
@@ -1182,7 +1176,6 @@ void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
-void shale_output_schedule_geometry_events(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
@@ -1434,6 +1427,9 @@ shale_workspace_group_declare(struct shale_server *server, const char *name,
 struct shale_workspace_group *shale_workspace_group_find(struct shale_server *server,
 							 const char *name);
 const char *shale_workspace_group_get_name(const struct shale_workspace_group *group);
+uint32_t shale_workspace_group_get_id(const struct shale_workspace_group *group);
+/* The id of the group that d is a part of, or of d itself. The two never collide. */
+uint32_t shale_desktop_workspace(struct shale_server *server, const struct shale_desktop *d);
 void shale_workspace_group_for_each(struct shale_server *server,
 				    void (*fn)(struct shale_workspace_group *group, void *data),
 				    void *data);
@@ -2048,6 +2044,20 @@ bool shale_input_method_modifiers(struct shale_server *server, struct wlr_keyboa
 bool shale_workspaces_init(struct shale_server *server);
 void shale_workspaces_finish(struct shale_server *server);
 void shale_workspaces_schedule(struct shale_server *server);
+
+/* The state records of src/events/, as bits. A window has a mark of its own. */
+enum shale_events_kind {
+	SHALE_EVENTS_SCREENS = 1 << 0,
+	SHALE_EVENTS_WORKSPACES = 1 << 1,
+	SHALE_EVENTS_SECTIONS = 1 << 2,
+};
+void shale_events_init(struct shale_server *server);
+void shale_events_finish(struct shale_server *server);
+/* Call after a change of something that a record holds. The records are compared once, when the
+ * turn of the event loop ends. With SHALE_CHECK_MODEL=1 a change that nobody marked aborts. */
+void shale_events_mark(struct shale_server *server, unsigned int kinds);
+void shale_events_mark_window(struct shale_toplevel *toplevel);	  /* NULL: no window */
+void shale_events_forget_window(struct shale_toplevel *toplevel); /* before its memory is freed */
 
 bool shale_syncobj_output_allowed(struct shale_server *server, struct wlr_output *output);
 bool shale_syncobj_init(struct shale_server *server);
