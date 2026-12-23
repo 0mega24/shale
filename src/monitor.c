@@ -312,6 +312,15 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, d
 	return NULL;
 }
 
+bool shale_desktop_shown(const struct shale_desktop *d) {
+	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
+}
+
+struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly) {
+	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
+	return m != NULL ? m->desk : NULL;
+}
+
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->node == NULL) {
@@ -520,7 +529,7 @@ static bool on_ring(struct shale_desktop *const *ring, int count, const struct s
 /* The windows of d go to dest on the same monitor, which is shown if d was. */
 static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_desktop *dest) {
-	bool shown = d->monitor->desk == d;
+	bool shown = shale_desktop_shown(d);
 	bool take_focus = shown || shale_first_extrema(dest->root) == NULL;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
@@ -948,8 +957,7 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 	if (t->scratchpad_entry != NULL) {
 		struct wlr_box box = t->scratchpad_box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (d != NULL && d->monitor != NULL && d->monitor->desk == d &&
-		   !(t->node->flags & NODE_FLAG_HIDDEN)) {
+	} else if (shale_desktop_shown(d) && !(t->node->flags & NODE_FLAG_HIDDEN)) {
 		m = d->monitor;
 	}
 	return shale_monitor_live(m) ? m : NULL;

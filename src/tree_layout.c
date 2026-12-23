@@ -191,7 +191,7 @@ void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,
 	wlr_scene_rect_set_corner_radius(feedback->fill, radius);
 	wlr_scene_node_set_position(&feedback->fill->node, box.x, box.y);
 	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, outline_color);
-	bool shown = d->monitor != NULL && d->monitor->desk == d;
+	bool shown = shale_desktop_shown(d);
 	shale_feedback_apply(feedback, shown ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE);
 	shale_feedback_apply(feedback, SHALE_RECTS_RAISE);
 }
@@ -274,32 +274,35 @@ static void raise_toplevel(struct shale_toplevel *toplevel) {
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 }
 
+static void raise_tiled(struct shale_node *n, enum shale_layer layer) {
+	if (n->client != NULL && n->client->scene_tree != NULL && n->layer == layer &&
+	    n->state != NODE_FLOATING && n->client->scene_tree->node.enabled) {
+		raise_toplevel(n->client);
+	}
+}
+
+static void restack_desktop(struct shale_desktop *d, enum shale_layer layer) {
+	struct shale_node *monocle_focus = NULL;
+	if (d->layout == DESKTOP_MONOCLE) {
+		monocle_focus = d->focus;
+	}
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
+		if (n != monocle_focus) {
+			raise_tiled(n, layer);
+		}
+	}
+	if (monocle_focus != NULL) {
+		raise_tiled(monocle_focus, layer);
+	}
+}
+
 static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		struct shale_desktop *d = m->desk;
-		if (d == NULL) {
-			continue;
-		}
-		struct shale_node *monocle_focus = NULL;
-		if (d->layout == DESKTOP_MONOCLE) {
-			monocle_focus = d->focus;
-		}
-		for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
-		     n = shale_next_leaf(n, d->root)) {
-			if (n == monocle_focus) {
-				continue;
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (shale_desktop_shown(d)) {
+				restack_desktop(d, layer);
 			}
-			if (n->client != NULL && n->client->scene_tree != NULL &&
-			    n->layer == layer && n->state != NODE_FLOATING &&
-			    n->client->scene_tree->node.enabled) {
-				raise_toplevel(n->client);
-			}
-		}
-		if (monocle_focus != NULL && monocle_focus->client != NULL &&
-		    monocle_focus->client->scene_tree != NULL && monocle_focus->layer == layer &&
-		    monocle_focus->state != NODE_FLOATING &&
-		    monocle_focus->client->scene_tree->node.enabled) {
-			raise_toplevel(monocle_focus->client);
 		}
 	}
 }
@@ -412,13 +415,8 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_xwayland_restack(server);
 }
 
-void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
-	if (m == NULL || m->desk == NULL) {
-		return;
-	}
-	struct shale_desktop *d = m->desk;
+static void relayout_desktop(struct shale_server *server, struct shale_desktop *d) {
 	if (d->root == NULL) {
-		shale_scene_restack(server);
 		return;
 	}
 	struct relayout_ctx ctx = {server, d};
@@ -428,6 +426,17 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 	}
 	update_borders(server, d);
+}
+
+void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
+	if (m == NULL || m->desk == NULL) {
+		return;
+	}
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (shale_desktop_shown(d)) {
+			relayout_desktop(server, d);
+		}
+	}
 	shale_scene_restack(server);
 }
 
