@@ -502,6 +502,7 @@ if wayland_client.found()
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
+    contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'contract_xwayland', 'prog': 'contract/xwayland.py',
                        'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN'],
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}

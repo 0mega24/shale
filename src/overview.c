@@ -1405,20 +1405,21 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		: clamp_double((double)(now - server->overview.transition_start_ms) / duration, 0.0,
 			       1.0);
 	double eased = shale_curve_eval(server->overview.transition_curve, raw);
+	double fade = clamp_double(eased, 0.0, 1.0); /* a curve can overshoot, an opacity not */
 	float dim[4];
 	shale_config_get_color(server, "overview.dim_color", dim);
 	if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
-		dim[3] = (float)(server->overview.dim_alpha * eased);
+		dim[3] = (float)(server->overview.dim_alpha * fade);
 	} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
-		dim[3] = (float)(server->overview.dim_alpha * (1.0 - eased));
+		dim[3] = (float)(server->overview.dim_alpha * (1.0 - fade));
 	}
 	wlr_scene_rect_set_color(server->overview.dim, dim);
 	if (server->overview.blur != NULL) {
 		float alpha = 1.0f;
 		if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
-			alpha = (float)eased;
+			alpha = (float)fade;
 		} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
-			alpha = (float)(1.0 - eased);
+			alpha = (float)(1.0 - fade);
 		}
 		wlr_scene_blur_set_alpha(server->overview.blur, alpha);
 	}
@@ -1443,13 +1444,13 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 			}
 			box = lerp_box(card->transition_from, card->target, t);
 			if (!card->source_visible) {
-				opacity = eased;
+				opacity = fade;
 			}
 		} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 			struct wlr_box dest =
 			    card->source_visible ? card->source : centered_scale(card->target, 0.8);
 			box = lerp_box(card->transition_from, dest, eased);
-			opacity = 1.0 - eased;
+			opacity = 1.0 - fade;
 		} else if (server->overview.layout_animating) {
 			box = lerp_box(card->transition_from, card->target, layout_t);
 		}

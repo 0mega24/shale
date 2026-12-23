@@ -512,10 +512,10 @@ static double anim_opacity_at(const struct shale_animation_state *anim, double e
 	return opacity;
 }
 
-/* The last frame lands exactly on the target values. */
+/* The last frame lands on the target too, and a profile can set that outside 0 to 1. */
 static double anim_frame_opacity(const struct shale_animation_state *anim, double eased,
 				 bool done) {
-	return done ? anim->opacity_to : anim_opacity_at(anim, eased);
+	return anim_opacity_at(anim, done ? 1.0 : eased);
 }
 
 double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
