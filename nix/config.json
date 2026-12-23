@@ -646,16 +646,6 @@
    "help": "Preselection fill alpha"
   },
   {
-   "key": "presel_feedback_mode",
-   "type": "choice",
-   "default": "retile",
-   "help": "`retile` creates a live receptacle; `overlay` is visual-only",
-   "choices": [
-    "retile",
-    "overlay"
-   ]
-  },
-  {
    "key": "preview.max_fps",
    "type": "int",
    "default": "30",

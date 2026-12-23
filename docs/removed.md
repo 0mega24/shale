@@ -12,6 +12,15 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The preselection that lies on its window
+
+Last commit with it: f3ab039a.
+Lost: `presel_feedback_mode = "overlay"`: the window kept its size, and the frame of the preselection lay on it. With one
+mode left the setting went too. A preselection makes room at once, as with `retile`, the default.
+Use instead: nothing. `presel_feedback_color` and `presel_feedback_fill_alpha` stay.
+Config change: delete `presel_feedback_mode`. A config that still has it gets a reported error, and the rest applies.
+Names: `presel_feedback_mode` `preselect_covers`
+
 ## 2026-12-23 `wm -d`, the dump of the state
 
 Last commit with it: f3ab039a.

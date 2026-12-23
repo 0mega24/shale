@@ -503,7 +503,7 @@ static void change_cell(struct shale_model *model) {
 		shale_core_subspace_set_settings(
 		    model, subspace,
 		    (struct shale_core_subspace_settings){below(200), below(200), below(40) / 100.0,
-							  below(40) / 100.0, below(2) == 0});
+							  below(40) / 100.0});
 		break;
 	case 11:
 		check_next_box(model, subspace);

@@ -22,17 +22,10 @@ void shale_tree_free_node(struct shale_node *n) {
 	free(n);
 }
 
-static void free_space(struct shale_presel *presel) {
-	if (presel->space != NULL) {
-		shale_tree_free_node(presel->space);
-		shale_tree_free_node(presel->split);
-		presel->space = presel->split = NULL;
-	}
-}
-
 static void end_preselection(struct shale_node *n) {
 	if (n->presel != NULL) {
-		free_space(n->presel);
+		shale_tree_free_node(n->presel->space);
+		shale_tree_free_node(n->presel->split);
 		shale_feedback_apply(&n->presel->feedback, SHALE_RECTS_DESTROY);
 		free(n->presel);
 		n->presel = NULL;
@@ -56,19 +49,12 @@ static struct shale_node *join(struct shale_node *split, struct shale_node *firs
 	return split;
 }
 
-/* The space shows as an empty cell, and beside it the cell that keeps it. In the overlay mode it
- * lies on the window and has no cell. */
+/* The space shows as an empty cell, and beside it the cell that keeps it. */
 static struct shale_node *put_space(struct shale_server *server, struct shale_subspace *d,
 				    struct shale_node *n, const struct shale_core_node *cell) {
-	if (n->presel == NULL) {
-		n->presel = shale_xcalloc(1, sizeof(*n->presel));
-	}
 	struct shale_presel *presel = n->presel;
-	if (shale_core_subspace_find(&server->model, d->core_subspace)->settings.preselect_covers) {
-		free_space(presel);
-		return n;
-	}
-	if (presel->space == NULL) {
+	if (presel == NULL) {
+		n->presel = presel = shale_xcalloc(1, sizeof(*presel));
 		presel->space = shale_make_node(server);
 		presel->split = shale_make_node(server);
 		presel->space->space_of = n;
@@ -222,8 +208,7 @@ static struct shale_node *same_tree(struct shale_server *server, const struct sh
 			return NULL;
 		}
 		*same = *same && n->subspace == d && (n->presel != NULL) == cell->preselected;
-		return *same && n->presel != NULL && n->presel->space != NULL ? n->presel->split
-									      : n;
+		return *same && n->presel != NULL ? n->presel->split : n;
 	}
 	struct shale_node *first = same_tree(server, d, cell->child[0], same);
 	struct shale_node *second = same_tree(server, d, cell->child[1], same);

@@ -48,8 +48,6 @@ config({
     ["presel_feedback_color"] = "#5CC4C4",
     -- number: Preselection fill alpha
     ["presel_feedback_fill_alpha"] = 0.12,
-    -- enum: `retile` creates a live receptacle; `overlay` is visual-only
-    ["presel_feedback_mode"] = "retile",
     -- number: Initial split ratio for newly created nodes
     ["split_ratio"] = 0.5,
     -- color: Urgent window border

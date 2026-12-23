@@ -52,7 +52,6 @@ config("keyboard.repeat_rate", 1001) --> config: 1001 for keyboard.repeat_rate i
 config("keyboard.layout", "nosuchlayout") --> keyboard settings are invalid (layout 'nosuchlayout')
 config("input.accel_speed", 1.5) --> config: 1.5 for input.accel_speed is not from -1 to 1
 config("input.accel_profile", "fast") --> config: invalid value 'fast' for input.accel_profile, not one of: adaptive flat
-config("presel_feedback_mode", "over") --> config: invalid value 'over' for presel_feedback_mode, not one of: retile overlay
 config("blur.tiled_backdrop", "wallpaper exact") --> config: invalid value 'wallpaper exact' for blur.tiled_backdrop, not one of: wallpaper exact
 config("blur.enabled", "maybe") --> config: invalid value 'maybe' for blur.enabled
 config("overview.mode", "") --> config: invalid value '' for overview.mode, not one of: expose switch

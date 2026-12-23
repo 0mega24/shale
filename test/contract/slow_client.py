@@ -30,7 +30,6 @@ rule("scratch", {state = "scratch"})
 FIRST_FRAMES = {
     'alone': [], 'beside': [], 'below': [],
     'preselected': [('node', '-p', 'west'), ('node', '-o', '0.3')],
-    'overlay': [('config', 'presel_feedback_mode', 'overlay'), ('node', '-p', 'north'), ('node', '-o', '0.7')],
     'receptacle': [('node', '-i')],
     'borderless': [], 'floats': [], 'full': [], 'far': [], 'scratch': [], 'monocle': [('subspace', '-l', 'monocle')],
 }

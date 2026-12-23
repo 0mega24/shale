@@ -92,9 +92,7 @@ NODE = [
          for action, tree in {
              '-n last': 'a|b', 'last -n focused': 'a|b', 'last -D focused west': 'a|b', '-t floating': 'a|b', '-C forward': 'b|a',
              'last -n west': 'a|b', 'last -s west': 'a|b', '-s west': 'a|b', 'west -s last': 'a|b', 'west -s focused': 'a|b'}.items()] + [
-    # the change of the mode ends the space and makes it again
-    ] + [(f'a preselection {side} in the other mode', f'open a; node -p {side}; ipc config presel_feedback_mode overlay; tree a; '
-          f'ipc config presel_feedback_mode retile; tree {tree}; node -p ~{side}; tree a')
+    ] + [(f'a preselection {side}', f'open a; node -p {side}; tree {tree}; node -p ~{side}; tree a')
          for side, tree in {'west': '.|a', 'east': 'a|.', 'north': './a', 'south': 'a/.'}.items()] + [
     ('the space of a preselection', f'{AB}; node -p west; refused no_matching_node_to_swallow_into node -n west; '
      'refused node_is_the_space_of_a_preselection node west -p west; refused node_is_the_space_of_a_preselection node west -o 0.3; '

@@ -90,10 +90,6 @@ static const struct test_case CASES[] = {
      "preselect d east 1; open e",
      "primary 1: a 0,0 120x200, b 120,0 77x200, c 197,0 1x200, d 198,0 1x200, *e 199,0 1x200"},
 
-    {"a preselection can lie on its window", "one",
-     "cover; open a; preselect a west 0.3; next-box 0,0 300x600", "primary 1: *a 0,0 1000x600"},
-    {"and then gives its space all the same", "one", "cover; open a; preselect a west 0.3; open b",
-     "primary 1: a 300,0 700x600, *b 0,0 300x600"},
     {"a subspace has its own minimum", "one", "minimum 600x0; open a; next-box floats; open b",
      "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
     {"also as a share for each axis", "one", "minimum 0x0 0.5x0.6; open a; open b; next-box floats",
@@ -1155,11 +1151,6 @@ static bool run_words(struct world *world, char words[5][16]) {
 		struct shale_core_subspace_settings settings = subspace->settings;
 		sscanf(words[1], "%dx%d", &settings.min_width, &settings.min_height);
 		sscanf(words[2], "%lfx%lf", &settings.min_width_ratio, &settings.min_height_ratio);
-		return shale_core_subspace_set_settings(model, focused, settings);
-	}
-	if (subspace != NULL && strcmp(verb, "cover") == 0) {
-		struct shale_core_subspace_settings settings = subspace->settings;
-		settings.preselect_covers = true;
 		return shale_core_subspace_set_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "next-box") == 0) {

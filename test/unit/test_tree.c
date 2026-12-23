@@ -1660,25 +1660,6 @@ static void test_presel_space_is_taken(void) {
 	}
 }
 
-static void test_presel_overlay_mode_skips_retile(void) {
-	struct shale_server server;
-	setup_anim_server(&server, 200, 100);
-	shale_config_set(&server, "presel_feedback_mode", "overlay");
-	struct shale_toplevel windows[2];
-	struct shale_node *a = add_tiled(&server, &windows[0], server.mon->subspace)->node;
-	add_tiled(&server, &windows[1], server.mon->subspace);
-	struct shale_node *outer = server.mon->subspace->root;
-	struct wlr_box before = a->rectangle;
-
-	enum shale_dir side = DIR_EAST;
-	shale_tree_preselect(&server, a, &side, NULL);
-	REQUIRE(a->presel != NULL);
-	CHECK(a->presel->space == NULL && a->presel->feedback.fill != NULL);
-	CHECK(wlr_box_equal(&a->rectangle, &before));
-	CHECK(a->parent == outer && shale_is_leaf(a));
-	teardown_anim_server(&server);
-}
-
 static void test_move_toplevel_clears_presel_receptacle(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 200, 100);
@@ -2146,7 +2127,6 @@ int main(void) {
 	test_subspace_ownership_keeps_placed_floating_windows();
 	test_presel_live_retile();
 	test_presel_space_is_taken();
-	test_presel_overlay_mode_skips_retile();
 	test_move_toplevel_clears_presel_receptacle();
 	test_hidden_tiled_move_stays_hidden();
 

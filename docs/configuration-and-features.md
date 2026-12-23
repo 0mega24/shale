@@ -538,7 +538,6 @@ Ranges are still applied by the consumer through clamping.
 | `urgent_border_color` | color | `#E5533D` | Urgent window border |
 | `presel_feedback_color` | color | `#5CC4C4` | Preselection outline/fill base |
 | `presel_feedback_fill_alpha` | number | `0.12` | Preselection fill alpha |
-| `presel_feedback_mode` | enum | `retile` | `retile` creates a live receptacle; `overlay` is visual-only |
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
 | `layout.min_window_width` | integer px | `80` | Absolute minimum used by split feasibility |
