@@ -1255,7 +1255,10 @@ void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activate
 	}
 	activated = activated || shale_transient_seats_focuses(toplevel->server, toplevel);
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, activated);
+		/* wlroots sends each call to the client, and many clients answer with a frame. */
+		if (toplevel->xdg_toplevel->scheduled.activated != activated) {
+			wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, activated);
+		}
 	} else if (toplevel->xwayland_surface != NULL) {
 		shale_xwayland_set_activated(toplevel, activated);
 	}

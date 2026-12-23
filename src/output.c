@@ -713,6 +713,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
+		output->frames_rendered++;
 		output->server->perf.frames_rendered++;
 		output->server->perf.damage_px += damage_px;
 	}
