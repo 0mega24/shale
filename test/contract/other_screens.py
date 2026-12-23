@@ -64,11 +64,11 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     # The close draws the screens once without the cards, and nothing after that.
     session.ipc('config', 'overview.animation', 'none')
     session.ipc('overview', 'open')
-    before = frames()
+    before = frames(session)
     client('key', '1', '1')  # Escape
     client('key', '1', '0')
     end = time.monotonic() + HANG
-    while 0 in (drawn := [now - then for now, then in zip(frames(), before)]) and time.monotonic() < end:
+    while 0 in (drawn := [now - then for now, then in zip(frames(session), before)]) and time.monotonic() < end:
         pass
     if drawn != [1, 1, 1]:
         wrong.append(f'Escape in the overview: the screens draw {drawn} frames, not one each')
