@@ -74,7 +74,6 @@ void shale_lua_run_bind(struct shale_server *server, const struct shale_binding 
 			msg = "unknown Lua error";
 		}
 		shale_lua_report_error(config, lua_pushfstring(L, "%s%s", what, msg));
-		shale_events_mark(server, SHALE_EVENTS_SESSION);
 		shale_bindings_stop_repeat(server);
 	}
 	lua_settop(L, 0);
