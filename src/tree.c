@@ -1540,7 +1540,14 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 }
 
 void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer) {
-	if (toplevel == NULL || toplevel->node == NULL) {
+	if (toplevel == NULL) {
+		return;
+	}
+	if (toplevel->node == NULL) {
+		/* The scratchpad keeps it for promote. */
+		if (toplevel->scratchpad_entry != NULL) {
+			toplevel->scratchpad_entry->layer = layer;
+		}
 		return;
 	}
 	toplevel->node->layer = layer;
@@ -1548,14 +1555,20 @@ void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer laye
 }
 
 void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value) {
-	if (toplevel == NULL || toplevel->node == NULL) {
+	if (toplevel == NULL || (toplevel->node == NULL && toplevel->scratchpad_entry == NULL)) {
 		return;
 	}
-	bool changed = ((toplevel->node->flags & bit) != 0) != value;
+	/* The scratchpad keeps the flags for promote. */
+	unsigned int *flags =
+	    toplevel->node != NULL ? &toplevel->node->flags : &toplevel->scratchpad_entry->flags;
+	bool changed = ((*flags & bit) != 0) != value;
 	if (value) {
-		toplevel->node->flags |= bit;
+		*flags |= bit;
 	} else {
-		toplevel->node->flags &= ~bit;
+		*flags &= ~bit;
+	}
+	if (toplevel->node == NULL) {
+		return;
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
 		struct shale_desktop *d =

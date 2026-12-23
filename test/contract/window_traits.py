@@ -13,6 +13,7 @@ CONFIG = '''
 config("blur.enabled", true)
 rule("a", {opacity = 0.4, corner = 9, border = "off", layer = "above"})
 rule("b", {blur = "on", opacity = 0.7})
+rule("starts-hidden", {state = "scratch", border = "off", layer = "above", marked = true})
 '''
 # a and b are side by side on the shown desktop, c is on a hidden one.
 MOVES = [
@@ -78,4 +79,20 @@ with DesktopSession(CONFIG, input_first=False) as session:
     want['a'] = {**want['a'], 'flags': ['locked', *want['a']['flags']]}  # promote locks the window
     if traits() != want:
         failures.append(f"scratchpad and back: a has {traits()['a']}, not {want['a']}")
+    # A window that opens in the scratchpad has its first cell only after promote.
+    app = 'starts-hidden'
+    session.start([os.environ['HEADLESS_CLIENT_BIN']], app, extra={'SHALE_HEADLESS_APP_ID': app})
+
+    def shown_and_promoted():
+        run(['scratchpad', 'toggle', app])
+        try:
+            run(['scratchpad', 'promote', app])
+        except subprocess.CalledProcessError:
+            return False  # it is not mapped yet
+        return True
+
+    wait_until(shown_and_promoted, desc=app)
+    got = traits()[app]
+    if (got['layer'], got['flags']) != ('above', ['locked', 'marked', 'borderless']):
+        failures.append(f'opens in the scratchpad: {got}')
     assert not failures, '\n'.join(failures)
