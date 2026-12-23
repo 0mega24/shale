@@ -231,6 +231,7 @@ void shale_context_finish(struct shale_server *server);
 void shale_context_keep(struct wlr_output *output);
 
 /* scene.c */
+bool shale_scene_init(struct shale_server *server);
 void shale_scene_finish(struct shale_server *server);
 
 /* scene_effects.c */

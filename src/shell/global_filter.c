@@ -9,8 +9,7 @@
 
 #include "shale.h"
 
-static bool shale_global_is_privileged(struct shale_server *server,
-				       const struct wl_global *global) {
+static bool is_privileged(struct shale_server *server, const struct wl_global *global) {
 	/* Desktop controllers and injection APIs are trusted session services.
 	 * Sandboxed applications use portals or their focused seat objects. */
 	const char *name = wl_global_get_interface(global)->name;
@@ -44,8 +43,8 @@ static bool shale_global_is_privileged(struct shale_server *server,
  * portals, including capture through the desktop portal, which remains an
  * unsandboxed Wayland client. Without this filter they can bind the compositor
  * capture globals directly and bypass user consent. */
-bool shale_filter_global(const struct wl_client *client, const struct wl_global *global,
-			 void *data) {
+static bool filter_global(const struct wl_client *client, const struct wl_global *global,
+			  void *data) {
 	struct shale_server *server = data;
 	/* Each client sees one xdg-output manager: Xwayland the shifted layout, the rest the real.
 	 */
@@ -57,7 +56,7 @@ bool shale_filter_global(const struct wl_client *client, const struct wl_global 
 	if (global == server->xwayland_xdg_output_manager->global) {
 		return xwayland_client;
 	}
-	if (!shale_global_is_privileged(server, global)) {
+	if (!is_privileged(server, global)) {
 		return true;
 	}
 	if (server->security_context_manager == NULL) {
@@ -65,4 +64,8 @@ bool shale_filter_global(const struct wl_client *client, const struct wl_global 
 	}
 	return wlr_security_context_manager_v1_lookup_client(server->security_context_manager,
 							     client) == NULL;
+}
+
+void shale_global_filter_init(struct shale_server *server) {
+	wl_display_set_global_filter(server->wl_display, filter_global, server);
 }

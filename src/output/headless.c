@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* Headless monitors: SHALE_HEADLESS_EXTRA_OUTPUTS at the start, SIGUSR2 adds one, SIGHUP removes
  * one. */
+#include <signal.h>
 #include <stdlib.h>
 #include <wlr/backend/headless.h>
 #include <wlr/backend/multi.h>
@@ -21,11 +22,6 @@ static void add_headless_output(struct wlr_backend *backend, void *data) {
 	}
 }
 
-void shale_add_headless_outputs(struct wlr_backend *backend, int count) {
-	struct find_headless_ctx ctx = {count};
-	wlr_multi_for_each_backend(backend, add_headless_output, &ctx);
-}
-
 static void find_headless_backend(struct wlr_backend *backend, void *data) {
 	struct wlr_backend **out = (struct wlr_backend **)data;
 	if (wlr_backend_is_headless(backend)) {
@@ -38,9 +34,10 @@ struct headless_output_node {
 	struct wl_list link;
 };
 
-struct wl_list runtime_headless_outputs;
+static struct wl_list runtime_headless_outputs = {&runtime_headless_outputs,
+						  &runtime_headless_outputs};
 
-int handle_headless_output_add(int signal_number, void *data) {
+static int handle_headless_output_add(int signal_number, void *data) {
 	(void)signal_number;
 	struct shale_server *server = data;
 	struct wlr_backend *headless = NULL;
@@ -58,7 +55,7 @@ int handle_headless_output_add(int signal_number, void *data) {
 	return 0;
 }
 
-int handle_headless_output_remove(int signal_number, void *data) {
+static int handle_headless_output_remove(int signal_number, void *data) {
 	(void)signal_number;
 	struct shale_server *server = data;
 	if (wl_list_empty(&runtime_headless_outputs)) {
@@ -78,4 +75,16 @@ int handle_headless_output_remove(int signal_number, void *data) {
 	wlr_output_destroy(node->output);
 	free(node);
 	return 0;
+}
+
+void shale_headless_init(struct shale_server *server) {
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	wl_event_loop_add_signal(loop, SIGUSR2, handle_headless_output_add, server);
+	wl_event_loop_add_signal(loop, SIGHUP, handle_headless_output_remove, server);
+}
+
+void shale_headless_start(struct shale_server *server) {
+	const char *count = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
+	struct find_headless_ctx ctx = {count != NULL ? atoi(count) : 0};
+	wlr_multi_for_each_backend(server->backend, add_headless_output, &ctx);
 }

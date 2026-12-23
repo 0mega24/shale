@@ -105,8 +105,7 @@ void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked)
 	}
 }
 
-void handle_ext_foreign_toplevel_image_capture_source_request(struct wl_listener *listener,
-							      void *data) {
+static void handle_source_request(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, ext_foreign_toplevel_image_capture_source_request);
 	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request *request = data;
@@ -153,7 +152,7 @@ static void capture_session_destroyed(struct wl_listener *listener, void *data) 
 	free(session);
 }
 
-void handle_new_capture_session(struct wl_listener *listener, void *data) {
+static void handle_new_session(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_capture_session);
 	struct wlr_ext_image_copy_capture_session_v1 *wlr_session = data;
 	struct shale_toplevel *toplevel;
@@ -174,18 +173,34 @@ void handle_new_capture_session(struct wl_listener *listener, void *data) {
 	}
 }
 
-void shale_image_copy_capture_finish(struct shale_server *server) {
-	if (server->ext_image_copy_capture_manager == NULL) {
-		return;
+void shale_capture_init(struct shale_server *server) {
+	server->ext_image_copy_capture_manager =
+	    wlr_ext_image_copy_capture_manager_v1_create(server->wl_display, 1);
+	if (server->ext_image_copy_capture_manager != NULL) {
+		server->new_capture_session.notify = handle_new_session;
+		wl_signal_add(&server->ext_image_copy_capture_manager->events.new_session,
+			      &server->new_capture_session);
 	}
-	wl_list_remove(&server->new_capture_session.link);
-	server->ext_image_copy_capture_manager = NULL;
+	server->ext_output_image_capture_source_manager =
+	    wlr_ext_output_image_capture_source_manager_v1_create(server->wl_display, 1);
+	server->ext_foreign_toplevel_image_capture_source_manager =
+	    wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(server->wl_display, 1);
+	if (server->ext_foreign_toplevel_image_capture_source_manager != NULL) {
+		server->ext_foreign_toplevel_image_capture_source_request.notify =
+		    handle_source_request;
+		wl_signal_add(
+		    &server->ext_foreign_toplevel_image_capture_source_manager->events.new_request,
+		    &server->ext_foreign_toplevel_image_capture_source_request);
+	}
 }
 
-void shale_ext_foreign_toplevel_image_capture_source_finish(struct shale_server *server) {
-	if (server->ext_foreign_toplevel_image_capture_source_manager == NULL) {
-		return;
+void shale_capture_finish(struct shale_server *server) {
+	if (server->ext_image_copy_capture_manager != NULL) {
+		wl_list_remove(&server->new_capture_session.link);
+		server->ext_image_copy_capture_manager = NULL;
 	}
-	wl_list_remove(&server->ext_foreign_toplevel_image_capture_source_request.link);
-	server->ext_foreign_toplevel_image_capture_source_manager = NULL;
+	if (server->ext_foreign_toplevel_image_capture_source_manager != NULL) {
+		wl_list_remove(&server->ext_foreign_toplevel_image_capture_source_request.link);
+		server->ext_foreign_toplevel_image_capture_source_manager = NULL;
+	}
 }
