@@ -335,22 +335,21 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                           if w['app_id'] == 'desktop-protocol-test')
             origin = ipc('query', '-D', '-d', 'focused').strip()
             ipc('monitor', '-a', 'picker-target')
-            # A taskbar and `node -f`; tiled and floating, whose ownership is outside BSP.
-            for ask in (lambda: command('foreign-activate'), lambda: ipc('node', '-f', window['id'])):
-                for state, target in (('tiled', 'picker-target'), ('floating', origin)):
-                    ipc('node', window['id'], '-t', state)
-                    before = ipc('query', '-D', '-d', 'focused').strip()
-                    command('layer-picker')
-                    ipc('node', window['id'], '-d', 'focused/' + target)
-                    ask()
-                    command('layer-assert-self')
-                    assert ipc('query', '-D', '-d', 'focused').strip() == before
-                    command('layer-none')
-                    assert ipc('query', '-D', '-d', 'focused').strip() == target
-                    selected = next(w for w in json.loads(ipc('query', '--windows'))
-                                    if w['id'] == window['id'])
-                    assert selected['visible'] and selected['focused'], selected
-                    assert selected['state'] == state, selected
+            # Tiled and floating, whose ownership is outside BSP. pointer_focus_contract has `node -f`.
+            for state, target in (('tiled', 'picker-target'), ('floating', origin)):
+                ipc('node', window['id'], '-t', state)
+                before = ipc('query', '-D', '-d', 'focused').strip()
+                command('layer-picker')
+                ipc('node', window['id'], '-d', 'focused/' + target)
+                command('foreign-activate')
+                command('layer-assert-self')
+                assert ipc('query', '-D', '-d', 'focused').strip() == before
+                command('layer-none')
+                assert ipc('query', '-D', '-d', 'focused').strip() == target
+                selected = next(w for w in json.loads(ipc('query', '--windows'))
+                                if w['id'] == window['id'])
+                assert selected['visible'] and selected['focused'], selected
+                assert selected['state'] == state, selected
             # A click in a taskbar shows a window that the hidden flag hides (shale-fhid).
             ipc('node', window['id'], '-g', 'hidden=on')
             command('foreign-activate')

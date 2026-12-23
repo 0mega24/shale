@@ -678,6 +678,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 		return false;
 	}
 	server->mon = m;
+	shale_layer_forget_focus(server);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);
 	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
@@ -1313,6 +1314,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	if (d == NULL || !shale_monitor_live(d->monitor)) {
 		return false;
 	}
+	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
 	struct shale_monitor *m = d->monitor;
 	if (m->desk == d) {

@@ -1952,8 +1952,10 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct shale_server *s = top->server;
-	if (s->session_locked || !top->node || !shale_toplevel_surface(top)->mapped ||
-	    !shale_toplevel_has_screen(top)) {
+	bool shown_scratch = top->scratchpad_entry != NULL && top->scene_tree->node.enabled &&
+			     !shale_toplevel_hiding(top);
+	if (s->session_locked || (top->node == NULL && !shown_scratch) ||
+	    !shale_toplevel_surface(top)->mapped || !shale_toplevel_has_screen(top)) {
 		return false;
 	}
 	if (!shale_toplevel_show_for_focus(top)) {

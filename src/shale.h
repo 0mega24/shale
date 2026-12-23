@@ -2180,6 +2180,9 @@ void shale_popup_unconstrain(struct shale_server *server, struct wlr_xdg_popup *
 
 bool shale_layer_focus_exclusive(struct shale_server *server);
 bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
+/* The user asked for another desktop or monitor: when the exclusive layer lets go, a window of that
+ * one gets the focus. */
+void shale_layer_forget_focus(struct shale_server *server);
 bool shale_layer_focus_surface(struct shale_server *server, struct wlr_surface *surface);
 
 #endif /* SHALE_H */
