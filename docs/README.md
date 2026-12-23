@@ -13,6 +13,7 @@ Ids such as `shale-xxx` in these pages are internal tracker ids, not GitHub issu
 - [Changelog](../CHANGELOG.md)
 - [Removed features](removed.md)
 - [IPC specification](ipc.md)
+- [Event stream](stream.md)
 - [Lua and configuration reference](configuration-and-features.md)
 - [Architecture and repository layout](architecture.md)
 - [Design rationale and teardown constraints](design-notes.md)

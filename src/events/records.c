@@ -12,8 +12,26 @@ void *shale_records_add(struct shale_records *records, uint32_t id) {
 	}
 	void *row = (char *)records->rows + records->count++ * records->size;
 	memset(row, 0, records->size);
-	*(uint32_t *)row = id;
+	((struct shale_record *)row)->id = id;
 	return row;
+}
+
+void *shale_records_row(const struct shale_records *records, size_t i) {
+	return (char *)records->rows + i * records->size;
+}
+
+void *shale_records_find(const struct shale_records *records, uint32_t id, size_t *next) {
+	for (size_t n = 0; n < records->count; n++, (*next)++) {
+		if (*next >= records->count) {
+			*next = 0;
+		}
+		struct shale_record *row = shale_records_row(records, *next);
+		if (row->id == id) {
+			(*next)++;
+			return row;
+		}
+	}
+	return NULL;
 }
 
 static const char *text(const char *s) { return s != NULL ? s : ""; }
@@ -36,7 +54,7 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 		}
 		const struct shale_screen_record *old = was->rows;
 		for (size_t i = 0; i < was->count; i++) {
-			if (old[i].id == m->id) {
+			if (old[i].head.id == m->id) {
 				r->box = old[i].box;
 				r->area = old[i].area;
 				r->scale = old[i].scale;
@@ -103,7 +121,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 		return false; /* not mapped */
 	}
 	memset(r, 0, sizeof(*r)); /* records are compared as bytes, so no padding may differ */
-	r->id = toplevel->id;
+	r->head.id = toplevel->id;
 	r->title = text(shale_toplevel_title(toplevel));
 	r->app_id = text(shale_toplevel_app_id(toplevel));
 	r->maximized = toplevel->maximized;
@@ -132,7 +150,7 @@ static void collect_windows(struct shale_server *server, const struct shale_reco
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		struct shale_window_record r;
 		if (shale_window_record_read(toplevel, &r)) {
-			memcpy(shale_records_add(now, r.id), &r, sizeof(r));
+			memcpy(shale_records_add(now, r.head.id), &r, sizeof(r));
 		}
 	}
 }

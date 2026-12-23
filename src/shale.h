@@ -2053,6 +2053,7 @@ enum shale_events_kind {
 };
 void shale_events_init(struct shale_server *server);
 void shale_events_finish(struct shale_server *server);
+bool shale_stream_init(struct shale_server *server); /* finishes with the events */
 /* Call after a change of something that a record holds. The records are compared once, when the
  * turn of the event loop ends. With SHALE_CHECK_MODEL=1 a change that nobody marked aborts. */
 void shale_events_mark(struct shale_server *server, unsigned int kinds);
