@@ -627,9 +627,11 @@ struct fallback_search {
 };
 
 static bool fallback_candidate(struct fallback_search *search, struct shale_toplevel *top) {
-	return top != NULL && top != search->leaving && top->node != NULL && !top->minimized &&
-	       top->scene_tree->node.enabled && shale_toplevel_surface(top) != NULL &&
-	       shale_toplevel_surface(top)->mapped;
+	return top != NULL && top != search->leaving &&
+	       (top->node != NULL ||
+		(top->scratchpad_entry != NULL && !shale_toplevel_hiding(top))) &&
+	       !top->minimized && top->scene_tree->node.enabled &&
+	       shale_toplevel_surface(top) != NULL && shale_toplevel_surface(top)->mapped;
 }
 
 static void fallback_visit(struct shale_node *n, void *data) {
