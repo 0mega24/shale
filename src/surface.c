@@ -226,7 +226,7 @@ struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double
 	struct wlr_surface *surface = shale_toplevel_surface(top);
 	struct wlr_box box = rest_content_box(top);
 	struct wlr_box geo = content_geometry(top, surface);
-	if (!awaits_size(top, surface)) {
+	if (rest_contains(top, x, y)) {
 		box = rest_filled_box(top, surface);
 	}
 	return (struct shale_dpoint){x - box.x + geo.x, y - box.y + geo.y};
