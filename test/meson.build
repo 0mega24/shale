@@ -573,4 +573,5 @@ test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('verb_coverage_check', find_program('verb_coverage_check.sh'), suite: 'unit', timeout: 10)
 test('meson_path_check', find_program('meson_path_check.sh'), suite: 'unit', timeout: 10)
+test('make_secrets', find_program('make_secrets.sh'), suite: 'unit', timeout: 10)
 test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)

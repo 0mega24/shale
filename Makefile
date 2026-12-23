@@ -34,6 +34,12 @@ else
 RUN_B ?= build-nix
 endif
 
+# meson writes its whole environment to testlog.txt, so secrets leave it first. A session that
+# run starts keeps them: its programs may need them.
+ifeq ($(filter run run-release,$(MAKECMDGOALS)),)
+unexport $(filter %_TOKEN %_PASSWORD %_SECRET %_KEY,$(.VARIABLES))
+endif
+
 ARGS ?=
 # Contracts use the software renderer, here and in CI, so results do not depend on the GPU.
 export WLR_RENDERER_FORCE_SOFTWARE ?= 1
