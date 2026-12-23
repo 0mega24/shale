@@ -616,6 +616,20 @@ def games():
         three(stage, 'pointer', 'relative', 'gestures')
         stage.named['hand'] = stage.hand
         run(stage, GAMES)
+        # A game on X11 turns the view with each motion, and it holds the pointer a moment longer than its lock lasts
+        stage.x11_display()
+        stage.start('new')
+        stage.open('x', program='X11_TEST_CLIENT_BIN')
+        run(stage, [
+            ('x gets the pointer', 'node x -f; rest; to x 30 30', None),
+            # There and back: the pointer is at 30 30 also when it moves before the lock is there
+            ('a game on X11', 'x: turn x; settle; pointer_by 5 0; pointer_by -5 0',
+             {'x': 'turn 100 75; turn 105 75; turn 100 75'}),
+            ('a new window gets the focus, and the view stays', 'new: open new; rest; settle',
+             {'x': 'unfocus', 'new': 'mapped'}),
+            ('a bar moves the game down and keeps the focus: a click is at the place of the pointer',
+             'new: layer bar top 8 exclusive; rest; settle; x: ungrab x; press; release',
+             {'new': 'mapped bar', 'x': 'press 30 26; release 30 26'})])
 
 
 # --- drags: of a text, and of a window

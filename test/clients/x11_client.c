@@ -8,6 +8,8 @@
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
  * - activate NAME: asks for the focus.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
+ * - turn NAME: as a game with the view: it hides the pointer, grabs it and puts it in the middle,
+ * so Xwayland locks it. Each motion is then a turn: turn NAME X Y. ungrab ends it.
  *
  * With listen, each event: press|release NAME X Y, focus|unfocus NAME, key NAME
  * CODE STATE. X11 tells the window manager later: after ok the test waits until shale has the
@@ -144,6 +146,19 @@ static bool run_command(int argc, char **argv) {
 				 XCB_CURRENT_TIME);
 		xcb_grab_keyboard(connection, 1, (*w)->id, XCB_CURRENT_TIME, XCB_GRAB_MODE_ASYNC,
 				  XCB_GRAB_MODE_ASYNC);
+	} else if (strcmp(argv[0], "turn") == 0) {
+		xcb_pixmap_t blank = xcb_generate_id(connection);
+		xcb_cursor_t cursor = xcb_generate_id(connection);
+		xcb_create_pixmap(connection, 1, blank, screen->root, 1, 1);
+		xcb_gcontext_t gc = xcb_generate_id(connection);
+		xcb_create_gc(connection, gc, blank, XCB_GC_FOREGROUND, (uint32_t[]){0});
+		xcb_poly_fill_rectangle(connection, blank, gc, 1, &(xcb_rectangle_t){0, 0, 1, 1});
+		xcb_create_cursor(connection, cursor, blank, blank, 0, 0, 0, 0, 0, 0, 0, 0);
+		xcb_grab_pointer(connection, 1, (*w)->id,
+				 XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_POINTER_MOTION,
+				 XCB_GRAB_MODE_ASYNC, XCB_GRAB_MODE_ASYNC, (*w)->id, cursor,
+				 XCB_CURRENT_TIME);
+		xcb_warp_pointer(connection, XCB_NONE, (*w)->id, 0, 0, 0, 0, 100, 75);
 	} else if (strcmp(argv[0], "ungrab") == 0) {
 		xcb_ungrab_pointer(connection, XCB_CURRENT_TIME);
 		xcb_ungrab_keyboard(connection, XCB_CURRENT_TIME);
@@ -158,7 +173,8 @@ static void say_input(int type, xcb_generic_event_t *event) {
 	static const char *const names[] = {
 	    [XCB_BUTTON_PRESS] = "press", [XCB_BUTTON_RELEASE] = "release",
 	    [XCB_KEY_PRESS] = "key",	  [XCB_KEY_RELEASE] = "key",
-	    [XCB_FOCUS_IN] = "focus",	  [XCB_FOCUS_OUT] = "unfocus"};
+	    [XCB_FOCUS_IN] = "focus",	  [XCB_FOCUS_OUT] = "unfocus",
+	    [XCB_MOTION_NOTIFY] = "turn"};
 	const size_t count = sizeof(names) / sizeof(names[0]);
 	if ((size_t)type >= count || names[type] == NULL) {
 		return;
