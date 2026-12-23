@@ -14,8 +14,9 @@ bool shale_xwayland_behind(struct shale_server *server) {
 }
 
 /* In X coordinates. */
-void configure_x11(struct shale_server *server, struct wlr_xwayland_surface *surface, int x, int y,
-		   int width, int height) {
+void shale_xwayland_configure_surface(struct shale_server *server,
+				      struct wlr_xwayland_surface *surface, int x, int y, int width,
+				      int height) {
 	if (surface->x != x || surface->y != y || surface->width != width ||
 	    surface->height != height) {
 		x11_changed(server);
@@ -26,8 +27,8 @@ void configure_x11(struct shale_server *server, struct wlr_xwayland_surface *sur
 
 void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height) {
 	struct shale_server *server = top->server;
-	configure_x11(server, top->xwayland_surface, x + server->xwayland_dx,
-		      y + server->xwayland_dy, width, height);
+	shale_xwayland_configure_surface(server, top->xwayland_surface, x + server->xwayland_dx,
+					 y + server->xwayland_dy, width, height);
 }
 
 static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
@@ -53,7 +54,7 @@ static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, 
 /* Xwayland sends a click to the top X window at that point, so X needs the order of the scene.
  * From the top down each window goes directly below the last one: hidden windows end up at the
  * bottom, and no step puts a window above one that must cover it. */
-void restack_x11(void *data) {
+void shale_xwayland_restack_now(void *data) {
 	struct shale_server *server = data;
 	server->xwayland_restack_idle = NULL;
 	struct wl_array order; /* the visible windows, bottom to top */
@@ -80,7 +81,8 @@ void restack_x11(void *data) {
 
 void shale_xwayland_restack(struct shale_server *server) {
 	if (server->xwayland != NULL && server->xwayland_restack_idle == NULL) {
-		server->xwayland_restack_idle = wl_event_loop_add_idle(
-		    wl_display_get_event_loop(server->wl_display), restack_x11, server);
+		server->xwayland_restack_idle =
+		    wl_event_loop_add_idle(wl_display_get_event_loop(server->wl_display),
+					   shale_xwayland_restack_now, server);
 	}
 }

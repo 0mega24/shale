@@ -325,7 +325,8 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	if (x->override_redirect || !toplevel->node) {
-		configure_x11(toplevel->server, x, event->x, event->y, event->width, event->height);
+		shale_xwayland_configure_surface(toplevel->server, x, event->x, event->y,
+						 event->width, event->height);
 		return;
 	}
 	if (toplevel->state != NODE_FLOATING || toplevel->maximized) {
@@ -601,7 +602,7 @@ static void no_focus_destroy(struct wl_listener *listener, void *data) {
 	server->x11_no_focus = NULL;
 }
 
-void new_xwayland_surface(struct wl_listener *listener, void *data) {
+void shale_xwayland_new_surface(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_xwayland_surface);
 	struct wlr_xwayland_surface *surface = data;
 	if (surface->window_id == server->x11_no_focus_id) {

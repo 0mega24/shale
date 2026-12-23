@@ -166,10 +166,10 @@ void shale_xwayland_hold_press(struct shale_server *server) {
 	shale_xwayland_end_hold(server); /* a session lock took its grab */
 	if (server->xwayland_restack_idle != NULL) {
 		wl_event_source_remove(server->xwayland_restack_idle);
-		restack_x11(server);
+		shale_xwayland_restack_now(server);
 	}
-	if (!shale_xwayland_behind(server) ||
-	    (server->wake_sent < server->x11_change && !send_wake(server, connection))) {
+	if (!shale_xwayland_behind(server) || (server->wake_sent < server->x11_change &&
+					       !shale_xwayland_send_wake(server, connection))) {
 		return;
 	}
 	struct wl_event_source *limit = wl_event_loop_add_timer(

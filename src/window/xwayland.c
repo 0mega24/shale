@@ -43,7 +43,8 @@ static void sync_xwayland_layout(struct shale_server *server) {
 		if (x->override_redirect) {
 			continue;
 		}
-		configure_x11(server, x, x->x + move_x, x->y + move_y, x->width, x->height);
+		shale_xwayland_configure_surface(server, x, x->x + move_x, x->y + move_y, x->width,
+						 x->height);
 	}
 }
 
@@ -86,7 +87,7 @@ union wake_event {
 };
 
 /* A flush blocks when Xwayland hangs and its socket is full: false, and nothing is sent. */
-bool send_wake(struct shale_server *server, xcb_connection_t *connection) {
+bool shale_xwayland_send_wake(struct shale_server *server, xcb_connection_t *connection) {
 	struct pollfd socket = {.fd = xcb_get_file_descriptor(connection), .events = POLLOUT};
 	if (poll(&socket, 1, 0) < 0 || !(socket.revents & POLLOUT)) {
 		return false;
@@ -134,7 +135,7 @@ static int wake_xwm(void *data) {
 	if (total == server->xwm_read && server->wake_sent >= server->x11_change) {
 		return 0;
 	}
-	if (send_wake(server, connection)) {
+	if (shale_xwayland_send_wake(server, connection)) {
 		server->xwm_read = total;
 	} else {
 		wl_event_source_timer_update(server->xwm_wake, 100);
@@ -193,7 +194,7 @@ static bool start_xwayland(struct shale_server *server) {
 		return true;
 	}
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
-	server->new_xwayland_surface.notify = new_xwayland_surface;
+	server->new_xwayland_surface.notify = shale_xwayland_new_surface;
 	wl_signal_add(&server->xwayland->events.new_surface, &server->new_xwayland_surface);
 	server->xwayland_ready.notify = xwayland_ready;
 	wl_signal_add(&server->xwayland->events.ready, &server->xwayland_ready);
