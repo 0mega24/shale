@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from desktop_session import DesktopSession, wait_until
+from desktop_session import HANG, DesktopSession, wait_until
 sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
 from session import own_processes  # noqa: E402
 try:
@@ -75,7 +75,7 @@ def still_click(names, then=lambda: None):
 
     def got():
         return [n for n in names if logs[n].read_text().count('press ') > before[n]]
-    wait_until(got, 5, 'a click')
+    wait_until(got, HANG, 'a click')
     return got()
 
 
@@ -394,7 +394,7 @@ def click(what, name, x, y):
 
     def got():
         return [n for n, log in logs.items() if log.read_text().count('press ') > before[n]]
-    wait_until(got, 5, what)
+    wait_until(got, HANG, what)
     if got() != [name]:
         print(f'FAIL: {what}: the click went to {got()}, not to {name}', file=sys.stderr)
     return got() == [name]
