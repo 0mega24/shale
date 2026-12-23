@@ -585,7 +585,6 @@ struct shale_overview_card;
 struct shale_overview_options {
 	const char *mode;
 	const char *filter;
-	const char *layout;
 	const char *action;
 	bool reverse;
 };
@@ -610,7 +609,6 @@ struct shale_overview {
 	char action[512];
 	char mode[16];
 	char filter[32];
-	char layout[16];
 	char app_id[256];
 	char search[256]; /* a part of the title or app_id of each card; empty: no search */
 	struct wlr_scene_tree *scene_tree;

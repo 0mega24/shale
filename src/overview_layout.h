@@ -30,14 +30,9 @@ struct shale_overview_layout_options {
 	double max_preview_scale;
 };
 
-/* Section order is the order of each section_id's first appearance. Within a
- * section, grid placement follows source geometry (top-to-bottom, then
- * left-to-right) without reordering the caller's item array. */
-bool shale_overview_layout_grid(struct shale_overview_layout_item *items, size_t count,
-				const struct shale_overview_layout_options *options);
-
-/* Preserve source-center relationships where possible. Falls back to the
- * deterministic packed grid when overlap removal cannot satisfy the bounds. */
+/* Keeps the places of the windows to each other where possible, and packs them when they do not fit
+ * so. Section order is the order of each section_id's first appearance. The caller's item array
+ * keeps its order. */
 bool shale_overview_layout_natural(struct shale_overview_layout_item *items, size_t count,
 				   const struct shale_overview_layout_options *options);
 

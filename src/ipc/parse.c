@@ -1255,9 +1255,6 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 		} else if (strcmp(flag, "--filter") == 0) {
 			dest = out->filter;
 			destlen = sizeof(out->filter);
-		} else if (strcmp(flag, "--layout") == 0) {
-			dest = out->layout;
-			destlen = sizeof(out->layout);
 		} else if (strcmp(flag, "--action") == 0) {
 			dest = out->action;
 			destlen = sizeof(out->action);

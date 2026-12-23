@@ -17,6 +17,15 @@ Use instead: `last`, a name, or no selector for the focused one.
 Config change: a command with it fails with `no such desktop` or `no such monitor`.
 Names: `desktop -f newest` `desktop newest` `monitor -f newest` `monitor newest`
 
+## 2026-12-23 Overview: the choice of the layout
+
+Last commit with it: f762807.
+Lost: the setting `overview.layout` and the option `--layout` of `overview`. The packed `grid` had no users as a
+choice. `expose` always starts from the places of the windows, and packs them only when they do not fit so.
+Use instead: nothing.
+Config change: delete `overview.layout`: a config that still has it gets a reported error, and the rest applies.
+Names: `"overview.layout"` `shale_overview_layout_grid` `--layout natural` `--layout grid`
+
 ## 2026-12-23 The restarts in place, and `-a` of a window and a desktop
 
 Last commit with them: f762807.

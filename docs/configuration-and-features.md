@@ -591,7 +591,6 @@ and animation selection are desktop/monitor/role scope-aware.
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
-| `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |

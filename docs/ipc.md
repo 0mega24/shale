@@ -55,7 +55,7 @@ bytes  payload   (present only when length > 0)
 | `group -r` identity; `config` key | 127 |
 | `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
 | `rule -a` options, joined with spaces; `overview --action` | 511 |
-| `overview --filter`; `overview --mode` and `--layout`; `rule -r` | 31; 15; 15 |
+| `overview --filter`; `overview --mode`; `rule -r` | 31; 15; 15 |
 
 At most 32 desktop names for `monitor -d`, `-a` and `-o`, 32 members for `group -g`, and 16 arguments for `--bind`.
 
@@ -368,7 +368,7 @@ shalec scratchpad move [PROFILE]
 shalec overview [toggle|open|close]
     [--mode expose|switch]
     [--filter all-desktops|current-desktop|current-app]
-    [--layout natural|grid] [--reverse]
+    [--reverse]
     [--action "node -f {}"]
 shalec overview select NODE
 shalec overview search TEXT

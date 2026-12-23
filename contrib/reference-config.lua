@@ -222,8 +222,6 @@ config({
     ["overview.focus_follows_mouse"] = true,
     -- integer px: Gap between previews
     ["overview.inner_gap"] = 20,
-    -- enum: Spatially stable `natural` placement or common-scale packed `grid`
-    ["overview.layout"] = "natural",
     -- number: Maximum preview scale; positive values cap upscaling
     ["overview.max_preview_scale"] = 1.0,
     -- integer px: Preferred readability floor; falls back to 1px to keep every window visible

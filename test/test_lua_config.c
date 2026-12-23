@@ -723,7 +723,6 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"blur.tiled_backdrop\", \"wallpaper exact\")", /* two of its words */
 	    "config(\"overview.mode\", \"\")",
 	    "config(\"overview.filter\", \"current\")",
-	    "config(\"overview.layout\", \"Grid\")",
 	    "config(\"pointer_modifier\", \"mod2\")", /* Num Lock never counts */
 	    "config(\"pointer_action1\", \"resize\")",
 	    "config(\"pointer_action2\", \"moves\")",

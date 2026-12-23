@@ -334,11 +334,14 @@ static bool layout_natural_section(struct shale_overview_layout_item *items, siz
 	return true;
 }
 
-bool shale_overview_layout_grid(struct shale_overview_layout_item *items, size_t count,
-				const struct shale_overview_layout_options *options) {
-	if (items == NULL || !valid_options(options, count)) {
-		return false;
-	}
+/* Places the items of one section: indices are the count items of it. */
+typedef bool (*layout_section)(struct shale_overview_layout_item *items, size_t *indices,
+			       size_t count, struct shale_overview_rect bounds,
+			       const struct shale_overview_layout_options *options);
+
+static bool layout_sections(struct shale_overview_layout_item *items, size_t count,
+			    const struct shale_overview_layout_options *options,
+			    layout_section layout) {
 	size_t section_count = 0;
 	for (size_t i = 0; i < count; i++) {
 		if (!section_seen_before(items, i)) {
@@ -381,7 +384,7 @@ bool shale_overview_layout_grid(struct shale_overview_layout_item *items, size_t
 		    .width = content_w,
 		    .height = height,
 		};
-		if (!layout_grid_section(items, indices, in_section, section_bounds, options)) {
+		if (!layout(items, indices, in_section, section_bounds, options)) {
 			free(indices);
 			return false;
 		}
@@ -394,60 +397,9 @@ bool shale_overview_layout_grid(struct shale_overview_layout_item *items, size_t
 
 bool shale_overview_layout_natural(struct shale_overview_layout_item *items, size_t count,
 				   const struct shale_overview_layout_options *options) {
-	if (items == NULL || !valid_options(options, count)) {
-		return false;
-	}
-	size_t section_count = 0;
-	for (size_t i = 0; i < count; i++) {
-		if (!section_seen_before(items, i)) {
-			section_count++;
-		}
-	}
-	int content_x = options->bounds.x + options->outer_gap;
-	int content_y = options->bounds.y + options->outer_gap;
-	int content_w = options->bounds.width - options->outer_gap * 2;
-	int content_h = options->bounds.height - options->outer_gap * 2;
-	int reserved = (int)(section_count - 1) * options->section_gap +
-		       (int)section_count * options->section_label_height;
-	if (content_w <= 0 || content_h <= reserved) {
-		return false;
-	}
-	int cards_h = content_h - reserved;
-	int base_h = cards_h / (int)section_count;
-	int remainder = cards_h % (int)section_count;
-	size_t *indices = calloc(count, sizeof(*indices));
-	if (indices == NULL) {
-		return false;
-	}
-	int section_y = content_y;
-	size_t section_index = 0;
-	bool ok = true;
-	for (size_t first = 0; first < count && ok; first++) {
-		if (section_seen_before(items, first)) {
-			continue;
-		}
-		size_t in_section = 0;
-		for (size_t i = first; i < count; i++) {
-			if (items[i].section_id == items[first].section_id) {
-				indices[in_section++] = i;
-			}
-		}
-		int height = base_h + (section_index < (size_t)remainder ? 1 : 0);
-		struct shale_overview_rect bounds = {
-		    .x = content_x,
-		    .y = section_y + options->section_label_height,
-		    .width = content_w,
-		    .height = height,
-		};
-		ok = layout_natural_section(items, indices, in_section, bounds, options);
-		section_y += options->section_label_height + height + options->section_gap;
-		section_index++;
-	}
-	free(indices);
-	if (!ok) {
-		return shale_overview_layout_grid(items, count, options);
-	}
-	return true;
+	return items != NULL && valid_options(options, count) &&
+	       (layout_sections(items, count, options, layout_natural_section) ||
+		layout_sections(items, count, options, layout_grid_section));
 }
 
 bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, size_t count,

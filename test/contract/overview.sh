@@ -1,6 +1,6 @@
 # overview subject: opening without windows is an error; with a committed
 # toplevel it creates and tears down the retained preview scene idempotently.
-for bad in "--mode gird" "--filter app" "--layout rows"; do
+for bad in "--mode gird" "--filter app"; do
 	# shellcheck disable=SC2086 # each case is option and value
 	EXPECT_FAIL_CONTAINS="not one of" expect_fail "overview open $bad" "$SHALEC_BIN" overview open $bad
 done
@@ -18,14 +18,14 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" overview close || fail "overview close was not idempotent"
 	"$SHALEC_BIN" overview toggle || fail "overview toggle open failed"
 	"$SHALEC_BIN" overview toggle || fail "overview toggle close failed"
-	"$SHALEC_BIN" overview open --mode expose --layout natural \
-		--filter current-desktop || fail "natural expose open failed"
-	"$SHALEC_BIN" overview close || fail "natural expose close failed"
+	"$SHALEC_BIN" overview open --mode expose \
+		--filter current-desktop || fail "expose open failed"
+	"$SHALEC_BIN" overview close || fail "expose close failed"
 	# Close animates (~200 ms) and has no observable end state, so wait out its time.
 	# Let close finish so the next command validates a fresh switch session,
 	# rather than intentionally reversing the in-flight transition.
 	sleep 0.3
-	"$SHALEC_BIN" overview open --mode switch --layout grid --reverse ||
+	"$SHALEC_BIN" overview open --mode switch --reverse ||
 		fail "reverse switch open failed"
 	"$SHALEC_BIN" overview close || fail "switch close failed"
 
