@@ -40,11 +40,18 @@ void shale_arrangement_finish(struct shale_arrangement *arrangement) {
 	*arrangement = (struct shale_arrangement){0};
 }
 
-/* For "any": the first connected screen, which stays the same while the focus moves. */
+/* For "any": the primary screen, or the first connected one. Neither changes with the focus. */
 static shale_id place_anywhere(const struct shale_model *model,
 			       const struct shale_section *section) {
+	if (shale_section_is_unopened(section)) {
+		return 0;
+	}
+	const struct shale_screen *primary = shale_screen_find(model, model->primary);
+	if (primary != NULL && primary->connected) {
+		return primary->id;
+	}
 	shale_for_each(struct shale_screen, screen, &model->screens) {
-		if (screen->connected && !shale_section_is_unopened(section)) {
+		if (screen->connected) {
 			return screen->id;
 		}
 	}
@@ -305,7 +312,7 @@ static shale_id monocle_window(const struct shale_model *model, shale_id section
 	const struct shale_window *front = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->section == section && shale_window_is_tiled(window) &&
-		    (front == NULL || window->focused > front->focused)) {
+		    !window->hidden && (front == NULL || window->focused > front->focused)) {
 			front = window;
 		}
 	}
@@ -320,19 +327,20 @@ static void place_window(const struct shale_model *model, const struct shale_win
 	const struct shale_screen *screen = shale_screen_find(model, section->screen);
 	struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
 	place->screen = section->screen;
-	place->visible = section->visible;
+	place->visible = section->visible && !window->hidden;
 	if (window->fullscreen != 0) {
 		place->box = screen != NULL ? screen->box : PARKED_AREA;
 		return;
 	}
 	if (window->mode == SHALE_WINDOW_FLOATING) {
-		place->visible = section->visible || (window->sticky && screen != NULL);
+		place->visible =
+		    !window->hidden && (section->visible || (window->sticky && screen != NULL));
 		place->box =
 		    float_window(model, window, screen != NULL ? screen->area : PARKED_AREA);
 		return;
 	}
 	if (section->monocle != 0) {
-		place->visible = section->visible && section->monocle == window->id;
+		place->visible = place->visible && section->monocle == window->id;
 		place->box = section->area;
 	}
 	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
@@ -344,7 +352,15 @@ static uint64_t front_since(const struct shale_window *window) {
 	return window->focused > window->fullscreen ? window->focused : window->fullscreen;
 }
 
-/* The newest fullscreen window of a screen covers the other ones. */
+bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
+			       shale_id ancestor) {
+	while (window != NULL && window->id != ancestor) {
+		window = shale_window_find(model, window->parent);
+	}
+	return window != NULL;
+}
+
+/* The newest fullscreen window of a screen covers the other ones, but not its dialogs. */
 static void place_covers(const struct shale_model *model, struct shale_arrangement *result) {
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
@@ -361,7 +377,8 @@ static void place_covers(const struct shale_model *model, struct shale_arrangeme
 		struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
 		if (place->visible) {
 			shale_id cover = result->screens[shale_id_row(place->screen)].cover;
-			place->covered = cover != 0 && cover != window->id;
+			place->covered =
+			    cover != 0 && !shale_window_is_in_family(model, window, cover);
 		}
 	}
 }
@@ -369,22 +386,24 @@ static void place_covers(const struct shale_model *model, struct shale_arrangeme
 static const struct shale_screen *newest_screen(const struct shale_model *model) {
 	const struct shale_screen *newest = NULL;
 	shale_for_each(struct shale_screen, screen, &model->screens) {
-		if (screen->connected && (newest == NULL || screen->focused > newest->focused)) {
+		if (screen->connected &&
+		    (newest == NULL || screen->focused > newest->focused ||
+		     (screen->focused == newest->focused && screen->id == model->primary))) {
 			newest = screen;
 		}
 	}
 	return newest;
 }
 
-/* The newest window of the workspace that the screen shows. A sticky window of another workspace is
- * only a guest there. */
+/* The newest window of the workspace that the screen shows, not below a fullscreen one. A sticky
+ * window of another workspace is only a guest there. */
 static const struct shale_window *newest_window(const struct shale_model *model,
 						const struct shale_arrangement *result,
 						shale_id screen) {
 	const struct shale_window *newest = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
-		if (place->visible && place->screen == screen &&
+		if (place->visible && !place->covered && place->screen == screen &&
 		    result->sections[shale_id_row(window->section)].visible &&
 		    (newest == NULL || window->focused > newest->focused)) {
 			newest = window;
@@ -393,8 +412,7 @@ static const struct shale_window *newest_window(const struct shale_model *model,
 	return newest;
 }
 
-/* 6. The stored focus if it is visible, else the newest screen: its fullscreen window, or its
- * newest window. */
+/* 6. The stored focus if it is visible, else the newest screen: its newest window. */
 static void place_focus(const struct shale_model *model, struct shale_arrangement *result) {
 	const struct shale_screen *screen = newest_screen(model);
 	const struct shale_window *focus = shale_window_find(model, model->focus);
@@ -420,9 +438,6 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	const struct shale_screen_place *shown =
 	    &result->screens[shale_id_row(result->focus_screen)];
 	const struct shale_window *newest = newest_window(model, result, result->focus_screen);
-	if (result->focus == 0) {
-		result->focus = shown->cover;
-	}
 	if (result->focus == 0 && newest != NULL) {
 		result->focus = newest->id;
 	}

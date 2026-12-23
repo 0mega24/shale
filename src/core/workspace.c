@@ -41,6 +41,39 @@ static void open_on_unlisted(struct shale_model *model, shale_id id) {
 	}
 }
 
+/* The first workspace that no screen shows, if possible one without a window: what is in it could
+ * be private, and the screen a projector. */
+static shale_id find_hidden(const struct shale_model *model) {
+	const struct shale_section *best = NULL;
+	bool best_used = false;
+	shale_for_each(struct shale_section, section, &model->sections) {
+		bool shown = false, used = false;
+		shale_for_each(struct shale_section, other, &model->sections) {
+			if (other->workspace == section->workspace) {
+				shown |= model->now.sections[shale_id_row(other->id)].visible;
+			}
+		}
+		shale_for_each(struct shale_window, window, &model->windows) {
+			const struct shale_section *at = shale_section_find(model, window->section);
+			used |= at != NULL && at->workspace == section->workspace;
+		}
+		if (!shown && (best == NULL || used < best_used ||
+			       (used == best_used && section->order < best->order))) {
+			best = section;
+			best_used = used;
+		}
+	}
+	return best != NULL ? best->workspace : 0;
+}
+
+void shale_workspace_fill_blank(struct shale_model *model) {
+	shale_id screen = model->now.focus_screen;
+	if (screen != 0 && model->now.screens[shale_id_row(screen)].workspace == 0 &&
+	    !shale_screen_is_listed(model, screen)) {
+		shale_workspace_show(model, find_hidden(model));
+	}
+}
+
 bool shale_workspace_show(struct shale_model *model, shale_id id) {
 	shale_id section = shale_section_find_for(model, &model->now, id, model->now.focus_screen);
 	if (id == 0 || section == 0) {

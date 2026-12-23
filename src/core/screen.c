@@ -124,6 +124,15 @@ bool shale_screen_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
+bool shale_screen_set_primary(struct shale_model *model, shale_id id) {
+	if (model->primary == id || (id != 0 && shale_screen_find(model, id) == NULL)) {
+		return false;
+	}
+	model->primary = id;
+	shale_model_update(model);
+	return true;
+}
+
 shale_id shale_screen_find_newest(const struct shale_model *model) {
 	const struct shale_screen *newest = shale_screen_find(model, model->now.focus_screen);
 	if (newest != NULL) {
