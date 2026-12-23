@@ -251,11 +251,12 @@ struct capture_session {
 };
 
 /* The window outlives its sessions: it destroys its capture source, which ends them, before it is
- * freed. The next output frame updates the suspended state. */
+ * freed. */
 static void capture_session_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct capture_session *session = wl_container_of(listener, session, destroy);
 	session->toplevel->capture_sessions--;
+	shale_events_mark_window(session->toplevel);
 	shale_output_schedule_all_frames(session->toplevel->server);
 	wl_list_remove(&session->destroy.link);
 	free(session);
@@ -275,6 +276,7 @@ static void handle_new_capture_session(struct wl_listener *listener, void *data)
 		session->destroy.notify = capture_session_destroyed;
 		wl_signal_add(&wlr_session->events.destroy, &session->destroy);
 		toplevel->capture_sessions++;
+		shale_events_mark_window(toplevel);
 		shale_output_schedule_all_frames(server);
 		return;
 	}

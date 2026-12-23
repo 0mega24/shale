@@ -27,22 +27,25 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 	shale_overview_request_rebuild(s);
 	shale_output_schedule_all_frames(s);
 }
-void shale_toplevel_update_window_state(struct shale_toplevel *top) {
+bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	if (!top->node) {
-		return;
+		return false;
 	}
 	struct shale_desktop *d = shale_toplevel_desktop(top);
 	if (!d || !d->monitor) {
-		return;
+		return false;
 	}
+	bool changed = false;
 	struct wlr_box box = shale_desktop_layout_rect(d);
 	if (top->maximized && top->node->state != NODE_FULLSCREEN) {
 		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
+			changed = true;
 		}
 		if (memcmp(&top->node->rectangle, &box, sizeof(box)) != 0) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
 			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
+			changed = true;
 		}
 	}
 	if (top->xdg_toplevel) {
@@ -50,6 +53,7 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 			top->last_bounds_width = box.width;
 			top->last_bounds_height = box.height;
 			wlr_xdg_toplevel_set_bounds(top->xdg_toplevel, box.width, box.height);
+			changed = true;
 		}
 		bool hidden = top->minimized || !top->scene_tree->node.enabled;
 		bool suspended =
@@ -57,8 +61,10 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 		if (suspended != top->last_suspended) {
 			top->last_suspended = suspended;
 			wlr_xdg_toplevel_set_suspended(top->xdg_toplevel, suspended);
+			changed = true;
 		}
 	}
+	return changed;
 }
 void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	if (!top) {

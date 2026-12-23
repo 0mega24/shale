@@ -157,8 +157,37 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 	}
 }
 
+/* What follows the windows and the input. True: something was behind. */
+static bool sync_followers(struct shale_server *server) {
+	bool changed = shale_popups_sync(server);
+	changed |= shale_input_method_update_popups(server);
+	if (shale_input_is_modal(server)) {
+		changed |= shale_dnd_cancel(server);
+	}
+	changed |= shale_transient_seats_update(server);
+	return shale_protocols_update_idle(server) || changed;
+}
+
+/* Before the records are compared: a maximized window takes its new box here. */
+static void sync_marked(struct shale_events *events) {
+	if (events->marked & (SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS)) {
+		struct shale_toplevel *toplevel;
+		wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
+			shale_toplevel_sync(toplevel);
+		}
+	}
+	/* The list can grow here. */
+	for (size_t i = 0; i < events->window_count; i++) {
+		if (events->windows[i].toplevel != NULL) {
+			shale_toplevel_sync(events->windows[i].toplevel);
+		}
+	}
+	sync_followers(events->server);
+}
+
 static void end_turn(void *data) {
 	struct shale_events *events = data;
+	sync_marked(events);
 	/* The focus is one small record, and a turn that marks something else can move it too. */
 	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS;
 	events->marked = 0;
@@ -188,6 +217,21 @@ static int check_turn(void *data) {
 	struct shale_events *events = data;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
 		compare(events, kind, false);
+	}
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
+		if (shale_toplevel_sync(toplevel)) {
+			shale_log_error("events: window %u changed for its client or the bars, and "
+					"nobody called shale_events_mark",
+					toplevel->id);
+			abort();
+		}
+	}
+	if (sync_followers(events->server)) {
+		shale_log_error(
+		    "events: what follows the windows (sync_followers) is behind, and nobody "
+		    "called shale_events_mark");
+		abort();
 	}
 	return 0;
 }

@@ -3,7 +3,8 @@
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
 screen or on none, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
-get the focus.
+get the focus. A scene in which nothing changes draws no frame, also in the overview, under the labels, with
+a mirror and while it is locked.
 
 random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
 check its own model after each command, and the sanitizer build stops at the first memory error."""
@@ -11,6 +12,7 @@ import os
 import random
 import signal
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -202,6 +204,16 @@ class Walk:
         assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
         focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
         return screens, sections, windows, scratch, window, focused, self.stream.session
+
+    def check_rest(self, scene):
+        """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""
+        end = time.monotonic() + 5
+        frames = None
+        while frames != (now := [self.session.query('--perf')['frames'],
+                                 [m.get('mirror_frames') for m in self.session.query('-M', '--json')]]):
+            assert time.monotonic() < end, f'shale does not stop drawing: {scene}'
+            frames = now
+            time.sleep(.1)
 
     def on_screen(self, window):
         return any(m['id'] == window['monitor']['id'] for m in self.screens())
@@ -425,7 +437,21 @@ class Walk:
                 self.promote(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
+        self.check_rest('a desktop')
+        for scene, begin, end in REST:
+            self.session.ipc(*begin)
+            self.check_rest(scene)
+            self.session.ipc(*end)
+        if self.shown() and self.try_ipc('easymotion'):
+            self.check_rest('the labels')
+        self.lock()  # ends the labels
+        self.check_rest('a lock')
+        self.lock()
 
+
+# Scenes at rest: how each begins and ends.
+REST = [('the overview', ('overview', 'open'), ('overview', 'close')),
+        ('a mirror', ('monitor', 'DP-2', '--mirror', 'DP-1'), ('monitor', 'DP-2', '--mirror', 'off'))]
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
                 Walk.focus: 3, Walk.desktops: 3, Walk.plug: 2, Walk.unplug: 1, Walk.replug: 3,
@@ -453,6 +479,8 @@ def main():
                     continue
                 done[-1] = f'{step.__name__} {result}'
                 walk.check()
+                if len(done) % 10 == 0:
+                    walk.check_rest(done[-1])
             done.append('finish')
             walk.finish()
     except BaseException:

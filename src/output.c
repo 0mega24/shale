@@ -204,6 +204,7 @@ void shale_output_schedule_all_frames(struct shale_server *server) {
 	}
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
+		output->mirror_stale = true;
 		wlr_output_schedule_frame(output->wlr_output);
 	}
 }
@@ -302,6 +303,7 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 		output->power_animation.active = false;
 		return;
 	}
+	output->mirror_stale = true;
 	wlr_output_schedule_frame(output->wlr_output);
 }
 
@@ -657,15 +659,6 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	    output->mirror_source == NULL) {
 		wlr_output_create_global(output->wlr_output, output->server->wl_display);
 	}
-	shale_session_lock_output_update(output);
-	shale_session_lock_restack(output->server);
-	shale_shell_update(output->server);
-	shale_protocols_update_idle(output->server);
-	shale_dnd_update(output->server);
-	shale_transient_seats_update(output->server);
-	shale_input_method_update_popups(output->server);
-	shale_easymotion_ensure_on_top(output->server);
-	shale_overview_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);
 	animation_active |= shale_idle_tick(output->server, shale_now_msec());
 	animation_active |= shale_output_power_tick(output, shale_now_msec());
@@ -685,12 +678,13 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		output->lock_frame_pending = true;
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
 	}
-	shale_syncobj_track_scene(output->server);
 	shale_fx_blur_prepare_output(output);
 	bool needs_render =
 	    output->scene_output != NULL && wlr_scene_output_needs_frame(output->scene_output);
 	uint64_t damage_px = 0;
 	if (needs_render) {
+		/* A buffer that is new in the scene always has damage. */
+		shale_syncobj_track_scene(output->server);
 		int n = 0;
 		const pixman_box32_t *rects = pixman_region32_rectangles(
 		    &output->scene_output->WLR_PRIVATE.pending_commit_damage, &n);

@@ -8,7 +8,9 @@ scripts/bench.py BEFORE_BUILD_DIR AFTER_BUILD_DIR   # in the Nix shell: two buil
 ```
 
 It uses the software renderer. `WLR_RENDERER_FORCE_SOFTWARE=0` takes the GPU, and
-`WLR_RENDER_DRM_DEVICE=/dev/dri/renderD<N>` picks one. The session is headless and has its own
+`WLR_RENDER_DRM_DEVICE=/dev/dri/renderD<N>` picks one. The Nix shell knows only Mesa: for NVIDIA also set
+`LD_LIBRARY_PATH=/run/opengl-driver/lib`, and point `GBM_BACKENDS_PATH` and
+`__EGL_VENDOR_LIBRARY_FILENAMES` into `/run/opengl-driver`. The session is headless and has its own
 runtime folder, so a live session does not notice it.
 
 | Number | What it is |
@@ -45,3 +47,15 @@ run while the machine was quiet. The largest difference is 6 %. While another bu
 
 One minute at rest, 3 outputs and 30 windows: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
 500 windows opened and closed: 52300 KiB before and after, 53 open files before and after.
+
+The same main on an RTX 5060, headless, load 1.7:
+
+| Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |
+|---|---|---|---|
+| 1 | 5 | 1.796 | 1.80 |
+| 1 | 30 | 1.461 | 1.46 |
+| 3 | 5 | 1.988 | 1.99 |
+| 3 | 30 | 1.765 | 1.77 |
+
+One minute at rest: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
+500 windows opened and closed: 79508 KiB before and after, 71 open files before and after.

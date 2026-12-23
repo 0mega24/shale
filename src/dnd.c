@@ -71,10 +71,13 @@ void shale_drag_cancel(struct wlr_drag *drag) {
 		drag->keyboard_grab.interface->cancel(&drag->keyboard_grab);
 	}
 }
-void shale_dnd_cancel(struct shale_server *s) {
+bool shale_dnd_cancel(struct shale_server *s) {
+	bool cancelled = false;
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
+		cancelled |= d->drag != NULL;
 		shale_drag_cancel(d->drag);
 	}
+	return cancelled;
 }
 void shale_dnd_update(struct shale_server *s) {
 	if (shale_input_is_modal(s)) {
