@@ -160,7 +160,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `rule()` state, desktop, flags and the other options | Next window |
 | `role()`, `group()` | At once. One changed line sets all roles and groups of the file again |
 | `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up |
-| `bind()`, `bindings.*` | Next key press. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
+| `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
 | `preview.max_fps` | At once |
 | `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
@@ -216,6 +216,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | API | Accepted form | Effect |
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
+| `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window`, the `focus` or the `session`: [hooks](#hooks). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -253,7 +254,7 @@ config error that names the line and skips the item; no value is cut. The
 
 ### Functions
 
-`bind` and `on` take a Lua function.
+`bind`, `gesture` and `on` take a Lua function.
 
 ```lua
 bind("super+Return", function()
