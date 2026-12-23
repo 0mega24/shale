@@ -231,6 +231,30 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->config_changes = server->config_loads + server->config_call_errors;
 }
 
+static void add_card(uint32_t window, const struct wlr_box *box, void *data) {
+	struct shale_card_record *r = shale_records_add(data, window);
+	r->box = *box;
+}
+
+static void collect_cards(struct shale_server *server, const struct shale_records *was,
+			  struct shale_records *now) {
+	(void)was;
+	shale_overview_for_each_card(server, add_card, now);
+}
+
+static void collect_overview(struct shale_server *server, const struct shale_records *was,
+			     struct shale_records *now) {
+	(void)was;
+	if (!shale_overview_is_open(server)) {
+		return;
+	}
+	struct shale_overview_record *r = shale_records_add(now, 1);
+	r->mode = server->overview.mode;
+	r->filter = server->overview.filter;
+	r->search = server->overview.search;
+	r->selected = shale_overview_get_selected(server);
+}
+
 static const struct ipc_name modes[] = {
     {SHALE_MODE_TILED, "tiled"},
     {SHALE_MODE_PSEUDO_TILED, "pseudo_tiled"},
@@ -302,6 +326,16 @@ static const struct shale_record_field session_fields[] = {
     NAMED(session, config_changes, CONFIG, "config"),
 };
 
+static const struct shale_record_field card_fields[] = {
+    FIELD(card, box, BOX),
+};
+static const struct shale_record_field overview_fields[] = {
+    FIELD(overview, mode, TEXT),
+    FIELD(overview, filter, TEXT),
+    FIELD(overview, search, TEXT),
+    FIELD(overview, selected, ID),
+};
+
 #define TYPE(word, single, collect)                                                                \
 	{#word,		sizeof(struct shale_##word##_record),                                      \
 	 word##_fields, sizeof(word##_fields) / sizeof(word##_fields[0]),                          \
@@ -314,4 +348,6 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_WINDOW] = TYPE(window, false, collect_windows),
     [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
     [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),
+    [SHALE_RECORD_CARD] = TYPE(card, false, collect_cards),
+    [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
 };

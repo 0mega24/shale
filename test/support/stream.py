@@ -3,8 +3,8 @@ import json
 import select
 import socket
 
-KINDS = ('screens', 'workspaces', 'sections', 'windows')
-SINGLES = ('focus', 'session')
+KINDS = ('screens', 'workspaces', 'sections', 'windows', 'cards')
+SINGLES = ('focus', 'session', 'overview')
 
 
 class Stream:
@@ -48,7 +48,7 @@ class Stream:
                 setattr(self, key, message[key])
         else:
             assert message['type'] == 'patch' and message['revision'] > self.revision, message
-            assert any(message.get(key) for key in (*KINDS, *SINGLES)), 'an empty patch'
+            assert any(message.get(key, {}) != {} for key in (*KINDS, *SINGLES)), 'an empty patch'
             for kind in KINDS:
                 for key, value in message.get(kind, {}).items():
                     if value is None:

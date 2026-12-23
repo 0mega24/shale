@@ -10,6 +10,9 @@
 struct yyjson_val;
 struct yyjson_mut_doc;
 
+/* These have records only while a client of the stream or a hook follows them. */
+#define SHALE_EVENTS_ON_DEMAND (SHALE_EVENTS_CARDS | SHALE_EVENTS_OVERVIEW)
+
 struct marked_window {
 	uint32_t id;
 	struct shale_toplevel *toplevel; /* NULL = destroyed since */
@@ -24,7 +27,9 @@ struct shale_events {
 	unsigned int marked;				  /* bits of enum shale_record_kind */
 	struct marked_window *windows;			  /* each marked window once */
 	size_t window_count, window_capacity;
-	char *stacks; /* what the screen records of a compare step borrow */
+	char *stacks;  /* what the screen records of a compare step borrow */
+	int watchers;  /* clients of the stream that get the state */
+	bool followed; /* there are records of SHALE_EVENTS_ON_DEMAND */
 	struct wl_event_source *idle, *check;
 	struct shale_stream *stream; /* NULL: not started */
 };
