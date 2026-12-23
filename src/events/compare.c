@@ -199,8 +199,7 @@ static void sync_marked(struct shale_events *events) {
 	sync_followers(events->server);
 }
 
-static void end_turn(void *data) {
-	struct shale_events *events = data;
+static void take_turn(struct shale_events *events) {
 	sync_marked(events);
 	/* These are few, and any other change can move the focus or change a stack. */
 	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_SCREENS;
@@ -224,6 +223,19 @@ static void end_turn(void *data) {
 		events->revision++;
 	}
 	shale_stream_publish(events); /* also without a change: a command can wait for its answer */
+}
+
+static void end_turn(void *data) {
+	struct shale_events *events = data;
+	take_turn(events);
+	shale_lua_run_hooks(events->server, true);
+	if (events->idle != NULL) {
+		/* What a hook changed is a turn of its own and calls no hook, or it could go on
+		 * for ever. */
+		wl_event_source_remove(events->idle);
+		take_turn(events);
+		shale_lua_run_hooks(events->server, false);
+	}
 }
 
 /* libwayland calls this after each turn, when all idle sources ran. */

@@ -8,9 +8,29 @@
 #include <wlr/util/transform.h>
 #include "shale.h"
 
+/* What the scene helper of wlroots takes from a surface at each commit. */
+struct surface_form {
+	int width, height;
+	struct wlr_fbox source;
+	enum wl_output_transform transform;
+	float alpha;
+	pixman_region32_t opaque;
+};
+
+/* What is on the screen. */
+struct shown_form {
+	int x, y, width, height;
+	struct wlr_fbox source;
+	float opacity;
+	pixman_region32_t opaque;
+};
+
 struct buffer_effects {
 	struct wlr_addon addon;
-	struct wl_listener commit;
+	struct wl_listener before_commit, after_commit;
+	struct surface_form form;
+	struct shown_form shown;
+	bool form_valid, kept;
 	struct wlr_scene_buffer *buffer;
 	float opacity;
 	struct wlr_box clip, original_box, crop;
@@ -22,8 +42,11 @@ struct buffer_effects {
 
 static void effects_destroy(struct wlr_addon *addon) {
 	struct buffer_effects *effects = wl_container_of(addon, effects, addon);
-	wl_list_remove(&effects->commit.link);
+	wl_list_remove(&effects->before_commit.link);
+	wl_list_remove(&effects->after_commit.link);
 	pixman_region32_fini(&effects->opaque);
+	pixman_region32_fini(&effects->form.opaque);
+	pixman_region32_fini(&effects->shown.opaque);
 	wlr_addon_finish(addon);
 	free(effects);
 }
@@ -33,24 +56,94 @@ static const struct wlr_addon_interface effects_impl = {
     .destroy = effects_destroy,
 };
 
+static float surface_alpha(struct wlr_surface *surface) {
+	const struct wlr_alpha_modifier_surface_v1_state *alpha =
+	    wlr_alpha_modifier_v1_get_surface_state(surface);
+	return alpha != NULL ? (float)alpha->multiplier : 1.0f;
+}
+
 static void update_opacity(struct buffer_effects *effects) {
-	float client_alpha = 1.0f;
 	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(effects->buffer);
-	if (surface != NULL) {
-		const struct wlr_alpha_modifier_surface_v1_state *alpha =
-		    wlr_alpha_modifier_v1_get_surface_state(surface->surface);
-		if (alpha != NULL) {
-			client_alpha = (float)alpha->multiplier;
-		}
-	}
+	float client_alpha = surface != NULL ? surface_alpha(surface->surface) : 1.0f;
 	wlr_scene_buffer_set_opacity(effects->buffer, effects->opacity * client_alpha);
 }
 
-static void effects_committed(struct wl_listener *listener, void *data) {
+/* Takes the form of the surface. Returns whether it is the same as at the last commit. */
+static bool take_form(struct surface_form *form, struct wlr_surface *surface) {
+	struct wlr_fbox source;
+	wlr_surface_get_buffer_source_box(surface, &source);
+	const struct wlr_surface_state *now = &surface->current;
+	float alpha = surface_alpha(surface);
+	bool same = form->width == now->width && form->height == now->height &&
+		    form->transform == now->transform && form->alpha == alpha &&
+		    wlr_fbox_equal(&form->source, &source) &&
+		    pixman_region32_equal(&form->opaque, &surface->opaque_region);
+	form->width = now->width;
+	form->height = now->height;
+	form->transform = now->transform;
+	form->alpha = alpha;
+	form->source = source;
+	pixman_region32_copy(&form->opaque, &surface->opaque_region);
+	return same;
+}
+
+/* At each commit the scene helper of wlroots puts back the size, the crop and the opacity of the
+ * client, and shale sets its own again. Each of these steps redraws the whole window, also when
+ * only a cursor blinks. So when the client keeps its form, the helper finds its own values here and
+ * changes nothing but the pixels, and after_commit puts back what is on the screen. That writes the
+ * fields and not the setters: the setters are what redraws. */
+static void before_commit(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct buffer_effects *effects = wl_container_of(listener, effects, commit);
-	/* The wlroots scene helper has just replaced source/destination state.
-	 */
+	struct buffer_effects *effects = wl_container_of(listener, effects, before_commit);
+	struct wlr_scene_buffer *buffer = effects->buffer;
+	struct wlr_surface *surface = wlr_scene_surface_try_from_buffer(buffer)->surface;
+	struct surface_form *form = &effects->form;
+	bool same = take_form(form, surface) && effects->form_valid;
+	effects->form_valid = true;
+	struct wlr_box uncropped = {buffer->node.x, buffer->node.y, buffer->dst_width,
+				    buffer->dst_height};
+	if (effects->cropped) {
+		uncropped = effects->original_box;
+	}
+	/* A scaled window is in an animation and is drawn again anyway. */
+	effects->kept = same && !effects->hidden && buffer->buffer != NULL &&
+			surface->buffer != NULL && uncropped.width == form->width &&
+			uncropped.height == form->height;
+	if (!effects->kept) {
+		return;
+	}
+	struct shown_form *shown = &effects->shown;
+	shown->x = buffer->node.x;
+	shown->y = buffer->node.y;
+	shown->width = buffer->dst_width;
+	shown->height = buffer->dst_height;
+	shown->source = buffer->src_box;
+	shown->opacity = buffer->opacity;
+	pixman_region32_copy(&shown->opaque, &buffer->opaque_region);
+	buffer->node.x = uncropped.x;
+	buffer->node.y = uncropped.y;
+	buffer->dst_width = form->width;
+	buffer->dst_height = form->height;
+	buffer->src_box = form->source;
+	buffer->opacity = form->alpha;
+	pixman_region32_copy(&buffer->opaque_region, &form->opaque);
+}
+
+static void after_commit(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct buffer_effects *effects = wl_container_of(listener, effects, after_commit);
+	if (effects->kept) {
+		struct wlr_scene_buffer *buffer = effects->buffer;
+		const struct shown_form *shown = &effects->shown;
+		buffer->node.x = shown->x;
+		buffer->node.y = shown->y;
+		buffer->dst_width = shown->width;
+		buffer->dst_height = shown->height;
+		buffer->src_box = shown->source;
+		buffer->opacity = shown->opacity;
+		pixman_region32_copy(&buffer->opaque_region, &shown->opaque);
+		return;
+	}
 	effects->cropped = false;
 	if (effects->hidden) {
 		wlr_scene_node_set_enabled(&effects->buffer->node, true);
@@ -69,16 +162,25 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	effects->buffer = buffer;
 	effects->opacity = 1.0f;
 	pixman_region32_init(&effects->opaque);
-	wl_list_init(&effects->commit.link);
+	pixman_region32_init(&effects->form.opaque);
+	pixman_region32_init(&effects->shown.opaque);
+	wl_list_init(&effects->before_commit.link);
+	wl_list_init(&effects->after_commit.link);
 	/* The buffer addon owns this state and removes its surface listener. */
 	wlr_addon_init(&effects->addon, &buffer->node.addons, NULL, &effects_impl);
 	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(buffer);
 	if (surface != NULL) {
-		effects->commit.notify = effects_committed;
-		wl_signal_add(&surface->surface->events.commit, &effects->commit);
+		struct wl_list *helper = &surface->WLR_PRIVATE.surface_commit.link;
+		effects->before_commit.notify = before_commit;
+		wl_list_insert(helper->prev, &effects->before_commit.link);
+		effects->after_commit.notify = after_commit;
+		wl_list_insert(helper, &effects->after_commit.link);
 	}
 	return effects;
 }
+
+/* Whether the last commit left the form of the window on the screen as it was. */
+bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer) { return get_effects(buffer)->kept; }
 
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity) {
 	struct buffer_effects *effects = get_effects(buffer);
@@ -117,12 +219,13 @@ void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer) {
 	effects->cropped = false;
 }
 
-void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
-					const struct wlr_box *clip) {
+void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					struct fx_corner_radii corners) {
 	struct buffer_effects *effects = get_effects(buffer);
 	shale_scene_buffer_restore_clip(buffer);
 	effects->clip = clip ? *clip : (struct wlr_box){0};
 	if (wlr_box_empty(&effects->clip) || buffer->buffer == NULL) {
+		wlr_scene_buffer_set_corner_radii(buffer, corners);
 		return;
 	}
 	int width = buffer->dst_width, height = buffer->dst_height;
@@ -148,7 +251,7 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	bool needs_crop = !wlr_box_equal(&crop, &bounds);
 	effects->original_box = (struct wlr_box){buffer->node.x, buffer->node.y, width, height};
 	effects->source = buffer->src_box;
-	effects->corners = buffer->corners;
+	effects->corners = corners;
 	effects->crop = crop;
 	pixman_region32_copy(&effects->opaque, &buffer->opaque_region);
 	struct wlr_fbox source = buffer->src_box;

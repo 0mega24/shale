@@ -11,8 +11,6 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-#include "pointer-constraints-unstable-v1-client-protocol.h"
-#include "pointer_log.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -27,12 +25,7 @@ static bool suspended;
 static double pointer_x, pointer_y;
 static int configured_width, configured_height;
 static struct wl_surface *resizing_surface; /* draws at each configured size */
-static struct xdg_surface *resizing_xdg;
-static struct xdg_toplevel *resizing_toplevel;
-static struct wl_seat *seat;
-static struct wl_pointer *seat_pointer;
-static const char *pointer_action; /* SHALE_HEADLESS_POINTER */
-static struct zwp_pointer_constraints_v1 *constraints;
+static const char *pointer_action;	    /* SHALE_HEADLESS_POINTER */
 static struct zxdg_decoration_manager_v1 *decoration_manager;
 
 static void benchmark_frame_done(void *data, struct wl_callback *callback, uint32_t time) {
@@ -130,9 +123,7 @@ static const struct xdg_wm_base_listener wm_base_listener = {
 };
 
 /* SHALE_HEADLESS_POINTER: draw at the configured size, and print each enter, leave, release and the
- * place of each press. With the value "maximize" each press also maximizes or restores the window,
- * with "resize" it starts a resize of the bottom right corner. With "lock" the client locks the
- * pointer. */
+ * place of each press. */
 static void note(const char *event) {
 	puts(event);
 	fflush(stdout);
@@ -165,75 +156,16 @@ static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time
 	pointer_enter(data, pointer, time, NULL, x, y);
 }
 
-static struct xdg_popup *menu;
-static struct xdg_surface *menu_xdg;
-static struct wl_surface *menu_surface;
-
-static void menu_configure(void *data, struct xdg_surface *xdg, uint32_t serial) {
-	(void)data;
-	xdg_surface_ack_configure(xdg, serial);
-	wl_surface_attach(menu_surface, make_buffer(40, 40), 0, 0);
-	wl_surface_commit(menu_surface);
-	wl_display_roundtrip(wl_proxy_get_display((struct wl_proxy *)xdg));
-	note("menu");
-}
-
-static const struct xdg_surface_listener menu_xdg_listener = {.configure = menu_configure};
-
-static void menu_place(void *data, struct xdg_popup *popup, int32_t x, int32_t y, int32_t w,
-		       int32_t h) {
-	(void)data, (void)popup, (void)x, (void)y, (void)w, (void)h;
-}
-
-static void menu_done(void *data, struct xdg_popup *popup) {
-	(void)data;
-	xdg_popup_destroy(popup);
-	xdg_surface_destroy(menu_xdg);
-	wl_surface_destroy(menu_surface);
-	menu = NULL;
-	note("menu closed");
-}
-
-static const struct xdg_popup_listener menu_listener = {.configure = menu_place,
-							.popup_done = menu_done};
-
-/* A 40x40 menu with a grab, in the corner of the window; it closes when the compositor says so. */
-static void menu_open(uint32_t serial) {
-	struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
-	xdg_positioner_set_size(positioner, 40, 40);
-	xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
-	xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
-	xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
-	menu_surface = wl_compositor_create_surface(compositor);
-	menu_xdg = xdg_wm_base_get_xdg_surface(wm_base, menu_surface);
-	xdg_surface_add_listener(menu_xdg, &menu_xdg_listener, NULL);
-	menu = xdg_surface_get_popup(menu_xdg, resizing_xdg, positioner);
-	xdg_popup_add_listener(menu, &menu_listener, NULL);
-	xdg_popup_grab(menu, seat, serial);
-	xdg_positioner_destroy(positioner);
-	wl_surface_commit(menu_surface);
-}
-
 static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t serial, uint32_t time,
 			   uint32_t button, uint32_t state) {
 	(void)data;
 	(void)pointer;
+	(void)serial;
 	(void)time;
 	(void)button;
 	if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		printf("press %g %g\n", pointer_x, pointer_y);
 		fflush(stdout);
-		static bool maximized;
-		if (strcmp(pointer_action, "resize") == 0) {
-			xdg_toplevel_resize(resizing_toplevel, seat, serial,
-					    XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT);
-		} else if (strcmp(pointer_action, "maximize") == 0) {
-			maximized = !maximized;
-			(maximized ? xdg_toplevel_set_maximized
-				   : xdg_toplevel_unset_maximized)(resizing_toplevel);
-		} else if (strcmp(pointer_action, "menu") == 0 && menu == NULL) {
-			menu_open(serial);
-		}
 	} else {
 		note("release");
 	}
@@ -248,23 +180,6 @@ static void pointer_axis(void *data, struct wl_pointer *pointer, uint32_t time, 
 	(void)value;
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
-
-static void pointer_locked(void *data, struct zwp_locked_pointer_v1 *lock) {
-	(void)data;
-	(void)lock;
-	note("locked");
-}
-
-static void pointer_unlocked(void *data, struct zwp_locked_pointer_v1 *lock) {
-	(void)data;
-	(void)lock;
-	note("unlocked");
-}
-
-static const struct zwp_locked_pointer_v1_listener lock_listener = {
-    .locked = pointer_locked,
-    .unlocked = pointer_unlocked,
-};
 
 static const struct wl_pointer_listener pointer_listener = {
     .enter = pointer_enter,
@@ -289,13 +204,9 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	} else if (strcmp(interface, wl_seat_interface.name) == 0 && pointer_action != NULL) {
-		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
-		seat_pointer = wl_seat_get_pointer(seat);
-		wl_pointer_add_listener(seat_pointer, &pointer_listener, NULL);
+		struct wl_seat *seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+		wl_pointer_add_listener(wl_seat_get_pointer(seat), &pointer_listener, NULL);
 		wl_seat_get_keyboard(seat); /* WAYLAND_DEBUG shows its events */
-	} else if (strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
-		constraints =
-		    wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1);
 	} else if (strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0) {
 		decoration_manager =
 		    wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1);
@@ -417,7 +328,6 @@ int main(void) {
 		return 1;
 	}
 
-	pointer_log_start(display);
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, surface);
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, &configured);
@@ -457,8 +367,6 @@ int main(void) {
 	struct wl_buffer *buffer = make_buffer(buffer_width, buffer_height);
 	if (pointer_action != NULL) {
 		resizing_surface = surface;
-		resizing_xdg = xdg_surface;
-		resizing_toplevel = toplevel;
 		if (configured_width <= 0 || configured_height <= 0) { /* its own choice */
 			configured_width = buffer_width;
 			configured_height = buffer_height;
@@ -475,13 +383,6 @@ int main(void) {
 	fflush(stdout);
 	if (pointer_action != NULL) {
 		draw_configured_size();
-		if (strcmp(pointer_action, "lock") == 0) {
-			zwp_locked_pointer_v1_add_listener(
-			    zwp_pointer_constraints_v1_lock_pointer(
-				constraints, surface, seat_pointer, NULL,
-				ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT),
-			    &lock_listener, NULL);
-		}
 	}
 
 	/* Opt-in workloads for the blur and capture tests. "frames" reuses

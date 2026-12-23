@@ -59,9 +59,8 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, 
 	(void)sx;
 	(void)sy;
 
-	/* Keep compositor opacity separate from client alpha in our state. The
-	 * scene helper still resets the public buffer opacity on commits; see
-	 * docs/performance-and-polish.md for the remaining damage overhead. */
+	/* Keep compositor opacity separate from client alpha in our state: the
+	 * scene helper resets the public buffer opacity on commits. */
 	shale_scene_buffer_set_opacity(buffer, ctx->opacity);
 }
 
@@ -71,11 +70,13 @@ struct content_surface {
 	struct wlr_addon addon;
 	struct wl_listener commit;
 	struct shale_toplevel *toplevel;
+	struct wlr_scene_buffer *buffer;
 	wlr_scene_buffer_point_accepts_input_func_t accepts_input;
 	double scale_x, scale_y;
 	int radius;
 	bool transform_valid;
 	struct wlr_box transform_box, clip;
+	struct shale_ipoint placed; /* the node, after the crop */
 	struct wlr_fbox source;
 	enum wl_output_transform transform;
 };
@@ -238,7 +239,8 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	/* Registered after the scene helper: restore effects after it resets
 	 * the destination size and position, including on desynchronized
 	 * children. */
-	content->transform_valid = false;
+	content->transform_valid =
+	    content->transform_valid && shale_scene_buffer_kept(content->buffer);
 	shale_effects_apply_toplevel(content->toplevel);
 	if (content->toplevel->node != NULL) {
 		shale_overview_mark_dirty(content->toplevel->server, content->toplevel->node->id);
@@ -270,6 +272,7 @@ static struct content_surface *content_surface_get(struct shale_toplevel *toplev
 	shale_scene_buffer_restore_clip(buffer);
 	content = shale_xcalloc(1, sizeof(*content));
 	content->toplevel = toplevel;
+	content->buffer = buffer;
 	content->accepts_input = buffer->point_accepts_input;
 	wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
 	content->commit.notify = content_committed;
@@ -334,7 +337,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	 * state is identical. A client commit invalidates this cache because
 	 * the scene helper restores native geometry before our listener runs.
 	 */
-	if (content->transform_valid && wlr_box_equal(&content->transform_box, &box) &&
+	if (content->transform_valid && buffer->node.x == content->placed.x &&
+	    buffer->node.y == content->placed.y && wlr_box_equal(&content->transform_box, &box) &&
 	    wlr_box_equal(&content->clip, &clip) && wlr_fbox_equal(&content->source, &source) &&
 	    content->transform == surface->current.transform && content->radius == ctx->radius) {
 		return;
@@ -360,8 +364,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 			    (float)content->scale_y);
 	wlr_scene_buffer_set_opaque_region(buffer, &opaque);
 	pixman_region32_fini(&opaque);
-	wlr_scene_buffer_set_corner_radii(buffer, corner_radii_all(ctx->radius));
-	shale_scene_buffer_set_corner_clip(buffer, &clip);
+	shale_scene_buffer_set_corner_clip(buffer, &clip, corner_radii_all(ctx->radius));
+	content->placed = (struct shale_ipoint){buffer->node.x, buffer->node.y};
 }
 
 static void sync_content_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
@@ -414,6 +418,15 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
+	/* At each commit wlroots puts the buffer of the window at 0,0 of its tree, and that tree at
+	 * the negative offset of the geometry. So the padding is up here, and the buffer stays
+	 * there. */
+	if (toplevel->content_tree != NULL) {
+		int x = ctx.pad_x - (int)lround(geo.x * ctx.scale_x);
+		int y = ctx.pad_y - (int)lround(geo.y * ctx.scale_y);
+		wlr_scene_node_set_position(&toplevel->content_tree->node, geo.x + (x > 0 ? x : 0),
+					    geo.y + (y > 0 ? y : 0));
+	}
 	attach_content(toplevel, surface, &toplevel->scene_tree->node);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
 	shale_popups_sync(toplevel->server);
@@ -426,11 +439,6 @@ void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_bo
 	if (!shale_toplevel_scale_animating(toplevel)) {
 		sync_toplevel_content(toplevel, content.width, content.height, true);
 	}
-}
-
-static bool animation_equal(struct shale_animation_effect a, struct shale_animation_effect b) {
-	return a.window_open == b.window_open && a.window_close == b.window_close &&
-	       a.move == b.move && a.resize == b.resize;
 }
 
 static uint32_t now_msec(void) {
@@ -498,6 +506,16 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 	return anim_opacity_at(&toplevel->anim, eased);
 }
 
+/* Where a window waits while it takes its new size: it moves first along an axis on which it grows,
+ * and last along one on which it shrinks. So it never reaches over its old and its new box, which
+ * would draw a frame on the screen beside it. */
+static struct shale_ipoint resize_position(const struct shale_animation_state *anim,
+					   const struct wlr_scene_node *node,
+					   struct shale_ipoint to) {
+	return (struct shale_ipoint){anim->box_to.width < anim->box_from.width ? node->x : to.x,
+				     anim->box_to.height < anim->box_from.height ? node->y : to.y};
+}
+
 static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
@@ -511,14 +529,17 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	if (box.height > bw * 2) {
 		height = box.height - bw * 2;
 	}
-	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
+	struct shale_ipoint to = {box.x + bw, box.y + bw};
+	struct shale_ipoint first =
+	    resize_position(&toplevel->anim, &toplevel->scene_tree->node, to);
+	shale_toplevel_set_position(toplevel, first.x, first.y);
 	sync_toplevel_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
 				toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT),
 				bw == 0);
 	shale_fx_blur_toplevel_update_box(toplevel, box);
-	shale_output_schedule_all_frames(toplevel->server);
+	shale_toplevel_set_position(toplevel, to.x, to.y);
 }
 
 void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
@@ -554,7 +575,9 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, set_buffer_opacity,
 					       &ctx);
 		shale_fx_blur_toplevel_update(toplevel);
-		if (toplevel->node != NULL) {
+		if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
+			/* The box below brings the border too. */
+		} else if (toplevel->node != NULL) {
 			shale_border_update(toplevel,
 					    shale_toplevel_is_focused(toplevel->server, toplevel));
 		} else if (toplevel->scratchpad_entry != NULL) {
@@ -804,7 +827,9 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
-		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
+		struct shale_ipoint first =
+		    resize_position(anim, &snap->tree->node, (struct shale_ipoint){box.x, box.y});
+		wlr_scene_node_set_position(&snap->tree->node, first.x, first.y);
 		/* Scale all captured buffers around the snapshot's original
 		 * box. */
 		double scale_x =
@@ -827,6 +852,7 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 			wlr_scene_node_set_position(&rec->node->node, x, y);
 			wlr_scene_buffer_set_dest_size(rec->node, w, h);
 		}
+		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
 	}
 	if (done) {
 		close_snapshot_destroy(snap);
@@ -878,14 +904,28 @@ bool shale_animation_tick(struct shale_server *server) {
 }
 
 #define SHALE_ANIMATION_WATCHDOG_MS 200
+#define SHALE_ANIMATION_STEP_MS 4
+
+/* A step of an animation damages the screens that it is on, and each frame brings the next step. A
+ * step that changes no pixel brings no frame: then this timer makes the next one. */
+void shale_animation_defer_watchdog(struct shale_server *server, bool any_active) {
+	if (server->animation_timer == NULL) {
+		return;
+	}
+	int timeout = any_active ? SHALE_ANIMATION_STEP_MS : 0;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (any_active && output->wlr_output->enabled &&
+		    (output->wlr_output->needs_frame || output->wlr_output->frame_pending)) {
+			timeout = SHALE_ANIMATION_WATCHDOG_MS;
+		}
+	}
+	wl_event_source_timer_update(server->animation_timer, timeout);
+}
 
 static int animation_timer_cb(void *data) {
 	struct shale_server *server = data;
-	bool any_active = shale_animation_tick(server);
-	shale_output_schedule_all_frames(server);
-	if (any_active) {
-		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
-	}
+	shale_animation_defer_watchdog(server, shale_animation_tick(server));
 	return 0;
 }
 
@@ -902,21 +942,9 @@ void shale_animation_kick(struct shale_server *server) {
 		return;
 	}
 	server->animation_tick_valid = false;
-	shale_output_schedule_all_frames(server);
 	if (server->animation_timer != NULL) {
-		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
+		wl_event_source_timer_update(server->animation_timer, 1);
 	}
-}
-
-void shale_animation_defer_watchdog(struct shale_server *server, bool any_active) {
-	if (server == NULL || server->animation_timer == NULL) {
-		return;
-	}
-	int timeout = 0;
-	if (any_active) {
-		timeout = SHALE_ANIMATION_WATCHDOG_MS;
-	}
-	wl_event_source_timer_update(server->animation_timer, timeout);
 }
 
 uint32_t shale_now_msec(void) { return now_msec(); }
@@ -1156,10 +1184,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 			     ? shale_node_effective_animation(toplevel->server, toplevel->node)
 			     : applied->animation,
 	};
-	bool dirty = !applied->initialized || applied->blur != now.blur ||
-		     applied->opacity != now.opacity ||
-		     applied->corner_radius != now.corner_radius ||
-		     !animation_equal(applied->animation, now.animation);
 	struct opacity_ctx ctx = {
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
 	};
@@ -1168,9 +1192,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct wlr_box content =
 	    box_inset(effect_outer_box(toplevel), shale_toplevel_border_width(toplevel));
 	sync_toplevel_content(toplevel, content.width, content.height, false);
-	if (dirty) {
-		shale_output_schedule_all_frames(toplevel->server);
-	}
 	*applied = now;
 	restack_toplevel_effects(toplevel);
 }
@@ -1182,6 +1203,7 @@ void shale_effects_apply_all(struct shale_server *server) {
 			shale_effects_apply_toplevel(top);
 		}
 	}
+	shale_layer_effects_reapply_all(server);
 }
 
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
@@ -1788,6 +1810,7 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 		}
 		shale_xwayland_reconfigure_decorations(top);
 	}
+	shale_layer_effects_reapply_all(server);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -1976,17 +1999,10 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    top->scene_tree->node.enabled && (!d || !d->monitor || shale_desktop_shown(d))) {
 		return true;
 	}
-	if (d && d->monitor) {
-		if (!shale_desktop_shown(d)) {
-			shale_desktop_focus(s, d);
-		} else {
-			/* Not shale_monitor_focus(): it refocuses the desktop's
-			 * remembered window first. For a floating X11
-			 * modal that bounces focus to its parent, which makes
-			 * Qt request the modal again, forever. */
-			s->mon = d->monitor;
-		}
-	}
+	/* Not shale_desktop_focus(): it gives the keyboard to the last window of the desktop first.
+	 * For a floating X11 modal that is its parent, which makes Qt request the modal again,
+	 * forever. */
+	shale_desktop_show(s, d);
 	if (top->scene_tree) {
 		shale_toplevel_set_enabled(top, true);
 	}
@@ -2144,7 +2160,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		      ((toplevel->node->flags & NODE_FLAG_HIDDEN) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
 	if (allow_focus && !unseen &&
-	    (owner == NULL || owner->monitor == NULL || shale_desktop_shown(owner))) {
+	    (owner == NULL || owner->monitor == NULL || shale_desktop_shown(owner)) &&
+	    !shale_layer_defer_activation(toplevel)) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending) {
@@ -2548,6 +2565,8 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
+	/* The restack brings it up to its place, and the windows above that stay. */
+	wlr_scene_node_lower_to_bottom(&toplevel->scene_tree->node);
 	/* Capture snapshots on unmap before scene helper teardown. */
 	toplevel->unmap.notify = xdg_toplevel_unmap;
 	wl_signal_add(&xdg_toplevel->base->surface->events.unmap, &toplevel->unmap);
@@ -2597,6 +2616,13 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.request_fullscreen, &toplevel->request_fullscreen);
 }
 
+/* Where the content of the window starts, whatever its size in the tile. */
+static void content_origin(const struct shale_toplevel *toplevel, int *x, int *y) {
+	wlr_scene_node_coords(&toplevel->scene_tree->node, x, y);
+	*x += toplevel->content_pad_x;
+	*y += toplevel->content_pad_y;
+}
+
 static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup,
 			     struct wlr_box *box) {
 	struct wlr_surface *root = popup->parent;
@@ -2619,6 +2645,7 @@ static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup
 	int x, y;
 	wlr_scene_node_coords(&tree->node, &x, &y);
 	if (xdg) {
+		content_origin(tree->node.data, &x, &y);
 		x -= xdg->geometry.x;
 		y -= xdg->geometry.y;
 	}
@@ -2668,8 +2695,7 @@ static bool popup_sync_tree(struct shale_popup *popup) {
 	if (visible) {
 		struct shale_toplevel *toplevel = popup->tree->node.data;
 		if (toplevel != NULL) {
-			x += toplevel->content_pad_x;
-			y += toplevel->content_pad_y;
+			content_origin(toplevel, &x, &y);
 		}
 		wlr_scene_node_set_position(&popup->tree->node, x, y);
 	}

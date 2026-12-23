@@ -232,6 +232,9 @@ static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 		shale_toplevel_scene_destroy(toplevel);
 		return;
 	}
+	if (!toplevel->xwayland_surface->override_redirect) {
+		wlr_scene_node_lower_to_bottom(&toplevel->scene_tree->node); /* until the restack */
+	}
 	/* Capture snapshots on unmap before scene helper teardown. */
 	toplevel->unmap.notify = xwayland_surface_unmap;
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.unmap, &toplevel->unmap);

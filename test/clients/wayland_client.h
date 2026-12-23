@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#ifndef SHALE_TEST_WAYLAND_CLIENT_H
+#define SHALE_TEST_WAYLAND_CLIENT_H
+
+/* What wayland_client.c (windows, lock, capture) and wayland_input.c (devices) share. */
+#include <stdbool.h>
+#include <stdint.h>
+#include <wayland-client.h>
+
+/* The parameters of an event that this client does not use. */
+#define UNUSED __attribute__((unused))
+
+/* A toplevel, a popup or a layer surface: one of the three is not NULL. */
+struct window {
+	struct wl_list link;
+	char name[64];
+	struct wl_surface *surface;
+	struct xdg_surface *xdg_surface;
+	struct xdg_toplevel *toplevel;
+	struct xdg_popup *popup;
+	struct zwlr_layer_surface_v1 *layer;
+	int width, height; /* of the last configure; 0: the client chooses */
+	int drawn_width, drawn_height;
+	int margin;  /* of the buffer around the window */
+	bool cursor; /* blink drew it */
+	bool suspended;
+	bool mapped;
+	bool frozen;	 /* answers no configure until it thaws */
+	uint32_t serial; /* of the configure that waits */
+};
+
+struct command {
+	const char *name;
+	int argc;
+	bool (*run)(int argc, char **argv);
+};
+
+extern struct wl_display *display;
+extern struct wl_compositor *compositor;
+extern bool says_states; /* suspended NAME, resumed NAME */
+
+void *must(void *object);
+struct window *find_window(const char *name);
+/* "-" for a surface that is gone. */
+const char *surface_name(struct wl_surface *surface);
+
+void input_global(struct wl_registry *registry, uint32_t name, const char *interface);
+struct wl_seat *input_seat(void);
+/* The serial of the last press, for a request that needs one. */
+uint32_t input_serial(void);
+/* The client destroys this surface: no more events for it. */
+void input_forget(struct wl_surface *surface);
+extern const struct command input_commands[];
+extern const size_t input_command_count;
+
+#endif

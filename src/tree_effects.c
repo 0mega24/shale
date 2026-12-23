@@ -316,9 +316,9 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_des
 	double dim_alpha = focused ? 0.0 : toplevel_effective_dim_inactive(toplevel);
 	dim_color[3] = (float)(dim_color[3] * dim_alpha);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
+	wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
 	wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
 	wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
-	wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
 	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
@@ -373,8 +373,8 @@ void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_
 	const int corner_y[4] = {box.y, box.y, bottom - radius, bottom - radius};
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(edges[i], color);
-		wlr_scene_rect_set_size(edges[i], edge_boxes[i].width, edge_boxes[i].height);
 		wlr_scene_node_set_position(&edges[i]->node, edge_boxes[i].x, edge_boxes[i].y);
+		wlr_scene_rect_set_size(edges[i], edge_boxes[i].width, edge_boxes[i].height);
 		wlr_scene_rect_set_color(corners[i], color);
 		wlr_scene_rect_set_size(corners[i], radius, radius);
 		wlr_scene_rect_set_corner_radii(corners[i], radii[i]);
@@ -480,8 +480,8 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	bool hide = !shale_toplevel_server_decorations(toplevel) ||
 		    node_in_borderless_monocle(server, n) || n->state == NODE_FULLSCREEN ||
 		    (n->flags & NODE_FLAG_BORDERLESS) != 0;
-	shale_border_update_box(toplevel, n->rectangle, focused, (n->flags & NODE_FLAG_URGENT) != 0,
-				hide);
+	struct wlr_box box = shale_toplevel_current_animated_box(toplevel, n->rectangle);
+	shale_border_update_box(toplevel, box, focused, (n->flags & NODE_FLAG_URGENT) != 0, hide);
 }
 
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel) {

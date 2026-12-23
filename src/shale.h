@@ -44,6 +44,7 @@ struct shale_isize {
 	int height;
 };
 
+struct wlr_backend_output_state;
 struct wlr_session;
 struct shale_protocols;
 struct shale_toplevel;
@@ -539,6 +540,7 @@ struct shale_binding {
 	bool from_lua;
 	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
 	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
+	int lua_function;	/* what bind() got in place of a command, or 0 */
 	struct wl_list link;
 };
 
@@ -695,6 +697,7 @@ struct shale_server {
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
+	bool hooks_off;	     /* --no-hooks */
 	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
@@ -792,6 +795,7 @@ struct shale_server {
 	bool autostart_ran;
 	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
 	uint32_t config_loads;			  /* with or without errors */
+	uint32_t config_call_errors;		  /* since the start, beside those of the loads */
 	bool session_listener_attached;
 
 	struct shale_config config;
@@ -849,6 +853,11 @@ struct shale_server {
 	xkb_keysym_t suppress_grab_release;
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
+
+	/* While layers have the keyboard: the window that had it before them, and the last one that
+	 * was asked for. The last layer that lets go gives it to the second, else to the first. */
+	struct shale_toplevel *restore_focus, *pending_activation;
+
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
@@ -901,8 +910,6 @@ struct shale_layer_surface {
 	 * surface's bounds, live blur once another client's content does. */
 	bool blur_xray_auto;
 
-	struct shale_toplevel *restore_focus;
-	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;
 	char animation_profile_override[64];
 	bool arrangement_cached;
@@ -971,6 +978,9 @@ struct shale_output {
 	bool power_off_pending;
 	bool power_black_committed;
 	bool idle_power_off;
+
+	/* The mode that a dark output gets when it wakes. Without a width there is none. */
+	int wake_width, wake_height, wake_refresh_mhz;
 };
 
 struct shale_output_config {
@@ -1137,7 +1147,7 @@ struct shale_keyboard {
 
 /* Mirrors X11 touch delivery: clients that bound wl_touch receive every
  * contact as wl_touch; clients without it get one pointer-emulating contact.
- * See docs/design-notes.md.
+ * See docs/architecture.md (Windows).
  */
 enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_PENDING,  /* emulating, tap-vs-drag undecided */
@@ -1173,6 +1183,13 @@ void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
+void shale_output_forget_power(struct shale_output *output);
+bool shale_output_in_use(const struct shale_output *output);
+bool shale_output_commit_states(struct shale_server *server,
+				struct wlr_backend_output_state *states, size_t count,
+				bool test_only);
+struct shale_output *shale_output_from_wlr(struct shale_server *server,
+					   const struct wlr_output *wlr_output);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen);
@@ -1331,6 +1348,10 @@ void shale_output_identity_string(const struct wlr_output *output, char *out, si
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
+/* Puts the desktop on its monitor, and new windows go there. The keyboard stays where it is, for a
+ * caller that gives it to a window. False: the monitor has no screen. */
+bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d);
+/* The same, and the last window of the desktop gets the keyboard. */
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
 struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
@@ -2008,6 +2029,11 @@ void shale_xwayland_finish(struct shale_server *server);
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
+/* Calls the function of the bind. It can remove the bind and change anything that a command can. */
+void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b);
+/* Calls the functions of on() for what changed in the last turn. call = false: only takes note of
+ * it. */
+void shale_lua_run_hooks(struct shale_server *server, bool call);
 /* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
 void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
@@ -2100,8 +2126,9 @@ void shale_syncobj_track_scene(struct shale_server *server);
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
-void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
-					const struct wlr_box *clip);
+void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					struct fx_corner_radii corners);
+bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);

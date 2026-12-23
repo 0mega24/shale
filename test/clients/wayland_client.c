@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The Wayland client of the tests. client_loop.h describes how a test talks to it.
- * - open NAME [fixed]: a window with this app_id; fixed: of one size, so it floats. Says "mapped
- * NAME"
- * - unmap NAME: takes the window off the screen; open shows it again
- * - close NAME: destroys it, as an answer to the server too. Says "closed NAME"
- * - draw NAME: commits new content and asks for its frame callback. Says "frame NAME"
+/* The Wayland client of the tests. client_loop.h describes how a test talks to it, and
+ * wayland_input.c has the commands and events of the input devices.
+ *
+ * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
+ * its buffer is 20 pixels larger on each side. Says mapped NAME.
+ * - unmap NAME: takes the window off the screen; open shows it again.
+ * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
+ * - title NAME TITLE
+ * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
+ * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the screen, or with height
+ * 0 over all of it; again: another keyboard mode.
+ * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
+ * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
+ * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
+ * cursor of a terminal.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
- *   "frame NAME" for the last
- * - lock, unlock: a session lock with a surface on each screen. Says "locked"
- * - capture NAME: a capture session of any window, frame after frame. Says "captured NAME"
+ * frame NAME for the last.
+ * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
+ * - lock, unlock: a session lock with a surface on each screen. Says locked, or lock-finished.
+ * - capture NAME: a capture session of any window, frame after frame. Says captured NAME.
+ * - look OUTPUT X Y W H: the color of this part of the picture. Says look OUTPUT RRGGBB, or mixed.
  */
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -25,24 +36,14 @@
 #include "ext-image-copy-capture-v1-client-protocol.h"
 #include "ext-session-lock-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
+#include "wayland_client.h"
+#include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
-
-/* The parameters of an event that this client does not use. */
-#define UNUSED __attribute__((unused))
-
-struct window {
-	struct wl_list link;
-	char name[64];
-	struct wl_surface *surface;
-	struct xdg_surface *xdg_surface;
-	struct xdg_toplevel *toplevel;
-	int width, height; /* of the last configure; 0: the client chooses */
-	bool mapped;
-};
 
 struct screen {
 	struct wl_list link;
 	uint32_t global;
+	char name[32];
 	struct wl_output *output;
 	struct wl_surface *surface;
 	struct ext_session_lock_surface_v1 *lock_surface;
@@ -60,37 +61,47 @@ struct capture {
 	int width, height;
 	uint32_t format;
 	struct wl_buffer *buffer;
+	uint32_t *pixels; /* of buffer, for look */
+	int area[4];
 	struct ext_image_copy_capture_session_v1 *session;
 };
 
-static struct wl_display *display;
-static struct wl_compositor *compositor;
+struct wl_display *display;
+struct wl_compositor *compositor;
+bool says_states;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
+static struct zwlr_layer_shell_v1 *layer_shell;
 static struct ext_session_lock_manager_v1 *lock_manager;
 static struct ext_session_lock_v1 *lock;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1 *source_manager;
+static struct ext_output_image_capture_source_manager_v1 *output_source_manager;
 static struct ext_image_copy_capture_manager_v1 *capture_manager;
 static struct wl_list windows, screens, list;
 
-static void *must(void *object) {
+void *must(void *object) {
 	if (object == NULL) {
 		fail("out of memory, or the server lacks a protocol");
 	}
 	return object;
 }
 
-/* A new buffer of one grey; the server keeps the memory until it releases it. */
-static struct wl_buffer *make_buffer(int width, int height, uint32_t format) {
+/* A new buffer of one color; the server keeps the memory until it releases it. */
+static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uint32_t **map,
+				     int grey) {
 	int size = width * height * 4;
 	int fd = memfd_create("shale-test", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, size) != 0) {
 		fail("no buffer of %dx%d", width, height);
 	}
 	void *pixels = must(mmap(NULL, (size_t)size, PROT_WRITE, MAP_SHARED, fd, 0));
-	memset(pixels, 0x80, (size_t)size);
-	munmap(pixels, (size_t)size);
+	memset(pixels, grey, (size_t)size);
+	if (map != NULL) {
+		*map = pixels;
+	} else {
+		munmap(pixels, (size_t)size);
+	}
 	struct wl_shm_pool *pool = wl_shm_create_pool(must(shm), fd, size);
 	struct wl_buffer *buffer =
 	    wl_shm_pool_create_buffer(pool, 0, width, height, width * 4, format);
@@ -105,8 +116,8 @@ static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
 
 static const struct wl_buffer_listener buffer_listener = {.release = buffer_release};
 
-static void draw(struct wl_surface *surface, int width, int height) {
-	struct wl_buffer *buffer = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888);
+static void draw(struct wl_surface *surface, int width, int height, int grey) {
+	struct wl_buffer *buffer = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888, NULL, grey);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, width, height);
@@ -114,19 +125,49 @@ static void draw(struct wl_surface *surface, int width, int height) {
 }
 
 /* --- windows */
-static void window_draw(struct window *w) {
+static void window_draw(struct window *w, bool only_cursor) {
 	/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture
 	 * of another width (docs/known-issues.md). */
-	draw(w->surface, w->width >= 8 ? w->width & ~7 : 200, w->height > 0 ? w->height : 150);
+	int width = w->drawn_width >= 8 ? w->drawn_width & ~7 : 200;
+	int height = w->drawn_height > 0 ? w->drawn_height : 150;
+	int stride = width + 2 * w->margin, cursor = w->margin + 40;
+	uint32_t *pixels;
+	struct wl_buffer *buffer =
+	    make_buffer(stride, height + 2 * w->margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
+		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
+	}
+	munmap(pixels, (size_t)stride * (size_t)(height + 2 * w->margin) * sizeof(*pixels));
+	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
+	wl_surface_attach(w->surface, buffer, 0, 0);
+	if (only_cursor) {
+		wl_surface_damage(w->surface, cursor, cursor, 8, 16);
+	} else {
+		wl_surface_damage(w->surface, 0, 0, INT32_MAX, INT32_MAX);
+	}
+	if (w->margin > 0) {
+		xdg_surface_set_window_geometry(w->xdg_surface, w->margin, w->margin, width,
+						height);
+	}
+	wl_surface_commit(w->surface);
+}
+
+static void window_show(struct window *w) {
+	w->drawn_width = w->width;
+	w->drawn_height = w->height;
+	window_draw(w, false);
+	if (!w->mapped) {
+		w->mapped = true;
+		say("mapped %s", w->name);
+	}
 }
 
 static void xdg_surface_configure(void *data, struct xdg_surface *xdg_surface, uint32_t serial) {
 	struct window *w = data;
-	xdg_surface_ack_configure(xdg_surface, serial);
-	window_draw(w);
-	if (!w->mapped) {
-		w->mapped = true;
-		say("mapped %s", w->name);
+	w->serial = serial;
+	if (!w->frozen) {
+		xdg_surface_ack_configure(xdg_surface, serial);
+		window_show(w);
 	}
 }
 
@@ -137,16 +178,36 @@ static const struct xdg_surface_listener xdg_surface_listener = {
 /* wayland-scanner sets the parameters of the listeners. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 static void toplevel_configure(void *data, UNUSED struct xdg_toplevel *toplevel, int32_t width,
-			       int32_t height, UNUSED struct wl_array *states) {
+			       int32_t height, struct wl_array *states) {
 	struct window *w = data;
 	w->width = width;
 	w->height = height;
+	bool suspended = false;
+	const uint32_t *state;
+	wl_array_for_each(state, states) {
+		suspended = suspended || *state == XDG_TOPLEVEL_STATE_SUSPENDED;
+	}
+	if (says_states && suspended != w->suspended) {
+		say("%s %s", suspended ? "suspended" : "resumed", w->name);
+	}
+	w->suspended = suspended;
 }
 
 static void window_destroy(struct window *w) {
 	say("closed %s", w->name);
-	xdg_toplevel_destroy(w->toplevel);
-	xdg_surface_destroy(w->xdg_surface);
+	if (w->toplevel != NULL) {
+		xdg_toplevel_destroy(w->toplevel);
+	}
+	if (w->popup != NULL) {
+		xdg_popup_destroy(w->popup);
+	}
+	if (w->xdg_surface != NULL) {
+		xdg_surface_destroy(w->xdg_surface);
+	}
+	if (w->layer != NULL) {
+		zwlr_layer_surface_v1_destroy(w->layer);
+	}
+	input_forget(w->surface);
 	wl_surface_destroy(w->surface);
 	wl_list_remove(&w->link);
 	free(w);
@@ -169,7 +230,7 @@ static const struct xdg_toplevel_listener toplevel_listener = {
     .wm_capabilities = toplevel_capabilities,
 };
 
-static struct window *find_window(const char *name) {
+struct window *find_window(const char *name) {
 	struct window *w;
 	wl_list_for_each(w, &windows, link) {
 		if (strcmp(w->name, name) == 0) {
@@ -179,28 +240,150 @@ static struct window *find_window(const char *name) {
 	return NULL;
 }
 
-static bool cmd_open(int argc, char **argv) {
-	struct window *w = find_window(argv[1]);
-	if (w == NULL) {
-		w = must(calloc(1, sizeof(*w)));
-		strncpy(w->name, argv[1], sizeof(w->name) - 1);
-		w->surface = wl_compositor_create_surface(must(compositor));
-		w->xdg_surface = xdg_wm_base_get_xdg_surface(must(wm_base), w->surface);
-		xdg_surface_add_listener(w->xdg_surface, &xdg_surface_listener, w);
-		w->toplevel = xdg_surface_get_toplevel(w->xdg_surface);
-		xdg_toplevel_add_listener(w->toplevel, &toplevel_listener, w);
-		xdg_toplevel_set_app_id(w->toplevel, w->name);
-		wl_list_insert(&windows, &w->link);
-	}
-	if (argc > 2) {
-		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
-		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
-	}
+const char *surface_name(struct wl_surface *surface) {
+	struct window *w = surface != NULL ? wl_surface_get_user_data(surface) : NULL;
+	return w != NULL ? w->name : "-";
+}
+
+static struct window *window_new(const char *name) {
+	struct window *w = must(calloc(1, sizeof(*w)));
+	snprintf(w->name, sizeof(w->name), "%s", name);
+	w->surface = wl_compositor_create_surface(must(compositor));
+	wl_surface_set_user_data(w->surface, w);
+	wl_list_insert(&windows, &w->link);
+	return w;
+}
+
+static void window_xdg(struct window *w) {
+	w->xdg_surface = xdg_wm_base_get_xdg_surface(must(wm_base), w->surface);
+	xdg_surface_add_listener(w->xdg_surface, &xdg_surface_listener, w);
+}
+
+/* The ok means that the server has the window. */
+static bool window_map(struct window *w, const char *name) {
+	w->frozen = false;
 	wl_surface_commit(w->surface);
-	while (!w->mapped) { /* the ok means that the server has the window */
+	/* The server can close a popup before it is on the screen. */
+	while ((w = find_window(name)) != NULL && !w->mapped) {
 		if (wl_display_roundtrip(display) < 0) {
 			return false;
 		}
+	}
+	return true;
+}
+
+static bool cmd_open(int argc, char **argv) {
+	struct window *w = find_window(argv[1]);
+	if (w == NULL) {
+		w = window_new(argv[1]);
+		window_xdg(w);
+		w->toplevel = xdg_surface_get_toplevel(w->xdg_surface);
+		xdg_toplevel_add_listener(w->toplevel, &toplevel_listener, w);
+	}
+	xdg_toplevel_set_app_id(w->toplevel, w->name); /* an unmap takes it away */
+	if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
+		w->margin = 20;
+	} else if (argc > 2) {
+		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
+		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
+	}
+	return window_map(w, argv[1]);
+}
+
+/* --- popups and layer surfaces */
+static void popup_configure(void *data, UNUSED struct xdg_popup *popup, UNUSED int32_t x,
+			    UNUSED int32_t y, int32_t width, int32_t height) {
+	struct window *w = data;
+	w->width = width;
+	w->height = height;
+}
+
+static void popup_done(void *data, UNUSED struct xdg_popup *popup) { window_destroy(data); }
+
+static void popup_repositioned(UNUSED void *data, UNUSED struct xdg_popup *popup,
+			       UNUSED uint32_t token) {}
+
+static const struct xdg_popup_listener popup_listener = {
+    .configure = popup_configure,
+    .popup_done = popup_done,
+    .repositioned = popup_repositioned,
+};
+
+static bool cmd_popup(int argc, char **argv) {
+	struct window *parent = must(find_window(argv[2]));
+	if (argc < 7) {
+		return false;
+	}
+	struct xdg_positioner *positioner = xdg_wm_base_create_positioner(must(wm_base));
+	xdg_positioner_set_size(positioner, atoi(argv[5]), atoi(argv[6]));
+	xdg_positioner_set_anchor_rect(positioner, atoi(argv[3]), atoi(argv[4]), 1, 1);
+	xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
+	xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+	struct window *w = window_new(argv[1]);
+	window_xdg(w);
+	w->popup = xdg_surface_get_popup(w->xdg_surface, parent->xdg_surface, positioner);
+	xdg_popup_add_listener(w->popup, &popup_listener, w);
+	xdg_positioner_destroy(positioner);
+	if (parent->layer != NULL) {
+		zwlr_layer_surface_v1_get_popup(parent->layer, w->popup);
+	}
+	if (argc > 7) {
+		xdg_popup_grab(w->popup, input_seat(), input_serial());
+	}
+	return window_map(w, argv[1]);
+}
+
+static void layer_configure(void *data, struct zwlr_layer_surface_v1 *layer, uint32_t serial,
+			    uint32_t width, uint32_t height) {
+	struct window *w = data;
+	w->width = (int)width;
+	w->height = (int)height;
+	zwlr_layer_surface_v1_ack_configure(layer, serial);
+	window_show(w);
+}
+
+static void layer_closed(void *data, UNUSED struct zwlr_layer_surface_v1 *layer) {
+	window_destroy(data);
+}
+
+static const struct zwlr_layer_surface_v1_listener layer_listener = {
+    .configure = layer_configure,
+    .closed = layer_closed,
+};
+
+static bool cmd_layer(int argc, char **argv) {
+	static const char *const layers[] = {"background", "bottom", "top", "overlay"};
+	uint32_t layer = 0, height = (uint32_t)atoi(argv[3]);
+	while (layer < 4 && strcmp(argv[2], layers[layer]) != 0) {
+		layer++;
+	}
+	struct window *w = find_window(argv[1]);
+	if (w == NULL) {
+		w = window_new(argv[1]);
+		w->layer = zwlr_layer_shell_v1_get_layer_surface(must(layer_shell), w->surface,
+								 NULL, layer, w->name);
+		zwlr_layer_surface_v1_add_listener(w->layer, &layer_listener, w);
+		zwlr_layer_surface_v1_set_anchor(
+		    w->layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+				  ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
+				  (height > 0 ? 0 : ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM));
+		zwlr_layer_surface_v1_set_size(w->layer, 0, height);
+		zwlr_layer_surface_v1_set_exclusive_zone(w->layer, (int32_t)height);
+	}
+	const char *keyboard = argc > 4 ? argv[4] : "none";
+	zwlr_layer_surface_v1_set_keyboard_interactivity(
+	    w->layer, *keyboard == 'e'	 ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE
+		      : *keyboard == 'd' ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND
+					 : ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
+	return window_map(w, argv[1]);
+}
+
+static bool cmd_freeze(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	w->frozen = strcmp(argv[0], "freeze") == 0;
+	if (!w->frozen) {
+		xdg_surface_ack_configure(w->xdg_surface, w->serial);
+		window_show(w);
 	}
 	return true;
 }
@@ -210,11 +393,18 @@ static bool cmd_unmap(UNUSED int argc, char **argv) {
 	wl_surface_attach(w->surface, NULL, 0, 0);
 	wl_surface_commit(w->surface);
 	w->mapped = false;
-	return true;
+	w->frozen = true; /* a configure from before has no answer any more */
+	return wl_display_roundtrip(display) >= 0;
 }
 
 static bool cmd_close(UNUSED int argc, char **argv) {
 	window_destroy(must(find_window(argv[1])));
+	return true;
+}
+
+static bool cmd_title(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	xdg_toplevel_set_title(w->toplevel, argv[2]);
 	return true;
 }
 
@@ -228,9 +418,11 @@ static const struct wl_callback_listener frame_listener = {.done = frame_done};
 
 static bool cmd_draw(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
+	bool blinks = strcmp(argv[0], "blink") == 0;
+	w->cursor = blinks && !w->cursor;
 	wl_callback_add_listener(wl_surface_frame(w->surface), &frame_listener,
 				 must(strdup(w->name)));
-	window_draw(w);
+	window_draw(w, blinks);
 	return true;
 }
 
@@ -244,7 +436,7 @@ static bool cmd_flip(UNUSED int argc, char **argv) {
 		if (left == 1) {
 			done = cmd_draw(2, argv); /* asks for the frame */
 		} else {
-			window_draw(w);
+			window_draw(w, false);
 		}
 	}
 	wp_fifo_v1_destroy(fifo);
@@ -256,7 +448,7 @@ static void lock_surface_configure(void *data, struct ext_session_lock_surface_v
 				   uint32_t serial, uint32_t width, uint32_t height) {
 	struct screen *s = data;
 	ext_session_lock_surface_v1_ack_configure(lock_surface, serial);
-	draw(s->surface, (int)width, (int)height);
+	draw(s->surface, (int)width, (int)height, 0x40);
 }
 
 static const struct ext_session_lock_surface_v1_listener lock_surface_listener = {
@@ -358,9 +550,36 @@ static const struct ext_foreign_toplevel_list_v1_listener list_listener = {
 
 static void capture_next(struct capture *c);
 
+static void look(struct capture *c) {
+	const int *area = c->area;
+	uint32_t first = c->pixels[area[1] * c->width + area[0]] & 0xffffff;
+	bool mixed = false;
+	for (int y = area[1]; y < area[1] + area[3]; y++) {
+		for (int x = area[0]; x < area[0] + area[2]; x++) {
+			mixed = mixed || (c->pixels[y * c->width + x] & 0xffffff) != first;
+		}
+	}
+	if (c->format == WL_SHM_FORMAT_XBGR8888 || c->format == WL_SHM_FORMAT_ABGR8888) {
+		first = (first & 0xff) << 16 | (first & 0xff00) | first >> 16;
+	}
+	if (mixed) {
+		say("look %s mixed", c->name);
+	} else {
+		say("look %s %06x", c->name, first);
+	}
+	munmap(c->pixels, (size_t)c->width * (size_t)c->height * 4);
+	wl_buffer_destroy(c->buffer);
+	ext_image_copy_capture_session_v1_destroy(c->session);
+	free(c);
+}
+
 static void frame_ready(void *data, struct ext_image_copy_capture_frame_v1 *frame) {
 	struct capture *c = data;
 	ext_image_copy_capture_frame_v1_destroy(frame);
+	if (c->pixels != NULL) {
+		look(c);
+		return;
+	}
 	say("captured %s", c->name);
 	capture_next(c);
 }
@@ -431,7 +650,8 @@ static void session_done(void *data, UNUSED struct ext_image_copy_capture_sessio
 	if (!first) {
 		wl_buffer_destroy(c->buffer);
 	}
-	c->buffer = make_buffer(c->width, c->height, c->format);
+	c->buffer =
+	    make_buffer(c->width, c->height, c->format, c->area[2] > 0 ? &c->pixels : NULL, 0);
 	if (first) {
 		capture_next(c);
 	}
@@ -443,6 +663,35 @@ static void session_stopped(void *data, struct ext_image_copy_capture_session_v1
 	ext_image_copy_capture_session_v1_destroy(session);
 }
 
+static void output_geometry(UNUSED void *data, UNUSED struct wl_output *output, UNUSED int32_t x,
+			    UNUSED int32_t y, UNUSED int32_t width, UNUSED int32_t height,
+			    UNUSED int32_t subpixel, UNUSED const char *make,
+			    UNUSED const char *model, UNUSED int32_t transform) {}
+
+static void output_mode(UNUSED void *data, UNUSED struct wl_output *output, UNUSED uint32_t flags,
+			UNUSED int32_t width, UNUSED int32_t height, UNUSED int32_t refresh) {}
+
+static void output_done(UNUSED void *data, UNUSED struct wl_output *output) {}
+
+static void output_scale(UNUSED void *data, UNUSED struct wl_output *output,
+			 UNUSED int32_t factor) {}
+
+static void output_name(void *data, UNUSED struct wl_output *output, const char *name) {
+	struct screen *s = data;
+	snprintf(s->name, sizeof(s->name), "%s", name);
+}
+
+static void output_description(UNUSED void *data, UNUSED struct wl_output *output,
+			       UNUSED const char *text) {}
+
+static const struct wl_output_listener output_listener = {
+    .geometry = output_geometry,
+    .mode = output_mode,
+    .done = output_done,
+    .scale = output_scale,
+    .name = output_name,
+    .description = output_description,
+};
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 static const struct ext_image_copy_capture_session_v1_listener session_listener = {
@@ -454,21 +703,43 @@ static const struct ext_image_copy_capture_session_v1_listener session_listener 
     .stopped = session_stopped,
 };
 
+static struct capture *capture_start(const char *name, struct ext_image_capture_source_v1 *source) {
+	struct capture *c = must(calloc(1, sizeof(*c)));
+	snprintf(c->name, sizeof(c->name), "%s", name);
+	c->session =
+	    ext_image_copy_capture_manager_v1_create_session(must(capture_manager), source, 0);
+	ext_image_copy_capture_session_v1_add_listener(c->session, &session_listener, c);
+	ext_image_capture_source_v1_destroy(source);
+	return c;
+}
+
+static bool cmd_look(UNUSED int argc, char **argv) {
+	struct screen *s;
+	wl_display_roundtrip(display); /* a new screen, */
+	wl_display_roundtrip(display); /* and its name */
+	wl_list_for_each(s, &screens, link) {
+		if (strcmp(s->name, argv[1]) == 0) {
+			struct capture *c = capture_start(
+			    s->name, ext_output_image_capture_source_manager_v1_create_source(
+					 must(output_source_manager), s->output));
+			for (int i = 0; i < 4; i++) {
+				c->area[i] = atoi(argv[2 + i]);
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool cmd_capture(UNUSED int argc, char **argv) {
 	struct listed *l;
 	wl_list_for_each(l, &list, link) {
 		if (strcmp(l->name, argv[1]) != 0) {
 			continue;
 		}
-		struct capture *c = must(calloc(1, sizeof(*c)));
-		snprintf(c->name, sizeof(c->name), "%s", l->name);
-		struct ext_image_capture_source_v1 *source =
-		    ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
-			must(source_manager), l->handle);
-		c->session = ext_image_copy_capture_manager_v1_create_session(must(capture_manager),
-									      source, 0);
-		ext_image_copy_capture_session_v1_add_listener(c->session, &session_listener, c);
-		ext_image_capture_source_v1_destroy(source);
+		capture_start(l->name,
+			      ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
+				  must(source_manager), l->handle));
 		return true;
 	}
 	return false;
@@ -498,11 +769,14 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	} globals[] = {
 	    {&wl_compositor_interface, 4, (void **)&compositor},
 	    {&wl_shm_interface, 1, (void **)&shm},
-	    {&xdg_wm_base_interface, 1, (void **)&wm_base},
+	    {&xdg_wm_base_interface, 6, (void **)&wm_base},
+	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
 	     (void **)&source_manager},
+	    {&ext_output_image_capture_source_manager_v1_interface, 1,
+	     (void **)&output_source_manager},
 	    {&ext_image_copy_capture_manager_v1_interface, 1, (void **)&capture_manager},
 	};
 	for (size_t i = 0; i < sizeof(globals) / sizeof(globals[0]); i++) {
@@ -511,6 +785,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 							      globals[i].version);
 		}
 	}
+	input_global(registry, name, interface);
 	if (wm_base != NULL && strcmp(interface, xdg_wm_base_interface.name) == 0) {
 		xdg_wm_base_add_listener(wm_base, &wm_base_listener, NULL);
 	} else if (strcmp(interface, ext_foreign_toplevel_list_v1_interface.name) == 0) {
@@ -520,7 +795,8 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		struct screen *s = must(calloc(1, sizeof(*s)));
 		s->global = name;
-		s->output = wl_registry_bind(registry, name, &wl_output_interface, 1);
+		s->output = wl_registry_bind(registry, name, &wl_output_interface, 4);
+		wl_output_add_listener(s->output, &output_listener, s);
 		wl_list_insert(&screens, &s->link);
 		if (lock != NULL) {
 			lock_screen(s);
@@ -565,19 +841,21 @@ static void receive(void) { check(wl_display_dispatch(display)); }
 
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
+static const struct command commands[] = {
+    {"open", 2, cmd_open},   {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
+    {"popup", 7, cmd_popup}, {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
+    {"thaw", 2, cmd_freeze}, {"draw", 2, cmd_draw},	{"blink", 2, cmd_draw},
+    {"lock", 1, cmd_lock},   {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
+    {"look", 6, cmd_look},   {"list", 1, cmd_list},	{"flip", 3, cmd_flip},
+    {"title", 3, cmd_title},
+};
+
 static bool run_command(int argc, char **argv) {
-	static const struct {
-		const char *name;
-		int argc;
-		bool (*run)(int argc, char **argv);
-	} commands[] = {
-	    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap}, {"close", 2, cmd_close},
-	    {"draw", 2, cmd_draw},	 {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
-	    {"capture", 2, cmd_capture}, {"list", 1, cmd_list},	  {"flip", 3, cmd_flip},
-	};
-	for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
-		if (strcmp(argv[0], commands[i].name) == 0) {
-			return argc >= commands[i].argc && commands[i].run(argc, argv);
+	const size_t own = sizeof(commands) / sizeof(commands[0]);
+	for (size_t i = 0; i < own + input_command_count; i++) {
+		const struct command *c = i < own ? &commands[i] : &input_commands[i - own];
+		if (strcmp(argv[0], c->name) == 0) {
+			return argc >= c->argc && c->run(argc, argv);
 		}
 	}
 	return strcmp(argv[0], "sync") == 0;

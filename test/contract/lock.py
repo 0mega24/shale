@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""While the session is locked nothing reaches a window, and no picture shows one. Each way in is tried on
+the open session, where the window must get it, and then in each state of the lock."""
+import signal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import Failed  # noqa: E402
+from stage import FAKES, Stage  # noqa: E402
+
+WINDOW, LOCK, BLACK = '808080', '404040', '000000'
+KEY_A, KEY_B = 30, 48
+HOME = (1900, 600)  # on the second screen, which has no window
+AREA = (0, 500, 280, 150)  # of each screen: without the pointer and the X11 window
+
+
+def click(name):
+    def way(stage):
+        stage.node(name, '-f')  # first: X11 gets the focus and the click on two ways
+        stage.settle()
+        stage.move(*stage.at(name))
+        stage.press()
+        stage.release()
+        if name == 'x' and stage.opened:  # shale can hold the click until X has the new order
+            client = stage.named['x']
+            stage.wait(lambda: 'release x 10 10' in client.events, 'the click')
+        stage.move(*HOME)
+        stage.node('a', '-f')
+    return way
+
+
+def swipe(stage):
+    stage.move(*stage.at('a'))
+    for step in ('begin', 'update', 'end'):
+        stage.fake('swipe', step)
+    stage.move(*HOME)
+
+
+def touch(stage):
+    stage.fake('panel HEADLESS-1')
+    stage.fake('touch down', 0, 10 / 1280, 10 / 720)
+    stage.fake('touch motion', 0, 20 / 1280, 10 / 720)
+    stage.fake('touch up', 0)
+
+
+def pen(stage):
+    for step in ('in', 'down', 'up', 'out'):
+        stage.fake('pen', step, 10 / stage.width, 10 / stage.height)
+
+
+def focus(stage):
+    stage.node('x', '-f')
+    stage.node('a', '-f')
+
+
+def grab(stage):
+    """An X11 menu grabs all of X11."""
+    stage.node('x', '-f')
+    stage.settle()
+    stage.named['x']('grab', 'x')
+    stage.key(KEY_A)
+    stage.settle()
+    stage.named['x']('ungrab', 'x')
+    stage.node('a', '-f')
+
+
+def window(stage):
+    stage.named['new']('open', 'new')
+    yield 'HEADLESS-1'
+    stage.named['new']('close', 'new')
+
+
+def bar(stage):
+    stage.named['new']('layer', 'bar', 'overlay', '0', 'exclusive')
+    yield 'HEADLESS-1'
+    stage.named['new']('close', 'bar')
+
+
+def screen(stage):
+    """A third screen comes, gets a window and goes again (shale-ib0)."""
+    stage.signal(signal.SIGUSR2)
+    stage.ipc('monitor', 'HEADLESS-3', '-f')
+    stage.named['new']('open', 'new')
+    yield 'HEADLESS-3'
+    stage.signal(signal.SIGHUP)
+    stage.named['new']('close', 'new')
+    stage.ipc('monitor', 'HEADLESS-1', '-f')
+    stage.move(*HOME)
+
+
+def shape(stage):
+    for screen, change, back in (('HEADLESS-1', ('--scale', '2'), ('--scale', '1')),
+                                 ('HEADLESS-1', ('--transform', '270'), ('--transform', 'normal')),
+                                 ('HEADLESS-2', ('--enabled', 'false'), ('--enabled', 'true'))):
+        for step in (change, back):
+            stage.ipc('monitor', screen, *step)
+            yield 'HEADLESS-1'
+    stage.move(*HOME)
+
+
+NEW = 'mapped; focus; closed'
+# The way in, what each client gets on the open session, and what it gets under a lock. None: not asked.
+WAYS = {
+    'a key': (lambda stage: stage.key(KEY_A), {'a': 'key 30 1; key 30 0'}, {}),
+    'a binding': (lambda stage: stage.key(KEY_B), {}, {}),
+    'a click': (click('a'), {'a': 'enter 10 10; press; release; leave'}, {}),
+    'a click on X11': (click('x'), {'a': 'unfocus; focus', 'x': 'focus; press 10 10; release 10 10; unfocus'}, {}),
+    'the focus': (focus, {'a': 'unfocus; focus', 'x': 'focus; unfocus'}, {}),
+    'an X11 grab': (grab, {'a': 'unfocus; focus', 'x': 'focus; key 30 1; key 30 0; unfocus'}, {}),
+    'a new window': (window, {'a': 'unfocus; focus', 'new': NEW}, {'new': 'mapped; closed'}),
+    'a new layer': (bar, {'a': 'unfocus; focus', 'new': 'mapped bar; focus bar; closed bar'},
+                    {'new': 'mapped bar; closed bar'}),
+    'a new screen': (screen, {'a': 'unfocus; focus', 'new': 'mapped; focus; unfocus; closed'}, {'new': 'mapped; closed'}),
+    'a new shape': (shape, None, {}),
+}
+if FAKES:
+    WAYS |= {
+        'touch': (touch, {'a': 'down 0 10 10; slide 0 20 10; up 0'}, {}),
+        'a pen': (pen, {'a': 'pen-in; pen-motion 10 10; pen-motion 10 10; pen-down; pen-motion 10 10; pen-up; pen-out'}, {}),
+        'a swipe': (swipe, {'a': 'enter 10 10; swipe 3; swipe-by 2.5 -1; swipe-end; leave'}, {}),
+    }
+
+
+def see(stage, what, screen, color):
+    """The client draws again after a new size: the picture comes with a later frame."""
+    stage.until(lambda: stage.look(screen, *AREA) == color, f'{screen} to be {color}: {what}')
+
+
+def try_all(stage, state, color):
+    """color: of each screen at rest, or None on the open session."""
+    stage.opened = color is None
+    for name, (way, opened, locked) in WAYS.items():
+        what = f'{name}, {state}'
+        for shown in way(stage) or ():
+            seen = stage.look(shown, *AREA)
+            if color is None:
+                see(stage, what, shown, WINDOW)
+            else:
+                assert seen in (LOCK, BLACK), f'{what}: {shown} is {seen}'
+        want = opened if color is None else locked
+        if want is not None:
+            stage.expect(what, **want)
+        else:
+            stage.forget()
+        for shown in ('HEADLESS-1', 'HEADLESS-2') if color else ():
+            see(stage, what, shown, color)
+    if color is not None:
+        try:
+            stage.ipc('overview', 'open')
+        except Failed as error:
+            assert 'session is locked' in str(error), error
+        else:
+            raise AssertionError(f'the overview opens, {state}')
+
+
+def new_locker(stage):
+    locker = stage.client()
+    locker('listen', 'keyboard')
+    locker('lock')
+    return locker
+
+
+def lock(stage):
+    locker = new_locker(stage)
+    stage.wait(lambda: locker.take('locked'), 'the lock')
+    stage.forget()
+    return locker
+
+
+def lock_in_a_hold(stage):
+    """A press, a finger, a pen and a capture on the window end with the lock, and do not come back."""
+    stage.move(*stage.at('a'))
+    stage.press()
+    want = {'a': 'enter 10 10; press; leave; unfocus; suspended'}
+    if FAKES:
+        stage.fake('touch down', 0, 10 / 1280, 10 / 720)
+        stage.fake('pen in', 10 / stage.width, 10 / stage.height)
+        want['a'] = want['a'].replace('leave', 'down 0 10 10; pen-in; pen-motion 10 10; touch-cancel; pen-out; leave')
+    recorder = stage.client()
+    recorder('capture', 'a')
+    stage.refuse('HEADLESS-2')
+    locker = new_locker(stage)
+    see(stage, 'the lock', 'HEADLESS-1', LOCK)
+    if FAKES:
+        locker('sync')
+        assert 'locked' not in locker.events, 'locked, and one screen still shows the windows'
+    stage.refuse()
+    stage.wait(lambda: locker.take('locked'), 'the lock')
+    stage.wait(lambda: recorder.take('capture-stopped a'), 'the end of the capture')
+    stage.release()
+    if FAKES:
+        stage.fake('touch up', 0)
+        stage.fake('pen out', 0, 0)
+    stage.expect('a hold when the lock comes', **want)
+    second = new_locker(stage)
+    stage.wait(lambda: second.take('lock-finished'), 'the answer to a second lock client')
+    second.kill()
+    stage.move(*HOME)
+    return locker
+
+
+def focus_after(stage):
+    """The unlock gives the keyboard back to a floating window, and never to a hidden one (shale-fhid)."""
+    stage.node('x', '-f')
+    for hidden in (False, True):
+        if hidden:
+            stage.node('a', '-f', '-g', 'hidden=on')
+        assert stage.windows()['x']['focused'], stage.windows()
+        locker = lock(stage)
+        stage.node('a', '-f')  # under a lock it changes nothing
+        locker('unlock')
+        locker.kill()
+        windows = stage.windows()
+        assert windows['x']['focused'] and windows['a']['visible'] != hidden, windows
+    stage.node('a', '-f')  # who asks for it sees it
+    a = stage.windows()['a']
+    assert a['focused'] and a['visible'], a
+
+
+def main():
+    with Stage() as stage:
+        # Not in Lua: that runs /bin/sh, which cannot load the shims of the stage where it is not of Nix (CI)
+        stage.ipc('wm', '--bind', 'b', '--', 'sh', '-c', 'echo >$BOUND')
+        stage.x11_display()
+        stage.move(*HOME)
+        stage.ipc('monitor', 'HEADLESS-1', '-f')
+        stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)
+        stage.open('a', 'keyboard', 'pointer', 'gestures', 'touch', 'pen', 'states')
+        stage.start('new', 'keyboard')
+        stage.forget()
+        try_all(stage, 'open', None)
+        locker = lock_in_a_hold(stage)
+        try_all(stage, 'locked', LOCK)
+        assert 'key - 30 1' in locker.events, locker.events
+        locker.kill()
+        try_all(stage, 'the lock client died', BLACK)
+        locker = lock(stage)
+        try_all(stage, 'a new lock client', LOCK)
+        stage.move(*stage.at('a'))
+        locker('unlock')
+        locker.kill()
+        stage.expect('the unlock, and no motion after it (shale-abk6.20)', a='focus; resumed; enter 10 10')
+        stage.move(*HOME)
+        stage.forget()
+        try_all(stage, 'open again', None)
+        stage.wait(lambda: len(stage.bound) >= 2, 'the command of the binding')
+        assert len(stage.bound) == 2, f'the binding ran {len(stage.bound)} times on two open sessions'
+        focus_after(stage)
+        lock(stage)  # and shale ends while it is locked
+
+
+main()

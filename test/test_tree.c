@@ -763,7 +763,8 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	wlr_buffer_drop(buffer);
 	wlr_scene_node_set_position(&source_buffer->node, 5, 7);
 	wlr_scene_buffer_set_corner_radii(source_buffer, corner_radii_all(3));
-	shale_scene_buffer_set_corner_clip(source_buffer, &(struct wlr_box){-5, -7, 20, 10});
+	shale_scene_buffer_set_corner_clip(source_buffer, &(struct wlr_box){-5, -7, 20, 10},
+					   source_buffer->corners);
 
 	CHECK(shale_scene_start_close_snapshot(&server, shale_fx_layer(&server, SHALE_FX_FADE),
 					       &source->node, (struct wlr_box){100, 50, 20, 10},
@@ -2707,8 +2708,8 @@ static void test_upstream_buffer_effects(void) {
 			wlr_scene_node_set_position(&buffer->node, 100, 200);
 			wlr_scene_buffer_set_dest_size(buffer, 100, 80);
 			wlr_scene_buffer_set_transform(buffer, transform);
-			shale_scene_buffer_set_corner_clip(buffer,
-							   &(struct wlr_box){10, 10, 60, 40});
+			shale_scene_buffer_set_corner_clip(
+			    buffer, &(struct wlr_box){10, 10, 60, 40}, buffer->corners);
 			CHECK(buffer->node.x == 110 && buffer->node.y == 210);
 			CHECK(buffer->dst_width == 60 && buffer->dst_height == 40);
 			CHECK(fabs(buffer->src_box.x - expected[transform][0]) < 1e-6);
@@ -2725,7 +2726,8 @@ static void test_upstream_buffer_effects(void) {
 	CHECK(buffer->dst_width == 100 && buffer->dst_height == 80);
 	CHECK(wlr_fbox_empty(&buffer->src_box));
 	wlr_scene_buffer_set_transform(buffer, WL_OUTPUT_TRANSFORM_NORMAL);
-	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){0, 0, 100, 80});
+	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){0, 0, 100, 80},
+					   buffer->corners);
 	CHECK(wlr_fbox_empty(&buffer->src_box));
 	shale_scene_buffer_restore_clip(buffer);
 	CHECK(wlr_fbox_empty(&buffer->src_box));
@@ -2733,7 +2735,8 @@ static void test_upstream_buffer_effects(void) {
 	CHECK(buffer->opacity == .5f);
 	shale_scene_buffer_set_opacity(buffer, .8f);
 	CHECK(buffer->opacity == .8f);
-	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){200, 200, 10, 10});
+	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){200, 200, 10, 10},
+					   buffer->corners);
 	CHECK(!buffer->node.enabled);
 	shale_scene_buffer_restore_clip(buffer);
 	CHECK(buffer->node.enabled);

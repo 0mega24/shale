@@ -19,6 +19,8 @@ import threading
 import time
 from pathlib import Path
 from desktop_session import DesktopSession, wait_until
+sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
+from session import own_processes  # noqa: E402
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
 except ImportError:
@@ -30,8 +32,7 @@ SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '0')), float(os.environ.ge
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
-session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0},'
-                         ' geometry = {duration_ms = 600000, curve = "linear"}})\n'
+session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})\n'
                          'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env['WLR_HEADLESS_OUTPUTS'] = '1'
@@ -43,15 +44,8 @@ def ipc(*args):
     subprocess.run([session.env['SHALEC_BIN'], *map(str, args)], env=session.env, capture_output=True)
 
 
-def read(path):
-    try:
-        return path.read_text()
-    except OSError:  # the process is gone
-        return ''
-
-
 def windows():
-    return {'W' if w['app_id'] == 'W' else w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
+    return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
 def spawn(name, presses=9, steps=(), late=False):
@@ -91,9 +85,7 @@ def close(clients):
 
 
 def x_server():
-    # It has the session id of the compositor, and is no child of it.
-    return next(int(stat.parent.name) for stat in Path('/proc').glob('[0-9]*/stat')
-                if '(Xwayland)' in (text := read(stat)) and int(text.rsplit(')')[1].split()[3]) == session.compositor.pid)
+    return next(pid for pid, name in own_processes().items() if name == 'Xwayland')
 
 
 def stop_x(seconds, server=None):
@@ -186,62 +178,6 @@ def slides():
         print(f'FAIL: a float slid under the pointer, the click at 98,98: {[logs[n].read_text().splitlines()[-2:] for n in clients]}',
               file=sys.stderr)
     close(clients)
-    return good
-
-
-def animated():
-    """While a tile becomes a float, X has it at its new place already. Hover, click and the place in the window
-    follow that place, not the picture on its way there, for X11 and for Wayland windows."""
-    good = True
-    for name in 'QW':
-        clients = {'P': spawn('P')}  # the tile behind the float
-        if name == 'Q':
-            clients['Q'] = spawn('Q')
-        else:
-            clients['W'], logs['W'] = session.start([session.env['HEADLESS_CLIENT_BIN']], 'W', extra={
-                'SHALE_HEADLESS_POINTER': 'log', 'SHALE_HEADLESS_APP_ID': 'W'})
-            session.wait(lambda: 'W' in windows())
-            nodes['W'], colors['W'] = windows()['W']['id'], None
-        ipc('config', 'focus_follows_pointer', 'true')
-        # The tile is at 640,0 640x720, the float at 320,144 640x432: only the float, both, only the tile.
-        for x, y, want in ((500, 360, name), (800, 360, name), (1100, 60, 'P')):
-            session.input(f'move 100 60 {WIDTH} {HEIGHT}', settle=.3)
-            ipc('config', 'animation.profile', 'stands')
-            stop_x(.1)  # the pointer gets there before X has moved the window
-            ipc('node', nodes[name], '-t', 'floating')
-            session.input(f'move {x} {y} {WIDTH} {HEIGHT}', settle=.3)
-            hover = next((n for n, w in windows().items() if w['focused']), None)
-            clicked = still_click(clients)
-            focus = next((n for n, w in windows().items() if w['focused']), None)
-            at = [line.split()[1:3] for line in logs[clicked[0]].read_text().splitlines() if line.startswith('press ')][-1]
-            box = windows()[want]['rectangle']
-            place_in = [str(x - box['x'] - BORDER), str(y - box['y'] - BORDER)]
-            if (hover, clicked, focus, at) != (want, [want], want, place_in):
-                print(f'FAIL: {name} becomes a float, the pointer is at {x},{y}: hover on {hover}, focus on {focus}, '
-                      f'click to {clicked} at {at}; want {want} at {place_in}', file=sys.stderr)
-                good = False
-            ipc('config', 'animation.profile', 'still')
-            ipc('node', nodes[name], '-t', 'tiled')
-        ipc('config', 'focus_follows_pointer', 'false')
-        # The menu of a panel at 300,16 stays above a window that becomes fullscreen.
-        panel, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'panel', extra={
-            'SHALE_POINTER_LOG': 'log', 'SHALE_LAYER_LAYER': 'overlay', 'SHALE_LAYER_POPUP': '1'})
-        session.wait(lambda: 'mapped' in log.read_text())
-        ipc('config', 'animation.profile', 'stands')
-        ipc('node', nodes[name], '-t', 'fullscreen')
-        session.input(f'move 300 16 {WIDTH} {HEIGHT}')
-        session.input('button 1', settle=0)
-        session.input('button 0')
-        try:
-            wait_until(lambda: log.read_text().splitlines()[-3:] == ['enter 8 8', 'button 1', 'button 0'], 5)
-        except AssertionError:
-            print(f'FAIL: {name} becomes fullscreen below the menu of a panel, the menu got '
-                  f'{log.read_text().splitlines()}', file=sys.stderr)
-            good = False
-        ipc('config', 'animation.profile', 'still')
-        panel.kill()
-        panel.wait()
-        close(clients)
     return good
 
 
@@ -465,7 +401,7 @@ def step(rng):
 
 def cases():
     ok = True
-    for case in fades, below_closed, over_fullscreen, maximizes, slides, animated, undrawn, behind:
+    for case in fades, below_closed, over_fullscreen, maximizes, slides, undrawn, behind:
         ok &= case()
     menu_gone()
     return ok

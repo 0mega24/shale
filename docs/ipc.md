@@ -1,39 +1,18 @@
-> Reference only. Current scope, implementation status and plans are kept in bd and `docs/roadmap.md`.
+# IPC specification
 
-# shale IPC specification
+The contract of the `shalec` socket. A client can be written from this page alone. The commands follow bspwm. The
+[event stream](stream.md) is the newer interface: it has the full state and takes the same commands. This socket leaves
+with stage 8 of the [roadmap](roadmap.md#stages).
 
-This is the frozen wire-level and command-level contract for talking to
-the `shale` compositor. It is written to be implementable by someone who
-has never seen `shale`'s source: a client, a waybar module, a status
-script, or the compositor's own IPC handlers can all be built against this
-document alone. **When code and this document disagree, the code is
-wrong** — fix the code or open a dated amendment here, never silently
-diverge.
+A change of a verb, a flag or a JSON shape changes this page in the same pull request. `make docs-check` compares the
+names here with the code.
 
-Almost everything below already has a real, contract-tested implementation
-in the current tree. This document freezes and versions that contract, and folds in the
-features that landed ad hoc (receptacles, void spaces, count-split, scoped
-config, per-window effect overrides) as first-class spec, not footnotes.
+## 1. Socket
 
-## 1. Sockets & lifecycle
-
-- Socket path: `$XDG_RUNTIME_DIR/shale-socket`, a Unix domain stream
-  socket, mode `0600`, owned by the compositor's uid, created at startup.
-  When a running shale already answers on that path (a nested shale), the new
-  instance binds `$XDG_RUNTIME_DIR/shale-socket-<pid>` and never touches the
-  other socket. Shale exports its path as `SHALE_SOCKET` to the programs it
-  starts; `shalec` uses `SHALE_SOCKET` when it is set and not empty, else the
-  default path. Each instance removes only the socket it made.
-- Removed on graceful shutdown (`wm -q`, `wm -R`'s pre-exec cleanup). A
-  stale socket file left by a crash is unlinked and replaced by the next
-  `shale` start — shale does not refuse to start on a stale socket
-  (single-user desktop compositor, not a service with a `--replace`
-  handshake).
-- One request per connection for every subject except `subscribe`:
-  `shalec` connects, sends one request, reads one response, and closes.
-- `subscribe` sends one request, reads a `status = 0` empty-payload
-  response, then keeps the connection open as a long-lived event stream
-  until either side disconnects.
+- `$XDG_RUNTIME_DIR/shale-socket`, a Unix stream socket with mode 0600. When a shale already answers there, a second one
+  (nested) takes `shale-socket-<pid>`. Programs that shale starts have the path in `SHALE_SOCKET`, and `shalec` uses it.
+- Shale removes its own socket at the end, and replaces one that a crash left behind.
+- One request for each connection: send it, read the answer, close. Only `subscribe` stays open, after an empty `ok`.
 
 ## 2. Wire format
 
@@ -62,40 +41,32 @@ bytes  payload   (present only when length > 0)
   human-readable error, no trailing newline.
 - `status = 2` — the grammar parsed but execution failed (bad selector, no
   matching node, etc). Payload is a one-line human-readable error.
-- Malformed frames (truncated length prefix, a length exceeding the 1 MiB
-  maximum message size, a payload whose last byte is not `\0`, non-UTF-8
-  payload where UTF-8 is required) close the connection rather than
-  returning a status byte.
-- A request with more than 64 arguments gets `status = 1`.
-- An argument longer than its field, or a list longer than its limit, gets
-  `status = 1`; no command runs with a cut value. Limits in bytes: role,
-  group, desktop, monitor and scratchpad profile names 63; `monitor --mode` and
-  `desktop -l` 63; selectors 127 (each name part), 255 (whole) and 11 dot parts; `group -r` identity 127; `config`
-  key 127, value 255; `rule -a` pattern 255, options 511 (joined with
-  spaces); `rule -r` 15; `--bind`/`--unbind` combo and each
-  `--bind` CMD argument 255; `overview` `--mode`/`--layout` 15,
-  `--filter` 31, `--action` 511. Counts: 32 desktop names for
-  `monitor -d/-a/-o`, 32 `-g` members, 16 `--bind` CMD arguments.
+- A malformed frame closes the connection without a status: a cut length, a length over 1 MiB, a payload whose last byte
+  is not `\0`, or invalid UTF-8.
+- `status = 1` also comes for more than 64 arguments, an unknown subject or flag, and an argument or a list that is too
+  long. No value is cut.
+- An answer over 1 MiB becomes `status = 2` with `response too large`.
+- The text of an error is for people. Only the status is part of the contract.
 
-Maximum message size: 1 MiB request, 1 MiB response payload. A response
-that would exceed it is replaced by `status = 2` with `response too large`.
+| Value | Limit in bytes |
+|---|---|
+| role, group, desktop, monitor and scratchpad profile name; `monitor --mode`; `desktop -l` | 63 |
+| selector | 255, 127 for each name in it, 11 parts between dots |
+| `group -r` identity; `config` key | 127 |
+| `config` value; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
+| `rule -a` options, joined with spaces; `overview --action` | 511 |
+| `overview --filter`; `overview --mode` and `--layout`; `rule -r` | 31; 15; 15 |
 
-## 3. Protocol version
+At most 32 desktop names for `monitor -d`, `-a` and `-o`, 32 members for `group -g`, and 16 arguments for `--bind`.
 
-Single integer, bumped on any breaking change to framing, grammar, or JSON
-shape (additive JSON fields are not breaking — see §9). `shalec
---protocol-version` prints it without connecting to a compositor. `wm -g`
-and every `subscribe` connection's first line implicitly assume the
-version the client was built against; there is currently no version
-negotiation handshake — a `shalec` built for another protocol version is
-simply unsupported, matching how bspwm/bspc treat version skew.
+## 3. Version
 
-Current version: **2** (this document).
+Each JSON answer has `version`, now **2**. It goes up when a field, a flag or the framing leaves or changes its meaning. A
+new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
 
-Shared across `node`, `desktop`, and `monitor` subjects; follow bspwm's
-selector grammar unchanged.
+For `node`, `desktop` and `monitor`, as in bspwm.
 
 | Form | Meaning |
 |---|---|
@@ -110,43 +81,25 @@ selector grammar unchanged.
 | `0x<ID>` | a desktop by its id (a window's `desktop.id` in `query --windows`) on any monitor; reaches a guest desktop that shares its name after an unplug |
 | `<MONITOR>/<NAME>` | a desktop name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
-| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden.!scratch` or `focused.~tiled` |
+| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden` or `focused.~tiled` |
 
-Modifiers dot-chain and each is independently negatable:
-`next.local.leaf.!hidden` means "the next node, scoped to the current
-monitor/desktop, that is a leaf and is not hidden." A bare filter word
-(e.g. `floating`) with no explicit ref keyword implies `focused`, so
-`~floating` alone means "the focused node, if it is not floating."
-Selectors combine: `biggest.local.floating` is valid.
+Each part after a dot is one more filter: `next.local.leaf.!hidden` is the next leaf on this desktop that is not hidden.
+Without a word before it, a filter is for the focused one: `~floating` is the focused node, if it does not float.
 
-Node selector filter set: `floating`, `tiled`, `hidden`, `urgent`, `leaf`,
-`window`, `sticky`, `locked`, `marked`. Scratchpad windows never enter the
-BSP tree (§10), so a node selector does not find them.
+The filters are `floating`, `tiled`, `hidden`, `urgent`, `leaf`, `window`, `sticky`, `locked` and `marked`. A window of the
+scratchpad is in no tree, so no node selector finds it.
 
-Monitor selectors additionally accept `<MAKE>:<MODEL>:<SERIAL>`, an
-EDID-derived identity selector — see §11.
+A monitor also has its connector (`HDMI-A-1`) and its identity, `<MAKE>:<MODEL>:<SERIAL>`, as selectors. The identity stays
+the same on another port. A screen without a usable EDID is `unknown:unknown:<connector>`, and one without a serial
+`<MAKE>:<MODEL>:<connector>`: on another port these are new screens.
 
-## 5. Command grammar
+## 5. Commands
 
-```
-request      ::= subject SP verb-or-flags
-subject      ::= "node" | "desktop" | "workspace" | "monitor" | "query"
-              | "config" | "rule" | "wm" | "overview" | "scratchpad"
-              | "subscribe"
-flag         ::= "-" letter | "--" word
-selector     ::= see §4
-```
-
-The authoritative grammar is the per-subject flag tables below — this is
-the "amend the table, then write the code" surface the whole project runs
-on. A new command idea's first work item is a dated addition to the
-relevant table here, not a parser change.
-
-### `node` — window / tree-node operations
+### `node` — windows and the cells of the tree
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when the layer lets go, the desktop of the window is shown and the window gets the focus. A later `desktop -f` or `monitor -f` takes its place |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the desktop of the window is shown and the window gets the focus. A new window that would get the focus counts as a request too. A later `desktop -f` or `monitor -f` takes its place |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
@@ -167,31 +120,23 @@ relevant table here, not a parser change.
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
-
-Directional focus selectors use the actual focused window and visible layout
-geometry. They are monitor-locked by default; set
-`navigation.cross_monitor=true` to let an unqualified direction traverse active
-outputs. Windows whose perpendicular span overlaps the focused window are
-preferred before diagonal candidates. Add `.local` to limit navigation to the
-focused desktop regardless of that setting, or `.tiled` to exclude floating
-windows. Directional swap bindings use the latter so a nearby floating window
-does not block a tiled swap.
-
-Floating `--move` and pointer drags use global layout coordinates. They may
-straddle adjacent outputs or sit partly outside the output layout; when the
-window center enters another output, ownership follows that output's active
-desktop. Direct manipulation is applied immediately rather than interpolated,
-so the window remains under the pointer or advances by the exact IPC delta.
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
-### `desktop` — per-monitor desktop operations
+A direction starts at the focused window and uses what is on the screen. A window that overlaps the focused one on the
+other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
+on the desktop, and `.tiled` leaves floating windows out.
 
-`workspace` is accepted as an alias for `desktop`; both names operate on
-the same per-monitor desktop ring, and every desktop/workspace owns its
-own BSP tree. Each action is for the desktop named before the flags, or for the
-focused one without a name; after `-f` or `-a` it is for the desktop they show.
+A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre.
+
+A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`desktop --add-void`) stays empty until it is
+focused or removed.
+
+### `desktop` — the desktops of a monitor
+
+`workspace` is another name for `desktop`. A command is for the desktop named before the flags, or for the focused one; after
+`-f` or `-a` it is for the one that they show.
 
 | Flag | Args | Description |
 |---|---|---|
@@ -205,14 +150,7 @@ focused one without a name; after `-f` or `-a` it is for the desktop they show.
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf of the desktop |
 
-A **void space** is distinct from a **receptacle**: receptacles are
-placement slots the next matching window may consume; void spaces are
-deliberate empty regions that stay empty until explicitly removed or
-explicitly focused before the next window maps. Empty leaves created by
-`node --split DIR COUNT` are queued placement slots — upcoming clients
-consume them in tree order before normal insertion splits another window.
-
-### `monitor` — output operations
+### `monitor` — outputs
 
 | Flag | Args | Description |
 |---|---|---|
@@ -222,35 +160,25 @@ consume them in tree order before normal insertion splits another window.
 | `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
 | `-s`, `--swap` | `SEL` | swap desktop rings between two monitors |
 | `-n`, `--rename` | `NAME` | rename the monitor |
-| `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode (shale extension) |
-| `--scale` | `FACTOR` | set output scale (shale extension) |
-| `--pos` | `X,Y` | set output position in the layout (shale extension); its floating windows keep their place on it |
+| `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
+| `--scale` | `FACTOR` | set output scale |
+| `--pos` | `X,Y` | set output position in the layout; its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
 | `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its desktops migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one screen) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
 
-Monitor selectors also accept a connector name (`HDMI-A-1`) when the monitor
-has been renamed. `query -M --json` marks the primary with `"primary":true`
-and lists active mirrors as extra entries with `"id":null`, `"mirror_of"` set
-to the source connector, and `mirror_frames`/`mirror_showing` render stats.
-An output positioned overlapping a larger one becomes a region mirror of it
-(`"mirror_region":true`); its `rectangle` is where it was placed, and
-`--pos` moves it like any monitor.
+- The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
+  `--enabled false` goes with no other flag.
+- A screen that idle or an output-power client switched off is not disabled: it takes each change and stays dark. A new
+  mode shows when it wakes, the rest at once.
+- A disabled output and a mirror keep their name, desktops and windows, and are found by name, connector or identity. When
+  another monitor takes the name in the meantime, the name is of that one.
+- A focus on a monitor without an output (a role that parks) fails with `monitor has no output`, and so does one on its
+  desktops and windows.
+- An output that lies over a larger one becomes a mirror of that region. `--pos` moves it away again.
 
-Mode, scale, transform, enabled state, and position flags in one command are
-validated and committed together. Scale is a number from
-0.5 to 8, also a fraction such as 1.5. Disabling the last enabled output is
-rejected. A disabled output or a mirror keeps its name: output settings find it by
-its name, connector or `<MAKE>:<MODEL>:<SERIAL>` identity, and it comes back with its name, desktops
-and windows. When another monitor takes the name in the meantime, the name is of that one. Relative
-selectors name only enabled logical monitors. `--enabled false` must be issued alone; it cannot be
-combined with other output settings or logical monitor operations such as
-desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
-monitor, or a suspended one) is rejected with `monitor has no output`. `node -f` and `desktop -f`
-answer the same for a window or a desktop of a disconnected monitor. The focus stays where it was.
-
-### `group` — hybrid workspace groups & dynamic monitor policy
+### `group` — workspace groups and monitor roles
 
 | Flag | Args | Description |
 |---|---|---|
@@ -261,33 +189,47 @@ answer the same for a window or a desktop of a disconnected monitor. The focus s
 | `-a`, `--activate` | `NAME` | activate a group: focuses each live member role's mapped desktop |
 | `-m`, `--move` | `ROLE MONITOR_SEL` | explicitly reclaim a parked/collapsed/moved role's desktops onto a live monitor |
 
-### `query` — read-only introspection
+A role is a name for a screen, by identity. A group is a set of `role:desktop` pairs that one command shows together. A
+desktop that does not exist yet is made, and a role whose screen is not there is skipped. When the screen of a role leaves:
+
+| Policy | The desktops of the role |
+|---|---|
+| `park` | wait, and nothing shows them, until the screen returns. When no output is left and another one comes, they collapse onto it |
+| `collapse` | go to the fallback role, else to the primary monitor. One that shares a group with a desktop there merges into it, next to its windows. When the screen returns, all of them go home, also after a swap, a rotation or a change to floating. A window that the user moved to another desktop stays, and so does one that opened there |
+| `move_to_fallback` | go there and stay, until `group -m` |
+
+`group -m` puts the desktops of a role on a monitor, where they stay when the screen of the role returns. A window whose
+desktop is gone by then goes to the one that the monitor shows.
+
+```sh
+shalec group -r desk DEL:U2720Q:ABC123
+shalec group -r laptop AUO:B140HAN:0
+shalec group --policy desk collapse --fallback desk laptop
+shalec group -g 1 desk:1 laptop:1
+shalec group -a 1
+```
+
+### `query` — read the state
 
 | Flag | Args | Description |
 |---|---|---|
 | `-N`, `--nodes` | | list matching node IDs, one per line |
 | `-D`, `--desktops` | | list matching desktop names, one per line |
-| `-M`, `--monitors` | | list matching monitor names, one per line (bspwm-compatible terse form) |
+| `-M`, `--monitors` | | list matching monitor names, one per line |
 | `-T`, `--tree` | | dump the selected subtree as JSON |
 | `-H`, `--history` | | dump focus history as JSON |
 | `-S`, `--stack` | | dump stacking order as JSON |
-| `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON (§13) |
-| `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON (§13) |
+| `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON |
+| `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
-| `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
-| `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
-| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), and for each output by connector (`screens`) its `frames_rendered`, which stands still while nothing on that output changes (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
-| `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
-| `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
+| `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop |
+| `--effects` | | dump the effect settings as JSON |
+| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), and for each output by connector (`screens`) its `frames_rendered`, which stands still while nothing on that output changes |
+| `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
+| `--json` | | with `-M`, emit the identity-bearing monitor object array instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
-> **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
-> only the tiled BSP tree. Floating nodes are detached from that tree
-> while floating (see §10) and live in a separate internal list, so they
-> are absent from the whole-tree dump — unlike bspwm, where floating
-> nodes remain part of the same tree structure. A floating node is still
-> reachable via `query -T -n <id>` / `-n focused`, and still appears in
-> `query -S`. A fullscreen window is absent too. The place that such a window
-> keeps in the tree (see `node --state`) does not show in any query or selector.
+`-T` without `-n` has only the tiles. A floating or fullscreen window is not in it, and the place that it keeps in the tree
+does not show in any query. `query -T -n <id>` and `query -S` have it.
 
 ### `rule` — window rules
 
@@ -297,123 +239,22 @@ answer the same for a window or a desktop of a disconnected monitor. The focus s
 | `-r`, `--remove` | `INDEX\|all` | remove one rule by index, or all rules |
 | `-l`, `--list` | | list active rules |
 
-Options (space-separated `key=value` after the pattern): `desktop=<SEL>`,
-`monitor=<SEL>`, `state=<tiled\|floating\|fullscreen\|scratch>`,
-`layer=<below\|normal\|above>`, `follow=<on\|off>`, `sticky=<on\|off>`,
-`hidden=<on\|off>`, `border=<on\|off>`, `center=<on\|off>`, plus shale
-effect extensions `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`,
-`blur_xray=<on\|off>`, `blur_ignore_transparent=<on\|off>`,
-`dim_inactive=<0.0-1.0>`,
-`animation=<default\|appear\|slide-right\|slide-up\|skippy\|none>`,
-`animation_curve=<linear\|ease-out\|cubic-bezier(x1,y1,x2,y2)>`.
-Effect options apply at map time and live on rule add/remove for
-already-managed clients — see §10 and §12.
+The pattern and the options are those of `rule()` ([rules](configuration-and-features.md#rules)), as `key=value`. Effects and
+the border also change windows that are open.
 
-2026-10-15 amendment: Xwayland border rules override the client Motif border
-preference; frame extents and floating content geometry update together.
-`focus=<on\|off>` additionally controls keyboard focus at map/grab time for
-override-redirect Xwayland utilities (for example Flameshot). It does not
-make them managed layout nodes.
-
-### `config` — runtime settings
+### `config` — settings
 
 ```
-shalec config <KEY>                 # get current value (global)
-shalec config <KEY> <VALUE>         # set value, effective immediately
-shalec config -m <SEL> <KEY> [VALUE]  # monitor-scoped get/set
-shalec config -d <SEL> <KEY> [VALUE]  # desktop-scoped get/set
-shalec config -r <ROLE> <KEY> [VALUE] # role-scoped get/set (§13)
+shalec config <KEY> [VALUE]           # get or set, at once
+shalec config -m <SEL> <KEY> [VALUE]  # for one monitor
+shalec config -d <SEL> <KEY> [VALUE]  # for one desktop
+shalec config -r <ROLE> <KEY> [VALUE] # for the screen of a role
 ```
 
-Lookup order where a desktop context is known: desktop → monitor →
-global. Core keys mirror bspwm's config names unchanged: `border_width`,
-`window_gap`, `split_ratio`, `borderless_monocle`, `gapless_monocle`,
-`focused_border_color`, `normal_border_color`, `urgent_border_color`,
-`presel_feedback_color`, `presel_feedback_fill_alpha`, `focus_follows_pointer`,
-`pointer_follows_focus`, `pointer_follows_monitor`, `pointer_modifier`,
-`pointer_action1/2/3`, `pointer_move_preview_color`, and
-`pointer_move_preview_fill_alpha`. Empty-desktop targets use the quieter
-`pointer_move_preview_empty_fill_alpha` (default 0.14) and a centered fraction
-of the output selected by `pointer_move_preview_empty_scale` (default 0.72,
-clamped to 0.1--1.0). `pointer_move_preview_fade_duration_ms`
-controls the initial fade (default 100), while
-`pointer_move_preview_duration_ms` controls eased geometry transitions between
-targets (default 120). Both are clamped to 0--500; use 0 for immediate
-movement. The pointer-move preview uses Sway's
-five drop zones: the centered region swaps locations, while the four edge
-zones (each 30% of the target's shorter dimension) insert the dragged window
-on that side and change the BSP split axis as needed. Edge zones that cannot
-produce a valid split -- including ones that violate the configured minimum
-window dimensions, target a monocle desktop, or would reinsert direct siblings
-in their existing axis and order -- are not shown and cannot be committed.
-Color values accept `#RRGGBB` or `#RRGGBBAA`.
-`window_gap` is the outer gap applied where a leaf's edge meets the
-desktop's usable-area boundary; `window_gap_inner` is applied where a
-leaf's edge meets a split fence against a sibling (split each get half of
-it, so two adjacent windows are `window_gap_inner` apart in total).
+The keys are in the [configuration reference](configuration-and-features.md#runtime-configuration-keys). A value for a
+desktop wins over one for the monitor, then the role, then the global one.
 
-Shale-extension namespaces:
-
-| Namespace | Keys |
-|---|---|
-| `opacity.*` | `enabled`, `default` |
-| `blur.*` | `enabled`, `strength`, `exclude`, `xray`, `ignore_transparent`, `passes`, `radius`, `noise`, `brightness`, `contrast`, `saturation` |
-| `shadow.*` | `enabled`, `blur_sigma`, `offset_x`, `offset_y`, `color` |
-| `dim_inactive.*` | `default`, `unfocused_color`, `urgent_color` |
-| `corner.*` | `radius` |
-| `floating.*` | `width_ratio`, `height_ratio` |
-| `animation.*` | `window_open`, `window_close`, `move`, `resize` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
-| `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
-| `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
-| `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width`, `workspace_gap`, `workspace_strip_height`, `workspace_background_color` |
-| `preview.*` | `max_fps` |
-| `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
-| `navigation.*` | `cross_monitor` |
-| `session.*` | `vt_switching` |
-| `xwayland.*` | `enabled` |
-| `idle.*` | `dim_color`, `fade_duration_ms`, `power_fade_duration_ms` |
-
-`opacity.*`/`blur.*`/`corner.*` set the defaults consumed by scenefx
-setters (§10); they are not shale's own render passes.
-The complete key-by-key defaults, types, effective ranges, scoping behavior,
-Lua API, and dynamic-key families are catalogued in
-`docs/configuration-and-features.md`.
-
-### Staged and modal bindings
-
-`bind()` and `wm --bind` accept up to eight chords. Separate chords with `;`
-for a tmux-style one-shot leader, or with `:` for a locked key table:
-
-```lua
--- super+w, then s; swap monitor 2/desktop 2 with monitor 1/desktop 3.
-bind("super+w;s", "shalec desktop ^2/2 -s ^1/3")
-
--- super+w, then h/j/k/l; remain in this table for more h/j/k/l presses.
--- Escape leaves the table.
-bind("super+w:h", "shalec node -f west")
-bind("super+w:j", "shalec node -f south")
-bind("super+w:k", "shalec node -f north")
-bind("super+w:l", "shalec node -f east")
-```
-
-Before the second chord is entered, a one-shot chain expires after
-`bindings.chain_timeout_ms` (1000 ms by default). Locked tables do not expire;
-press Escape to leave them. Prefix a chord with `@` to match key release or
-`~` to replay the event to the focused client. Without `~` the client gets
-neither the press nor the release of the key, also with `@`. A release matches
-with the modifiers that are down at that moment. Bindings fire once by default;
-set `bindings.repeat_delay_ms` to a positive value to opt into compositor-side
-repeat globally.
-
-`wm --bind COMBO --repeat-delay MS --repeat-interval MS -- CMD...` sets the
-repeat of one binding. Each flag is optional: a flag left out inherits the
-global `bindings.repeat_*` value when the key fires, and `--repeat-delay 0`
-disables repeat for that binding. A negative or non-integer value is an error.
-`wm -d` shows a flag that was given as `repeat_delay_ms` or
-`repeat_interval_ms` in the binding's entry. Any key release,
-Escape in a table and a session lock end a held repeat.
-
-### `wm` — compositor-level control
+### `wm` — shale itself
 
 | Flag | Args | Description |
 |---|---|---|
@@ -428,13 +269,31 @@ Escape in a table and a session lock end a held repeat.
 | `--unbind` | `COMBO` | remove a binding |
 | `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them |
 
-> Unlike `bspc wm -r`, shale's compositor process *is* the display server
-> — there's no separate X server keeping client connections alive across a
-> restart. `-r` resets what's actually resettable (config store, rule
-> store, bind table) without touching the tree, scene graph, or any client
-> connection. `-R` is the literal "drop everything" restart.
+Shale is the display server, so `-R` ends every client. `-r` only empties the settings, rules and binds.
 
-**`-d`/`--dump-state` schema:**
+**Chains and tables.** A bind has up to eight chords. `;` between them makes a chain that runs once, and `:` a
+key table that stays until Escape:
+
+```lua
+-- super+w, then s; swap monitor 2/desktop 2 with monitor 1/desktop 3.
+bind("super+w;s", "shalec desktop ^2/2 -s ^1/3")
+
+-- super+w, then h/j/k/l; remain in this table for more h/j/k/l presses.
+-- Escape leaves the table.
+bind("super+w:h", "shalec node -f west")
+bind("super+w:j", "shalec node -f south")
+bind("super+w:k", "shalec node -f north")
+bind("super+w:l", "shalec node -f east")
+```
+
+A chain ends after `bindings.chain_timeout_ms` without the next key. `@` before a chord binds the release of the key, with the
+modifiers that are down at that moment. `~` gives the key to the client too; without it the client gets neither the press
+nor the release.
+
+A bind fires once for a press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
+repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape in a table and a lock end a repeat.
+
+**`wm -d`:**
 
 ```json
 {
@@ -457,17 +316,10 @@ Escape in a table and a session lock end a held repeat.
 }
 ```
 
-`tree` is the same object `query -T` would return for the focused
-desktop. `config_errors` lists what the last `init.lua` load (startup or reload) reported, in order:
-the first 32 errors; one over 511 bytes loses its middle, shown as `...`. `config_error_count` counts all of them. `config_error` is the first one, or
-`null` when the load had no error. A shell that connects after startup reads them here. The dump is for introspection and diffing only; shale cannot load
-it back.
+`tree` is `query -T` of the focused desktop. `config_errors` has the first 32 errors of the last load, each up to 511 bytes
+with `...` in the middle of a longer one, and `config_error_count` counts all. `config_error` is the first one or `null`.
 
-`config.monitors`/`config.desktops` key scoped config by the monitor's
-and desktop's *name* rather than shale's internal runtime id (which is
-reassigned on every restart).
-
-### `scratchpad` — shale-only extension
+### `scratchpad` — windows on call
 
 ```
 shalec scratchpad toggle [PROFILE|last]
@@ -481,94 +333,45 @@ shalec scratchpad demote [PROFILE]
 shalec scratchpad move [PROFILE]
 ```
 
-See §10 for the architecture. Config keys: `scratchpad.spawn_command`,
-`scratchpad.default`, `scratchpad.profile_<NAME>` (up to 16 profiles),
-`scratch.width_ratio`, `scratch.height_ratio` (default `0.5`, centered).
+- A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `demote`.
+- One shows at a time, above all other windows. It hides when another window gets the focus.
+- `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
+  in any case.
+- `promote` makes the visible one a normal, locked window of this desktop, and `toggle` then focuses it. `demote` puts the
+  focused window back, under the profile that it had, else its app id. `move` does the one or the other.
 
-### `overview` — global Exposé, window switcher, workspace carousel, and activities view
+### `overview` — all windows at a glance
 
 ```
 shalec overview [toggle|open|close]
-    [--mode expose|switch|workspaces|activities]
+    [--mode expose|switch]
     [--filter all-desktops|current-desktop|current-app]
     [--layout natural|grid] [--reverse]
     [--action "node -f {}"]
 ```
 
-With no verb, `toggle` is implied. Exposé mode creates a compositor-owned,
-sectioned mosaic for every connected monitor and includes the complete desktop
-ring on each monitor. Natural layout preserves source-window spatial
-relationships and falls back to the deterministic common-scale packed grid
-when overlap removal cannot fit. Switch mode is a separate centered filmstrip
-across the complete output layout; repeated invocations cycle and releasing
-`overview.switch_release_key` commits. Opening and closing interpolate retained
-multi-buffer cards between source and target boxes using
-`overview.animation` (default `skippy`) without resizing clients. Source commits
-are coalesced to one retained-preview refresh per output frame. The card of a
-window on a hidden desktop moves too, at most `preview.max_fps` times a second.
+| Mode | What it shows |
+|---|---|
+| `expose` | On each monitor, the windows of all its desktops |
+| `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
 
-`workspaces` mode is the experimental workspace carousel. It renders every desktop,
-including empty desktops, as an aspect-correct miniature on its owning monitor.
-The active desktop starts selected. Arrow keys, `h/j/k/l`, or Tab move through
-the global monitor/desktop order; Enter, Space, or clicking a miniature jumps to
-it. Clicking a window inside a miniature jumps to and focuses that window.
+Arrows, `h/j/k/l` and Tab move the choice. Enter, Space or a click takes it, a middle click closes the window, and Escape
+leaves. `--action` runs with the ID of the window for `{}`. The settings are the
+[`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
 
-Arrow keys or `h/j/k/l` move the selection, `Tab` advances, `Enter`, `Space`,
-or left click focuses the selected window, middle click requests a graceful
-close, and `Escape` cancels without changing focus. Opening, closing, and
-transition interruption are idempotent.
-
-`activities` mode is an experimental GNOME-Activities-style hybrid: a slim workspace
-switcher strip (no per-window mini previews) sits along the top of each
-monitor, and the same sectioned Exposé mosaic used by `expose` fills the
-remaining area beneath it, grouped by desktop. Clicking a card behaves as in
-`expose` (focuses that window and closes the overview); clicking a workspace
-box in the strip jumps to that desktop, as in `workspaces` mode. Keyboard
-navigation (arrows, Tab, Enter/Space, Escape) only drives card selection, the
-same as `expose`; there is currently no keyboard binding to move the
-workspace-strip selection in this mode. `activities` accepts zero windows
-(an empty desktop still shows the switcher strip).
-
-`overview.mode` is `expose` (default), `switch`, `workspaces`, or `activities`;
-`overview.layout` is `natural` (default) or `grid`. `overview.filter` is
-`all-desktops` (default), `current-desktop`, or `current-app`. `overview.action`
-defaults to `node -f {}` and runs inside shale, with the ID of the
-chosen window in place of `{}`. Geometry and appearance are controlled by
-`overview.outer_gap`, `overview.inner_gap`, `overview.section_gap`,
-`overview.section_label_height`, `overview.min_preview_short_edge`,
-`overview.max_preview_scale`, `overview.dim_color`, `overview.selection_color`,
-and `overview.selection_width`. `overview.blur` optionally enables the SceneFX
-backdrop blur and `overview.focus_follows_mouse` controls hover selection. The
-built-in default binding is `Super+Tab`. Workspace-strip geometry and styling
-use `overview.workspace_gap`, `overview.workspace_strip_height`, and
-`overview.workspace_background_color`; the `activities` mode's slimmer strip
-band uses `overview.activities_strip_height` (fraction of monitor height,
-default `0.16`) instead of `overview.workspace_strip_height`.
-
-### `subscribe` — event stream
+### `subscribe` — events
 
 ```
 shalec subscribe [EVENT_TYPE...] [--json]
 ```
 
-No event types given subscribes to all of them. `--json` switches to
-newline-delimited JSON objects; both modes carry identical information.
+Without a type, all events. `--json` gives one object on each line, with the same facts.
 
-## 6. JSON schemas
+## 6. JSON
 
-Every JSON payload's root object carries `version` (protocol version, see
-§3) and `type`. Evolution is additive-only: new fields may appear; a
-client must ignore fields it doesn't recognize rather than fail. Removing
-or repurposing a field is a breaking change and bumps §3's version.
+Each answer has `version` and `type` at its root.
 
-### `query -T` response (excerpt)
-
-The root object's own `type` is always the literal string `"tree"` (per
-the root-wrapper rule above); a node's leaf-vs-container discriminator is
-a distinct field, so the node itself is nested under `root` rather than
-merged into the wrapper — that avoids two different things both wanting
-the key `type` on the same object. An empty tree (no windows on the
-scoped desktop) is `{"version": 2, "type": "tree", "root": null}`.
+### `query -T`
 
 ```json
 {
@@ -592,17 +395,10 @@ scoped desktop) is `{"version": 2, "type": "tree", "root": null}`.
 }
 ```
 
-A container node instead has `"type": "container"`, `"split_type"`,
-`"split_ratio"`, `"first_child"`, and `"second_child"` (each a nested node
-object or `null`) in place of `"client"`.
+Without a window, `root` is `null`. A split has `"type": "container"` with `split_type`, `split_ratio`, `first_child` and
+`second_child` in place of `client`.
 
-`animation.profile` is the resolved profile name (rule `animation=` override, else the
-`animation.profile` config value) — see §12 for how it combines with the legacy
-duration ints. The per-kind/per-track/curve breakdown (`"fade,140ms,easeOut"`-style)
-this field once aspired to isn't exposed yet; `profile` plus the four legacy
-durations is the current introspection surface.
-
-### `query --effects` (scenefx-backed)
+### `query --effects`
 
 ```json
 {
@@ -616,16 +412,10 @@ durations is the current introspection surface.
 }
 ```
 
-SceneFX owns damage, blur and corners, so this reports the configured state and the renderer, and no
-pass counters.
+### `query -M --json`
 
-### `query -M --json` monitor object
-
-Plain `query -M` (no `--json`) stays terse: monitor names, one per line,
-bspwm-compatible. `--json` returns a JSON array of these objects instead.
-Live monitor objects include their current transform, scale, and enabled state;
-disabled physical outputs are absent until re-enabled because they have no
-live logical monitor.
+An array of these. A disabled output is not in it. A monitor that lost its output and keeps its windows is, with
+`"enabled": false`:
 
 ```json
 {
@@ -643,15 +433,13 @@ live logical monitor.
 }
 ```
 
-`name` is the logical, identity-stable name (§11) if one was assigned via
-`monitor -n` against an identity selector, else it defaults to
-`connector`, and follows it after a replug on another connector. External
-tools that want replug-stable targeting (wallpaper spawners, status bars)
-should assign a `name` and key off it, not `connector`.
+`name` is the one that `monitor -n` or `monitor()` gave, else the connector. Use it in a script for wallpapers or a bar,
+because a connector changes with the port. The primary one has `"primary": true`. A mirror has `"id": null`, `mirror_of` and
+`mirror_region`.
 
 ### Event catalogue
 
-Terse mode (default, bspwm-compatible), space-separated fields, IDs in hex:
+Terse, with IDs in hex:
 
 ```
 monitor_connect 0x2 DEL:U2720Q:ABC123
@@ -682,26 +470,7 @@ role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
-A `node_*` or `pointer_action` event names the monitor and the desktop that the node is on, not the
-focused ones. A scratchpad window is on no desktop: its events name the focused ones. `node_transfer`
-names the place before the move, then the place after it.
-
-`monitor_geometry` comes when the `rectangle`, `content_rectangle`, scale or transform of an enabled
-monitor changed (the fields of `query -M --json`), from any source: `monitor`, `config`, a reload or an
-output-management client. All changes of one command or reload give one event per changed monitor, after
-the answer to the command. A new monitor sends its first one after `monitor_connect`. The line has the
-`rectangle`; JSON has both rectangles. For the scale and the transform, query. Panel reservations are not
-part of `content_rectangle` and send no event. A monitor that is disabled, or that returns with the
-geometry it had, sends none.
-
-`desktop_focus` also comes when a changed `desktop` list of `monitor()` applies, on a reload or when an
-output returns: the monitor and the desktop that it shows now. `report` follows it, as after each event.
-
-`report` is emitted after every state change: the bspwm-style
-colon-separated status line. Any bspwm-driven polybar/waybar module that
-parses `report` works against `shalec subscribe report` unmodified.
-
-JSON mode (`--json`), one object per line, same event set:
+With `--json`:
 
 ```json
 {"event":"monitor_geometry","monitor":"0x2","rectangle":{"x":0,"y":0,"width":2560,"height":1440},"content_rectangle":{"x":0,"y":0,"width":2560,"height":1440}}
@@ -712,403 +481,17 @@ JSON mode (`--json`), one object per line, same event set:
 {"event":"idle_state","state":"dim"}
 ```
 
-`config_reload_error` fires once for each `SIGUSR1` reload that reports an error. The bad items are
-skipped and the rest applies; after an error in `init.lua` itself the live state stays (see
-[load and reload](configuration-and-features.md#load-and-reload-behavior)). `error`, and the terse line, is the
-first error. `errors` lists the first 32 in order and `error_count` counts all. Startup sends no event, since
-no client can be subscribed yet: read `config_errors` in `wm -d`.
-
-No ordering guarantee is made *between* distinct event types emitted for
-the same logical change beyond what's documented per-event; `report`
-always fires last for a given state change.
-
-`idle_state` fires on entering each `idle{}` stage -- `state` is that stage's `action` string verbatim (`"dim"` or
-whatever command an escalation stage runs, e.g. `"swaylock"`) -- and once
-more with `state` `"active"` when input activity returns from any stage.
-`"dim"` is an internal scene-wide overlay; every other action spawns as a
-shell command through the same helper `autostart{}`/`scratchpad` use.
-
-`node_state ... floating on` is also emitted when a new window can't be
-tiled into a full BSP tree (no leaf has room to split without violating
-`layout.min_window_width`/`layout.min_window_height`) and is placed as a
-floating window instead. This automatic fallback is also logged at
-`WLR_INFO`; it is not silent.
-
-## 7. Errors
-
-Status byte `1` (parse) vs `2` (execution) is the contract (§2); payload
-text is informational only, never parsed by a well-behaved client. There
-is no separate numeric error-code table — status byte + subject/verb
-context is sufficient given the one-request-per-connection model, and a
-numeric code table adds a compatibility surface with no real consumer
-today. (Revisit if a client genuinely needs machine-readable error
-categories beyond parse/execution.)
-
-## 8. Compatibility
-
-Wherever bspc has a subject/verb, `shalec` uses the identical grammar and
-output. Extensions are additive: new subjects (`wm --bind`, `scratchpad`),
-new namespaced config keys, new rule options. A script written for `bspc`
-works against `shalec` when `bspc` resolves to `shalec` on `$PATH`, for
-anything that doesn't touch a shale-only feature. A shell alias is **not**
-enough for hotkey replay: shale runs bound commands through `sh -c`
-directly, and those child shells don't inherit interactive aliases — use a
-real `bspc` wrapper/symlink in a directory prepended to `PATH` before
-launching shale (see `test/phase4_bspc_path.sh`).
-
-Unknown flags and unknown subjects are rejected with status `1`. Unknown
-JSON fields on client requests (none currently accept JSON input — all
-input is argv-shaped) are moot; unknown fields in JSON *responses* must be
-ignored by clients per §6.
-
-## 9. Effect application (scenefx)
-
-Effect config (`opacity.*`, `blur.*`, `corner.*`) and
-per-window rule overrides (`opacity=`, `corner=`, `blur=`) resolve to an
-*effective value* per window exactly as documented in earlier sections,
-but the sink is scenefx: `wlr_scene_buffer_set_opacity`,
-`_set_corner_radius`, `_set_blur`, called once at map time
-and again on rule add/remove for already-managed clients. Shale does not
-track its own run/skip/dirty counters for these — see §6's `query
---effects` note. `blur.exclude` (comma/whitespace-separated `app_id=`/
-`class=`/`instance=`/`title=` patterns) suppresses the blur setter call
-for matching windows.
-
-## 10. Scratchpad architecture
-
-Ported from
-[0mega24/bspwm's `scratchpad` branch](https://github.com/0mega24/bspwm/tree/scratchpad),
-with one deliberate architectural change: bspwm's fork keeps a scratchpad
-window as a regular tree leaf carrying a `scratch` node flag. Shale does
-not — a scratchpad window is never inserted into the BSP tree at all. It
-lives in a dedicated list on the compositor, entirely outside the node
-graph, so toggling it never triggers a tiled relayout and can never be
-accidentally tiled by a tree operation. A window becomes a scratchpad
-window declaratively: `rule -a CLASS state=scratch`.
-
-Three invariants are unconditional baseline behavior, not optional config
-(a deliberate deviation from the fork, which gates its equivalent behind a
-debounced, opt-in setting):
-
-- **Always on top while visible** — reasserted after every focus change.
-- **At most one visible at a time** — every show path hides every other
-  entry first.
-- **Hides immediately on blur, no debounce** — the instant keyboard focus
-  moves to a different surface, a visible scratchpad window hides itself.
-  Clicking/refocusing the same surface keeps it visible.
-
-`promote` removes a visible scratchpad window from the scratchpad list,
-inserts it into the focused workspace as a managed node, and sets its
-`locked` flag.
-
-`demote` is the inverse: it takes the focused managed window (tiled,
-floating, fullscreen or maximized) out of its workspace, returns it to the
-scratchpad and hides it. `promote` gives it its layer and flags back. The profile defaults to the one the window had
-before promotion, else its app_id, so `scratchpad toggle <profile>` finds it
-again. `move` toggles: it promotes a focused visible scratchpad window and
-demotes anything else. While promoted, `scratchpad toggle <profile>` focuses
-the tiled window instead of spawning a second instance. Profile names match
-case-insensitively, so an app_id of `Spotify` answers `toggle spotify`.
-
-Hiding a focused scratchpad window (toggle, hide, demote, close) returns
-keyboard focus to the most recently focused visible window on the focused
-workspace, or clears it when the workspace is empty.
-
-## 11. Monitor identity & profiles
-
-**Problem this solves:** a monitor's connector name (`DP-1`, `HDMI-A-1`)
-identifies a physical *port*, not a physical *monitor*. Move a cable to a
-different port, dock/undock a laptop, or reconnect through a different
-hub, and the connector name changes even though it's the same screen — so
-anything keyed by connector name (desktop ring, position, scoped config,
-which wallpaper to show) silently resets. bspwm doesn't have this problem
-because X11 has no equivalent hot-plug identity question at this layer;
-shale does, because Wayland output objects are created fresh per connect
-with wlroots handing back whatever the kernel calls that port this time.
-
-**Identity.** Every `shale_monitor` bound to a real output additionally
-carries an EDID-derived identity: `make`, `model`, `serial` (from
-`wlr_output`'s `make`/`model`/`serial` fields, populated by wlroots from
-the connected display's EDID). This identity is exposed:
-- As a selector form, `<MAKE>:<MODEL>:<SERIAL>` (§4), usable anywhere a
-  monitor selector is accepted, including targeting a monitor **before**
-  it's physically connected.
-- In `query -M --json` output, alongside the connector name and the
-  logical (possibly user-renamed) name.
-- In `monitor_connect`/`monitor_disconnect` events (new event names,
-  emitted in addition to the existing hot-plug graph transition — see
-  §6's event catalogue), so external tools (wallpaper spawners, status
-  bars) can react to identity rather than connector name.
-
-A monitor missing usable EDID fields (rare, but real for some KVMs/
-adapters) falls back to `unknown:unknown:<connector-name>` as its
-identity — stable within one boot, not guaranteed stable across a cable
-move, which is the honest limit of what EDID-less hardware allows. A monitor
-with no serial gets `<MAKE>:<MODEL>:<connector-name>`, with the same limit: on
-another connector it is a new monitor. Its windows then stay where the unplug
-put them; a role with the `park` policy keeps them until the old connector is
-back or `group -m` moves the role.
-
-The identity is cached on the logical monitor rather than borrowed only from
-the current `wlr_output`. This matters during a VT switch: wlroots destroys
-DRM output objects while the session is inactive and recreates them on resume.
-Shale parks the logical monitors and their desktop rings during that interval,
-then rebinds recreated outputs by cached identity, independent of connector
-enumeration order. A monitor still absent after the resume scan is processed
-through the normal physical-disconnect policy. Transient VT suspension does
-not emit monitor disconnect/connect events or merge desktops onto another
-output.
-
-**Profiles.** Any `monitor`/`desktop`/scoped-`config` command targeting an
-identity selector for a monitor that isn't currently connected doesn't
-error — it's stored as a **pending profile** keyed by that identity. The
-moment an output connects whose EDID identity matches, shale applies every
-pending command for that identity, in the order they were issued, before
-the monitor's first relayout. `init.lua` declares the same with `monitor()`
-(below) — no separate profile file, no external daemon required
-(unlike kanshi, which applies profiles from outside over
-`wlr-output-management` and only helps with mode/position/scale, not
-desktop rings or shale's own scoped config):
-
-```sh
-# monitor profiles, applied whenever each
-# physical monitor connects, regardless of which port it's plugged into
-shalec monitor "DEL:U2720Q:ABC123"  --pos 0,0    --mode 3840x2160@60
-shalec monitor "DEL:U2720Q:ABC123"  -d "1 2 3 4"
-shalec config  -m "DEL:U2720Q:ABC123" window_gap 12
-
-shalec monitor "AUO:B140HAN:0"      --pos 3840,0 --mode 1920x1080@60
-shalec monitor "AUO:B140HAN:0"      -d "5 6"
-```
-
-`monitor -n NAME` against an identity selector sets a **stable logical
-name** for that identity, re-applied on every future connect regardless of
-connector — this is what a per-monitor wallpaper spawner should key off,
-since it's shale-assigned and identity-stable rather than kernel-assigned
-and port-stable:
-
-```sh
-shalec monitor "DEL:U2720Q:ABC123" -n desk-left
-shalec monitor "AUO:B140HAN:0"     -n laptop-panel
-# in a wallpaper script, after shale assigns the stable names above:
-swaybg -o desk-left     -i ~/wallpapers/desk.png   -m fill &
-swaybg -o laptop-panel  -i ~/wallpapers/laptop.png -m fill &
-```
-
-Wallpaper rendering itself stays out of shale's scope (the project roadmap (docs/roadmap.md)'s
-"Never" list — no compositor-side asset rendering); what shale owns is
-making sure the *name* an external tool targets is stable across replugs,
-which is the actual reusability problem.
-
-The persistent Lua form supports the complete output surface:
-
-```lua
-monitor("DEL:U2720Q:ABC123", {
-    pos = {0, 0},
-    mode = "2560x1440@144",
-    scale = 1,
-    transform = "90",
-    enabled = true,
-    desktop = {"1", "2", "3", "4"},
-    name = "desk-left",
-})
-```
-
-`scale` is a number, also a fraction, `transform` uses the values documented for the
-IPC flag, and `enabled` is a Lua boolean. An invalid value costs only its field. When the backend
-refuses the output state, the outputs keep their settings and the rest of the file applies.
-A field that a later reload omits goes back to the value of a new output, unless a command changed it. A live IPC or output-management change
-overrides a persistent profile until its line in the file changes or the monitor reconnects.
-
-**What "resets to default" on a genuinely new monitor.** An identity never
-seen before gets shale's existing bootstrap behavior: default desktop
-ring, default position (appended per the existing rectangle-sort hot-plug
-policy), global (unscoped) config. There's no silent guessing at intent
-for hardware shale has never been told about.
-
-## 12. Animations
-
-Shale owns animation timing, easing, and rule resolution itself — SceneFX
-just applies the opacity/scale/position values shale computes each frame
-(`wlr_scene_buffer_set_opacity`/`set_dest_size`, `wlr_scene_node_set_position`).
-There's no picom process and no separate compositing pass; the same
-`shale`/`shale_lib` process that owns the tree owns the tween.
-
-**Kinds.** Every animatable event is one of five *kinds*: `open` (new
-window maps), `show` (an existing hidden window becomes visible — same
-shape as `open`), `hide` (scratchpad/workspace hide, fades before actually
-disabling the scene node), `close` (Shale-initiated `node -c`/`-k` or
-`scratchpad close`; plays a fade/shrink before sending the real
-close/kill), `geometry` (a tiled/floating layout box changes — the real
-layout target updates immediately, only the on-screen box is tweened).
-
-**Tracks.** Each kind can drive opacity, a uniform box-center-anchored
-scale, and/or a pixel offset (for slide profiles) — all three collapse
-into one box-interpolation mechanism internally (scale and slide are both
-just "tween from a different box to the target box").
-
-**Curves.** `linear`, `ease-out` (smoothstep), or an arbitrary
-`cubic-bezier(x1,y1,x2,y2)` (`x1`/`x2` in `[0,1]`, same convention as CSS —
-`y1`/`y2` may exceed `[0,1]` for overshoot/bounce). Selectable per-window
-via the rule option `animation_curve=`, or globally via config key
-`animation.curve`; falls back to whatever curve the resolved profile
-defines for that kind if neither override is set.
-
-**Profiles.** `animation.profile` (global config, default `default`) or
-the rule option `animation=<profile>` (highest precedence) select one of:
-
-| Profile | Behavior |
-|---|---|
-| `default` | picom-parity: fade+scale open/show (0.6→1.0, 400ms), fade hide (200ms), fade+shrink close (200ms), linear geometry tween (200ms) |
-| `appear` | fast opacity-only appear/disappear (~120ms), no geometry tween — for status bars, lock screens |
-| `slide-right` | slide-in/out from the right + fade (~200-250ms) — for notification daemons |
-| `slide-up` | small slide from below + fade (~150ms) — for popup menus |
-| `skippy` | scale+fade (0.8→1.0, ~200ms) — for window-switcher/overview tools |
-| `none` | every kind disabled — today's pre-animation instant behavior |
-
-Only `default`'s durations come from a real picom config; the others are
-first-draft placeholders pending
-tuning against real-world use.
-
-**Resolution precedence** (implemented by `shale_animation_resolve()` in
-`src/animation_profile.c`), per kind: (1) rule `animation=` override, (2)
-global `animation.profile`; if the resolved kind's duration is `0`, (3)
-fall back to the matching legacy flat duration key
-(`animation.window_open`/`window_close`/`move`/`resize`) —
-this only *extends* duration, it never adds a track the profile
-intentionally omits (so `animation.move` doesn't make `appear` start
-tweening geometry, and `animation.profile none` stays fully disabled even
-if the legacy keys are nonzero). Curve resolves separately: rule
-`animation_curve=` > global `animation.curve` > the profile's own curve.
-Fullscreen windows never get the scale track.
-
-**Layer-shell surfaces** (status bars, notification daemons running as
-native Wayland clients, not Xwayland) get a parallel path matched by namespace
-instead of app-id/class via
-`animation.layer.<namespace-glob>=<profile>` (for example,
-`shalec config animation.layer.waybar appear`), fnmatch'd against
-`wlr_layer_surface_v1`'s `namespace` string. Their open and close tracks use
-the selected profile; close retains the last buffers before unmap just like a
-toplevel. Xwayland status bars, notifiers, lock screens, and switchers map as
-ordinary Xwayland toplevels and use the normal rule engine.
-
-**Introspection.** `query -T`'s `effects.animation` and `query --effects`'s
-`animation` object report the resolved profile name (`"profile"`) plus the
-five legacy duration ints — see §6. There's no per-kind/track/curve
-breakdown exposed yet; that's a possible future extension once there's a
-concrete client that needs it.
-
-## 13. Workspace groups & dynamic monitor policy
-
-**Problem this solves:** a hybrid laptop-plus-external-monitor daily
-driver has two recurring needs neither `monitor`/`desktop` addresses on
-their own: naming a cross-monitor *set* of desktops that should focus
-together as one logical "workspace" (e.g. "1" means code on the external
-panel and chat on the laptop panel), and deciding, deterministically, what
-happens to a monitor's desktops the moment that monitor's cable comes out
-— rather than falling back to whichever ad hoc monitor `monitor.c`'s
-existing hot-plug policy happens to pick. `group` (a new IPC subject,
-`src/workspace_group.c`) gives both a durable, identity-bound model
-instead of a one-off script reacting to `monitor_disconnect`.
-
-**Roles.** A role (`shalec group -r NAME IDENTITY`, or Lua
-`role(name, {identity=..., policy=..., fallback=...})`) binds a stable
-logical name to a monitor's EDID identity (`<MAKE>:<MODEL>:<SERIAL>`, §11)
-— the same identity space `monitor`/`config -m` profiles already use. A
-newly declared role defaults to `park` policy. Every role also carries a
-missing-monitor policy (`park` | `collapse` | `move_to_fallback`,
-`--policy NAME POLICY`) and an optional fallback role
-(`--fallback NAME ROLE`, which folds into a preceding `--policy` action
-for the same role when issued as part of the same `group` command, or
-stands alone as its own action otherwise).
-
-**Groups.** A group (`shalec group -g NAME MEMBER...`, or Lua
-`group(name, {role1=desktop1, role2=desktop2, ...})`) maps a group name to
-a set of `role:desktop` pairs. Groups are additive over each role
-monitor's existing desktop ring — they don't replace or reset it, they
-just name a coordinated focus target. Activating a group
-(`shalec group -a NAME`) walks its members, and for each role that is
-currently live (an actual connected monitor), focuses the mapped desktop
-on that monitor — auto-creating the desktop if it doesn't already exist
-on that ring. Members whose role has no live monitor are silently
-skipped; a group only ever affects the monitors that are actually present.
-
-**Policies.** When a role-bound monitor disconnects, `shale_monitor_unbind_output()`
-looks up its role and branches by policy:
-- `park`: the `shale_monitor` struct is kept alive with `output = NULL`
-  and its desktop ring intact — it stays addressable by role/identity
-  selector and its desktops are untouched, just not shown anywhere, until
-  the same identity reconnects (ordinary profile-driven
-  reconnect handling applies). When no output is left and another one
-  connects, a parked role collapses onto it as below, until its own output
-  is back.
-- `collapse`: the disconnecting monitor's entire desktop ring is spliced
-  onto a destination monitor — the role's configured fallback role's live
-  monitor if one resolves, else whatever hot-plug fallback the existing
-  disconnect path would have picked. A desktop that shares a workspace
-  group with a desktop of that destination is merged into it: its tiled
-  windows become one subtree next to the destination desktop's windows, its
-  floating windows move over, and the empty desktop stays as a hidden guest.
-  The subtree root and each moved window keep the role and desktop
-  name they came from. The role is marked collapsed with
-  the destination's monitor id recorded, and `server_new_output()`
-  automatically restores those desktops back by identity the moment the
-  original monitor reconnects — no manual step required. Then every window
-  that still carries a merged desktop's name returns to it, with the subtree
-  layout, also after a swap, a rotation or a change to floating; windows
-  moved to another desktop in the meantime stay, and so do windows that
-  opened next to them. `group -m` returns them to the role's desktops on
-  the given monitor and forgets these names.
-- `move_to_fallback`: identical splice onto the destination monitor, but
-  the role is *not* auto-restored on reconnect — the desktops stay on the
-  fallback monitor until explicitly reclaimed with
-  `shalec group -m ROLE MONITOR_SEL`. Use this when a disconnect should be
-  treated as a durable topology change rather than a temporary blip.
-
-`-m`/`--move ROLE MONITOR_SEL` is the explicit reclaim path for both
-`collapse` (before its automatic restore fires) and `move_to_fallback`
-(its only path back): it splices the role's desktops (wherever they
-currently live) onto the given monitor selector and clears the role's
-collapsed flag. They stay there when the role's own output returns, also
-when that monitor had them already. Desktops of another output that were guests
-there come along and still go home. When the target also has a desktop with the
-same name, a later undock and dock of the target, or a reload with another
-desktop list, puts the windows of both in one desktop. A window whose desktop
-was renamed or removed goes to the desktop that the target shows.
-
-**Query & events.** `query -R`/`--roles` and `query -G`/`--groups` dump
-role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):
-role objects report `name`, `identity`, `status`
-(`"live"`/`"parked"`/`"collapsed"`/`"missing"`), `policy`
-(`"park"`/`"collapse"`/`"move_to_fallback"`), `fallback_role`,
-and `live_monitor_id` (a collapsed role's desktops return by their home tag,
-not by a monitor id); group objects report
-`name` and a `members` array of `{role, desktop, status}`. Four new event
-types fire on policy transitions — `role_park`, `role_collapse`,
-`role_move_to_fallback`, `role_restore` — each carrying the affected
-monitor id and role name (terse form: `role_park 0x%x %s`, etc.; see §6's
-event catalogue for the JSON shape).
-
-```sh
-# two roles for a hybrid laptop+dock setup,
-# collapsing the external monitor's desktops onto the laptop panel when
-# undocked, with two groups that focus both panels together
-shalec group -r laptop DEL:U2720Q:ABC123
-shalec group --policy laptop collapse --fallback laptop remote
-shalec group -r remote AUO:B140HAN:0
-shalec group -g 1 laptop:1 remote:1
-shalec group -g 2 laptop:2
-shalec group -g 3 remote:3
-shalec group -a 1
-```
-
-`workspace` remains exactly what it already was — a plain alias for
-`desktop` (§5) — and `group` is an entirely separate, new subject; nothing
-about existing `desktop`/`workspace`/`monitor` semantics changes.
-
-**Role-scoped config.** Lua's `config_for(role_name, key, value)` resolves
-against a role name when the value isn't a live monitor/desktop selector
-or a bare EDID identity (see `resolve_config_for_scope()` /
-`shale_config_set_for_role_lua()` in `src/config/lua_apply.c`). There is no
-`shalec config -r` equivalent yet — role-scoped config is currently
-Lua-only.
+- A `node_*` or `pointer_action` event names the monitor and the desktop of the node, not the focused ones. A window of
+  the scratchpad is on no desktop, so its events name the focused ones. `node_transfer` has the old place, then the new.
+- `monitor_geometry` comes once for each enabled monitor whose `rectangle`, `content_rectangle`, scale or transform
+  changed, from any source, after the answer to the command. Query the scale and the transform. The space of a panel is
+  not part of it. A monitor that is disabled, or that returns as it was, sends none.
+- `desktop_focus` also comes when a changed `desktop` list of `monitor()` applies.
+- `node_state ... floating on` also comes for a new window that floats because no tile has room for it
+  (`layout.min_window_*`).
+- `report` is the status line of bspwm. It comes last, after every change. The order of the other events of one change is
+  not fixed.
+- `config_reload_error` comes once for a reload with errors
+  ([what a reload does](configuration-and-features.md#load-and-reload-behavior)). `error` is the first one, `errors` the
+  first 32, and `error_count` counts all. A start sends none: read `config_errors` in `wm -d`.
+- `idle_state` has the `action` of the `idle()` stage that begins, and `active` after any input.

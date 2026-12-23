@@ -8,7 +8,9 @@
 #include <lua.h>
 #include <limits.h>
 #include <stddef.h>
+#include <time.h>
 
+#include "events/records.h"
 #include "shale.h"
 
 #define SHALE_STR_COPY(dst, src) snprintf((dst), sizeof(dst), "%s", (src))
@@ -22,6 +24,16 @@ struct lua_pending_bind {
 	int argc;
 	int repeat_delay_ms;
 	int repeat_interval_ms;
+	int function; /* in the registry of the state, or 0 for a command */
+};
+
+struct lua_pending_hook {
+	struct wl_list link;
+	int module;
+	int kind;     /* enum shale_record_kind */
+	int function; /* in the registry of the state */
+	int strikes;  /* how often in a row it was too slow */
+	char where[160];
 };
 
 struct lua_pending_rule {
@@ -127,10 +139,13 @@ struct lua_pending_keep {
 struct shale_lua_pending {
 	struct shale_server *server;
 	const struct shale_lua_pending *live; /* what the last load applied */
+	lua_State *L;			      /* of init.lua; it lives as long as the items */
+	bool loaded;			      /* applied: from now on only calls run in it */
 	int module; /* the require() that runs now, 0 for init.lua; staged items carry it */
 	int module_count;
 	struct wl_list keeps;
 	struct wl_list binds;
+	struct wl_list hooks;
 	struct wl_list rules;
 	struct wl_list configs;
 	struct wl_list profiles;
@@ -143,12 +158,14 @@ struct shale_lua_pending {
 	const struct lua_module *last_good; /* the next module load runs this text, not a file */
 	int stand_ins;			    /* how often a require gave the stand-in */
 	const char *init_path;
-	bool builtin_binds; /* no bind() in the file: the binds are the built-in ones */
-	bool startup;	    /* no live config to fall back on */
-	bool keep_live;	    /* a module failed, and its old text too: reject the reload */
-	bool raise; /* the config called the API through pcall and handles the error itself */
-	bool fatal; /* deadline or memory: stop the load, apply nothing */
-	bool check; /* shale --check-config: print each error, commit nothing */
+	bool builtin_binds;	      /* no bind() in the file: the binds are the built-in ones */
+	int seen[SHALE_RECORD_KINDS]; /* the objects of the last turn, for the hooks of a kind */
+	uint64_t seen_revision;
+	bool startup;	/* no live config to fall back on */
+	bool keep_live; /* a module failed, and its old text too: reject the reload */
+	bool raise;	/* the config called the API through pcall and handles the error itself */
+	bool fatal;	/* time or memory: stop the load and apply nothing, or stop the call */
+	bool check;	/* shale --check-config: print each error, commit nothing */
 };
 
 /* The head of every staged item. shale_lua_stage_link and shale_lua_drop_items work on it. */
@@ -162,6 +179,7 @@ struct pending_item {
 			   offsetof(type, module) == offsetof(struct pending_item, module),        \
 		       "a staged item starts as struct pending_item")
 ASSERT_ITEM(struct lua_pending_bind);
+ASSERT_ITEM(struct lua_pending_hook);
 ASSERT_ITEM(struct lua_pending_rule);
 ASSERT_ITEM(struct lua_pending_config);
 ASSERT_ITEM(struct lua_pending_profile);
@@ -190,6 +208,33 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module);
 void shale_lua_keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
 			  const char *name);
 enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, const char *path);
+
+/* lua_calls.c */
+struct shale_lua_limit {
+	clockid_t clock;
+	int ms;
+	const char *error;
+};
+struct shale_lua_running {
+	struct shale_lua_limit limit;
+	struct timespec end;
+};
+void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit);
+/* A limit inside another one, which goes on after the second call. */
+struct shale_lua_running shale_lua_push_limit(lua_State *L, struct shale_lua_limit limit);
+void shale_lua_pop_limit(lua_State *L, const struct shale_lua_running *outer);
+/* Before and after a lua_pcall of a call. The second reports an error, after what. */
+void shale_lua_start_call(struct shale_lua_pending *config);
+bool shale_lua_end_call(struct shale_lua_pending *config, int status, const char *what);
+/* An error in the load. */
+struct shale_lua_pending *shale_lua_need_call(lua_State *L, const char *name);
+void shale_lua_register_calls(lua_State *L);
+int shale_lua_call_run(lua_State *L);
+int shale_lua_call_spawn(lua_State *L);
+
+/* lua_hooks.c */
+int shale_lua_call_on(lua_State *L);
+int shale_lua_call_get(lua_State *L);
 
 /* lua_errors.c */
 struct shale_lua_pending *shale_lua_pending_from_registry(lua_State *L);
@@ -246,6 +291,7 @@ int shale_lua_call_monitors(lua_State *L);
 
 /* lua_modules.c */
 void shale_lua_report_looped(lua_State *L, struct shale_lua_pending *pending);
+int shale_lua_call_plugin(lua_State *L);
 void shale_lua_register_modules(lua_State *L);
 
 /* lua_apply.c */
