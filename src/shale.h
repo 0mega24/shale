@@ -942,6 +942,9 @@ struct shale_output {
 	/* Failed-commit backoff: retry on a timer instead of immediately. */
 	struct wl_event_source *retry_timer;
 
+	/* No frame before the timer fires, whatever damages the scene. */
+	bool retry_waits;
+
 	struct wlr_buffer *mirror_frame;
 	uint32_t mirror_frames; /* frames committed as a mirror */
 	uint32_t commit_failures;

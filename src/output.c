@@ -646,7 +646,8 @@ static bool commit_scene(struct shale_output *output) {
 static void output_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, frame);
 	(void)data;
-	if (output->scene_output == NULL && output->mirror_source == NULL) {
+	if ((output->scene_output == NULL && output->mirror_source == NULL) ||
+	    output->retry_waits) {
 		return;
 	}
 	if (output->server->session != NULL && !output->server->session->active) {
@@ -734,6 +735,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 
 static int retry_timer_cb(void *data) {
 	struct shale_output *output = data;
+	output->retry_waits = false;
 	if (output->server->session == NULL || output->server->session->active) {
 		wlr_output_schedule_frame(output->wlr_output);
 	}
@@ -762,6 +764,7 @@ void shale_output_retry_frame(struct shale_output *output) {
 	int shift = n < 7 ? (int)n - 1 : 6;
 	int delay = 16 << shift;
 	if (output->retry_timer != NULL) {
+		output->retry_waits = true;
 		wl_event_source_timer_update(output->retry_timer, delay > 1000 ? 1000 : delay);
 	} else {
 		wlr_output_schedule_frame(output->wlr_output);
@@ -775,6 +778,7 @@ void shale_output_commit_succeeded(struct shale_output *output) {
 	shale_log_info("output %s: commits recovered after %u failure%s", output->wlr_output->name,
 		       output->commit_failures, output->commit_failures == 1 ? "" : "s");
 	output->commit_failures = 0;
+	output->retry_waits = false;
 	if (output->retry_timer != NULL) {
 		wl_event_source_timer_update(output->retry_timer, 0);
 	}
