@@ -159,6 +159,8 @@ static void run(const struct row *row, int first, bool stranger) {
 	/* The placeholder: no output anywhere, every client kept. */
 	for (struct shale_monitor *p = s.mon_head; p != NULL; p = p->next) {
 		CHECK(p->output == NULL);
+		/* A live monitor can have its area now, and a point there is on that one. */
+		CHECK(shale_monitor_at(&s, p->rectangle.x + 1, p->rectangle.y + 1) == NULL);
 	}
 	for (int i = 0; i < 2; i++) {
 		struct shale_monitor *tm = shale_toplevel_monitor(&s, &t[i]);

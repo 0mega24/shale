@@ -298,12 +298,22 @@ struct shale_node {
 	struct shale_node *place_of;   /* of that leaf: the window. Walks over leaves skip it */
 };
 
+#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
+enum { SHALE_FLOATING_BOXES = 3 };
+
 /* A floating window lives outside the BSP tree but remains owned by one
  * desktop for visibility and focus management. */
 struct shale_floating_entry {
 	struct shale_toplevel *toplevel;
 	struct shale_desktop *desktop;
 	struct wl_list link;
+
+	/* The monitor that went away under the window. */
+	char home[SHALE_MONITOR_IDENTITY_SIZE];
+
+	/* Its place there and the one it got on the other monitor, each from the corner of that
+	 * monitor, for each box of floating_boxes. */
+	struct wlr_box home_boxes[SHALE_FLOATING_BOXES], guest_boxes[SHALE_FLOATING_BOXES];
 };
 
 struct shale_floating {
@@ -315,8 +325,6 @@ struct shale_history {
 	struct shale_history *prev;
 	struct shale_history *next;
 };
-
-#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
 
 struct shale_desktop {
 	uint32_t id;
