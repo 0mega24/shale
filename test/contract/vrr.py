@@ -28,9 +28,10 @@ class Monitors:
         session.watch(self.stream.socket, self.stream.catch_up)
 
     def now(self, name=LEFT):
-        """What the query says, and the stream too."""
-        asked = json.loads(self.stream.do('query', '-M', '--json')['output'])
-        asked = next(m for m in asked if m['connector'] == name)['vrr']
+        """What the query says, and the stream too. A patch after the answer makes the stream newer: then it asks again."""
+        while (done := self.stream.do('query', '-M', '--json'))['revision'] != self.stream.revision:
+            pass
+        asked = next(m for m in json.loads(done['output']) if m['connector'] == name)['vrr']
         assert asked == next(s for s in self.stream.monitors.values() if s['connector'] == name)['vrr'], self.stream.monitors
         return asked
 
@@ -231,6 +232,8 @@ def main():
             monitors.draw()
         configure.count, configure.serial = 0, None
         monitors.set('fullscreen')
+        # The rate goes off with a later frame, and that makes a serial from before it old
+        session.wait(lambda: not monitors.now()['active'], 'the rate to go off')
         configure('apply', 'set_scale 2')
         assert monitors.now() == {**off, 'setting': 'fullscreen'}
         configure('test', 'set_adaptive_sync 1')
