@@ -102,7 +102,7 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the subspace of the window is shown and the window gets the focus. A new window that would get the focus counts as a request too. A later `subspace -f` or `monitor -f` takes its place |
 | `-w`, `--to-workspace` | `SEL` | move the node to a workspace: `3`, or `desk/3` for its subspace on that monitor. The focused monitor stays with `-w`, `-m` and `-n`: when the focused window leaves it, the keyboard goes to the next window there, or to none. With `-f` after it the window keeps the keyboard, and its monitor is the focused one |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
-| `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's subspace |
+| `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's subspace; refused when the target has no room for two windows of the minimum size (`layout.min_window_*`) |
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
@@ -112,14 +112,14 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent (0.0-1.0) |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole); a floating node moves `move_step` pixels |
 | `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
-| `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary (`DX`, `DY`: pixels, -1000000 to 1000000) |
+| `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary (`DX`, `DY`: pixels, -1000000 to 1000000). A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | mirror the children of a split: the one whose id is given, or the parent of a window |
 | `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
 | `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
-| `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
+| `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position; refused without room for two |
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
@@ -148,7 +148,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the subspace's layout mode, or cycle it |
-| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace |
+| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace; refused without room for two |
 
 ### `monitor` — outputs
 

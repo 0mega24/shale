@@ -57,6 +57,9 @@ NODE = [
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
      'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_beside_the_focused_one node -i; '
      'refused no_room_for_an_empty_cell_beside_that_node subspace --add-void a; tree a|b'),
+    ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
+     'ipc subspace -l tiled; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
+     'node a -z right 9000 0; box a 0 0 1152 720; box b 1152 0 128 720'),
     # the place of a floating window
     ('move and resize', 'ipc config border_width 0; open a; node -t floating; box a 320 144 640 432; '
      'refused a_number_from_-1000000_to_1000000,_got node -v 2000000 0; node -v 15 20; box a 335 164 640 432; node -z left 16 0; box a 351 164 624 432; node -z bottom 0 12; box a 351 164 624 444'),

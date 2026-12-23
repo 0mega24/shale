@@ -493,6 +493,10 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 					dir = DIR_SOUTH;
 					delta = (int)act->d2;
 				}
+				if (target->subspace != NULL &&
+				    target->subspace->layout == SUBSPACE_MONOCLE) {
+					return resp_err("monocle shows no split to resize");
+				}
 				if (!shale_tree_resize_tiled(server, dir, target, delta)) {
 					return resp_err("no tiled split "
 							"boundary on %s side",
