@@ -222,7 +222,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	}
 	struct shale_monitor *m = output->monitor;
 	struct shale_monitor_profile *p = find_output_profile(server, output);
-	if (!output->wlr_output->enabled || m == NULL) {
+	if (m == NULL) {
 		const struct shale_monitor_profile_value *name = shale_monitor_profile_find(
 		    server, p->identity,
 		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_NAME});

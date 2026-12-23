@@ -1190,6 +1190,7 @@ void shale_effects_apply_all(struct shale_server *server) {
 			shale_effects_apply_toplevel(top);
 		}
 	}
+	shale_layer_effects_reapply_all(server);
 }
 
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
@@ -1796,6 +1797,7 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 		}
 		shale_xwayland_reconfigure_decorations(top);
 	}
+	shale_layer_effects_reapply_all(server);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
