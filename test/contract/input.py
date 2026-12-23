@@ -988,7 +988,7 @@ def settings():
 
 
 # --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard, and they go and come with it.
-# The steps, who has the focus then, and which of the family show. The panel is above the bar. MODAL: the modal dialog, or else the window.
+# The steps, who has the focus then, and which of the family show; ! is one that is hidden and urgent. The panel is above the bar. MODAL: the modal dialog, or else the window.
 ALL, MODAL = 'dialog pad second', 'dialog, if modal'
 FAMILY = [
     ('toggled', 'ipc scratchpad toggle pad', 'pad', 'pad'),
@@ -998,18 +998,20 @@ FAMILY = [
     ('back, and the focus where it was', 'ipc scratchpad toggle pad; above', 'second', ALL),
     ('a toggle from a dialog hides', 'ipc scratchpad toggle pad', 'a', ''),
     ('and back', 'ipc scratchpad toggle pad', 'second', ALL),
-    ('hidden from the window itself', 'move 340 520; press; release; ipc scratchpad toggle pad', 'a', ''),
+    ('hidden from the window itself', 'move 340 300; press; release; ipc scratchpad toggle pad', 'a', ''),
     ('back to the window', 'ipc scratchpad toggle pad', MODAL, ALL),
     ('the focus moves in the family', 'node second -f; node dialog -f', 'dialog', ALL),
-    ('and to the window', 'move 340 520; press; release', MODAL, ALL),
+    ('and to the window', 'move 340 300; press; release', MODAL, ALL),
     ('a click on a bar', 'node second -f; move 100 50; press; release', 'second', ALL),
     ('a click on a panel that takes the keyboard', 'move 100 10; press; release', None, ALL),
-    ('the same, from the window', 'move 340 520; press; release; move 100 10; press; release', None, ALL),
+    ('the same, from the window', 'move 340 300; press; release; move 100 10; press; release', None, ALL),
+    ('a dialog that the user hides stays hidden',
+     'node dialog -f; node second -g hidden=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
     ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
     ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
     ('another scratchpad', 'ipc scratchpad toggle other', 'other', ''),
     ('back after another scratchpad', 'ipc scratchpad toggle pad', 'second', ALL),
-    ('a dialog opens while it is hidden', 'ipc scratchpad hide pad; node a -f; pad: open late child pad', 'a', ''),
+    ('a dialog opens while it is hidden', 'ipc scratchpad hide pad; node a -f; pad: open late child pad', 'a', 'late!'),
     ('it comes with the others', 'ipc scratchpad toggle pad', 'second', 'dialog late pad second'),
     ('a hidden dialog gets the focus', 'pad: close late; ipc scratchpad hide pad; node second -f', 'second', ALL),
     ('on the other screen', 'ipc scratchpad hide pad; ipc monitor HEADLESS-2 -f; ipc scratchpad toggle pad', 'second', ALL),
@@ -1037,7 +1039,8 @@ def dialogs(program, kind):
             stream.apply()
             stream.close()
             names = {int(key): w['app_id'] for key, w in stream.windows.items()}
-            family = {w['app_id']: w for w in stream.windows.values() if w['app_id'] not in ('a', 'b', 's', 'other') and w['visible']}
+            family = {w['app_id'] + '!' * (not w['visible']): w for w in stream.windows.values()
+                      if w['app_id'] not in ('a', 'b', 's', 'other') and (w['visible'] or 'urgent' in w['flags'])}
             # A window of the scratchpad has no screen: it shows on the focused one, and so must its dialogs.
             away = [name for name, w in family.items() if w['screen'] not in (None, stream.focus['screen'])]
             return names.get(stream.focus['window']), ' '.join(sorted(family)), away

@@ -437,6 +437,7 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	    !shale_monitor_live(desktop->monitor) || server->session_locked) {
 		return true;
 	}
+	shale_scratchpad_show_family(toplevel);
 	shale_toplevel_set_minimized(toplevel, false);
 	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
 	struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, toplevel->node);

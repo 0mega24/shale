@@ -96,16 +96,22 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	shale_effects_apply_toplevel(toplevel);
 }
 
+/* One that is hidden already stays hidden when the others come back. */
+static void hide_dialog(struct shale_toplevel *dialog, struct shale_toplevel *toplevel) {
+	if (!(dialog->flags & NODE_FLAG_HIDDEN)) {
+		dialog->hidden_with = toplevel->id;
+		shale_tree_set_flag(dialog, NODE_FLAG_HIDDEN, true);
+	}
+}
+
 /* The dialogs go first: else one of them gets the focus. */
 static void hide_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_toplevel *focused = server->focused_toplevel;
-	bool in_dialog =
-	    focused != toplevel && shale_toplevel_in_family_of(focused, toplevel);
+	bool in_dialog = focused != toplevel && shale_toplevel_in_family_of(focused, toplevel);
 	struct shale_toplevel *dialog;
 	wl_list_for_each(dialog, &server->capture_toplevels, capture_link) {
 		if (dialog->node != NULL && shale_toplevel_in_family_of(dialog, toplevel)) {
-			dialog->hidden_with = toplevel->id;
-			shale_tree_set_flag(dialog, NODE_FLAG_HIDDEN, true);
+			hide_dialog(dialog, toplevel);
 		}
 	}
 	shale_focus_fallback(server, toplevel);
@@ -245,14 +251,18 @@ static struct shale_toplevel *last_focus(struct shale_server *server,
 	return toplevel;
 }
 
-static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
-	struct shale_toplevel *focus = last_focus(server, toplevel);
-	shale_scratchpad_hide_others(server, focus);
+static void show_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
 	/* Resolve the target before the show animation captures its box. */
 	position_entry(server, toplevel, true);
 	shale_toplevel_set_visible(toplevel, true);
 	server->scratchpad.last_shown = toplevel;
 	show_dialogs(server, toplevel, shale_focused_desktop(server));
+}
+
+static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_toplevel *focus = last_focus(server, toplevel);
+	shale_scratchpad_hide_others(server, focus);
+	show_entry(server, toplevel);
 	shale_toplevel_show_for_focus(focus);
 	shale_focus_toplevel(focus, shale_toplevel_surface(focus));
 	shale_scene_restack(server); /* also when the focus has to wait */
@@ -393,6 +403,27 @@ void shale_scratchpad_hide_focused(struct shale_server *server) {
 
 static bool entry_visible(struct shale_scratchpad_entry *entry) {
 	return entry->toplevel->scene_tree->node.enabled && !shale_toplevel_hiding(entry->toplevel);
+}
+
+bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &dialog->server->scratchpad.entries, link) {
+		if (!entry_visible(entry) && shale_toplevel_in_family_of(dialog, entry->toplevel)) {
+			hide_dialog(dialog, entry->toplevel);
+			return true;
+		}
+	}
+	return false;
+}
+
+void shale_scratchpad_show_family(struct shale_toplevel *dialog) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &dialog->server->scratchpad.entries, link) {
+		if (entry->toplevel->id == dialog->hidden_with) {
+			show_entry(dialog->server, entry->toplevel);
+			return;
+		}
+	}
 }
 
 static struct shale_scratchpad_entry *find_promote_target(struct shale_server *server,
