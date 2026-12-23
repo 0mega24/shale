@@ -114,11 +114,13 @@ for desktop in events-hidden events-far; do
 	for id in "$node" "$other"; do
 		"$SHALEC_BIN" node "$id" -d "$desktop" || fail "node events: node -d $desktop failed"
 	done
+	home=$(place_of events-a)
 	while read -r event command; do
 		from=$(($(wc -l <"$SUB_OUT") + 1))
 		"$SHALEC_BIN" node "$node" $command || fail "node events: node $command failed"
 		wait_until "node $command sent no $event" 5 sent "$from" "$event"
 		place=$(place_of events-a)
+		[ "$place" = "$home" ] || fail "node $command on $desktop: the window was at '$home', and is at '$place'"
 		wrong=$(events_since "$from" | grep -v "^[a-z_]* $place\b")
 		[ -z "$wrong" ] || fail "node $command on $desktop: the window is at '$place', but: $wrong"
 	done <<-ROWS
