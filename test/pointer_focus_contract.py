@@ -207,6 +207,8 @@ with session:
     session.ipc('wm', '--bind', 'F9', '--', session.env['SHALEC_BIN'], 'node', node, '-f')
     for before, want in (('S', []), ('A', ['array[0]'])):
         focus(before)
+        last = 'enter' if before == 'S' else 'leave'  # S can write it late
+        session.wait(lambda: re.findall(r'wl_keyboard#\d+\.(enter|leave)', debug.read_text())[-1:] == [last])
         start = len(debug.read_text())
         session.input('key 67 1')  # F9
         session.wait(lambda: focused() == 'S')
