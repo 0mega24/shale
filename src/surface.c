@@ -1936,9 +1936,28 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	return true;
 }
 
+static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
+	char layer[32];
+	if (shale_rule_match_option(toplevel->server, toplevel, "layer", layer, sizeof(layer))) {
+		if (strcmp(layer, "below") == 0) {
+			shale_tree_set_layer(toplevel, LAYER_BELOW);
+		} else if (strcmp(layer, "above") == 0) {
+			shale_tree_set_layer(toplevel, LAYER_ABOVE);
+		} else if (strcmp(layer, "normal") == 0) {
+			shale_tree_set_layer(toplevel, LAYER_NORMAL);
+		}
+	}
+	apply_rule_flag(toplevel, "sticky", NODE_FLAG_STICKY);
+	apply_rule_flag(toplevel, "locked", NODE_FLAG_LOCKED);
+	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
+	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
+	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
+}
+
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
+		apply_rule_layer_and_flags(toplevel);
 		return;
 	}
 
@@ -2000,21 +2019,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->requested.fullscreen) {
 		apply_requested_fullscreen(toplevel);
 	}
-	char layer[32];
-	if (shale_rule_match_option(toplevel->server, toplevel, "layer", layer, sizeof(layer))) {
-		if (strcmp(layer, "below") == 0) {
-			shale_tree_set_layer(toplevel, LAYER_BELOW);
-		} else if (strcmp(layer, "above") == 0) {
-			shale_tree_set_layer(toplevel, LAYER_ABOVE);
-		} else if (strcmp(layer, "normal") == 0) {
-			shale_tree_set_layer(toplevel, LAYER_NORMAL);
-		}
-	}
-	apply_rule_flag(toplevel, "sticky", NODE_FLAG_STICKY);
-	apply_rule_flag(toplevel, "locked", NODE_FLAG_LOCKED);
-	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
-	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
-	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
+	apply_rule_layer_and_flags(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
 	shale_foreign_toplevel_create(toplevel);
 	if (toplevel->node == NULL || !toplevel->node->skip_open_animation) {
