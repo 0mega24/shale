@@ -172,7 +172,6 @@ struct shale_uploads {
 enum shale_rects_op {
 	SHALE_RECTS_SHOW,
 	SHALE_RECTS_HIDE,
-	SHALE_RECTS_RAISE,
 	SHALE_RECTS_DESTROY,
 };
 

@@ -431,9 +431,6 @@ static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {
 	case SHALE_RECTS_HIDE:
 		wlr_scene_node_set_enabled(&(*rect)->node, op == SHALE_RECTS_SHOW);
 		break;
-	case SHALE_RECTS_RAISE:
-		wlr_scene_node_raise_to_top(&(*rect)->node);
-		break;
 	case SHALE_RECTS_DESTROY:
 		wlr_scene_node_destroy(&(*rect)->node);
 		*rect = NULL;

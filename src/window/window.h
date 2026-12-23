@@ -652,7 +652,7 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 struct wlr_box shale_layout_cell(struct shale_server *server, struct shale_subspace *d,
 				 struct wlr_box area, struct wlr_box box);
 void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible);
-/* Draws feedback in box, on top, and shows it when d is on the monitor. */
+/* Draws feedback in box, and shows it when d is on the monitor. */
 void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 			 struct shale_feedback *feedback, struct wlr_box box);
 /* The window that it is a dialog of, or NULL. */

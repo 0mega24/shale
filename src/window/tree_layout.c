@@ -97,7 +97,6 @@ void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, outline_color);
 	bool shown = shale_subspace_shown(d);
 	shale_feedback_apply(feedback, shown ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE);
-	shale_feedback_apply(feedback, SHALE_RECTS_RAISE);
 }
 
 static void update_queued_feedback(struct shale_server *server, struct shale_subspace *d,
@@ -114,15 +113,6 @@ static void feedback_apply_leaf(struct shale_node *n, void *data) {
 	shale_feedback_apply(&n->queued, op);
 	if (n->presel != NULL) {
 		shale_feedback_apply(&n->presel->feedback, op);
-	}
-}
-
-static void raise_all_feedback(struct shale_server *server) {
-	enum shale_rects_op op = SHALE_RECTS_RAISE;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
-		}
 	}
 }
 
@@ -403,7 +393,6 @@ void shale_scene_restack(struct shale_server *server) {
 	raise_fullscreen_toplevels(server, &pile);
 	pile_settle(&pile);
 	wl_array_release(&pile);
-	raise_all_feedback(server);
 	shale_session_lock_restack(server);
 	shale_xwayland_restack(server);
 }

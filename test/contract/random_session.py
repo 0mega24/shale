@@ -432,8 +432,6 @@ class Walk:
 
     def check_refocus(self, window):
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
-        if CELLS:
-            return  # the frames of empty cells are drawn again
         def perf():
             return self.session.query('--perf')
         for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus

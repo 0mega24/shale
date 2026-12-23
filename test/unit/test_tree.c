@@ -351,10 +351,6 @@ static void test_border_rects_apply(void) {
 	CHECK(!edges[0]->node.enabled && !edges[1]->node.enabled && !corners[3]->node.enabled);
 	shale_border_rects_apply(edges, corners, SHALE_RECTS_SHOW);
 	CHECK(edges[0]->node.enabled && edges[1]->node.enabled && corners[3]->node.enabled);
-	wlr_scene_node_lower_to_bottom(&corners[3]->node);
-	shale_border_rects_apply(edges, corners, SHALE_RECTS_RAISE);
-	struct wlr_scene_node *top = wl_container_of(scene->tree.children.prev, top, link);
-	CHECK(top == &corners[3]->node);
 	shale_border_rects_apply(edges, corners, SHALE_RECTS_DESTROY);
 	CHECK(edges[0] == NULL && edges[1] == NULL && corners[3] == NULL);
 	CHECK(wl_list_empty(&scene->tree.children));

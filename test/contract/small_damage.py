@@ -108,5 +108,13 @@ with Session(RULES) as session:
         returns = session.query('--perf')['context_returns'] - before
         if not least <= returns <= most:
             wrong.append(f'10 x {verb}: the context went back {returns} times, not {least} to {most}')
+    # The order of the windows is new at each command, and what nobody moved is not drawn again (shale-b1ls)
+    for what, command in (('no empty cell', None), ('a preselection', '-p east'), ('an empty cell', '-i')):
+        if command:
+            session.ipc('node', *command.split())
+        before = drawn()
+        session.ipc('node', '-f', session.query('--windows')[0]['id'])
+        if pixels := drawn() - before:
+            wrong.append(f'{what}: the focus for the window that has it draws {pixels} pixels')
     client.kill()
     assert not wrong, '\n'.join(wrong)
