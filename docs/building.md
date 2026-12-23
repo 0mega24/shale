@@ -113,7 +113,7 @@ programs.shale = {
 | `mirrors`, `scratchpads`, `layerAnimations` | the keys `mirror.*`, `scratchpad.profile_*` and `animation.layer.*` |
 | `scopes` | `config_for()` |
 | `inputs` | `input()` |
-| `monitors`, `roles`, `groups`, `profiles`, `rules`, `binds`, `autostart`, `idle` | the function of that name |
+| `monitors`, `roles`, `groups`, `profiles`, `rules`, `binds`, `gestures`, `autostart`, `idle` | the function of that name |
 | `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |
 
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload

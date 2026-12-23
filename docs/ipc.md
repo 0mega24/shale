@@ -308,6 +308,11 @@ bind("button_side", "shalec overview toggle")
 bind("lid_close", "latticectl lock")
 ```
 
+**Gestures.** `gesture("swipe:3:left", ...)` and `wm --bind swipe:3:left -- CMD...` are the same: a gesture is in the list of
+binds. It runs once, when the fingers went 80 units or the pinch changed by a fifth; a shorter one runs nothing. A gesture
+in a direction that is not bound goes to the window from its start, with all of its movement, and so does a hold. Gestures
+also run in the overview, so the one that opens it can close it.
+
 A button or scroll that no bind waits for does not end a chain. In the overview, in a drag, on the lock and while a window
 has the shortcuts, buttons and scrolls work without binds.
 

@@ -111,6 +111,13 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%s", combo);
 	out->chord_count = 0;
+	xkb_keysym_t gesture = shale_gesture_from_name(combo);
+	if (gesture != XKB_KEY_NoSymbol) {
+		out->chords[0] = (struct shale_chord){.keysym = gesture};
+		out->chord_count = 1;
+		snprintf(out->combo, sizeof(out->combo), "%s", combo);
+		return true;
+	}
 
 	char *p = buf;
 	while (true) {
@@ -507,14 +514,24 @@ bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_ke
 	return false;
 }
 
-/* The lid and tablet mode have no part in a chain, and work in a locked session too. */
-void shale_bindings_run_switch(struct shale_server *server, xkb_keysym_t keysym) {
+static struct shale_binding *find_alone(struct shale_server *server, xkb_keysym_t keysym) {
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
 		if (b->chords[0].keysym == keysym) {
-			run_command(server, b);
-			return;
+			return b;
 		}
+	}
+	return NULL;
+}
+
+bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym) {
+	return find_alone(server, keysym) != NULL;
+}
+
+void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym) {
+	struct shale_binding *b = find_alone(server, keysym);
+	if (b != NULL) {
+		run_command(server, b);
 	}
 }
 

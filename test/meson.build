@@ -522,7 +522,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
-      input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers']
+      input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif
     foreach table : input_tables
       contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}

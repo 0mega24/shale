@@ -75,9 +75,16 @@ let
   text = types.attrsOf types.str;
   fields = options: types.submodule { inherit options; };
 
-  bind = fields {
+  action = {
     command = optional types.str "Shell command.";
     lua = optional types.lines "Body of a Lua function, in place of a command: `shale.run(\"node\", \"-f\", \"west\")`.";
+  };
+  orCommand = types.coercedTo types.str (command: {
+    inherit command;
+  });
+
+  bind = fields {
+    inherit (action) command lua;
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
@@ -250,9 +257,12 @@ in
         desktop = "2";
       }
     ] "`rule()`: window and layer rules, in this order.";
-    binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
+    binds = set (orCommand bind) {
       "super+Return" = "ghostty";
     } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
+    gestures = set (orCommand (fields action)) {
+      "swipe:3:left" = "shalec desktop -f next";
+    } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
     hooks = list hook [
       {
         on = "session";
