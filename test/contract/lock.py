@@ -228,6 +228,7 @@ CHANGES = [
     ('it goes to the other monitor', 'node a -m HEADLESS-2', 'b', 'node a -m HEADLESS-1'),
     ('its workspace changes places', 'ipc subspace HEADLESS-1/home -s HEADLESS-2/side', 'a', 'ipc subspace HEADLESS-1/home -s HEADLESS-2/side'),
     ('the other monitor gets the focus', 'ipc monitor HEADLESS-2 -f', 'c', ''),
+    ('it moves over the edge', 'node a -t floating; node a -v 1280 0', 'a', 'node a -v -1280 0; node a -t tiled'),
     ('its monitor goes and comes back', 'ipc monitor HEADLESS-1 --enabled false; ipc monitor HEADLESS-1 --enabled true', 'c', ''),
     ('a floating window opens', 'new: open float', 'float', 'new: close float'),
 ]
