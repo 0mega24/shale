@@ -2,8 +2,8 @@
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it, and
  * wayland_input.c has the commands and events of the input devices.
  *
- * - open NAME [fixed]: a window with this app_id; fixed: of one size, so it floats. Says mapped
- * NAME.
+ * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
+ * its buffer is 20 pixels larger on each side. Says mapped NAME.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
@@ -12,6 +12,8 @@
  * 0 over all of it; again: another keyboard mode.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
+ * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
+ * cursor of a terminal.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -123,17 +125,37 @@ static void draw(struct wl_surface *surface, int width, int height, int grey) {
 }
 
 /* --- windows */
-static void window_draw(struct window *w) {
+static void window_draw(struct window *w, bool only_cursor) {
 	/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture
 	 * of another width (docs/known-issues.md). */
-	draw(w->surface, w->drawn_width >= 8 ? w->drawn_width & ~7 : 200,
-	     w->drawn_height > 0 ? w->drawn_height : 150, 0x80);
+	int width = w->drawn_width >= 8 ? w->drawn_width & ~7 : 200;
+	int height = w->drawn_height > 0 ? w->drawn_height : 150;
+	int stride = width + 2 * w->margin, cursor = w->margin + 40;
+	uint32_t *pixels;
+	struct wl_buffer *buffer =
+	    make_buffer(stride, height + 2 * w->margin, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
+		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
+	}
+	munmap(pixels, (size_t)stride * (size_t)(height + 2 * w->margin) * sizeof(*pixels));
+	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
+	wl_surface_attach(w->surface, buffer, 0, 0);
+	if (only_cursor) {
+		wl_surface_damage(w->surface, cursor, cursor, 8, 16);
+	} else {
+		wl_surface_damage(w->surface, 0, 0, INT32_MAX, INT32_MAX);
+	}
+	if (w->margin > 0) {
+		xdg_surface_set_window_geometry(w->xdg_surface, w->margin, w->margin, width,
+						height);
+	}
+	wl_surface_commit(w->surface);
 }
 
 static void window_show(struct window *w) {
 	w->drawn_width = w->width;
 	w->drawn_height = w->height;
-	window_draw(w);
+	window_draw(w, false);
 	if (!w->mapped) {
 		w->mapped = true;
 		say("mapped %s", w->name);
@@ -259,7 +281,9 @@ static bool cmd_open(int argc, char **argv) {
 		xdg_toplevel_add_listener(w->toplevel, &toplevel_listener, w);
 	}
 	xdg_toplevel_set_app_id(w->toplevel, w->name); /* an unmap takes it away */
-	if (argc > 2) {
+	if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
+		w->margin = 20;
+	} else if (argc > 2) {
 		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
 		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
 	}
@@ -394,9 +418,11 @@ static const struct wl_callback_listener frame_listener = {.done = frame_done};
 
 static bool cmd_draw(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
+	bool blinks = strcmp(argv[0], "blink") == 0;
+	w->cursor = blinks && !w->cursor;
 	wl_callback_add_listener(wl_surface_frame(w->surface), &frame_listener,
 				 must(strdup(w->name)));
-	window_draw(w);
+	window_draw(w, blinks);
 	return true;
 }
 
@@ -410,7 +436,7 @@ static bool cmd_flip(UNUSED int argc, char **argv) {
 		if (left == 1) {
 			done = cmd_draw(2, argv); /* asks for the frame */
 		} else {
-			window_draw(w);
+			window_draw(w, false);
 		}
 	}
 	wp_fifo_v1_destroy(fifo);
@@ -816,11 +842,12 @@ static void receive(void) { check(wl_display_dispatch(display)); }
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},     {"unmap", 2, cmd_unmap},	    {"close", 2, cmd_close},
-    {"popup", 7, cmd_popup},   {"layer", 4, cmd_layer},	    {"freeze", 2, cmd_freeze},
-    {"thaw", 2, cmd_freeze},   {"draw", 2, cmd_draw},	    {"lock", 1, cmd_lock},
-    {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture}, {"look", 6, cmd_look},
-    {"list", 1, cmd_list},     {"flip", 3, cmd_flip},	    {"title", 3, cmd_title},
+    {"open", 2, cmd_open},   {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
+    {"popup", 7, cmd_popup}, {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
+    {"thaw", 2, cmd_freeze}, {"draw", 2, cmd_draw},	{"blink", 2, cmd_draw},
+    {"lock", 1, cmd_lock},   {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
+    {"look", 6, cmd_look},   {"list", 1, cmd_list},	{"flip", 3, cmd_flip},
+    {"title", 3, cmd_title},
 };
 
 static bool run_command(int argc, char **argv) {
