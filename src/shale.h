@@ -1633,8 +1633,11 @@ void shale_pointer_rebase(struct shale_server *server);
 void shale_pointer_rebase_if_due(struct shale_server *server);
 /* Call after the window moved or changed its size. In an animation the lookup waits for the end. */
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel);
+bool shale_toplevel_scale_animating(const struct shale_toplevel *toplevel);
 /* Whether the window will have the point, but still moves or its client has not drawn its size. */
 bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
+/* Whether an animation moves the window and its content covers the point at the end. */
+bool shale_toplevel_slides_to(struct shale_toplevel *top, double x, double y);
 /* The surface point at x, y once the window has drawn its size. */
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* Moves the window in the scene. */

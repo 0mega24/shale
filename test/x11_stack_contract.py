@@ -30,7 +30,8 @@ SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '0')), float(os.environ.ge
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
-session = DesktopSession(STILL + 'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}})\n'
+session = DesktopSession(STILL + 'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0},'
+                         ' geometry = {duration_ms = 3000}})\n'
                          'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env['WLR_HEADLESS_OUTPUTS'] = '1'
@@ -50,7 +51,7 @@ def read(path):
 
 
 def windows():
-    return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
+    return {'W' if w['app_id'] == 'W' else w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
 def spawn(name, presses=9, steps=(), late=False):
@@ -186,6 +187,61 @@ def slides():
         print(f'FAIL: a float slid under the pointer, the click at 98,98: {[logs[n].read_text().splitlines()[-2:] for n in clients]}',
               file=sys.stderr)
     close(clients)
+    return good
+
+
+def animated():
+    """While a tile becomes a float, X has it at its new place already. Hover, click and the place in the window
+    follow that place, not the picture on its way there, for X11 and for Wayland windows."""
+    good = True
+    for name in 'QW':
+        clients = {'P': spawn('P')}  # the tile behind the float
+        if name == 'Q':
+            clients['Q'] = spawn('Q')
+        else:
+            clients['W'], logs['W'] = session.start([session.env['HEADLESS_CLIENT_BIN']], 'W', extra={
+                'SHALE_HEADLESS_POINTER': 'log', 'SHALE_HEADLESS_APP_ID': 'W'})
+            session.wait(lambda: 'W' in windows())
+            nodes['W'], colors['W'] = windows()['W']['id'], None
+        ipc('config', 'focus_follows_pointer', 'true')
+        # The tile is at 640,0 640x720, the float at 320,144 640x432: only the float, both, only the tile.
+        for x, y, want in ((500, 360, name), (800, 360, name), (1100, 60, 'P')):
+            session.input(f'move 100 60 {WIDTH} {HEIGHT}', settle=.3)
+            ipc('config', 'animation.profile', 'slow')
+            start = time.monotonic()
+            ipc('node', nodes[name], '-t', 'floating')
+            session.input(f'move {x} {y} {WIDTH} {HEIGHT}')
+            hover = next((n for n, w in windows().items() if w['focused']), None)
+            clicked = still_click(clients)
+            focus = next((n for n, w in windows().items() if w['focused']), None)
+            assert time.monotonic() - start < 3, 'the slide was over before the click'
+            at = [line.split()[1:3] for line in logs[clicked[0]].read_text().splitlines() if line.startswith('press ')][-1]
+            box = windows()[want]['rectangle']
+            place_in = [str(x - box['x'] - BORDER), str(y - box['y'] - BORDER)]
+            if (hover, clicked, focus, at) != (want, [want], want, place_in):
+                print(f'FAIL: {name} becomes a float, the pointer is at {x},{y}: hover on {hover}, focus on {focus}, '
+                      f'click to {clicked} at {at}; want {want} at {place_in}', file=sys.stderr)
+                good = False
+            ipc('config', 'animation.profile', 'still')
+            ipc('node', nodes[name], '-t', 'tiled')
+        ipc('config', 'focus_follows_pointer', 'false')
+        # The menu of a panel at 300,16 stays above a window that becomes fullscreen.
+        panel, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'panel', extra={
+            'SHALE_POINTER_LOG': 'log', 'SHALE_LAYER_LAYER': 'overlay', 'SHALE_LAYER_POPUP': '1'})
+        session.wait(lambda: 'mapped' in log.read_text())
+        ipc('config', 'animation.profile', 'slow')
+        ipc('node', nodes[name], '-t', 'fullscreen')
+        session.input(f'move 300 16 {WIDTH} {HEIGHT}')
+        session.input('button 1', settle=0)
+        session.input('button 0')
+        if log.read_text().splitlines()[-3:] != ['enter 8 8', 'button 1', 'button 0']:
+            print(f'FAIL: {name} becomes fullscreen below the menu of a panel, the menu got '
+                  f'{log.read_text().splitlines()}', file=sys.stderr)
+            good = False
+        ipc('config', 'animation.profile', 'still')
+        panel.kill()
+        panel.wait()
+        close(clients)
     return good
 
 
@@ -418,6 +474,7 @@ with session:
     ok &= over_fullscreen()
     ok &= maximizes()
     ok &= slides()
+    ok &= animated()
     ok &= undrawn()
     ok &= behind()
     menu_gone()
