@@ -16,7 +16,7 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 ## wlroots and SceneFX
 
 - **SceneFX after `b96cb6c`** (`248f696`, gradients) moves `wlr_scene_rect.color` into `fill.solid_color`. A newer pin
-  needs `src/render/fx.c` and the idle and session-lock tests changed first.
+  needs `src/render/blur_path.c` and the idle and session-lock tests changed first.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
   (`wake_xwm` in `src/window/xwayland.c`). Remove that when wlroots reads the queue itself.
@@ -39,10 +39,11 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **Firefox can stay too wide** in a narrow tile after quick moves to a monitor with scale 2 (162.0.1, 5 of 18 runs): it
   answers the new size while its own minimum is still too high, and does not shrink when that drops. The tile clips it.
   Its next size repairs it: resize the tile or move the window.
-- **Minecraft and other programs of GLFW go fullscreen on the wrong monitor.** On Wayland such a program does not know where
-  its window is. Minecraft 1.20.1 takes the first `wl_output`, so shale makes `monitor.primary` the first one when it starts.
-  It is not the first when it was plugged in or chosen later: a new order would take the other monitors away from every
-  program, and bars would close. With monitors of different sizes Minecraft can also choose the bigger one. Move the window
-  after that: `shalec node -m`.
+- **Minecraft and other programs of GLFW can start in fullscreen on the wrong monitor.** On Wayland such a program
+  does not know where its window will be, and names a monitor before the window shows. Minecraft 1.20.1 takes the
+  first `wl_output`, so shale makes `monitor.primary` the first one when it starts. It is not the first when it was
+  plugged in or chosen later: a new order would take the other monitors away from every program, and bars would close.
+  With monitors of different sizes Minecraft can also choose the bigger one. Move the window after that: `shalec node
+  -m`. A window that shows already stays on its monitor.
 - **The view of a game on X11 jumps once** when its window moves: X keeps the pointer where it was, at the edge of the window.
 - **An X11 game that loses the focus and gets it back within a frame** counts its own warp as motion: use `node -m MONITOR -f`.

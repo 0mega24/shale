@@ -122,6 +122,7 @@ bool shale_idle_tick(struct shale_server *server, uint32_t now);
 void shale_layer_shell_init(struct shale_server *server);
 void shale_layer_shell_finish(struct shale_server *server);
 void shale_layer_configure_all(struct shale_server *server);
+bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value);
 void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_layer_effects_reapply_all(struct shale_server *server);
 /* Sends `closed` to every layer surface on `output`. */

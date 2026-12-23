@@ -86,8 +86,9 @@ shale_lib_sources = files(
   'output/zoom.c',
   'render/animation.c',
   'render/animation_profile.c',
+  'render/blur.c',
+  'render/blur_path.c',
   'render/context.c',
-  'render/fx.c',
   'render/scene_effects.c',
   'render/syncobj.c',
   'render/tree_effects.c',
@@ -118,6 +119,9 @@ shale_lib_sources = files(
   'window/window_state.c',
   'window/xdg_toplevel.c',
   'window/xwayland.c',
+  'window/xwayland_hold.c',
+  'window/xwayland_order.c',
+  'window/xwayland_surface.c',
 ) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated + wlroots_generated
 
 shale_deps = [

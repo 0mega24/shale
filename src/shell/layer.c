@@ -100,6 +100,15 @@ static bool layer_matches(struct shale_layer_surface *surface,
 	return surface->layer_surface != NULL && surface->layer_surface->current.layer == layer;
 }
 
+bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value) {
+	char text[32];
+	if (!shale_rule_match_layer_option(surface->server, surface->layer_surface->namespace, key,
+					   text, sizeof(text))) {
+		return false;
+	}
+	return shale_config_parse_bool(text, value);
+}
+
 static struct wlr_scene_tree *layer_scene_parent(struct shale_layer_surface *surface,
 						 enum zwlr_layer_shell_v1_layer layer) {
 	struct shale_server *server = surface->server;

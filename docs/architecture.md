@@ -109,7 +109,7 @@ first, on its own close request and on an early unmap listener, and animates the
 
 SceneFX keeps one blurred picture of the background for each output. A window that reads it costs little. Live
 blur renders again whatever is below the window, each time that something changes within reach of the kernel:
-a key press in a transparent terminal is enough. `backdrop_path()` in `fx.c` decides for each window:
+a key press in a transparent terminal is enough. `backdrop_path()` in `blur_path.c` decides for each window:
 
 - A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
   edge is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
@@ -245,7 +245,7 @@ of that window gets the focus instead.
 | `workspace -a` | The window of the subspace on the focused monitor | Unchanged |
 | A shown subspace moves or is swapped (`subspace -s`, a reload) | Unchanged while the focused window is on screen, else the window of the subspace on the focused monitor | The one that now shows the focused window |
 | A window moves (`node -w`, `-m`, `-n`, `-v`) | Unchanged while the focused window is on the focused monitor, else the window of the subspace there | Unchanged. It goes along with the focused window when that floats and `-v` moves it |
-| The focused window asks for fullscreen on another monitor | Unchanged | That one |
+| A bar asks for the focused window in fullscreen on another monitor. The window itself stays on its monitor, whatever output it names | Unchanged | That one |
 | A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
 | A monitor returns | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused subspace is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |

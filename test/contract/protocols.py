@@ -188,9 +188,9 @@ WINDOWS = [
     # fullscreen
     ('fullscreen, asked twice', 'a.top.set_fullscreen null; a.top.set_fullscreen null; is a state fullscreen; '
      'expect a.top.configure 1280 720 *2*; a.top.unset_fullscreen; a.top.unset_fullscreen; is a state tiled'),
-    ('fullscreen on a monitor that the client names', 'keep a; bind o wl_output; bind q wl_output 1; '
-     'a.top.set_fullscreen o; on a o; a.top.set_fullscreen q; on a q; a.top.set_fullscreen o; on a o; '
-     'a.top.unset_fullscreen; is a state tiled'),
+    ('fullscreen on another monitor: a taskbar moves the window, its client does not', f'{TOPLEVEL}; bind o wl_output; '
+     'bind q wl_output 1; a.top.set_fullscreen q; on a o; $t.set_fullscreen q; on a q; a.top.set_fullscreen o; on a q; '
+     '$t.set_fullscreen o; on a o; a.top.unset_fullscreen; is a state tiled'),
     ('fullscreen before it opens', f'{NEW}; b.top.set_fullscreen null; show b; is b state fullscreen; '
      'b.top.unset_fullscreen; is b state tiled'),
     # maximize: a tile keeps its place, and a state that the user sets ends it (shale-qxry)

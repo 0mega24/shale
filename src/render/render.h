@@ -179,28 +179,29 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 						    struct shale_toplevel *toplevel,
 						    int legacy_duration_ms);
 
-/* context.c */
-void shale_context_init(struct shale_server *server);
-void shale_context_finish(struct shale_server *server);
-void shale_context_keep(struct wlr_output *output);
-
-/* fx.c */
+/* blur.c */
 void shale_fx_blur_configure(struct shale_server *server);
 float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace);
-const char *shale_blur_path_name(enum shale_blur_path path);
-bool shale_blur_path_is_live(enum shale_blur_path path);
-void shale_fx_blur_describe_blocker(struct shale_server *server,
-				    const struct shale_blur_stats *stats, char *out, size_t len);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
-void shale_fx_blur_prepare_output(struct shale_output *output);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
-bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value);
 void shale_fx_blur_output_create(struct shale_output *output);
 void shale_fx_blur_output_update(struct shale_output *output);
 void shale_fx_blur_output_destroy(struct shale_output *output);
 void shale_fx_blur_output_dirty(struct shale_output *output);
+
+/* blur_path.c */
+const char *shale_blur_path_name(enum shale_blur_path path);
+bool shale_blur_path_is_live(enum shale_blur_path path);
+void shale_fx_blur_describe_blocker(struct shale_server *server,
+				    const struct shale_blur_stats *stats, char *out, size_t len);
+void shale_fx_blur_prepare_output(struct shale_output *output);
+
+/* context.c */
+void shale_context_init(struct shale_server *server);
+void shale_context_finish(struct shale_server *server);
+void shale_context_keep(struct wlr_output *output);
 
 /* scene_effects.c */
 /* Compositor effects implemented against unmodified SceneFX public APIs. */

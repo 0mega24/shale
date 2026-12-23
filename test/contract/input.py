@@ -5,6 +5,7 @@ input.py TABLE. A row is a name, steps (Stage.do) and what each client gets; a c
 gets nothing. The events are those of test/clients/wayland_input.c without the name of the client."""
 import itertools
 import json
+import re
 import signal
 import sys
 import tempfile
@@ -655,28 +656,21 @@ workspace("home", {"HEADLESS-1"}, {"HEADLESS-2", "any"})
 def travels():
     held = 'relative 0 5; relative 0 -5'
     for x11 in (False, True):
-        with Stage(TRAVELS) as stage:
+        with Stage(TRAVELS, **{'WAYLAND_DEBUG': 'server'} if x11 else {}) as stage:
             stage.unplug = lambda: stage.signal(signal.SIGHUP)  # noqa: B023
             stage.x11_display()
             stage.named['hand'] = stage.hand
             stage.ipc('monitor', 'HEADLESS-1', '-f')
-            b = stage.open('b', *['pointer'] * x11)
+            stage.open('b')
             if x11:
                 stage.open('g', program='X11_TEST_CLIENT_BIN')  # a click waits until X knows its place
-                stage.do('rest; to g 30 40; press; release; heard g release g 30 40')
+                stage.do('rest; to g 100 75; press; release; heard g release g 100 75')
             else:
                 stage.open('g', 'pointer', 'relative', 'keyboard')
-            run(stage, [('a game', f'rest; to g 30 40; g: {"turn" if x11 else "lock-pointer"} g', None)])
-
-            def has_lock():
-                stage.do('pointer_by -100 0; pointer_by 100 0; settle')
-                entered = 'enter' in stage.news().get('b', '')  # noqa: B023
-                b.events.clear()  # noqa: B023
-                return not entered
+            # The game on X11 has its pointer where the click was. So no motion is on its way when the session locks
+            run(stage, [('a game', 'g: turn g' if x11 else 'rest; to g 30 40; g: lock-pointer g', None)])
             if x11:  # the lock comes from Xwayland, after the answer of the game
-                stage.until(has_lock, 'shale to have the lock of the game')
-                stage.do('g: turn g; rest; settle')  # the question can have moved its pointer out of the middle
-                stage.forget()
+                stage.wait(lambda: re.search(r'zwp_locked_pointer_v1#\d+\.locked', stage.log.read_text()), 'the lock of the game')  # noqa: B023
             run(stage, [
                 ('nothing of a locked session', 'hand: lock; heard hand locked; pointer_by 800 0; key 30; press; release',
                  {'g': 'unfocus' if x11 else 'leave; unlocked-pointer; unfocus', 'hand': 'locked'}),
@@ -700,8 +694,10 @@ def travels():
                      'g: hint g 100 80; g: free; pointer_by 8 0',
                      {'g': 'motion 1200 600; locked-pointer; motion 100 80; relative 8 0; motion 108 80'}),
                     ('and back', 'g: lock-pointer g; ipc monitor HEADLESS-2 --scale 1; node g -m HEADLESS-1 -f; rest; settle', None),
-                    ('it asks for the first monitor, which is the primary', f'g: full g; rest; settle; {MOTION}; where g',
-                     {'g': f'{held}; at 1280 0'}),
+                    ('it asks for fullscreen on the first monitor, as GLFW after a guess: it stays on its own', f'g: full g; rest; settle; {MOTION}; where g',
+                     {'g': f'{held}; at 0 0'}),
+                    ('the same before its window shows: it goes there', 'g: free; g: unmap g; forget; g: full g; g: open g; rest; settle; forget; where g', {'g': 'at 1280 0'}),
+                    ('it holds the pointer there', 'to g 30 40; g: lock-pointer g; settle', None),
                     ('that monitor goes away', f'unplug; rest; settle; {MOTION}; where g', {'g': f'{held}; at 0 0'})])
             else:
                 def free():

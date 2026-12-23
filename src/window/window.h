@@ -685,21 +685,38 @@ void shale_surface_init(struct shale_server *server);
 void shale_surface_finish(struct shale_server *server);
 
 /* xwayland.c */
+bool shale_xwayland_update(struct shale_server *server);
+void shale_xwayland_set_root_cursor(struct shale_server *server);
+void shale_xwayland_finish(struct shale_server *server);
+struct xcb_connection_t;
+/* False: the socket is full, and nothing is sent. */
+bool shale_xwayland_send_wake(struct shale_server *server, struct xcb_connection_t *connection);
+
+/* xwayland_hold.c */
+void shale_xwayland_hold_press(struct shale_server *server);
+void shale_xwayland_end_hold(struct shale_server *server);
+
+/* xwayland_order.c */
+/* In the coordinates of the layout. */
+void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height);
+/* In X coordinates. */
+void shale_xwayland_configure_surface(struct shale_server *server,
+				      struct wlr_xwayland_surface *surface, int x, int y, int width,
+				      int height);
+/* Call after a change of the window order or of which windows show. When the current event is done,
+ * X gets the order of the scene; nothing is sent when it has it. */
+void shale_xwayland_restack(struct shale_server *server);
+/* data: the server. An idle event calls it. */
+void shale_xwayland_restack_now(void *data);
+/* Whether X may not have done a move or restack yet. */
+bool shale_xwayland_behind(struct shale_server *server);
+
+/* xwayland_surface.c */
 bool shale_xwayland_wants_focus(struct shale_toplevel *top);
 void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
 void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
 void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *box);
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border);
-void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height);
-bool shale_xwayland_update(struct shale_server *server);
-/* Call after a change of the window order or of which windows show. When the current event is done,
- * X gets the order of the scene; nothing is sent when it has it. */
-void shale_xwayland_restack(struct shale_server *server);
-/* Whether X may not have done a move or restack yet. */
-bool shale_xwayland_behind(struct shale_server *server);
-void shale_xwayland_hold_press(struct shale_server *server);
-void shale_xwayland_end_hold(struct shale_server *server);
-void shale_xwayland_set_root_cursor(struct shale_server *server);
-void shale_xwayland_finish(struct shale_server *server);
+void shale_xwayland_new_surface(struct wl_listener *listener, void *data);
 
 #endif /* SHALE_WINDOW_WINDOW_H */
