@@ -1166,6 +1166,17 @@ void shale_output_init(struct shale_server *server) {
 	}
 }
 
+void shale_output_put_primary_first(struct shale_server *server) {
+	const struct shale_monitor *primary = shale_primary_monitor(server);
+	struct shale_output *output;
+	wl_list_for_each_reverse(output, &server->outputs, link) { /* the oldest one first */
+		if (output->monitor != primary && output->wlr_output->global != NULL) {
+			wlr_output_destroy_global(output->wlr_output);
+			wlr_output_create_global(output->wlr_output, server->wl_display);
+		}
+	}
+}
+
 void shale_output_finish(struct shale_server *server) {
 	if (server->session_resume_idle != NULL) {
 		wl_event_source_remove(server->session_resume_idle);

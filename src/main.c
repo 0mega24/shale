@@ -358,6 +358,7 @@ static bool start(struct shale_server *server) {
 	shale_input_apply_startup_numlock(server);
 	/* The first output to bind took focus; with the config applied, start on the primary. */
 	shale_monitor_focus(server, shale_primary_monitor(server));
+	shale_output_put_primary_first(server);
 	if (!shale_ipc_init(server)) {
 		shale_log_error("failed to start IPC socket");
 		return false;

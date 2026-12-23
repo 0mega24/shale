@@ -409,7 +409,7 @@
    "key": "monitor.primary",
    "type": "string",
    "default": "",
-   "help": "Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary"
+   "help": "Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary. When shale starts it is also the first `wl_output`, which some programs take for fullscreen"
   },
   {
    "key": "move_step",

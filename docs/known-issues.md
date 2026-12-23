@@ -38,3 +38,9 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **Firefox can stay too wide** in a narrow tile after quick moves to a monitor with scale 2 (162.0.1, 5 of 18 runs): it
   answers the new size while its own minimum is still too high, and does not shrink when that drops. The tile clips it.
   Its next size repairs it: resize the tile or move the window.
+- **Minecraft and other programs of GLFW go fullscreen on the wrong monitor.** On Wayland such a program does not know where
+  its window is. Minecraft 1.20.1 takes the first `wl_output`, so shale makes `monitor.primary` the first one when it starts.
+  It is not the first when it was plugged in or chosen later: a new order would take the other monitors away from every
+  program, and bars would close. With monitors of different sizes Minecraft can also choose the bigger one. Move the window
+  after that: `shalec node -m`.
+- **The view of a game on X11 jumps once** when its window moves: X keeps the pointer where it was, at the edge of the window.
