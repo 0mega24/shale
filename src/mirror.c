@@ -84,7 +84,10 @@ void shale_mirror_output_finish(struct shale_output *output) {
 			shale_output_unmirror(server, other);
 		}
 	}
-	output->mirror_source = NULL;
+	if (output->mirror_source != NULL) {
+		wlr_output_lock_attach_render(output->mirror_source->wlr_output, false);
+		output->mirror_source = NULL;
+	}
 	wl_list_remove(&output->mirror_commit.link);
 	release_frame(output);
 }
@@ -117,6 +120,8 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 	}
 	output->mirror_source = source;
 	output->mirror_region = false;
+	/* In direct scanout the frame is the buffer of a client, without the place and crop. */
+	wlr_output_lock_attach_render(source->wlr_output, true);
 	/* Layout removal alone leaves a live scene output behind. Surfaces
 	 * can pick it for frame pacing even though mirror frames never send
 	 * scene frame callbacks, starving their next commits. */
@@ -148,6 +153,7 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 	output->mirror_source = NULL;
 	output->mirror_region = false;
 	output->mirror_showing = false;
+	wlr_output_lock_attach_render(source->wlr_output, false);
 	if (!has_mirrors(server, source)) {
 		release_frame(source);
 	}

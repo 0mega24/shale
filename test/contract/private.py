@@ -19,7 +19,7 @@ config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] 
 
 class Screens(Stage):
     def __init__(self):
-        super().__init__(CONFIG)
+        super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='3')
         if FAKES:  # the release build takes no shim: there only the pictures are tested
             self.env['LD_PRELOAD'] += ':' + os.environ['SCREEN_MEMORY_SO']
             self.env['SCREEN_MEMORY'] = str(self.path)
@@ -194,6 +194,16 @@ def copies(stage, x):
     stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the mirror in the recording')
     stage.ipc('monitor', RIGHT, '--mirror', 'off')
     recorder.kill()
+
+    # Alone on its screen, without the pointer, a window can be the frame itself. That is no picture for a mirror
+    stage.ipc('monitor', RIGHT, '--mirror', LEFT)
+    stage.move(stage.width - 100, 300)
+    alone = stage.open('alone')
+    stage.node('alone', '-t', 'fullscreen')
+    stage.settle()
+    alone('blink', 'alone')
+    if FAKES:
+        stage.until(lambda: stage.shown(RIGHT, 41, 41, 6, 6) == WHITE, 'the mirror to show the fullscreen window')
 
 
 def neighbours(stage, x):
