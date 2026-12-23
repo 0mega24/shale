@@ -66,7 +66,7 @@ fails.
 | `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. `test-release` runs both on the release build. |
 | `make quick` | No-compile checks: format, comment blocks, docs gates, shell syntax, spelling. |
 | `make lint` | clang-tidy without the analyzer, plus the Nix and workflow linters. |
-| `make check` | The merge gate: `quick`, then `lint` and the unit suite in parallel. |
+| `make check` | The merge gate: `quick`, then `lint`, the unit suite and `dupes-check` in parallel. |
 | `make check-full` | `check`, plus the contracts, `test-release`, `analyze` (Clang static analyzer) and `sanitize`. |
 | `make fix` | Format and apply automatic lint fixes. |
 | `make hooks` | Set `core.hooksPath` to `.githooks`. |
@@ -90,6 +90,9 @@ Analysis targets write reports. They are not gates and always exit 0 on findings
 | `make cppcheck` | cppcheck | Warnings and unused functions. |
 | `make coverage` | gcovr | Line coverage of the unit and contract suites, HTML in `build-nix-cov/coverage/`. |
 | `make iwyu` | include-what-you-use | Includes to add or remove (`FILES="src/tree.c"` for some files). |
+
+One of them has a gate: `make dupes-check`, a part of `make check`, fails when the copied-code rate of
+`src/` and `shalec/` is above `scripts/dupes-cap` (percent). Lower the cap when a cleanup merges.
 
 ## Run nested or on a TTY
 

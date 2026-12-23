@@ -188,9 +188,9 @@ quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (sec
 	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments core-includes docs-check shell-check typos
 
 # Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
-check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pre-push hook runs it)
+check: ## Merge gate: quick, then build, lint, unit tests and the copied-code cap in parallel (the pre-push hook runs it)
 	$(DEV) $(MAKE) quick
-	$(DEV) $(MAKE) -j2 --output-sync=target lint test-unit
+	$(DEV) $(MAKE) -j3 --output-sync=target lint test-unit dupes-check
 
 check-full: check ## check, plus the contracts, the release build, the analyzer and the sanitizer runs
 	$(DEV) $(MAKE) test-contract
@@ -205,7 +205,7 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Analysis (reports, not gates)
-.PHONY: size complexity dupes cppcheck coverage iwyu
+.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu
 # Report only: nothing compares these counts to a limit.
 size: ## Line counts per area into docs/size.md (never gates)
 	@count() { printf '| %s | %s | %s |\n' "$$1" "$$(git ls-files -- "$${@:2}" | wc -l)" \
@@ -225,6 +225,10 @@ complexity: ## Functions over 100 lines or cyclomatic complexity 20 (lizard)
 
 dupes: ## Duplicated code blocks in src/, shalec/ and test/ (lizard)
 	{ $(DEV) lizard -l c -Eduplicate src shalec test || true; } | sed -n '/^Duplicates/,$$p'
+
+dupes-check: ## Copied code in src/ and shalec/ stays under the cap in scripts/dupes-cap
+	$(call need,lizard)
+	$(DEV) scripts/dupes-check.sh
 
 # The generated protocol headers have many unused inline functions, so only shale files are shown.
 cppcheck: build ## cppcheck: warnings and unused functions in src/ and shalec/
