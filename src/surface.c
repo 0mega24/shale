@@ -2440,27 +2440,40 @@ struct wlr_scene *shale_capture_scene_create(void) {
 	return scene;
 }
 
+bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture) {
+	struct wlr_surface_output *shown;
+	wl_list_for_each(shown, &surface->current_outputs, link) {
+		if (shown->output != capture && !shown->WLR_PRIVATE.suspended) {
+			return false; /* the next frame of that screen answers */
+		}
+	}
+	return true;
+}
+
+struct waiting_ctx {
+	struct shale_server *server;
+	struct wlr_output *capture;
+};
+
 static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
 	(void)sx;
 	(void)sy;
-	struct wlr_output *capture = data;
+	struct waiting_ctx *ctx = data;
 	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
-	if (scene_surface == NULL ||
-	    wl_list_empty(&scene_surface->surface->current.frame_callback_list)) {
+	if (scene_surface == NULL) {
 		return;
 	}
-	struct wlr_surface_output *shown;
-	wl_list_for_each(shown, &scene_surface->surface->current_outputs, link) {
-		if (shown->output != capture && !shown->WLR_PRIVATE.suspended) {
-			return; /* the next frame of that screen answers */
-		}
+	struct wlr_surface *surface = scene_surface->surface;
+	if ((!wl_list_empty(&surface->current.frame_callback_list) ||
+	     shale_pacing_waits(ctx->server, surface)) &&
+	    shale_capture_answers(surface, ctx->capture)) {
+		wlr_output_schedule_frame(ctx->capture);
 	}
-	wlr_output_schedule_frame(capture);
 }
 
 /* wlroots schedules the answer to a frame callback at the commit, on the screen that shows the
- * surface then. When no screen shows it any more, the capture has to answer. Each frame has to ask,
- * as test/contract/random_session.py proves (check_recorded). */
+ * surface then. When no screen shows it any more, the capture has to answer, also a FIFO client.
+ * Each frame has to ask, as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
@@ -2469,8 +2482,9 @@ void shale_capture_answer_waiting(struct shale_server *server) {
 		}
 		struct wlr_scene_output *capture;
 		wl_list_for_each(capture, &toplevel->image_capture_scene->outputs, link) {
+			struct waiting_ctx ctx = {server, capture->output};
 			wlr_scene_node_for_each_buffer(&toplevel->image_capture_scene->tree.node,
-						       schedule_waiting_surface, capture->output);
+						       schedule_waiting_surface, &ctx);
 		}
 	}
 }

@@ -175,6 +175,19 @@ void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
 		}
 	}
 }
+/* A commit of the surface waits until the one before was shown. */
+bool shale_pacing_waits(struct shale_server *s, struct wlr_surface *surface) {
+	struct pacing_surface *entry;
+	if (!s->pacing) {
+		return false;
+	}
+	wl_list_for_each(entry, &s->pacing->surfaces, link) {
+		if (entry->surface == surface) {
+			return entry->barrier && !wl_list_empty(&entry->commits);
+		}
+	}
+	return false;
+}
 static void surface_destroy(struct pacing_surface *entry) {
 	if (entry->fifo) {
 		wl_resource_set_user_data(entry->fifo, NULL);
