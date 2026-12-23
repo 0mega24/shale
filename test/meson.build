@@ -171,7 +171,6 @@ if wayland_client.found()
     # Copy: the packaged wlr-protocols (2022) has layer-shell v4; the client binds v5.
     # src/meson.build also reads this copy and the output-power-management one.
     'wlr-layer-shell-unstable-v1': meson.current_source_dir() / 'protocol/wlr-layer-shell-unstable-v1.xml',
-    'wlr-export-dmabuf-unstable-v1': wlr_protocol_dir / 'wlr-export-dmabuf-unstable-v1.xml',
     'idle-inhibit-unstable-v1': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
     'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
     'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
@@ -367,12 +366,11 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'contract_tree': ['overview', 'query', 'desktop', 'config', 'wm', 'rule', 'scratchpad', 'node', 'transient'],
+    'contract_tree': ['overview', 'query', 'desktop', 'wm', 'rule', 'scratchpad', 'node', 'transient', 'config'],
     'contract_events': ['subscribe', 'reload', 'queue'],
     'contract_monitor': ['desktop', 'monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
     'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
     'contract_groups': ['daily_bugs', 'group'],
-    'contract_restart': ['wm_restart_hard'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
     'focus_monitor_switch': ['focus_monitor_switch'],
@@ -402,7 +400,6 @@ if wayland_client.found()
     {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
     {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
-    {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
     {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},
     {'name': 'contract_check_config', 'prog': 'contract_check_config.sh', 'bins': []},
     {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
@@ -497,7 +494,7 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'memory', 'moves', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach

@@ -54,7 +54,6 @@ command("again", function() return shale.run("lua", "again") end)
 command("slow", function() pcall(shale.run, "lua", "loop") return "late" end)
 command("busy", function() while true do shale.run("lua", "nothing") end end)
 command("loop", function() while true do end end)
-command("restart", function() shale.run("wm", "-r") return "done" end)
 '''
 # The words after shalec lua, and the answer. An error starts with a !.
 ANSWERS = [
@@ -77,9 +76,7 @@ ANSWERS = [
     (['again'], '!commands call each other more than 8 deep'),
     (['slow'], '!exceeded 100 ms'),
     (['busy'], '!exceeded 100 ms'),
-    (['restart'], 'done'),
-    (['restart'], 'done'),  # its own command is still there
-    (['Add'], "!no command 'Add', there are: add, words, nothing, table, zero, big, outer, caught, inside, again, slow, busy, loop, restart"),
+    (['Add'], "!no command 'Add', there are: add, words, nothing, table, zero, big, outer, caught, inside, again, slow, busy, loop"),
     ([], '!lua needs the NAME of a command'),
 ]
 # What the load refuses, and what the error says.
@@ -177,13 +174,12 @@ def main():
         # A call can take away the bind that calls it, also in a chain and while the key repeats.
         repeat = '{repeat_delay_ms = 1, repeat_interval_ms = 1}'
         for keys, codes in (('F1', [F1]), ('F12;F1', [F12, F1]), ('F12:F1', [F12, F1])):
-            for drop in ('shale.run("wm", "-r")', f'shale.run("wm", "--unbind", "{keys}")'):
-                save(f'bind("{keys}", function() {drop} end, {repeat})')
-                for code in codes:
-                    press(f'key {code} 1')
-                press(*(f'key {code} 0' for code in codes))
-                assert keys not in session.ipc('wm', '--binds') and errors() == [], (keys, drop)
-                press.tap(ESCAPE)
+            save(f'bind("{keys}", function() shale.run("wm", "--unbind", "{keys}") end, {repeat})')
+            for code in codes:
+                press(f'key {code} 1')
+            press(*(f'key {code} 0' for code in codes))
+            assert keys not in session.ipc('wm', '--binds') and errors() == [], keys
+            press.tap(ESCAPE)
 
         # A call that fails ends the repeat.
         save('calls = 0', 'bind("F1", function() calls = calls + 1; shale.run("config", "border_width", calls) '

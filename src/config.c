@@ -116,7 +116,6 @@ static const struct default_kv defaults[] = {
     {"navigation.cross_monitor", "false", CONFIG_BOOL},
     {"overview.mode", "expose", CONFIG_CHOICE},
     {"overview.filter", "all-desktops", CONFIG_CHOICE},
-    {"overview.layout", "natural", CONFIG_CHOICE},
     {"overview.animation", "skippy", CONFIG_STRING},
     {"overview.blur", "false", CONFIG_BOOL},
     {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
@@ -183,7 +182,6 @@ static const struct choice {
     {"blur.tiled_backdrop", "wallpaper exact"},
     {"overview.mode", "expose switch"},
     {"overview.filter", "all-desktops current-desktop current-app"},
-    {"overview.layout", "natural grid"},
     {"pointer_modifier", "super hyper mod4 alt mod1 ctrl control shift mod3 mod5"},
     {"pointer_action1", "move resize_side resize_corner focus none"},
     {"pointer_action2", "move resize_side resize_corner focus none"},
@@ -523,7 +521,12 @@ static void scoped_key_name(char *out, size_t out_len, const char *scope, const 
 void shale_config_init(struct shale_server *server) {
 	memset(&server->config, 0, sizeof(server->config));
 	wl_list_init(&server->config.entries);
-	shale_config_reset(server);
+	server->config.defer_input = true; /* the devices read them all */
+	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
+		shale_config_set(server, defaults[i].key, defaults[i].value);
+	}
+	server->config.defer_input = false;
+	shale_input_reconfigure(server);
 }
 
 void shale_config_finish(struct shale_server *server) {
@@ -533,17 +536,7 @@ void shale_config_finish(struct shale_server *server) {
 	}
 }
 
-void shale_config_reset(struct shale_server *server) {
-	shale_config_finish(server);
-	server->config.defer_input = true; /* the devices read them all */
-	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
-		shale_config_set(server, defaults[i].key, defaults[i].value);
-	}
-	server->config.defer_input = false;
-	shale_input_reconfigure(server);
-}
-
-/* The result borrows config storage; copy it before changes or reset. */
+/* The result borrows config storage; copy it before changes. */
 const char *shale_config_get(struct shale_server *server, const char *key) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {

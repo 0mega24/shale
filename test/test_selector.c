@@ -254,6 +254,9 @@ static void test_desktop_monitor_selectors(void) {
 	struct ipc_selector focused = sel_ref(SEL_FOCUSED);
 	CHECK(ipc_selector_resolve_desktop_ptr(&server, &focused));
 	CHECK(ipc_selector_resolve_monitor_ptr(&server, &focused));
+	struct ipc_selector newest = sel_ref(SEL_NEWEST); /* only of a node */
+	CHECK(!ipc_selector_resolve_desktop_ptr(&server, &newest));
+	CHECK(!ipc_selector_resolve_monitor_ptr(&server, &newest));
 	CHECK(shale_focused_monitor(&server) == server.mon);
 	CHECK(shale_focused_desktop(&server) == server.mon->desk);
 	CHECK(server.mon->desk->monitor == server.mon);

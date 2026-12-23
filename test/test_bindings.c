@@ -484,8 +484,8 @@ static void test_session_lock_cancels_bindings(void) {
 }
 
 static void test_freed_binding_stops_repeat(void) {
-	enum free_path { REMOVE, REBIND, REMOVE_ALL };
-	static const enum free_path cases[] = {REMOVE, REBIND, REMOVE_ALL};
+	enum free_path { REMOVE, REBIND };
+	static const enum free_path cases[] = {REMOVE, REBIND};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
 		struct shale_server server;
 		setup_server(&server);
@@ -505,9 +505,6 @@ static void test_freed_binding_stops_repeat(void) {
 			break;
 		case REBIND:
 			CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
-			break;
-		case REMOVE_ALL:
-			shale_bindings_remove_all(&server);
 			break;
 		}
 		CHECK(server.hkd.repeat_binding == NULL);

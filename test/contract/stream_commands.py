@@ -62,6 +62,20 @@ def check_answers(session, client):
     stream.close()
 
 
+def check_alone(session):
+    """A client that only runs commands gets the answers and no state, until it asks for it."""
+    stream = Stream(session, watch=False)
+    stream.send(b'{"type":"a word of a later version"}\n')
+    for number, (args, ok) in enumerate(((['desktop', '-n', 'alone'], True), (['nonsense'], False), (['query', '-D'], True))):
+        stream.send(json.dumps({'type': 'do', 'id': number, 'args': args}).encode() + b'\n')
+        done = stream.read()
+        assert (done['type'], done['id'], done['ok']) == ('done', number, ok), done
+    assert done['output'] == 'alone\n', done
+    stream.send(b'{"type":"watch"}\n')
+    assert stream.apply()['type'] == 'full' and stream.revision >= done['revision']
+    stream.close()
+
+
 def check_locked(session, client, stream):
     """A locked window refuses each close, in the tree and in the scratchpad, until it is unlocked or killed."""
     session.ipc('rule', '-a', 'c', 'locked=on')
@@ -181,6 +195,7 @@ def main():
         client('open', 'a')
         client('open', 'b')
         check_many(session)  # first: it needs the only connection
+        check_alone(session)
         check_answers(session, client)
         check_slow(session)
 

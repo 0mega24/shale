@@ -7,13 +7,14 @@ problem in private, as [SECURITY.md](SECURITY.md) says.
 
 - A bug or a new feature starts with an issue, and its form asks for what is needed. Agree on a feature before you write
   code: much of what a desktop needs belongs in a shell ([out of scope](README.md#out-of-scope)).
-- [AGENTS.md](AGENTS.md) has the commands, the rules and the page to read for each task. It is for people too.
+- [AGENTS.md](AGENTS.md) has the commands, the map and the page to read for each topic. It is for people too.
 - Without Nix, see [building](docs/building.md#without-nix). `make hooks`, once for each clone, runs `make check` before
   each push. `SHALE_SKIP_PREPUSH=1` skips it once.
 
 ## Pull requests
 
-- One topic, small, with the template filled in. A refactor or a reformat does not go with a change of behavior.
+- One large piece of work, with the template filled in, and one commit for each real change. A small fix that you find on
+  the way is a commit of its own in it. A commit that refactors or reformats changes no behavior.
 - `make check` passes. A bug fix has a test that fails without it.
 - A change of the IPC or the config changes its page and tests too.
 - The [review](docs/review.md) says what a reviewer looks for.

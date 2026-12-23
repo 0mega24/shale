@@ -55,7 +55,7 @@ bytes  payload   (present only when length > 0)
 | `group -r` identity; `config` key | 127 |
 | `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
 | `rule -a` options, joined with spaces; `overview --action` | 511 |
-| `overview --filter`; `overview --mode` and `--layout`; `rule -r` | 31; 15; 15 |
+| `overview --filter`; `overview --mode`; `rule -r` | 31; 15; 15 |
 
 At most 32 desktop names for `monitor -d`, `-a` and `-o`, 32 members for `group -g`, and 16 arguments for `--bind`.
 
@@ -72,7 +72,7 @@ For `node`, `desktop` and `monitor`, as in bspwm.
 |---|---|
 | `focused` | the focused node/desktop/monitor (default if omitted) |
 | `last` | the previously focused one. A desktop or monitor without a screen does not count, and the desktops of one group count as one. Without an earlier one the command fails, as for a name that does not exist |
-| `newest` | most recently created |
+| `newest` | most recently created (node selectors only) |
 | `biggest` | largest by area (node selectors only) |
 | `next` / `prev` | adjacent in the natural ring order |
 | `west` / `east` / `north` / `south` | directional, node selectors only |
@@ -100,7 +100,6 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the desktop of the window is shown and the window gets the focus. A new window that would get the focus counts as a request too. A later `desktop -f` or `monitor -f` takes its place |
-| `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
@@ -136,12 +135,11 @@ focused or removed.
 ### `desktop` — the desktops of a monitor
 
 `workspace` is another name for `desktop`. A command is for the desktop named before the flags, or for the focused one; after
-`-f` or `-a` it is for the one that they show.
+`-f` it is for the one that it shows.
 
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a desktop. The other screens show the rest of its group |
-| `-a`, `--activate` | `[SEL]` | activate without changing focus history |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor; the source monitor then shows the desktop it showed before |
 | `-s`, `--swap` | `SEL` | swap the windows of two desktops. The names, the order and the layout modes stay |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the desktop's layout mode, or cycle it |
@@ -262,8 +260,6 @@ one for its type, then the global one; the device does not have to be connected.
 | Flag | Args | Description |
 |---|---|---|
 | `-d`, `--dump-state` | | dump full compositor state as JSON |
-| `-r`, `--restart` | | reset runtime config/rule/binding state to defaults, in place |
-| `-R`, `--restart-hard` | | disconnect every client and re-exec the compositor process |
 | `-q`, `--quit` | | terminate the session |
 | `-g`, `--get-status` | | print the bspwm-style status line once |
 | `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | register a hotkey binding, matched and run by shale itself |
@@ -271,8 +267,6 @@ one for its type, then the global one; the device does not have to be connected.
 | `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
 | `--unbind` | `COMBO` | remove a binding |
 | `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them |
-
-Shale is the display server, so `-R` ends every client. `-r` only empties the settings, rules and binds.
 
 **Chains and tables.** A bind has up to eight chords. `;` between them makes a chain that runs once, and `:` a
 key table that stays until Escape:
@@ -374,7 +368,7 @@ shalec scratchpad move [PROFILE]
 shalec overview [toggle|open|close]
     [--mode expose|switch]
     [--filter all-desktops|current-desktop|current-app]
-    [--layout natural|grid] [--reverse]
+    [--reverse]
     [--action "node -f {}"]
 shalec overview select NODE
 shalec overview search TEXT
@@ -512,7 +506,6 @@ node_remove 0x2 0xa 0x1c
 node_swap 0x2 0xa 0x1c 0x2f
 node_transfer 0x2 0xa 0x1c 0x2 0xb 0x2f
 node_focus 0x2 0xa 0x1c
-node_activate 0x2 0xa 0x1c
 node_presel 0x2 0xa 0x1c east 0.62
 node_stack 0x1c above
 node_geometry 0x2 0xa 0x1c 1920x1080+0+0

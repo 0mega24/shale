@@ -75,8 +75,7 @@ control flow and `require()` sibling modules. Evaluation is protected by
 `SIGUSR1` reloads only the user path. It compares the file with what the last load applied, and applies
 only what changed: a save without a change does nothing. A config key that `init.lua` no longer sets
 returns to its built-in default. What was set over IPC stays, also for a key that the file sets, until its
-line in the file changes. A restart drops it, and `wm -r` drops configs, rules and bindings, those of the file
-too; the next reload sets the ones of the file again. `autostart()` runs only at startup: a new entry
+line in the file changes. A new start of shale drops it. `autostart()` runs only at startup: a new entry
 in a reload does not run. The next section lists what a reload does to the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:
@@ -592,7 +591,6 @@ and animation selection are desktop/monitor/role scope-aware.
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
-| `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
@@ -678,7 +676,7 @@ rule("firefox:*:*Private Browsing*", {capture = false})
 ```
 
 Such a window looks normal on the screen, in the Overview and on a mirror. In each picture of a screen
-(wlr-screencopy, ext-image-copy-capture, wlr-export-dmabuf) it is black, and so are its popups and X11 menus,
+(wlr-screencopy, ext-image-copy-capture) it is black, and so are its popups and X11 menus,
 the popup of an input method, what is dragged out of it, its last picture while it fades out, and the live
 blur of it in other windows. A capture of the window alone gets no picture, and one that runs ends when the
 window gets the rule. A mirror is black as a whole in a recording while its source shows such a window.

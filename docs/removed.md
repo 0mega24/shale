@@ -1,13 +1,61 @@
 # Removed features
 
+Commits named here from before 2026-12-23 are in the branch `archive/main-before-squash`.
+
 One entry for each feature that left, newest first. The reason is in the
 [decision record](roadmap.md#decision-record). `scripts/check-removed.sh` (in `make quick`) fails
-when a name from a `Names` line is still in the tree. Use names that are specific to the feature.
+when a name from a `Names` line is still in the tree. Use names that are specific to the feature. A word that
+other repos use for something else goes on a `Names here` line: only shale is searched for it.
 Before a pin bump, search the repos that use shale too:
 
 ```sh
 make docs-check USERS="../lattice ../dots"
 ```
+
+## 2026-12-23 The selector `newest` of a desktop and of a monitor
+
+Lost: nothing. It gave the focused one, never the newest. `node` keeps it, where it gives the newest window.
+Use instead: `last`, a name, or no selector for the focused one.
+Config change: a command with it fails with `no such desktop` or `no such monitor`.
+Names: `desktop -f newest` `desktop newest` `monitor -f newest` `monitor newest`
+
+## 2026-12-23 The protocol wlr-export-dmabuf
+
+Last commit with it: 20225b9.
+Lost: a client could get the memory of the screen itself. It was for old recorders, and it was the only way that a
+private window could come into a picture that a client already had.
+Use instead: `ext-image-copy-capture-v1` or `wlr-screencopy-v1`. Both copy into a dmabuf of the client on the GPU.
+Config change: none.
+Names: `export_dmabuf` `export-dmabuf`
+
+## 2026-12-23 Overview: the choice of the layout
+
+Last commit with it: f762807.
+Lost: the setting `overview.layout` and the option `--layout` of `overview`. The packed `grid` had no users as a
+choice. `expose` always starts from the places of the windows, and packs them only when they do not fit so.
+Use instead: nothing.
+Config change: delete `overview.layout`: a config that still has it gets a reported error, and the rest applies.
+Names: `"overview.layout"` `shale_overview_layout_grid` `--layout natural` `--layout grid`
+
+## 2026-12-23 The restarts in place, and `-a` of a window and a desktop
+
+Last commit with them: f762807.
+Lost: `wm -r` dropped all settings, rules and binds, those of `init.lua` too, and `wm -R` ended each client and
+started shale again in the same process. `node -a` raised a window and drew it as the focused one, without the
+focus, and only it sent the event `node_activate`. `desktop -a` was the same as `desktop -f`.
+Use instead: `SIGUSR1` for a reload, `rule -r all` for the rules, `wm -q` and a new login for a new process,
+`node -f` and `desktop -f`. `group -a` and `monitor -a` stay.
+Config change: a bind with one of them gets an error. Change it as above.
+Names: `wm -r` `wm -R` `wm --restart` `--restart-hard` `WM_RESTART` `restart_argv` `shale_lua_forget` `shale_config_reset` `shale_bindings_remove_all` `node -a` `desktop -a` `NACT_ACTIVATE` `DACT_ACTIVATE` `node_activate` `NODE_ACTIVATE`
+
+## 2026-12-23 The scripts of phase 4
+
+Last commit with them: f762807.
+Lost: `phase4_bspc_path.sh` made a `bspc` that calls `shalec`, for binds of an old bspwm config, and
+`phase4_tty_daily_drive_release.sh` ran a long session on a TTY with a release build. No test ran them.
+Use instead: `make run-release ARGS="--timeout SECONDS"` for a session that ends by itself.
+Config change: none.
+Names: `phase4_`
 
 ## 2026-12-23 Overview: letters and Space as keys of the mode `expose`
 
@@ -48,7 +96,8 @@ Use instead: `latticectl labels [ACTION]`, with the same action. Another shell c
 screen in the event stream.
 Config change: `shalec easymotion X` becomes `latticectl labels X`. Delete the `easymotion.*` settings: a
 config that still has one gets a reported error, and the rest applies.
-Names: `easymotion` `EasyMotion` `EASYMOTION` `pango` `Pango` `cairo` `fontconfig` `freetype`
+Names: `easymotion` `EasyMotion` `EASYMOTION`
+Names here: `pango` `Pango` `cairo` `fontconfig` `freetype`
 
 ## 2026-12-22 Settings and options without an effect
 

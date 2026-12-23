@@ -16,7 +16,10 @@ trap cleanup EXIT INT TERM
 
 mkdir -p "$XDG_CONFIG_HOME/shale"
 printf 'bind("super+F9", "true")\nthis is not lua\n' >"$XDG_CONFIG_HOME/shale/init.lua"
-shale_start "$SHALE_BIN"
+# The sleep is a child that must not outlive shale, not a wait.
+CHILD="$XDG_RUNTIME_DIR/child"
+shale_start "$SHALE_BIN" -s "sleep 30 & echo \$! >'$CHILD'"
+wait_until "the startup command did not run" 10 test -s "$CHILD"
 
 binds=$("$SHALEC_BIN" wm --binds)
 case "$binds" in *super+F9*) fail "a binding of the failed init.lua was applied" ;; esac
@@ -32,6 +35,7 @@ grep -q 'init.lua:2:' "$SHALE_LOG" || fail "log does not name init.lua:2"
 # A new start with an unknown key, a bad value and a broken module: everything else is there.
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
+wait_until "the child of the startup command outlived shale" 10 pid_gone "$(cat "$CHILD")"
 printf 'this is not lua\n' >"$XDG_CONFIG_HOME/shale/broken.lua"
 cat >"$XDG_CONFIG_HOME/shale/init.lua" <<-EOF
 	config("no_such.key", 1)

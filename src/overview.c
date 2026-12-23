@@ -624,16 +624,12 @@ static bool layout_items(struct shale_server *server, struct shale_overview_layo
 	};
 	bool ok = strcmp(server->overview.mode, "switch") == 0
 		      ? shale_overview_layout_filmstrip(items, count, &opts)
-		  : strcmp(server->overview.layout, "natural") == 0
-		      ? shale_overview_layout_natural(items, count, &opts)
-		      : shale_overview_layout_grid(items, count, &opts);
+		      : shale_overview_layout_natural(items, count, &opts);
 	if (!ok && opts.min_preview_short_edge > 1) {
 		opts.min_preview_short_edge = 1;
 		ok = strcmp(server->overview.mode, "switch") == 0
 			 ? shale_overview_layout_filmstrip(items, count, &opts)
-		     : strcmp(server->overview.layout, "natural") == 0
-			 ? shale_overview_layout_natural(items, count, &opts)
-			 : shale_overview_layout_grid(items, count, &opts);
+			 : shale_overview_layout_natural(items, count, &opts);
 	}
 	return ok;
 }
@@ -752,8 +748,7 @@ static void select_next(struct shale_server *server, int direction) {
 
 static bool options_valid(const struct shale_overview_options *options, char *err, size_t errlen) {
 	const struct shale_config_kv chosen[] = {{"overview.mode", options->mode},
-						 {"overview.filter", options->filter},
-						 {"overview.layout", options->layout}};
+						 {"overview.filter", options->filter}};
 	for (size_t i = 0; i < sizeof(chosen) / sizeof(chosen[0]); i++) {
 		if (!shale_config_check(chosen[i], err, errlen)) {
 			return false;
@@ -828,9 +823,6 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	const char *filter = requested != NULL && requested->filter != NULL
 				 ? requested->filter
 				 : shale_config_get(server, "overview.filter");
-	const char *layout = requested != NULL && requested->layout != NULL
-				 ? requested->layout
-				 : shale_config_get(server, "overview.layout");
 	const char *action = requested != NULL && requested->action != NULL
 				 ? requested->action
 				 : shale_config_get(server, "overview.action");
@@ -840,14 +832,11 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	if (filter == NULL || filter[0] == '\0') {
 		filter = "all-desktops";
 	}
-	if (layout == NULL || layout[0] == '\0') {
-		layout = "natural";
-	}
 	if (action == NULL || action[0] == '\0') {
 		action = DEFAULT_ACTION;
 	}
 	const struct shale_overview_options resolved = {
-	    .mode = mode, .filter = filter, .layout = layout, .action = action};
+	    .mode = mode, .filter = filter, .action = action};
 	if (!options_valid(&resolved, err, errlen)) {
 		return false;
 	}
@@ -881,7 +870,6 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	}
 	snprintf(server->overview.mode, sizeof(server->overview.mode), "%s", mode);
 	snprintf(server->overview.filter, sizeof(server->overview.filter), "%s", filter);
-	snprintf(server->overview.layout, sizeof(server->overview.layout), "%s", layout);
 	snprintf(server->overview.action, sizeof(server->overview.action), "%s", action);
 	server->overview.app_id[0] = '\0';
 	server->overview.search[0] = '\0';

@@ -43,22 +43,6 @@ static void assert_valid(const struct shale_overview_layout_item *items, size_t 
 	}
 }
 
-static void test_grid_one_section(void) {
-	struct shale_overview_layout_item items[] = {
-	    {1, 1, {0, 0, 1200, 800}, {0}},
-	    {2, 1, {1200, 0, 720, 1080}, {0}},
-	    {3, 1, {0, 800, 800, 280}, {0}},
-	    {4, 1, {800, 800, 1120, 280}, {0}},
-	};
-	assert(shale_overview_layout_grid(items, 4, &base_options));
-	assert_valid(items, 4, &base_options, true);
-	double first_scale = (double)items[0].target.width / items[0].source.width;
-	for (size_t i = 1; i < 4; i++) {
-		double scale = (double)items[i].target.width / items[i].source.width;
-		assert(fabs(first_scale - scale) < 0.01);
-	}
-}
-
 static void test_natural_preserves_spatial_order(void) {
 	struct shale_overview_layout_item items[] = {
 	    {1, 1, {0, 0, 800, 600}, {0}},
@@ -72,21 +56,21 @@ static void test_natural_preserves_spatial_order(void) {
 	assert(items[0].target.y < items[2].target.y);
 }
 
-static void test_grid_desktop_sections(void) {
+static void test_desktop_sections(void) {
 	struct shale_overview_layout_item items[] = {
 	    {10, 2, {900, 0, 1020, 1080}, {0}},
 	    {11, 1, {0, 0, 900, 1080}, {0}},
 	    {12, 2, {0, 0, 900, 1080}, {0}},
 	    {13, 3, {0, 0, 1920, 1080}, {0}},
 	};
-	assert(shale_overview_layout_grid(items, 4, &base_options));
+	assert(shale_overview_layout_natural(items, 4, &base_options));
 	assert_valid(items, 4, &base_options, true);
 	/* Section order follows first appearance: 2, then 1, then 3. */
 	assert(items[0].target.y < items[1].target.y);
 	assert(items[1].target.y < items[3].target.y);
 }
 
-static void test_grid_deterministic(void) {
+static void test_deterministic(void) {
 	struct shale_overview_layout_item first[] = {
 	    {1, 1, {500, 400, 800, 600}, {0}},
 	    {2, 1, {0, 0, 500, 400}, {0}},
@@ -94,8 +78,8 @@ static void test_grid_deterministic(void) {
 	};
 	struct shale_overview_layout_item second[3];
 	memcpy(second, first, sizeof(first));
-	assert(shale_overview_layout_grid(first, 3, &base_options));
-	assert(shale_overview_layout_grid(second, 3, &base_options));
+	assert(shale_overview_layout_natural(first, 3, &base_options));
+	assert(shale_overview_layout_natural(second, 3, &base_options));
 	for (size_t i = 0; i < 3; i++) {
 		assert(memcmp(&first[i].target, &second[i].target, sizeof(first[i].target)) == 0);
 	}
@@ -122,7 +106,7 @@ static void test_impossible_readability_floor(void) {
 	    {1, 1, {0, 0, 1000, 1000}, {0}},
 	    {2, 1, {0, 0, 1000, 1000}, {0}},
 	};
-	assert(!shale_overview_layout_grid(items, 2, &options));
+	assert(!shale_overview_layout_natural(items, 2, &options));
 	assert(!shale_overview_layout_filmstrip(items, 2, &options));
 }
 
@@ -133,7 +117,7 @@ static uint32_t next_random(void) {
 	return random_state;
 }
 
-static void test_randomized_grid_invariants(void) {
+static void test_randomized_invariants(void) {
 	for (int iteration = 0; iteration < 1000; iteration++) {
 		size_t count = 1 + next_random() % 20;
 		struct shale_overview_layout_item items[20] = {0};
@@ -149,7 +133,7 @@ static void test_randomized_grid_invariants(void) {
 		}
 		struct shale_overview_layout_options options = base_options;
 		options.min_preview_short_edge = 1;
-		assert(shale_overview_layout_grid(items, count, &options));
+		assert(shale_overview_layout_natural(items, count, &options));
 		/* A one-pixel readability floor intentionally permits targets
 		 * where integer rounding dominates aspect ratio. Bounds and
 		 * non-overlap remain unconditional solver invariants. */
@@ -158,35 +142,30 @@ static void test_randomized_grid_invariants(void) {
 }
 
 static void test_hundred_card_stress(void) {
-	struct shale_overview_layout_item grid[100] = {0};
-	struct shale_overview_layout_item natural[100] = {0};
+	struct shale_overview_layout_item items[100] = {0};
 	for (size_t i = 0; i < 100; i++) {
-		grid[i].id = (uint32_t)i + 1;
-		grid[i].section_id = 1 + (uint32_t)(i % 3);
-		grid[i].source = (struct shale_overview_rect){
+		items[i].id = (uint32_t)i + 1;
+		items[i].section_id = 1 + (uint32_t)(i % 3);
+		items[i].source = (struct shale_overview_rect){
 		    .x = (int)(next_random() % 1920),
 		    .y = (int)(next_random() % 1080),
 		    .width = 320 + (int)(next_random() % 1280),
 		    .height = 240 + (int)(next_random() % 840),
 		};
-		natural[i] = grid[i];
 	}
 	struct shale_overview_layout_options options = base_options;
 	options.min_preview_short_edge = 1;
-	assert(shale_overview_layout_grid(grid, 100, &options));
-	assert_valid(grid, 100, &options, false);
-	assert(shale_overview_layout_natural(natural, 100, &options));
-	assert_valid(natural, 100, &options, false);
+	assert(shale_overview_layout_natural(items, 100, &options));
+	assert_valid(items, 100, &options, false);
 }
 
 int main(void) {
-	test_grid_one_section();
 	test_natural_preserves_spatial_order();
-	test_grid_desktop_sections();
-	test_grid_deterministic();
+	test_desktop_sections();
+	test_deterministic();
 	test_filmstrip();
 	test_impossible_readability_floor();
-	test_randomized_grid_invariants();
+	test_randomized_invariants();
 	test_hundred_card_stress();
 	puts("overview layout tests passed");
 	return 0;

@@ -17,6 +17,7 @@ gates() { make DEV= docs-check >out 2>&1; }
 gates || { cat out; echo "the unchanged tree fails"; exit 1; }
 
 name=$(grep -m1 '^Names:' docs/removed.md | cut -d'`' -f2)
+here=$(grep -m1 '^Names here:' docs/removed.md | cut -d'`' -f2)
 api=docs/configuration-and-features.md
 script=bench # not with its suffix, or this file would count as a caller
 # File, sed script, and the text that the gate must print.
@@ -34,6 +35,7 @@ while IFS='@' read -r file script want; do
 	jobs+=($!)
 done <<CASES
 README.md@\$a $name@README.md:
+README.md@\$a $here@README.md:
 docs/removed.md@0,/^Names:/{/^Names:/d}@has no Names line
 docs/removed.md@/^## /d@no entry
 src/ipc/names.c@s/ipc_event_types\[\] = {/renamed[] = {/@empty: IPC event
@@ -48,6 +50,17 @@ Makefile@s/$script.py/planted.py/@scripts/$script.py: nothing calls it
 docs/ipc.md@s/^| \`-f\`, \`--focus\`/| \`-f\`, \`--planted\`/@stale: IPC word node --planted
 CASES
 for job in "${jobs[@]}"; do wait "$job"; done
+# Another repo may use the words of `Names here`, and no others.
+user=$copies/user
+mkdir "$user"
+unset GIT_DIR GIT_WORK_TREE
+git -C "$user" init -q
+echo "$here" >"$user/file"
+git -C "$user" add file
+scripts/check-removed.sh "$user" || { echo "'$here' is not for shale alone"; exit 1; }
+echo "$name" >"$user/file"
+! scripts/check-removed.sh "$user" 2>/dev/null || { echo "'$name' passed in another repo"; exit 1; }
+export GIT_DIR=$tmp/.git GIT_WORK_TREE=$tmp
 
 # In a new folder: the tables of the reference, then one planted fault for each tool.
 mkdir -p src/new src/core/new test/new

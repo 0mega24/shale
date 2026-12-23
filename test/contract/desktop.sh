@@ -1,13 +1,11 @@
-# desktop subject: focus/activate/rename/reset/layout plus Phase 5 desktop
+# desktop subject: focus/rename/reset/layout plus Phase 5 desktop
 # mutation rows covered in the single-monitor contract.
 
 "$SHALEC_BIN" desktop -f focused || fail "desktop -f focused failed"
-"$SHALEC_BIN" desktop -a focused || fail "desktop -a focused failed"
 "$SHALEC_BIN" desktop -n phase3 || fail "desktop -n phase3 failed"
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "phase3" ] || fail "query -D after desktop rename expected 'phase3', got '$out'"
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 failed"
-"$SHALEC_BIN" desktop -a phase3 || fail "desktop -a phase3 failed"
 
 # query -T's tree JSON has no desktop-layout field (only per-container
 # split info), so cycle assertions have to come from the desktop_layout

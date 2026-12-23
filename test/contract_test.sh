@@ -35,9 +35,8 @@ trap cleanup EXIT INT TERM
 
 shale_start "$SHALE_BIN"
 
-# Fragments run in the order given. wm_restart_hard re-execs the process (see that fragment),
-# so it must be last; daily_bugs and group create their own desktops, so they go after the
-# fragments that assume the fixed desktop ring.
+# Fragments run in the order given: daily_bugs and group create their own desktops, so they go
+# after the fragments that assume the fixed desktop ring, and config leaves its settings, so it is last.
 for fragment in "$@"; do
 	. "$SCRIPT_DIR/contract/$fragment.sh"
 done

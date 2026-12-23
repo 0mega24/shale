@@ -78,7 +78,6 @@ def check_broken(session):
     for data, reason in (
             (b'nonsense\n', 'not a JSON object'),
             (b'[]\n', 'not a JSON object'),
-            (b'{"type":"other"}\n', 'the first message must be watch'),
             (b'{"type":"watch"}\n{"type":\n', 'not a JSON object'),
             (b' ' * LIMIT, 'a line is longer than 65535 bytes')):
         stream = Stream(session, watch=False)

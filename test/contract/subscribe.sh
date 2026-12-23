@@ -107,7 +107,7 @@ sent() {
 node=$(place_of events-a | cut -d' ' -f3)
 other=$(place_of events-b | cut -d' ' -f3)
 >"$SUB_OUT"
-"$SHALEC_BIN" subscribe node_state node_flag node_activate node_presel node_geometry >"$SUB_OUT" 2>&1 &
+"$SHALEC_BIN" subscribe node_state node_flag node_presel node_geometry >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
 subscribe_ready "$SUB_PID"
 for desktop in events-hidden events-far; do
@@ -125,7 +125,6 @@ for desktop in events-hidden events-far; do
 		[ -z "$wrong" ] || fail "node $command on $desktop: the window is at '$place', but: $wrong"
 	done <<-ROWS
 		node_flag -g marked=on
-		node_activate -a $node
 		node_presel -p east
 		node_presel -o 0.4
 		node_geometry -z right -40 0

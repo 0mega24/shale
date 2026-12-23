@@ -195,17 +195,6 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			} else {
 				act->sel = out->target;
 			}
-		} else if (flag_is(a, "-a", "--activate")) {
-			act->kind = NACT_ACTIVATE;
-			i++;
-			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
-					return false;
-				}
-				i++;
-			} else {
-				act->sel = out->target;
-			}
 		} else if (flag_is(a, "-d", "--to-desktop")) {
 			if (!take_arg(argc, &i, "-d requires a desktop selector", err, errlen)) {
 				return false;
@@ -519,17 +508,6 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 
 		if (flag_is(a, "-f", "--focus")) {
 			act->kind = DACT_FOCUS;
-			i++;
-			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
-					return false;
-				}
-				i++;
-			} else {
-				act->sel = out->target;
-			}
-		} else if (flag_is(a, "-a", "--activate")) {
-			act->kind = DACT_ACTIVATE;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
 				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
@@ -1157,14 +1135,6 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 		out->verb = WM_DUMP_STATE;
 		return true;
 	}
-	if (flag_is(a, "-r", "--restart")) {
-		out->verb = WM_RESTART;
-		return true;
-	}
-	if (flag_is(a, "-R", "--restart-hard")) {
-		out->verb = WM_RESTART_HARD;
-		return true;
-	}
 	if (flag_is(a, "-q", "--quit")) {
 		out->verb = WM_QUIT;
 		return true;
@@ -1285,9 +1255,6 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 		} else if (strcmp(flag, "--filter") == 0) {
 			dest = out->filter;
 			destlen = sizeof(out->filter);
-		} else if (strcmp(flag, "--layout") == 0) {
-			dest = out->layout;
-			destlen = sizeof(out->layout);
 		} else if (strcmp(flag, "--action") == 0) {
 			dest = out->action;
 			destlen = sizeof(out->action);

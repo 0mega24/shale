@@ -247,17 +247,6 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			break;
 		}
-		case NACT_ACTIVATE: {
-			struct shale_node *n = ipc_selector_resolve_node(server, &act->sel);
-			if (n == NULL || n->client == NULL) {
-				return resp_err("no matching node to activate");
-			}
-			shale_toplevel_set_activated(n->client, true);
-			wlr_scene_node_raise_to_top(&n->client->scene_tree->node);
-			shale_scene_restack(server);
-			emit_node_event(server, EVENT_NODE_ACTIVATE, n);
-			break;
-		}
 		case NACT_TO_DESKTOP: {
 			struct shale_desktop *dest =
 			    ipc_selector_resolve_desktop_ptr(server, &act->sel);
@@ -699,12 +688,11 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 	struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_desktop_action *act = &cmd->actions[i];
-		if (target == NULL && act->kind != DACT_FOCUS && act->kind != DACT_ACTIVATE) {
+		if (target == NULL && act->kind != DACT_FOCUS) {
 			return resp_err("no such desktop");
 		}
 		switch (act->kind) {
-		case DACT_FOCUS:
-		case DACT_ACTIVATE: {
+		case DACT_FOCUS: {
 			target = ipc_selector_resolve_desktop_ptr(server, &act->sel);
 			if (target == NULL) {
 				return resp_err("no such desktop");
@@ -1620,37 +1608,10 @@ static struct ipc_response exec_config(struct shale_server *server,
 	return resp_ok(strdup(v));
 }
 
-/* Deferred so execv() doesn't run before this request's response is written
- * back. */
-static void restart_hard_idle(void *data) {
-	struct shale_server *server = data;
-	shale_child_terminate_all(server);
-	wl_display_destroy_clients(server->wl_display);
-	execv("/proc/self/exe", server->restart_argv);
-	shale_log_error("wm --restart-hard: execv failed, exiting");
-	exit(1);
-}
-
 static struct ipc_response exec_wm(struct shale_server *server, const struct ipc_wm_command *cmd) {
 	switch (cmd->verb) {
 	case WM_DUMP_STATE:
 		return resp_ok(shale_wm_dump_state(server));
-	case WM_RESTART:
-		/* the compositor is the display server, so this resets policy
-		 * state instead of re-exec'ing */
-		shale_config_reset(server);
-		shale_rule_remove_all(server);
-		shale_bindings_remove_all(server);
-		shale_lua_forget(server);
-		shale_bindings_add_defaults(server);
-		shale_tree_relayout(server);
-		shale_effects_apply_all(server);
-		return resp_ok(NULL);
-	case WM_RESTART_HARD: {
-		struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
-		wl_event_loop_add_idle(loop, restart_hard_idle, server);
-		return resp_ok(NULL);
-	}
 	case WM_QUIT:
 		wl_display_terminate(server->wl_display);
 		return resp_ok(NULL);
@@ -1796,7 +1757,6 @@ static struct ipc_response exec_overview(struct shale_server *server,
 	struct shale_overview_options options = {
 	    .mode = cmd->mode[0] != '\0' ? cmd->mode : NULL,
 	    .filter = cmd->filter[0] != '\0' ? cmd->filter : NULL,
-	    .layout = cmd->layout[0] != '\0' ? cmd->layout : NULL,
 	    .action = cmd->action[0] != '\0' ? cmd->action : NULL,
 	    .reverse = cmd->reverse,
 	};

@@ -489,16 +489,6 @@
    "help": "Gap between previews"
   },
   {
-   "key": "overview.layout",
-   "type": "choice",
-   "default": "natural",
-   "help": "Spatially stable `natural` placement or common-scale packed `grid`",
-   "choices": [
-    "natural",
-    "grid"
-   ]
-  },
-  {
    "key": "overview.max_preview_scale",
    "type": "double",
    "default": "1.0",

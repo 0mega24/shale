@@ -58,7 +58,6 @@ const struct ipc_name ipc_event_types[] = {
     {EVENT_NODE_SWAP, "node_swap"},
     {EVENT_NODE_TRANSFER, "node_transfer"},
     {EVENT_NODE_FOCUS, "node_focus"},
-    {EVENT_NODE_ACTIVATE, "node_activate"},
     {EVENT_NODE_PRESEL, "node_presel"},
     {EVENT_NODE_STACK, "node_stack"},
     {EVENT_NODE_GEOMETRY, "node_geometry"},

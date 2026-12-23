@@ -52,7 +52,7 @@ esac
 "$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after query effects failed"
 "$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore after query effects failed"
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after query effects failed"
-"$SHALEC_BIN" config blur.strength 0 || fail "config blur.strength restore after query effects failed"
+"$SHALEC_BIN" config blur.strength -1 || fail "config blur.strength restore after query effects failed"
 "$SHALEC_BIN" config blur.exclude "" || fail "config blur.exclude restore after query effects failed"
 "$SHALEC_BIN" config animation.window_open 0 || fail "config animation.window_open restore after query effects failed"
 "$SHALEC_BIN" config animation.window_close 0 || fail "config animation.window_close restore after query effects failed"

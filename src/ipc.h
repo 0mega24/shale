@@ -72,7 +72,6 @@ struct ipc_selector {
 
 enum ipc_node_action_kind {
 	NACT_FOCUS,
-	NACT_ACTIVATE,
 	NACT_TO_DESKTOP,
 	NACT_TO_MONITOR,
 	NACT_TO_NODE,
@@ -116,7 +115,6 @@ struct ipc_node_command {
 
 enum ipc_desktop_action_kind {
 	DACT_FOCUS,
-	DACT_ACTIVATE,
 	DACT_TO_MONITOR,
 	DACT_SWAP,
 	DACT_LAYOUT,
@@ -234,8 +232,6 @@ struct ipc_config_command {
 
 enum ipc_wm_verb {
 	WM_DUMP_STATE,
-	WM_RESTART,
-	WM_RESTART_HARD,
 	WM_QUIT,
 	WM_GET_STATUS,
 	WM_BIND,
@@ -265,7 +261,6 @@ struct ipc_overview_command {
 	enum ipc_overview_verb verb;
 	char mode[16];
 	char filter[32];
-	char layout[16];
 	char action[512];
 	bool reverse;
 	struct ipc_selector target; /* of SELECT */

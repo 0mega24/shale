@@ -174,9 +174,6 @@ static void test_focus_uses_command_target(void) {
 	CHECK(parse(desktop, 3, &cmd));
 	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
 	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
-	char *activate[] = {"desktop", "eDP-1/3", "-a"};
-	CHECK(parse(activate, 3, &cmd));
-	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
 	char *node[] = {"node", "0x123", "-f"};
 	CHECK(parse(node, 3, &cmd));
 	CHECK(cmd.u.node.actions[0].sel.ref == cmd.u.node.target.ref);
@@ -592,13 +589,11 @@ static void test_overview_verbs(void) {
 	CHECK(parse(close, 2, &cmd));
 	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
 
-	char *options[] = {"overview",	      "open",	  "--mode", "switch",	 "--filter",
-			   "current-desktop", "--layout", "grid",   "--reverse", "--action",
-			   "node -f {}"};
-	CHECK(parse(options, 11, &cmd));
+	char *options[] = {"overview",	      "open",	   "--mode",   "switch",    "--filter",
+			   "current-desktop", "--reverse", "--action", "node -f {}"};
+	CHECK(parse(options, 9, &cmd));
 	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
 	CHECK(strcmp(cmd.u.overview.filter, "current-desktop") == 0);
-	CHECK(strcmp(cmd.u.overview.layout, "grid") == 0);
 	CHECK(cmd.u.overview.reverse);
 	CHECK(strcmp(cmd.u.overview.action, "node -f {}") == 0);
 
@@ -761,7 +756,6 @@ static void test_input_limits(void) {
 	    {{"wm", "--bind", "c", "--", "@"}, 5, SHALE_MAX_BIND_ARGS, "x"},
 	    {{"overview", "--mode", "@"}, 3, 15, NULL},
 	    {{"overview", "--filter", "@"}, 3, 31, NULL},
-	    {{"overview", "--layout", "@"}, 3, 15, NULL},
 	    {{"overview", "--action", "@"}, 3, 511, NULL},
 	    {{"overview", "search", "@"}, 3, 255, NULL},
 	    {{"scratchpad", "toggle", "@"}, 3, 63, NULL},

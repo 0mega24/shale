@@ -2,7 +2,6 @@
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <math.h>
-#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,15 +12,12 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-#include "wlr-export-dmabuf-unstable-v1-client-protocol.h"
 #include "wlr-screencopy-unstable-v1-client-protocol.h"
 
 static struct wl_shm *shm;
 static struct zwlr_screencopy_manager_v1 *screencopy_manager;
-static struct zwlr_export_dmabuf_manager_v1 *export_manager;
 static int area[4], region[4];
-static bool with_damage, exports;
-static const char *until; /* a color */
+static bool with_damage;
 static struct wl_output *target_output;
 static char *want_output_name;
 static int output_count;
@@ -103,9 +99,6 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	} else if (strcmp(interface, zwlr_screencopy_manager_v1_interface.name) == 0) {
 		screencopy_manager =
 		    wl_registry_bind(registry, name, &zwlr_screencopy_manager_v1_interface, 2);
-	} else if (strcmp(interface, zwlr_export_dmabuf_manager_v1_interface.name) == 0) {
-		export_manager =
-		    wl_registry_bind(registry, name, &zwlr_export_dmabuf_manager_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		output_count++;
 		struct wl_output *output =
@@ -233,86 +226,6 @@ static void report(const uint8_t *pixels) {
 	fflush(stdout);
 }
 
-/* --- wlr-export-dmabuf: the client gets the memory itself */
-
-static int export_fd = -1;
-static uint32_t export_offset;
-
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void export_frame(void *data, struct zwlr_export_dmabuf_frame_v1 *frame, uint32_t width,
-			 uint32_t height, uint32_t x, uint32_t y, uint32_t flags,
-			 uint32_t frame_flags, uint32_t format, uint32_t mod_high, uint32_t mod_low,
-			 uint32_t objects) {
-	(void)data, (void)frame, (void)x, (void)y, (void)flags, (void)frame_flags, (void)format;
-	(void)mod_high, (void)mod_low, (void)objects;
-	buf_width = width;
-	buf_height = height;
-}
-static void export_object(void *data, struct zwlr_export_dmabuf_frame_v1 *frame, uint32_t index,
-			  int32_t fd, uint32_t size, uint32_t offset, uint32_t stride,
-			  uint32_t plane) {
-	(void)data, (void)frame, (void)index, (void)size, (void)plane;
-	export_fd = fd;
-	export_offset = offset;
-	buf_stride = stride;
-}
-static void export_ready(void *data, struct zwlr_export_dmabuf_frame_v1 *frame, uint32_t high,
-			 uint32_t low, uint32_t nsec) {
-	(void)data, (void)frame, (void)high, (void)low, (void)nsec;
-	frame_ready = true;
-}
-static void export_cancel(void *data, struct zwlr_export_dmabuf_frame_v1 *frame, uint32_t reason) {
-	(void)data, (void)frame, (void)reason;
-	frame_failed = true;
-}
-/* NOLINTEND(bugprone-easily-swappable-parameters) */
-static const struct zwlr_export_dmabuf_frame_v1_listener export_listener = {
-    .frame = export_frame,
-    .object = export_object,
-    .ready = export_ready,
-    .cancel = export_cancel,
-};
-
-static bool area_has(const uint8_t *pixels, uint32_t color) {
-	for (int y = area[1]; y < area[1] + area[3]; y++) {
-		const uint32_t *row = (const uint32_t *)(pixels + (size_t)y * buf_stride);
-		for (int x = area[0]; x < area[0] + area[2]; x++) {
-			if ((row[x] & 0xffffff) == color) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-static int export_one_frame(struct wl_display *display) {
-	struct zwlr_export_dmabuf_frame_v1 *frame =
-	    zwlr_export_dmabuf_manager_v1_capture_output(export_manager, 0, target_output);
-	zwlr_export_dmabuf_frame_v1_add_listener(frame, &export_listener, NULL);
-	while (!frame_ready && !frame_failed) {
-		if (wl_display_dispatch(display) == -1) {
-			return 1;
-		}
-	}
-	size_t size = export_offset + (size_t)buf_stride * buf_height;
-	const uint8_t *memory =
-	    frame_ready ? mmap(NULL, size, PROT_READ, MAP_SHARED, export_fd, 0) : MAP_FAILED;
-	if (memory == MAP_FAILED) {
-		fprintf(stderr, "screencopy_client: no memory of the exported frame\n");
-		return 2;
-	}
-	report(memory + export_offset);
-	fflush(stdout);
-	if (until != NULL) { /* shale can draw later frames into the same memory */
-		uint32_t color = (uint32_t)strtoul(until, NULL, 16);
-		while (!area_has(memory + export_offset, color)) {
-			atomic_signal_fence(memory_order_seq_cst);
-		}
-		printf("then %s\n", until);
-	}
-	return 0;
-}
-
 /* Captures and copies exactly one frame from target_output, reusing the
  * connection's globals. Returns 0 on success, matching main()'s original
  * single-shot exit codes (1 = transport/setup error, 2 = frame failure). */
@@ -396,9 +309,7 @@ static int capture_one_frame(struct wl_display *display) {
 
 int main(int argc, char **argv) {
 	/* OUTPUT --area X Y W H: also prints the color of this area, or mixed. --region X Y W H:
-	 * asks for this part of the output only. --damage: each frame waits for a change.
-	 * --export: one frame of wlr-export-dmabuf instead. --until COLOR: then reads that memory
-	 * again and again, and ends when a pixel of the area has the color. */
+	 * asks for this part of the output only. --damage: each frame waits for a change. */
 	/* Optional trailing "--frames N [DELAY_MS]" repeats the whole
 	 * capture_output/copy/ready cycle N times, each preceded by a sleep,
 	 * to prove sustained capture over an otherwise-idle/undamaged scene
@@ -417,14 +328,6 @@ int main(int argc, char **argv) {
 		}
 		if (strcmp(argv[i], "--damage") == 0) {
 			with_damage = true;
-			continue;
-		}
-		if (strcmp(argv[i], "--until") == 0 && i + 1 < argc) {
-			until = argv[++i];
-			continue;
-		}
-		if (strcmp(argv[i], "--export") == 0) {
-			exports = true;
 			continue;
 		}
 		int *box = strcmp(argv[i], "--area") == 0     ? area
@@ -465,9 +368,6 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	if (exports) {
-		return export_manager != NULL ? export_one_frame(display) : 1;
-	}
 	for (int i = 0; i < frame_count; i++) {
 		if (i > 0 && delay_ms > 0) {
 			struct timespec ts = {
