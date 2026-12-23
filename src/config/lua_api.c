@@ -440,5 +440,7 @@ void shale_lua_register_api(lua_State *L) {
 	lua_setfield(L, -2, "run");
 	lua_pushcfunction(L, shale_lua_call_spawn);
 	lua_setfield(L, -2, "spawn");
+	lua_pushcfunction(L, shale_lua_call_after);
+	lua_setfield(L, -2, "after");
 	lua_setglobal(L, "shale");
 }
