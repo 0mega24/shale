@@ -1075,8 +1075,10 @@ def dialogs(program, kind):
                 stage.settle()
             if got != want:
                 wrong.append(f'{what}: (focus, shown, on another screen) is {got}, not {want}')
-            if focus == 'other' and 'focus a' in stage.named['a'].events:
-                wrong.append(f'{what}: the tile gets the keyboard on the way')
+            if focus == 'other':
+                stage.settle()
+                if 'focus a' in stage.named['a'].events:
+                    wrong.append(f'{what}: the tile gets the keyboard on the way')
             if look:
                 above()
                 stage.do(f'node {focus} -f')
