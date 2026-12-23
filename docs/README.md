@@ -20,4 +20,5 @@ Ids such as `shale-xxx` in these pages are internal tracker ids, not GitHub issu
 - [Style guide](STYLE_GUIDE.md)
 - [Code review](review.md)
 - [Testing](testing.md)
+- [Performance numbers](performance.md)
 - [Screen and window capture](screen-capture.md)

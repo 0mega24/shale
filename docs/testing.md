@@ -35,9 +35,8 @@ targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_S
 a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
 
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
-manual (benchmarks and TTY tools run by hand: `phase2_*`,
-`perf_*`, `performance_*`, `memory_baseline.sh`, `baseline_sample.sh`,
-`phase4_*`, `paint_workflow.py`). `test/inventory.sh` prints the classes and
+manual (tools run by hand: `phase4_*`, `paint_workflow.py`; the benchmark is
+[`make bench`](performance.md)). `test/inventory.sh` prints the classes and
 fails on a file with none; it runs as the `inventory` unit test.
 `make run ARGS="--timeout SECONDS"` starts a real session that ends by itself.
 
@@ -162,7 +161,7 @@ success alone.
 
 ## Manual helpers
 
-The RSS, memory, perf, TTY and Xephyr scripts under `test/` are opt-in helpers
+The TTY and Wine scripts under `test/` are opt-in helpers
 (see the class list above). They can start real sessions and should be run from
 the intended TTY/seat. Syntax checking these scripts is not a hardware smoke
 pass. Several still offer misleading Pixman options; see TD-24 before choosing
