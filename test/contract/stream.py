@@ -72,6 +72,10 @@ ROWS = [
     ('scratchpad demote', {'b': SCRATCH, 'focus': {'window': 'a'}}),
     ('desktop one -l monocle', {'one': {'layout': 'monocle'}}),
     ('monitor HEADLESS-2 -n far', {'right': {'name': 'far'}}),
+    ('config zoom.max 4', {}),
+    ('monitor far --zoom 2.5', {'right': {'zoom': 2.5}}),
+    ('monitor far --zoom +', {'right': {'zoom': 3.0}}),
+    ('config zoom.max 1', {'right': {'zoom': 1.0}}),
     # The left one is the primary when the config names none.
     ('monitor HEADLESS-1 --pos 0,0', {}),
     ('monitor far --pos -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),

@@ -45,16 +45,9 @@ static bool menu_of_private(struct shale_toplevel *menu) {
 
 /* A recorder gets only what changed, so all has to change. */
 static void redraw_all(struct shale_server *server) {
-	struct wlr_box box;
-	wlr_output_layout_get_box(server->output_layout, NULL, &box);
-	struct wlr_scene_rect *rect = wlr_scene_rect_create(&server->scene->tree, box.width,
-							    box.height, (float[4]){0, 0, 0, 0});
-	if (rect != NULL) {
-		wlr_scene_node_set_position(&rect->node, box.x, box.y);
-		wlr_scene_node_destroy(&rect->node);
-	}
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
+		shale_output_redraw(output);
 		output->private_shown = true; /* a mirror can still have the picture from before */
 	}
 }
@@ -176,6 +169,7 @@ static void find_pixels(struct shale_output *output, struct wlr_buffer *buffer,
 	wlr_output_transformed_resolution(wo, &width, &height);
 	wlr_region_transform(&pixels.region, &pixels.region,
 			     wlr_output_transform_invert(wo->transform), width, height);
+	shale_zoom_region(output, &pixels.region);
 	pixman_region32_intersect_rect(region, &pixels.region, 0, 0, (unsigned)buffer->width,
 				       (unsigned)buffer->height);
 	pixman_region32_fini(&pixels.region);
@@ -213,17 +207,10 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 			  const pixman_region32_t *region) {
 	struct wlr_output *wo = output->wlr_output;
 	release_picture(output);
-	struct wlr_swapchain *chain = output->private_swapchain;
-	if (chain == NULL || chain->width != frame->width || chain->height != frame->height) {
-		wlr_swapchain_destroy(chain);
-		chain = NULL;
-		if (wo->swapchain != NULL) {
-			chain = wlr_swapchain_create(wo->allocator, frame->width, frame->height,
-						     &wo->swapchain->format);
-		}
-		output->private_swapchain = chain;
-	}
-	struct wlr_buffer *picture = chain != NULL ? wlr_swapchain_acquire(chain) : NULL;
+	struct wlr_buffer *picture = shale_output_match_swapchain(wo, &output->private_swapchain,
+								  frame->width, frame->height)
+					 ? wlr_swapchain_acquire(output->private_swapchain)
+					 : NULL;
 	if (picture == NULL) {
 		return false;
 	}
@@ -274,8 +261,10 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	pixman_region32_t region;
 	find_pixels(output, frame, &region);
 	output->private_shown = pixman_region32_not_empty(&region);
-	/* Each client that takes a picture holds this lock, and so does a mirror of this screen. */
-	if (output->private_shown && output->wlr_output->attach_render_locks > 0) {
+	/* Each client that takes a picture holds this lock, and so does a mirror of this screen.
+	 * The zoom holds one too, and reads nothing. */
+	if (output->private_shown &&
+	    output->wlr_output->attach_render_locks > (output->zoom > 1 ? 1 : 0)) {
 		output->private_state = *event->state;
 		add_changes(output, event->state, &region);
 		if (paint_picture(output, frame, &region)) {

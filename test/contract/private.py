@@ -15,7 +15,7 @@ BLACK, GREY, WHITE = '000000', '808080', 'ffffff'  # nothing, a Wayland client, 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
-       ["blur.radius"] = 4, ["blur.noise"] = 0}
+       ["blur.radius"] = 4, ["blur.noise"] = 0, ["zoom.max"] = 8}
 workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2"})
 '''
 
@@ -61,15 +61,6 @@ class Screens(Stage):
             self.until(lambda: self.look(screen, *area) == picture, f'{what}: {area} to be {picture}')
         got = self.pictures(screen, *area)
         assert set(got.values()) == {picture}, f'{what}: {area} of the picture is {got}, not {picture}'
-
-    def in_buffer(self, screen, x, y, w, h):
-        """An area of the layout in the memory of the screen."""
-        monitor = next(m for m in self.query('-M', '--json') if m['connector'] == screen)
-        box, scale = monitor['rectangle'], monitor['scale']
-        x, y, w, h = ((round(n * scale)) for n in (x - box['x'], y - box['y'], w, h))
-        width, height = round(box['width'] * scale), round(box['height'] * scale)
-        return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
-                '270': (height - y - h, x, h, w)}[monitor['transform']]
 
     def still(self):
         """No screen draws any more."""
@@ -314,6 +305,30 @@ def shapes(stage, x):
         around(stage, f'scale {scale}, transform {transform}', 'x', BLACK, WHITE)
 
 
+def zoom(stage, _):
+    """The edge of the window, also the part of a pixel next to it that the filter mixes with it."""
+    for scale, transform in ((1, 'normal'), (1.5, '90'), (1.25, '180')):
+        stage.ipc('monitor', LEFT, '--scale', str(scale), '--transform', transform)
+        stage.measure()
+        x, y = stage.at('x', 0, 0)
+        stage.do(f'node x -v {160 - x} {160 - y}')  # whole pixels at each scale, with room on the glass
+        for level in (1.5, 4, 8):
+            what = f'zoom {level}, scale {scale}, transform {transform}'
+            px, py = stage.at('x', 10, 8)
+            stage.move(px, py)
+            stage.ipc('monitor', LEFT, '--zoom', str(level))
+            left, top = px - 10 * level, py - 8 * level  # the pointer stays where it is on the glass
+            mixed = level / 2 / scale
+            high = 6 * level
+            stage.check(f'{what}, in it', (left + level, top + level, 4 * level, 4 * level), BLACK, WHITE)
+            for name, area in (('left', (left - mixed, top, 3 * mixed, high)), ('top', (left, top - mixed, high, 3 * mixed))):
+                got = set(stage.pictures(LEFT, *stage.in_buffer(LEFT, *area)).values())
+                assert got == {BLACK}, f'{what}: its {name} edge is {got}'
+            stage.check(f'{what}, next to it', (left - 40, top, 20, 20), GREY)
+            stage.ipc('monitor', LEFT, '--zoom', 'off')
+            stage.check(f'{what}, and off', stage.box('x', 4, 4, 4, 4), BLACK, WHITE)
+
+
 def ends(stage, x):
     """The unlock makes no capture of a private window, and a closed one is private while it fades."""
     locker = stage.client()
@@ -336,7 +351,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, BLACK, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, neighbours, appears, moves, shapes, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, neighbours, appears, moves, shapes, zoom, ends)}
 
 
 def main(stage, part):

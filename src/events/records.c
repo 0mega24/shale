@@ -93,6 +93,7 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 		write_stack(server, m, stack);
 		r->stack = stack;
 		stack += size;
+		r->zoom = m->output != NULL ? (float)m->output->zoom : 1;
 		if (m->output != NULL) {
 			r->box = m->rectangle;
 			r->area = shale_monitor_content_rect(m);
@@ -280,6 +281,7 @@ static const struct shale_record_field screen_fields[] = {
     FIELD(screen, scale, SCALE),
     FIELD(screen, transform, TRANSFORM),
     FIELD(screen, vrr, VRR),
+    FIELD(screen, zoom, SCALE),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),

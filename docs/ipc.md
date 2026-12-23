@@ -164,6 +164,7 @@ focused or removed.
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
 | `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its desktops migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one screen) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
+| `--zoom` | `+\|-\|N\|off` | show a part of the screen `N` times larger, up to [`zoom.max`](configuration-and-features.md#zoom), or half a level more or less |
 
 - The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
   `--enabled false` goes with no other flag.

@@ -495,10 +495,11 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'zoom', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
+    contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}

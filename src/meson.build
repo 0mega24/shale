@@ -94,6 +94,7 @@ shale_lib_sources = files(
   'child.c',
   'rule.c',
   'xwayland.c',
+  'zoom.c',
   'ipc/parse.c',
   'ipc/selector.c',
   'ipc/query.c',

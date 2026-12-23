@@ -143,6 +143,7 @@ enum ipc_monitor_action_kind {
 	MACT_ENABLED,
 	MACT_PRIMARY,
 	MACT_MIRROR,
+	MACT_ZOOM, /* to scale, or without one by x steps */
 };
 
 struct ipc_monitor_action {

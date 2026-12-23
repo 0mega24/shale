@@ -924,6 +924,17 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			shale_events_mark(server, SHALE_EVENTS_SCREENS);
 			shale_placement_update(server); /* a line can name it now */
 			break;
+		case MACT_ZOOM: {
+			if (m->output == NULL) {
+				return resp_err("monitor has no output");
+			}
+			const char *wrong = act->scale > 0 ? shale_zoom_set(m->output, act->scale)
+							   : shale_zoom_step(m->output, act->x);
+			if (wrong != NULL) {
+				return resp_err("%s", wrong);
+			}
+			break;
+		}
 		case MACT_MODE:
 		case MACT_SCALE:
 		case MACT_POS:

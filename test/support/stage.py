@@ -44,8 +44,9 @@ class Stage(Session):
     # --- the clients: one for each window that the test asks about
     def start(self, name, *listen, program='WAYLAND_CLIENT_BIN'):
         client = self.named[name] = self.client(program)
-        if listen or program == 'X11_TEST_CLIENT_BIN':
-            client('listen', *(device for device in listen if FAKES or device not in ('touch', 'pen')))
+        devices = [device for device in listen if FAKES or device not in ('touch', 'pen')]
+        if devices or program == 'X11_TEST_CLIENT_BIN':
+            client('listen', *devices)
         return client
 
     def open(self, name, *listen, program='WAYLAND_CLIENT_BIN', fixed=False):
@@ -150,9 +151,19 @@ class Stage(Session):
         """The color of a part of the screen, or 'mixed'."""
         self.hand('look', screen, *map(str, area))
         start = f'look {screen} '
-        line = self.wait(lambda: next((e for e in self.hand.events if e.startswith(start)), None), start)
+        line = self.wait(lambda: next((e for e in self.hand.events if e.startswith(start)), None),
+                         lambda: f'{start}{area}, after {self.hand.events}')
         self.hand.events.remove(line)
         return line.removeprefix(start)
+
+    def in_buffer(self, screen, x, y, w, h):
+        """An area of the layout in the memory of the screen."""
+        monitor = next(m for m in self.query('-M', '--json') if m['connector'] == screen)
+        box, scale = monitor['rectangle'], monitor['scale']
+        x, y, w, h = ((round(n * scale)) for n in (x - box['x'], y - box['y'], w, h))
+        width, height = round(box['width'] * scale), round(box['height'] * scale)
+        return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
+                '270': (height - y - h, x, h, w)}[monitor['transform']]
 
     def focused(self):
         return next((name for name, w in self.windows().items() if w['focused']), None)

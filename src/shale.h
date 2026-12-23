@@ -1004,6 +1004,15 @@ struct shale_output {
 	pixman_region32_t private_region;    /* what is black in the last picture */
 	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
+
+	/* How much larger the screen shows a part of itself, 1 for not, and the top left corner of
+	 * that part in its logical pixels. The swapchain has the picture before that. */
+	double zoom;
+
+	struct shale_dpoint zoom_corner;
+	struct wlr_swapchain *zoom_swapchain;
+	bool zoom_frame; /* the commit that runs has the large picture */
+
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener needs_frame;
@@ -1386,6 +1395,20 @@ struct shale_desktop *shale_placement_last_desktop(struct shale_server *server);
 struct shale_monitor *shale_placement_focused(struct shale_server *server);
 bool shale_placement_check(struct shale_server *server);
 
+/* Both say what is wrong, or NULL. */
+const char *shale_zoom_set(struct shale_output *output, double level);
+const char *shale_zoom_step(struct shale_output *output, int steps);
+void shale_zoom_off(struct shale_output *output);
+void shale_zoom_configure(struct shale_server *server);
+/* The pointer moved: the view goes along. */
+void shale_zoom_follow(struct shale_server *server);
+/* From a place on the glass to the one that shows there, both in the logical pixels of the screen.
+ */
+struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
+/* From the pixels of the scene to those of the frame that is committed now. */
+void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
+bool shale_zoom_commit(struct shale_output *output);
+
 void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
@@ -1404,6 +1427,11 @@ void shale_mirror_overlap_reconcile(struct shale_server *server);
 /* Reschedules a frame after a rejected commit, backing off up to 1s so a
  * lost DRM master or a rejected state cannot spin the compositor. */
 void shale_output_retry_frame(struct shale_output *output);
+/* Draws the whole screen again, for its viewers too. */
+void shale_output_redraw(struct shale_output *output);
+/* A swapchain of this size with buffers like those of the screen. */
+bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
+				  int width, int height);
 void shale_output_commit_succeeded(struct shale_output *output);
 /* Sends `closed` to every layer surface on `output`. */
 void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);

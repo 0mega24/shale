@@ -290,4 +290,8 @@ config({
     -- xwayland
     -- boolean: Start/stop Xwayland; global-only
     ["xwayland.enabled"] = true,
+
+    -- zoom
+    -- number: The largest level of the zoom, 1 to 8; with 1 there is none
+    ["zoom.max"] = 1,
 })

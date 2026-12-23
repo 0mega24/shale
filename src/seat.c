@@ -1202,6 +1202,7 @@ static void pointer_follow(void *data) {
 	}
 	wlr_cursor_warp_closest(server->cursor, NULL, box.x + box.width / 2.0,
 				box.y + box.height / 2.0);
+	shale_zoom_follow(server);
 	double sx, sy;
 	if (pointer_enter_at_cursor(server, &sx, &sy, &toplevel)) {
 		wlr_seat_pointer_notify_motion(server->seat, shale_now_msec(), sx, sy);
@@ -1309,6 +1310,7 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
 				  struct shale_dpoint from) {
+	shale_zoom_follow(server);
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
 	if (shale_overview_handle_motion(server)) {

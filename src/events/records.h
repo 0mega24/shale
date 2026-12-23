@@ -23,6 +23,7 @@ struct shale_screen_record {
 	float scale;
 	enum wl_output_transform transform;
 	struct shale_vrr_state vrr;
+	float zoom;
 };
 
 /* A group, or a desktop that is in no group. */
