@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 /* A screen has this name in core for good, whatever the user calls it. */
@@ -209,6 +210,17 @@ static bool same_centre(const struct wlr_box *a, const struct wlr_box *b) {
 	       abs((2 * a->y + a->height) - (2 * b->y + b->height)) <= 2;
 }
 
+/* A pseudo-tiled window that never floated has the size that it would float with. */
+static void tell_own_size(struct shale_server *server, struct shale_toplevel *toplevel) {
+	const struct shale_window *window =
+	    shale_window_find(&server->model, toplevel->core_window);
+	if (toplevel->state == NODE_PSEUDO_TILED && window != NULL && window->box.width == 0) {
+		struct wlr_box box =
+		    default_floating_box(server, toplevel, shale_toplevel_desktop(toplevel));
+		shale_window_set_box(&server->model, window->id, to_core(box));
+	}
+}
+
 /* The user or the client gave the window another box. A guest that only takes another size, as a
  * terminal at another scale, keeps the box from home. */
 static void tell_box(struct shale_server *server, struct shale_toplevel *toplevel,
@@ -237,7 +249,10 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 	struct shale_model *model = &server->model;
 	bool floats = toplevel->state == NODE_FLOATING ||
 		      (toplevel->state == NODE_FULLSCREEN && !toplevel->fullscreen_from_tiled);
-	enum shale_window_mode mode = floats ? SHALE_WINDOW_FLOATING : SHALE_WINDOW_TILED;
+	enum shale_window_mode mode = floats ? SHALE_WINDOW_FLOATING
+				      : toplevel->state == NODE_PSEUDO_TILED
+					  ? SHALE_WINDOW_PSEUDO_TILED
+					  : SHALE_WINDOW_TILED;
 	bool hidden = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
 	struct shale_floating_entry *entry = toplevel->floating_entry;
 	bool sticky = is_sticky(toplevel);
@@ -250,6 +265,7 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 								    .leaves_focus = true});
 		shale_window_set_sticky(model, toplevel->core_window, sticky);
 		tell_box(server, toplevel, d);
+		tell_own_size(server, toplevel);
 		return;
 	}
 	if (window->mode != mode) {
@@ -261,6 +277,7 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 	}
 	shale_window_set_hidden(model, window->id, hidden);
 	tell_box(server, toplevel, d);
+	tell_own_size(server, toplevel);
 }
 
 static void note_window(struct shale_server *server, struct shale_toplevel *toplevel,
@@ -456,6 +473,17 @@ void shale_placement_place(struct shale_toplevel *toplevel) {
 		place_sticky(toplevel->server, toplevel, d, NULL);
 		place_box(toplevel->server, toplevel, shale_toplevel_desktop(toplevel), NULL);
 	}
+}
+
+struct wlr_box shale_placement_fit(struct shale_toplevel *toplevel, struct wlr_box cell) {
+	shale_placement_tell(toplevel);
+	const struct shale_window *window =
+	    shale_window_find(&toplevel->server->model, toplevel->core_window);
+	if (window == NULL || window->box.width == 0) {
+		return cell;
+	}
+	struct wlr_box own = {.width = window->box.width, .height = window->box.height};
+	return box_center_in(fit_box_to_bounds(own, cell), cell);
 }
 
 void shale_placement_move_screen(struct shale_server *server, struct shale_monitor *m,

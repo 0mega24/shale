@@ -452,6 +452,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 					shale_tree_set_fullscreen(server, tl, false);
 					cur = tl->state;
 				}
+				shale_placement_tell(tl); /* pseudo_tiled keeps the floating size */
 				if (want == NODE_FULLSCREEN) {
 					shale_tree_set_fullscreen(server, tl, true);
 				} else if (want == NODE_FLOATING && cur != NODE_FLOATING) {
@@ -463,6 +464,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 					shale_tree_relayout_node(server, target);
 				} else {
 					tl->state = want;
+					shale_tree_relayout_node(server, target);
 				}
 				shale_effects_apply_toplevel(tl);
 			}

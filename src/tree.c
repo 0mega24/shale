@@ -78,15 +78,24 @@ int min_layout_height(struct shale_server *server, struct shale_desktop *d) {
 			     "layout.min_window_height_ratio", 0.10);
 }
 
+/* The tile of the leaf. A pseudo-tiled window does not fill it. */
+static struct wlr_box cell_of(struct shale_server *server, struct shale_desktop *d,
+			      const struct shale_node *n) {
+	return n->client != NULL && n->client->state == NODE_PSEUDO_TILED
+		   ? shale_layout_box_of(server, d, n)
+		   : n->rectangle;
+}
+
 static bool node_has_split_room(struct shale_server *server, struct shale_desktop *d,
 				enum shale_split_type split_type, struct shale_node *n, int count) {
 	if (n == NULL || !shale_is_leaf(n) || count < 2) {
 		return false;
 	}
+	struct wlr_box cell = cell_of(server, d, n);
 	if (split_type == TYPE_VERTICAL) {
-		return n->rectangle.width >= min_layout_width(server, d) * count;
+		return cell.width >= min_layout_width(server, d) * count;
 	}
-	return n->rectangle.height >= min_layout_height(server, d) * count;
+	return cell.height >= min_layout_height(server, d) * count;
 }
 
 struct shale_node *shale_brother_tree(struct shale_node *n) {
@@ -306,17 +315,19 @@ static struct shale_node *first_accepting_empty_leaf(struct shale_desktop *d) {
 	return NULL;
 }
 
-static enum shale_split_type insertion_split_type(struct shale_node *n) {
+static enum shale_split_type insertion_split_type(struct shale_server *server,
+						  struct shale_desktop *d, struct shale_node *n) {
 	if (n != NULL && n->presel != NULL) {
 		if (n->presel->split_dir == DIR_EAST || n->presel->split_dir == DIR_WEST) {
 			return TYPE_VERTICAL;
 		}
 		return TYPE_HORIZONTAL;
 	}
-	if (n != NULL && n->rectangle.width < n->rectangle.height) {
-		return TYPE_HORIZONTAL;
+	if (n == NULL) {
+		return TYPE_VERTICAL;
 	}
-	return TYPE_VERTICAL;
+	struct wlr_box cell = cell_of(server, d, n);
+	return cell.width < cell.height ? TYPE_HORIZONTAL : TYPE_VERTICAL;
 }
 
 static struct shale_node *first_splittable_leaf(struct shale_server *server,
@@ -601,14 +612,13 @@ void shale_tree_split(struct shale_desktop *d, struct shale_node *f, struct shal
 }
 
 /* The side of f that the next window gets. */
-static enum shale_dir insertion_side(struct shale_node *f) {
+static enum shale_dir insertion_side(struct shale_server *server, struct shale_desktop *d,
+				     struct shale_node *f) {
 	if (f->presel != NULL) {
 		return f->presel->split_dir;
 	}
-	if (f->rectangle.width >= f->rectangle.height) {
-		return DIR_EAST;
-	}
-	return DIR_SOUTH;
+	struct wlr_box cell = cell_of(server, d, f);
+	return cell.width >= cell.height ? DIR_EAST : DIR_SOUTH;
 }
 
 static void insert_node_into_tree(struct shale_server *server, struct shale_desktop *d,
@@ -621,7 +631,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 		d->root = n;
 	} else {
 		struct shale_node *c = shale_make_node(server);
-		enum shale_dir side = insertion_side(f);
+		enum shale_dir side = insertion_side(server, d, f);
 		if (f->presel != NULL) {
 			c->split_ratio = f->presel->split_ratio;
 			/* This can free the parent of f, so it comes before the links are read. */
@@ -661,8 +671,9 @@ static enum next_place next_place(struct shale_server *server, struct shale_desk
 		return PLACE_FILL;
 	}
 	*leaf = f;
-	if (f != NULL && !node_has_split_room(server, d, insertion_split_type(f), f, 2)) {
-		*leaf = first_splittable_leaf(server, d, insertion_split_type(f));
+	if (f != NULL &&
+	    !node_has_split_room(server, d, insertion_split_type(server, d, f), f, 2)) {
+		*leaf = first_splittable_leaf(server, d, insertion_split_type(server, d, f));
 		if (*leaf == NULL) {
 			return PLACE_FLOAT;
 		}
@@ -695,7 +706,7 @@ struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_top
 		if (f->presel != NULL) {
 			split.split_ratio = f->presel->split_ratio;
 		}
-		shale_tree_split(d, f, &split, &window, insertion_side(f));
+		shale_tree_split(d, f, &split, &window, insertion_side(server, d, f));
 		put = &split;
 	}
 	struct wlr_box box = shale_layout_box_of(server, d, &window);
