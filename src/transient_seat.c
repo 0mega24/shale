@@ -35,8 +35,7 @@ struct shale_transient_seats {
 };
 static bool allowed(struct transient_seat *seat) {
 	struct shale_server *s = seat->owner->server;
-	return !s->session_locked && !s->easymotion.active &&
-	       s->overview.phase == SHALE_OVERVIEW_HIDDEN;
+	return !shale_input_is_modal(s);
 }
 static void set_cursor(struct transient_seat *seat, const char *name) {
 	seat->cursor_name = name;

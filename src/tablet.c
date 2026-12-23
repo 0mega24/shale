@@ -22,12 +22,8 @@ struct shale_tablet_pad {
 	struct wlr_surface *surface;
 	struct wl_listener destroy, button, ring, strip, attach, surface_destroy;
 };
-static bool desktop_shown(struct shale_server *s) {
-	return !s->session_locked && !s->easymotion.active &&
-	       s->overview.phase == SHALE_OVERVIEW_HIDDEN;
-}
 static bool allowed(struct shale_server *s) {
-	return desktop_shown(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
+	return !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
 static void activity(struct shale_server *s) { shale_input_activity(s, s->seat); }
 static void pad_leave(struct shale_tablet_pad *p) {
@@ -251,7 +247,7 @@ static struct shale_tablet_tool *event_tool(struct shale_server *s, struct wlr_t
 	struct shale_tablet_tool *t = tool_for(s, tablet, tool);
 	/* A window move or resize takes only the pen that holds it. */
 	bool holds = t->fallback_down || t->fallback_buttons;
-	if (out || !(allowed(s) || (holds && desktop_shown(s)))) {
+	if (out || !(allowed(s) || (holds && !shale_input_is_modal(s)))) {
 		tool_out(t);
 		return NULL;
 	}

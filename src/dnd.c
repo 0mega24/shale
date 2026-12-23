@@ -77,8 +77,7 @@ void shale_dnd_cancel(struct shale_server *s) {
 	}
 }
 void shale_dnd_update(struct shale_server *s) {
-	if (s->session_locked || s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
-	    s->easymotion.active) {
+	if (shale_input_is_modal(s)) {
 		shale_dnd_cancel(s);
 		return;
 	}
@@ -161,8 +160,7 @@ static void requested(struct wl_listener *listener, void *data) {
 	struct shale_server *s = dnd->server;
 	struct wlr_seat_request_start_drag_event *event = data;
 	struct wlr_touch_point *point = NULL;
-	bool allowed = !s->session_locked && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
-		       s->overview.phase == SHALE_OVERVIEW_HIDDEN && !s->easymotion.active;
+	bool allowed = !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 	bool pointer = allowed && wlr_seat_validate_pointer_grab_serial(dnd->seat, event->origin,
 									event->serial);
 	/* The finger of the serial can be up when the request comes, and a later one down. */

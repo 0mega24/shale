@@ -8,7 +8,34 @@
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
 #include "shale.h"
+/* Each state that takes the input from the windows, alone. */
+static void test_modal_states(void) {
+	static const struct {
+		const char *name;
+		bool locked, labels;
+		enum shale_overview_phase phase;
+		bool modal;
+	} rows[] = {
+	    {"desktop", false, false, SHALE_OVERVIEW_HIDDEN, false},
+	    {"locked", true, false, SHALE_OVERVIEW_HIDDEN, true},
+	    {"labels", false, true, SHALE_OVERVIEW_HIDDEN, true},
+	    {"overview opening", false, false, SHALE_OVERVIEW_OPENING, true},
+	    {"overview open", false, false, SHALE_OVERVIEW_ACTIVE, true},
+	    {"overview closing", false, false, SHALE_OVERVIEW_CLOSING, true},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server = {.session_locked = rows[i].locked,
+					      .easymotion.active = rows[i].labels,
+					      .overview.phase = rows[i].phase};
+		if (shale_input_is_modal(&server) != rows[i].modal) {
+			fprintf(stderr, "wrong modal state: %s\n", rows[i].name);
+			abort();
+		}
+	}
+}
+
 int main(void) {
+	test_modal_states();
 	const struct wlr_backend_impl backend_impl = {0};
 	struct wlr_backend backend;
 	wlr_backend_init(&backend, &backend_impl);

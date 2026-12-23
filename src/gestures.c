@@ -27,9 +27,7 @@ struct shale_gestures {
 };
 
 static bool allowed(struct shale_server *server) {
-	return !server->session_locked && !server->easymotion.active &&
-	       server->overview.phase == SHALE_OVERVIEW_HIDDEN &&
-	       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
+	return !shale_input_is_modal(server) && server->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
 static struct wl_list *resources(struct gesture_target *target) {
 	struct wlr_pointer_gestures_v1 *manager = target->owner->manager;

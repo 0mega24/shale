@@ -1084,9 +1084,8 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) 
 
 /* Whether the pointer may change the focus, or the focus the pointer. */
 static bool pointer_focus_allowed(struct shale_server *server) {
-	return !server->session_locked && !server->easymotion.active && !server->overview.active &&
-	       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH && !shale_input_press_held(server) &&
-	       !wlr_seat_pointer_has_grab(server->seat);
+	return !shale_input_is_modal(server) && server->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
+	       !shale_input_press_held(server) && !wlr_seat_pointer_has_grab(server->seat);
 }
 
 static void pointer_follow(void *data) {
@@ -1598,9 +1597,7 @@ static void seat_request_set_selection(struct wl_listener *listener, void *data)
 static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, request_set_shape);
 	struct wlr_cursor_shape_manager_v1_request_set_shape_event *event = data;
-	if (server->session_locked || server->easymotion.active ||
-	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
-	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	if (shale_input_is_modal(server) || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    event->seat_client->seat != server->seat) {
 		return;
 	}
