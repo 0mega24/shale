@@ -41,6 +41,10 @@ static inline int shale_box_extent(struct shale_box box, bool stacked) {
 	return stacked ? box.height : box.width;
 }
 
+static inline bool shale_node_is_empty(const struct shale_node *node) {
+	return node->window == 0 && node->child[0] == 0;
+}
+
 /* It has space in the tree, also while it is fullscreen. */
 static inline bool shale_window_has_space(const struct shale_window *window) {
 	return window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
@@ -52,12 +56,16 @@ static inline bool shale_window_is_tiled(const struct shale_window *window) {
 }
 
 /* Tree. The windows of a section that have no cell are not in it. */
-bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool needs_room);
+/* A window that opens takes a waiting cell, and false means that no cell has room for two. */
+bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool opens);
 bool shale_node_insert_beside(struct shale_model *model, struct shale_window *window,
 			      shale_id target, enum shale_direction side);
 bool shale_node_can_insert_beside(const struct shale_model *model,
 				  const struct shale_window *window,
 				  const struct shale_window *target, enum shale_direction side);
+/* It can be split and swapped: it is empty, or its window is tiled. */
+bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
+struct shale_section *shale_node_find_section(const struct shale_model *model, shale_id id);
 void shale_node_unlink(struct shale_model *model, struct shale_window *window);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
 shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,

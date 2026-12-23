@@ -29,7 +29,8 @@ static const struct shale_display DISPLAYS[] = {
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
- * its screen; "-" is a blank screen. */
+ * its screen; "-" is a blank screen. An empty cell is "+box" when it waits, "-box" when it stays.
+ */
 static const struct test_case CASES[] = {
     /* insert, remove, preselect */
     {"windows split the longer side", "one", "open a; open b; open c",
@@ -92,6 +93,8 @@ static const struct test_case CASES[] = {
      "primary 4: b 0,0 1000x600; secondary 4: *a 1000,0 1000x600; reference 4"},
     {"windows go round one cell", "one", "open a; open b; open c; circulate forward",
      "primary 1: a 500,0 500x300, b 500,300 500x300, *c 0,0 500x600"},
+    {"one window stays, and its preselection ends", "one",
+     "open a; preselect a east 0.3; refused circulate forward", "primary 1: *a 0,0 1000x600"},
     {"and back", "one", "open a; open b; open c; circulate backward",
      "primary 1: a 500,300 500x300, b 0,0 500x600, *c 500,0 500x300"},
     {"move beside", "one", "open a; open b; beside a b south",
@@ -146,6 +149,53 @@ static const struct test_case CASES[] = {
     {"a pseudo-tiled window keeps its size in its cell", "one",
      "open a; float a; box a 0,0 300x2000; open b; pseudo a",
      "primary 1: a 100,0 300x600, *b 500,0 500x600"},
+
+    /* empty cells */
+    {"a waiting cell takes the next window", "one", "open a; empty wait; open b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"a cell that stays empty does not", "one", "open a; empty stay; open b",
+     "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
+    {"also not when it is alone", "one", "empty stay; open a",
+     "primary 1: *a 500,0 500x600, -0,0 500x600"},
+    {"a waiting one alone gives all its space", "one", "empty wait; open a",
+     "primary 1: *a 0,0 1000x600"},
+    {"a split makes equal waiting cells", "one", "open a; split a east 2",
+     "primary 1: *a 0,0 500x600, +500,0 500x600"},
+    {"windows take them in tree order", "one", "open a; split a west 3; open b",
+     "primary 1: a 667,0 333x600, *b 0,0 333x600, +333,0 334x600"},
+    {"no split below the minimum", "small", "open a; refused split a east 3",
+     "primary 1: *a 0,0 200x200"},
+    {"a preselection comes first", "one", "open a; empty wait; preselect a west 0.3; open b",
+     "primary 1: a 150,0 350x600, *b 0,0 150x600, +500,0 500x600"},
+    {"an empty cell takes the preselected space", "one", "open a; preselect a west 0.3; empty stay",
+     "primary 1: *a 300,0 700x600, -0,0 300x600"},
+    {"a close keeps the empty cell", "one", "open a; open b; empty stay; close b",
+     "primary 1: *a 0,0 500x600, -500,0 500x600"},
+    {"a moved window leaves the waiting one", "one",
+     "open a; empty wait; open b 2/primary; send b 1",
+     "primary 1: *a 0,0 500x300, b 0,300 500x300, +500,0 500x600"},
+    {"it can start to wait", "one", "open a; empty stay; wait e1; open b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"it can go", "one", "open a; empty stay; remove e1", "primary 1: *a 0,0 1000x600"},
+    {"a swap leaves it behind", "one", "open a; open b; empty stay a; swap b e1",
+     "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
+    {"windows go round through it", "one", "open a; empty stay; open b; circulate forward",
+     "primary 1: a 0,300 500x300, *b 500,0 500x600, -0,0 500x300"},
+    {"it needs room", "small", "open a; empty stay; empty stay; refused empty stay",
+     "primary 1: *a 0,0 100x100, -0,100 100x100, -100,0 100x200"},
+    {"but not in a preselected space", "small",
+     "open a; empty stay; empty stay; preselect a east 0.5; empty stay",
+     "primary 1: *a 0,0 50x100, -50,0 50x100, -0,100 100x100, -100,0 100x200"},
+    {"rotate and flip take it along", "one", "open a; empty stay; rotate 90; flip horizontal",
+     "primary 1: *a 0,300 1000x300, -0,0 1000x300"},
+    {"balance counts it", "one", "open a; empty stay; resize a east 200; balance",
+     "primary 1: *a 0,0 500x600, -500,0 500x600"},
+    {"a section with only empty cells takes no space as a guest", "desktop",
+     "show 4; open a; screen secondary; empty stay; unplug secondary",
+     "primary 4: *a 0,0 1000x600; reference 4"},
+    {"and has them again after the return", "desktop",
+     "show 4; open a; screen secondary; empty stay; unplug secondary; plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 4: -1000,0 1000x600; reference 4"},
 
     /* fullscreen */
     {"fullscreen covers the panel and takes the focus", "panel", "open a; open b; fullscreen a",
@@ -277,8 +327,10 @@ static shale_id section_named(const struct shale_model *model, const char *path)
 		return 0;
 	}
 	shale_for_each(struct shale_section, section, &model->sections) {
-		const char *name = shale_workspace_find(model, section->workspace)->name;
-		if (strncmp(name, path, (size_t)(slash - path)) == 0 &&
+		const struct shale_workspace *workspace =
+		    shale_workspace_find(model, section->workspace);
+		if (workspace != NULL &&
+		    strncmp(workspace->name, path, (size_t)(slash - path)) == 0 &&
 		    strcmp(section->preferences[0], slash + 1) == 0) {
 			return section->id;
 		}
@@ -293,6 +345,19 @@ static shale_id window_named(const struct world *world, const char *name) {
 		}
 	}
 	return 0;
+}
+
+/* "e2" is the second empty cell below the node, in tree order. */
+static shale_id find_empty(const struct shale_model *model, shale_id id, int *number) {
+	const struct shale_node *node = shale_node_find(model, id);
+	if (node == NULL || node->window != 0) {
+		return 0;
+	}
+	if (node->child[0] == 0) {
+		return --*number == 0 ? id : 0;
+	}
+	shale_id found = find_empty(model, node->child[0], number);
+	return found != 0 ? found : find_empty(model, node->child[1], number);
 }
 
 static bool plug(struct shale_model *model, struct shale_display display, const char *name) {
@@ -372,6 +437,28 @@ static bool run_words(struct world *world, char words[5][16]) {
 	struct shale_section *section = shale_section_find(model, focused);
 	shale_id root = section != NULL ? section->root : 0;
 
+	const char *cell_name = window != 0 ? words[2] : words[1];
+	int number = cell_name[0] == 'e' ? (int)strtol(cell_name + 1, NULL, 10) : 0;
+	shale_id empty = number > 0 ? find_empty(model, root, &number) : 0;
+	const struct shale_window *owner = shale_window_find(model, window);
+	shale_id cell = owner != NULL ? owner->node : 0;
+
+	if (strcmp(verb, "empty") == 0) {
+		owner = shale_window_find(model, other);
+		shale_id beside = owner != NULL ? owner->node : 0;
+		return shale_section_insert_empty_cell(model, focused, beside,
+						       words[1][0] == 'w') != 0;
+	}
+	if (strcmp(verb, "split") == 0) {
+		return shale_node_split_even(model, cell, direction_of(words[2]),
+					     (int)strtol(words[3], NULL, 10));
+	}
+	if (strcmp(verb, "wait") == 0) {
+		return shale_node_set_waiting(model, empty, true);
+	}
+	if (strcmp(verb, "remove") == 0) {
+		return shale_node_remove_empty(model, empty);
+	}
 	if (strcmp(verb, "open") == 0) {
 		shale_id id =
 		    shale_window_open(model, section_named(model, words[2]), mode_of(words[3]));
@@ -421,6 +508,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "circulate") == 0) {
 		return shale_section_rotate_windows(model, focused, words[1][0] == 'f');
+	}
+	if (strcmp(verb, "swap") == 0 && empty != 0) {
+		return shale_node_swap(model, cell, empty);
 	}
 	if (strcmp(verb, "swap") == 0) {
 		return shale_window_swap(model, window, other);
@@ -525,6 +615,24 @@ static void list_windows(const struct world *world, char *text, size_t size, boo
 	}
 }
 
+static const char *list_empty(const struct shale_model *model, shale_id root, const char *before,
+			      char *text, size_t size) {
+	for (int index = 1;; index++) {
+		int number = index;
+		shale_id id = find_empty(model, root, &number);
+		if (id == 0) {
+			return before;
+		}
+		struct shale_box box = model->now.nodes[shale_id_row(id)].box;
+		char part[64];
+		snprintf(part, sizeof(part), "%s%s%d,%d %dx%d", before,
+			 shale_node_find(model, id)->waits ? "+" : "-", box.x, box.y, box.width,
+			 box.height);
+		append(text, size, part);
+		before = ", ";
+	}
+}
+
 static void describe(const struct world *world, char *text, size_t size) {
 	const struct shale_model *model = &world->model;
 	const char *before = "";
@@ -556,6 +664,13 @@ static void describe(const struct world *world, char *text, size_t size) {
 				 world->names[i], box.x, box.y, box.width, box.height);
 			append(text, size, part);
 			before = ", ";
+		}
+		shale_for_each(struct shale_section, section, &model->sections) {
+			const struct shale_section_place *place =
+			    &model->now.sections[shale_id_row(section->id)];
+			if (place->visible && place->screen == screen->id && place->takes_space) {
+				before = list_empty(model, section->root, before, text, size);
+			}
 		}
 		before = "; ";
 	}

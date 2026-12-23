@@ -414,50 +414,79 @@ bool shale_window_move_toward(struct shale_model *model, shale_id id,
 	return shale_window_swap(model, id, target);
 }
 
-static void swap_cells(struct shale_model *model, struct shale_window *a, struct shale_window *b) {
-	shale_id node = a->node, section = a->section;
-	a->node = b->node;
-	a->section = b->section;
-	b->node = node;
-	b->section = section;
-	shale_node_find(model, a->node)->window = a->id;
-	shale_node_find(model, b->node)->window = b->id;
+static void put_in_cell(struct shale_model *model, shale_id window_id, shale_id cell,
+			shale_id section) {
+	struct shale_window *window = shale_window_find(model, window_id);
+	shale_node_find(model, cell)->window = window_id;
+	if (window != NULL) {
+		window->node = cell;
+		window->section = section;
+	}
 }
 
-bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second) {
-	struct shale_window *a = shale_window_find(model, first);
-	struct shale_window *b = shale_window_find(model, second);
-	if (a == NULL || b == NULL || a == b || !shale_window_is_tiled(a) ||
-	    !shale_window_is_tiled(b)) {
+static void swap_cells(struct shale_model *model, struct shale_node *a, struct shale_node *b) {
+	shale_id section_a = shale_node_find_section(model, a->id)->id;
+	shale_id section_b = shale_node_find_section(model, b->id)->id;
+	shale_id window = a->window;
+	bool waits = a->waits;
+	a->waits = b->waits;
+	b->waits = waits;
+	put_in_cell(model, b->window, a->id, section_a);
+	put_in_cell(model, window, b->id, section_b);
+}
+
+bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second) {
+	struct shale_node *a = shale_node_find(model, first);
+	struct shale_node *b = shale_node_find(model, second);
+	if (a == b || !shale_node_is_open_cell(model, a) || !shale_node_is_open_cell(model, b)) {
 		return false;
 	}
 	shale_model_store_focus(model);
+	if (shale_node_is_empty(a) || shale_node_is_empty(b)) {
+		a->preselected = b->preselected = false;
+	}
 	swap_cells(model, a, b);
 	shale_model_update(model);
 	shale_model_store_focus(model);
 	return true;
 }
 
+bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second) {
+	const struct shale_window *a = shale_window_find(model, first);
+	const struct shale_window *b = shale_window_find(model, second);
+	return a != NULL && b != NULL && shale_node_swap(model, a->node, b->node);
+}
+
+/* Carries the contents of the last cell along: each one moves one cell on. */
+static bool rotate_cells(struct shale_model *model, shale_id id, bool forward, shale_id *last) {
+	struct shale_node *node = shale_node_find(model, id);
+	if (node == NULL) {
+		return false;
+	}
+	if (node->child[0] != 0) {
+		bool moved = rotate_cells(model, node->child[forward], forward, last);
+		return rotate_cells(model, node->child[!forward], forward, last) || moved;
+	}
+	if (!shale_node_is_open_cell(model, node)) {
+		return false;
+	}
+	node->preselected = false;
+	bool moved = *last != 0;
+	if (moved) {
+		swap_cells(model, shale_node_find(model, *last), node);
+	}
+	*last = id;
+	return moved;
+}
+
 bool shale_section_rotate_windows(struct shale_model *model, shale_id id, bool forward) {
 	const struct shale_section *section = shale_section_find(model, id);
+	shale_id last = 0;
 	if (section == NULL) {
 		return false;
 	}
-	/* Each window moves one cell on, and the last one goes through all of them to the start. */
-	shale_id cell = shale_node_next_cell(model, section->root, 0, !forward);
-	bool moved = false;
-	while (cell != 0) {
-		shale_id next = shale_node_next_cell(model, section->root, cell, !forward);
-		shale_node_find(model, cell)->preselected = false;
-		if (next != 0) {
-			swap_cells(model,
-				   shale_window_find(model, shale_node_find(model, cell)->window),
-				   shale_window_find(model, shale_node_find(model, next)->window));
-			moved = true;
-		}
-		cell = next;
-	}
-	shale_model_update(model);
+	bool moved = rotate_cells(model, section->root, forward, &last);
+	shale_model_update(model); /* a preselection can end without a move */
 	return moved;
 }
 
