@@ -1811,8 +1811,11 @@ static int configure_scale(struct wl_display *display, double scale, bool apply,
 		}
 		struct zwlr_output_configuration_head_v1 *ch =
 		    zwlr_output_configuration_v1_enable_head(config, h->head);
-		REQUIRE(h->mode);
-		zwlr_output_configuration_head_v1_set_mode(ch, h->mode);
+		if (h->mode != NULL) {
+			zwlr_output_configuration_head_v1_set_mode(ch, h->mode);
+		} else { /* a headless output has no list of modes */
+			zwlr_output_configuration_head_v1_set_custom_mode(ch, 1280, 720, 0);
+		}
 		zwlr_output_configuration_head_v1_set_position(ch, h->x, h->y);
 		zwlr_output_configuration_head_v1_set_transform(ch, h->transform);
 		zwlr_output_configuration_head_v1_set_scale(ch, i == 0 ? wl_fixed_from_double(scale)
