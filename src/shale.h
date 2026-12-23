@@ -853,6 +853,11 @@ struct shale_server {
 	xkb_keysym_t suppress_grab_release;
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
+
+	/* While layers have the keyboard: the window that had it before them, and the last one that
+	 * was asked for. The last layer that lets go gives it to the second, else to the first. */
+	struct shale_toplevel *restore_focus, *pending_activation;
+
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
@@ -905,8 +910,6 @@ struct shale_layer_surface {
 	 * surface's bounds, live blur once another client's content does. */
 	bool blur_xray_auto;
 
-	struct shale_toplevel *restore_focus;
-	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;
 	char animation_profile_override[64];
 	bool arrangement_cached;
