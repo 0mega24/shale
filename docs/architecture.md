@@ -101,7 +101,7 @@ fx_scene (root), per output
 ├── scratchpad_tree           # always the topmost managed group when visible
 ├── top_layer_tree           # wlr-layer-shell top (waybar)
 ├── overlay_layer_tree       # wlr-layer-shell overlay (notifications)
-├── modal                    # overview and window labels
+├── modal                    # overview
 ├── session_lock_tree        # ext-session-lock-v1 surface
 ├── drag_icon_tree           # drag-and-drop icons
 └── cursor                   # hardware cursor plane where possible
@@ -118,8 +118,8 @@ bookkeeping.
 **Stacking order invariant:** layer-shell background/bottom, then tiled
 windows, then floating windows (layer-ordered `below`/`normal`/`above`
 within that group), then scratchpad windows as the topmost managed group
-when visible, then layer-shell top/overlay, then the overview and the window
-labels, then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
+when visible, then layer-shell top/overlay, then the overview,
+then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
 change, relayout, state/layer change, layer-shell commit/map/unmap,
 session-lock map, and `node -A`.
 
@@ -227,7 +227,6 @@ src/
 ├── constraints.c            # Pointer constraint lifetime and activation
 ├── dnd.c                    # Drag icon and data-device drag state
 ├── drm_lease.c              # DRM lease protocol wiring
-├── easymotion.c             # Node labels and modal action dispatch
 ├── fx.c                     # blur policy, scene geometry and blur telemetry
 ├── geometry.h               # Inline integer and double clamp helpers
 ├── gestures.c               # Pointer gesture forwarding
@@ -455,7 +454,7 @@ identifies its main responsibility.
   `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
 - **Config/Lua:** `animation_profile.c`, `config.c`, `config/*`,
   `monitor_profile.c`, `rule.c`, `workspace_group.c`.
-- **Modal UI:** `easymotion.c`, `overview.c`, `overview_layout.c`,
+- **Modal UI:** `overview.c`, `overview_layout.c`,
   `overview_layout.h`.
 - **Runtime/shared:** `child.c`, `log.c`, `log.h`, `main.c`,
   `session_environment.c`, `shale.h`.

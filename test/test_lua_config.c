@@ -784,8 +784,8 @@ static void test_over_limit_values_rejected(void) {
 	    {"bind(s .. \"a\", \"true\")", '~', 254},
 	    {"rule(s, {state=\"floating\"})", 'a', 255},
 	    {"rule(\"x\", {desktop=s})", 'a', 503}, /* "desktop=" + s fills options[512] */
-	    {"config(\"easymotion.keys\", s)", 'a', 255},
-	    {"config{[\"easymotion.keys\"] = s}", 'a', 255},
+	    {"config(\"scratchpad.default\", s)", 'a', 255},
+	    {"config{[\"scratchpad.default\"] = s}", 'a', 255},
 	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
 	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 251},
 	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
@@ -871,7 +871,7 @@ static void test_pcall_over_limit_stages_nothing(void) {
 	    "pcall(bind, s:sub(1, 300), \"foot\")",
 	    "pcall(bind, \"super+y\", s)",
 	    "pcall(role, s, {identity=\"A:B:C\"})",
-	    "pcall(config, \"easymotion.keys\", s)",
+	    "pcall(config, \"scratchpad.default\", s)",
 	    "pcall(autostart, s)",
 	    "pcall(idle, {{timeout_ms=5, action=s}})",
 	};
@@ -893,13 +893,13 @@ static void test_pcall_over_limit_stages_nothing(void) {
 			failures++;
 		}
 		char *binds = shale_bindings_list(&server);
-		const char *keys = shale_config_get(&server, "easymotion.keys");
+		const char *profile = shale_config_get(&server, "scratchpad.default");
 		if (rule_count(&server) != 0 || group_count(&server) != 0 ||
 		    role_count(&server) != 0 || binds == NULL || strcmp(binds, want) != 0 ||
 		    !wl_list_empty(&server.autostart_commands) || server.idle.entry_count != 1 ||
 		    server.idle.entries[0].timeout_ms != 1000 ||
-		    strcmp(shale_config_get(&server, "border_width"), "5") != 0 || keys == NULL ||
-		    strcmp(keys, "abcdefghijklmnopqrstuvwxyz") != 0) {
+		    strcmp(shale_config_get(&server, "border_width"), "5") != 0 ||
+		    profile == NULL || profile[0] != '\0') {
 			fprintf(stderr, "FAIL staged after pcall: %s\n", rows[i]);
 			failures++;
 		}

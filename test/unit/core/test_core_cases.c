@@ -186,6 +186,74 @@ static const struct test_case CASES[] = {
 
     {"a window can open floating", "one", "open a; preselect a west 0.3; open b - float; open c",
      "primary 1: a 300,0 700x600, b 250,120 500x360, *c 0,0 300x600"},
+
+    /* dialogs */
+    {"a dialog opens in the middle of its parent", "one",
+     "open a; open b; focus a; open d - float of-a; center d 200x100",
+     "primary 1: a 0,0 500x600, b 500,0 500x600, *d 150,250 200x100"},
+    {"and all of it is on the screen", "one",
+     "open a; open b; focus a; open d - float of-a; center d 800x100",
+     "primary 1: a 0,0 500x600, b 500,0 500x600, *d 0,250 800x100"},
+    {"one that is larger shows its top left corner", "one",
+     "open a; open d - float of-a; center d 1200x100",
+     "primary 1: a 0,0 1000x600, *d 0,250 1000x100"},
+    {"without a parent it is in the middle of the screen", "one",
+     "open a; open b; open d - float; center d 200x100",
+     "primary 1: a 0,0 500x600, b 500,0 500x600, *d 400,250 200x100"},
+    {"it is above its fullscreen parent, with the focus", "one",
+     "open a; fullscreen a; open d - float of-a", "primary 1: a 0,0 1000x600, *d 250,120 500x360"},
+    {"also the dialog of a dialog", "one",
+     "open a; fullscreen a; open d - float of-a; open e - float of-d",
+     "primary 1: a 0,0 1000x600, d 250,120 500x360, *e 250,120 500x360"},
+    {"another window is below", "one", "open a; open b; fullscreen a; open d - float of-b",
+     "primary 1: *a 0,0 1000x600, ~b 500,0 500x600, ~d 250,120 500x360"},
+    {"it still has the focus after a look at another workspace", "one",
+     "open a; fullscreen a; open d - float of-a; show 2; show 1",
+     "primary 1: a 0,0 1000x600, *d 250,120 500x360"},
+    {"when it closes, its parent has the focus", "one",
+     "open a; open b; open d - float of-a; focus b; focus d; close d",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600"},
+    {"but not when the parent is on a hidden workspace", "one",
+     "open a; show 2; open b; open d - float of-a; close d",
+     "primary 2: *b 0,0 1000x600; hidden a"},
+    {"it opens where its visible parent is", "desktop",
+     "show 4; open a; screen secondary; open d - float of-a",
+     "primary 4: a 0,0 1000x600, d 250,120 500x360; secondary 4; reference 4"},
+    {"and where the user is when the parent is hidden", "one",
+     "open a; show 2; open d - float of-a", "primary 2: *d 250,120 500x360; hidden a"},
+    {"a parent that comes later", "one", "open a; open d - float; fullscreen a; parent d a",
+     "primary 1: *a 0,0 1000x600, d 250,120 500x360"},
+    {"no window is a dialog of its own dialog", "one",
+     "open a; open d - float of-a; refused parent a d; refused parent a a",
+     "primary 1: a 0,0 1000x600, *d 250,120 500x360"},
+    {"without the parent in the middle, its dialogs belong to the first one", "one",
+     "open a; open d - float of-a; open e - float of-d; close d; fullscreen a",
+     "primary 1: a 0,0 1000x600, *e 250,120 500x360"},
+    {"unplug and replug", "desktop",
+     "show 4; open a 4/secondary; focus a; fullscreen a; open d - float of-a; "
+     "center d 200x100; unplug secondary; plug secondary",
+     "primary 4; secondary 4: a 1000,0 1000x600, *d 1400,250 200x100; reference 4"},
+
+    /* hidden windows, and windows that leave the focus */
+    {"a hidden window keeps its cell", "one", "open a; open b; conceal b",
+     "primary 1: *a 0,0 500x600; hidden b"},
+    {"and shows when the user focuses it", "one", "open a; open b; conceal b; focus b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"or when it is not hidden any more", "one", "open a; open b; conceal b; conceal b off",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600"},
+    {"a hidden fullscreen window covers nothing", "one", "open a; open b; fullscreen b; conceal b",
+     "primary 1: *a 0,0 500x600; hidden b"},
+    {"monocle shows the next one", "one", "open a; open b; monocle; conceal b",
+     "primary 1: *a 0,0 1000x600; hidden b"},
+    {"a sticky one is hidden too", "one", "open a; open b; sticky b; conceal b; show 2",
+     "primary 2; hidden a b"},
+    {"a window can open hidden", "one", "open a; open b - tile hidden",
+     "primary 1: *a 0,0 500x600; hidden b"},
+    {"unplug and replug keep it hidden", "desktop",
+     "show 4; open a; open b 4/secondary; conceal b; unplug secondary; plug secondary",
+     "primary 4: *a 0,0 1000x600; secondary 4; reference 4; hidden b"},
+    {"a window can leave the focus where it is", "one", "open a; open b - tile behind",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600"},
     {"a pseudo-tiled window keeps its size in its cell", "one",
      "open a; float a; box a 0,0 300x2000; open b; pseudo a",
      "primary 1: a 100,0 300x600, *b 500,0 500x600"},
@@ -535,6 +603,15 @@ static const struct test_case SCREEN_CASES[] = {
     {"alone, it serves the session", "laptop",
      "open a; unplug laptop; plug secondary; open b; send a 1/secondary",
      "secondary 1: a 1500,0 500x600, *b 1000,0 500x600"},
+    {"a window opens an empty workspace there", "one", "open a; plug tv; screen tv; open b",
+     "primary 1: a 0,0 1000x600; tv 2: *b -2000,0 1000x600"},
+    {"not one with a window in it", "desktop", "open a; show 3; plug tv; screen tv; open b",
+     "primary 3; secondary 4; reference 4; tv 2: *b -2000,0 1000x600; hidden a"},
+    {"unless each one has a window", "one", "open a; open b 2/primary; plug tv; screen tv; open c",
+     "primary 1: a 0,0 1000x600; tv 2: b -2000,0 500x600, *c -1500,0 500x600"},
+    {"with none left, the window goes to another screen", "one",
+     "plug tv; screen tv; show 2; plug secondary; screen secondary; open a",
+     "primary 1: *a 0,0 1000x600; tv 2; secondary -"},
     {"it shows a workspace that the user opens there", "one",
      "open a; plug tv; screen tv; show 2; open b",
      "primary 1: a 0,0 1000x600; tv 2: *b -2000,0 1000x600"},
@@ -553,6 +630,17 @@ static const struct test_case SCREEN_CASES[] = {
     {"it goes home for good when a line lists the screen", "one",
      "open a; plug tv; screen tv; show 2; open b; reload tv-line; show 1; screen tv",
      "primary 1: a 0,0 1000x600; tv 3; hidden b"},
+
+    /* the primary screen is the first choice for any */
+    {"what is open anywhere goes to the primary screen", "any",
+     "plug secondary; plug tv; primary secondary; screen tv; show 2; open a; unplug tv",
+     "primary 1; secondary 2: *a 1000,0 1000x600"},
+    {"and to the first one while that is away", "any",
+     "plug secondary; plug tv; primary secondary; screen tv; show 2; open a; unplug tv; "
+     "unplug secondary",
+     "primary 1; hidden a"},
+    {"a screen that shale does not know is not the primary one", "one", "refused primary nothing",
+     "primary 1"},
 
     /* no line lists a connected screen: the lines act as if they end with any */
     {"alone, it gets all sections", "one", "open a; unplug primary; plug tv",
@@ -853,8 +941,16 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_node_remove_empty(model, empty);
 	}
 	if (strcmp(verb, "open") == 0) {
-		shale_id id =
-		    shale_window_open(model, section_named(model, words[2]), mode_of(words[3]));
+		struct shale_opening opening = {.section = section_named(model, words[2]),
+						.mode = mode_of(words[3])};
+		for (int i = 3; i < 5; i++) {
+			opening.hidden |= strcmp(words[i], "hidden") == 0;
+			opening.leaves_focus |= strcmp(words[i], "behind") == 0;
+			if (strncmp(words[i], "of-", 3) == 0) {
+				opening.parent = window_named(world, words[i] + 3);
+			}
+		}
+		shale_id id = shale_window_open(model, opening);
 		snprintf(world->names[world->window_count], sizeof(world->names[0]), "%.7s",
 			 words[1]);
 		world->windows[world->window_count++] = id;
@@ -947,6 +1043,20 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "sticky") == 0) {
 		return shale_window_set_sticky(model, window, words[2][0] == '\0');
+	}
+	if (strcmp(verb, "parent") == 0) {
+		return shale_window_set_parent(model, window, other);
+	}
+	if (strcmp(verb, "center") == 0) {
+		int width = 0, height = 0;
+		return sscanf(words[2], "%dx%d", &width, &height) == 2 &&
+		       shale_window_center(model, window, width, height);
+	}
+	if (strcmp(verb, "conceal") == 0) {
+		return shale_window_set_hidden(model, window, words[2][0] == '\0');
+	}
+	if (strcmp(verb, "primary") == 0) {
+		return shale_screen_set_primary(model, screen_named(model, words[1]));
 	}
 	if (strcmp(verb, "hide") == 0) {
 		return shale_window_hide_scratch(model, window);

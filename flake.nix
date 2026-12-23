@@ -59,9 +59,6 @@
           ];
 
           buildInputs = with pkgs; [
-            cairo
-            fontconfig
-            freetype
             libdrm
             libinput
             libxcb
@@ -70,7 +67,6 @@
             libxcb-render-util
             libxkbcommon
             luajit
-            pango
             pixman
             libGL
             wayland

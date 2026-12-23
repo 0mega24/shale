@@ -142,7 +142,7 @@ int main(int argc, char **argv) {
 		       "Send a command to the running shale compositor.\n"
 		       "Subjects: node desktop workspace monitor query config "
 		       "rule wm\n"
-		       "          easymotion overview scratchpad subscribe\n"
+		       "          overview scratchpad subscribe\n"
 		       "watch prints the state and each change, one JSON object on a line.\n"
 		       "See the shale IPC reference for each subject's "
 		       "flags.\n"

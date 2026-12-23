@@ -65,8 +65,7 @@ static bool surface_visible(struct shale_server *server, struct wlr_surface *sur
 		}
 		struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
 		if (desktop != NULL &&
-		    (desktop->monitor == NULL || desktop->monitor->desk != desktop ||
-		     desktop->monitor->output == NULL ||
+		    (!shale_desktop_shown(desktop) || desktop->monitor->output == NULL ||
 		     !desktop->monitor->output->wlr_output->enabled)) {
 			return false;
 		}

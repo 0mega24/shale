@@ -94,6 +94,8 @@ struct shale_window {
 	shale_id section; /* 0 = scratch */
 	shale_id node; /* its cell. A window that floats keeps the cell as its place in the tree */
 	enum shale_window_mode mode;
+	shale_id parent;     /* the window that it is a dialog of */
+	bool hidden;	     /* not visible until the user focuses it. It keeps its cell */
 	bool sticky;	     /* floating: visible on every workspace of its screen */
 	uint64_t fullscreen; /* model clock; 0 = no. It returns to the mode, the cell and the box */
 	struct shale_box box; /* floating, relative to the screen; width 0 = default */
@@ -114,7 +116,7 @@ struct shale_node {
 
 struct shale_screen_place {
 	shale_id workspace;
-	shale_id cover; /* the fullscreen window in front */
+	shale_id cover; /* the fullscreen window in front. Its dialogs are above it */
 };
 
 struct shale_section_place {
@@ -177,6 +179,7 @@ struct shale_model {
 	uint32_t rule_count;
 	struct shale_layout_settings layout; /* call shale_model_update after a change */
 	uint64_t clock;
+	shale_id primary;   /* screen: the first choice for "any", and for the focus at the start */
 	shale_id focus;	    /* 0 = the newest focused screen decides */
 	bool focus_covered; /* the user focused it below a fullscreen window */
 	struct shale_arrangement now;
@@ -188,6 +191,15 @@ struct shale_display {
 	struct shale_box box;
 	struct shale_box area; /* inside the box: the part that panels leave free */
 	bool external;	       /* not the panel of a laptop */
+};
+
+/* A window that opens. With all fields 0 it is a tiled one in the focused section. */
+struct shale_opening {
+	shale_id section; /* 0 = the one of a visible parent, else the focused one */
+	shale_id parent;
+	enum shale_window_mode mode;
+	bool hidden;
+	bool leaves_focus; /* the window with the focus keeps it */
 };
 
 static inline uint32_t shale_id_row(shale_id id) { return id & 0xffff; }
@@ -263,6 +275,8 @@ bool shale_screen_disconnect(struct shale_model *model, shale_id id);
 bool shale_screen_set_name(struct shale_model *model, shale_id id, const char *name);
 bool shale_screen_set_area(struct shale_model *model, shale_id id, struct shale_box area);
 bool shale_screen_focus(struct shale_model *model, shale_id id);
+/* It is kept while the screen is away. 0 = none. */
+bool shale_screen_set_primary(struct shale_model *model, shale_id id);
 shale_id shale_screen_find_toward(const struct shale_model *model, shale_id from,
 				  enum shale_direction direction);
 
@@ -286,13 +300,17 @@ bool shale_section_set_layout(struct shale_model *model, shale_id id,
 			      enum shale_section_layout layout);
 bool shale_section_rotate_windows(struct shale_model *model, shale_id id, bool forward);
 
-/* Section 0 is the focused one. The window takes the focus there, except below a fullscreen window
- * or as a scratch window. A tiled one floats when no cell has room for two. */
-shale_id shale_window_open(struct shale_model *model, shale_id section,
-			   enum shale_window_mode mode);
+/* The window takes the focus in the focused section, except below a fullscreen window that is not
+ * its parent, or as a scratch window. A tiled one floats when no cell has room for two. On a screen
+ * that shows no workspace, a hidden one opens for it. */
+shale_id shale_window_open(struct shale_model *model, struct shale_opening opening);
+/* The parent of a dialog gets the focus back. */
 bool shale_window_close(struct shale_model *model, shale_id id);
-/* This also shows a hidden workspace or a scratch window. */
+/* This also shows a hidden window, a hidden workspace or a scratch window. */
 bool shale_window_focus(struct shale_model *model, shale_id id);
+/* 0 = none. False: the parent is a dialog of the window. */
+bool shale_window_set_parent(struct shale_model *model, shale_id id, shale_id parent);
+bool shale_window_set_hidden(struct shale_model *model, shale_id id, bool hidden);
 bool shale_window_hide_scratch(struct shale_model *model, shale_id id);
 bool shale_window_focus_toward(struct shale_model *model, enum shale_direction direction,
 			       bool cross_screens);
@@ -305,6 +323,8 @@ bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky
 /* The box of a floating window, in the coordinates of the screens. A pseudo-tiled one takes the
  * size. */
 bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box);
+/* Gives a floating window this size, in the middle of its parent or else of the screen. */
+bool shale_window_center(struct shale_model *model, shale_id id, int width, int height);
 bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_id section);
 /* Next to a tiled window, on that side of it. */
 bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id target,

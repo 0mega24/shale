@@ -393,8 +393,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			handled = true;
 		} else if (handle_vt_switch(server, modifiers, released, syms[i]) ||
 			   shale_overview_handle_key(server, syms[i], released) ||
-			   shale_move_chord_handle_key(server, syms[i], released) ||
-			   shale_easymotion_handle_key(server, syms[i], released)) {
+			   shale_move_chord_handle_key(server, syms[i], released)) {
 			handled = true;
 		} else if (!inhibited && shale_bindings_handle_key(server, modifiers, syms[i],
 								   released, &replay)) {
@@ -485,10 +484,9 @@ static void server_new_pointer(struct shale_server *server, struct wlr_input_dev
 	wlr_cursor_attach_input_device(server->cursor, device);
 }
 
-/* The lock, the overview or the window labels have the input, not the windows. */
+/* The lock or the overview has the input, not the windows. */
 bool shale_input_is_modal(const struct shale_server *server) {
-	return server->session_locked || server->easymotion.active ||
-	       server->overview.phase != SHALE_OVERVIEW_HIDDEN;
+	return server->session_locked || server->overview.phase != SHALE_OVERVIEW_HIDDEN;
 }
 
 /* The devices know: the seat's button count restarts when the pointer enters another surface. */

@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from desktop_session import headless_env, start_shale
+from desktop_session import capture, headless_env, pixel, start_shale
 
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
@@ -112,6 +112,19 @@ def monitor(app):
     return windows()[app]['monitor']['name']
 
 
+LETTERS = {'h': 'X.... X.... X.XX. XX..X X...X X...X X...X', 'space': '..... ..... ..... ..... X...X X...X XXXXX'}
+
+
+def badge(app):
+    """The cells that are lit in the badge in the middle of a window, or None without its dark ground."""
+    frame, r = capture(env), rect(app)
+    left, top = r['x'] + r['width'] // 2 - 5, r['y'] + r['height'] // 2 - 7
+    if max(pixel(frame, left - 5, top - 4)) > 20:
+        return None
+    return ' '.join(''.join('X' if min(pixel(frame, left + 2 * x, top + 2 * y)) > 250 else '.' for x in range(5))
+                    for y in range(7))
+
+
 runtime = tempfile.mkdtemp(prefix='shale-keyboard-move-')
 env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1', SHALE_HEADLESS_POINTER='click')
 server = start_shale(env, os.path.join(runtime, 'shale.log'))
@@ -194,10 +207,14 @@ try:
     wait_for(lambda: rect('A')['x'] < rect('B')['x'] and rect('A')['y'] == rect('B')['y'],
              'A|B before chords')
 
-    # target A, then its west edge: B lands left of A, side by side.
+    # target A, then its west edge: B lands left of A, side by side. The badge on A names the next key.
+    check(badge('A') is None, 'a badge before the chord')
     shalec('node', windows()['B']['id'], '--chord')
+    wait_for(lambda: badge('A') == LETTERS['h'], 'the h on A')
     press(toward('B', 'A'))
+    wait_for(lambda: badge('A') == LETTERS['space'], 'the space symbol on A')
     press('h')
+    check(badge('A') is None, 'a badge after the drop')
     wait_for(lambda: rect('B')['x'] < rect('A')['x'] and rect('B')['y'] == rect('A')['y'],
              'chord target+west to put B left of A')
     check(windows()['B']['focused'], 'the chorded window keeps focus')

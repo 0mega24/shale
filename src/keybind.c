@@ -297,10 +297,6 @@ void shale_bindings_init(struct shale_server *server) {
 
 void shale_bindings_add_defaults(struct shale_server *server) {
 	char err[256];
-	char *easymotion[] = {"shalec", "easymotion"};
-	if (!shale_bindings_add(server, "super+space", easymotion, 2, err, sizeof(err))) {
-		fprintf(stderr, "failed to add default easymotion binding: %s\n", err);
-	}
 	char *overview[] = {"shalec", "overview", "toggle"};
 	if (!shale_bindings_add(server, "super+Tab", overview, 3, err, sizeof(err))) {
 		fprintf(stderr, "failed to add default overview binding: %s\n", err);

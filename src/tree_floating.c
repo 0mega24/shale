@@ -163,13 +163,13 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	}
 	struct shale_server *server = toplevel->server;
 	struct wlr_box box = toplevel->node->rectangle;
-	struct shale_monitor *monitor =
-	    shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	if (monitor == NULL || monitor->desk == NULL) {
+	struct shale_desktop *d =
+	    shale_desktop_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
+	if (d == NULL) {
 		return;
 	}
-	if (toplevel->floating_entry->desktop != monitor->desk) {
-		toplevel->floating_entry->desktop = monitor->desk;
+	if (toplevel->floating_entry->desktop != d) {
+		toplevel->floating_entry->desktop = d;
 		shale_events_mark_window(toplevel);
 		shale_tree_drop_places(server, NULL);
 		toplevel->node->home = (struct shale_node_home){0}; /* the user moved it */
@@ -177,7 +177,7 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 		shale_toplevel_set_visible(toplevel, !(toplevel->node->flags & NODE_FLAG_HIDDEN));
 	}
 	if (server->focused_toplevel == toplevel) {
-		server->mon = monitor;
+		server->mon = d->monitor;
 		shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	}
 }

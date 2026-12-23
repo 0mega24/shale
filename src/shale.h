@@ -108,7 +108,7 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
-	SHALE_FX_MODAL, /* overview and window labels: above all that maps meanwhile */
+	SHALE_FX_MODAL, /* overview: above all that maps meanwhile */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -312,7 +312,7 @@ struct shale_floating_entry {
 	char home[SHALE_MONITOR_IDENTITY_SIZE];
 
 	/* Its place there and the one it got on the other monitor, each from the corner of that
-	 * monitor, for each box of floating_boxes. */
+	 * monitor, for each box of shale_floating_boxes. */
 	struct wlr_box home_boxes[SHALE_FLOATING_BOXES], guest_boxes[SHALE_FLOATING_BOXES];
 };
 
@@ -557,14 +557,6 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
-struct shale_easymotion_label {
-	char key;
-	uint32_t node_id;
-	struct wlr_scene_buffer *scene_buffer;
-	struct wlr_buffer *buffer;
-	struct wl_list link;
-};
-
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
@@ -576,14 +568,6 @@ struct shale_move_chord {
 	uint32_t target_desktop_id;
 
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
-};
-
-struct shale_easymotion {
-	bool active;
-	char action[512];
-	char keys[128];
-	struct wlr_scene_tree *scene_tree;
-	struct wl_list labels; /* shale_easymotion_label.link */
 };
 
 struct shale_overview_card;
@@ -811,7 +795,6 @@ struct shale_server {
 	struct shale_rule_store rules;
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
-	struct shale_easymotion easymotion;
 	struct shale_move_chord move_chord;
 	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
@@ -1273,11 +1256,17 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 /* Put m back in the top-left-first order after its position changed. */
 void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+/* Each place that a floating window has or returns to. */
+void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
 				  struct wlr_box *box);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
+/* A screen shows it now. Do not compare with monitor->desk, which is where a new window goes. */
+bool shale_desktop_shown(const struct shale_desktop *d);
+/* The shown desktop at the point, or NULL. */
+struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
@@ -1909,18 +1898,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
 
-void shale_easymotion_init(struct shale_server *server);
-void shale_easymotion_finish(struct shale_server *server);
-bool shale_easymotion_begin(struct shale_server *server, const char *action, char *err,
-			    size_t errlen);
-/* An EasyMotion-styled text badge (font/colours from easymotion.*). */
-struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server, const char *text,
-						 struct shale_isize *out_size);
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
 bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
 void shale_move_chord_cancel(struct shale_server *server);
-bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);
