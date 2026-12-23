@@ -2305,64 +2305,6 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
-/* Asks for one pixel less first: a client can ignore a size that it thinks it has. */
-static void tiled_size_start_wiggle(struct shale_toplevel *toplevel) {
-	int width = toplevel->last_requested_tiled_w;
-	toplevel->tiled_wiggle_pending = true;
-	shale_toplevel_set_size(toplevel, width > 1 ? width - 1 : width + 1,
-				toplevel->last_requested_tiled_h);
-}
-
-void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int width, int height) {
-	bool changed =
-	    width != toplevel->last_requested_tiled_w || height != toplevel->last_requested_tiled_h;
-	toplevel->last_requested_tiled_w = width;
-	toplevel->last_requested_tiled_h = height;
-	toplevel->last_reasserted_tiled_w = width;
-	toplevel->last_reasserted_tiled_h = height;
-	struct shale_isize drawn;
-	bool fits = toplevel_content_size(toplevel, &drawn) && drawn.width == width &&
-		    drawn.height == height;
-	/* Only the commit of an xdg_toplevel sends the second step: X11 gets the size at once. */
-	if (!changed || fits || toplevel->xdg_toplevel == NULL) {
-		toplevel->tiled_wiggle_pending = false;
-		shale_toplevel_set_size(toplevel, width, height);
-		return;
-	}
-	tiled_size_start_wiggle(toplevel);
-}
-
-static void reassert_tiled_size_if_undersized(struct shale_toplevel *toplevel) {
-	if (toplevel->last_requested_tiled_w <= 0 || toplevel->last_requested_tiled_h <= 0) {
-		return;
-	}
-	struct shale_isize current;
-	if (!toplevel_content_size(toplevel, &current)) {
-		return;
-	}
-	if (toplevel->tiled_wiggle_pending) {
-		toplevel->tiled_wiggle_pending = false;
-		if (current.width == toplevel->last_requested_tiled_w &&
-		    current.height == toplevel->last_requested_tiled_h) {
-			return;
-		}
-		shale_toplevel_set_size(toplevel, toplevel->last_requested_tiled_w,
-					toplevel->last_requested_tiled_h);
-		return;
-	}
-	if (current.width == toplevel->last_requested_tiled_w &&
-	    current.height == toplevel->last_requested_tiled_h) {
-		return;
-	}
-	if (toplevel->last_reasserted_tiled_w == toplevel->last_requested_tiled_w &&
-	    toplevel->last_reasserted_tiled_h == toplevel->last_requested_tiled_h) {
-		return;
-	}
-	toplevel->last_reasserted_tiled_w = toplevel->last_requested_tiled_w;
-	toplevel->last_reasserted_tiled_h = toplevel->last_requested_tiled_h;
-	tiled_size_start_wiggle(toplevel);
-}
-
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
@@ -2379,10 +2321,6 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	} else if (toplevel->node != NULL) {
 		if (toplevel->node->state == NODE_FLOATING && !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
-		} else if (toplevel->node->state == NODE_TILED ||
-			   toplevel->node->state == NODE_PSEUDO_TILED ||
-			   toplevel->node->state == NODE_FULLSCREEN) {
-			reassert_tiled_size_if_undersized(toplevel);
 		}
 		shale_effects_apply_toplevel(toplevel);
 	}
