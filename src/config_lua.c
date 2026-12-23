@@ -51,8 +51,8 @@ struct lua_pending_config {
 	char key[128];
 	char value[256];
 	enum lua_pending_config_scope scope_kind;
-	char scope_name[128]; /* empty for global scope */
-	char where[160];      /* "file:line:" of the config call, for reload errors */
+	char scope_name[SHALE_MONITOR_IDENTITY_SIZE]; /* empty for global scope */
+	char where[160]; /* "file:line:" of the config call, for reload errors */
 };
 
 struct lua_pending_profile {
@@ -67,7 +67,7 @@ struct lua_pending_profile {
 struct lua_pending_monitor {
 	struct wl_list link;
 	int module;
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	struct shale_monitor_profile_value v;
 };
 
@@ -82,7 +82,7 @@ struct lua_pending_autostart {
 struct lua_pending_role {
 	struct wl_list link;
 	int module;
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	char name[64];
 	char fallback_role[64];
 	enum shale_monitor_role_policy policy;
@@ -128,7 +128,7 @@ struct lua_pending_keep {
 	struct wl_list link;
 	int module;
 	keep_fn fn;
-	char scope[128];
+	char scope[SHALE_MONITOR_IDENTITY_SIZE];
 	char name[256];
 };
 
@@ -991,7 +991,7 @@ static void keep_monitor_field(struct shale_lua_pending *pending,
 static void keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
 	for (size_t i = 0; i < MONITOR_FIELD_COUNT; i++) {
 		struct lua_pending_keep field = {0};
-		snprintf(field.scope, sizeof(field.scope), "%.127s", keep->name);
+		SHALE_STR_COPY(field.scope, keep->name);
 		SHALE_STR_COPY(field.name, monitor_fields[i]);
 		keep_monitor_field(pending, &field);
 	}
@@ -1081,7 +1081,7 @@ static int monitor_item(lua_State *L) {
 }
 
 static int l_monitor(lua_State *L) {
-	char identity[sizeof(((struct lua_pending_monitor *)0)->identity)];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	STAGE_STR(L, identity, luaL_checkstring(L, 1), "monitor identity");
 	luaL_checktype(L, 2, LUA_TTABLE);
 	const char *what = lua_pushfstring(L, "monitor('%s', ...): ", identity);
@@ -1238,7 +1238,7 @@ static int l_shale_monitors(lua_State *L) {
 		if (m->output == NULL) {
 			continue;
 		}
-		char identity[256];
+		char identity[SHALE_MONITOR_IDENTITY_SIZE];
 		shale_monitor_identity_string(m, identity, sizeof(identity));
 		lua_pushstring(L, identity);
 		lua_rawseti(L, -2, idx++);
@@ -2081,7 +2081,7 @@ static void take_list(struct wl_list *to, struct wl_list *from) {
 
 /* Stages the live settings of the output in place of the ones that the backend refused. */
 static void keep_live_output(struct shale_lua_pending *pending, struct shale_output *output) {
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	shale_output_identity_string(output, identity, sizeof(identity));
 	struct lua_pending_monitor *mp, *tmp;
 	wl_list_for_each_safe(mp, tmp, &pending->monitors, link) {

@@ -329,6 +329,8 @@ struct shale_history {
 	struct shale_history *next;
 };
 
+#define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
+
 struct shale_desktop {
 	uint32_t id;
 	char name[64];
@@ -346,7 +348,7 @@ struct shale_desktop {
 	bool guest; /* came with the ring of another monitor; see shale_desktop_is_guest() */
 
 	/* While a guest: the identity of the monitor that owns it. Empty at home. */
-	char home[256];
+	char home[SHALE_MONITOR_IDENTITY_SIZE];
 
 	bool home_visible;  /* it was the visible desktop of its home monitor */
 	uint32_t home_ring; /* ring of its home monitor */
@@ -369,7 +371,7 @@ struct shale_monitor {
 	char make[64];
 	char model[64];
 	char serial[64];
-	char identity[256];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 
 	struct wlr_box rectangle;
 	struct wlr_box usable_rectangle;
@@ -384,9 +386,6 @@ struct shale_monitor {
 	struct shale_monitor *next;
 	char role[64]; /* empty = no role bound to this monitor */
 };
-_Static_assert(sizeof(((struct shale_desktop *)0)->home) ==
-		   sizeof(((struct shale_monitor *)0)->identity),
-	       "a desktop's home holds a monitor identity");
 
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;

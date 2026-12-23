@@ -12,14 +12,14 @@ struct shale_monitor_profile_action {
 };
 
 struct shale_monitor_profile {
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	struct wl_list actions; /* shale_monitor_profile_action.link, declaration order */
 	struct wl_list link;
 };
 
 /* The desktop list that an output got last. It outlives the monitor, which an unplug frees. */
 struct applied_desktops {
-	char identity[256];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	struct shale_monitor_profile_value v;
 	struct wl_list link;
 };
@@ -87,7 +87,7 @@ shale_monitor_profile_find(struct shale_server *server, const char *identity,
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config) {
 	memset(config, 0, sizeof(*config));
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	shale_output_identity_string(output, identity, sizeof(identity));
 	struct shale_monitor_profile *p;
 	wl_list_for_each(p, &server->monitor_profiles, link) {
@@ -134,7 +134,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	if (output == NULL) {
 		return true;
 	}
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	shale_output_identity_string(output, identity, sizeof(identity));
 
 	struct shale_monitor_profile *p;

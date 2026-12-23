@@ -5,7 +5,7 @@
 #include "shale.h"
 
 struct shale_monitor_role {
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	char name[64];
 	enum shale_monitor_role_policy policy;
 	char fallback_role[64];
@@ -130,7 +130,7 @@ static void rename_tags(struct shale_server *server, const struct wl_list *old_r
 /* Each monitor has the role with its identity, or none. */
 static void tag_monitors(struct shale_server *server) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		char identity[256];
+		char identity[SHALE_MONITOR_IDENTITY_SIZE];
 		shale_monitor_identity_string(m, identity, sizeof(identity));
 		struct shale_monitor_role *r =
 		    shale_monitor_role_find_by_identity(server, identity);
