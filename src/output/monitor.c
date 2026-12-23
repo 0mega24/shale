@@ -572,6 +572,8 @@ bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d) 
 	if (!shale_monitor_live(d->monitor) && !can_open) {
 		return false;
 	}
+	/* Showing the workspace opens one part of it at most, and that can be another one. */
+	shale_placement_open(server, d);
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
 	if (shale_subspace_shown(d)) {
