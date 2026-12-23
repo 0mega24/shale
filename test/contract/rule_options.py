@@ -140,9 +140,8 @@ def asks(stage):
     stage.do('b: close b')
 
 
-with Stage(args=['-d']) as stage:  # the debug log says when the session is held
-    stage.ipc('monitor', 'HEADLESS-1', '-d', 'home', 'away')
-    stage.ipc('monitor', 'HEADLESS-2', '-d', 'other')
+LINES = 'workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("other", {"HEADLESS-2"})\n'
+with Stage(LINES, args=['-d']) as stage:  # the debug log says when the session is held
     stage.x11_display()
     stage.start('w', 'pointer')('open', 'main')
     stage.start('x', program='X11_TEST_CLIENT_BIN')

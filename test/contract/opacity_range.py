@@ -11,7 +11,7 @@ WINDOW, BLACK = '808080', '000000'
 # The curves of the profile "default" overshoot.
 CONFIG = '''config{["overview.animation"] = "default", ["overview.dim_color"] = "#000000FF", ["animation.profile"] = "bright"}
 profile("bright", {close = {tracks = {"opacity"}, duration_ms = 60, opacity_to = 2}})
-monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})
+workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"})
 rule("hidden", {desktop = "two"})
 '''
 

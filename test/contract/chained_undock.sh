@@ -3,20 +3,12 @@
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	add_monitor
-	mkdir -p "$XDG_CONFIG_HOME/shale"
-	cat >"$XDG_CONFIG_HOME/shale/init.lua" <<'EOF'
-for i, name in ipairs({"laptop", "primary", "secondary"}) do
-	local id = "unknown:unknown:HEADLESS-" .. i
-	monitor(id, {pos = {(i - 1) * 1280, 0}, desktop = {"3", "4"}})
-	role(name, {identity = id, policy = i == 1 and "park" or "collapse", fallback = i == 3 and "primary" or "laptop"})
-end
-for _, n in ipairs({"3", "4"}) do group(n, {laptop = n, primary = n, secondary = n}) end
-EOF
-	kill -USR1 "$SHALE_PID"
-	cu_grouped() {
-		"$SHALEC_BIN" query -G | grep -q secondary
+	# cu_lines <the list for the third screen>
+	cu_lines() {
+		workspaces 'for i = 1, 3 do monitor("unknown:unknown:HEADLESS-" .. i, {pos = {(i - 1) * 1280, 0}}) end
+for _, n in ipairs{"3", "4"} do workspace(n, {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"}'"$1"') end'
 	}
-	wait_until "chained_undock: roles not applied" 5 cu_grouped
+	cu_lines ', {"HEADLESS-3", "HEADLESS-2", "HEADLESS-1"}'
 	"$SHALEC_BIN" desktop -f HEADLESS-3/4 || fail "chained_undock: focus secondary/4 failed"
 	SHALE_HEADLESS_APP_ID=Tiled "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
@@ -65,18 +57,12 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["Floating"])')
 	wait_until "chained_undock: a dragged window left" 3 cu_at HEADLESS-1/3 HEADLESS-3/4
 	"$SHALEC_BIN" node "$cu_floating" -d HEADLESS-3/3 || fail "chained_undock: move failed"
 
-	# A reload without the role: the windows can be on any output, and stay where they are.
+	# A reload without the section: its windows go to another one of the workspace, for good.
 	cu_signal HUP 2
-	sed -i -e 's/^\trole(name/\tif i < 3 then role(name/' -e 's/"laptop"})$/& end/' -e 's/, secondary = n//' \
-		"$XDG_CONFIG_HOME/shale/init.lua"
-	kill -USR1 "$SHALE_PID"
-	cu_dropped() {
-		! cu_grouped
-	}
-	wait_until "chained_undock: role not dropped" 5 cu_dropped
+	cu_lines ""
 	cu_signal HUP 1
 	cu_signal USR2 2
-	wait_until "chained_undock: windows of a dropped role" 3 cu_at HEADLESS-1/3 HEADLESS-1/4
+	wait_until "chained_undock: windows of a dropped section" 3 cu_at HEADLESS-1/3 HEADLESS-1/4
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null

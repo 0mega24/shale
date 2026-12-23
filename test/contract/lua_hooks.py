@@ -180,8 +180,7 @@ def main():
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
         told = set()
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
-                     lambda: session.ipc('desktop', '-l', 'monocle'), lambda: session.ipc('monitor', '-a', '2'),
-                     lambda: session.ipc('desktop', '-f', '2'),
+                     lambda: session.ipc('desktop', '-l', 'monocle'), lambda: session.ipc('desktop', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
                      lambda: session.ipc('overview', 'close')):

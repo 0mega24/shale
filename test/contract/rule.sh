@@ -292,7 +292,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after square effect override failed"
 
-"$SHALEC_BIN" monitor -a routed || fail "monitor -a routed for desktop rule failed"
 "$SHALEC_BIN" rule -a DeskProbe desktop=routed || fail "rule -a DeskProbe desktop=routed failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	base_nodes=$(node_count)
@@ -315,12 +314,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 after desktop rule failed"
 fi
-"$SHALEC_BIN" desktop -f routed || fail "desktop -f routed before desktop rule cleanup failed"
-"$SHALEC_BIN" desktop -r || fail "desktop -r routed after desktop rule failed"
-"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 after desktop rule cleanup failed"
 "$SHALEC_BIN" rule -r all || fail "rule -r all after desktop application failed"
 
-"$SHALEC_BIN" monitor -a routed-follow || fail "monitor -a routed-follow for follow rule failed"
 "$SHALEC_BIN" rule -a FollowProbe desktop=routed-follow follow=on \
 	|| fail "rule -a FollowProbe desktop=routed-follow follow=on failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
@@ -337,9 +332,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 after follow rule failed"
 fi
-"$SHALEC_BIN" desktop -f routed-follow || fail "desktop -f routed-follow before follow cleanup failed"
-"$SHALEC_BIN" desktop -r || fail "desktop -r routed-follow after follow rule failed"
-"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 after follow cleanup failed"
 "$SHALEC_BIN" rule -r all || fail "rule -r all after follow application failed"
 
 # Option combinations: rule storage round-trips whatever option string it's

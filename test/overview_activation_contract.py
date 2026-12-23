@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 import signal
-from desktop_session import headless_env, start_shale
+from desktop_session import headless_env, start_shale, write_config
 
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
@@ -134,6 +134,7 @@ def expect(app, monitor, desktops, what):
 
 runtime = tempfile.mkdtemp(prefix='shale-overview-activation-')
 env = headless_env(runtime)
+write_config(env, 'for n in ("abc"):gmatch(".") do workspace(n, {"HEADLESS-1"}) end workspace("d", {"HEADLESS-2", "any"})')
 server = start_shale(env, os.path.join(runtime, 'shale.log'))
 clients = {}
 driver = None
@@ -142,8 +143,6 @@ try:
     os.kill(server.pid, signal.SIGUSR2)
     wait_for(lambda: len(monitors()) == 2, 'monitor 2 to plug in')
     m1, m2 = (m['name'] for m in monitors())
-    shalec('monitor', m1, '-d', 'a', 'b', 'c')
-    shalec('monitor', m2, '-d', 'd')
     shalec('desktop', '-f', 'a')
     spawn('A')
     shalec('desktop', '-f', 'b')

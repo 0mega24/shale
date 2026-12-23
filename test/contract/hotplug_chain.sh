@@ -1,35 +1,15 @@
-# shale-y9w.11: role a collapses onto b, then b collapses onto the base monitor. Each monitor that
-# returns gets back its own desktops, and b also those of a: it is the fallback. The headless backend unplugs the newest output and
-# replugs the lowest free connector, so b returns before a.
+# shale-y9w.11: the sections of screen a go to b, then with those of b to the base. Each monitor that
+# returns gets back its own ones, and b also those of a: it is the next choice of their lines. The
+# headless backend unplugs the newest output and replugs the lowest free connector, so b returns first.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	add_monitor
-	hc_ids=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-for m in json.load(sys.stdin):
-    i = m["identity"]
-    print(m["name"], "%s:%s:%s" % (i["make"], i["model"], i["serial"]))
-')
-	hc_base=$(echo "$hc_ids" | sed -n 1p | cut -d' ' -f1)
-	hc_b=$(echo "$hc_ids" | sed -n 2p | cut -d' ' -f1)
-	hc_a=$(echo "$hc_ids" | sed -n 3p | cut -d' ' -f1)
-	mkdir -p "$XDG_CONFIG_HOME/shale"
-	printf 'role("b", {identity = "%s", policy = "collapse"})\nrole("a", {identity = "%s", policy = "collapse", fallback = "b"})\n' \
-		"$(echo "$hc_ids" | sed -n 2p | cut -d' ' -f2)" \
-		"$(echo "$hc_ids" | sed -n 3p | cut -d' ' -f2)" >"$XDG_CONFIG_HOME/shale/init.lua"
-	kill -USR1 "$SHALE_PID"
-	hc_roles_live() {
-		"$SHALEC_BIN" query -R | python3 -c '
-import json, sys
-r = {x["name"]: x["status"] for x in json.load(sys.stdin)}
-assert r.get("a") == "live" and r.get("b") == "live", r
-'
-	}
-	wait_until "hotplug_chain: roles not live" 5 hc_roles_live
-
-	"$SHALEC_BIN" monitor "$hc_base" -d x1 || fail "hotplug_chain: base -d failed"
-	"$SHALEC_BIN" monitor "$hc_b" -d b1 b2 || fail "hotplug_chain: b -d failed"
-	"$SHALEC_BIN" monitor "$hc_a" -d a1 a2 || fail "hotplug_chain: a -d failed"
+	hc_base=HEADLESS-1
+	hc_b=HEADLESS-2
+	hc_a=HEADLESS-3
+	workspaces 'workspace("x1", {"HEADLESS-1"})
+for _, n in ipairs{"b1", "b2"} do workspace(n, {"HEADLESS-2", "HEADLESS-1"}) end
+for _, n in ipairs{"a1", "a2"} do workspace(n, {"HEADLESS-3", "HEADLESS-2", "HEADLESS-1"}) end'
 	"$SHALEC_BIN" desktop -f "$hc_a/a2" || fail "hotplug_chain: focus a/a2 failed"
 	"$SHALEC_BIN" desktop -f "$hc_base/x1" || fail "hotplug_chain: focus base/x1 failed"
 

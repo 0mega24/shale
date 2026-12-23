@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_subcompositor.h>
 
 #include "ipc.h"
+#include "lines.h"
 #include "shale.h"
 
 static int failures = 0;
@@ -425,11 +426,10 @@ static void teardown_server(struct shale_server *server) {
 	shale_config_finish(server);
 }
 
-static void setup_server(struct shale_server *server, int w, int h) {
+static void setup_no_screen(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
-	shale_workspace_group_store_init(server);
 	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->popups);
 	wl_list_init(&server->outputs);
@@ -437,8 +437,16 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
 	shale_anim_profile_store_init(server);
-	shale_monitor_init_single(server);
-	server->mon->rectangle = (struct wlr_box){0, 0, w, h};
+	shale_placement_init(server);
+	set_lines(server, "1 A,any; 2 B,any; 3 C,any; other A,any");
+}
+
+/* With the screen A. */
+static void setup_server(struct shale_server *server, int w, int h) {
+	static struct shale_output output;
+	output = (struct shale_output){0};
+	setup_no_screen(server);
+	shale_monitor_bind_output(server, &output, "A", (struct wlr_box){0, 0, w, h});
 }
 
 /* The border-rect helper skips empty slots and clears the ones it destroys. */
@@ -1113,7 +1121,7 @@ static void test_reattach_targets_explicit_desktop(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
 	struct shale_desktop *source = server.mon->desk;
-	struct shale_desktop *dest = shale_monitor_add_desktop(&server, server.mon, "other");
+	struct shale_desktop *dest = shale_placement_find(&server, "other");
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *node = source->root;
 	struct shale_toplevel fake = {.server = &server, .node = node};
@@ -1217,7 +1225,7 @@ static void test_desktop_focus_target_skips_closed_and_moved_window(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 300, 100);
 	struct shale_desktop *d = server.mon->desk;
-	struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, "other");
+	struct shale_desktop *other = shale_placement_find(&server, "other");
 	struct shale_toplevel a = {.server = &server}, b = a, c = a;
 	add_tiled(&server, &a);
 	add_tiled(&server, &b);
@@ -1442,7 +1450,7 @@ static void test_scoped_config_drives_layout(void) {
 static void test_floating_node_uses_own_desktop_config(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, "other");
+	struct shale_desktop *other = shale_placement_find(&server, "other");
 	shale_config_set_for_desktop(&server, server.mon->desk,
 				     (struct shale_config_kv){"border_width", "3"}, false);
 	shale_config_set_for_desktop(&server, other, (struct shale_config_kv){"border_width", "9"},
@@ -1474,31 +1482,24 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	CHECK(shale_config_set_for_monitor(&server, m, lua, true));
 	CHECK(shale_config_set_for_desktop(&server, d, ipc, false));
 	CHECK(shale_config_set_for_desktop(&server, d, lua, true));
-	CHECK(shale_config_set_for_role(&server, "dock", ipc, false));
-	CHECK(shale_config_set_for_role(&server, "dock", lua, true));
 	CHECK(!shale_config_set_for_monitor(&server, NULL, ipc, false));
 	CHECK(!shale_config_set_for_desktop(&server, NULL, lua, true));
-	CHECK(!shale_config_set_for_role(&server, "", ipc, false));
-	CHECK(!shale_config_set_for_role(&server, NULL, lua, true));
 
-	char key[64];
+	char key[SHALE_SCOPED_KEY_SIZE];
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(strcmp(shale_config_get(&server, key), "9") == 0);
-	snprintf(key, sizeof(key), "desktop:%u:window_gap", d->id);
+	snprintf(key, sizeof(key), "desktop:%s:window_gap", d->name);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
-	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap_inner"), "9") == 0);
 
 	CHECK(shale_config_clear_lua_owned(&server, NULL, 0));
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(shale_config_get(&server, key) == NULL);
-	snprintf(key, sizeof(key), "desktop:%u:window_gap_inner", d->id);
+	snprintf(key, sizeof(key), "desktop:%s:window_gap_inner", d->name);
 	CHECK(shale_config_get(&server, key) == NULL);
-	CHECK(shale_config_get(&server, "role:dock:window_gap_inner") == NULL);
 	snprintf(key, sizeof(key), "monitor:%u:window_gap", m->id);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
-	snprintf(key, sizeof(key), "desktop:%u:window_gap", d->id);
+	snprintf(key, sizeof(key), "desktop:%s:window_gap", d->name);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
-	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap"), "7") == 0);
 	teardown_server(&server);
 }
 
@@ -1507,7 +1508,7 @@ static void test_model_check_rejects_broken_ring(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
 	struct shale_monitor *m = server.mon;
-	struct shale_desktop *second = shale_monitor_add_desktop(&server, m, "two");
+	struct shale_desktop *second = shale_placement_find(&server, "other");
 	CHECK(shale_model_check(&server));
 
 	second->prev = NULL;
@@ -1526,8 +1527,7 @@ static void test_monitor_rect_independence(void) {
 	setup_server(&server, 300, 200);
 	struct shale_monitor *a = server.mon;
 
-	struct shale_output out_a = {0}, out_b = {0};
-	shale_monitor_bind_output(&server, &out_a, "A", a->rectangle);
+	struct shale_output out_b = {0};
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 400, 100});
 	struct shale_desktop *bd = b->desk;
@@ -1560,7 +1560,6 @@ static void test_monitor_rect_independence(void) {
 static void test_monitor_bind_output_ordering(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	struct shale_monitor *bootstrap = server.mon_head;
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -1568,7 +1567,7 @@ static void test_monitor_bind_output_ordering(void) {
 
 	struct shale_monitor *a =
 	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 1920, 1080});
-	CHECK(a == bootstrap);
+	CHECK(server.mon == a);
 	CHECK(server.mon_head == a && server.mon_tail == a);
 
 	struct shale_monitor *b =
@@ -1590,7 +1589,7 @@ static void test_monitor_bind_output_ordering(void) {
 
 static void test_monitor_resume_rebinds_by_cached_identity(void) {
 	struct shale_server server;
-	setup_server(&server, 300, 200);
+	setup_no_screen(&server);
 	struct wlr_output wlr_laptop = {
 	    .name = "eDP-1",
 	    .make = "BOE",
@@ -1605,6 +1604,7 @@ static void test_monitor_resume_rebinds_by_cached_identity(void) {
 	};
 	struct shale_output old_laptop = {.wlr_output = &wlr_laptop};
 	struct shale_output old_external = {.wlr_output = &wlr_external};
+	set_lines(&server, "1 eDP-1,any; 2 DP-2,any");
 	struct shale_monitor *laptop = shale_monitor_bind_output(&server, &old_laptop, "eDP-1",
 								 (struct wlr_box){0, 0, 300, 200});
 	struct shale_monitor *external = shale_monitor_bind_output(
@@ -1653,7 +1653,7 @@ static void test_monitor_resume_rebinds_by_cached_identity(void) {
 
 static void test_monitor_resume_applies_unplug_to_missing_identity(void) {
 	struct shale_server server;
-	setup_server(&server, 300, 200);
+	setup_no_screen(&server);
 	struct wlr_output wlr_laptop = {
 	    .name = "eDP-1",
 	    .make = "BOE",
@@ -1668,6 +1668,7 @@ static void test_monitor_resume_applies_unplug_to_missing_identity(void) {
 	};
 	struct shale_output old_laptop = {.wlr_output = &wlr_laptop};
 	struct shale_output old_external = {.wlr_output = &wlr_external};
+	set_lines(&server, "1 eDP-1,any; 2 DP-2,any");
 	struct shale_monitor *laptop = shale_monitor_bind_output(&server, &old_laptop, "eDP-1",
 								 (struct wlr_box){0, 0, 300, 200});
 	struct shale_monitor *external = shale_monitor_bind_output(
@@ -1714,6 +1715,7 @@ static void test_monitor_at_uses_global_rectangles(void) {
 static void test_unplug_focused_monitor_merges_desktops(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
+	set_lines(&server, "1 A,any; 2 B,any");
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -1752,6 +1754,7 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 static void test_unplug_background_monitor_keeps_focus(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
+	set_lines(&server, "1 A,any; 2 B,any");
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -1779,29 +1782,6 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	CHECK(a->desk_tail == b_desk);
 	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
 	CHECK(shale_node_owning_desktop(&server, b_leaf) == b_desk);
-	teardown_server(&server);
-}
-
-/* A desktop that the user moves while its monitor is away belongs to the new one. */
-static void test_moved_guest_stays(void) {
-	struct shale_server server;
-	setup_server(&server, 300, 200);
-	struct shale_output out_a = {0}, out_b = {0}, out_c = {0}, out_d = {0};
-	shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b =
-	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
-	struct shale_desktop *second = shale_monitor_add_desktop(&server, b, "2");
-	server.mon = b;
-	shale_placement_show(&server, second);
-	CHECK(b->desk == second);
-	shale_monitor_unbind_output(&server, b);
-	struct shale_monitor *c =
-	    shale_monitor_bind_output(&server, &out_c, "C", (struct wlr_box){300, 0, 300, 200});
-	char err[64];
-	CHECK(shale_desktop_move_to_monitor(&server, second, c, err, sizeof(err)));
-	CHECK(second->home == c && second->monitor == c);
-	shale_monitor_bind_output(&server, &out_d, "B", (struct wlr_box){600, 0, 300, 200});
-	CHECK(second->monitor == c && shale_model_check(&server));
 	teardown_server(&server);
 }
 
@@ -1925,50 +1905,6 @@ static bool box_inside(struct wlr_box r, struct wlr_box m) {
 	       r.y + r.height <= m.y + m.height;
 }
 
-/* shale-bf9.23: 'group -m' on a parked role moves its desktops; they must point at the
- * destination, not at the parked monitor that reclaim frees. */
-static void test_reclaim_parked_role_moves_desktops(void) {
-	struct shale_server server;
-	setup_server(&server, 300, 200);
-
-	struct shale_output out_a = {0};
-	struct shale_output out_b = {0};
-	struct shale_monitor *a =
-	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b =
-	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
-	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
-				   ROLE_POLICY_PARK, NULL, false);
-	snprintf(b->role, sizeof(b->role), "%s", "side");
-	struct shale_desktop *b_desk = b->desk;
-	server.mon = b;
-	shale_tree_insert_receptacle(&server);
-	struct shale_node *b_leaf = b_desk->root;
-	struct floating_window f;
-	add_floating_window(&server, &f, b_desk, (struct wlr_box){450, 40, 100, 100});
-
-	server.mon = a;
-	shale_monitor_unbind_output(&server, b);
-	CHECK(shale_model_check(&server));
-	CHECK(b->output == NULL);
-	char err[128] = "";
-	CHECK(shale_workspace_role_reclaim(&server, "side", a, err, sizeof(err)));
-	CHECK(shale_model_check(&server));
-
-	CHECK(server.mon_head == a && server.mon_tail == a);
-	CHECK(a->desk != NULL && a->desk_tail == b_desk);
-	CHECK(strcmp(b_desk->role, "side") == 0);
-	for (struct shale_desktop *d = a->desk_head; d != NULL; d = d->next) {
-		CHECK(d->monitor == a);
-	}
-	CHECK(shale_node_owning_desktop(&server, b_leaf) == b_desk);
-	/* shale-6tm: the reclaimed floating window must be on screen, not at x=450. */
-	CHECK(box_inside(f.node.rectangle, a->rectangle));
-	wl_list_remove(&f.entry.link);
-	teardown_server(&server);
-	shale_workspace_group_store_clear(&server);
-}
-
 /* shale-6tm review: only windows that sit on another monitor move. */
 static void test_desktop_ownership_keeps_placed_floating_windows(void) {
 	struct shale_server server;
@@ -1994,8 +1930,8 @@ static void test_desktop_ownership_keeps_placed_floating_windows(void) {
 	teardown_server(&server);
 }
 
-/* shale-6tm: a floating window follows its collapsed role back to the reconnected monitor. */
-static void test_restore_role_moves_floating_window(void) {
+/* shale-6tm: a floating window follows its section back to the monitor. */
+static void test_replug_moves_floating_window(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
 
@@ -2005,9 +1941,6 @@ static void test_restore_role_moves_floating_window(void) {
 	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
-	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
-				   ROLE_POLICY_COLLAPSE, NULL, false);
-	snprintf(b->role, sizeof(b->role), "%s", "side");
 	struct floating_window f;
 	add_floating_window(&server, &f, b->desk, (struct wlr_box){360, 40, 100, 100});
 
@@ -2024,27 +1957,6 @@ static void test_restore_role_moves_floating_window(void) {
 	CHECK(box_inside(f.node.rectangle, c->rectangle));
 
 	wl_list_remove(&f.entry.link);
-	teardown_server(&server);
-	shale_workspace_group_store_clear(&server);
-}
-
-/* shale-bf9.42: a floating window keeps its desktop from being removed and freed. */
-static void test_desktop_with_floating_window_is_not_empty(void) {
-	struct shale_server server;
-	setup_server(&server, 300, 200);
-	struct shale_desktop *d = shale_monitor_add_desktop(&server, server.mon, "float");
-	struct shale_toplevel toplevel = {0};
-	struct shale_floating_entry entry = {.toplevel = &toplevel, .desktop = d};
-	wl_list_insert(&server.floating.entries, &entry.link);
-	char err[128] = "";
-	const char names[][64] = {"1"};
-
-	CHECK(!shale_desktop_remove(&server, d, err, sizeof(err)));
-	CHECK(strstr(err, "not empty") != NULL);
-	CHECK(!shale_monitor_reset_desktops(&server, server.mon, names, 1, err, sizeof(err)));
-	CHECK(server.mon->desk_tail == d);
-
-	wl_list_remove(&entry.link);
 	teardown_server(&server);
 }
 
@@ -2161,8 +2073,7 @@ static void test_presel_space_is_taken(void) {
 		a->presel->split_ratio = 0.25;
 
 		/* On a desktop that is not shown, the feedback is not shown either. */
-		struct shale_desktop *other =
-		    shale_monitor_add_desktop(&server, server.mon, "other");
+		struct shale_desktop *other = shale_placement_find(&server, "other");
 		shale_placement_show(&server, other);
 		shale_presel_update(&server, a);
 		CHECK(!a->presel->feedback.fill->node.enabled &&
@@ -2477,7 +2388,7 @@ static void test_desktop_reshow_keeps_window_state(void) {
 	CHECK(!f.top.anim.active);
 
 	shale_config_set(&f.server, "animation.profile", "none");
-	shale_placement_show(&f.server, shale_monitor_add_desktop(&f.server, m, "away"));
+	shale_placement_show(&f.server, shale_placement_find(&f.server, "other"));
 	CHECK(!f.top.scene_tree->node.enabled);
 	shale_placement_show(&f.server, home);
 	CHECK(f.top.scene_tree->node.enabled);
@@ -2570,7 +2481,7 @@ static void test_floating_workspace_transfer(void) {
 	CHECK(shale_tree_float_toplevel(&server, &top));
 	struct shale_node *node = top.node;
 	struct wlr_box box = node->rectangle;
-	struct shale_desktop *dest = shale_monitor_add_desktop(&server, server.mon, "other");
+	struct shale_desktop *dest = shale_placement_find(&server, "other");
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, dest));
 	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->desktop == dest);
@@ -2727,14 +2638,11 @@ int main(void) {
 	test_monitor_at_uses_global_rectangles();
 	test_unplug_focused_monitor_merges_desktops();
 	test_unplug_background_monitor_keeps_focus();
-	test_moved_guest_stays();
 	test_floating_toplevel_monitor_uses_geometry();
 	test_floating_move_changes_desktop_at_monitor_center();
 	test_unplug_monitor_migrates_floating_toplevel();
-	test_reclaim_parked_role_moves_desktops();
-	test_restore_role_moves_floating_window();
+	test_replug_moves_floating_window();
 	test_desktop_ownership_keeps_placed_floating_windows();
-	test_desktop_with_floating_window_is_not_empty();
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();
 	test_presel_live_retile();

@@ -133,9 +133,9 @@ def smart_gaps():
 
 
 def focus():
-    """contrib/plugins/focus: however the time ends, no window stays on the desktop later."""
+    """contrib/plugins/focus: however the time ends, no window stays on the workspace later."""
     with with_plugins('config("dim_inactive.default", 0.1)\nrule("dialog", {state = "floating"})\n'
-                      'rule("elsewhere", {desktop = "two"})\nmonitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})\n'
+                      'rule("elsewhere", {desktop = "two"})\nworkspace("one", {"any"}) workspace("two", {"any"}) workspace("later", {"any"})\n'
                       'plugin("focus", {done = "echo done >>$XDG_RUNTIME_DIR/done", dim = 0.6})\n') as session:
         client = session.client()
         stream = Stream(session)
@@ -150,8 +150,7 @@ def focus():
 
         def state():
             focus = stream.focus['window'] and stream.windows[str(stream.focus['window'])]['app_id']
-            return places(), focus, float(session.ipc('config', 'dim_inactive.default')), \
-                sorted(section['name'] for section in stream.sections.values())
+            return places(), focus, float(session.ipc('config', 'dim_inactive.default'))
 
         def work():
             node = next(w['node'] for w in stream.windows.values() if w['app_id'] == 'work')
@@ -187,28 +186,32 @@ def focus():
                     client('open', name)
                 want = home | {'new': 'later', 'dialog': 'one', 'elsewhere': 'two'}
                 session.wait(lambda: places() == want, lambda: f'{what}: {places()}')
-                assert state()[2:] == (0.6, ['later', 'one', 'two']), (what, state())
+                assert state()[2] == 0.6, (what, state())
                 if look:
                     session.ipc('desktop', '-f', 'later')
                 before = ended()
                 end()
-                session.wait(lambda: 'later' not in state()[3], lambda: f'{what}: {state()}')
+                session.wait(lambda: 'later' not in places().values(), lambda: f'{what}: {state()}')
                 want['new'] = 'two' if look else 'one'  # it comes along to the next desktop
-                assert state()[0] == want and state()[2:] == (0.1, ['one', 'two']), (what, look, state())
+                assert state()[0] == want and state()[2] == 0.1, (what, look, state())
                 if tells:
                     wait_for_end(before)
                 for name in ('new', 'dialog', 'elsewhere'):
                     client('close', name)
         work()
-        before = ended()
+        before, loads = ended(), stream.session['config']['loads']
         assert session.ipc('lua', 'focus', '0.005') == 'focus for 0.005 minutes'
         wait_for_end(before)
-        session.wait(lambda: 'later' not in state()[3], 'the end of the time')
-        assert state() == (home, 'work', 0.1, ['one', 'two']), state()
+        assert state() == (home, 'work', 0.1), state()
+        session.ipc('config', 'dim_inactive.default', '0.3')
+        edit()
+        session.wait(lambda: stream.session['config']['loads'] > loads, 'the reload')
+        time.sleep(0.1)  # the plugin looks 10 ms after it
+        assert state() == (home, 'work', 0.3), 'a reload brought an old value back'
         connection, status, answer = session.connect('lua', 'focus', 'long')
         connection.close()
         assert status and 'focus takes a number of minutes' in answer and errors(session) == [], (answer, errors(session))
-        assert state()[2:] == (0.1, ['one', 'two']), state()
+        assert state()[2] == 0.3, state()
 
 
 broken()

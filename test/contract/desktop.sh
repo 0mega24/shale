@@ -1,10 +1,10 @@
-# desktop subject: focus/rename/reset/layout plus Phase 5 desktop
-# mutation rows covered in the single-monitor contract.
+# desktop subject: focus, layout, empty leaves and swap on one monitor.
 
 "$SHALEC_BIN" desktop -f focused || fail "desktop -f focused failed"
-"$SHALEC_BIN" desktop -n phase3 || fail "desktop -n phase3 failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "phase3" ] || fail "query -D after desktop rename expected 'phase3', got '$out'"
+# The names that the next fragments use too.
+workspaces 'for _, n in ipairs{"phase3", "chat", "presel", "routed", "routed-follow"} do workspace(n, {"any"}) end'
+out=$("$SHALEC_BIN" query -D -d focused)
+[ "$out" = "phase3" ] || fail "query -D -d focused expected the first workspace 'phase3', got '$out'"
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 failed"
 
 # query -T's tree JSON has no desktop-layout field (only per-container
@@ -35,11 +35,11 @@ sed -n '3p' "$SUB_OUT" | grep -q '"layout":"monocle"' \
 	|| fail "desktop -l prev from tiled expected layout=monocle in third desktop_layout event"
 "$SHALEC_BIN" desktop -l tiled || fail "desktop -l tiled (restore) failed"
 
-"$SHALEC_BIN" desktop -R || fail "desktop -R on empty desktop failed"
+"$SHALEC_BIN" desktop --add-void || fail "desktop --add-void on empty desktop failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"client":null'*) ;;
-	*) fail "query -T after desktop -R expected an empty receptacle leaf, got '$out'" ;;
+	*) fail "query -T after desktop --add-void expected an empty receptacle leaf, got '$out'" ;;
 esac
 "$SHALEC_BIN" desktop --add-void focused || fail "desktop --add-void focused failed"
 out=$("$SHALEC_BIN" query -T)
@@ -59,11 +59,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_until "desktop --add-void client should unmap before continuing" 5 tree_lacks '"title":"shale-contract-test"'
 fi
 
-"$SHALEC_BIN" desktop -m focused || fail "desktop -m focused failed"
 "$SHALEC_BIN" desktop -s focused || fail "desktop -s focused failed"
-EXPECT_FAIL_CONTAINS="only one monitor exists"
-expect_fail "desktop -m nonexistent" "$SHALEC_BIN" desktop -m nonexistent
 EXPECT_FAIL_CONTAINS="no such desktop"
 expect_fail "desktop -s nonexistent" "$SHALEC_BIN" desktop -s nonexistent
-EXPECT_FAIL_CONTAINS="is not empty, cannot remove"
-expect_fail "desktop -r" "$SHALEC_BIN" desktop -r

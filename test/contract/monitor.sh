@@ -1,51 +1,23 @@
-# monitor subject: focus/desktop-ring mutation/rename/scale/pos for the
+# monitor subject: focus, workspaces, swap, rename, scale and pos for the
 # current monitor, with cross-monitor behavior covered separately.
 
-"$SHALEC_BIN" monitor -a web chat || fail "monitor -a web chat failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "phase3
-web
-chat" ] || fail "query -D after monitor -a expected phase3/web/chat, got '$out'"
-"$SHALEC_BIN" desktop -f web || fail "desktop -f web after monitor -a failed"
+"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":2,"type":"tree","root":null}' ] ||
-	fail "query -T on empty focused desktop web expected empty-tree wrapper, got '$out'"
-"$SHALEC_BIN" desktop -r || fail "desktop -r on empty focused desktop web failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "phase3
-chat" ] || fail "query -D after removing web expected phase3/chat, got '$out'"
-"$SHALEC_BIN" monitor -o chat phase3 || fail "monitor -o chat phase3 failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "chat
-phase3" ] || fail "query -D after monitor -o chat phase3 expected chat/phase3, got '$out'"
-"$SHALEC_BIN" monitor -o phase3 chat || fail "monitor -o phase3 chat restore failed"
-EXPECT_FAIL_CONTAINS="duplicate desktop"
-expect_fail "monitor -o duplicate desktop" "$SHALEC_BIN" monitor -o phase3 phase3
-EXPECT_FAIL_CONTAINS="reorder requires exactly"
-expect_fail "monitor -o missing desktop" "$SHALEC_BIN" monitor -o phase3
+[ "$out" = '{"version":3,"type":"tree","root":null}' ] ||
+	fail "query -T on empty focused desktop chat expected empty-tree wrapper, got '$out'"
+two=$("$SHALEC_BIN" query -D)
 # A swap exchanges the windows. The desktops stay where they are.
 "$SHALEC_BIN" desktop phase3 -s chat || fail "desktop phase3 -s chat failed"
 out=$("$SHALEC_BIN" query -D)
-[ "$out" = "phase3
-chat" ] || fail "query -D after desktop -s chat expected phase3/chat, got '$out'"
+[ "$out" = "$two" ] || fail "query -D after desktop -s chat expected '$two', got '$out'"
 "$SHALEC_BIN" desktop phase3 -s chat || fail "desktop -s restore failed"
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
 
-EXPECT_FAIL_CONTAINS="no such desktop"
-expect_fail "monitor -o unknown desktop" "$SHALEC_BIN" monitor -o phase3 web
-"$SHALEC_BIN" monitor -s focused || fail "monitor -s focused failed"
-EXPECT_FAIL_CONTAINS="no such monitor"
-expect_fail "monitor -s unknown monitor" "$SHALEC_BIN" monitor -s nonexistent
-
 "$SHALEC_BIN" monitor -f focused || fail "monitor -f focused failed"
 
-"$SHALEC_BIN" monitor -d phase3-mon || fail "monitor -d phase3-mon failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "phase3-mon" ] || fail "query -D after monitor -d expected 'phase3-mon', got '$out'"
-
 "$SHALEC_BIN" monitor -n eDP-1 || fail "monitor -n eDP-1 before bspwm desktop ring failed"
-"$SHALEC_BIN" monitor eDP-1 -d 1 2 3 4 5 6 7 8 9 0 \
-	|| fail "monitor eDP-1 -d 1 2 3 4 5 6 7 8 9 0 failed"
+# A line takes the name that a command gave.
+workspaces 'for n in ("1234567890"):gmatch(".") do workspace(n, {"eDP-1"}) end'
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "1
 2
@@ -60,13 +32,14 @@ out=$("$SHALEC_BIN" query -D)
 workspace_1_tree=$("$SHALEC_BIN" query -T)
 "$SHALEC_BIN" workspace -f 2 || fail "workspace -f 2 failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":2,"type":"tree","root":null}' ] ||
+[ "$out" = '{"version":3,"type":"tree","root":null}' ] ||
 	fail "workspace 2 should have an independent empty tree, got '$out'"
 "$SHALEC_BIN" workspace -f 1 || fail "workspace -f 1 failed"
 out=$("$SHALEC_BIN" query -T)
 [ "$out" = "$workspace_1_tree" ] \
 	|| fail "workspace 1 should keep its own BSP tree after switching away, got '$out'"
-"$SHALEC_BIN" monitor -d phase3 || fail "monitor -d phase3 (restore) failed"
+workspaces 'workspace("phase3", {"any"})'
+"$SHALEC_BIN" desktop --add-void || fail "desktop --add-void (for the sizes) failed"
 
 "$SHALEC_BIN" monitor -n mon0 || fail "monitor -n mon0 failed"
 out=$("$SHALEC_BIN" query -M)

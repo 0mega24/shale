@@ -88,8 +88,7 @@ SHALE_HEADLESS_APP_ID=hidden-target SHALE_HEADLESS_BENCHMARK=1 SHALE_HEADLESS_BE
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
 echo "animate 10000 1" >&3
-"$SHALEC_BIN" monitor -a hidden-other || fail "monitor -a hidden-other failed"
-"$SHALEC_BIN" desktop -f hidden-other || fail "desktop -f hidden-other failed"
+"$SHALEC_BIN" desktop -f 2 || fail "desktop -f 2 failed"
 wait_until "hidden window: not suspended without a capture" 5 count_matches "$CLIENT_LOG" '^suspended$' 1
 
 out=$(WAYLAND_DISPLAY=wayland-0 timeout 10 "$EXT_IMAGE_COPY_CLIENT_BIN" hidden-target --frames 10 2>&1) ||

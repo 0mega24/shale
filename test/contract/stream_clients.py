@@ -172,7 +172,7 @@ def main():
     done = []
     folder = Path(os.environ['TMPDIR'])
     options = f"{os.environ.get('ASAN_OPTIONS', '')}:detect_leaks=1:log_path={folder}/leaks"
-    with Session('monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})', ASAN_OPTIONS=options,
+    with Session('workspace("one", {"any"}) workspace("two", {"any"})', ASAN_OPTIONS=options,
                  LSAN_OPTIONS='exitcode=0') as session:
         walk = Walk(session, rng)
         assert session.ipc('query', '-D').split() == ['one', 'two']

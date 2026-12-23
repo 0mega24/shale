@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "ipc.h"
 #include "json_parse.h"
+#include "lines.h"
 #include "shale.h"
 
 static unsigned allocations;
@@ -31,8 +32,10 @@ static void server_init(struct shale_server *server) {
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
 	shale_monitor_profile_store_init(server);
-	shale_workspace_group_store_init(server);
-	shale_monitor_init_single(server);
+	shale_placement_init(server);
+	static struct shale_output output;
+	output = (struct shale_output){0};
+	shale_monitor_bind_output(server, &output, "A", (struct wlr_box){0, 0, 1920, 1080});
 }
 
 static void server_finish(struct shale_server *server) {
@@ -44,11 +47,13 @@ static void server_finish(struct shale_server *server) {
 static void long_lines(void) {
 	struct shale_server server = {0};
 	server_init(&server);
+	char lines[1024];
+	size_t len = 0;
 	for (int i = 0; i < 20; i++) {
-		char name[32];
-		snprintf(name, sizeof(name), "desktop-with-a-long-name-%02d", i);
-		shale_monitor_add_desktop(&server, server.mon, name);
+		len += (size_t)snprintf(lines + len, sizeof(lines) - len,
+					"desktop-with-a-long-name-%02d A;", i);
 	}
+	set_lines(&server, lines);
 	struct shale_ipc_connection conns[2] = {0};
 	int fds[2][2];
 	for (int i = 0; i < 2; i++) {
@@ -168,7 +173,7 @@ static void slow_reader(void) {
 static void terse_catalogue(void) {
 	struct shale_server server = {0};
 	server_init(&server);
-	shale_monitor_add_desktop(&server, server.mon, "web");
+	set_lines(&server, "Desktop A; web A");
 	struct shale_toplevel top = {.state = NODE_FLOATING,
 				     .flags =
 					 NODE_FLAG_URGENT | NODE_FLAG_LOCKED | NODE_FLAG_MARKED};
@@ -258,11 +263,6 @@ static void terse_catalogue(void) {
 	      .str_val = "move_begin"},
 	     "pointer_action 0x2 0xa 0x1c move_begin"},
 	    {{.type = EVENT_IDLE_STATE, .str_val = "dim"}, "idle_state dim"},
-	    {{.type = EVENT_ROLE_PARK, .monitor_id = 2, .str_val = "main"}, "role_park 0x2 main"},
-	    {{.type = EVENT_ROLE_COLLAPSE, .monitor_id = 2, .str_val = "main"},
-	     "role_collapse 0x2 main"},
-	    {{.type = EVENT_ROLE_RESTORE, .monitor_id = 2, .str_val = "main"},
-	     "role_restore 0x2 main"},
 	};
 	/* Current desktop urgent (u), other free (F), monocle, focused floating with L and M. */
 	char report[64];

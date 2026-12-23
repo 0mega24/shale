@@ -54,6 +54,7 @@ static const struct {
     {"three", "1:primary 2:primary 3:primary"},
     {"renamed", "1:primary 2=9:primary"},
     {"guest", "1:primary,secondary 2:secondary"},
+    {"guest-any", "1:primary,secondary 2:any"},
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
@@ -423,6 +424,12 @@ static const struct test_case CASES[] = {
      "open a; show 2; plug secondary; screen secondary; show 1",
      "primary 1: *a 0,0 1000x600; secondary -"},
     {"a window opens on a blank screen", "any", "plug secondary; screen secondary; open a",
+     "primary 1; secondary 2: *a 1000,0 1000x600"},
+    {"in a workspace that was a guest elsewhere too", "any",
+     "plug secondary; screen secondary; open a; close a; unplug secondary; plug reference; "
+     "screen reference; open b",
+     "primary 1; reference 2: *b 2000,0 500x400"},
+    {"also on a screen that a line names", "guest-any", "plug secondary; screen secondary; open a",
      "primary 1; secondary 2: *a 1000,0 1000x600"},
     {"a window goes to a workspace that is not open", "any", "open a; send a 2",
      "primary 1; hidden a"},

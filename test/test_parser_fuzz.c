@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "ipc.h"
+#include "lines.h"
 #include "json_parse.h"
 #include "ipc/wire.h"
 
@@ -21,19 +22,17 @@ static const char *const commands[] = {
     "node 7 -g sticky=on -g urgent -l above -t floating -p ~west -o 0.3 -r 0.7",
     "node last.!hidden -v 10 -20 -v north -z left -5 5 -F horizontal -E -B -C forward",
     "node -i --split east 4 --chord south -D next center -c -k",
-    "desktop ^2/3 -f next -m prev -s DP-1/web -l monocle -n mail -R",
-    "workspace focused/^1 -r --add-void DP-1/web",
-    "monitor DP-1 -f -d 1 2 3 -a web mail -o mail web -s next -n desk --primary",
+    "desktop ^2/3 -f next -s DP-1/web -l monocle",
+    "workspace focused/^1 --add-void DP-1/web",
+    "monitor DP-1 -f -n desk --primary",
     "monitor --mode 1920x1080@59.94Hz --scale 1.5 --pos -1920,0 --transform 90",
     "monitor DEL:U2720Q:ABC123 --enabled false --mirror off --mirror HDMI-A-1",
-    "group -r desk DEL:U2720Q:ABC123 --policy desk park --fallback desk side",
-    "group -g work desk:1 side:web -a work -m desk DP-1",
-    "query -N -D -M -T -H -S -R -G --windows --effects --perf --blur --json",
+    "group -a work -a mail",
+    "query -N -D -M -T -H -S -G --windows --effects --perf --blur --json",
     "query -T -m focused -d ^1 -n newest.window",
     "rule -a firefox state=floating desktop=^2 opacity=0.9",
     "rule -r 3",
     "config -m DP-1 window_gap 12",
-    "config -r desk border_width",
     "wm --bind super+j --repeat-delay 200 --repeat-interval 30 -- shalec node -f west",
     "wm --unbind super+w;s",
     "overview open --mode expose --filter current-app --reverse --action node",
@@ -175,12 +174,10 @@ static void setup_server(void) {
 	wl_list_init(&server.outputs);
 	shale_config_init(&server);
 	shale_monitor_profile_store_init(&server);
-	shale_workspace_group_store_init(&server);
 	shale_scratchpad_init(&server);
-	shale_monitor_init_single(&server);
+	shale_placement_init(&server);
 	snprintf(server.mon->name, sizeof(server.mon->name), "eDP-1");
-	snprintf(server.mon->desk->name, sizeof(server.mon->desk->name), "main");
-	shale_monitor_add_desktop(&server, server.mon, "web");
+	set_lines(&server, "main any; web any");
 	root = (struct shale_node){.id = 1,
 				   .split_ratio = 0.5,
 				   .rectangle = {0, 0, 200, 100},

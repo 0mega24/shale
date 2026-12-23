@@ -1,18 +1,18 @@
 # query subject: read-only introspection with no windows mapped yet.
 
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":2,"type":"tree","root":null}' ] ||
+[ "$out" = '{"version":3,"type":"tree","root":null}' ] ||
 	fail "query -T with no windows expected empty-tree wrapper, got '$out'"
 
 out=$("$SHALEC_BIN" query -D)
-[ "$out" = "Desktop" ] || fail "query -D expected default desktop 'Desktop', got '$out'"
+[ "$(echo $out)" = "1 2 3 4 5 6 7 8 9 0" ] || fail "query -D expected the default workspaces, got '$out'"
 
 out=$("$SHALEC_BIN" query -M)
 [ "$out" = "HEADLESS-1" ] || fail "query -M expected the connector 'HEADLESS-1', got '$out'"
 
 out=$("$SHALEC_BIN" query -M --json)
 case "$out" in
-	*'"version":2'*'"type":"monitor"'*'"name":"HEADLESS-1","connector":"HEADLESS-1"'*'"identity":{"make":'*'"model":'*'"serial":'*'"rectangle":{'*)
+	*'"version":3'*'"type":"monitor"'*'"name":"HEADLESS-1","connector":"HEADLESS-1"'*'"identity":{"make":'*'"model":'*'"serial":'*'"rectangle":{'*)
 		;;
 	*) fail "query -M --json expected identity-bearing monitor array, got '$out'" ;;
 esac
@@ -31,7 +31,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":10,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0},'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"profile":"default"}'*) ;;
+	*'"version":3'*'"type":"effects"'*'"renderer":"gles2"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":10,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0},'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"profile":"default"}'*) ;;
 	*) fail "query --effects expected v2 scenefx state, got '$out'" ;;
 esac
 
@@ -61,11 +61,11 @@ esac
 
 # Selector-scope combinations narrow output when the selected scope exists.
 out=$("$SHALEC_BIN" query -m focused -D)
-[ "$out" = "Desktop" ] || fail "query -m focused -D expected Desktop, got '$out'"
+[ "$out" = "1" ] || fail "query -m focused -D expected 1, got '$out'"
 out=$("$SHALEC_BIN" query -d focused -D)
-[ "$out" = "Desktop" ] || fail "query -d focused -D expected Desktop, got '$out'"
+[ "$out" = "1" ] || fail "query -d focused -D expected 1, got '$out'"
 out=$("$SHALEC_BIN" query -m focused -d focused -D)
-[ "$out" = "Desktop" ] || fail "query -m focused -d focused -D expected Desktop, got '$out'"
+[ "$out" = "1" ] || fail "query -m focused -d focused -D expected 1, got '$out'"
 out=$("$SHALEC_BIN" query -m focused -M)
 [ "$out" = "HEADLESS-1" ] || fail "query -m focused -M expected HEADLESS-1, got '$out'"
 

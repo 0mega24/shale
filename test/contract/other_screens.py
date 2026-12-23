@@ -11,6 +11,7 @@ from session import HANG, Session  # noqa: E402
 
 RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(5))
 RULES += ''.join(f'rule("{screen}{i}", {{state = "floating"}})\n' for screen in 'abc' for i in (2, 3))
+RULES += ''.join(f'workspace("{screen}", {{"HEADLESS-{i}"}})\n' for i, screen in enumerate('abc', 1))
 PROFILE = 'config("animation.profile", "skippy")\nprofile("skippy", {geometry = {duration_ms = %d}})\n'
 # On the screen beside it, an animation draws no frame of its own steps, about 30. What can reach over the edge is
 # its start, its end, and each commit of a client: wlroots sets the size back until shale scales it again. The most
@@ -42,8 +43,6 @@ def frames(session, still=.2):
 
 
 with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + PROFILE % 500 + RULES, WLR_HEADLESS_OUTPUTS='3') as session:
-    for i, screen in enumerate('abc', 1):
-        session.ipc('monitor', f'HEADLESS-{i}', '-d', screen)
     client = session.client()
     for screen in 'cba':
         for i in range(4):

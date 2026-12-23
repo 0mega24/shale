@@ -60,6 +60,8 @@ def pen(stage, place, name, at):
 
 DEVICES = [pointer, touch, pen] if FAKES else [pointer]
 LISTEN = ('pointer', 'touch', 'pen')
+WORKSPACES = ''.join(f'workspace("{name}", {{"{screen}"}})\n' for screen, names in
+                     (('HEADLESS-1', 'home away empty unseen'), ('HEADLESS-2', 'side reuse void')) for name in names.split())
 
 
 def targets():
@@ -160,7 +162,7 @@ def told(before, news):
 
 
 def moves():
-    with Stage('config("focus_follows_pointer", true)\nprofile("moving", {geometry = {duration_ms = 100}})\n',
+    with Stage(WORKSPACES + 'config("focus_follows_pointer", true)\nprofile("moving", {geometry = {duration_ms = 100}})\n',
                WLR_HEADLESS_OUTPUTS='1') as stage:
         for profile in ('none', 'moving'):
             stage.ipc('config', 'animation.profile', 'none')
@@ -381,7 +383,7 @@ FOCUS = [
     ('a key in the overview does', 'ipc overview open --mode expose; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
     ('a new window in the place of a closed one, on a desktop of its own',
-     'ipc monitor HEADLESS-2 -a reuse; ipc desktop -f reuse; move 10 10; t: open t',
+     'ipc desktop -f reuse; move 10 10; t: open t',
      {'a': 'unfocus; motion 10 10; leave', 't': 'mapped; focus; enter 640 360'}),
     ('again', 't: close t; move 10 10; t: open t',
      {'a': 'enter 10 10; leave', 't': 'closed; mapped; focus; enter 640 360'}),
@@ -412,7 +414,7 @@ FOCUS = [
      f'{policy(PFF)}; node a -f; press; press; release; node s -f',
      {'a': 'focus; motion 320 360; press; unfocus; leave', 's': 'unfocus; focus; enter 640 360'}),
     ('two windows on a hidden desktop of the other screen, b had the focus last',
-     f'{policy()}; ipc monitor HEADLESS-1 -a unseen; t: open t; node t -d unseen; node b -d unseen; node b -f; '
+     f'{policy()}; t: open t; node t -d unseen; node b -d unseen; node b -f; '
      'node a -f; node s -f', None),
     ('the other one gets it without a detour over b', 'node t -f', {'s': 'unfocus', 't': 'focus'}),
 ]
@@ -580,7 +582,7 @@ GAMES = [
     ('and comes back', 'node a -f; pointer_by 5 0', {'a': 'locked-pointer; relative 5 0'}),
     ('the window hides', 'node a -g hidden=on', {'a': 'unlocked-pointer; leave'}),
     ('it shows', 'node a -g hidden=off; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer'}),
-    ('it goes to another desktop', 'ipc monitor HEADLESS-1 -a away; node a -d away',
+    ('it goes to another desktop', 'node a -d away',
      {'a': 'unlocked-pointer; leave', 'b': 'enter 30 30'}),
     ('it comes back', 'node a -d home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer', 'b': 'leave'}),
     ('it goes beside a window of another desktop', 'node b -d away; node a -n b', {'a': 'unlocked-pointer; leave'}),
@@ -610,8 +612,7 @@ GAMES = [
 
 
 def games():
-    with Stage() as stage:
-        stage.do('ipc desktop -n home')
+    with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'relative', 'gestures')
         stage.named['hand'] = stage.hand
         run(stage, GAMES)
@@ -680,7 +681,7 @@ DRAGS = [
      'pointer_by 10 0; where a; finger up 7',
      {'a': 'down 7 50 50; drag-enter 50 50; press; at 340 144; release; motion 60 50; at 340 144; drop; '
            'drag-dropped; drag-leave'}),
-    ('a tiles', 'node a -t tiled; ipc monitor HEADLESS-1 -f; ipc monitor HEADLESS-1 -a away; a: open tab; to a 50 50',
+    ('a tiles', 'node a -t tiled; ipc monitor HEADLESS-1 -f; a: open tab; to a 50 50',
      None),
     # Of a window
     ('a window', 'press; a: drag a tab; to s 90 80; where a tab; settle; release',
@@ -730,8 +731,7 @@ DRAGS = [
 
 
 def drags():
-    with Stage() as stage:
-        stage.do('ipc desktop -n home')
+    with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'keyboard', 'touch', 'pen', 'drag')
         run(stage, DRAGS)
 
@@ -877,8 +877,7 @@ def launcher(stage):
 
 
 def keyboard():
-    with Stage() as stage:
-        stage.do('ipc desktop -n home; ipc monitor HEADLESS-1 -a away empty')
+    with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'keyboard')
         for name in ('bar', 'card', 't', 'd', 'h'):
             stage.start(name, 'pointer', 'keyboard')
@@ -1257,19 +1256,18 @@ def changes():
 
 # --- fades: what fades out takes no input (shale-1p4). The fade lasts longer than the test
 def fades():
-    with Stage('profile("slide", {hide = {duration_ms = 0}, show = {duration_ms = 600000, offset_dx = 60, '
+    with Stage(WORKSPACES + 'profile("slide", {hide = {duration_ms = 0}, show = {duration_ms = 600000, offset_dx = 60, '
                'tracks = {"opacity", "scale", "offset"}}})\n'
                'profile("slow", {hide = {duration_ms = 600000}, show = {duration_ms = 0}, '
                'close = {duration_ms = 600000}})\n') as stage:
         three(stage, 'pointer', 'keyboard')
         for name in 'ed':
             stage.start(name, 'pointer', 'keyboard')
-        stage.do('ipc desktop -n home; ipc monitor HEADLESS-2 -a void other; ipc desktop -f other; d: open d; '
-                 'ipc desktop -f home; s: popup menu s 100 100 60 60')
-        for new, there in (('void', None), ('other', 'd')):
+        stage.do('ipc desktop -f reuse; d: open d; ipc desktop -f side; s: popup menu s 100 100 60 60')
+        for new, there in (('void', None), ('reuse', 'd')):
             for place in ('600 300', '120 120'):  # in the window, and in its popup
                 for act in ('move', 'press; release'):
-                    stage.do(f'{policy()}; ipc config animation.profile none; ipc desktop -f home; '
+                    stage.do(f'{policy()}; ipc config animation.profile none; ipc desktop -f side; '
                              f'to s {place if act != "move" else "20 20"}; {policy(FFP)}; '
                              'ipc config animation.profile slow')
                     x, y = stage.at('s', *map(int, place.split()))
@@ -1282,15 +1280,15 @@ def fades():
                     assert not got, f'{what}: {got}'
                     assert stage.focused() == there, f'{what}: the focus is on {stage.focused()}'
         # A desktop slides in: a click is for its window, not for the one that leaves
-        stage.do('ipc config animation.profile none; ipc desktop -f home; to s 600 300; ipc desktop -f other; '
-                 'node d -t floating; ipc desktop -f home; ipc config animation.profile slide; forget; ipc desktop -f other; '
+        stage.do('ipc config animation.profile none; ipc desktop -f side; to s 600 300; ipc desktop -f reuse; '
+                 'node d -t floating; ipc desktop -f side; ipc config animation.profile slide; forget; ipc desktop -f reuse; '
                  'press; release')
         stage.settle()
         pressed = [name for name, events in stage.news().items() if 'press' in events]
         assert pressed == ['d'], f'the click in a slide goes to {pressed}'
         stage.forget()
         # A closed window that fades out over another one
-        stage.do('ipc config animation.profile none; ipc desktop -f home; e: open e; node e -t floating; '
+        stage.do('ipc config animation.profile none; ipc desktop -f side; ipc monitor HEADLESS-1 -f; e: open e; node e -t floating; '
                  'node a -f; to a 100 100; ipc config animation.profile slow; e: close e; node a -f')
         stage.forget()
         stage.do('to s 640 360')
@@ -1390,7 +1388,7 @@ def holds():
 
 
 def focus():
-    with Stage() as stage:
+    with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'keyboard')
         for name in ('bar', 't'):
             stage.start(name, 'pointer', 'keyboard')

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""A walk over dock, undock, lid and reload steps with roles, groups and three outputs (shale-h5c).
+"""A walk over dock, undock, lid and reload steps with three outputs (shale-h5c). Each workspace has a section on
+each output, and the lines say where it goes while that is away.
 After each step every window is there, a window is home when its output is on, a visible one is on its
-screen, the rings are right, super+N shows desktop N of every output, and the focus is valid. Windows
-that share a desktop also swap, rotate, float, go fullscreen, move and get a preselection and a new neighbour, and each reload gives
-the roles other names. One walk has no roles and groups."""
+screen, the rings are right, super+N shows workspace N on every output, and the focus is valid. Windows
+that share a workspace also swap, rotate, float, go fullscreen, move and get a preselection and a new neighbour.
+In one walk any screen will do while the own one is away."""
 import json
 import os
 from pathlib import Path
 import random
-import re
 import shutil
 import signal
 import subprocess
@@ -16,46 +16,33 @@ import sys
 import tempfile
 from desktop_session import headless_env, start_shale, wait_until, write_config
 
-ROLES = ('laptop', 'primary', 'secondary')
-WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (35, True), (8, False)), 30  # seed, with roles
+NAMES = ('laptop', 'primary', 'secondary')
+WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (35, True), (8, False)), 30  # seed, and as at a dock
 HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3, '2'),
         'FP': (2, '2')}
 
 
-def names_of(count):
-    """A reload gives each role another name, two of them the old name of another role."""
-    return ROLES if count == 4 else ('primary', 'secondary', 'laptop-b')
-
-
-def config(count, mark, roles):
-    laptop, primary, secondary = names_of(count)
-    names = ', '.join(f'"{n + 1}"' for n in range(count))
-    declared = f'''
-for i, name in ipairs({{"{laptop}", "{primary}", "{secondary}"}}) do
-    role(name, {{identity = "unknown:unknown:HEADLESS-" .. i, policy = i == 1 and "park" or "collapse",
-                fallback = i == 3 and "{primary}" or "{laptop}"}})
-end
-for i = 1, 5 do
-    local n = tostring(i)
-    group(n, {{["{laptop}"] = n, ["{primary}"] = n, ["{secondary}"] = n}})
-end
-''' if roles else ''
+def config(count, mark, dock):
+    """dock: the laptop keeps its own sections, and takes the others. The external ones take each other's."""
+    lists = (('{"laptop"}', '{"primary", "laptop"}', '{"secondary", "primary", "laptop"}') if dock else
+             ('{"laptop", "any"}', '{"primary", "any"}', '{"secondary", "any"}'))
     return f'''
 config("scratchpad.default", "{mark}")
 config("window_gap", 0)
 profile("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
-for i, x in ipairs({{1280, 3200, 7040}}) do
-    monitor("unknown:unknown:HEADLESS-" .. i, {{pos = {{x, 0}}, desktop = {{{names}}}}})
+for i, name in ipairs({{"laptop", "primary", "secondary"}}) do
+    monitor("unknown:unknown:HEADLESS-" .. i, {{name = name, pos = {{({{1280, 3200, 7040}})[i], 0}}}})
 end
-''' + declared
+for i = 1, {count} do workspace(tostring(i), {', '.join(lists)}) end
+'''
 
 
 class Walk:
-    def __init__(self, runtime, seed, roles):
+    def __init__(self, runtime, seed, dock):
         self.env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1')
         self.random, self.steps, self.mark, self.count = random.Random(seed), [], 0, 4
-        self.roles = roles
-        write_config(self.env, config(self.count, 'start', roles))
+        self.dock = dock
+        write_config(self.env, config(self.count, 'start', dock))
         self.server = start_shale(self.env, Path(runtime, 'shale.log'))
         self.exist, self.on = [1], {1}  # outputs of the backend, oldest first; the enabled ones
         self.parked = False  # the laptop is off and no output has taken its windows
@@ -95,7 +82,7 @@ class Walk:
     def reload(self):
         self.count = 9 - self.count
         self.mark += 1
-        write_config(self.env, config(self.count, f'm{self.mark}', self.roles))
+        write_config(self.env, config(self.count, f'm{self.mark}', self.dock))
         self.server.send_signal(signal.SIGUSR1)
         wait_until(lambda: self.ipc('config', 'scratchpad.default').strip() == f'm{self.mark}', 5, 'the reload')
 
@@ -177,7 +164,7 @@ class Walk:
             moves += [('plug', self.plug)] * 2
         if self.exist:
             moves += [('unplug', self.unplug)] * 2
-        if self.roles:
+        if self.dock:
             moves += [('swap', self.swap), ('rotate', self.rotate), ('float', self.toggle), ('new', self.new),
                       ('send', self.send),
                       ('preselect', self.preselect)]
@@ -191,11 +178,11 @@ class Walk:
         for n, monitor in live.items():
             ring = self.ipc('query', '-D', '-m', monitor['name']).split()
             own = ring if len(self.on) == 3 else ring[:len(want)]
-            assert own == want, f'ring of {ROLES[n - 1]}: {ring}'
+            assert own == want, f'ring of {NAMES[n - 1]}: {ring}'
         self.check_windows(None)
         if live:
             number = self.random.choice(sorted({desktop for _, desktop in HOME.values()}))
-            if self.roles:
+            if self.dock:
                 self.steps.append(f'super+{number}')
                 self.ipc('group', '-a', number)
                 self.shown = number
@@ -229,42 +216,23 @@ class Walk:
             assert bool(focused) == bool(on_screen), f'focus {focused}, on screen {on_screen}'
 
     def finish(self):
-        """An output is away. Its desktops go to a monitor for good, or the empty ones are removed. Then
-        every output is back."""
-        if not self.on:
-            self.plug()
-        away = [n for n in (1, 2, 3) if n not in self.on]
-        if not away:
-            self.unplug()
-            away = [n for n in (1, 2, 3) if n not in self.on]
+        """A reload while an output is away. Then every output is back, and every window at home."""
+        if len(self.on) == 3 or not self.on:
+            (self.unplug if self.on else self.plug)()
         for w in self.query('--windows'):
             if w['state'] == 'fullscreen':
                 self.ipc('node', w['id'], '-t', 'tiled')
             if w['state'] == 'tiled':
                 self.ipc('node', w['id'], '-p', '~west')
-        gone, target = self.random.choice(away), self.random.choice(sorted(self.on))
-        if stays := self.random.random() < 0.7:
-            role = names_of(self.count)[gone - 1]
-            self.steps.append(f'group -m {role} {target}')
-            self.ipc('group', '-m', role, self.live()[target]['name'])
-            self.check_full()
-        else:
-            self.steps.append('desktop -r')
-            for d in re.findall(r'"id":"(0x[0-9a-f]+)","name":"\d"', self.ipc('query', '-T')):
-                subprocess.run([self.env['SHALEC_BIN'], 'desktop', d, '-r'], env=self.env, capture_output=True)
-        before = {w['app_id']: (w['monitor']['name'], w['desktop']['name']) for w in self.query('--windows')}
+        self.reload()
+        self.check_windows(None)
+        self.check_full()
         for n in self.exist:
             if n not in self.on:
                 self.switch(n, True)
         while len(self.exist) < 3:
             self.plug()
-        live = self.live()
-        for app, w in {w['app_id']: w for w in self.query('--windows')}.items():
-            n, desktop = self.home[app]
-            want = (live[target]['name'], desktop) if stays and n == gone else (live[n]['name'], desktop)
-            is_at = (w['monitor']['name'], w['desktop']['name'])
-            assert is_at == want if stays else is_at[0] == want[0], \
-                f'{app} was at {before[app]}, is at {is_at}, want {want}'
+        self.check_windows(None)
         self.check_full()
 
     def check_full(self):
@@ -293,7 +261,7 @@ class Walk:
         self.unplug()
         self.plug()
         assert self.offset('F2', 3) == before, f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
-        if self.roles:  # a fullscreen window that merges covers the focused one, so it gets the focus
+        if self.dock:  # a fullscreen window that merges covers the focused one, so it gets the focus
             ids = {w['app_id']: w['id'] for w in self.query('--windows')}
             self.ipc('node', ids['F2'], '-t', 'fullscreen')
             self.ipc('node', ids['FP'], '-f')
@@ -304,7 +272,7 @@ class Walk:
         self.check()
         for _ in range(STEPS):
             self.step()
-        if self.roles:
+        if self.dock:
             self.finish()
 
     def offset(self, app, n):
@@ -317,14 +285,14 @@ class Walk:
             process.wait(10)
 
 
-def walk(seed, roles=True):
+def walk(seed, dock=True):
     with tempfile.TemporaryDirectory(prefix='shale-walk-') as runtime:
-        w = Walk(runtime, seed, roles)
+        w = Walk(runtime, seed, dock)
         try:
             w.run()
         except (AssertionError, subprocess.CalledProcessError) as error:
             died = '' if w.server.poll() is None else f' (shale exited {w.server.returncode})'
-            return f'seed {seed}, roles {roles}: {", ".join(w.steps)}: {error}{died}'
+            return f'seed {seed}, dock {dock}: {", ".join(w.steps)}: {error}{died}'
         finally:
             w.close()
             if keep := os.environ.get('WALK_LOG'):  # for a developer: the log of shale stays
