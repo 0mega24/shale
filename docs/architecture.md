@@ -321,8 +321,9 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
 ### Lua evaluation lifecycle
 
 - A fresh LuaJIT `lua_State` is created for every load attempt (startup
-  and every `SIGUSR1` reload) and closed again once that attempt finishes
-  — there is no persistent VM held on `shale_server` between reloads.
+  and every `SIGUSR1` reload). The state of an applied load stays in `server->lua_applied` with its
+  items, for the functions that `bind()` got (`config/lua_calls.c`), and ends when the next load is applied. A failed
+  attempt ends its own state and leaves the old one.
 - `bind()`/`rule()`/`config()`/`config_for()` never touch the live
   config/rule/bind stores while the script is evaluating; they append to a
   `struct shale_lua_pending` staging list instead. Each API call runs in its own

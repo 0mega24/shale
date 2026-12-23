@@ -156,7 +156,12 @@ static bool press_of_release_chord(const struct shale_chord *c, uint32_t modifie
 	return true;
 }
 
+/* The last step of its callers: a Lua function can free the bind and end the chain. */
 static void run_command(struct shale_server *server, struct shale_binding *b) {
+	if (b->lua_function != 0) {
+		shale_lua_run_bind(server, b);
+		return;
+	}
 	pid_t pid = fork();
 	if (pid == 0) {
 		setsid();
@@ -193,7 +198,6 @@ static int repeat_timer_cb(void *data) {
 		stop_repeat(hkd);
 		return 0;
 	}
-	run_command(server, hkd->repeat_binding);
 	struct shale_binding *b = hkd->repeat_binding;
 	int interval = b->repeat_interval_ms >= 0
 			   ? b->repeat_interval_ms
@@ -203,6 +207,7 @@ static int repeat_timer_cb(void *data) {
 	} else {
 		stop_repeat(hkd);
 	}
+	run_command(server, b);
 	return 0;
 }
 
@@ -537,11 +542,11 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		}
 		if (fire != NULL) {
 			*out_replay = (fire->chords[0].flags & CHORD_REPLAY) != 0;
-			run_command(server, fire);
 			if (!released && (fire->chords[0].flags & CHORD_RELEASE) == 0) {
 				start_repeat(server, fire);
 			}
 			free((void *)cands);
+			run_command(server, fire);
 			return true;
 		}
 
@@ -604,7 +609,6 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 
 	if (fire != NULL) {
 		*out_replay = (fire->chords[check_depth].flags & CHORD_REPLAY) != 0;
-		run_command(server, fire);
 		if (!released && (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
 			start_repeat(server, fire);
 		}
@@ -633,6 +637,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			}
 			reset_chain(hkd);
 		}
+		run_command(server, fire);
 		return true;
 	}
 

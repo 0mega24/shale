@@ -74,10 +74,8 @@ let
   fields = options: types.submodule { inherit options; };
 
   bind = fields {
-    command = mkOption {
-      type = types.str;
-      description = "Shell command.";
-    };
+    command = optional types.str "Shell command.";
+    lua = optional types.lines "Body of a Lua function, in place of a command: `shale.run(\"node\", \"-f\", \"west\")`.";
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
@@ -217,7 +215,7 @@ in
     ] "`rule()`: window and layer rules, in this order.";
     binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
       "super+Return" = "ghostty";
-    } "`bind()`: a shell command for each key.";
+    } "`bind()`: a shell command or a Lua function for each key.";
     autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
     idle = list idle [
       {
