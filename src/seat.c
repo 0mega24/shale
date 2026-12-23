@@ -459,6 +459,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (!shale_xwayland_wants_focus(toplevel)) {
 		return;
 	}
+	shale_layer_forget_focus(server);
 	shale_toplevel_set_minimized(toplevel, false);
 	/* A modal xdg child receives attempts to focus its parent. Nesting is
 	 * bounded even though wlroots rejects parent cycles. */

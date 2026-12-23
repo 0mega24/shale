@@ -760,7 +760,7 @@ LAUNCHER = [
     ('', 'b'), ('node h -f', 'h'), ('node h -f; ipc desktop -f HEADLESS-1/home', 'b'), ('ipc desktop -f HEADLESS-1/away', 'h'),
     ('ipc monitor -f HEADLESS-2', 's'), ('node h -f; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad', 'd'),
     ('ipc scratchpad hide pad', 'b'), ('ipc scratchpad toggle pad; node h -f', 'h'),
-    ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b')]
+    ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b'), ('t: open t; node t -f; t: close t', 'b')]
 
 
 # A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
@@ -797,19 +797,31 @@ def launcher(stage):
         stage.forget()
         return got
     stage.do('d: open d; ipc scratchpad move pad; h: open h; node h -d HEADLESS-1/away')
+    first, second = 'bar: layer bar top 32 exclusive', 'card: layer card overlay 32 exclusive'
     for requests, want in LAUNCHER:
-        stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; bar: layer bar top 32 exclusive; {requests}')
-        assert typed() == ['bar'], f'{requests}: the launcher lost the keyboard'
-        stage.do('bar: close bar')
-        got = typed()
-        assert got == [want], f'{requests}, behind a launcher: {got} has the keyboard, not {want}'
+        # The last request counts until no layer has the keyboard, whichever had it then (shale-abk6.33)
+        for opened, closed in ((f'{first}; {requests}', ['bar']), (f'{first}; {requests}; {second}', ['bar', 'card']),
+                               (f'{first}; {second}; {requests}', ['card', 'bar'])):
+            stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {opened}')
+            for number, layer in enumerate(closed):
+                got, top = typed(), 'card' if 'card' in closed[number:] else 'bar'
+                assert got == [top], f'{opened}, before {layer} of {closed} closes: {got} has the keyboard, not {top}'
+                stage.do(f'{layer}: close {layer}')
+            got = typed()
+            assert got == [want], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+    # A window that gets the keyboard ends the wait: the next launcher does not bring the old request back.
+    stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {first}; node h -f; bar: layer bar top 32 demand; '
+             'ipc scratchpad toggle pad; bar: close bar')
+    assert typed() == ['d'], 'the scratchpad did not get the keyboard'
+    stage.do(f'{first}; bar: close bar')
+    assert (got := typed()) == ['b'], f'{got} has the keyboard after the next launcher, not b'
 
 
 def keyboard():
     with Stage() as stage:
         stage.do('ipc desktop -n home; ipc monitor HEADLESS-1 -a away empty')
         three(stage, 'pointer', 'keyboard')
-        for name in ('bar', 't', 'd', 'h'):
+        for name in ('bar', 'card', 't', 'd', 'h'):
             stage.start(name, 'pointer', 'keyboard')
         stage.named['hand'] = stage.hand
         run(stage, KEYBOARD)
