@@ -681,7 +681,8 @@ window gets the rule. A mirror is black as a whole in a recording while its sour
 - X11 programs can read each other's windows through Xwayland. Shale does not see that.
 - `shalec rule -a` takes any value, and one that is no boolean hides the window. In Lua it is an error and the
   option is skipped, so run `shale --check-config` after an edit.
-- The title and the app ID stay in the window list.
+- The title and the app ID stay in the window list. A window of the event stream says `private`, so that a bar can leave
+  its title out of the picture.
 
 ## CRT underscan
 

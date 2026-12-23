@@ -59,6 +59,7 @@ struct shale_window_record {
 	struct wlr_box box;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag */
+	bool private;	    /* black in each picture of the screen */
 };
 
 /* There is always one. Its id is 1. */

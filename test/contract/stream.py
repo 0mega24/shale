@@ -16,10 +16,17 @@ monitor("unknown:unknown:HEADLESS-2", {desktop = {"three"}, scale = 1.25})
 # A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
 # screens are left and right, and a window and a section go by their name. The workspaces do not change here.
 OPENS = {'title': '', 'mode': 'tiled', 'fullscreen': False, 'maximized': False, 'layer': 'normal', 'flags': [],
-         'visible': True, 'screen': 'left', 'section': 'one'}
+         'private': False, 'visible': True, 'screen': 'left', 'section': 'one'}
 SCRATCH = {'mode': 'scratch', 'section': None, 'screen': None, 'visible': False}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
+    # A rule makes a window private at once, and a title in the same patch (shale-toh8). Here no other window can
+    # change on its own between the two.
+    ('rule -a a capture=off', {'a': {'private': True}}),
+    ('rule -r all', {'a': {'private': False}}),
+    ('rule -a *:*:secret* capture=off', {}),
+    ('client title a secret', {'a': {'title': 'secret', 'private': True}}),
+    ('client title a plain', {'a': {'title': 'plain', 'private': False}}),
     ('client open b', {'b': {'app_id': 'b', **OPENS}, 'focus': {'window': 'b'}}),
     # A desktop remembers its focused window, also when that starts or stops floating (shale-fmem).
     ('node {b} -t floating', {'b': {'mode': 'floating'}}),
@@ -65,6 +72,8 @@ ROWS = [
     ('client open d', {'d': {'app_id': 'd', **OPENS, 'section': 'two'}, 'focus': {'window': 'd'}}),
     ('node {d} -t floating', {'d': {'mode': 'floating'}}),
     ('node {d} -m far', {'d': {'section': 'three', 'screen': None, 'visible': False}, 'focus': {'window': None}}),
+    ('rule -a e capture=off', {}),
+    ('client open e', {'e': {'app_id': 'e', **OPENS, 'section': 'two', 'private': True}, 'focus': {'window': 'e'}}),
     ('client close a', {'a': None}),
 ]
 # The windows of the left screen after a step, the front one first.
@@ -129,7 +138,7 @@ def main():
         client = session.client()
         stream = Stream(session)
         stream.apply()
-        was = state(stream)
+        was, revision = state(stream), stream.revision
         for step, want in ROWS:
             ids = {w['app_id']: w['id'] for w in stream.windows.values()}
             program, *words = step.format(**ids).split()
@@ -145,7 +154,8 @@ def main():
                 stream.catch_up()
             now = state(stream)
             assert change(was, now) == want, f'{step}: {change(was, now)}, not {want}'
-            was = now
+            assert 'title' not in words or stream.revision == revision + 1, f'{step}: more than one patch'
+            was, revision = now, stream.revision
 
 
 main()
