@@ -657,8 +657,6 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	    output->mirror_source == NULL) {
 		wlr_output_create_global(output->wlr_output, output->server->wl_display);
 	}
-	shale_session_lock_output_update(output);
-	shale_session_lock_restack(output->server);
 	bool animation_active = shale_animation_tick(output->server);
 	animation_active |= shale_idle_tick(output->server, shale_now_msec());
 	animation_active |= shale_output_power_tick(output, shale_now_msec());
