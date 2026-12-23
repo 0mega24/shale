@@ -7,6 +7,7 @@ rule("mpv", {
   ["blur_xray"] = "auto",
   ["state"] = "floating"
 })
+plugin("focus", {})
 plugin("overruled", {})
 plugin("smart_gaps", {
   ["gap"] = 12

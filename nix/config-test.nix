@@ -123,6 +123,7 @@ let
       }
     ];
     plugins = {
+      focus.src = ../contrib/plugins/focus;
       smart_gaps = {
         src = ../contrib/plugins/smart_gaps;
         options.gap = 12;
