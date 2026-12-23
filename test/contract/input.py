@@ -941,6 +941,73 @@ def settings():
         assert MOUSE not in devices()
 
 
+# --- triggers: a binding of a button, of a scroll and of a switch. The combo, the steps, what a gets, and how often
+# the command runs. A wheel moves 15 and 120 for each step.
+SUPER_DOWN, SUPER_UP = 'hand: modifiers 64', 'hand: modifiers 0'
+UP, DOWN = 'fake mouse scroll -15 -120', 'fake mouse scroll 15 120'
+TRIGGERS = [
+    ('super+button_right', f'{SUPER_DOWN}; press 273; release 273; {SUPER_UP}', '', 1),
+    ('super+button_right', 'press 273; release 273', 'press 273; release 273', 0),
+    ('button_side', 'press 275; release 275; press; release', 'press; release', 1),
+    ('~button_side', 'press 275; release 275', 'press 275; release 275', 1),
+    ('@button_side', 'press 275; release 275', '', 1),
+    ('super+button_left', f'{SUPER_DOWN}; press; {SUPER_UP}; release', '', 1),  # wins over the move of the window
+    ('button_side', 'press; press 275; release; release 275', 'press; release', 1),
+    ('button_side', 'press 275; ipc wm --unbind button_side; release 275', '', 1),  # the press was not for a window
+    ('super+w;button_side', f'{CHAIN}; press 275; release 275; press 275; release 275', 'press 275; release 275', 1),
+    ('super+w;e', f'{CHAIN}; press; release; key 18', 'press; release', 1),  # a click is no part of the chain
+    ('button_side', 'ipc overview open; press 275; release 275; ipc overview close', 'leave; enter 50 50', 0),
+    ('button_side', 'hand: lock; heard hand locked; press 275; release 275; hand: unlock', 'leave; enter 50 50', 0),
+    ('super+scroll_up', f'{SUPER_DOWN}; {UP}; {UP}; {DOWN}; {SUPER_UP}; {UP}', 'scroll 15; scroll -15', 2),
+    ('super+scroll_down', f'{SUPER_DOWN}; {DOWN}; {SUPER_UP}', '', 1),
+    ('super+scroll_left', f'{SUPER_DOWN}; fake mouse hscroll -15 -120; {UP}; {SUPER_UP}', 'scroll -15', 1),
+    ('scroll_right', 'fake mouse hscroll 15 120', '', 1),
+    ('scroll_down', 'fake mouse scroll 7.5 60; fake mouse scroll 7.5 60', '', 1),  # a wheel with fine steps
+    ('scroll_down', 'fake mouse scroll 45 360', '', 3),
+    # The fingers: one step for each 40, and the rest of the movement goes to no window
+    ('super+scroll_down', f'{SUPER_DOWN}; fake touchpad scroll 25; fake touchpad scroll 25; {SUPER_UP}; '
+     'fake touchpad scroll 25; fake touchpad scroll 0; fake touchpad scroll 5', 'scroll 5', 1),
+    ('lid_close', 'fake lid on; fake lid off', '', 1),
+    ('lid_open', 'fake lid on; fake lid off', '', 1),
+    ('tablet_mode_on', 'fake lid on; fake tablet_mode on; fake tablet_mode off', '', 1),
+    ('tablet_mode_off', 'fake lid off; fake tablet_mode on; fake tablet_mode off', '', 1),
+    ('lid_close', 'hand: lock; heard hand locked; fake lid on; hand: unlock', 'leave; enter 50 50', 1),
+]
+REFUSED = [('super+button_9', "unknown keysym 'button_9'"), ('super+lid_close', "'lid_close' stands alone"),
+           ('super+w;lid_open', "'lid_open' stands alone"), ('@scroll_up', "'scroll_up' takes no ~ or @"),
+           ('~scroll_up', "'scroll_up' takes no ~ or @")]
+
+
+def triggers():
+    with Stage('config("bindings.repeat_delay_ms", 1)') as stage:
+        three(stage, 'pointer')
+        stage.named['hand'] = stage.hand
+        stage.fake('mouse plug')
+        for combo, why in REFUSED:
+            try:
+                stage.ipc('wm', '--bind', combo, '--', 'true')
+                raise AssertionError(f'{combo} is not refused')
+            except Failed as error:
+                assert why in str(error), f'{combo}: {error}'
+        ran = []
+        stage.ipc('wm', '--bind', 'F12', '--repeat-delay', '0', '--', 'sh', '-c', 'echo end >$BOUND')
+        for number, (combo, steps, want, times) in enumerate(TRIGGERS):
+            stage.do('to a 50 50; forget')
+            repeat = [] if combo.startswith(('scroll', 'super+scroll')) else ['--repeat-delay', '0']
+            stage.ipc('wm', '--bind', combo, *repeat, '--', 'sh', '-c', f'echo {number} >$BOUND')
+            stage.do(steps)
+            stage.expect(f'{combo}, {steps}', a=want, hand='locked' if 'locked' in steps else '')
+            ran += [b'%d' % number] * times
+            stage.wait(lambda: len(stage.bound) >= len(ran), f'the command of {combo}, {steps}')
+            stage.key(88)
+            ran.append(b'end')
+            stage.wait(lambda: len(stage.bound) >= len(ran), f'the end of {combo}, {steps}: {stage.bound}')
+            assert sorted(stage.bound) == sorted(ran), f'{combo}, {steps}: {stage.bound}, not {ran}'
+            if 'unbind' not in steps:
+                stage.ipc('wm', '--unbind', combo)
+        stage.do('fake unplug')
+
+
 # --- changes: what the pointer or the client does to the window under the pointer
 CHANGES = [
     ('two windows swap by the pointer',
@@ -1068,5 +1135,5 @@ def focus():
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
           'fades': fades, 'slides': slides, 'keyboard': keyboard, 'touch': touch_and_pen, 'panels': panels,
-          'games': games, 'drags': drags, 'settings': settings}
+          'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers}
 TABLES[sys.argv[1]]()

@@ -56,6 +56,7 @@ bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
   ["repeats"] = false
 })
+bind("super+scroll_up", "shalec desktop -f prev")
 bind("super+w", (function()
 shale.run("node", "-f", "west")
 end))
