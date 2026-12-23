@@ -165,6 +165,19 @@ void shale_constraints_release(struct shale_server *s) {
 	s->constraints->suspended = s->seat->pointer_state.focused_surface;
 	deactivate(s->constraints, true);
 }
+bool shale_constraints_locked_place(struct shale_server *s, struct shale_dpoint *place) {
+	if (!shale_constraints_active(s) ||
+	    s->constraints->active->constraint->type != WLR_POINTER_CONSTRAINT_V1_LOCKED) {
+		return false;
+	}
+	const struct wlr_pointer_constraint_v1_state *state =
+	    &s->constraints->active->constraint->current;
+	*place = (struct shale_dpoint){s->seat->pointer_state.sx, s->seat->pointer_state.sy};
+	if (state->cursor_hint.enabled) {
+		*place = (struct shale_dpoint){state->cursor_hint.x, state->cursor_hint.y};
+	}
+	return true;
+}
 bool shale_constraints_active(struct shale_server *s) {
 	if (!s->constraints) {
 		return false;

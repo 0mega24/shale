@@ -9,7 +9,7 @@
  * - activate NAME: asks for the focus.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
  * - turn NAME: as a game with the view: it hides the pointer, grabs it and puts it in the middle,
- * so Xwayland locks it. Each motion is then a turn: turn NAME X Y. ungrab ends it.
+ * so Xwayland locks it. Each new place is then a turn: turn NAME X Y. ungrab ends it.
  *
  * With listen, each event: press|release NAME X Y, focus|unfocus NAME, key NAME
  * CODE STATE. X11 tells the window manager later: after ok the test waits until shale has the
@@ -181,15 +181,22 @@ static void say_input(int type, xcb_generic_event_t *event) {
 	}
 	bool focus = type == XCB_FOCUS_IN || type == XCB_FOCUS_OUT;
 	xcb_button_press_event_t *e = (void *)event;
+	static int16_t x, y;
+	if (type == XCB_MOTION_NOTIFY) {
+		if (e->event_x == x && e->event_y == y) {
+			return; /* no turn: X says the place again when the pointer comes back */
+		}
+		x = e->event_x;
+		y = e->event_y;
+	}
 	struct window *w =
 	    *find_window(NULL, focus ? ((xcb_focus_in_event_t *)event)->event : e->event);
 	if (w == NULL) {
 		return;
 	}
-	if (focus) { /* not when only the pointer enters or leaves, or for a grab */
+	if (focus) { /* not for a grab; as a game: also when it is only that of the pointer */
 		xcb_focus_in_event_t *f = (void *)event;
-		if (f->detail < XCB_NOTIFY_DETAIL_POINTER && f->mode != XCB_NOTIFY_MODE_GRAB &&
-		    f->mode != XCB_NOTIFY_MODE_UNGRAB) {
+		if (f->mode != XCB_NOTIFY_MODE_GRAB && f->mode != XCB_NOTIFY_MODE_UNGRAB) {
 			say("%s %s", names[type], w->name);
 		}
 	} else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {

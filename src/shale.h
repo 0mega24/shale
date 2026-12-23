@@ -131,6 +131,11 @@ struct shale_server {
 	bool mirror_overlap_reconciling;
 	bool session_lock_acknowledged;
 
+	/* Had a pointer lock at the session lock, until the pointer moves. Only compared. */
+	const struct wlr_surface *locked_from;
+
+	struct shale_dpoint locked_from_place; /* its pointer at that time */
+
 	struct wlr_layer_shell_v1 *layer_shell;
 	struct wl_listener new_layer_surface;
 	struct wl_list layer_surfaces;

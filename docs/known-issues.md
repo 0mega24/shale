@@ -45,3 +45,4 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   program, and bars would close. With monitors of different sizes Minecraft can also choose the bigger one. Move the window
   after that: `shalec node -m`.
 - **The view of a game on X11 jumps once** when its window moves: X keeps the pointer where it was, at the edge of the window.
+- **An X11 game that loses the focus and gets it back within a frame** counts its own warp as motion: use `node -m MONITOR -f`.

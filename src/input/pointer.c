@@ -226,30 +226,55 @@ struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, d
 	return shale_subspace_toplevel_at_for_seat(server, server->seat, lx, ly, surface, sx, sy);
 }
 
-/* A window that holds the pointer keeps it when shale moves the window away from under it: the
- * pointer goes to the same place in the window, or to its middle. */
-static void follow_held_window(struct shale_server *server) {
-	struct shale_toplevel *window = server->focused_toplevel;
-	struct wlr_seat_pointer_state *pointer = &server->seat->pointer_state;
-	if (window == NULL || !shale_constraints_active(server) ||
-	    wlr_surface_get_root_surface(pointer->focused_surface) !=
-		shale_toplevel_surface(window) ||
-	    shale_monitor_showing(server, window) == NULL) {
-		return;
-	}
+/* Puts the pointer at this point of the window, or in the middle when the window does not show the
+ * point at rest: a game has its pointer there, and turns by the difference. */
+static void put_pointer_in(struct shale_server *server, struct shale_toplevel *window,
+			   struct shale_dpoint place) {
+	int border = shale_toplevel_border_width(window);
 	struct wlr_box box = shale_toplevel_rest_box(window);
-	if (wlr_box_contains_point(&box, server->cursor->x, server->cursor->y)) {
+	box = (struct wlr_box){box.x + border, box.y + border, box.width - 2 * border,
+			       box.height - 2 * border};
+	if (wlr_box_empty(&box)) {
 		return;
 	}
 	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
 	struct shale_dpoint middle = shale_toplevel_rest_point(window, x, y);
-	double same_x = x + pointer->sx - middle.x, same_y = y + pointer->sy - middle.y;
+	double same_x = x + place.x - middle.x, same_y = y + place.y - middle.y;
 	if (wlr_box_contains_point(&box, same_x, same_y)) {
 		x = same_x;
 		y = same_y;
 	}
 	wlr_cursor_warp_closest(server->cursor, NULL, x, y);
 	shale_zoom_follow(server);
+}
+
+/* A window that holds the pointer keeps it when shale moves the window away from under it. So does
+ * one that held it when the session was locked: a game can need a frame to take it again. */
+static void follow_held_window(struct shale_server *server) {
+	struct shale_toplevel *window = server->focused_toplevel;
+	struct wlr_seat_pointer_state *pointer = &server->seat->pointer_state;
+	if (window == NULL || pointer->focused_surface == NULL ||
+	    (!shale_constraints_active(server) &&
+	     shale_toplevel_surface(window) != server->locked_from) ||
+	    wlr_surface_get_root_surface(pointer->focused_surface) !=
+		shale_toplevel_surface(window) ||
+	    shale_monitor_showing(server, window) == NULL) {
+		return;
+	}
+	struct wlr_box box = shale_toplevel_rest_box(window);
+	if (!wlr_box_contains_point(&box, server->cursor->x, server->cursor->y)) {
+		put_pointer_in(server, window, (struct shale_dpoint){pointer->sx, pointer->sy});
+	}
+}
+
+void shale_pointer_return(struct shale_server *server) {
+	struct shale_toplevel *window = server->focused_toplevel;
+	if (window != NULL && shale_toplevel_surface(window) == server->locked_from &&
+	    shale_monitor_showing(server, window) != NULL) {
+		put_pointer_in(server, window, server->locked_from_place);
+	} else {
+		server->locked_from = NULL;
+	}
 }
 
 /* Looks under the pointer if that is due. It stays due while a button or a grab holds the pointer:
@@ -460,6 +485,9 @@ struct shale_toplevel *shale_window_at(struct shale_server *server, double x, do
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
 				  struct shale_dpoint from) {
 	server->pointer_was_locked = false;
+	if (!server->session_locked) {
+		server->locked_from = NULL;
+	}
 	shale_zoom_follow(server);
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
