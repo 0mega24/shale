@@ -19,7 +19,7 @@
 
 /* RFC 3629: validates the raw byte stream, including embedded NULs (valid
  * one-byte code points used here as argv separators). */
-static bool is_valid_utf8(const uint8_t *buf, size_t len) {
+bool ipc_is_valid_utf8(const uint8_t *buf, size_t len) {
 	size_t i = 0;
 	while (i < len) {
 		uint8_t b0 = buf[i];
@@ -241,7 +241,7 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		/* Each argument ends in NUL, so a payload with an open last argument is malformed.
 		 */
 		if ((payload_len > 0 && conn->inbuf[4 + payload_len - 1] != '\0') ||
-		    !is_valid_utf8(conn->inbuf + 4, payload_len)) {
+		    !ipc_is_valid_utf8(conn->inbuf + 4, payload_len)) {
 			ipc_server_close_connection(conn);
 			return 0;
 		}

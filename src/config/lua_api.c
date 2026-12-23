@@ -351,6 +351,10 @@ static const struct lua_api {
 static int l_api(lua_State *L) {
 	const struct lua_api *api = lua_touserdata(L, lua_upvalueindex(1));
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
+	if (pending->loaded) {
+		return luaL_error(L, "%s() works only while the config loads, use shale.run()",
+				  api->name);
+	}
 	int nargs = lua_gettop(L);
 	luaL_checkstack(L, nargs + 1, api->name);
 	bool stand_in = false;
@@ -394,5 +398,9 @@ void shale_lua_register_api(lua_State *L) {
 	lua_newtable(L);
 	lua_pushcfunction(L, shale_lua_call_monitors);
 	lua_setfield(L, -2, "monitors");
+	lua_pushcfunction(L, shale_lua_call_run);
+	lua_setfield(L, -2, "run");
+	lua_pushcfunction(L, shale_lua_call_spawn);
+	lua_setfield(L, -2, "spawn");
 	lua_setglobal(L, "shale");
 }

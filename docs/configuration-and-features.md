@@ -229,7 +229,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
+| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a key binding that starts a shell command, or calls a [Lua function](#functions-that-a-key-calls). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
 | `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
@@ -240,6 +240,8 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
+| `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. Only in a function that a key calls. |
+| `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function that a key calls. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
 config error that names the line and skips the item; no value is cut. The
@@ -257,6 +259,36 @@ config error that names the line and skips the item; no value is cut. The
 | `profile`, `role`, `group`, role, desktop and `fallback` names | 63 |
 | `monitor` `desktop` list | 32 entries |
 | `idle` stages | 16 entries |
+
+### Functions that a key calls
+
+```lua
+bind("super+Return", function()
+    local gap = tonumber(shale.run("config", "window_gap"))
+    shale.run("config", "window_gap", gap == 0 and 8 or 0)
+end)
+```
+
+`shale.run` takes the words of `shalec`, one argument for each. The function runs inside shale, so shale stops for
+everything else until it returns. These rules keep a mistake from costing the session:
+
+- **Time:** a call that needs more than 100 ms of processor time ends with an error.
+- **Errors:** an error ends only that call, and the repeat of a held key. It is in the list of config errors (`wm -d`,
+  and `config.errors` of the [event stream](stream.md)) until the next load.
+- **Waiting:** what waits for a program or a pipe is an error in a call: `os.execute`, `io.popen`, `io.read`, and a file
+  that is no plain file. `os.exit` too. `shale.spawn` starts a program.
+- **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
+  while the config loads.
+- `ffi`, `jit` and `debug.sethook` are not there, also not in the load: they go around the time limit.
+
+Known gap: the limit counts Lua steps, and one call of a string function is one step. A pattern with
+more than one `.-` or `.*` on a long text can stop shale for seconds: `("a"):rep(1000):find(".-.-b")` takes 1.3 s, and
+0.01 s on 200 characters. Match short texts with simple patterns.
+
+All functions of one load share their variables, and a reload starts with new ones. A reload can not see whether a
+function changed, so it always takes the new one, but a bind that a command put on the same keys stays. A `bind` with a
+function that has a mistake in its keys or arguments is dropped until the file is right; one with a command keeps its
+last value.
 
 ### Structured Lua values
 
