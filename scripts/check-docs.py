@@ -49,9 +49,8 @@ def main():
     bad += [f'{script}: nothing calls it' for script in tracked('scripts')
             if not any(script.name in text for path, text in callers.items() if path != script)]
     for path, text in callers.items():
-        if path.parts[0] != '.github':
-            bad += [f'{path}: names {doc}, which does not exist' for doc in re.findall(r'\bdocs/[\w/-]+\.md', text)
-                    if not (ROOT / doc).exists()]
+        bad += [f'{path}: names {doc}, which does not exist' for doc in re.findall(r'\bdocs/[\w/-]+\.md', text)
+                if not (ROOT / doc).exists()]
     print('\n'.join(bad) or f'docs ok: {sum(map(len, links.values()))} links in {len(pages)} pages')
     return bool(bad)
 
