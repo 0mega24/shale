@@ -431,7 +431,10 @@ class Walk:
             for box in [w['box'] for w in stack]:
                 x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
                 there = [w for w in stack if covers(w['box'], x, y)]
-                if covers(screen['box'], x, y):
+                # A press on a border goes to the window below it.
+                on_border = any(min(x - b['x'], b['x'] + b['width'] - 1 - x, y - b['y'], b['y'] + b['height'] - 1 - y) < 4
+                                for b in (w['box'] for w in there))
+                if covers(screen['box'], x, y) and not on_border:
                     spots.append((x, y, there))
         if not spots:
             return False
