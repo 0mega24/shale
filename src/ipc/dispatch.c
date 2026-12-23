@@ -1700,15 +1700,6 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 	return resp_err("unknown scratchpad verb");
 }
 
-static struct ipc_response exec_easymotion(struct shale_server *server,
-					   const struct ipc_easymotion_command *cmd) {
-	char err[256];
-	if (!shale_easymotion_begin(server, cmd->action, err, sizeof(err))) {
-		return resp_err("%s", err);
-	}
-	return resp_ok(NULL);
-}
-
 static struct ipc_response exec_overview(struct shale_server *server,
 					 const struct ipc_overview_command *cmd) {
 	if (cmd->verb == OVERVIEW_CLOSE) {
@@ -1773,8 +1764,6 @@ static struct ipc_response exec_subject(struct shale_server *server, const struc
 		return exec_config(server, &cmd->u.config);
 	case SUBJ_WM:
 		return exec_wm(server, &cmd->u.wm);
-	case SUBJ_EASYMOTION:
-		return exec_easymotion(server, &cmd->u.easymotion);
 	case SUBJ_OVERVIEW:
 		return exec_overview(server, &cmd->u.overview);
 	case SUBJ_SCRATCHPAD:

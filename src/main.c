@@ -592,7 +592,6 @@ int main(int argc, char *argv[]) {
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
 	shale_bindings_add_defaults(&server);
-	shale_easymotion_init(&server);
 	shale_overview_init(&server);
 	wl_list_init(&server.floating.entries);
 	wl_list_init(&server.capture_toplevels);
@@ -627,7 +626,6 @@ int main(int argc, char *argv[]) {
 	shale_lua_finish(&server);
 	shale_idle_finish(&server);
 	shale_ipc_finish(&server);
-	shale_easymotion_finish(&server);
 	shale_overview_finish(&server);
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
