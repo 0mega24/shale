@@ -67,6 +67,71 @@ static void report_read_failure(const char *program, const char *at_end) {
 	}
 }
 
+/* The event stream or the command socket: where the environment says, else in the runtime folder.
+ * -1 when it does not answer. */
+static int connect_to_shale(bool stream) {
+	const char *name = IPC_SOCKET_NAME, *from_env = getenv("SHALE_SOCKET");
+	if (stream) {
+		name = STREAM_SOCKET_NAME;
+		from_env = getenv("SHALE_STREAM");
+	}
+	char path[256];
+	int length;
+	if (from_env != NULL && from_env[0] != '\0') {
+		length = snprintf(path, sizeof(path), "%s", from_env);
+	} else {
+		length = snprintf(path, sizeof(path), "%s/%s", ipc_runtime_dir(), name);
+	}
+	struct sockaddr_un addr = {.sun_family = AF_UNIX};
+	if (length < 0 || (size_t)length >= sizeof(addr.sun_path)) {
+		fprintf(stderr, "shalec: socket path too long\n");
+		return -1;
+	}
+	memcpy(addr.sun_path, path, (size_t)length + 1);
+
+	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	if (fd < 0) {
+		perror("socket");
+		return -1;
+	}
+	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		perror("connect");
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+/* Prints each line of the event stream until shale ends. */
+static int watch(void) {
+	static const char request[] = "{\"type\":\"watch\"}\n", error[] = "{\"type\":\"error\"";
+	int fd = connect_to_shale(true);
+	if (fd < 0) {
+		return 1;
+	}
+	/* When this fails, shale has closed the connection, and the lines below have the reason. */
+	(void)!send(fd, request, sizeof(request) - 1, MSG_NOSIGNAL);
+	FILE *stream = fdopen(fd, "r");
+	if (stream == NULL) {
+		perror("fdopen");
+		close(fd);
+		return 1;
+	}
+	char *line = NULL;
+	size_t capacity = 0;
+	int status = 0;
+	while (getline(&line, &capacity, stream) > 0) {
+		fputs(line, stdout);
+		fflush(stdout);
+		if (strncmp(line, error, sizeof(error) - 1) == 0) {
+			status = 1;
+		}
+	}
+	free(line);
+	fclose(stream);
+	return status;
+}
+
 int main(int argc, char **argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s SUBJECT [ARGS...]\n", argv[0]);
@@ -78,6 +143,7 @@ int main(int argc, char **argv) {
 		       "Subjects: node desktop workspace monitor query config "
 		       "rule wm\n"
 		       "          easymotion overview scratchpad subscribe\n"
+		       "watch prints the state and each change, one JSON object on a line.\n"
 		       "See the shale IPC reference for each subject's "
 		       "flags.\n"
 		       "  -h, --help     show this help\n"
@@ -90,37 +156,16 @@ int main(int argc, char **argv) {
 		return 0;
 	}
 
-	const char *shale_socket = getenv("SHALE_SOCKET");
-	char socket_path[256];
-	int socket_path_written =
-	    shale_socket != NULL && shale_socket[0] != '\0'
-		? snprintf(socket_path, sizeof(socket_path), "%s", shale_socket)
-		: snprintf(socket_path, sizeof(socket_path), "%s/" IPC_SOCKET_NAME,
-			   ipc_runtime_dir());
-	if (socket_path_written < 0 || (size_t)socket_path_written >= sizeof(socket_path)) {
-		fprintf(stderr, "%s: socket path too long\n", argv[0]);
-		return 1;
+	if (strcmp(argv[1], "watch") == 0) {
+		if (argc > 2) {
+			fprintf(stderr, "%s: watch takes no arguments\n", argv[0]);
+			return 2;
+		}
+		return watch();
 	}
 
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	int fd = connect_to_shale(false);
 	if (fd < 0) {
-		perror("socket");
-		return 1;
-	}
-
-	struct sockaddr_un addr = {0};
-	addr.sun_family = AF_UNIX;
-	size_t socket_path_len = strlen(socket_path);
-	if (socket_path_len >= sizeof(addr.sun_path)) {
-		fprintf(stderr, "%s: socket path too long: %s\n", argv[0], socket_path);
-		close(fd);
-		return 1;
-	}
-	memcpy(addr.sun_path, socket_path, socket_path_len + 1);
-
-	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-		perror("connect");
-		close(fd);
 		return 1;
 	}
 
