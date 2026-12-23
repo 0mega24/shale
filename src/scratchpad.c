@@ -402,7 +402,7 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile, 
 		return false;
 	}
 	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, (flags & NODE_FLAG_BORDERLESS) != 0);
-	toplevel->node->flags = flags | NODE_FLAG_LOCKED;
+	toplevel->node->flags = flags;
 	shale_tree_set_layer(toplevel, layer);
 	/* It has none when it opened in the scratchpad. */
 	shale_foreign_toplevel_create(toplevel);

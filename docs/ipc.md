@@ -358,7 +358,7 @@ shalec scratchpad move [PROFILE]
 - One shows at a time, above all other windows. It hides when another window gets the focus.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
-- `promote` makes the visible one a normal, locked window of this desktop, and `toggle` then focuses it. `demote` puts the
+- `promote` makes the visible one a normal window of this desktop, and `toggle` then focuses it. `demote` puts the
   focused window back, under the profile that it had, else its app id. `move` does the one or the other.
 
 ### `overview` — all windows at a glance
