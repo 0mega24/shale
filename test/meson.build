@@ -419,8 +419,6 @@ if wayland_client.found()
      'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
-    {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
-     'bins': headless + ['INPUT_DRIVER_BIN', 'WAYLAND_CLIENT_BIN']},
     {'name': 'contract_xwayland_toggle', 'prog': 'contract_xwayland_toggle.sh', 'bins': []},
     {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh',
      'bins': ['SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
@@ -512,6 +510,8 @@ if wayland_client.found()
     contract_tests += {'name': 'capture_hidden', 'prog': 'contract/capture_hidden.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
+                       'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'contract_repeat', 'prog': 'contract/repeat.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']

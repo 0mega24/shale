@@ -121,6 +121,8 @@ When `wayland-client` is available, Meson registers:
 - `protocols`: what shale promises a client, one row for each protocol, plus windows, popups and open animations.
   `test/support/wire.py` is the client: it reads the XML of the protocols, so a row is a list of requests and events.
   A protocol error that the row does not name fails it, and at its end each row destroys all its objects;
+- `contract_repeat`: a binding that repeats while its key is held, one row for each option and each end. An idle timer of
+  shale is the clock, so a late machine changes nothing;
 - `capture_hidden`: a captured window goes on when it is hidden, in each way that takes its screen away;
 - `capture_smoke`, `security_context_smoke`;
 - `preview`: a hidden window draws only while the Overview or a recording asks for it;
