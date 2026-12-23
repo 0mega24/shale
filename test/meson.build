@@ -549,6 +549,11 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_commands', 'prog': 'contract/stream_commands.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    foreach seed : range(1, 9)
+      contract_tests += {'name': 'stream_clients_@0@'.format(seed), 'prog': 'contract/stream_clients.py',
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN'],
+                         'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
+    endforeach
     # One test per seed, so they run at once. These six caught every bug that was planted to try the
     # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
     contract_seeds = [9, 15, 21, 22, 26, 28]
