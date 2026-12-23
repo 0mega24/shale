@@ -1438,6 +1438,9 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	shale_pointer_follow(server, true);
 
 	shale_input_activity(server, server->seat);
+	if (shale_trigger_button(server, event)) {
+		return;
+	}
 	if (server->session_locked) {
 		double sx, sy;
 		struct wlr_surface *surface = NULL;
@@ -1549,6 +1552,9 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
 	shale_input_activity(server, server->seat);
+	if (shale_trigger_axis(server, event)) {
+		return;
+	}
 	double speed = shale_input_scroll_speed(server, event->pointer);
 	wlr_seat_pointer_notify_axis(server->seat, event->time_msec, event->orientation,
 				     event->delta * speed,

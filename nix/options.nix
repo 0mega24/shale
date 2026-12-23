@@ -252,7 +252,7 @@ in
     ] "`rule()`: window and layer rules, in this order.";
     binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
       "super+Return" = "ghostty";
-    } "`bind()`: a shell command or a Lua function for each key.";
+    } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
     hooks = list hook [
       {
         on = "session";

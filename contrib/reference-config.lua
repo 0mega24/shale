@@ -30,7 +30,7 @@ config({
     ["pointer_follows_focus"] = false,
     -- boolean: A monitor focus change moves the pointer to the center of that monitor
     ["pointer_follows_monitor"] = false,
-    -- enum: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`
+    -- enum: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over `pointer_action1/2/3`
     ["pointer_modifier"] = "super",
     -- color: Tiled drag/drop preview color
     ["pointer_move_preview_color"] = "#5CC4C4",

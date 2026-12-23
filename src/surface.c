@@ -703,6 +703,7 @@ struct shale_close_snapshot {
 	int buffer_count;
 	struct shale_close_snapshot_buffer buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
 	struct shale_animation_state anim;
+	struct wlr_addon private_mark;
 };
 
 struct close_snapshot_capture_ctx {
@@ -786,6 +787,9 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 		free(snap);
 		return false;
 	}
+	struct shale_toplevel *toplevel = source_root->data;
+	shale_private_mark(&snap->private_mark, &snap->tree->node,
+			   toplevel != NULL && toplevel->is_private);
 	snap->orig_box = box_from;
 	wlr_scene_node_set_position(&snap->tree->node, box_from.x, box_from.y);
 	snap->anim = shale_animation_begin(tracks, duration_ms, curve);
@@ -1811,6 +1815,7 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 		shale_xwayland_reconfigure_decorations(top);
 	}
 	shale_layer_effects_reapply_all(server);
+	shale_private_update(server);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -2089,6 +2094,7 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 }
 
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
+	shale_private_update(toplevel->server);
 	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
 		apply_rule_layer_and_flags(toplevel);
@@ -2353,6 +2359,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
+	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
 	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
@@ -2361,6 +2368,7 @@ static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
+	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
 	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
@@ -2512,10 +2520,11 @@ void shale_capture_answer_waiting(struct shale_server *server) {
 	}
 }
 
-static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
+bool shale_toplevel_capture_create(struct shale_toplevel *toplevel) {
 	/* A persistent X11 menu XID can be temporarily dissociated from its
 	 * wl_surface. Restore its capture scene on associate, not on unlock. */
-	if (toplevel->server->session_locked || !shale_toplevel_surface(toplevel)) {
+	if (toplevel->server->session_locked || toplevel->is_private ||
+	    !shale_toplevel_surface(toplevel)) {
 		return true;
 	}
 	toplevel->image_capture_scene = shale_capture_scene_create();
@@ -2543,7 +2552,7 @@ void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked)
 		if (locked) {
 			shale_toplevel_capture_destroy(toplevel);
 		} else if (toplevel->image_capture_scene == NULL) {
-			if (!toplevel_capture_create(toplevel)) {
+			if (!shale_toplevel_capture_create(toplevel)) {
 				shale_log_error("failed to restore window capture scene");
 			}
 		}
@@ -2580,7 +2589,7 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
-	if (!toplevel_capture_create(toplevel)) {
+	if (!shale_toplevel_capture_create(toplevel)) {
 		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		free(toplevel);

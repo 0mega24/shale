@@ -797,6 +797,16 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                                                 ((-12, 22), (-8, 22), (5, 18), (5, 22)))
                 return outside != edge and above == (255, 0, 0) != inside
             wait_until(popup_placed, 5, 'the input method popup at the text cursor')
+            # The popup shows what is typed into the window, so it is as private as the window
+            shot = capture(env)
+            corner = shot[2].find(bytes((255, 0, 0)) * 8) // 3
+            edge = corner % shot[0] - 8, corner // shot[0] + 22  # of the popup, beside the window
+            assert pixel(shot, *edge) != (0, 0, 0), 'no popup beside the window'
+            ipc('rule', '-a', 'desktop-protocol-test', 'capture=off')
+            shot = capture(env)
+            assert pixel(shot, *edge) == (0, 0, 0), 'the popup of a private window is in the picture'
+            ipc('rule', '-r', 'all')
+            assert popup_placed(), 'the popup is not in the picture without the rule'
             ipc('node', '-t', 'tiled')
             command('ime-keyboard')
             wait_for(ime, ime_log, 'ime-keys=2')
