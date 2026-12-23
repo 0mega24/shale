@@ -791,6 +791,7 @@ struct shale_server {
 	struct wl_list session_lock_surfaces;
 	struct wl_list popups;
 	struct wl_list capture_toplevels; /* XDG and Xwayland, including unmapped */
+	int demand; /* of all windows: 0 = nobody asks for frames of a hidden one */
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
@@ -1130,6 +1131,13 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
+
+	/* The size that the client drew when it answered a configure. */
+	struct shale_answer {
+		uint32_t serial;
+		struct shale_isize size;
+	} answer;
+
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
