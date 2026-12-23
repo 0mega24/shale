@@ -23,10 +23,10 @@ struct window {
 	struct zwlr_layer_surface_v1 *layer;
 	int width, height; /* of the last configure; 0: the client chooses */
 	int drawn_width, drawn_height;
-	int margin;	  /* of the buffer around the window */
-	bool cursor;	  /* blink drew it */
-	bool no_alpha;	  /* the pixels have a color and alpha 0 */
-	bool gpu, linear; /* wayland_gpu.c draws it */
+	int margin;	    /* of the buffer around the window */
+	bool cursor;	    /* blink drew it */
+	bool no_alpha, bar; /* the pixels have a color and alpha 0 */
+	bool gpu, linear;   /* wayland_gpu.c draws it */
 	struct wl_egl_window *egl_window;
 	void *egl_surface;
 	bool suspended;

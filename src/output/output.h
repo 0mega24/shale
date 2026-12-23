@@ -413,6 +413,9 @@ void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
 void shale_private_update(struct shale_server *server);
+/* A client takes a picture of a monitor, and this blur would carry a private pixel into it. */
+bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *blur);
+void shale_private_finish(struct shale_server *server);
 /* The surface belongs to a private window or to a popup of it. */
 bool shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
 /* For a copy of a window outside its own tree. The mark ends with the node. */

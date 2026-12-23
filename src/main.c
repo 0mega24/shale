@@ -332,6 +332,7 @@ static void finish(struct shale_server *server) {
 	shale_protocols_finish(server);
 	shale_input_finish(server);
 	shale_output_finish(server);
+	shale_private_finish(server);
 	wlr_backend_destroy(server->backend);
 	shale_scene_finish(server);
 	wlr_xcursor_manager_destroy(server->cursor_mgr);

@@ -231,12 +231,73 @@ def neighbours(stage, x):
         assert (lit != plain) == (xray == 'off'), f'xray {xray}: {lit} next to the window, {plain} away from it'
         stage.ipc('rule', '-a', 'x', 'capture=off')
         glass = stage.box('x', 150, 60, 4, 4)
-        for what, area, black in (('on it', glass, True), ('next to it', edge, xray == 'off'),
+        for what, area, black in (('on it', glass, True), ('next to it', edge, False),
                                   ('away from it', stage.box('x', 280, 60, 4, 4), False)):
             colors = set(stage.pictures(LEFT, *area).values())
-            assert len(colors) == 1 and (colors == {BLACK}) == black, f'glass {what}, xray {xray}: {colors}'
+            assert colors == {BLACK if black else plain}, f'glass {what}, xray {xray}: {colors}, and {plain} away from it'
             assert not FAKES or stage.shown(LEFT, *area) != BLACK, f'glass {what} on the monitor'
+    # On two monitors, and only one is recorded: the glass has one way for both, or they would draw without an end
+    stage.ipc('rule', '-r', 'all')
+    stage.ipc('rule', '-a', 'c', 'opacity=0.5', 'blur=on', 'blur_xray=off')
+    stage.ipc('rule', '-a', 'x', 'capture=off')
+    stage.do(f'node x -v {1100 - stage.at("x")[0]} 0; node c -v {1200 - stage.at("c")[0]} 0; node c -f')
+    recorder = stage.client()
+    recorder('watch', LEFT, '0', '0', '4', '4')
+    stage.wait(lambda: recorder.take(f'watch {LEFT} {GREY}'), 'the recording')
+    c('draw', 'c')
+    stage.still()
+    recorder.kill()
+    stage.still()
     c('close', 'c')
+
+
+def bars(stage, x):
+    """A bar as that of lattice: a strip, a glass and much transparent room over the windows. Only the private window is
+    black, the glass shows nothing of it, and is as before when nobody takes a picture any more (shale-hu34)."""
+    width = stage.windows()['x']['rectangle']['width']
+    left, top = stage.at('x', 0, 0)
+    stage.do(f'node x -v {500 - left} {40 - top}')
+    stage.open('n', program='X11_TEST_CLIENT_BIN', fixed=True)
+    left, top = stage.at('n', 0, 0)
+    stage.do(f'node n -v {500 - width - 6 - left} {40 - top}')
+    bar = stage.start('bar')
+    bar('layer', 'bar', 'top', '141', 'bar')
+    near, far = (500 + width + 4, 56, 1, 1), (1100, 56, 1, 1)  # of the glass: next to the window, and away from it
+
+    def glass_is(live, why):
+        if FAKES:
+            stage.until(lambda: (stage.shown(LEFT, *near) != stage.shown(LEFT, *far)) == live,
+                        lambda: f'{why}: the glass is {stage.shown(LEFT, *near)}, and {stage.shown(LEFT, *far)} away')
+
+    for strength, xray in (('10', 'auto'), ('3', 'off')):
+        stage.ipc('rule', '-r', 'all')
+        stage.ipc('rule', '-a', 'bar', 'blur=on', f'blur_xray={xray}', 'blur_ignore_transparent=on',
+                  f'blur_strength={strength}')
+        glass_is(True, f'strength {strength}')
+        plain = stage.look(LEFT, *far)
+        assert stage.look(LEFT, *near) != plain, 'without the rule the glass shows the window next to it'
+        stage.ipc('rule', '-a', 'x', 'capture=off')
+        for what, area, color in (('the window', (504, 70, 40, 60), BLACK), ('the strip over it', (504, 4, 40, 24), GREY),
+                                  ('the strip beside it', (460, 4, 36, 24), GREY), ('the neighbour', (460, 70, 30, 60), WHITE),
+                                  ('the desktop', (500 + width + 2, 70, 30, 60), GREY), ('the glass', near, plain)):
+            glass_is(True, f'strength {strength}, before a picture')
+            got = stage.pictures(LEFT, *area)
+            assert set(got.values()) == {color}, f'strength {strength}, {what}: {got}, not {color}'
+        recorder = stage.client()
+        recorder('watch', LEFT, *map(str, near))
+        stage.wait(lambda: recorder.take(f'watch {LEFT} {plain}'), lambda: f'the recording, not {recorder.events}')
+        stage.still()
+        for _ in range(3):  # new content of the bar
+            bar('draw', 'bar')
+        stage.still()
+        assert not [event for event in recorder.events if 'watch' in event], f'the glass changed: {recorder.events}'
+        recorder.kill()
+        glass_is(True, 'after the recording')
+    # A mirror takes the frame of the monitor and is no picture
+    stage.ipc('monitor', RIGHT, '--mirror', LEFT)
+    bar('draw', 'bar')
+    stage.still()
+    glass_is(True, 'with a mirror')
 
 
 def appears(stage, x):
@@ -345,7 +406,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, BLACK, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, neighbours, appears, moves, shapes, zoom, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, neighbours, bars, appears, moves, shapes, zoom, ends)}
 
 
 def main(stage, part):
