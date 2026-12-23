@@ -92,7 +92,7 @@ static const struct wlr_addon_interface content_surface_impl = {
     .destroy = content_surface_destroy,
 };
 
-static bool scale_animating(const struct shale_toplevel *toplevel) {
+bool shale_toplevel_scale_animating(const struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE);
 }
 
@@ -164,7 +164,7 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	struct shale_dpoint point = {*sx, *sy};
 	if (shale_toplevel_hiding(content->toplevel) ||
-	    (scale_animating(content->toplevel) &&
+	    (shale_toplevel_scale_animating(content->toplevel) &&
 	     !rest_content_contains(buffer, content->toplevel, point))) {
 		return false;
 	}
@@ -181,7 +181,7 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 }
 
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel) {
-	if (scale_animating(toplevel)) {
+	if (shale_toplevel_scale_animating(toplevel)) {
 		toplevel->server->pointer_rebase_due = true;
 	} else {
 		shale_pointer_rebase(toplevel->server);
@@ -204,12 +204,17 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
 	struct wlr_surface *surface = shale_toplevel_surface(top);
 	struct wlr_box box = rest_content_box(top);
 	return surface != NULL && wlr_box_contains_point(&box, x, y) &&
-	       (scale_animating(top) || awaits_size(top, surface));
+	       (shale_toplevel_scale_animating(top) || awaits_size(top, surface));
 }
 
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y) {
 	struct wlr_box box = rest_content_box(top);
-	struct wlr_box geo = content_geometry(top, shale_toplevel_surface(top));
+	struct wlr_surface *surface = shale_toplevel_surface(top);
+	struct wlr_box geo = content_geometry(top, surface);
+	if (!awaits_size(top, surface)) { /* it keeps its size, in the middle of the box */
+		box.x += rest_pad(geo.width, box.width);
+		box.y += rest_pad(geo.height, box.height);
+	}
 	return (struct shale_dpoint){x - box.x + geo.x, y - box.y + geo.y};
 }
 
@@ -371,7 +376,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	}
 	/* Scale only inside a scale animation; at rest a client that keeps its own size is drawn
 	 * at native size, centered when smaller and clipped when larger, never stretched. */
-	bool animating = scale_animating(toplevel);
+	bool animating = shale_toplevel_scale_animating(toplevel);
 	struct content_transform_ctx ctx = {
 	    .toplevel = toplevel,
 	    .surface = surface,
@@ -404,7 +409,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 /* Clips the content to its new box at once: the client can take a while to draw the new size. */
 void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content) {
 	shale_toplevel_set_position(toplevel, content.x, content.y);
-	if (!scale_animating(toplevel)) {
+	if (!shale_toplevel_scale_animating(toplevel)) {
 		sync_toplevel_content(toplevel, content.width, content.height, true);
 	}
 }
@@ -435,7 +440,7 @@ static struct wlr_box anim_frame_box(const struct shale_animation_state *anim, d
 
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 						   struct wlr_box fallback) {
-	if (toplevel == NULL || !scale_animating(toplevel)) {
+	if (toplevel == NULL || !shale_toplevel_scale_animating(toplevel)) {
 		return fallback;
 	}
 	bool done;
@@ -952,7 +957,8 @@ static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *
 static struct shale_animation_state *replace_animation(struct shale_toplevel *toplevel,
 						       const struct shale_anim_kind_spec *spec,
 						       uint32_t tracks, struct wlr_box box) {
-	bool unplaced = scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
+	bool unplaced =
+	    shale_toplevel_scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
 	toplevel->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
 	if (unplaced) {
 		animation_apply_box(toplevel, box);
