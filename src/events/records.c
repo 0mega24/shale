@@ -174,7 +174,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	}
 	r->identifier = text_or_empty(r->identifier);
 	r->maximized = toplevel->maximized;
-	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+	r->visible = shale_toplevel_is_visible(toplevel);
 	r->layer = toplevel->layer;
 	r->flags = toplevel->flags;
 	r->private = toplevel->is_private;

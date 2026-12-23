@@ -6,8 +6,8 @@
  * - panel OUTPUT: the monitor that the touch panel belongs to; without a name: not known
  * - pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for each axis
  * - pad attach, pad ring
- * - swipe|pinch|hold begin FINGERS|end|cancel, swipe|pinch update DX DY SCALE; each number has a
- * default
+ * - swipe|pinch|hold begin FINGERS, swipe update DX DY TIME, pinch update DX DY SCALE,
+ *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
  * - lid|tablet_mode on|off
  * - unplug: the panel, the pen, the pad and the lid go away
@@ -123,7 +123,7 @@ static void pen_do(const char *what, double x, double y) {
 		struct wlr_pointer_##kind##_begin_event begin = {                                  \
 		    .pointer = &touchpad, .time_msec = 10, .fingers = fingers};                    \
 		struct wlr_pointer_##kind##_end_event end = {                                      \
-		    .pointer = &touchpad, .time_msec = 12, .cancelled = what[0] == 'c'};           \
+		    .pointer = &touchpad, .time_msec = time, .cancelled = what[0] == 'c'};         \
 		if (strcmp(what, "begin") == 0) {                                                  \
 			wl_signal_emit_mutable(&touchpad.events.kind##_begin, &begin);             \
 		} else if (strcmp(what, "end") == 0 || strcmp(what, "cancel") == 0) {              \
@@ -141,6 +141,12 @@ static void gesture(char kind, const char *what, struct gesture_numbers by) {
 	if (!step && by.dx > 0) {
 		fingers = (uint32_t)by.dx;
 	}
+	uint32_t time = 11;
+	if (kind == 's' && step && by.scale > 0) {
+		time = (uint32_t)by.scale;
+	} else if (!step) {
+		time = by.dx > 0 ? (uint32_t)by.dx : 12;
+	}
 	if (by.dx == 0 && by.dy == 0 && by.scale == 0) {
 		by = (struct gesture_numbers){2.5, -1, 1.5};
 	}
@@ -152,7 +158,7 @@ static void gesture(char kind, const char *what, struct gesture_numbers by) {
 		GESTURE(hold);
 	}
 	struct wlr_pointer_swipe_update_event swipe = {
-	    .pointer = &touchpad, .time_msec = 11, .fingers = 3, .dx = by.dx, .dy = by.dy};
+	    .pointer = &touchpad, .time_msec = time, .fingers = 3, .dx = by.dx, .dy = by.dy};
 	struct wlr_pointer_pinch_update_event pinch = {.pointer = &touchpad,
 						       .time_msec = 11,
 						       .fingers = 3,

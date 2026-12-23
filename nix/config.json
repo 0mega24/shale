@@ -189,6 +189,12 @@
    "help": "Remove outer gaps in monocle"
   },
   {
+   "key": "gestures.follow",
+   "type": "bool",
+   "default": "false",
+   "help": "Three fingers to the side pull the next workspace in; see [gestures](ipc.md)"
+  },
+  {
    "key": "idle.dim_color",
    "type": "color",
    "default": "#00000090",

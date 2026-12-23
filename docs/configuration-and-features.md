@@ -58,6 +58,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.click_method` | enum | empty | Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none` |
 | `input.middle_emulation` | boolean | empty | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | The touchpad does nothing while you type |
+| `gestures.follow` | boolean | `false` | Three fingers to the side pull the next workspace in; see [gestures](ipc.md) |
 | `input.tablet_output` | output name | empty | Map tablets to one output; empty uses the whole layout |
 | `cursor.theme` | XCursor theme | empty | Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default |
 | `cursor.size` | integer px | `24` | Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later |
@@ -158,6 +159,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `rule()` state, workspace, flags and the other options | Next window |
 | `workspace()` | At once ([see below](#workspaces-and-monitors)) |
 | `idle()` | At once. The idle time starts again, and a dimmed or dark monitor lights up |
+| `gestures.follow` | Next swipe |
 | `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
 | `preview.max_fps` | At once |

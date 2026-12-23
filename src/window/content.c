@@ -120,7 +120,8 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 	struct shale_dpoint point = {*sx, *sy};
 	int x, y;
 	wlr_scene_node_coords(&buffer->node, &x, &y);
-	if (shale_toplevel_hiding(content->toplevel) ||
+	/* What passes below a pointer that rests gets nothing. */
+	if (shale_toplevel_hiding(content->toplevel) || content->toplevel->slide.active ||
 	    (shale_toplevel_scale_animating(content->toplevel) &&
 	     !rest_contains(content->toplevel, x + point.x, y + point.y))) {
 		return false;

@@ -286,7 +286,7 @@ void shale_pointer_return(struct shale_server *server) {
 static void pointer_lookup(struct shale_server *server, bool press) {
 	if ((!server->pointer_rebase_due && !press) ||
 	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
-	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
+	    server->overview.phase != SHALE_OVERVIEW_HIDDEN || server->workspace_swipe.active ||
 	    server->seat->pointer_state.button_count > 0) {
 		return;
 	}
@@ -353,10 +353,17 @@ void shale_pointer_rebase_if_due(struct shale_server *server) {
 
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) {
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;
+	x += toplevel->slide.x;
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
 		shale_pointer_geometry_changed(toplevel);
 	}
+}
+
+void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x) {
+	struct wlr_scene_node *node = &toplevel->scene_tree->node;
+	wlr_scene_node_set_position(node, node->x + x - toplevel->slide.x, node->y);
+	toplevel->slide.x = x;
 }
 
 /* Whether the pointer may change the focus, or the focus the pointer. */

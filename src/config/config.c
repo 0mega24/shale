@@ -44,6 +44,7 @@ static const struct default_kv defaults[] = {
     {"input.tablet_output", "", CONFIG_STRING},
     {"input.tap_to_click", "true", CONFIG_BOOL},
     {"input.drag_lock", "", CONFIG_BOOL},
+    {"gestures.follow", "false", CONFIG_BOOL},
     {"input.natural_scroll", "", CONFIG_BOOL},
     {"input.left_handed", "", CONFIG_BOOL},
     {"input.accel_speed", "", CONFIG_DOUBLE},

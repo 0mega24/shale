@@ -209,6 +209,19 @@ bool shale_subspace_shown(const struct shale_subspace *d) {
 	return d != NULL && d->monitor != NULL && (d->beside || d->monitor->subspace == d);
 }
 
+struct shale_subspace *shale_subspace_neighbour(struct shale_server *server,
+						struct shale_subspace *d, bool forward) {
+	struct shale_subspace *next = d == NULL ? NULL : forward ? d->next : d->prev;
+	if (next != NULL || !forward || (d != NULL && d->monitor == server->nowhere)) {
+		return next;
+	}
+	next = server->nowhere->subspace_head;
+	while (next != NULL && !shale_placement_is_unopened(server, next)) {
+		next = next->next;
+	}
+	return next;
+}
+
 struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx, double ly) {
 	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
 	if (m == NULL || m->subspace == NULL) {
@@ -357,6 +370,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 
 void shale_subspace_set_visible(struct shale_server *server, struct shale_subspace *d,
 				bool visible) {
+	shale_workspace_swipe_stop(server);
 	shale_subspace_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
@@ -572,6 +586,8 @@ bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d) 
 	if (!shale_monitor_live(d->monitor) && !can_open) {
 		return false;
 	}
+	/* Showing the workspace opens one part of it at most, and that can be another one. */
+	shale_placement_open(server, d);
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
 	if (shale_subspace_shown(d)) {

@@ -123,6 +123,10 @@ config({
     -- number: Initial floating width; invalid ratios fall back to default
     ["floating.width_ratio"] = 0.5,
 
+    -- gestures
+    -- boolean: Three fingers to the side pull the next workspace in; see [gestures](ipc.md)
+    ["gestures.follow"] = false,
+
     -- idle
     -- color: Internal full-scene idle dim overlay
     ["idle.dim_color"] = "#00000090",

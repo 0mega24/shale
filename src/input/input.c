@@ -22,6 +22,7 @@
 void shale_input_note_user_action(struct shale_server *s) {
 	s->last_user_action_msec = shale_now_msec();
 	s->user_actions++;
+	shale_workspace_swipe_finish(s);
 }
 
 void shale_input_activity(struct shale_server *s, struct wlr_seat *seat) {
@@ -128,6 +129,7 @@ static void record_destroyed(struct wl_listener *listener, void *data) {
 	struct shale_server *s = record->server;
 	wl_list_remove(&record->destroy.link);
 	wl_list_remove(&record->link);
+	shale_gestures_forget_device(s, record->device);
 	free(record);
 	shale_input_update_capabilities(s);
 }

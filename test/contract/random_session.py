@@ -4,7 +4,7 @@ shale lists it exactly once, it has what its rule and the user gave it, the focu
 monitor or on none, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
 get the focus. A scene in which nothing changes draws no frame, also in the overview, under the move hints, with
-a mirror and while it is locked.
+a mirror and while it is locked. Many steps run while three fingers pull another workspace in.
 
 random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
 check its own model after each command, and the sanitizer build stops at the first memory error."""
@@ -22,6 +22,8 @@ from stream import Stream  # noqa: E402
 SEED = int(os.environ.get('RANDOM_SEED') or sys.argv[1])
 STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 150
 MAX_WINDOWS = 7
+# The release build has no touchpad.
+SHIMS = [os.environ[name] for name in ('FAKE_EDID_SO', 'FAKE_INPUT_SO') if name in os.environ]
 # A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md).
 CELLS = SEED % 2 == 0
 # The name of a window starts with its kind, and the rule goes by the name.
@@ -44,7 +46,7 @@ def lua(value):
     return f'"{value}"' if isinstance(value, str) else str(value).lower()
 
 
-CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
+CONFIG = 'config("gestures.follow", true)\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
@@ -87,8 +89,9 @@ class Window:
 
 
 class Walk:
-    def __init__(self, session, rng):
+    def __init__(self, session, rng, touchpad):
         self.session = session
+        self.touchpad = touchpad
         self.rng = rng
         self.windows = {}
         self.opened = 0
@@ -156,6 +159,17 @@ class Walk:
             self.ipc(*args)
         except Failed:
             return False
+        return True
+
+    def fingers(self, *lines):
+        os.write(self.touchpad, ''.join(line + '\n' for line in lines).encode())
+        self.session.ipc('query', '-M')  # shale has read them
+
+    def swipe(self):
+        """Often three fingers pull another workspace in while a step runs. The release returns it, or takes it."""
+        if len(SHIMS) < 2 or self.route.random() < 0.5:
+            return False
+        self.fingers('swipe begin 3', f'swipe update {self.route.choice((-900, -500, 100, 900))} 0 100')
         return True
 
     # --- the rules
@@ -666,22 +680,27 @@ def main():
     rng = random.Random(SEED)
     edid = Path(os.environ['TMPDIR'], 'edid')
     edid.write_text(MONITORS[0])
+    pipe = Path(os.environ['TMPDIR'], 'input')
+    os.mkfifo(pipe)
     done = []
     try:
-        with Session(CONFIG + workspaces(FIRST_LINES), FAKE_EDID=str(edid), LD_PRELOAD=os.environ['FAKE_EDID_SO'],
+        with Session(CONFIG + workspaces(FIRST_LINES), FAKE_EDID=str(edid), FAKE_INPUT=str(pipe), LD_PRELOAD=':'.join(SHIMS),
                      WLR_HEADLESS_OUTPUTS='1') as session:
             session.x11_display()
-            walk = Walk(session, rng)
+            walk = Walk(session, rng, os.open(pipe, os.O_RDWR))
             while len(done) < STEPS:
                 step = rng.choices(list(STEP_WEIGHTS), STEP_WEIGHTS.values())[0]
                 done.append(step.__name__)
                 drawn = walk.draw_recorded()
+                swipes = step is not Walk.click and walk.swipe()  # a click in a swipe is for no window
                 result = step(walk)
+                if swipes:
+                    walk.fingers('swipe end 400')
                 walk.check_recorded(drawn)
-                if result is False:
+                if result is False and not swipes:
                     done.pop()
                     continue
-                done[-1] = f'{step.__name__} {result}'
+                done[-1] = f'{step.__name__} {result}{" in a swipe" * swipes}'
                 walk.check()
                 if len(done) % 10 == 0:
                     walk.check_rest(done[-1])

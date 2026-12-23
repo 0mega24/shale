@@ -201,6 +201,9 @@ struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
 bool shale_gestures_init(struct shale_server *server);
 void shale_gestures_finish(struct shale_server *server);
 void shale_gestures_cancel(struct shale_server *server);
+/* A swipe that is followed does not get its end from a touchpad that is gone. */
+void shale_gestures_forget_device(struct shale_server *server,
+				  const struct wlr_input_device *device);
 
 /* input.c */
 void shale_input_init(struct shale_server *server);
@@ -297,6 +300,8 @@ void shale_pointer_rebase(struct shale_server *server);
 void shale_pointer_rebase_if_due(struct shale_server *server);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
+/* The place stays, and the picture is so far to the right of it. */
+void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x);
 /* Call after a change of the focused window or monitor. When the current event is done, the
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */

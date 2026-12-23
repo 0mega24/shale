@@ -28,6 +28,7 @@ ROWS = {
     'its monitor is away and it is parked': (PARK, 'subspace b2, subspace c2, subspace a1, unplug', ['b2', 'a1']),
     'the monitor of the focused one goes': ({}, 'subspace b1, subspace c1, unplug', ['c1', 'b1']),
     'the parts of a workspace are one, also when the monitor changes': (BOTH, 'subspace c1, subspace both, monitor b', ['c1', 'both', 'c1']),
+    'a part that nobody opened so far': ({'a2': 'workspace("a1", {"any"})\n'}, 'subspace next', [None]),
     'only what is there comes back with its monitor': (PARK, 'subspace c2, subspace a2, unplug, plug', ['c2', 'a2']),
 }
 MONITORS = {

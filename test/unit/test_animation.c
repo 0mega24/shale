@@ -201,6 +201,70 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	CHECK(!(open.tracks & SHALE_ANIM_TRACK_SCALE));
 }
 
+struct swipe_case {
+	const char *name;
+	double steps[4]; /* what the fingers move, in 10 ms each, of a distance of 100 */
+	uint32_t rest;	 /* ms from the last step to the release */
+	bool closed;
+	bool goes;
+};
+
+/* Where a swipe goes, and that it gets there without a jump, a step back or a way past the end. */
+static void test_swipe(void) {
+	static const struct swipe_case cases[] = {
+	    {"slow, more than half", {20, 20, 20, 1}, 100, false, true},
+	    {"slow, less than half", {20, 10, 10, 1}, 100, false, false},
+	    {"short and fast", {2, 4, 8, 8}, 0, false, true},
+	    {"short and fast, in two events", {0, 0, 2, 4}, 0, false, true},
+	    {"far, and fast back", {80, -10, -10, -10}, 0, false, false},
+	    {"short, fast, and then at rest", {2, 4, 8, 8}, 100, false, false},
+	    {"past the end", {60, 60, 60, 1}, 0, false, true},
+	    {"back past the start", {-20, -20, -20, -20}, 0, false, false},
+	    {"far where nothing is", {40, 40, 40, 40}, 0, true, false},
+	    {"a jerk where nothing is", {0, 0, 0, 1000}, 0, true, false},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		const struct swipe_case *c = &cases[i];
+		struct shale_swipe swipe = {.distance = 100, .open = !c->closed};
+		uint32_t now = UINT32_MAX - 20; /* the clock wraps in the swipe */
+		double moved = 0;
+		for (int k = 0; k < 4; k++) {
+			shale_swipe_move(&swipe, c->steps[k], now += 10);
+			moved += c->steps[k] / 100;
+			double at = shale_swipe_progress(&swipe, now);
+			CHECK(at > -0.1 && at < 1.1);
+			if (!c->closed && moved >= 0 && moved <= 1) {
+				CHECK_NEAR(at, moved, 1e-9); /* one to one */
+			}
+		}
+		double before = shale_swipe_progress(&swipe, now);
+		double speed = c->rest == 0 ? swipe.speed : 0;
+		now += c->rest;
+		shale_swipe_release(&swipe, now, now);
+		if (swipe.goes != c->goes) {
+			fprintf(stderr, "FAIL %s: it goes %s\n", c->name,
+				swipe.goes ? "on" : "back");
+			failures++;
+		}
+		double end = swipe.goes ? 1 : 0, last = before;
+		CHECK_NEAR(shale_swipe_progress(&swipe, now), before, 1e-9);
+		if (speed * (end - before) >
+		    0.0015 * fabs(end - before)) { /* on with the same speed */
+			CHECK_NEAR(shale_swipe_progress(&swipe, now + 1) - before, speed,
+				   fabs(speed) / 10);
+		}
+		int ms = 0;
+		for (; shale_swipe_settles(&swipe, now + (uint32_t)ms); ms++) {
+			double at = shale_swipe_progress(&swipe, now + (uint32_t)ms);
+			CHECK(fabs(end - at) <= fabs(end - last) + 1e-6);
+			CHECK((end - at) * (end - before) >= -1e-6);
+			last = at;
+		}
+		CHECK(ms >= 40 && ms <= 250);
+		CHECK_NEAR(shale_swipe_progress(&swipe, now + (uint32_t)ms), end, 1e-9);
+	}
+}
+
 struct opacity_timing_case {
 	const char *name;
 	double want;
@@ -261,6 +325,7 @@ static void test_begin_fields(void) {
 
 int main(void) {
 	test_linear();
+	test_swipe();
 	test_ease_out_smoothstep();
 	test_cubic_bezier_endpoints();
 	test_bezier_x_solver_monotonic();
