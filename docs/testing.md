@@ -116,6 +116,9 @@ When `wayland-client` is available, Meson registers:
 
 - `parts_monitor`, `parts_ipc`, `parts_workspaces`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
 - `multimonitor`, `three_monitor`;
+- `replug` (`test/contract/replug.py`): four monitors with windows of each kind go and come back. A second session gets the
+  same steps of a user and no dock, and at the end of a row both have the same state in the event stream. With a seed the
+  steps are random: `replug.py 7 25` is seed 7 with 25 rounds;
 - `floating_close`, `exit_check`;
 - `commands`: what shale promises a script. A row is commands with their answer, the tree afterwards as a picture
   (`a|(b/c)`), the focus, the place and flags of a window, and the error of a mistake. Names stand for ids;

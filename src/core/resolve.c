@@ -508,6 +508,10 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 		result->focus = newest->id;
 	}
 	focus = shale_window_find(model, result->focus);
+	if (focus != NULL && shale_window_is_guest(focus, result)) {
+		last = NULL; /* a sticky one has the focus in the subspace where it is seen */
+		newest = NULL;
+	}
 	if (focus != NULL && focus->subspace != 0 &&
 	    result->subspaces[shale_id_row(focus->subspace)].visible) {
 		result->focus_subspace = focus->subspace;

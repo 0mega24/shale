@@ -571,9 +571,7 @@ class Walk:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
             counts = corner and (w['state'] in ('floating', 'fullscreen')
                                  or w['monitor']['id'] not in full)
-            # A sticky window is on the whole workspace, and shale can name another part of it than before.
-            subspace = w['subspace']['name' if 'sticky' in self.windows[w['app_id']].flags else 'id']
-            places[w['app_id']] = (w['state'], subspace, w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
+            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.monitors():
             places[m['connector']] = (self.session.ipc('query', '--subspaces', '-m', m['name']).split(), sorted(

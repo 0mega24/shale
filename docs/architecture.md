@@ -229,6 +229,8 @@ and its profile moves it after that. A client that takes another size while it i
 
 A sticky window belongs to one subspace in core. While its monitor shows another one, its floating entry is on that subspace
 (`visits`), so each part of the shell sees it there, and core keeps the old subspace until the window stops being sticky.
+When two subspaces share the monitor, it is the one at home there, also after a replug. With the focus on the window, that
+one is the focused subspace, and it keeps the window when `sticky` goes off.
 
 **Last output.** When the last output goes away, each subspace stays on the monitor that it is on, with every
 window. The next output decides as each other one.

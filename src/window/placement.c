@@ -605,18 +605,7 @@ struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
 	return from_core(model->now.windows[shale_id_row(toplevel->id)].box);
 }
 
-/* The subspace that its monitor shows. Side by side with a guest, the one from the same home. */
-static struct shale_subspace *shown_instead_of(struct shale_server *server,
-					       const struct shale_subspace *own) {
-	for (struct shale_subspace *d = own->monitor->subspace_head; d != NULL; d = d->next) {
-		if (d->home == own->home && place_of(server, d)->visible) {
-			return d;
-		}
-	}
-	return own->monitor->subspace;
-}
-
-/* A sticky window is in the subspace that its monitor shows. */
+/* A sticky window is in the subspace that its monitor shows, the one at home before a guest. */
 static void place_sticky(struct shale_server *server, struct shale_toplevel *toplevel,
 			 const struct shale_subspace *d, void *data) {
 	(void)data;
@@ -629,7 +618,12 @@ static void place_sticky(struct shale_server *server, struct shale_toplevel *top
 	entry->visits = 0;
 	if (dest != NULL && !place_of(server, dest)->visible && shale_monitor_live(dest->monitor) &&
 	    dest->monitor->subspace != NULL) {
-		dest = shown_instead_of(server, dest);
+		const struct shale_arrangement *now = &server->model.now;
+		shale_id monitor = place_of(server, dest)->monitor;
+		dest = shale_placement_subspace(
+		    server, shale_core_subspace_find_for(
+				&server->model, now, now->monitors[shale_id_row(monitor)].workspace,
+				monitor));
 		entry->visits = dest->id;
 	}
 	if (dest == NULL || dest == d) {
