@@ -371,7 +371,8 @@ def render_lua(keys):
             kind = doc.get('type') or '/'.join(entry['types']) or 'string'
             if note:
                 lines.append(f'    -- {kind}: {note}')
-            lines.append(f'    [{json.dumps(entry["key"])}] = {lua_value(entry["default"], entry["types"])},')
+            types = entry['types'] + ['double'] * (kind == 'number')
+            lines.append(f'    [{json.dumps(entry["key"])}] = {lua_value(entry["default"], types)},')
         lines.append('')
     if lines[-1] == '':
         lines.pop()

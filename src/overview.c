@@ -531,7 +531,8 @@ static void apply_card_box(struct shale_server *server, struct shale_overview_ca
 				    clamp_int((int)lround(buffer->clip.width * sx), 1, INT_MAX),
 				.height =
 				    clamp_int((int)lround(buffer->clip.height * sy), 1, INT_MAX),
-			    });
+			    },
+			    buffer->scene_buffer->corners);
 		}
 		wlr_scene_buffer_set_opacity(
 		    buffer->scene_buffer, (float)clamp_double(buffer->opacity * opacity, 0.0, 1.0));

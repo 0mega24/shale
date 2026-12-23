@@ -41,10 +41,16 @@ static const struct default_kv defaults[] = {
     {"keyboard.numlock", "false", CONFIG_BOOL},
     {"input.tablet_output", "", CONFIG_STRING},
     {"input.tap_to_click", "true", CONFIG_BOOL},
-    {"input.natural_scroll", "false", CONFIG_BOOL},
-    {"input.left_handed", "false", CONFIG_BOOL},
-    {"input.accel_speed", "0", CONFIG_DOUBLE},
-    {"input.accel_profile", "adaptive", CONFIG_CHOICE},
+    {"input.drag_lock", "", CONFIG_BOOL},
+    {"input.natural_scroll", "", CONFIG_BOOL},
+    {"input.left_handed", "", CONFIG_BOOL},
+    {"input.accel_speed", "", CONFIG_DOUBLE},
+    {"input.accel_profile", "", CONFIG_CHOICE},
+    {"input.scroll_method", "", CONFIG_CHOICE},
+    {"input.scroll_speed", "1", CONFIG_DOUBLE},
+    {"input.click_method", "", CONFIG_CHOICE},
+    {"input.middle_emulation", "", CONFIG_BOOL},
+    {"input.disable_while_typing", "", CONFIG_BOOL},
     {"render.allow_tearing", "false", CONFIG_BOOL},
     {"cursor.theme", "", CONFIG_STRING},
     {"cursor.size", "24", CONFIG_CURSOR_SIZE},
@@ -156,10 +162,10 @@ static const struct number_range {
 	double min, max;
 } ranges[] = {
     {"keyboard.repeat_rate", 0, 1000},	{"keyboard.repeat_delay_ms", 0, 60000},
-    {"input.accel_speed", -1, 1},	{"border_width", 0, 10000},
-    {"window_gap", 0, 10000},		{"window_gap_inner", 0, 10000},
-    {"shadow.offset_x", -10000, 10000}, {"shadow.offset_y", -10000, 10000},
-    {"preview.max_fps", 1, 1000},
+    {"input.accel_speed", -1, 1},	{"input.scroll_speed", 0, 100},
+    {"border_width", 0, 10000},		{"window_gap", 0, 10000},
+    {"window_gap_inner", 0, 10000},	{"shadow.offset_x", -10000, 10000},
+    {"shadow.offset_y", -10000, 10000}, {"preview.max_fps", 1, 1000},
 };
 
 /* The words of the settings and rule options that take one of a few, also for the Nix enums. */
@@ -168,6 +174,9 @@ static const struct choice {
 	const char *words;
 } choices[] = {
     {"input.accel_profile", "adaptive flat"},
+    {"input.scroll_method", "none two_finger edge on_button_down"},
+    {"input.click_method", "none button_areas clickfinger"},
+    {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */
     {"presel_feedback_mode", "retile overlay"},
     {"blur.tiled_backdrop", "wallpaper exact"},
     {"overview.mode", "expose switch"},
@@ -314,6 +323,10 @@ static bool check_choice(struct shale_config_kv kv, char *err, size_t errlen) {
 		}
 	}
 	size_t len = strlen(kv.value);
+	const char *fallback = shale_config_default(kv.key);
+	if (len == 0 && fallback != NULL && fallback[0] == '\0') {
+		return true; /* not set */
+	}
 	for (const char *word = words; *word != '\0'; word += strspn(word, " ")) {
 		size_t word_len = strcspn(word, " ");
 		if (word_len == len && strncmp(word, kv.value, len) == 0) {
@@ -359,6 +372,29 @@ bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen
 	return false;
 }
 
+/* The start of a key that is for one input device: "device:<name>:input.KEY", or
+ * "device:type:<type>:input.KEY". */
+#define DEVICE_SCOPE "device:"
+
+/* The key inside a device key, or NULL with the reason in err. A name can hold ':'. */
+static const char *device_base(const char *key, char *err, size_t errlen) {
+	const char *base = strrchr(key, ':') + 1;
+	if (strncmp(base, "input.", 6) != 0 || strcmp(base, "input.tablet_output") == 0) {
+		snprintf(err, errlen, "'%s' is not a setting of one device", base);
+		return NULL;
+	}
+	const char *type = key + strlen(DEVICE_SCOPE "type:");
+	/* A device can have the name "type". */
+	if (strncmp(key, DEVICE_SCOPE "type:", strlen(DEVICE_SCOPE "type:")) == 0 && base > type) {
+		char word[32];
+		snprintf(word, sizeof(word), "%.*s", (int)(base - 1 - type), type);
+		if (!check_choice((struct shale_config_kv){"type", word}, err, errlen)) {
+			return NULL;
+		}
+	}
+	return base;
+}
+
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	const char *key = kv.key;
 	const char *value = kv.value;
@@ -380,6 +416,12 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 		if (rest != NULL) {
 			base = rest + 1;
 			break;
+		}
+	}
+	if (strncmp(key, DEVICE_SCOPE, strlen(DEVICE_SCOPE)) == 0) {
+		base = device_base(key, err, errlen);
+		if (base == NULL) {
+			return false;
 		}
 	}
 	enum config_type type;
@@ -479,9 +521,12 @@ void shale_config_finish(struct shale_server *server) {
 
 void shale_config_reset(struct shale_server *server) {
 	shale_config_finish(server);
+	server->config.defer_input = true; /* the devices read them all */
 	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
 		shale_config_set(server, defaults[i].key, defaults[i].value);
 	}
+	server->config.defer_input = false;
+	shale_input_reconfigure(server);
 }
 
 /* The result borrows config storage; copy it before changes or reset. */
@@ -508,8 +553,13 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 	bool previous_lua = e->from_lua;
 	snprintf(e->value, sizeof(e->value), "%s", value);
 	e->from_lua = from_lua;
-	if ((!strncmp(key, "keyboard.", 9) || !strncmp(key, "input.", 6)) &&
-	    !server->config.defer_input && !shale_input_reconfigure(server)) {
+	bool device_key =
+	    strncmp(key, "input.", 6) == 0 || strncmp(key, DEVICE_SCOPE, strlen(DEVICE_SCOPE)) == 0;
+	if (device_key && !server->config.defer_input) {
+		shale_input_configure_devices(server);
+	}
+	if (strncmp(key, "keyboard.", 9) == 0 && !server->config.defer_input &&
+	    !shale_input_reconfigure(server)) {
 		snprintf(e->value, sizeof(e->value), "%s", previous);
 		e->from_lua = previous_lua;
 		return false;
@@ -601,6 +651,25 @@ const char *shale_config_get_for_role(struct shale_server *server, const char *r
 		}
 	}
 	return shale_config_get(server, key);
+}
+
+void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key) {
+	snprintf(out, SHALE_SCOPED_KEY_SIZE, DEVICE_SCOPE "%s:%s", match, key);
+}
+
+const char *shale_config_get_for_device(struct shale_server *server,
+					struct shale_config_device device, const char *key) {
+	char scoped[SHALE_SCOPED_KEY_SIZE];
+	shale_config_device_key(scoped, device.name, key);
+	const char *value = shale_config_get(server, scoped);
+	if (value == NULL && device.type != NULL) {
+		snprintf(scoped, sizeof(scoped), DEVICE_SCOPE "type:%s:%s", device.type, key);
+		value = shale_config_get(server, scoped);
+	}
+	if (value == NULL) {
+		value = shale_config_get(server, key);
+	}
+	return value;
 }
 
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,

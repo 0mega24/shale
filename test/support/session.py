@@ -14,10 +14,28 @@ from pathlib import Path
 
 HANG = 30  # seconds without the answer: shale or a client hangs. No result depends on it.
 LOG_TAIL = 60
+# Meson ends a test with SIGTERM: leave through __exit__, which stops the programs.
+signal.signal(signal.SIGTERM, lambda *_: sys.exit('ended by SIGTERM'))
 
 
 class Failed(Exception):
     """shale answered a command with an error."""
+
+
+def own_processes():
+    """The name of each process of this test: only they have its mount namespace. Without isolate.sh that is every
+    process of the user, and the tests stop and kill what they get here."""
+    own = os.readlink('/proc/self/ns/mnt')
+    if os.environ.get('SHALE_TEST_NAMESPACE') != own:
+        sys.exit('not isolated: run it by make, or as test/support/isolate.sh python3 TEST')
+    found = {}
+    for process in Path('/proc').glob('[0-9]*'):
+        try:
+            if os.readlink(process/'ns/mnt') == own:
+                found[int(process.name)] = (process/'comm').read_text().strip()
+        except OSError:  # it ended, or belongs to another user
+            pass
+    return found
 
 
 class Client:

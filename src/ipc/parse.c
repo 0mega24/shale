@@ -983,6 +983,8 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			out->roles = true;
 		} else if (flag_is(a, "-G", "--groups")) {
 			out->groups = true;
+		} else if (strcmp(a, "--devices") == 0) {
+			out->devices = true;
 		} else if (strcmp(a, "--json") == 0) {
 			out->json = true;
 		} else if (strcmp(a, "-m") == 0) {
@@ -1016,11 +1018,11 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 	}
 	if (!out->nodes && !out->desktops && !out->monitors && !out->tree && !out->history &&
 	    !out->stack && !out->windows && !out->effects && !out->perf && !out->blur &&
-	    !out->roles && !out->groups) {
+	    !out->roles && !out->groups && !out->devices) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
 			 "-N/-D/-M/-T/-H/-S/-R/-G/--windows/--effects/--perf/"
-			 "--blur");
+			 "--blur/--devices");
 		return false;
 	}
 	return true;
@@ -1091,6 +1093,17 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 		out->scope_is_role = true;
 		if (!copy_arg(out->scope_role_name, sizeof(out->scope_role_name), argv[i], err,
 			      errlen)) {
+			return false;
+		}
+		i++;
+	} else if (i < argc && strcmp(argv[i], "-i") == 0) {
+		if (!take_arg(argc, &i, "-i requires the name of an input device or type:TYPE", err,
+			      errlen) ||
+		    !copy_arg(out->device, sizeof(out->device), argv[i], err, errlen)) {
+			return false;
+		}
+		if (out->device[0] == '\0') {
+			snprintf(err, errlen, "the name of the input device is empty");
 			return false;
 		}
 		i++;

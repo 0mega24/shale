@@ -37,13 +37,13 @@ config({
     -- integer ms: Preview geometry transition, clamped to 0–500
     ["pointer_move_preview_duration_ms"] = 120,
     -- number: Empty-desktop preview alpha, clamped to 0–1
-    ["pointer_move_preview_empty_fill_alpha"] = "0.14",
+    ["pointer_move_preview_empty_fill_alpha"] = 0.14,
     -- number: Empty target size, clamped to 0.1–1
     ["pointer_move_preview_empty_scale"] = 0.72,
     -- integer ms: Initial preview fade, clamped to 0–500
     ["pointer_move_preview_fade_duration_ms"] = 100,
     -- number: Occupied-target preview alpha, clamped to 0–1
-    ["pointer_move_preview_fill_alpha"] = "0.35",
+    ["pointer_move_preview_fill_alpha"] = 0.35,
     -- color: Preselection outline/fill base
     ["presel_feedback_color"] = "#5CC4C4",
     -- number: Preselection fill alpha
@@ -141,16 +141,28 @@ config({
 
     -- input
     -- enum: `adaptive` or `flat`
-    ["input.accel_profile"] = "adaptive",
+    ["input.accel_profile"] = "",
     -- number: Pointer acceleration, -1 to 1
-    ["input.accel_speed"] = 0,
-    -- boolean: Swap primary/secondary buttons where supported
-    ["input.left_handed"] = false,
-    -- boolean: Reverse scroll direction where supported
-    ["input.natural_scroll"] = false,
+    ["input.accel_speed"] = "",
+    -- enum: Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none`
+    ["input.click_method"] = "",
+    -- boolean: The touchpad does nothing while you type
+    ["input.disable_while_typing"] = "",
+    -- boolean: A drag that began with a tap goes on for a moment after the finger lifts
+    ["input.drag_lock"] = "",
+    -- boolean: Swap the left and the right button
+    ["input.left_handed"] = "",
+    -- boolean: The left and the right button together are the middle button
+    ["input.middle_emulation"] = "",
+    -- boolean: The content follows the fingers or the wheel
+    ["input.natural_scroll"] = "",
+    -- enum: What scrolls: `none`, `two_finger`, `edge` or `on_button_down`
+    ["input.scroll_method"] = "",
+    -- number: Factor for the distance of each scroll, 0 to 100
+    ["input.scroll_speed"] = 1,
     -- output name: Map tablets to one output; empty uses the whole layout
     ["input.tablet_output"] = "",
-    -- boolean: Touchpad tap-to-click where supported
+    -- boolean: A tap on the touchpad is a click
     ["input.tap_to_click"] = true,
 
     -- keyboard
@@ -175,11 +187,11 @@ config({
     -- integer px: Absolute minimum used by split feasibility
     ["layout.min_window_height"] = "60",
     -- number: Output-relative height floor
-    ["layout.min_window_height_ratio"] = "0.10",
+    ["layout.min_window_height_ratio"] = 0.10,
     -- integer px: Absolute minimum used by split feasibility
     ["layout.min_window_width"] = "80",
     -- number: Output-relative width floor
-    ["layout.min_window_width_ratio"] = "0.10",
+    ["layout.min_window_width_ratio"] = 0.10,
 
     -- monitor
     -- monitor name: Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary

@@ -1963,6 +1963,15 @@ void shale_config_applied(struct shale_server *server, const char *key);
  * none. Returns true if there was one. */
 bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
 				  size_t count);
+/* The key of a setting for one input device. match is its name, or "type:" and its type. */
+void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key);
+struct shale_config_device {
+	const char *name;
+	const char *type; /* or NULL */
+};
+/* The value for the name, else for the type, else the global one. */
+const char *shale_config_get_for_device(struct shale_server *server,
+					struct shale_config_device device, const char *key);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
@@ -2122,8 +2131,9 @@ void shale_syncobj_track_scene(struct shale_server *server);
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
-void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
-					const struct wlr_box *clip);
+void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					struct fx_corner_radii corners);
+bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);
@@ -2185,6 +2195,9 @@ void shale_protocols_relative_motion_for_seat(struct shale_server *server, struc
 void shale_text_input_refresh(struct shale_server *server);
 
 bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_configure_devices(struct shale_server *server);
+/* The factor for what this pointer scrolls (input.scroll_speed). */
+double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 

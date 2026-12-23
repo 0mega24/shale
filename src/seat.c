@@ -1548,8 +1548,10 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
 	shale_input_activity(server, server->seat);
+	double speed = shale_input_scroll_speed(server, event->pointer);
 	wlr_seat_pointer_notify_axis(server->seat, event->time_msec, event->orientation,
-				     event->delta, event->delta_discrete, event->source,
+				     event->delta * speed,
+				     (int32_t)lround(event->delta_discrete * speed), event->source,
 				     event->relative_direction);
 }
 
