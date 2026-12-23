@@ -1,6 +1,4 @@
-> Reference only. Current scope, implementation status and plans are kept in bd and `docs/roadmap.md`.
-
-# Shale Style Guide
+# Style guide
 
 ## Formatting
 
@@ -24,7 +22,7 @@ when they are project-scoped. File-local helpers stay unprefixed and `static`.
 ## Comments
 
 Keep code comments to one or two lines. If a rationale needs more space, move it
-to `docs/design-notes.md` and leave a short pointer comment in code.
+to `docs/architecture.md` and leave a short pointer comment in code.
 
 Use complete sentences for standalone comments. Comments explain current
 behavior or constraints, not the sequence of past fixes.

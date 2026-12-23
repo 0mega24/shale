@@ -28,7 +28,7 @@ out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
 [ "$mon_count" -eq 2 ] || fail "expected 2 headless monitors, got $mon_count: $out"
 
-# docs/ipc.md §11 identity selector "<MAKE>:<MODEL>:<SERIAL>". Headless outputs have no
+# docs/ipc.md §4 identity selector "<MAKE>:<MODEL>:<SERIAL>". Headless outputs have no
 # EDID, so they fall back to "unknown:unknown:<connector>", which is still distinct per
 # output. Only the selector for a connected monitor is tested here.
 mon_json=$("$SHALEC_BIN" query -M --json)
