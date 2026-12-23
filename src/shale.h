@@ -278,7 +278,7 @@ struct shale_server {
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
-	struct wl_list children;
+	struct shale_child *children;
 
 	struct shale_perf_stats perf;
 	struct shale_uploads uploads;

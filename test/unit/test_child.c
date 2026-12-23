@@ -8,7 +8,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include "shale.h"
+#include "base/process.h"
 
 static int failures = 0;
 
@@ -28,8 +28,7 @@ static bool process_group_alive(pid_t pgid) {
 }
 
 static void test_terminate_orphaned_process_group(void) {
-	struct shale_server server = {0};
-	wl_list_init(&server.children);
+	struct shale_child *children = NULL;
 
 	pid_t pid = fork();
 	if (pid == 0) {
@@ -42,33 +41,32 @@ static void test_terminate_orphaned_process_group(void) {
 	if (pid <= 0) {
 		return;
 	}
-	shale_child_watch(&server, pid);
+	shale_child_watch(&children, pid);
 
 	for (int i = 0; i < 100 && !process_group_alive(pid); i++) {
 		usleep(10000);
 	}
 
 	for (int i = 0; i < 100; i++) {
-		shale_child_reap(&server);
-		if (!wl_list_empty(&server.children)) {
+		shale_child_reap(&children);
+		if (children != NULL) {
 			break;
 		}
 		usleep(10000);
 	}
 
-	CHECK(!wl_list_empty(&server.children));
+	CHECK(children != NULL);
 	CHECK(process_group_alive(pid));
 
-	shale_child_terminate_all(&server);
+	shale_child_terminate_all(&children);
 
-	CHECK(wl_list_empty(&server.children));
+	CHECK(children == NULL);
 	CHECK(!process_group_alive(pid));
 }
 
 /* shale-bf9.27: shale blocks its event-loop signals and ignores SIGPIPE; children must not. */
 static void test_spawned_child_has_default_signals(void) {
-	struct shale_server server = {0};
-	wl_list_init(&server.children);
+	struct shale_child *children = NULL;
 	char path[] = "/tmp/shale-child-XXXXXX";
 	int fd = mkstemp(path);
 	CHECK(fd >= 0);
@@ -84,7 +82,7 @@ static void test_spawned_child_has_default_signals(void) {
 
 	char cmd[128];
 	snprintf(cmd, sizeof(cmd), "exec grep -E '^Sig(Blk|Ign)' /proc/self/status > %s", path);
-	pid_t pid = shale_spawn_command(&server, cmd);
+	pid_t pid = shale_spawn_command(&children, cmd);
 	signal(SIGPIPE, old_pipe);
 	sigprocmask(SIG_SETMASK, &old, NULL);
 	CHECK(pid > 0 && waitpid(pid, NULL, 0) == pid);
@@ -102,7 +100,7 @@ static void test_spawned_child_has_default_signals(void) {
 	unlink(path);
 	CHECK(blocked == 0);
 	CHECK((ignored & (1ULL << (SIGPIPE - 1))) == 0);
-	shale_child_reap(&server);
+	shale_child_reap(&children);
 }
 
 int main(void) {

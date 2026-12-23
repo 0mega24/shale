@@ -109,8 +109,9 @@ test('bindings', test_bindings_exe, suite: 'unit')
 
 test_child_exe = executable(
   'test_child',
-  files('unit/test_child.c') + [xdg_shell_protocol_h],
-  dependencies: shale_lib_dep,
+  files('unit/test_child.c'),
+  link_with: shale_base,
+  include_directories: include_directories('../src'),
 )
 test('child', test_child_exe, suite: 'unit')
 
@@ -543,7 +544,8 @@ if wayland_client.found()
 endif
 
 session_environment_probe = executable('session_environment_probe',
-  files('clients/session_environment_probe.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+  files('clients/session_environment_probe.c'), link_with: shale_base,
+  include_directories: include_directories('../src'))
 test('session_packaging', find_program('tools/session_packaging.py'), suite: 'contract', timeout: 60,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path(),

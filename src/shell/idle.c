@@ -125,7 +125,7 @@ static void run_stage(struct shale_server *server, int stage) {
 			}
 		}
 	} else {
-		shale_spawn_command(server, entry->action);
+		shale_spawn_command(&server->children, entry->action);
 	}
 }
 

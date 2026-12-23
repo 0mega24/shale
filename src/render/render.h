@@ -2,6 +2,9 @@
 #ifndef SHALE_RENDER_RENDER_H
 #define SHALE_RENDER_RENDER_H
 
+#include <math.h>
+#include <wlr/util/box.h>
+
 #include "base/geometry.h"
 
 struct fx_corner_radii;
@@ -17,6 +20,27 @@ struct wlr_scene_buffer;
 struct wlr_scene_node;
 struct wlr_scene_rect;
 struct wlr_scene_tree;
+
+/* box without a border of this width; at least 1x1. */
+static inline struct wlr_box box_inset(struct wlr_box box, int by) {
+	return (struct wlr_box){box.x + by, box.y + by, positive_or_one(box.width - by * 2),
+				positive_or_one(box.height - by * 2)};
+}
+
+static inline struct wlr_box box_center_in(struct wlr_box box, struct wlr_box bounds) {
+	box.x = bounds.x + (bounds.width - box.width) / 2;
+	box.y = bounds.y + (bounds.height - box.height) / 2;
+	return box;
+}
+
+static inline struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
+	return (struct wlr_box){
+	    .x = (int)lround(lerp(a.x, b.x, t)),
+	    .y = (int)lround(lerp(a.y, b.y, t)),
+	    .width = (int)lround(lerp(a.width, b.width, t)),
+	    .height = (int)lround(lerp(a.height, b.height, t)),
+	};
+}
 
 /* How a blur node gets its backdrop on the most recent frame.  Cached paths
  * sample SceneFX's preblurred background; live paths re-blur the framebuffer

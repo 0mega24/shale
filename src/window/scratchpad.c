@@ -349,7 +349,7 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		}
 	}
 
-	pid_t pid = shale_spawn_command(server, cmd);
+	pid_t pid = shale_spawn_command(&server->children, cmd);
 	if (pid > 0) {
 		struct shale_scratchpad_pending *pend = shale_xcalloc(1, sizeof(*pend));
 		const char *profile_key = "";

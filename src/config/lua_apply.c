@@ -593,6 +593,6 @@ void shale_autostart_run(struct shale_server *server) {
 	server->autostart_ran = true;
 	struct shale_autostart_entry *entry;
 	wl_list_for_each(entry, &server->autostart_commands, link) {
-		shale_spawn_command(server, entry->cmd);
+		shale_spawn_command(&server->children, entry->cmd);
 	}
 }

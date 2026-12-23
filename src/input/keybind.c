@@ -197,7 +197,7 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 		execvp(argv[0], argv);
 		_exit(1);
 	} else if (pid > 0) {
-		shale_child_watch(server, pid);
+		shale_child_watch(&server->children, pid);
 	}
 }
 

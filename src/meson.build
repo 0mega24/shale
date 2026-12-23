@@ -20,12 +20,11 @@ foreach protocol : [
 endforeach
 
 # No wlroots, SceneFX, wayland or Lua here: these two libraries get no dependencies.
-shale_base = static_library('shale_base', files('base/log.c'))
+shale_base = static_library('shale_base', files('base/child.c', 'base/log.c', 'base/session_environment.c'),
+  include_directories: include_directories('.'))
 subdir('core')
 
 shale_lib_sources = files(
-  'base/child.c',
-  'base/session_environment.c',
   'config/config.c',
   'config/lua_api.c',
   'config/lua_apply.c',

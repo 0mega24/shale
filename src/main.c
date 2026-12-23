@@ -125,7 +125,8 @@ static int handle_headless_output_remove(int signal_number, void *data) {
 
 static int handle_sigchld(int signal_number, void *data) {
 	(void)signal_number;
-	shale_child_reap(data);
+	struct shale_server *server = data;
+	shale_child_reap(&server->children);
 	return 0;
 }
 
@@ -437,7 +438,6 @@ int main(int argc, char *argv[]) {
 
 	struct shale_server server = {0};
 	server.hooks_off = hooks_off;
-	wl_list_init(&server.children);
 	/* Hotplug can emit IPC events before shale_ipc_init(); see design
 	 * notes. */
 	wl_list_init(&server.ipc.connections);
@@ -612,7 +612,7 @@ int main(int argc, char *argv[]) {
 		shale_xwayland_update(&server);
 		shale_session_start();
 		if (startup_cmd) {
-			shale_spawn_command(&server, startup_cmd);
+			shale_spawn_command(&server.children, startup_cmd);
 		}
 		shale_autostart_run(&server);
 
@@ -620,7 +620,7 @@ int main(int argc, char *argv[]) {
 		wl_display_run(server.wl_display);
 	}
 
-	shale_child_terminate_all(&server);
+	shale_child_terminate_all(&server.children);
 
 	shale_events_finish(&server);
 	shale_lua_finish(&server);

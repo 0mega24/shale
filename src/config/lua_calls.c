@@ -155,7 +155,7 @@ int shale_lua_call_run(lua_State *L) {
 /* shale.spawn("foot"): a shell command that shale does not wait for. */
 int shale_lua_call_spawn(lua_State *L) {
 	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.spawn");
-	if (shale_spawn_command(config->server, luaL_checkstring(L, 1)) < 0) {
+	if (shale_spawn_command(&config->server->children, luaL_checkstring(L, 1)) < 0) {
 		return luaL_error(L, "cannot start a process");
 	}
 	return 0;

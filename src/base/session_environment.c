@@ -5,7 +5,9 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include "shale.h"
+
+#include "log.h"
+#include "process.h"
 
 /* Returns the exit status, or -1. The child gets a clean signal mask: shale blocks SIGTERM. */
 static int run(char *argv[]) {
