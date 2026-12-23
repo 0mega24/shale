@@ -14,8 +14,8 @@ esac
 
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in
-	*'{"keys":"super+space","command":"shalec easymotion'*) ;;
-	*) fail "default wm --binds should contain super+space easymotion binding, got '$out'" ;;
+	*'{"keys":"super+Tab","command":"shalec overview toggle'*) ;;
+	*) fail "default wm --binds should contain super+Tab overview binding, got '$out'" ;;
 esac
 
 # wm -r resets the runtime config/rule/bind stores in place without
@@ -40,8 +40,8 @@ case "$out" in
 	*) ;;
 esac
 case "$out" in
-	*'{"keys":"super+space","command":"shalec easymotion'*) ;;
-	*) fail "wm -r expected default super+space easymotion binding to be restored, got '$out'" ;;
+	*'{"keys":"super+Tab","command":"shalec overview toggle'*) ;;
+	*) fail "wm -r expected default super+Tab overview binding to be restored, got '$out'" ;;
 esac
 out=$("$SHALEC_BIN" rule -l)
 case "$out" in

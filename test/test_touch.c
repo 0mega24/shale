@@ -313,7 +313,6 @@ int main(void) {
 	wl_list_init(&server.ipc.connections);
 	wl_list_init(&server.keyboards);
 	shale_bindings_init(&server);
-	shale_easymotion_init(&server);
 	shale_overview_init(&server);
 	struct wlr_session_lock_manager_v1 lock_manager;
 	wl_signal_init(&lock_manager.events.new_lock);

@@ -53,19 +53,38 @@ static struct shale_toplevel *mover(struct shale_server *server) {
 	return n != NULL ? n->client : NULL;
 }
 
-static const char *dir_key(enum shale_dir dir) {
+static char dir_key(enum shale_dir dir) {
 	switch (dir) {
 	case DIR_WEST:
-		return "h";
+		return 'h';
 	case DIR_SOUTH:
-		return "j";
+		return 'j';
 	case DIR_NORTH:
-		return "k";
+		return 'k';
 	case DIR_EAST:
 	default:
-		return "l";
+		return 'l';
 	}
 }
+
+/* The letters of the hints. A lit cell is a scene rectangle, so it is sharp at each scale. */
+#define GLYPH_ROWS 7
+#define GLYPH_COLUMNS 5
+#define GLYPH_CELL 2
+#define BADGE_SIZE 30
+#define BADGE_RADIUS 5
+#define BADGE_BORDER 1
+
+static const struct glyph {
+	char key;
+	const char *rows[GLYPH_ROWS];
+} glyphs[] = {
+    {'h', {"X....", "X....", "X.XX.", "XX..X", "X...X", "X...X", "X...X"}},
+    {'j', {"...X.", ".....", "..XX.", "...X.", "...X.", "X..X.", ".XX.."}},
+    {'k', {"X....", "X....", "X..X.", "X.X..", "XX...", "X.X..", "X..X."}},
+    {'l', {".XX..", "..X..", "..X..", "..X..", "..X..", "..X..", ".XXX."}},
+    {' ', {".....", ".....", ".....", ".....", "X...X", "X...X", "XXXXX"}},
+};
 
 static void clear_hints(struct shale_server *server) {
 	if (server->move_chord.hints != NULL) {
@@ -83,6 +102,17 @@ static struct wlr_scene_tree *hints_tree(struct shale_server *server) {
 	return server->move_chord.hints;
 }
 
+static void fill(struct wlr_scene_tree *tree, struct wlr_box box, int radius,
+		 const float color[4]) {
+	struct wlr_scene_rect *rect = wlr_scene_rect_create(tree, box.width, box.height, color);
+	if (rect == NULL) {
+		return;
+	}
+	rect->accepts_input = false;
+	wlr_scene_rect_set_corner_radius(rect, radius);
+	wlr_scene_node_set_position(&rect->node, box.x, box.y);
+}
+
 /* A rounded patch in the drag-preview colour, matching the preview itself. */
 static void hint_fill(struct shale_server *server, struct shale_desktop *d, int radius,
 		      struct wlr_box box, float alpha) {
@@ -96,14 +126,8 @@ static void hint_fill(struct shale_server *server, struct shale_desktop *d, int 
 	for (int i = 0; i < 3; i++) {
 		color[i] *= color[3]; /* scene colours are premultiplied */
 	}
-	struct wlr_scene_rect *rect = wlr_scene_rect_create(tree, box.width, box.height, color);
-	if (rect == NULL) {
-		return;
-	}
-	rect->accepts_input = false;
 	int shorter = box.width < box.height ? box.width : box.height;
-	wlr_scene_rect_set_corner_radius(rect, radius < shorter / 2 ? radius : shorter / 2);
-	wlr_scene_node_set_position(&rect->node, box.x, box.y);
+	fill(tree, box, radius < shorter / 2 ? radius : shorter / 2, color);
 }
 
 /* Slide a span of `size` starting at `pos` inside [lo, lo + room). */
@@ -120,32 +144,47 @@ static int keep_inside(int pos, int size, int lo, int room) {
 	return pos;
 }
 
+static void draw_glyph(struct wlr_scene_tree *tree, char key) {
+	static const float color[4] = {1, 1, 1, 1};
+	const int left = (BADGE_SIZE - GLYPH_COLUMNS * GLYPH_CELL) / 2;
+	const int top = (BADGE_SIZE - GLYPH_ROWS * GLYPH_CELL) / 2;
+	for (size_t i = 0; i < sizeof(glyphs) / sizeof(glyphs[0]); i++) {
+		if (glyphs[i].key != key) {
+			continue;
+		}
+		for (int cell = 0; cell < GLYPH_ROWS * GLYPH_COLUMNS; cell++) {
+			int row = cell / GLYPH_COLUMNS, column = cell % GLYPH_COLUMNS;
+			if (glyphs[i].rows[row][column] == 'X') {
+				struct wlr_box lit = {left + column * GLYPH_CELL,
+						      top + row * GLYPH_CELL, GLYPH_CELL,
+						      GLYPH_CELL};
+				fill(tree, lit, 0, color);
+			}
+		}
+	}
+}
+
 /* The key badge, centred on (cx, cy) but kept inside `within` if given. */
-static void badge(struct shale_server *server, int cx, int cy, const char *key,
-		  const struct wlr_box *within) {
-	struct wlr_scene_tree *tree = server->move_chord.hints;
+static void badge(struct shale_server *server, int cx, int cy, const struct wlr_box *within,
+		  char key) {
+	static const float border[4] = {0.85f, 0.92f, 1, 1}, ground[4] = {0.04f, 0.05f, 0.06f, 1};
+	if (server->move_chord.hints == NULL) {
+		return;
+	}
+	struct wlr_scene_tree *tree = wlr_scene_tree_create(server->move_chord.hints);
 	if (tree == NULL) {
 		return;
 	}
-	struct shale_isize label_size = {0};
-	struct wlr_buffer *buffer = shale_easymotion_render_label(server, key, &label_size);
-	int w = label_size.width, h = label_size.height;
-	if (buffer == NULL) {
-		return;
-	}
-	struct wlr_scene_buffer *label = wlr_scene_buffer_create(tree, buffer);
-	wlr_buffer_drop(buffer);
-	if (label == NULL) {
-		return;
-	}
-	wlr_scene_buffer_set_corner_radius(
-	    label, shale_config_get_int(server, "easymotion.corner_radius", 5));
-	int x = cx - w / 2, y = cy - h / 2;
+	struct wlr_box box = {0, 0, BADGE_SIZE, BADGE_SIZE};
+	fill(tree, box, BADGE_RADIUS, border);
+	fill(tree, box_inset(box, BADGE_BORDER), BADGE_RADIUS - BADGE_BORDER, ground);
+	draw_glyph(tree, key);
+	int x = cx - BADGE_SIZE / 2, y = cy - BADGE_SIZE / 2;
 	if (within != NULL) {
-		x = keep_inside(x, w, within->x, within->width);
-		y = keep_inside(y, h, within->y, within->height);
+		x = keep_inside(x, BADGE_SIZE, within->x, within->width);
+		y = keep_inside(y, BADGE_SIZE, within->y, within->height);
 	}
-	wlr_scene_node_set_position(&label->node, x, y);
+	wlr_scene_node_set_position(&tree->node, x, y);
 	shale_output_schedule_all_frames(server);
 }
 
@@ -207,8 +246,8 @@ static void show_targets(struct shale_server *server, struct shale_toplevel *mov
 			continue;
 		}
 		hint_fill(server, d, desktop_radius(server, d), box, alpha);
-		badge(server, box.x + box.width / 2, box.y + box.height / 2, dir_key(all_dirs[i]),
-		      NULL);
+		badge(server, box.x + box.width / 2, box.y + box.height / 2, NULL,
+		      dir_key(all_dirs[i]));
 	}
 }
 
@@ -231,10 +270,10 @@ static void show_zones(struct shale_server *server, struct shale_toplevel *movin
 		}
 		struct wlr_box bar = edge_bar(target->rectangle, zone);
 		hint_fill(server, d, bar.width < bar.height ? bar.width : bar.height, bar, 0.9f);
-		badge(server, bar.x + bar.width / 2, bar.y + bar.height / 2, dir_key(all_dirs[i]),
-		      &inner);
+		badge(server, bar.x + bar.width / 2, bar.y + bar.height / 2, &inner,
+		      dir_key(all_dirs[i]));
 	}
-	badge(server, r.x + r.width / 2, r.y + r.height / 2, "␣", NULL);
+	badge(server, r.x + r.width / 2, r.y + r.height / 2, NULL, ' ');
 }
 
 void shale_move_chord_cancel(struct shale_server *server) {
@@ -286,7 +325,7 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		    shale_tiled_empty_drop_box(shale_desktop_layout_rect(empty), scale);
 		shale_tiled_move_preview_show(server, empty, box, true);
 		if (hints_tree(server) != NULL) {
-			badge(server, box.x + box.width / 2, box.y + box.height / 2, "␣", NULL);
+			badge(server, box.x + box.width / 2, box.y + box.height / 2, NULL, ' ');
 		}
 		return true;
 	}

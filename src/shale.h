@@ -108,7 +108,7 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
-	SHALE_FX_MODAL, /* overview and window labels: above all that maps meanwhile */
+	SHALE_FX_MODAL, /* overview: above all that maps meanwhile */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -556,14 +556,6 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
-struct shale_easymotion_label {
-	char key;
-	uint32_t node_id;
-	struct wlr_scene_buffer *scene_buffer;
-	struct wlr_buffer *buffer;
-	struct wl_list link;
-};
-
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
@@ -575,14 +567,6 @@ struct shale_move_chord {
 	uint32_t target_desktop_id;
 
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
-};
-
-struct shale_easymotion {
-	bool active;
-	char action[512];
-	char keys[128];
-	struct wlr_scene_tree *scene_tree;
-	struct wl_list labels; /* shale_easymotion_label.link */
 };
 
 struct shale_overview_card;
@@ -810,7 +794,6 @@ struct shale_server {
 	struct shale_rule_store rules;
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
-	struct shale_easymotion easymotion;
 	struct shale_move_chord move_chord;
 	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
@@ -1902,18 +1885,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
 
-void shale_easymotion_init(struct shale_server *server);
-void shale_easymotion_finish(struct shale_server *server);
-bool shale_easymotion_begin(struct shale_server *server, const char *action, char *err,
-			    size_t errlen);
-/* An EasyMotion-styled text badge (font/colours from easymotion.*). */
-struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server, const char *text,
-						 struct shale_isize *out_size);
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
 bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
 void shale_move_chord_cancel(struct shale_server *server);
-bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);

@@ -23,7 +23,7 @@ sudo=()
 pacman_pkgs=(
 	base-devel git meson ninja pkgconf
 	wlroots0.20 scenefx0.5 wayland wayland-protocols wlr-protocols
-	libxkbcommon libinput pixman cairo pango fontconfig freetype2 luajit yyjson
+	libxkbcommon libinput pixman luajit yyjson
 	libglvnd mesa libdrm seatd libdisplay-info hwdata libliftoff lcms2
 	vulkan-icd-loader glslang
 	libxcb xcb-util-wm xcb-util-errors
@@ -39,8 +39,7 @@ apt_pkgs=(
 	build-essential ca-certificates git meson ninja-build pkg-config cmake
 	libwlroots-0.20-dev libscenefx-0.5-dev
 	libwayland-dev libwayland-bin wayland-protocols
-	libxkbcommon-dev libinput-dev libpixman-1-dev libcairo2-dev libpango1.0-dev
-	libfontconfig-dev libfreetype-dev libluajit-5.1-dev libyyjson-dev
+	libxkbcommon-dev libinput-dev libpixman-1-dev libluajit-5.1-dev libyyjson-dev
 	libgles-dev libegl-dev libgbm-dev libdrm-dev libseat-dev libudev-dev
 	libdisplay-info-dev hwdata libliftoff-dev liblcms2-dev libvulkan-dev glslang-tools
 	libxcb1-dev libxcb-composite0-dev libxcb-ewmh-dev libxcb-icccm4-dev

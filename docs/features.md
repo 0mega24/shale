@@ -25,7 +25,6 @@ Status values:
 | Scratchpad | done | Named windows outside the tree that show and hide on command. | shale-9nc.4, shale-9nc.6 |
 | Sticky windows | partial | The flag, selectors and rules exist. The cross-desktop visibility policy is not defined. | shale-7v6.3 |
 | Window rules | done | Match app id, class or title, then set floating, desktop, monitor, effects and other properties. | |
-| EasyMotion | done | Labels on each window; type a label to focus that window. Moves to the Quickshell shell. | shale-mux.17 |
 
 ## Desktops and monitors
 
