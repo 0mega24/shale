@@ -194,6 +194,7 @@ def main():
         client = session.client()
         client('open', 'a')
         client('open', 'b')
+        session.leave_stream()
         check_many(session)  # first: it needs the only connection
         check_alone(session)
         check_answers(session, client)

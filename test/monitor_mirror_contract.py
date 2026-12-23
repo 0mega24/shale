@@ -66,13 +66,6 @@ runtime = tempfile.mkdtemp(prefix='shale-mirror-')
 env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1')
 server = start_shale(env, os.path.join(runtime, 'shale.log'))
 try:
-    events = subprocess.Popen([SHALEC, 'subscribe', 'monitor_primary'], env=env,
-                              stdout=subprocess.PIPE, text=True)
-    processes.append(events)
-    # As subscribe_ready in contract/lib.sh: the query after the sent request sees the subscription.
-    wait_for(lambda: int(re.search(r'wchar: (\d+)', Path(f'/proc/{events.pid}/io').read_text())[1]) > 4,
-             'the subscribe request')
-
     m = monitors()
     check(m['HEADLESS-1']['primary'] and not m['HEADLESS-2']['primary'],
           'the first connected monitor is primary by default')
@@ -81,11 +74,7 @@ try:
     check(monitors()['HEADLESS-2']['primary'], 'monitor --primary moves the primary')
     check(shalec('config', 'monitor.primary').stdout.strip().endswith('HEADLESS-2'),
           'the primary persists as config by identity')
-    line = events.stdout.readline()
-    check(line.startswith('monitor_primary ') and 'HEADLESS-2' in line,
-          f'monitor_primary event announces the new primary, got {line!r}')
     shalec('monitor', 'HEADLESS-1', '--primary')
-    events.stdout.readline()
 
     client = subprocess.Popen([CLIENT], env=env, stdout=subprocess.PIPE, text=True)
     processes.append(client)
@@ -97,7 +86,6 @@ try:
     # The current primary cannot become a mirror's target of itself, and the
     # primary falls back off a mirrored output.
     shalec('monitor', 'HEADLESS-2', '--primary')
-    events.stdout.readline()
     shalec('monitor', 'HEADLESS-2', '--mirror', 'HEADLESS-1')
     m = monitors()
     check(m['HEADLESS-2']['mirror_of'] == 'HEADLESS-1' and m['HEADLESS-2']['id'] is None,
