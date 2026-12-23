@@ -1527,6 +1527,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel);
 void shale_toplevel_unmap(struct shale_toplevel *toplevel);
 void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel);
 void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel);
+/* Puts the window in the lists that taskbars read, once. */
+void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
