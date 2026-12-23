@@ -808,6 +808,7 @@ struct shale_server {
 
 	struct shale_config config;
 	struct shale_rule_store rules;
+	bool private_rules; /* a rule has the option capture */
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
 	struct shale_move_chord move_chord;
@@ -971,6 +972,14 @@ struct shale_output {
 	bool mirror_region;
 	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
+
+	/* What a client that takes a picture gets while a private window is on the output. */
+	struct wlr_swapchain *private_swapchain;
+
+	struct wlr_buffer *private_picture;
+	struct wlr_output_state private_state;
+	bool private_shown; /* the last frame has private pixels */
+	struct wl_listener private_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener needs_frame;
@@ -1058,6 +1067,7 @@ struct shale_toplevel {
 	 * windows and shell surfaces from leaking into a toplevel capture. */
 	struct wlr_scene *image_capture_scene;
 
+	bool is_private; /* capture=off */
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_blur *blur;
@@ -1254,6 +1264,15 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 			 struct shale_output *source, char *err, size_t errlen);
 void shale_output_unmirror(struct shale_server *server, struct shale_output *output);
 void shale_mirror_render(struct shale_output *output);
+void shale_private_output_init(struct shale_output *output);
+void shale_private_output_finish(struct shale_output *output);
+/* After a change of the rules, or of what they match: a title, class, parent or new window. */
+void shale_private_update(struct shale_server *server);
+/* The surface belongs to a private window or to a popup of it. */
+bool shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
+/* For a copy of a window outside its own tree. The mark ends with the node. */
+void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, bool is_private);
+void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel);
 /* Applies `mirror.<connector|identity>` = `primary` or a source monitor
  * name/connector/identity to every connected output. */
 void shale_mirror_reconcile(struct shale_server *server);
@@ -1270,6 +1289,8 @@ void shale_session_lock_output_init(struct shale_output *output);
 void shale_session_lock_output_finish(struct shale_output *output);
 void shale_session_lock_maybe_acknowledge(struct shale_server *server);
 bool shale_session_lock_surface_allowed(struct shale_server *server, struct wlr_surface *surface);
+/* True without a scene when no capture is allowed now: locked, private or without a surface. */
+bool shale_toplevel_capture_create(struct shale_toplevel *toplevel);
 void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked);
 void shale_bindings_cancel(struct shale_server *server);
 void shale_touch_cancel_all(struct shale_server *server);

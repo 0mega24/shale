@@ -43,6 +43,7 @@ void *must(void *object);
 struct window *find_window(const char *name);
 /* "-" for a surface that is gone. */
 const char *surface_name(struct wl_surface *surface);
+void surface_draw(struct wl_surface *surface, int width, int height, int grey);
 
 void input_global(struct wl_registry *registry, uint32_t name, const char *interface);
 struct wl_seat *input_seat(void);

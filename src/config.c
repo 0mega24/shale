@@ -207,6 +207,7 @@ static const struct rule_option {
     {"urgent", CONFIG_BOOL},
     {"hidden", CONFIG_BOOL},
     {"border", CONFIG_BOOL},
+    {"capture", CONFIG_BOOL},
     {"center", CONFIG_BOOL},
     {"opacity", CONFIG_DOUBLE},
     {"corner", CONFIG_INT},
