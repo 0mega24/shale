@@ -36,6 +36,13 @@ struct lua_pending_hook {
 	char where[160];
 };
 
+struct lua_pending_command {
+	struct wl_list link;
+	int module;
+	int function; /* in the registry of the state */
+	char name[64];
+};
+
 struct lua_pending_rule {
 	struct wl_list link;
 	int module;
@@ -147,6 +154,7 @@ struct shale_lua_pending {
 	struct wl_list keeps;
 	struct wl_list binds;
 	struct wl_list hooks;
+	struct wl_list commands;
 	struct wl_list rules;
 	struct wl_list configs;
 	struct wl_list profiles;
@@ -162,11 +170,13 @@ struct shale_lua_pending {
 	bool builtin_binds;	      /* no bind() in the file: the binds are the built-in ones */
 	int seen[SHALE_RECORD_KINDS]; /* the objects of the last turn, for the hooks of a kind */
 	uint64_t seen_revision;
-	bool startup;	/* no live config to fall back on */
-	bool keep_live; /* a module failed, and its old text too: reject the reload */
-	bool raise;	/* the config called the API through pcall and handles the error itself */
-	bool fatal;	/* time or memory: stop the load and apply nothing, or stop the call */
-	bool check;	/* shale --check-config: print each error, commit nothing */
+	lua_State *caller; /* that waits for its shale.run(), or NULL */
+	int depth;	   /* of the commands that run */
+	bool startup;	   /* no live config to fall back on */
+	bool keep_live;	   /* a module failed, and its old text too: reject the reload */
+	bool raise; /* the config called the API through pcall and handles the error itself */
+	bool fatal; /* time or memory: stop the load and apply nothing, or stop the call */
+	bool check; /* shale --check-config: print each error, commit nothing */
 };
 
 /* The head of every staged item. shale_lua_stage_link and shale_lua_drop_items work on it. */
@@ -181,6 +191,7 @@ struct pending_item {
 		       "a staged item starts as struct pending_item")
 ASSERT_ITEM(struct lua_pending_bind);
 ASSERT_ITEM(struct lua_pending_hook);
+ASSERT_ITEM(struct lua_pending_command);
 ASSERT_ITEM(struct lua_pending_rule);
 ASSERT_ITEM(struct lua_pending_config);
 ASSERT_ITEM(struct lua_pending_profile);
@@ -232,6 +243,9 @@ struct shale_lua_pending *shale_lua_need_call(lua_State *L, const char *name);
 void shale_lua_register_calls(lua_State *L);
 int shale_lua_call_run(lua_State *L);
 int shale_lua_call_spawn(lua_State *L);
+
+/* lua_commands.c */
+int shale_lua_call_command(lua_State *L);
 
 /* lua_hooks.c */
 int shale_lua_call_on(lua_State *L);

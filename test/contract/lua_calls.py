@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A key can call a Lua function. One that loops, fails or would block costs only that call: shale reports it and the
-next key works."""
+"""A key and shalec lua can call a Lua function. One that loops, fails or would block costs only that call: shale tells
+what is wrong, and the next one works."""
 import json
 import os
 import signal
@@ -40,6 +40,57 @@ BAD = [
     ('no words', 'shale.run()', '1 to 64 words'),
     ('a stream', 'shale.run("stream")', 'init.lua:LINE: '),
 ]
+COMMANDS = '''
+command("add", function(args) return args[1] + args[2] end)
+command("words", function(args) return #args .. ":" .. table.concat(args, "|") end)
+command("nothing", function() end)
+command("table", function() return {} end)
+command("zero", function() return "a\\0b" end)
+command("big", function(args) return ("x"):rep(args[1]) end)
+command("outer", function(args) return "<" .. shale.run("lua", unpack(args)) .. ">" end)
+command("caught", function() return tostring(pcall(shale.run, "lua", "table")) end)
+command("inside", function() return coroutine.wrap(function() return shale.run("lua", "outer", "words", "a") end)() end)
+command("again", function() return shale.run("lua", "again") end)
+command("slow", function() pcall(shale.run, "lua", "loop") return "late" end)
+command("busy", function() while true do shale.run("lua", "nothing") end end)
+command("loop", function() while true do end end)
+command("restart", function() shale.run("wm", "-r") return "done" end)
+'''
+# The words after shalec lua, and the answer. An error starts with a !.
+ANSWERS = [
+    (['add', '1', '2'], '3'),
+    (['words'], '0:'),
+    (['words', 'one word', '', 'é', '-f'], '4:one word||é|-f'),
+    (['words', *'x' * 62], '62:' + '|'.join('x' * 62)),
+    (['words', *'x' * 63], '!too many arguments'),
+    (['nothing'], ''),
+    (['table'], "!command('table') returned a table, not a text"),
+    (['zero'], "!command('zero') returned a text with a zero byte"),
+    (['big', '1048576'], 'x' * 1048576),
+    (['big', '1048577'], '!response too large'),
+    (['add', 'x', '1'], '!init.lua:LINE: attempt to'),
+    (['outer', 'add', '3', '4'], '<7>'),
+    (['outer', 'nothing'], '<>'),
+    (['outer', 'no_such'], "!no command 'no_such'"),
+    (['caught'], 'false'),
+    (['inside'], '<1:a>'),
+    (['again'], '!commands call each other more than 8 deep'),
+    (['slow'], '!exceeded 100 ms'),
+    (['busy'], '!exceeded 100 ms'),
+    (['restart'], 'done'),
+    (['restart'], 'done'),  # its own command is still there
+    (['Add'], "!no command 'Add', there are: add, words, nothing, table, zero, big, outer, caught, inside, again, slow, busy, loop, restart"),
+    ([], '!lua needs the NAME of a command'),
+]
+# What the load refuses, and what the error says.
+REFUSED = [
+    ('command("")', "command(''): a name has letters, digits, _, - and . only"),
+    ('command("a b", print)', "command('a b'): a name has"),
+    ('command("x")', 'function expected'),
+    ('command("x", "echo")', 'function expected'),
+    (f'command("{"x" * 64}", print)', 'command name is longer than 63 bytes'),
+    ('command("ok", print)', "command('ok'): there is one with this name already"),
+]
 
 
 def main():
@@ -59,6 +110,12 @@ def main():
         def errors():
             return json.loads(session.ipc('wm', '-d'))['config_errors']
 
+        def refused(*words):
+            connection, status, answer = session.connect(*words)
+            connection.close()
+            assert status, answer
+            return answer
+
         def width():
             return session.ipc('config', 'border_width')
 
@@ -66,7 +123,8 @@ def main():
         good = 'shale.run("config", "border_width", shale.run("config", "border_width") + 1)'
         wrong = []
         for name, body, want in BAD:
-            save(f'bind("F1", function() {body} end)', f'bind("F12", function() {good} end)')
+            save(f'bind("F1", function() {body} end) command("bad", function() {body} end)',
+                 f'bind("F12", function() {good} end)')
             before = int(width())
             press.tap(F1)
             press.tap(F1)  # the same error again is one line in the list
@@ -77,7 +135,44 @@ def main():
                 wrong.append(f'{name}: {got}')
             if int(width()) != before + 1:
                 wrong.append(f'{name}: the next key does not work')
+            told = refused('lua', 'bad')  # the caller gets the error, and the list does not
+            if want not in told or errors() != got:
+                wrong.append(f'{name}, as a command: {told}, {errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
+
+        # shalec lua NAME: the function gets the words as a list, and its text is the answer. Both sockets have it.
+        save()
+        assert "no command 'add': no command() in the config" in refused('lua', 'add')
+        save(COMMANDS)
+        stream = Stream(session)
+        stream.apply()
+        for words, want in ANSWERS:
+            want = want.replace('LINE', str(head.count('\n') + 2))
+            done = stream.do('lua', *words) if len(words) < 64 else {'ok': False, 'error': want}
+            text = session.ipc('lua', *words) if not want.startswith('!') else refused('lua', *words)
+            answer = done['output'] if done['ok'] else '!' + done['error']
+            if 'too' not in want and not (answer == want or want.startswith('!') and want[1:] in answer):
+                wrong.append(f'{words} over the stream: {answer[:200]}')
+            if not (text == want or want.startswith('!') and want[1:] in text):
+                wrong.append(f'{words}: {text[:200]}')
+        assert not wrong and errors() == [], '\n' + '\n'.join([*wrong, *errors()])
+        session.watch(stream.socket, stream.catch_up)
+
+        def name():
+            return next(iter(stream.screens.values()))['name']
+
+        # A key can start one. The first of a name stays, and a reload takes the names of the old file away.
+        save('command("call", function(args) shale.run("monitor", "-n", args[1]) end)',
+             'bind("F1", "\\"$SHALEC_BIN\\" lua call key")')
+        press.tap(F1)
+        session.wait(lambda: name() == 'key', 'the command of the key')
+        for code, want in REFUSED:
+            (folder/'init.lua').write_text(f'command("ok", function() return "first" end)\n{code}\n')
+            session.signal(signal.SIGUSR1)
+            if len(errors()) != 1 or want not in errors()[0] or session.ipc('lua', 'ok') != 'first':
+                wrong.append(f'{code}: {errors()}')
+        assert not wrong, '\n' + '\n'.join(wrong)
+        assert refused('lua', 'call').endswith("no command 'call', there are: ok")
 
         # A call can take away the bind that calls it, also in a chain and while the key repeats.
         repeat = '{repeat_delay_ms = 1, repeat_interval_ms = 1}'
@@ -99,17 +194,10 @@ def main():
 
         # The event stream tells of an error in a call.
         save('bind("F1", function() error("told") end)')
-        stream = Stream(session)
-        stream.apply()
-        session.watch(stream.socket, stream.catch_up)
         press.tap(F1)
         session.wait(lambda: 'told' in ''.join(stream.session['config']['errors']), 'the error')
 
         # A reload while the key is down: the repeat goes on, with the function of the new file.
-
-        def name():
-            return next(iter(stream.screens.values()))['name']
-
         save(f'bind("F1", function() shale.run("monitor", "-n", "one") end, {repeat})')
         press(f'key {F1} 1')
         session.wait(lambda: name() == 'one', 'the function')

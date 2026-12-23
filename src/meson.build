@@ -67,6 +67,7 @@ shale_lib_sources = files(
   'config/lua_apply.c',
   'config/lua_bind.c',
   'config/lua_calls.c',
+  'config/lua_commands.c',
   'config/lua_errors.c',
   'config/lua_hooks.c',
   'config/lua_load.c',
