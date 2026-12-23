@@ -316,8 +316,8 @@ and workspace/monitor changes so pointer and protocol focus also refresh bars.
 IPC `node TARGET -f` and `desktop MONITOR/WORKSPACE -f` use TARGET when the focus
 flag has no additional selector; a selector following the flag overrides it.
 
-A foreign-toplevel selection from an exclusive layer-shell window picker can
-arrive before the panel commits its keyboard-focus release. Remember that
+A foreign-toplevel selection or a `node -f` from an exclusive layer-shell window
+picker can arrive before the panel commits its keyboard-focus release. Remember that
 activation on the layer until release, then activate and focus the selected
 window instead of restoring the prior window. This also activates an inactive
 target workspace. Clear queued references when their toplevel unmaps.
@@ -355,7 +355,7 @@ keyboard keeps it.
 | Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
 | Unlock | The window a switch to the focused monitor's desktop focuses, else none. | Unchanged | `src/session_lock.c:session_lock_unlock`; `src/monitor.c:shale_refocus` |
-| Any of these when the window is hidden (`node -g hidden`, minimized, or a rule) | An explicit request (`node -f`, a taskbar click, an accepted activation) shows the window first, unless the session is locked, a layer surface holds the keyboard or the window has no screen. A choice of shale itself never takes a hidden window. | As its row says | `src/seat.c:shale_toplevel_show_for_focus`, `shale_focus_toplevel` |
+| Any of these when the window is hidden (`node -g hidden`, minimized, or a rule) | An explicit request (`node -f`, a taskbar click, an accepted activation) shows the window first, unless the session is locked or the window has no screen. While an exclusive layer surface holds the keyboard, the last request waits until it lets go. A choice of shale itself never takes a hidden window. | As its row says | `src/seat.c:shale_toplevel_show_for_focus`, `shale_focus_toplevel` |
 | Any of these while a menu (a popup with a grab) is open | As its row says. The menu closes, as at a lock, when the focus goes to another surface or to none: wlroots gives a grab all keys. It stays open when its own window gets the focus. | As its row says | `src/seat.c:shale_keyboard_enter` |
 | Pointer moves to another window or monitor | Unchanged. While a button is held, the surface that got the press keeps the pointer (except in a drag and drop, and in a menu that opened after the press). With `focus_follows_pointer`, the window the pointer enters, also where that window has still to draw its new size; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
 | Pointer click on a window | That window, also where it has still to draw its new size; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |

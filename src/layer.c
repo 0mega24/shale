@@ -230,17 +230,14 @@ bool shale_layer_focus_exclusive(struct shale_server *s) {
 }
 
 bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
-	struct shale_server *server = toplevel->server;
-	struct shale_layer_surface *layer = exclusive(server);
-	if (layer == NULL || server->session_locked ||
-	    layer_for_surface(server, server->seat->keyboard_state.focused_surface) != layer) {
+	if (!shale_layer_focus_exclusive(toplevel->server)) {
 		return false;
 	}
 	/* A picker can send activation before its keyboard-interactivity
 	 * commit. Keep exclusive focus until that layer releases it, then honor
 	 * the last selection rather than restoring the window behind the
 	 * picker. */
-	layer->pending_activation = toplevel;
+	exclusive(toplevel->server)->pending_activation = toplevel;
 	return true;
 }
 bool shale_layer_focus_surface(struct shale_server *s, struct wlr_surface *surface) {

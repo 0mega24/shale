@@ -1956,8 +1956,8 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    !shale_toplevel_has_screen(top)) {
 		return false;
 	}
-	if (shale_layer_focus_exclusive(s)) {
-		return shale_layer_defer_activation(top);
+	if (!shale_toplevel_show_for_focus(top)) {
+		return true;
 	}
 	struct shale_desktop *d = shale_toplevel_desktop(top);
 	/* Re-activating the window that already holds keyboard focus is a
@@ -1970,7 +1970,6 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    top->scene_tree->node.enabled && (!d || !d->monitor || d->monitor->desk == d)) {
 		return true;
 	}
-	shale_toplevel_show_for_focus(top);
 	if (d && d->monitor) {
 		if (d->monitor->desk != d) {
 			shale_desktop_focus(s, d);
