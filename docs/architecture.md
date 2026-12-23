@@ -285,6 +285,9 @@ the focus goes along: by a swap, by a new layout, or to another monitor with `no
 place in the window, or to its middle. It stays when the focus goes to another window or when the window hides. So
 `node -m` without `-f` ends the lock, and the pointer is free on the old monitor.
 
+When no X11 window has the focus, an empty window of shale has the X focus. With `PointerRoot`, which wlroots sets, X tells
+the window under its pointer that it has the focus, and a game takes the pointer again.
+
 ## Configuration
 
 Each load of `init.lua` gets a new Lua state. The calls of the file (`bind`, `rule`, `config` and so on) write to a

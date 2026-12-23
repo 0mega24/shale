@@ -107,7 +107,19 @@ static void xwayland_surface_grab_focus(struct wl_listener *listener, void *data
  * dispatching another event. XWM must know the focused client so it does not
  * reject Qt's subsequent FocusIn or send Escape to the previous application. */
 void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated) {
+	struct shale_server *server = top->server;
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
+	if (activated) {
+		server->x11_focus = top;
+	} else if (server->x11_focus == top && server->x11_no_focus != NULL) {
+		/* With no window wlroots gives the focus to PointerRoot, and X then tells the
+		 * window under its pointer that it has the focus: a game takes the mouse again. */
+		server->x11_focus = NULL;
+		server->x11_no_focus->override_redirect = false;
+		wlr_xwayland_surface_activate(server->x11_no_focus, true);
+		server->x11_no_focus->override_redirect = true;
+		return;
+	}
 	bool unmanaged = x->override_redirect;
 	char value[32];
 	bool explicit_focus = false;
@@ -116,6 +128,9 @@ void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated) {
 	}
 	if (unmanaged && explicit_focus) {
 		x->override_redirect = false;
+	} else if (unmanaged && activated && server->x11_no_focus != NULL) {
+		/* A menu gets its keys as the window under the pointer. */
+		wlr_xwayland_surface_activate(server->x11_no_focus, false);
 	}
 	wlr_xwayland_surface_activate(x, activated);
 	x->override_redirect = unmanaged;
@@ -601,9 +616,22 @@ static void xwayland_surface_map_request(struct wl_listener *listener, void *dat
 	}
 }
 
+static void no_focus_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_server *server = wl_container_of(listener, server, x11_no_focus_destroy);
+	wl_list_remove(&listener->link);
+	server->x11_no_focus = NULL;
+}
+
 static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_xwayland_surface);
 	struct wlr_xwayland_surface *surface = data;
+	if (surface->window_id == server->x11_no_focus_id) {
+		server->x11_no_focus = surface;
+		server->x11_no_focus_destroy.notify = no_focus_destroy;
+		wl_signal_add(&surface->events.destroy, &server->x11_no_focus_destroy);
+		return;
+	}
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->id = ++server->next_window_id;
@@ -806,6 +834,15 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	server->xwayland_frame_extents_atom = 0;
 	server->xwayland_wm_state_atom = 0;
 	server->xwm_read = 0;
+	server->x11_focus = NULL;
+	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(server->xwayland);
+	server->x11_no_focus_id = xcb_generate_id(connection);
+	xcb_create_window(connection, 0, server->x11_no_focus_id,
+			  xcb_setup_roots_iterator(xcb_get_setup(connection)).data->root, -1, -1, 1,
+			  1, 0, XCB_WINDOW_CLASS_INPUT_ONLY, XCB_COPY_FROM_PARENT,
+			  XCB_CW_OVERRIDE_REDIRECT, (const uint32_t[]){1});
+	xcb_map_window(connection, server->x11_no_focus_id);
+	xcb_flush(connection);
 	server->wake_read = server->x11_change = server->wake_sent;
 	shale_xwayland_set_root_cursor(server);
 }

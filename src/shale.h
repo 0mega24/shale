@@ -93,6 +93,13 @@ struct shale_server {
 	float blur_kernel_strength;
 
 	uint32_t xwayland_frame_extents_atom, xwayland_wm_state_atom;
+	const struct shale_toplevel *x11_focus; /* only compared */
+
+	/* An empty window: it has the X focus when no other one has it. */
+	struct wlr_xwayland_surface *x11_no_focus;
+
+	struct wl_listener x11_no_focus_destroy;
+	uint32_t x11_no_focus_id;
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
