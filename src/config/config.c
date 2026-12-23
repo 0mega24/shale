@@ -227,6 +227,7 @@ static const struct rule_option {
     {"corner", CONFIG_INT},
     {"blur", CONFIG_BOOL},
     {"blur_xray", CONFIG_BOOL_AUTO},
+    {"blur_strength", CONFIG_DOUBLE},
     {"blur_ignore_transparent", CONFIG_BOOL},
     {"dim_inactive", CONFIG_DOUBLE},
     {"animation", CONFIG_STRING},

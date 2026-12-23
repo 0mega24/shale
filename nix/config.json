@@ -969,6 +969,11 @@
    "help": "Optimized blur override"
   },
   {
+   "key": "blur_strength",
+   "type": "double",
+   "help": "Blur strength of a layer surface, up to the strongest `blur.strength`. A lower one is blurred again on each change below or in it, also with xray"
+  },
+  {
    "key": "blur_ignore_transparent",
    "type": "bool",
    "help": "Transparent-pixel masking override"
