@@ -22,7 +22,7 @@ done
 
 export PATH="$build_dir/shalec:$PATH"
 export WLR_RENDERER=$renderer
-# As in contrib/shale-session.in: without it, Java Swing windows stay blank.
+# As in contrib/shale-session: without it, Java Swing windows stay blank.
 export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 
 wrap=()

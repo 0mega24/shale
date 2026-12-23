@@ -9,6 +9,15 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-22 Settings for xdg-desktop-portal-wlr
+
+Decision: roadmap.md, 2026-12-22, point 11. Last commit with it: 784a003.
+Lost: nothing. The portal reads only `/etc/xdg` and the user config, and the file held defaults.
+Use instead: `~/.config/xdg-desktop-portal-wlr/config`.
+Config change: the desktop name is `shale` alone. Drop your own D-Bus import and portal start from
+`autostart()`.
+Names: `contrib/xdg-desktop-portal-wlr` `shale:wlroots` `wlroots:shale` `SHALE_SESSION=1`
+
 ## 2026-12-08 wm --load-state
 
 Decision: roadmap.md, 2026-12-08. Last commit with it: 053a444.

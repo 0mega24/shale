@@ -2,17 +2,20 @@
 # Display-manager entry point. A direct/nested `shale` invocation leaves the
 # enclosing desktop's D-Bus activation environment alone.
 set -eu
+# The real folder: a running session keeps its own version when a link to it moves.
+shale_session_bindir=$(dirname -- "$(readlink -f -- "$0")")
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
-    exec dbus-run-session -- "$0" "$@"
+    exec dbus-run-session -- "$shale_session_bindir/shale-session" "$@"
 fi
 export XDG_CURRENT_DESKTOP=shale
 export XDG_SESSION_DESKTOP=shale
 export XDG_SESSION_TYPE=wayland
-export SHALE_SESSION=1
+# exec keeps the pid, so shale knows its own launcher. A shale that a program of this session
+# starts inherits the variable, but must not touch the session.
+export SHALE_SESSION=$$
+export PATH="$shale_session_bindir:$PATH"
 # Java draws nothing under a window manager that puts no frame around its windows, unless it is told.
 export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
-export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:@SHALE_XDG_CONFIG_DIR@"
-export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:@SHALE_DATA_DIR@"
 unset DISPLAY WAYLAND_DISPLAY
 # Default log file. getopt keeps the last -l, so a caller's -l still wins. No ulimit here:
 # core dumps follow the session's own limit.
@@ -22,5 +25,4 @@ if [ -z "${SHALE_LOG_FILE:-}" ]; then
         set -- -l "$shale_state_dir/shale.log" "$@"
     fi
 fi
-shale_session_bindir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 exec "$shale_session_bindir/shale" "$@"
