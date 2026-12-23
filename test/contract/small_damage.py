@@ -83,5 +83,15 @@ with Session(RULES) as session:
     if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
         wrong.append(f'a window in a tile that grew is from {left} to {right} on a screen of {width}')
     client('close', 'w0')
+    # Each window has its own count, so that a drawing one can be found.
+    for window in 'xy':
+        client('open', window)
+    drawn()
+    count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+    client('draw', 'y')
+    now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+    x, y = sorted(count, key=int)
+    if (now[x] - count[x], now[y] - count[y]) != (0, 1):
+        wrong.append(f'one commit of y: {count}, then {now}')
     client.kill()
     assert not wrong, '\n'.join(wrong)

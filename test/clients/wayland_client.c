@@ -4,6 +4,7 @@
  *
  * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
  * its buffer is 20 pixels larger on each side. Says mapped NAME.
+ * - open NAME child|modal PARENT: a dialog of the window PARENT.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
@@ -39,6 +40,7 @@
 #include "fifo-v1-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#include "xdg-dialog-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 struct screen {
@@ -76,6 +78,7 @@ static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
 static struct zwlr_layer_shell_v1 *layer_shell;
+static struct xdg_wm_dialog_v1 *dialogs;
 static struct ext_session_lock_manager_v1 *lock_manager;
 static struct ext_session_lock_v1 *lock;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1 *source_manager;
@@ -284,7 +287,14 @@ static bool cmd_open(int argc, char **argv) {
 		xdg_toplevel_add_listener(w->toplevel, &toplevel_listener, w);
 	}
 	xdg_toplevel_set_app_id(w->toplevel, w->name); /* an unmap takes it away */
-	if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
+	if (argc > 3) {
+		struct window *parent = must(find_window(argv[3]));
+		xdg_toplevel_set_parent(w->toplevel, parent->toplevel);
+		if (strcmp(argv[2], "modal") == 0) {
+			xdg_dialog_v1_set_modal(
+			    xdg_wm_dialog_v1_get_xdg_dialog(must(dialogs), w->toplevel));
+		}
+	} else if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
 		w->margin = 20;
 	} else if (argc > 2) {
 		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
@@ -783,6 +793,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&wl_shm_interface, 1, (void **)&shm},
 	    {&xdg_wm_base_interface, 6, (void **)&wm_base},
 	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},
+	    {&xdg_wm_dialog_v1_interface, 1, (void **)&dialogs},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
