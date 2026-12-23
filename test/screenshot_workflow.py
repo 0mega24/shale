@@ -3,8 +3,6 @@
 from pathlib import Path
 import os
 import re
-import subprocess
-import time
 try:
     from PIL import Image, ImageChops
 except ImportError:
@@ -22,6 +20,16 @@ rule("selection", {blur=false})
 rule("*", {blur=true})
 rule("DesktopPattern", {state="floating", border=false, corner=0})
 '''
+def settled(session, name, shows):
+    """The first capture that shows what the test waits for and is equal to the one before it."""
+    captures = [None]
+    def same_twice():
+        captures.append(session.capture(name))
+        return captures[-2] is not None and shows(captures[-1]) and captures[-2].tobytes() == captures[-1].tobytes()
+    session.wait(same_twice)
+    return captures[-1]
+
+
 with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as session:
     root = Path(__file__).resolve().parents[1]
     _, log = session.start([os.environ.get('PATTERN_CLIENT_BIN', str(root/'build/test/x11_pattern_client')), str(session.path/'pattern-go')], 'pattern')
@@ -29,20 +37,20 @@ with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as 
     (session.path/'pattern-go').touch()
     session.wait(lambda: 'pattern-ready' in log.read_text())
     session.input('move 3000 600 3840 720')  # else the cursor shows on the pattern
-    time.sleep(.6)
-    before = session.capture('desktop')
+    # Exclude slurp's selection border; the selected desktop must remain sharp.
+    box = (140,140,220,180)
+    before = settled(session, 'desktop', lambda image: len(image.crop(box).getcolors(80*40)) > 1)
     print('pattern windows', session.ipc('query', '--windows'))
     assert before.size == (3840, 720)
     env = {'HOME':str(session.path/'home'), 'WAYLAND_DEBUG':'client'}
     process, log = session.start([str(root/'test/fixtures/shale-screenshot')], 'selection', extra=env)
     session.wait(lambda: 'ack_configure' in log.read_text() and '"selection"' in log.read_text())
-    time.sleep(.2)
+    session.wait(lambda: session.capture('overlay').getpixel((150,150)) != before.getpixel((150,150)))
     session.input('move 100 100 3840 720')
     session.input('button 1')
     session.input('move 350 280 3840 720')
-    selected = session.capture('selection-active')
-    # Exclude slurp's selection border; the selected desktop must remain sharp.
-    box = (140,140,220,180)
+    # slurp draws its black border together with the selection.
+    selected = settled(session, 'selection-active', lambda image: image.getpixel((225,100)) == (0,0,0))
     assert ImageChops.difference(selected.crop(box), before.crop(box)).getbbox() is None, ('selection overlay changed pixels', before.getpixel((150,150)), selected.getpixel((150,150)), before.getpixel((154,150)), selected.getpixel((154,150)))
     session.input('button 0')
     session.wait(lambda: process.poll() is not None)
