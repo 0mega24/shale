@@ -37,6 +37,12 @@ Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost w
 
 Each scope or gate change has a dated entry here. How shale works is in the [architecture](architecture.md).
 
+### 2026-12-23: Overview has two modes (shale-8u6h.3)
+
+`expose` and `switch` stay. The workspace carousel and the Activities view leave: 2026-12-08 called both
+experimental, and stage 7 needs one native mode for all windows, plus the switcher. No strip of
+workspaces moves to the shell for it.
+
 ### 2026-12-22: an X11 click waits for X (owner, shale-89ym, shale-8l6a)
 
 After a layout change a click could reach the wrong X11 window or none, because X takes moves and
