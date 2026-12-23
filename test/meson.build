@@ -524,14 +524,14 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'memory', 'shapes', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen
-      input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers']
+      input_tables += ['touch', 'panels', 'games', 'drags', 'settings', 'triggers', 'gestures']
     endif
     foreach table : input_tables
       contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}

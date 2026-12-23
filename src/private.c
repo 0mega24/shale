@@ -224,8 +224,15 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 	    texture != NULL ? wlr_renderer_begin_buffer_pass(wo->renderer, picture, NULL) : NULL;
 	bool ok = false;
 	if (pass != NULL) {
+		/* No private pixel gets into the picture, not even for a moment: a client of
+		 * wlr-export-dmabuf can still read this memory from an earlier picture. */
+		pixman_region32_t others;
+		pixman_region32_init_rect(&others, 0, 0, (unsigned)picture->width,
+					  (unsigned)picture->height);
+		pixman_region32_subtract(&others, &others, region);
 		wlr_render_pass_add_texture(pass, &(struct wlr_render_texture_options){
 						      .texture = texture,
+						      .clip = &others,
 						      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
 						  });
 		wlr_render_pass_add_rect(pass, &(struct wlr_render_rect_options){
@@ -233,6 +240,7 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 						   .color = {0, 0, 0, 1},
 						   .clip = region,
 					       });
+		pixman_region32_fini(&others);
 		ok = wlr_render_pass_submit(pass);
 	}
 	if (texture != NULL) {

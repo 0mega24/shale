@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* What bind() takes besides keys: the buttons and the scroll of a pointer, the lid and tablet mode.
- * A binding keeps each as a keysym that no keyboard has. */
+/* What bind() takes besides keys: the buttons and the scroll of a pointer, the lid and tablet mode,
+ * and what gesture() takes. A binding keeps each as a keysym that no keyboard has. */
 #include <linux/input-event-codes.h>
 #include <math.h>
 #include <stdlib.h>
@@ -20,6 +20,7 @@ enum trigger {
 	TRIGGER_LID_CLOSE,
 	TRIGGER_TABLET_OFF,
 	TRIGGER_TABLET_ON,
+	TRIGGER_GESTURE, /* plus the fingers times SHALE_GESTURES, plus the gesture */
 };
 
 static const struct {
@@ -44,6 +45,17 @@ static const struct {
     {"tablet_mode_on", TRIGGER_TABLET_ON},
 };
 
+#define MAX_FINGERS 5 /* a touchpad knows no more; less than two or three is no gesture */
+
+static const struct {
+	const char *before, *after; /* the number of fingers */
+	unsigned min_fingers;
+} gestures[SHALE_GESTURES] = {
+    [SHALE_SWIPE_LEFT] = {"swipe:", ":left", 3}, [SHALE_SWIPE_RIGHT] = {"swipe:", ":right", 3},
+    [SHALE_SWIPE_UP] = {"swipe:", ":up", 3},	 [SHALE_SWIPE_DOWN] = {"swipe:", ":down", 3},
+    [SHALE_PINCH_IN] = {"pinch:", ":in", 2},	 [SHALE_PINCH_OUT] = {"pinch:", ":out", 2},
+};
+
 #define WHEEL_STEP 120
 /* shortcut: a guess for a touchpad, in the units of a scroll. A setting if it does not fit a real
  * one. */
@@ -54,6 +66,25 @@ xkb_keysym_t shale_trigger_from_name(const char *name) {
 	for (size_t i = 0; i < sizeof(triggers) / sizeof(triggers[0]); i++) {
 		if (strcmp(triggers[i].name, name) == 0) {
 			return triggers[i].sym;
+		}
+	}
+	return XKB_KEY_NoSymbol;
+}
+
+xkb_keysym_t shale_gesture_sym(enum shale_gesture gesture, unsigned fingers) {
+	return TRIGGER_GESTURE + (fingers * SHALE_GESTURES) + gesture;
+}
+
+xkb_keysym_t shale_gesture_from_name(const char *name) {
+	for (unsigned i = 0; i < SHALE_GESTURES; i++) {
+		size_t len = strlen(gestures[i].before);
+		if (strncmp(name, gestures[i].before, len) != 0 || name[len] == '\0' ||
+		    strcmp(name + len + 1, gestures[i].after) != 0) {
+			continue;
+		}
+		unsigned fingers = (unsigned)(name[len] - '0');
+		if (fingers >= gestures[i].min_fingers && fingers <= MAX_FINGERS) {
+			return shale_gesture_sym((enum shale_gesture)i, fingers);
 		}
 	}
 	return XKB_KEY_NoSymbol;
@@ -156,9 +187,9 @@ static void switch_toggled(struct wl_listener *listener, void *data) {
 	const struct wlr_switch_toggle_event *event = data;
 	bool on = event->switch_state == WLR_SWITCH_STATE_ON;
 	if (event->switch_type == WLR_SWITCH_TYPE_LID) {
-		shale_bindings_run_switch(device->server, TRIGGER_LID_OPEN + on);
+		shale_bindings_run_alone(device->server, TRIGGER_LID_OPEN + on);
 	} else if (event->switch_type == WLR_SWITCH_TYPE_TABLET_MODE) {
-		shale_bindings_run_switch(device->server, TRIGGER_TABLET_OFF + on);
+		shale_bindings_run_alone(device->server, TRIGGER_TABLET_OFF + on);
 	}
 }
 
