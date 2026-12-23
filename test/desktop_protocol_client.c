@@ -804,9 +804,8 @@ static int popup_x, popup_y, popup_width, popup_height;
 static void popup_configure(void *d, struct xdg_popup *p, int32_t x, int32_t y, int32_t w,
 			    int32_t h) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
 	(void)p;
-	popup_configured = true;
+	*(bool *)d = true; /* its own flag: a parent can get a second configure */
 	popup_x = x;
 	popup_y = y;
 	popup_width = w;
@@ -2987,7 +2986,7 @@ int main(void) {
 			xdg_surface_add_listener(px, &xdg_surface_listener, NULL);
 			struct xdg_popup *popup =
 			    xdg_surface_get_popup(px, xdg_surface, positioner);
-			xdg_popup_add_listener(popup, &popup_listener, NULL);
+			xdg_popup_add_listener(popup, &popup_listener, &popup_configured);
 			wl_surface_commit(ps);
 			while (!popup_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
@@ -3029,12 +3028,12 @@ int main(void) {
 			nested = xdg_surface_get_popup(xdgs[0], px, corner);
 			struct wl_surface *shown[] = {ps, surfaces[0]};
 			struct xdg_popup *popups[] = {popup, nested};
+			bool popups_done[2] = {false, false};
 			struct wl_buffer *greys[] = {make_buffer(240, 160), make_buffer(40, 40)};
 			for (int i = 0; i < 2; i++) {
-				xdg_popup_add_listener(popups[i], &popup_listener, NULL);
-				popup_configured = false;
+				xdg_popup_add_listener(popups[i], &popup_listener, &popups_done[i]);
 				wl_surface_commit(shown[i]);
-				while (!popup_configured) {
+				while (!popups_done[i]) {
 					REQUIRE(wl_display_dispatch(display) >= 0);
 				}
 				wl_surface_attach(shown[i], greys[i], 0, 0);
@@ -3234,7 +3233,7 @@ int main(void) {
 			struct xdg_popup *popup =
 			    xdg_surface_get_popup(px, xdg_surface, positioner);
 			popup_configured = popup_dismissed = false;
-			xdg_popup_add_listener(popup, &popup_listener, NULL);
+			xdg_popup_add_listener(popup, &popup_listener, &popup_configured);
 			if (!strcmp(command, "menu\n")) {
 				xdg_popup_grab(popup, seat, 0);
 				menu = popup;
