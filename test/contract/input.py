@@ -366,6 +366,8 @@ FOCUS = [
     ('nor a click in the overview',
      'ipc overview open --mode expose --filter current-desktop; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
+    ('nor Escape, after a move of the choice', 'ipc overview open --mode expose; key 15; key 1',
+     {'s': 'leave; enter 700 420'}),
     ('a key in the overview does', 'ipc overview open --mode expose; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
     ('a new window in the place of a closed one, on a desktop of its own',
