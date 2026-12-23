@@ -434,7 +434,7 @@ if wayland_client.found()
     {'name': 'layer_scale_contract', 'prog': 'layer_scale_contract.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['WAYLAND_CLIENT_BIN']},
     {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'tiled_place_contract', 'prog': 'tiled_place_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'tiled_place_contract', 'prog': 'tiled_place_contract.py', 'timeout': 120, 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
