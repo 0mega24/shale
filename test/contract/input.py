@@ -1016,7 +1016,9 @@ FAMILY = [
     ('a dialog opens while it is hidden', 'ipc scratchpad hide pad; node a -f; pad: open late child pad', 'a', 'late!'),
     ('it comes with the others', 'ipc scratchpad toggle pad', 'second', 'dialog late pad second'),
     ('a hidden dialog gets the focus', 'pad: close late; ipc scratchpad hide pad; node second -f', 'second', ALL),
-    ('on the other screen', 'ipc scratchpad hide pad; ipc monitor HEADLESS-2 -f; ipc scratchpad toggle pad', 'second', ALL),
+    ('a hidden dialog asks for the focus', 'ipc scratchpad hide pad; node a -f; pad: activate second', 'a', 'second!'),
+    ('and a rule allows it', 'ipc rule -a second activation=focus; pad: activate second', 'second', ALL),
+    ('on the other screen', 'ipc rule -r all; ipc scratchpad hide pad; ipc monitor HEADLESS-2 -f; ipc scratchpad toggle pad', 'second', ALL),
     ('and on the first one', 'ipc scratchpad hide pad; ipc monitor HEADLESS-1 -f; node a -f; ipc scratchpad toggle pad', 'second', ALL),
     ('the dialog of the dialog closes', 'pad: close second', 'dialog', 'dialog pad'),
     ('the dialog closes', 'pad: close dialog', 'pad', 'pad'),
@@ -1044,7 +1046,8 @@ def dialogs(program, kind):
             family = {w['app_id'] + '!' * (not w['visible']): w for w in stream.windows.values()
                       if w['app_id'] not in ('a', 'b', 's', 'other') and (w['visible'] or 'urgent' in w['flags'])}
             # A window of the scratchpad has no screen: it shows on the focused one, and so must its dialogs.
-            away = [name for name, w in family.items() if w['screen'] not in (None, stream.focus['screen'])]
+            screens = {'the focus': stream.focus['screen']} | {name: w['screen'] for name, w in family.items() if w['screen']}
+            away = [name for name, there in screens.items() if stream.screens[str(there)]['name'] != screen]
             return names.get(stream.focus['window']), ' '.join(sorted(family)), away
 
         def above():
@@ -1060,10 +1063,12 @@ def dialogs(program, kind):
             stage.do('ipc scratchpad toggle pad')
             stage.until(lambda: stage.look('HEADLESS-1', 330, 290, 20, 20) != below, 'the first picture of the window')
             stage.do('ipc scratchpad hide pad')
+        screen = 'HEADLESS-1'
         for what, steps, focus, shown in FAMILY:
             shown = (ALL if kind == 'modal' else '') if shown == KEPT else shown
             want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
             steps, *look = steps.split('; above')
+            screen = ([word for word in steps.split() if word.startswith('HEADLESS')] or [screen])[-1]
             stage.do(steps.format(kind=kind))
             end = time.monotonic() + 2  # X11 clients hear of the focus later
             while (got := state()) != want and time.monotonic() < end:
