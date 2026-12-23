@@ -117,12 +117,8 @@ struct ipc_node_command {
 enum ipc_desktop_action_kind {
 	DACT_FOCUS,
 	DACT_ACTIVATE,
-	DACT_TO_MONITOR,
 	DACT_SWAP,
 	DACT_LAYOUT,
-	DACT_RENAME,
-	DACT_REMOVE,
-	DACT_RESET,
 	DACT_ADD_VOID,
 };
 
@@ -140,10 +136,6 @@ struct ipc_desktop_command {
 
 enum ipc_monitor_action_kind {
 	MACT_FOCUS,
-	MACT_RESET_DESKTOPS,
-	MACT_ADD_DESKTOPS,
-	MACT_REORDER_DESKTOPS,
-	MACT_SWAP,
 	MACT_RENAME,
 	MACT_MODE,
 	MACT_SCALE,
@@ -154,13 +146,9 @@ enum ipc_monitor_action_kind {
 	MACT_MIRROR,
 };
 
-#define IPC_MAX_NAMES 32
-
 struct ipc_monitor_action {
 	enum ipc_monitor_action_kind kind;
 	struct ipc_selector sel;
-	char names[IPC_MAX_NAMES][64];
-	int name_count;
 	char str[64];
 	double scale;
 	int x, y;
@@ -174,24 +162,9 @@ struct ipc_monitor_command {
 	int action_count;
 };
 
-enum ipc_group_action_kind {
-	GACT_DEFINE_ROLE,
-	GACT_ROLE_POLICY,
-	GACT_DEFINE_GROUP,
-	GACT_ACTIVATE,
-	GACT_RECLAIM,
-};
-
+/* Shows a workspace. */
 struct ipc_group_action {
-	enum ipc_group_action_kind kind;
-	struct ipc_selector sel;
-	char role_name[64];
-	char identity_or_policy[SHALE_MONITOR_IDENTITY_SIZE];
-	char fallback_role[64];
 	char group_name[64];
-	char member_roles[IPC_MAX_NAMES][64];
-	char member_desktops[IPC_MAX_NAMES][64];
-	int member_count;
 };
 
 struct ipc_group_command {
@@ -201,7 +174,7 @@ struct ipc_group_command {
 
 struct ipc_query_command {
 	bool nodes, desktops, monitors, tree, history, stack, windows, effects, perf, blur;
-	bool roles, groups, devices;
+	bool groups, devices;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
@@ -227,8 +200,6 @@ struct ipc_config_command {
 	bool has_scope;
 	bool scope_is_monitor;
 	struct ipc_selector scope;
-	bool scope_is_role;
-	char scope_role_name[64];
 	char device[128]; /* the name or the type of an input device, or empty */
 };
 
@@ -353,7 +324,6 @@ extern const struct ipc_name ipc_layers[];
 extern const struct ipc_name ipc_node_flags[];
 extern const struct ipc_name ipc_dirs[];
 extern const struct ipc_name ipc_layouts[];
-extern const struct ipc_name ipc_role_policies[];
 extern const struct ipc_name ipc_filters[];
 extern const struct ipc_name ipc_event_types[];
 
@@ -367,7 +337,6 @@ char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_
 		       struct shale_desktop *scope_d, struct shale_node *scope_node);
 char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
 			struct shale_desktop *scope_d);
-char *ipc_json_roles(struct shale_server *server);
 char *ipc_json_groups(struct shale_server *server);
 char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);

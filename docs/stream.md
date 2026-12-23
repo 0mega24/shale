@@ -22,39 +22,39 @@ Long lines are wrapped here.
 ```
 shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
 client: {"type":"watch"}
-shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+shale:  {"type":"full","revision":1,"screens":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal"}},
-         "workspaces":{"65537":{"id":65537,"name":"1"},"65538":{"id":65538,"name":"2"}},
-         "sections":{"2":{"id":2,"name":"1","workspace":65537,"screen":1,"order":0,"layout":"tiled","shown":true},
-         "3":{"id":3,"name":"2","workspace":65538,"screen":1,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"focus":{"window":null,"screen":1,"section":2},"overview":null,
+         "workspaces":{"65536":{"id":65536,"name":"1"},"65537":{"id":65537,"name":"2"}},
+         "sections":{"11":{"id":11,"name":"1","workspace":65536,"screen":2,"order":0,"layout":"tiled","shown":true},
+         "12":{"id":12,"name":"2","workspace":65537,"screen":2,"order":1,"layout":"tiled","shown":false}},
+         "windows":{},"cards":{},"focus":{"window":null,"screen":2,"section":11},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
-shale:  {"type":"patch","revision":2,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+shale:  {"type":"patch","revision":2,"screens":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","role":"","stack":[1],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal"}},
          "windows":{"1":{"id":1,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":11,"screen":2,"node":1,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
-         "focus":{"window":1,"screen":1,"section":2}}
+         "focus":{"window":1,"screen":2,"section":11}}
 client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":11,"screen":2,"node":1,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
 # the editor closes
-shale:  {"type":"patch","revision":4,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+shale:  {"type":"patch","revision":4,"screens":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal"}},
-         "windows":{"1":null},"focus":{"window":null,"screen":1,"section":2}}
+         "windows":{"1":null},"focus":{"window":null,"screen":2,"section":11}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
@@ -89,8 +89,8 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Screen | |
 |---|---|
 | `identity` | make, model and serial, which shale remembers the screen by |
-| `connector`, `name`, `role` | the port, the name for commands, and the role, `""` for none |
-| `connected` | `false` for a screen that is unplugged and whose role parks. It keeps the values of the last time. Without such a role the screen leaves the stream |
+| `connector`, `name`, `role` | the port, the name for commands, and `""` (roles are gone, and the field leaves with the next `protocol`) |
+| `connected` | `false` for a screen that is unplugged while a section waits for it. It keeps the values of the last time. Without such a section the screen leaves the stream |
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, panels and the menus of X11 are not in it |
 | `primary` | the one that `monitor.primary` names, or else the top-left one. A screen that sleeps stays the primary |
 | `box`, `area` | the whole screen, and the part without the underscan |
@@ -98,11 +98,11 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 
 | Workspace | |
 |---|---|
-| `name` | of the group, or of the desktop when it is in no group. Desktops with the same name and no group are one workspace |
+| `name` | the one in `workspace()` |
 
 | Section | |
 |---|---|
-| `name` | of the desktop, for the commands |
+| `name` | of its workspace, for the commands |
 | `workspace` | the one that it is a part of. A workspace of which no screen is there has no section |
 | `screen` | `null` while it is parked |
 | `order` | its place on its screen, from 0 |

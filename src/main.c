@@ -589,7 +589,6 @@ int main(int argc, char *argv[]) {
 	shale_fx_blur_configure(&server);
 	shale_anim_profile_store_init(&server);
 	shale_monitor_profile_store_init(&server);
-	shale_workspace_group_store_init(&server);
 	wl_list_init(&server.autostart_commands);
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
@@ -598,7 +597,7 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&server.floating.entries);
 	wl_list_init(&server.capture_toplevels);
 	shale_scratchpad_init(&server);
-	shale_monitor_init_single(&server);
+	shale_placement_init(&server);
 	shale_events_init(&server);
 	shale_output_init(&server);
 	shale_output_management_init(&server);

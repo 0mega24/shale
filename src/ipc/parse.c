@@ -37,27 +37,6 @@ static bool copy_arg(char *dst, size_t dstlen, const char *src, char *err, size_
 	return true;
 }
 
-/* Reads the desktop names that follow a monitor flag into act->names. */
-static bool take_names(int argc, char **argv, int *i, struct ipc_monitor_action *act,
-		       const char *flag, char *err, size_t errlen) {
-	for (; *i < argc && argv[*i][0] != '-'; (*i)++) {
-		if (act->name_count >= IPC_MAX_NAMES) {
-			snprintf(err, errlen, "%s takes at most %d desktop names", flag,
-				 IPC_MAX_NAMES);
-			return false;
-		}
-		if (!copy_arg(act->names[act->name_count++], sizeof(act->names[0]), argv[*i], err,
-			      errlen)) {
-			return false;
-		}
-	}
-	if (act->name_count == 0) {
-		snprintf(err, errlen, "%s requires at least one desktop name", flag);
-		return false;
-	}
-	return true;
-}
-
 static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
@@ -539,15 +518,6 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			} else {
 				act->sel = out->target;
 			}
-		} else if (flag_is(a, "-m", "--to-monitor")) {
-			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
-				return false;
-			}
-			act->kind = DACT_TO_MONITOR;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
 		} else if (flag_is(a, "-s", "--swap")) {
 			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
 				return false;
@@ -572,21 +542,6 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
 				return false;
 			}
-			i++;
-		} else if (flag_is(a, "-n", "--rename")) {
-			if (!take_arg(argc, &i, "-n requires a name", err, errlen)) {
-				return false;
-			}
-			act->kind = DACT_RENAME;
-			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-r", "--remove")) {
-			act->kind = DACT_REMOVE;
-			i++;
-		} else if (flag_is(a, "-R", "--reset")) {
-			act->kind = DACT_RESET;
 			i++;
 		} else if (strcmp(a, "--add-void") == 0) {
 			act->kind = DACT_ADD_VOID;
@@ -641,33 +596,6 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			} else {
 				act->sel.ref = SEL_FOCUSED;
 			}
-		} else if (flag_is(a, "-d", "--reset-desktops")) {
-			act->kind = MACT_RESET_DESKTOPS;
-			i++;
-			if (!take_names(argc, argv, &i, act, "-d", err, errlen)) {
-				return false;
-			}
-		} else if (flag_is(a, "-a", "--add-desktops")) {
-			act->kind = MACT_ADD_DESKTOPS;
-			i++;
-			if (!take_names(argc, argv, &i, act, "-a", err, errlen)) {
-				return false;
-			}
-		} else if (flag_is(a, "-o", "--reorder-desktops")) {
-			act->kind = MACT_REORDER_DESKTOPS;
-			i++;
-			if (!take_names(argc, argv, &i, act, "-o", err, errlen)) {
-				return false;
-			}
-		} else if (flag_is(a, "-s", "--swap")) {
-			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
-				return false;
-			}
-			act->kind = MACT_SWAP;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
 		} else if (flag_is(a, "-n", "--rename")) {
 			if (!take_arg(argc, &i, "-n requires a name", err, errlen)) {
 				return false;
@@ -768,146 +696,7 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 
 	while (i < argc) {
 		const char *a = argv[i];
-		if (flag_is(a, "-r", "--role")) {
-			i++;
-			if (i + 1 >= argc) {
-				snprintf(err, errlen, "-r requires NAME IDENTITY");
-				return false;
-			}
-			if (out->action_count >= 8) {
-				snprintf(err, errlen, "too many group actions");
-				return false;
-			}
-			struct ipc_group_action *act = &out->actions[out->action_count];
-			memset(act, 0, sizeof(*act));
-			act->kind = GACT_DEFINE_ROLE;
-			if (!copy_arg(act->role_name, sizeof(act->role_name), argv[i], err,
-				      errlen)) {
-				return false;
-			}
-			if (!copy_arg(act->identity_or_policy, sizeof(act->identity_or_policy),
-				      argv[i + 1], err, errlen)) {
-				return false;
-			}
-			out->action_count++;
-			i += 2;
-		} else if (strcmp(a, "--policy") == 0) {
-			i++;
-			if (i + 1 >= argc) {
-				snprintf(err, errlen, "--policy requires NAME POLICY");
-				return false;
-			}
-			const char *policy = argv[i + 1];
-			int value;
-			if (!ipc_value_of(ipc_role_policies, policy, &value)) {
-				snprintf(err, errlen, "invalid policy '%s'", policy);
-				return false;
-			}
-			if (out->action_count >= 8) {
-				snprintf(err, errlen, "too many group actions");
-				return false;
-			}
-			struct ipc_group_action *act = &out->actions[out->action_count];
-			memset(act, 0, sizeof(*act));
-			act->kind = GACT_ROLE_POLICY;
-			if (!copy_arg(act->role_name, sizeof(act->role_name), argv[i], err,
-				      errlen)) {
-				return false;
-			}
-			snprintf(act->identity_or_policy, sizeof(act->identity_or_policy), "%s",
-				 policy);
-			out->action_count++;
-			i += 2;
-		} else if (strcmp(a, "--fallback") == 0) {
-			i++;
-			if (i + 1 >= argc) {
-				snprintf(err, errlen, "--fallback requires NAME ROLE");
-				return false;
-			}
-			const char *name = argv[i];
-			const char *role = argv[i + 1];
-			struct ipc_group_action *prev = NULL;
-			if (out->action_count > 0) {
-				prev = &out->actions[out->action_count - 1];
-			}
-			if (prev != NULL && prev->kind == GACT_ROLE_POLICY &&
-			    strcmp(prev->role_name, name) == 0) {
-				if (!copy_arg(prev->fallback_role, sizeof(prev->fallback_role),
-					      role, err, errlen)) {
-					return false;
-				}
-			} else {
-				if (out->action_count >= 8) {
-					snprintf(err, errlen, "too many group actions");
-					return false;
-				}
-				struct ipc_group_action *act = &out->actions[out->action_count];
-				memset(act, 0, sizeof(*act));
-				act->kind = GACT_ROLE_POLICY;
-				if (!copy_arg(act->role_name, sizeof(act->role_name), name, err,
-					      errlen)) {
-					return false;
-				}
-				if (!copy_arg(act->fallback_role, sizeof(act->fallback_role), role,
-					      err, errlen)) {
-					return false;
-				}
-				out->action_count++;
-			}
-			i += 2;
-		} else if (flag_is(a, "-g", "--group")) {
-			if (!take_arg(argc, &i, "-g requires NAME MEMBER...", err, errlen)) {
-				return false;
-			}
-			if (out->action_count >= 8) {
-				snprintf(err, errlen, "too many group actions");
-				return false;
-			}
-			struct ipc_group_action *act = &out->actions[out->action_count];
-			memset(act, 0, sizeof(*act));
-			act->kind = GACT_DEFINE_GROUP;
-			if (!copy_arg(act->group_name, sizeof(act->group_name), argv[i], err,
-				      errlen)) {
-				return false;
-			}
-			i++;
-			while (i < argc && argv[i][0] != '-') {
-				if (act->member_count >= IPC_MAX_NAMES) {
-					snprintf(err, errlen, "-g takes at most %d members",
-						 IPC_MAX_NAMES);
-					return false;
-				}
-				char *sep = strchr(argv[i], ':');
-				if (sep == NULL) {
-					snprintf(err, errlen,
-						 "invalid group member '%s', "
-						 "expected role:desktop",
-						 argv[i]);
-					return false;
-				}
-				size_t rolelen = (size_t)(sep - argv[i]);
-				if (rolelen >= sizeof(act->member_roles[0])) {
-					snprintf(err, errlen,
-						 "group member role '%.24s...' is too long",
-						 argv[i]);
-					return false;
-				}
-				memcpy(act->member_roles[act->member_count], argv[i], rolelen);
-				act->member_roles[act->member_count][rolelen] = '\0';
-				if (!copy_arg(act->member_desktops[act->member_count],
-					      sizeof(act->member_desktops[0]), sep + 1, err,
-					      errlen)) {
-					return false;
-				}
-				act->member_count++;
-				i++;
-			}
-			if (act->member_count == 0) {
-				snprintf(err, errlen, "-g requires at least one member");
-				return false;
-			}
-			out->action_count++;
-		} else if (flag_is(a, "-a", "--activate")) {
+		if (flag_is(a, "-a", "--activate")) {
 			if (!take_arg(argc, &i, "-a requires a group NAME", err, errlen)) {
 				return false;
 			}
@@ -917,35 +706,12 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			}
 			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
-			act->kind = GACT_ACTIVATE;
 			if (!copy_arg(act->group_name, sizeof(act->group_name), argv[i], err,
 				      errlen)) {
 				return false;
 			}
 			out->action_count++;
 			i++;
-		} else if (flag_is(a, "-m", "--move")) {
-			i++;
-			if (i + 1 >= argc) {
-				snprintf(err, errlen, "-m requires ROLE MONITOR_SEL");
-				return false;
-			}
-			if (out->action_count >= 8) {
-				snprintf(err, errlen, "too many group actions");
-				return false;
-			}
-			struct ipc_group_action *act = &out->actions[out->action_count];
-			memset(act, 0, sizeof(*act));
-			act->kind = GACT_RECLAIM;
-			if (!copy_arg(act->role_name, sizeof(act->role_name), argv[i], err,
-				      errlen)) {
-				return false;
-			}
-			if (!parse_selector(argv[i + 1], &act->sel, err, errlen)) {
-				return false;
-			}
-			out->action_count++;
-			i += 2;
 		} else {
 			snprintf(err, errlen, "unknown group flag '%s'", a);
 			return false;
@@ -979,8 +745,6 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			out->perf = true;
 		} else if (strcmp(a, "--blur") == 0) {
 			out->blur = true;
-		} else if (flag_is(a, "-R", "--roles")) {
-			out->roles = true;
 		} else if (flag_is(a, "-G", "--groups")) {
 			out->groups = true;
 		} else if (strcmp(a, "--devices") == 0) {
@@ -1018,10 +782,10 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 	}
 	if (!out->nodes && !out->desktops && !out->monitors && !out->tree && !out->history &&
 	    !out->stack && !out->windows && !out->effects && !out->perf && !out->blur &&
-	    !out->roles && !out->groups && !out->devices) {
+	    !out->groups && !out->devices) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
-			 "-N/-D/-M/-T/-H/-S/-R/-G/--windows/--effects/--perf/"
+			 "-N/-D/-M/-T/-H/-S/-G/--windows/--effects/--perf/"
 			 "--blur/--devices");
 		return false;
 	}
@@ -1085,18 +849,7 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 			 size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
-	if (i < argc && strcmp(argv[i], "-r") == 0) {
-		if (!take_arg(argc, &i, "-r requires a ROLE name", err, errlen)) {
-			return false;
-		}
-		out->has_scope = true;
-		out->scope_is_role = true;
-		if (!copy_arg(out->scope_role_name, sizeof(out->scope_role_name), argv[i], err,
-			      errlen)) {
-			return false;
-		}
-		i++;
-	} else if (i < argc && strcmp(argv[i], "-i") == 0) {
+	if (i < argc && strcmp(argv[i], "-i") == 0) {
 		if (!take_arg(argc, &i, "-i requires the name of an input device or type:TYPE", err,
 			      errlen) ||
 		    !copy_arg(out->device, sizeof(out->device), argv[i], err, errlen)) {

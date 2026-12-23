@@ -9,6 +9,71 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 Roles, groups and desktop lists
+
+Decision: roadmap.md, 2026-12-23. Last commit with them: 00f95ec.
+Lost: `role()`, `group()` and the `desktop` list of `monitor()`, and each command that made, named, moved or
+removed a desktop, a role or a group. The config alone says which workspaces there are and where. Also gone: the
+policy `move_to_fallback`, settings for a role, the events of a role, and the requests of `ext-workspace-v1` to
+create, assign or remove a workspace.
+Use instead: `workspace()`, see [workspaces and screens](configuration-and-features.md#workspaces-and-screens), and a
+reload.
+
+| Before | Now |
+|---|---|
+| `role("desk", {identity = ID})` | `monitor(ID, {name = "desk"})`, and `desk` in `workspace()` |
+| a role with `policy = "park"` | a list with only its own screen: `{"desk"}` |
+| a role with `policy = "collapse", fallback = "laptop"` | its own screen, then the fallback: `{"desk", "laptop"}` |
+| `collapse` without a fallback | `{"desk", "any"}` |
+| `group("1", {desk = "1", laptop = "1"})` | `workspace("1", {"desk"}, {"laptop"})`, one list for each member |
+| `monitor(ID, {desktop = {"1", "2"}})` | `workspace("1", {ID})` and `workspace("2", {ID})` |
+| `config_for("ROLE", KEY, VALUE)` | the same with the name of the monitor |
+| `shalec config -r ROLE KEY VALUE` | `shalec config -m MONITOR KEY VALUE` |
+| `shalec group -r`, `--policy`, `--fallback`, `-g` | the lines above and a reload |
+| `shalec group -m ROLE MONITOR`, `monitor -s`, `desktop -m` | change the lists and reload. `desktop A -s B` swaps the windows of two |
+| `shalec monitor -d`, `-a`, `-o`, `desktop -n`, `-r` | add, order, name or delete `workspace()` lines and reload |
+| `shalec desktop -R` | close the windows; an empty desktop has no layout to reset |
+| `shalec query -R` | `query -G`, which has the screen and the status of each section |
+
+A setting of a desktop is now for the workspace with that name, so all its sections share it.
+With Nix: `workspaces` in place of `roles`, `groups` and `monitors.<id>.desktop`.
+
+Example 1, a laptop with a dock. The panel had `park`, the other screens `collapse` with the panel as fallback, and an
+old television `park`. Each group had a desktop on each screen:
+
+```lua
+monitor("AUO:PANEL:0", {name = "laptop"}) -- and so on for each screen, with the identity from query -M --json
+for _, name in ipairs({"1", "2", "3", "4", "5", "6", "7", "8"}) do
+    workspace(name, {"laptop"}, {"primary", "laptop"}, {"secondary", "laptop"}, {"denon", "laptop"}, {"tv", "laptop"})
+end
+for _, name in ipairs({"9", "0"}) do
+    workspace(name, {"laptop"}, {"primary", "laptop"}, {"secondary", "laptop"}, {"projector", "laptop"},
+        {"denon", "laptop"}, {"tv", "laptop"})
+end
+workspace("11", {"crt"})
+```
+
+With the same workspaces on each external screen, `workspace(name, {"laptop"}, each("external", "laptop"))` is enough.
+
+Example 2, a workstation with three screens. `primary` had `park`, the other two `collapse` with `primary` as fallback:
+
+```lua
+for _, name in ipairs({"1", "2", "3"}) do
+    workspace(name, {"primary"})
+end
+for _, name in ipairs({"4", "5"}) do
+    workspace(name, {"primary"}, {"secondary", "primary"}, {"reference", "primary"})
+end
+workspace("6", {"secondary", "primary"})
+for _, name in ipairs({"7", "8", "9"}) do
+    workspace(name, {"reference", "primary"})
+end
+workspace("0", {"primary"}, {"secondary", "primary"}, {"reference", "primary"})
+```
+
+Config change: the two examples. A file that still calls `role()` or `group()` is an error, and a reload keeps the live config.
+Names: `move_to_fallback` `role_park` `role_collapse` `role_restore` `query -R` `query --roles` `EVENT_ROLE_` `shale_role_` `shale_group_`
+
 ## 2026-12-23 Overview: letters and Space as keys of the mode `expose`
 
 Last commit with them: 357e153.
@@ -24,7 +89,7 @@ Decision: roadmap.md, 2026-12-23. Last commit with them: 4d8bc83.
 Lost: the policy `move_to_fallback` left the desktops of a role on the fallback monitor when its own came back.
 It is now the same as `collapse`. A collapse no longer puts windows into the tree of the other desktop: the two
 desktops are side by side. The event `role_move_to_fallback` is not sent any more.
-Use instead: `group -m ROLE MONITOR` for a permanent move.
+Use instead: a change of the lists in `workspace()`.
 Config change: none.
 Names: `EVENT_ROLE_MOVE_TO_FALLBACK` `"role_move_to_fallback` `shale_monitor_hand_over` `shale_monitor_restore_home` `adopt_placeholders`
 
