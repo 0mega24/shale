@@ -130,8 +130,7 @@ window and what blocks the cache.
 Shale computes opacity, scale and position for each frame; SceneFX only draws them. A kind is `open`, `show`,
 `hide`, `close` or `geometry`. A layout change is real at once, and only the box on screen moves. The
 profile of a window comes from its rule, else from `animation.profile`; a layer surface has
-`animation.layer.<namespace>`. The old keys `animation.window_open` and so on give a kind without a duration
-one, and never add a track that the profile leaves out. A fullscreen window has no scale track.
+`animation.layer.<namespace>`. A fullscreen window has no scale track.
 
 ### X11 windows
 

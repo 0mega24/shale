@@ -559,19 +559,6 @@ struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
 	return box;
 }
 
-static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *toplevel,
-							 enum shale_anim_kind kind) {
-	struct shale_animation_effect legacy = toplevel->applied_effects.animation;
-	if (toplevel->node != NULL) {
-		legacy = shale_node_effective_animation(toplevel->server, toplevel->node);
-	}
-	int legacy_dur = legacy.window_close;
-	if (kind == SHALE_ANIM_KIND_OPEN || kind == SHALE_ANIM_KIND_SHOW) {
-		legacy_dur = legacy.window_open;
-	}
-	return shale_animation_resolve(kind, toplevel, legacy_dur);
-}
-
 /* Starts an enter or hide animation of the window with this box. A running animation that it
  * replaces has not placed the window in the box yet, and one without the scale track never will. */
 static struct shale_animation_state *replace_animation(struct shale_toplevel *toplevel,
@@ -592,7 +579,7 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, kind);
+	struct shale_anim_kind_spec spec = shale_animation_resolve(kind, toplevel);
 	uint32_t tracks = spec.tracks;
 	bool have_box;
 	struct wlr_box target = shale_toplevel_current_box(toplevel, &have_box);
@@ -652,7 +639,7 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	if (toplevel->scene_tree == NULL) {
 		return false;
 	}
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
+	struct shale_anim_kind_spec spec = shale_animation_resolve(SHALE_ANIM_KIND_CLOSE, toplevel);
 	if (spec.duration_ms == 0 || spec.tracks == 0) {
 		return false;
 	}
@@ -680,7 +667,7 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 	if (toplevel == NULL) {
 		return;
 	}
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_HIDE);
+	struct shale_anim_kind_spec spec = shale_animation_resolve(SHALE_ANIM_KIND_HIDE, toplevel);
 	uint32_t tracks = spec.tracks;
 	bool have_box;
 	struct wlr_box target = shale_toplevel_current_box(toplevel, &have_box);

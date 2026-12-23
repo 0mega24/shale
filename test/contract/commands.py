@@ -120,11 +120,10 @@ QUERY = [
     ('the effects', 'get query --effects; has version 4; has type effects; has renderer gles2; has opacity.enabled true; '
      'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; has blur.exclude ; has blur.excluded 0; '
      'has corner.configured_radius 0; has animation.enabled false; ipc config opacity.default 0.75; ipc config corner.radius 8; '
-     'ipc config blur.enabled true; ipc config blur.strength 5; ipc config blur.exclude app_id=a; ipc config animation.window_open 100; '
-     'ipc config animation.window_close 110; ipc config animation.move 120; ipc config animation.resize 130; ipc rule -a a blur=on; open a; '
+     'ipc config blur.enabled true; ipc config blur.strength 5; ipc config blur.exclude app_id=a; ipc config animation.profile slide-up; '
+     'ipc rule -a a blur=on; open a; '
      'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; has blur.exclude app_id=a; '
-     'has blur.excluded 1; has corner.configured_radius 8; has animation.enabled true; has animation.window_open 100; '
-     'has animation.window_close 110; has animation.move 120; has animation.resize 130'),
+     'has blur.excluded 1; has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
     ('text in JSON', 'open a; ipc config blur.exclude a"\\\x01; ipc config animation.profile x"y; get query --effects; '
      'has blur.exclude a"\\\x01; has animation.profile x"y; get query -T; get query --windows'),
     ('the state', 'open a; get wm -d; has version 4; has type state; has tree *; has config *; has rules *; has bindings *; has monitors *')]
@@ -174,7 +173,7 @@ scratchpad.default - term idle.dim_color #00000090 #202020CC layout.min_window_w
 layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.min_window_height_ratio 0.10 0.20 session.vt_switching true false xwayland.enabled true false pointer_modifier super alt
 pointer_action1 move focus pointer_action2 resize_side focus pointer_action3 resize_corner focus opacity.enabled true false
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 blur.exclude - app_id=a floating.width_ratio 0.5 0.4
-floating.height_ratio 0.6 0.5 animation.window_open 0 125 animation.window_close 0 125 animation.move 0 125 animation.resize 0 125""".split()
+floating.height_ratio 0.6 0.5""".split()
 LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace
 CONFIG = [
     ] + [(key, f'says {default} config {key}; ipc config {key} {other}; says {other} config {key}; '

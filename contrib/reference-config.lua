@@ -62,16 +62,8 @@ config({
     -- animation
     -- curve: Global override: `linear`, `ease-out`, or cubic Bezier syntax
     ["animation.curve"] = "",
-    -- integer ms: Legacy move duration extension
-    ["animation.move"] = 0,
     -- profile name: Default named animation profile
     ["animation.profile"] = "default",
-    -- integer ms: Legacy resize duration extension
-    ["animation.resize"] = 0,
-    -- integer ms: Legacy close duration extension
-    ["animation.window_close"] = 0,
-    -- integer ms: Legacy open duration extension
-    ["animation.window_open"] = 0,
 
     -- bindings
     -- integer ms: One-shot chain timeout

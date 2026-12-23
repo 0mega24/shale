@@ -7,34 +7,10 @@
    "help": "Global override: `linear`, `ease-out`, or cubic Bezier syntax"
   },
   {
-   "key": "animation.move",
-   "type": "int",
-   "default": "0",
-   "help": "Legacy move duration extension"
-  },
-  {
    "key": "animation.profile",
    "type": "string",
    "default": "default",
    "help": "Default named animation profile"
-  },
-  {
-   "key": "animation.resize",
-   "type": "int",
-   "default": "0",
-   "help": "Legacy resize duration extension"
-  },
-  {
-   "key": "animation.window_close",
-   "type": "int",
-   "default": "0",
-   "help": "Legacy close duration extension"
-  },
-  {
-   "key": "animation.window_open",
-   "type": "int",
-   "default": "0",
-   "help": "Legacy open duration extension"
   },
   {
    "key": "bindings.chain_timeout_ms",

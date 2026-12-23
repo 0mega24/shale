@@ -311,6 +311,15 @@ const struct shale_anim_kind_spec *shale_anim_profile_resolve_kind(struct shale_
 	return &def->open;
 }
 
+bool shale_anim_profile_is_animated(struct shale_server *server, const char *name) {
+	for (int kind = SHALE_ANIM_KIND_OPEN; kind <= SHALE_ANIM_KIND_GEOMETRY; kind++) {
+		if (shale_anim_profile_resolve_kind(server, name, kind)->duration_ms > 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return "default";
@@ -327,17 +336,13 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 }
 
 struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
-						    struct shale_toplevel *toplevel,
-						    int legacy_duration_ms) {
+						    struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return (struct shale_anim_kind_spec){0};
 	}
 	const char *profile = shale_toplevel_resolved_profile(toplevel);
 	struct shale_anim_kind_spec spec =
 	    *shale_anim_profile_resolve_kind(toplevel->server, profile, kind);
-	if (spec.duration_ms == 0 && legacy_duration_ms > 0) {
-		spec.duration_ms = (uint32_t)legacy_duration_ms;
-	}
 
 	if (toplevel->animation_curve_override_set) {
 		spec.curve = toplevel->animation_curve_override;

@@ -201,15 +201,6 @@ struct shale_rule_effects {
 	bool blur_ignore_transparent, blur_ignore_transparent_set;
 };
 
-/* The effects of the last frame, to see a change. */
-struct shale_applied_effects {
-	bool initialized;
-	bool blur;
-	double opacity;
-	int corner_radius;
-	struct shale_animation_effect animation;
-};
-
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
@@ -261,7 +252,6 @@ struct shale_toplevel {
 	struct shale_animation_state anim;
 	struct shale_curve animation_curve_override;
 	struct shale_rule_effects rule_effects;
-	struct shale_applied_effects applied_effects;
 	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
 	/* Profile kept across promote/demote so the window keeps its key. */

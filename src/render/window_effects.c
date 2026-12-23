@@ -82,16 +82,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface != NULL && toplevel->xwayland_surface->override_redirect) {
 		return;
 	}
-	struct shale_applied_effects *applied = &toplevel->applied_effects;
-	struct shale_applied_effects now = {
-	    .initialized = true,
-	    .blur = shale_toplevel_effective_blur(toplevel),
-	    .opacity = shale_toplevel_effective_opacity(toplevel),
-	    .corner_radius = shale_toplevel_effective_corner_radius(toplevel),
-	    .animation = toplevel->node != NULL
-			     ? shale_node_effective_animation(toplevel->server, toplevel->node)
-			     : applied->animation,
-	};
 	struct shale_opacity ctx = {
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
 	};
@@ -100,7 +90,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct wlr_box content =
 	    box_inset(shale_toplevel_effect_box(toplevel), shale_toplevel_border_width(toplevel));
 	shale_toplevel_sync_content(toplevel, content.width, content.height, false);
-	*applied = now;
 	restack_toplevel_effects(toplevel);
 }
 

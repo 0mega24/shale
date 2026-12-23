@@ -210,26 +210,6 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	return shale_config_get_bool_for_subspace(toplevel->server, d, "shadow.enabled", false);
 }
 
-static int clamp_duration(int duration) { return positive_or_zero(duration); }
-
-struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
-							     struct shale_node *n) {
-	struct shale_animation_effect animation = {0};
-	if (server == NULL || n == NULL) {
-		return animation;
-	}
-	struct shale_subspace *d = config_subspace_for_node(server, n);
-	animation.window_open = clamp_duration(
-	    shale_config_get_int_for_subspace(server, d, "animation.window_open", 0));
-	animation.window_close = clamp_duration(
-	    shale_config_get_int_for_subspace(server, d, "animation.window_close", 0));
-	animation.move =
-	    clamp_duration(shale_config_get_int_for_subspace(server, d, "animation.move", 0));
-	animation.resize =
-	    clamp_duration(shale_config_get_int_for_subspace(server, d, "animation.resize", 0));
-	return animation;
-}
-
 /* Parts of shale_border_update_box(); it alone passes bw and radius, in this order. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_subspace *d,

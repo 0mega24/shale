@@ -98,13 +98,6 @@ struct shale_blur_stats {
 	uint64_t live_frames, cached_frames;
 };
 
-struct shale_animation_effect {
-	int window_open;
-	int window_close;
-	int move;
-	int resize;
-};
-
 enum shale_curve_kind {
 	SHALE_CURVE_LINEAR,
 	SHALE_CURVE_EASE_OUT_SMOOTHSTEP,
@@ -201,8 +194,9 @@ const struct shale_anim_kind_spec *shale_anim_profile_resolve_kind(struct shale_
 								   enum shale_anim_kind kind);
 const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel);
 struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
-						    struct shale_toplevel *toplevel,
-						    int legacy_duration_ms);
+						    struct shale_toplevel *toplevel);
+/* If a window with this profile moves, fades or grows at all. */
+bool shale_anim_profile_is_animated(struct shale_server *server, const char *name);
 
 /* blur.c */
 /* What the scene blurs with now. */
@@ -257,8 +251,6 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 /* Where a window takes its settings from; a scratchpad window shows on the focused subspace. */
 struct shale_subspace *shale_toplevel_config_subspace(struct shale_toplevel *toplevel);
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
-struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
-							     struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
