@@ -9,6 +9,15 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 Overview: letters and Space as keys of the mode `expose`
+
+Last commit with them: 357e153.
+Lost: in `expose`, `h/j/k/l` moved the choice and Space took it. They go to the search now, as each character does.
+The mode `switch` keeps them.
+Use instead: `ctrl+h/j/k/l` or the arrows, and Enter.
+Config change: none.
+Names: `Enter, Space or a click takes it`
+
 ## 2026-12-23 The permanent move and the merge of an unplugged monitor
 
 Decision: roadmap.md, 2026-12-23. Last commit with them: 4d8bc83.
