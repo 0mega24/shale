@@ -1444,6 +1444,7 @@ static void test_floating_move_changes_subspace_at_monitor_center(void) {
 	shale_floating_update_subspace(&window);
 	CHECK(window.floating_entry->subspace == b->subspace);
 	CHECK(server.mon == b);
+	shale_tree_remove_floating_toplevel(&server, &window);
 	teardown_anim_server(&server);
 }
 

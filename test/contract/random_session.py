@@ -540,7 +540,10 @@ class Walk:
             return False
         pad = next((w.name for w in self.windows.values() if w.in_scratchpad), None) if not self.locker else None
         if pad and len(self.plugged) > 1:
-            self.session.ipc('monitor', self.plugged[-1].split()[0], '-f')
+            names, last = [m['connector'] for m in self.monitors()], self.plugged[-1].split()[0]
+            if last not in names:  # a release build has only HEADLESS-n: the newest one has the highest n
+                last = max(names, key=lambda name: (len(name), name))
+            self.session.ipc('monitor', last, '-f')
             self.ipc('scratchpad', 'toggle', pad)
             self.session.wait(lambda: self.has_focus(pad), f'the focus for {pad}')
         self.session.signal(signal.SIGHUP)
