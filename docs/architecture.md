@@ -294,7 +294,7 @@ src/
 │   ├── lua_hooks.c          # on() and shale.get()
 │   ├── lua_internal.h       # what these files share
 │   ├── lua_load.c           # the Lua state, startup, reload and --check-config
-│   ├── lua_modules.c        # require() and dofile()
+│   ├── lua_modules.c        # require(), dofile() and plugin()
 │   ├── lua_screen.c         # monitor(), role() and group()
 │   └── lua_values.c         # checks of Lua values
 └── ipc/

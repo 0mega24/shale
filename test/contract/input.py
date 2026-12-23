@@ -256,14 +256,13 @@ HOLDS = [
     ('a hold goes on over a neighbour and another screen, and the focus stays',
      'to a 50 50; press; to b 60 90; to s 90 80',
      {'a': 'motion 50 50; focus; selection; press; motion 700 90; motion 1370 80',
-      'b': 'focus; selection; unfocus',
       's': 'unfocus'}),
     ('the release: the window below gets the pointer without a motion', 'release',
      {'a': 'release; leave', 's': 'enter 90 80'}),
     ('a hold goes on past the left edge', 'press; to b 60 90; release',
      {'a': 'unfocus', 'b': 'enter 60 90', 's': 'focus; selection; press; motion -580 90; release; leave'}),
     ('a second button holds too', 'press; press 273; release; to a 50 50; release 273',
-     {'a': 'focus; selection; unfocus; enter 50 50',
+     {'a': 'enter 50 50',
       'b': 'focus; selection; press; press 273; release; motion -590 50; release 273; leave',
       's': 'unfocus'}),
     ('a layer', 'bar: layer bar top 32', None),
@@ -336,7 +335,7 @@ FOCUS = [
      {'a': 'enter 100 100', 'b': 'leave'}),
     ('a small motion after the overview', 'pointer_by 4 0', {'a': 'motion 104 100'}),
     ('a small motion after a lock', 'hand: lock; heard hand locked; hand: unlock; settle; pointer_by 4 0',
-     {'a': 'leave; enter 108 100', 's': 'unfocus; focus', 'hand': 'locked'}),
+     {'a': 'leave; enter 104 100; motion 108 100', 's': 'unfocus; focus', 'hand': 'locked'}),
     ('a small motion after a swap', 'node a -s b; node s -f; pointer_by 4 0',
      {'a': 'focus; leave; unfocus', 'b': 'enter 108 100; motion 112 100', 's': 'unfocus; focus'}),
     ('a bar comes under the pointer', 'node a -s b; node a -f; bar: layer bar top 32; rest; move 100 10; node s -f',
@@ -350,7 +349,7 @@ FOCUS = [
      None),
     ('a window gets the space of a closed one and has not drawn there: a small motion',
      's: freeze s; t: close t; node a -f; pointer_by 4 0',
-     {'a': 'focus', 'b': 'focus; unfocus', 's': 'focus; unfocus', 't': 'closed'}),
+     {'a': 'focus', 's': 'focus; unfocus', 't': 'closed'}),
     ('a motion into it', 'to a 100 100; move 2500 100', {'a': 'enter 100 100; leave; unfocus', 's': 'focus'}),
     ('it draws', 's: thaw s; rest', {'s': 'enter 1220 100'}),
     # pointer_follows_focus
@@ -363,7 +362,7 @@ FOCUS = [
     ('nor does a change with a button held', 'press; node s -f; release',
      {'b': 'press; unfocus; release', 's': 'focus'}),
     ('nor one in the overview', 'ipc overview open; node a -f; ipc overview close',
-     {'a': 'focus', 'b': 'leave; focus; unfocus; enter 60 100', 's': 'unfocus'}),
+     {'a': 'focus', 'b': 'leave; enter 60 100', 's': 'unfocus'}),
     ('nor a click in the overview',
      'ipc overview open --mode expose --filter current-desktop; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
@@ -383,7 +382,7 @@ FOCUS = [
     ('an empty desktop on it', 'move 10 10; ipc monitor HEADLESS-1 -f; ipc desktop -f reuse; settle; pointer_by 1 0',
      {'a': 'enter 10 10; focus; leave; unfocus', 'b': 'enter 0 360; leave', 's': 'leave; unfocus'}),
     ('another window of the same screen', 'node s -f; to a 100 100; node s -f; node b -f; to a 100 100; node a -f',
-     {'a': 'enter 100 100; focus; unfocus; leave; enter 100 100; focus',
+     {'a': 'enter 100 100; leave; enter 100 100; focus',
       'b': 'focus; enter 0 360; leave; unfocus',
       's': 'focus; enter 641 360; leave; unfocus'}),
     # They do not chase each other
@@ -392,14 +391,18 @@ FOCUS = [
     ('the monitor puts the pointer on a window that does not have the focus',
      f'{policy(FFP, PFM)}; node s -f; node a -f; pointer_by 4 0',
      {'a': 'focus',
-      'b': 'unfocus; leave; focus; unfocus; enter 0 360; motion 4 360',
+      'b': 'unfocus; leave; enter 0 360; motion 4 360',
       's': 'focus; enter 640 360; unfocus; leave'}),
     ('a lock ignores the keys, and nothing follows after it',
      f'{policy(PFM)}; to a 100 100; hand: lock; heard hand locked; ipc monitor HEADLESS-2 -f; hand: unlock',
-     {'a': 'enter 100 100; leave; unfocus', 'b': 'leave', 's': 'focus', 'hand': 'locked'}),
+     {'a': 'enter 100 100; leave; unfocus; enter 100 100', 'b': 'leave', 's': 'focus', 'hand': 'locked'}),
     ('a press that the device sent twice counts as one',
      f'{policy(PFF)}; node a -f; press; press; release; node s -f',
-     {'a': 'focus; enter 320 360; press; unfocus; leave', 's': 'unfocus; focus; enter 640 360'}),
+     {'a': 'focus; motion 320 360; press; unfocus; leave', 's': 'unfocus; focus; enter 640 360'}),
+    ('two windows on a hidden desktop of the other screen, b had the focus last',
+     f'{policy()}; ipc monitor HEADLESS-1 -a unseen; t: open t; node t -d unseen; node b -d unseen; node b -f; '
+     'node a -f; node s -f', None),
+    ('the other one gets it without a detour over b', 'node t -f', {'s': 'unfocus', 't': 'focus'}),
 ]
 
 # --- touch and pen: a window that takes them gets them, another one gets a pointer
@@ -546,9 +549,9 @@ GAMES = [
     ('not in the overview', 'ipc overview open; pointer_by 5 0; ipc overview close', {'a': 'leave; enter 35 30'}),
     ('a in its tile', 'node a -t tiled', None),
     ('not while it is locked', 'hand: lock; heard hand locked; pointer_by 5 0; hand: unlock',
-     {'a': 'leave', 'hand': 'locked'}),
+     {'a': 'leave; enter 365 174', 'hand': 'locked'}),
     ('nor to a window without the pointer', 'to b 30 30; pointer_by 5 0; to a 30 30',
-     {'a': 'enter 30 30', 'b': 'enter 30 30; relative 5 0; motion 35 30; leave'}),
+     {'a': 'leave; enter 30 30', 'b': 'enter 30 30; relative 5 0; motion 35 30; leave'}),
     ('a swipe', 'fake swipe begin; fake swipe update; fake swipe end', {'a': 'swipe 3; swipe-by 2.5 -1; swipe-end'}),
     ('a pinch', 'fake pinch begin; fake pinch update; fake pinch end',
      {'a': 'pinch 3; pinch-by 2.5 -1 1.5 30; pinch-end'}),
@@ -557,7 +560,7 @@ GAMES = [
      {'a': 'swipe 3; leave; swipe-cancel', 'b': 'enter 30 30'}),
     ('a gesture while it is locked',
      'hand: lock; heard hand locked; fake swipe begin; hand: unlock; fake swipe end; to a 30 30',
-     {'a': 'enter 30 30', 'b': 'leave', 'hand': 'locked'}),
+     {'a': 'enter 30 30', 'b': 'leave; enter 30 30; leave', 'hand': 'locked'}),
     # A window locks the pointer
     ('the motion goes on without the pointer', 'a: lock-pointer a; pointer_by 5 0',
      {'a': 'locked-pointer; relative 5 0'}),
@@ -576,9 +579,9 @@ GAMES = [
      {'a': 'leave; unlocked-pointer; enter 30 30; locked-pointer'}),
     ('ctrl, alt and escape', 'hand: modifiers 12; key 1; hand: modifiers 0; pointer_by 5 0',
      {'a': 'unlocked-pointer; relative 5 0; motion 35 30'}),
-    ('the session locks', 'hand: lock; heard hand locked; hand: unlock; to a 30 30',
-     {'a': 'leave; enter 30 30; locked-pointer', 'hand': 'locked'}),
-    ('the window lets it go', 'a: free; pointer_by 5 0', {'a': 'relative 5 0; motion 35 30'}),
+    ('the session locks', 'hand: lock; heard hand locked; hand: unlock',
+     {'a': 'leave; enter 35 30; locked-pointer', 'hand': 'locked'}),
+    ('the window lets it go', 'a: free; pointer_by 5 0', {'a': 'relative 5 0; motion 40 30'}),
     # A window keeps the pointer in a part of it
     ('a motion ends at the edge of the part', 'to a 30 30; a: confine a 20 20 20 20; pointer_by 100 0',
      {'a': 'motion 30 30; confined; relative 100 0; motion 39 30'}),
@@ -606,7 +609,7 @@ def games():
 DRAGS = [
     ('a text goes to another client', 'to a 50 50; press; a: drag a; to b 60 60; to s 90 80; settle; release',
      {'a': 'motion 50 50; focus; press; leave; drag-dropped; drag-finished; drag-cancelled',
-      'b': 'focus; unfocus; drag-enter 60 60; drag-leave',
+      'b': 'drag-enter 60 60; drag-leave',
       's': 'unfocus; drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
     ('inside one client', 'to a 50 50; press; a: drag a; pointer_by 5 0; settle; release',
      {'a': 'enter 50 50; press; leave; drag-enter 55 50; drop; drag-dropped; drag-leave; enter 55 50',
@@ -686,6 +689,9 @@ DRAGS = [
     ('a drag still works', 'to a 50 50; press; a: drag a; to b 90 80; settle; release',
      {'a': 'press; leave; drag-dropped; drag-finished; drag-cancelled',
       'b': 'drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
+    ('over nothing it leaves the last window, and the release drops nothing',
+     'to a 50 50; press; a: drag a; to b 90 80; move 1500 300; settle; release',
+     {'a': 'enter 50 50; press; leave; drag-cancelled', 'b': 'leave; drag-enter 90 80; drag-leave'}),
 ]
 
 
@@ -762,7 +768,7 @@ LAUNCHER = [
     ('', 'b'), ('node h -f', 'h'), ('node h -f; ipc desktop -f HEADLESS-1/home', 'b'), ('ipc desktop -f HEADLESS-1/away', 'h'),
     ('ipc monitor -f HEADLESS-2', 's'), ('node h -f; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad', 'd'),
     ('ipc scratchpad hide pad', 'b'), ('ipc scratchpad toggle pad; node h -f', 'h'),
-    ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b')]
+    ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b'), ('t: open t; node t -f; t: close t', 'b')]
 
 
 # A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
@@ -799,19 +805,31 @@ def launcher(stage):
         stage.forget()
         return got
     stage.do('d: open d; ipc scratchpad move pad; h: open h; node h -d HEADLESS-1/away')
+    first, second = 'bar: layer bar top 32 exclusive', 'card: layer card overlay 32 exclusive'
     for requests, want in LAUNCHER:
-        stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; bar: layer bar top 32 exclusive; {requests}')
-        assert typed() == ['bar'], f'{requests}: the launcher lost the keyboard'
-        stage.do('bar: close bar')
-        got = typed()
-        assert got == [want], f'{requests}, behind a launcher: {got} has the keyboard, not {want}'
+        # The last request counts until no layer has the keyboard, whichever had it then (shale-abk6.33)
+        for opened, closed in ((f'{first}; {requests}', ['bar']), (f'{first}; {requests}; {second}', ['bar', 'card']),
+                               (f'{first}; {second}; {requests}', ['card', 'bar'])):
+            stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {opened}')
+            for number, layer in enumerate(closed):
+                got, top = typed(), 'card' if 'card' in closed[number:] else 'bar'
+                assert got == [top], f'{opened}, before {layer} of {closed} closes: {got} has the keyboard, not {top}'
+                stage.do(f'{layer}: close {layer}')
+            got = typed()
+            assert got == [want], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+    # A window that gets the keyboard ends the wait: the next launcher does not bring the old request back.
+    stage.do(f'ipc desktop -f HEADLESS-1/home; node b -f; {first}; node h -f; bar: layer bar top 32 demand; '
+             'ipc scratchpad toggle pad; bar: close bar')
+    assert typed() == ['d'], 'the scratchpad did not get the keyboard'
+    stage.do(f'{first}; bar: close bar')
+    assert (got := typed()) == ['b'], f'{got} has the keyboard after the next launcher, not b'
 
 
 def keyboard():
     with Stage() as stage:
         stage.do('ipc desktop -n home; ipc monitor HEADLESS-1 -a away empty')
         three(stage, 'pointer', 'keyboard')
-        for name in ('bar', 't', 'd', 'h'):
+        for name in ('bar', 'card', 't', 'd', 'h'):
             stage.start(name, 'pointer', 'keyboard')
         stage.named['hand'] = stage.hand
         run(stage, KEYBOARD)

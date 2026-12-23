@@ -114,6 +114,17 @@ let
         action = "dim";
       }
     ];
+    plugins = {
+      smart_gaps = {
+        src = ../contrib/plugins/smart_gaps;
+        options.gap = 12;
+      };
+      overruled.src = ./config-test-plugin;
+      left_out = {
+        enable = false;
+        src = ./no-such-folder;
+      };
+    };
     luaModules.extra = "return { setup = function() bind('super+F12', 'true') end }";
     extraLua = "require('extra').setup()";
   };
@@ -174,6 +185,7 @@ assert lib.assertMsg (!(nixos { } ? "xdg/shale")) "NixOS writes a config though 
 pkgs.runCommand "shale-config-test" { nativeBuildInputs = [ shale ]; } ''
   diff ${expected} ${written example}
   diff ${expected} ${(nixos example)."xdg/shale".source}/init.lua
+  test -e ${(home example).xdg.configFile."shale/plugins/smart_gaps".source}/init.lua
   # shale has read every setting at its default, and the file has all that have one.
   test "$(grep -o '\["[a-z_.0-9]*"\] = ' ${written { settings = defaults; }} | wc -l)" = ${
     toString (lib.count (s: parse s != null) schema.settings)

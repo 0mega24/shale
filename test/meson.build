@@ -507,6 +507,7 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']}
     contract_tests += {'name': 'dark_screens', 'prog': 'contract/dark_screens.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']}

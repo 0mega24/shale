@@ -95,6 +95,26 @@ let
     };
   };
 
+  plugin = fields {
+    enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Whether to load it.";
+    };
+    src = mkOption {
+      type = types.path;
+      description = "Folder with an `init.lua` that returns a function.";
+    };
+    options = mkOption {
+      type = types.attrsOf types.anything;
+      default = { };
+      example = {
+        gap = 12;
+      };
+      description = "What the function gets.";
+    };
+  };
+
   rule = fields (
     {
       pattern = mkOption {
@@ -251,6 +271,12 @@ in
       default = "";
       example = ''require("rules").setup()'';
       description = "Lua at the end of `init.lua`.";
+    };
+    plugins = mkOption {
+      type = types.attrsOf plugin;
+      default = { };
+      example = lib.literalExpression "{ smart_gaps.src = ./plugins/smart_gaps; }";
+      description = "`plugin()`: folders of Lua by name. They load in the order of the names. The other options overrule them: `rules` stand above the plugins in the file, the rest below.";
     };
     luaModules = mkOption {
       type = types.attrsOf (types.either types.path types.lines);

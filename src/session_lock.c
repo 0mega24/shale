@@ -352,6 +352,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	}
 	shale_toplevel_capture_set_locked(server, false);
 	shale_refocus(server);
+	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
 }
 

@@ -853,6 +853,11 @@ struct shale_server {
 	xkb_keysym_t suppress_grab_release;
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
+
+	/* While layers have the keyboard: the window that had it before them, and the last one that
+	 * was asked for. The last layer that lets go gives it to the second, else to the first. */
+	struct shale_toplevel *restore_focus, *pending_activation;
+
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
@@ -905,8 +910,6 @@ struct shale_layer_surface {
 	 * surface's bounds, live blur once another client's content does. */
 	bool blur_xray_auto;
 
-	struct shale_toplevel *restore_focus;
-	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;
 	char animation_profile_override[64];
 	bool arrangement_cached;
@@ -1345,6 +1348,10 @@ void shale_output_identity_string(const struct wlr_output *output, char *out, si
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
+/* Puts the desktop on its monitor, and new windows go there. The keyboard stays where it is, for a
+ * caller that gives it to a window. False: the monitor has no screen. */
+bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d);
+/* The same, and the last window of the desktop gets the keyboard. */
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
 struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,

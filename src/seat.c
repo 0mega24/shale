@@ -459,6 +459,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (!shale_xwayland_wants_focus(toplevel)) {
 		return;
 	}
+	shale_layer_forget_focus(server);
 	shale_toplevel_set_minimized(toplevel, false);
 	/* A modal xdg child receives attempts to focus its parent. Nesting is
 	 * bounded even though wlroots rejects parent cycles. */
@@ -489,9 +490,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
-	if (owner != NULL) {
-		shale_desktop_focus(server, owner);
-	}
+	shale_desktop_show(server, owner);
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct wlr_surface *prev_root = NULL;
@@ -939,7 +938,7 @@ void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surfac
 	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
 	if (surface == NULL) {
 		shale_xwayland_end_hold(server);
-		wlr_seat_pointer_clear_focus(server->seat);
+		wlr_seat_pointer_notify_clear_focus(server->seat);
 	} else if (open_menu(server) != NULL) {
 		grab->interface->enter(grab, surface, sx, sy);
 	} else {
@@ -1517,7 +1516,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 					server->grabbed_toplevel = toplevel;
 					shale_tiled_move_preview_begin(server);
 					shale_cursor_set_xcursor(server, "grab");
-					wlr_seat_pointer_clear_focus(server->seat);
+					wlr_seat_pointer_notify_clear_focus(server->seat);
 					emit_pointer_action(server, n, "move_begin");
 				}
 			} else {

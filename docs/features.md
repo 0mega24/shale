@@ -63,7 +63,7 @@ Status values:
 
 | Feature | Status | Definition | bd |
 | --- | --- | --- | --- |
-| Lua configuration | partial | LuaJIT `init.lua` sets keys, bindings, rules, profiles, roles, autostart and idle. A key and a change of a window, the focus and the like can call a Lua function. | shale-bf9.7, shale-43k.3 |
+| Lua configuration | partial | LuaJIT `init.lua` sets keys, bindings, rules, profiles, roles, autostart and idle. A key and a change of a window, the focus and the like can call a Lua function. `plugin()` loads a folder of Lua. | shale-bf9.7, shale-43k.3 |
 | Config check | done | `shale --check-config [PATH]` prints every error of a config without a session. | shale-ggm |
 | Fail-soft load | done | A bad item in `init.lua` is reported with file and line and skipped; the rest applies, at startup and on reload. | shale-5zr, shale-43k.2, shale-43k.4 |
 | Native key bindings | partial | Chords, chains, modal bindings and key repeat, without an external hotkey daemon. | shale-43k.6 |
@@ -90,8 +90,7 @@ Status values:
 
 ## Out of scope
 
-Shale does not include status bars or widgets, a plugin runtime, third-party
-extensions, custom Wayland protocols, custom shaders, or forks of wlroots or SceneFX.
+Shale does not include status bars or widgets, native plugins, custom Wayland protocols, custom shaders, or forks of wlroots or SceneFX.
 UI that a shell can build from `shalec` and standard protocols (Overview extensions,
 window labels, screenshot wrappers, application rule sets) belongs in the shell or the user
 config, not in the compositor.
