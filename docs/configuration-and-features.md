@@ -589,6 +589,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `monitor` | selector | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
+| `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |

@@ -15,6 +15,7 @@ WIDTH, HEIGHT, EDGE = 2 * 1280, 720, 4
 # On black no shadow is seen, and each window of the test client is grey.
 CARD, SELECTED = b'\x80\x80\x80', b'\x5c\xc4\xc4'
 CONFIG = '''config{["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
+profile("slow", {open = {tracks = {"opacity"}, duration_ms = 90, curve = "ease-out"}, close = {tracks = {"opacity"}, duration_ms = 10, curve = "ease-out"}, geometry = {tracks = {"scale"}, duration_ms = 70}})
 monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})
 monitor("unknown:unknown:HEADLESS-2", {desktop = {"three"}})
 rule("hidden", {desktop = "two"})
@@ -148,6 +149,16 @@ def main():
             assert not done['ok'] and reason in done['error'], (step, done)
         stream.do('overview', 'close')
         check_picture(session, stream, 'the last close')
+
+        # How long a card takes to a new box: of the profile for the open, and of its geometry after that.
+        session.ipc('config', 'overview.animation', 'slow')
+        for step, want in (('open', 90), ('search apple', 70), ('close', None), ('open', 90)):
+            assert stream.do('overview', *step.split())['ok']
+            assert (stream.overview or {'move': None})['move'] == want, (step, want, stream.overview)
+        session.ipc('config', 'overview.animation', 'none')
+        assert stream.do('overview', 'search', 'pear')['ok'] and stream.overview['move'] == 0, stream.overview
+        stream.do('overview', 'close')
+        check_picture(session, stream, 'the close after the moves')
 
         # Without a client no record changes.
         session.unwatch(stream.socket)
