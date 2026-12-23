@@ -106,7 +106,7 @@ comments: ## Definition-block comment rules (docs/STYLE_GUIDE.md)
 
 # The Nix shell puts the wlroots headers on every include path, so the compiler does not see this.
 core-includes: ## src/core includes only itself, log.h and libc
-	! grep -HnE '^ *# *include' src/core/*.[ch] | grep -vE \
+	! git grep -nE '^ *# *include' -- 'src/core/*.[ch]' | grep -vE \
 	  '"(internal|model|log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'
 
 lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
