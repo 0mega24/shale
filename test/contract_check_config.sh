@@ -47,6 +47,15 @@ expect_error "os.exit in a module" 'require("exits")\n' "exits.lua:1: os.exit"
 expect_error "os.exit in a pcall" 'pcall(os.exit)\n' "init.lua:1: os.exit"
 expect_error "error after os.exit" 'pcall(os.exit) config("no_such.key", 1)\n' "no_such.key" 2
 
+# A screen that nobody knows can be a port: a warning, not an error.
+printf 'workspace("1", {"DP-9", "any"})\n' >"$init"
+check "$tmp/shale"
+[ "$status" -eq 0 ] || fail "unknown screen: expected exit 0, got $status"
+case $out in
+*"init.lua:1: warning: workspace('1', ...): no monitor() has the name 'DP-9'"*) ;;
+*) fail "unknown screen: expected a warning, got '$out'" ;;
+esac
+
 # An error in one setup() does not hide the one in the next module.
 printf 'return {setup = function() error("first") end}\n' >"$tmp/shale/one.lua"
 printf 'return {setup = function() config("no_such.key", 1) end}\n' >"$tmp/shale/two.lua"

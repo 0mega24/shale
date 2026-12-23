@@ -80,11 +80,14 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 	char *stack = server->events->stacks =
 	    shale_xrealloc(server->events->stacks, (screens + 1) * size);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m == server->nowhere) {
+			continue;
+		}
 		struct shale_screen_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
 		r->connector = m->connector;
 		r->name = m->name;
-		r->role = m->role;
+		r->role = "";
 		r->connected = shale_monitor_live(m);
 		r->primary = m == primary;
 		write_stack(server, m, stack);

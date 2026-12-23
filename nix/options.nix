@@ -74,7 +74,6 @@ let
   # What input() takes: shale refuses the tablet's screen for one device.
   input = types.submodule { options = removeAttrs settingOptions.input [ "tablet_output" ]; };
 
-  text = types.attrsOf types.str;
   fields = options: types.submodule { inherit options; };
 
   action = {
@@ -154,20 +153,36 @@ let
       "flipped-270"
     ]) "Rotation.";
     enabled = optional types.bool "Whether the output is on.";
-    desktop = optional (types.nonEmptyListOf types.str) "Desktops of the output, in this order.";
   };
 
-  role = fields {
-    identity = mkOption {
-      type = types.str;
-      description = "Identity of the monitor.";
+  # At most four names, as in shale.
+  screens =
+    type:
+    types.addCheck (types.listOf type) (l: lib.length l <= 4)
+    // {
+      description = "list of at most 4 screens";
     };
-    policy = optional (types.enum [
-      "park"
-      "collapse"
-      "move_to_fallback"
-    ]) "What happens to its desktops when the monitor is gone.";
-    fallback = optional types.str "Another role.";
+  workspace = fields {
+    name = mkOption {
+      type = types.str;
+      description = "Name of the workspace.";
+    };
+    sections = mkOption {
+      type = types.nonEmptyListOf (
+        types.either (types.addCheck (screens types.str) (l: l != [ ])) (fields {
+          each = mkOption {
+            type = types.enum [ "external" ];
+            description = "One section for each external screen that no list names.";
+          };
+          screens = mkOption {
+            type = screens types.str;
+            default = [ ];
+            description = "Where a section goes while its own screen is away, best first.";
+          };
+        })
+      );
+      description = "A list of screens for each section, the best first: names of `monitors`, ports, identities or `any`.";
+    };
   };
 
   idle = fields {
@@ -232,7 +247,7 @@ in
     };
     scopes = set settings {
       desk.window_gap = 12;
-    } "`config_for()`: settings for one monitor, desktop or role.";
+    } "`config_for()`: settings for one monitor or workspace.";
     inputs = set input {
       "type:touchpad".disable_while_typing = true;
     } "`input()`: `settings.input` for one input device, by its name or `type:` and its type.";
@@ -251,8 +266,21 @@ in
         scale = 1.5;
       };
     } "`monitor()`: outputs by identity (`MAKE:MODEL:SERIAL`).";
-    roles = set role { primary.identity = "DEL:U2720Q:ABC123"; } "`role()`: roles of monitors.";
-    groups = set text { work.primary = "1"; } "`group()`: a desktop for each role.";
+    workspaces =
+      list workspace
+        [
+          {
+            name = "1";
+            sections = [
+              [ "desk" ]
+              {
+                each = "external";
+                screens = [ "desk" ];
+              }
+            ];
+          }
+        ]
+        "`workspace()`: the workspaces and their screens, in this order. Without one there are ten that open anywhere.";
     rules = list rule [
       {
         pattern = "firefox:*:*";

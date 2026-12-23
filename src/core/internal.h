@@ -21,17 +21,6 @@ void shale_model_store_focus(struct shale_model *model);
 /* Makes the sections that the config lines give for the screens so far, and drops the others. */
 void shale_rules_apply(struct shale_model *model);
 
-static inline bool shale_section_is_any(const struct shale_section *section) {
-	return section->own_screen == 0 && strcmp(section->preferences[0], "any") == 0;
-}
-
-/* Nobody used it so far, so it is on no screen. */
-static inline bool shale_section_is_unopened(const struct shale_section *section) {
-	return section->last_screen == 0 && shale_section_is_any(section);
-}
-
-/* An unopened section opens on the focused screen. Each command that uses a section calls this. */
-void shale_section_open(struct shale_model *model, shale_id id);
 /* The screen with the focus. While all are away, the last one that had it. */
 shale_id shale_screen_find_newest(const struct shale_model *model);
 

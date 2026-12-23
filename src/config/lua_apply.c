@@ -13,32 +13,6 @@ struct shale_autostart_entry {
 _Static_assert(offsetof(struct shale_autostart_entry, link) == 0,
 	       "shale_lua_stage_link requires link first");
 
-static bool resolve_config_for_scope(struct shale_server *server, const char *scope,
-				     struct shale_monitor **out_m, struct shale_desktop **out_d) {
-	struct ipc_selector sel = {0};
-	sel.present = true;
-	if (strcmp(scope, "focused") == 0) {
-		sel.ref = SEL_FOCUSED;
-	} else {
-		sel.ref = SEL_NAME;
-		snprintf(sel.name, sizeof(sel.name), "%s", scope);
-	}
-
-	struct shale_monitor *m = ipc_selector_resolve_monitor_ptr(server, &sel);
-	if (m != NULL) {
-		*out_m = m;
-		*out_d = NULL;
-		return true;
-	}
-	struct shale_desktop *d = ipc_selector_resolve_desktop_ptr(server, &sel);
-	if (d != NULL) {
-		*out_m = NULL;
-		*out_d = d;
-		return true;
-	}
-	return false;
-}
-
 /* A config_for scope that matches a monitor() name in the same file means that monitor, so it
  * resolves through the identity and is stored until the monitor connects. */
 static const char *config_scope(struct shale_lua_pending *pending,
@@ -50,16 +24,6 @@ static const char *config_scope(struct shale_lua_pending *pending,
 		}
 	}
 	return c->scope_name;
-}
-
-static bool pending_declares_role(struct shale_lua_pending *pending, const char *name) {
-	struct lua_pending_role *rp;
-	wl_list_for_each(rp, &pending->roles, link) {
-		if (strcmp(rp->name, name) == 0) {
-			return true;
-		}
-	}
-	return false;
 }
 
 static void stage_monitor_profiles(struct shale_lua_pending *pending) {
@@ -218,34 +182,9 @@ static bool same_monitor_field(struct item_pair pair) {
 	return x->v.field == y->v.field && strcmp(x->identity, y->identity) == 0;
 }
 
-static bool same_role_identity(struct item_pair pair) {
-	const struct lua_pending_role *x = pair.a, *y = pair.b;
-	return strcmp(x->identity, y->identity) == 0;
-}
-
 static bool same_rule(struct item_pair pair) {
 	const struct lua_pending_rule *x = pair.a, *y = pair.b;
 	return strcmp(x->pattern, y->pattern) == 0 && strcmp(x->options, y->options) == 0;
-}
-
-static bool same_role(struct item_pair pair) {
-	const struct lua_pending_role *x = pair.a, *y = pair.b;
-	return same_role_identity(pair) && strcmp(x->name, y->name) == 0 &&
-	       x->policy == y->policy && strcmp(x->fallback_role, y->fallback_role) == 0;
-}
-
-/* The members are a table in the file, so they have no order. */
-static bool same_group(struct item_pair pair) {
-	const struct lua_pending_group *x = pair.a, *y = pair.b;
-	bool same = strcmp(x->name, y->name) == 0 && x->member_count == y->member_count;
-	for (int i = 0; same && i < x->member_count; i++) {
-		same = false;
-		for (int k = 0; !same && k < y->member_count; k++) {
-			same = strcmp(x->member_roles[i], y->member_roles[k]) == 0 &&
-			       strcmp(x->member_desktops[i], y->member_desktops[k]) == 0;
-		}
-	}
-	return same;
 }
 
 static bool same_items(const struct wl_list *a, const struct wl_list *b, same_fn same) {
@@ -278,7 +217,6 @@ static void drop_replaced(struct shale_lua_pending *pending) {
 	drop_older(&pending->binds, same_bind_keys);
 	drop_older(&pending->configs, same_config_key);
 	drop_older(&pending->monitors, same_monitor_field);
-	drop_older(&pending->roles, same_role_identity);
 }
 
 /* The last idle() of the file, or the live one when it has a bad entry. */
@@ -310,12 +248,7 @@ void shale_lua_resolve_pending(struct shale_lua_pending *pending) {
 	shale_lua_keep_rules(pending);
 	check_keymap(pending);
 	resolve_idle(pending);
-}
-
-static void take_list(struct wl_list *to, struct wl_list *from) {
-	wl_list_init(to);
-	wl_list_insert_list(to, from);
-	wl_list_init(from);
+	shale_lua_warn_unknown_screens(pending);
 }
 
 /* Stages the live settings of the output in place of the ones that the backend refused. */
@@ -374,7 +307,7 @@ static bool changed_output(struct shale_lua_pending *pending, struct shale_outpu
 }
 
 /* One commit for the changed fields of all outputs. If the backend refuses it, every output stays
- * as it is; the names, desktops and scoped settings still apply. */
+ * as it is; the names and scoped settings still apply. */
 static void apply_outputs(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	size_t output_count = wl_list_length(&server->outputs);
@@ -450,16 +383,14 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 			}
 		}
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		/* Also a parked one: config_for sees the new name. */
+	struct shale_monitor *m;
+	wl_list_for_each(m, &server->known_monitors, known) {
+		/* Also one that is away: config_for and workspace() see the new name. */
 		const char *name =
 		    changed_name(pending, (struct screen_name){m->identity, m->name, m->connector});
 		if (name != NULL) {
 			snprintf(m->name, sizeof(m->name), "%s", name);
 			shale_events_mark(server, SHALE_EVENTS_SCREENS);
-		}
-		if (m->output != NULL) {
-			shale_monitor_profile_apply_desktops(server, m);
 		}
 	}
 }
@@ -536,33 +467,36 @@ static bool apply_rules(struct shale_lua_pending *pending) {
 static void stored_key(struct shale_lua_pending *pending, const struct lua_pending_config *c,
 		       char out[SHALE_SCOPED_KEY_SIZE]) {
 	const char *scope = config_scope(pending, c);
-	struct shale_monitor *m = NULL;
-	struct shale_desktop *d = NULL;
 	out[0] = '\0';
 	if (c->scope_kind == PENDING_CONFIG_GLOBAL) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s", c->key);
-	} else if (c->scope_kind == PENDING_CONFIG_DEVICE) {
+		return;
+	}
+	if (c->scope_kind == PENDING_CONFIG_DEVICE) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s:%s", c->scope_name, c->key);
-	} else if (resolve_config_for_scope(pending->server, scope, &m, &d)) {
-		if (m != NULL) {
-			snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
-		} else {
-			snprintf(out, SHALE_SCOPED_KEY_SIZE, "desktop:%u:%s", d->id, c->key);
-		}
-	} else if (pending_declares_role(pending, scope)) {
-		snprintf(out, SHALE_SCOPED_KEY_SIZE, "role:%s:%s", scope, c->key);
+		return;
+	}
+	struct ipc_selector sel = {.present = true, .ref = SEL_NAME};
+	if (strcmp(scope, "focused") == 0) {
+		sel.ref = SEL_FOCUSED;
+	}
+	SHALE_STR_COPY(sel.name, scope);
+	const struct shale_monitor *m = ipc_selector_resolve_monitor_ptr(pending->server, &sel);
+	if (m != NULL) {
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
+	} else if (shale_placement_has_line(pending->server, scope)) {
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "desktop:%s:%s", scope, c->key);
 	} else if (c->where[0] != '\0' && !shale_string_is_monitor_identity(scope)) {
 		/* a kept value has no line: the error that kept it is reported */
 		char err[512];
-		snprintf(err, sizeof(err),
-			 "%sconfig_for('%s', ...): no such monitor, desktop, or role", c->where,
-			 c->scope_name);
+		snprintf(err, sizeof(err), "%sconfig_for('%s', ...): no such monitor or workspace",
+			 c->where, c->scope_name);
 		shale_lua_report_error(pending, err);
 	}
 }
 
 /* A line that did not change leaves its key alone: a command can have set another value. Only a
- * desktop, monitor or role that is new since then has no value yet. */
+ * monitor that is new since then has no value yet. */
 static bool apply_configs(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	size_t count = 0;
@@ -588,30 +522,17 @@ static bool apply_configs(struct shale_lua_pending *pending) {
 	return changed;
 }
 
-/* Roles and groups name each other, so a change in one declares all of them again. */
-static bool apply_roles(struct shale_lua_pending *pending) {
-	struct shale_server *server = pending->server;
-	if (same_items(&pending->live->roles, &pending->roles, same_role) &&
-	    same_items(&pending->live->groups, &pending->groups, same_group)) {
-		return false;
+static bool apply_sections(struct shale_lua_pending *pending) {
+	size_t count = 0;
+	struct shale_section_line *lines =
+	    shale_xcalloc((size_t)wl_list_length(&pending->sections), sizeof(*lines));
+	const struct lua_pending_section *s;
+	wl_list_for_each(s, &pending->sections, link) {
+		lines[count++] = s->line;
 	}
-	struct wl_list old_roles, old_groups;
-	take_list(&old_roles, &server->monitor_roles);
-	take_list(&old_groups, &server->workspace_groups);
-	struct lua_pending_role *rp;
-	wl_list_for_each(rp, &pending->roles, link) {
-		shale_monitor_role_declare(server,
-					   (struct shale_identity_name){rp->identity, rp->name},
-					   rp->policy, rp->fallback_role, true);
-	}
-	struct lua_pending_group *gp;
-	wl_list_for_each(gp, &pending->groups, link) {
-		shale_workspace_group_declare(
-		    server, gp->name, (const char (*)[64])gp->member_roles, gp->member_count,
-		    (const char (*)[64])gp->member_desktops, true);
-	}
-	shale_workspace_group_store_keep(server, &old_roles, &old_groups);
-	return true;
+	bool changed = shale_placement_set_lines(pending->server, lines, count);
+	free(lines);
+	return changed;
 }
 
 /* Brings what changed since pending->live to the session. */
@@ -632,6 +553,16 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		}
 	}
 	apply_monitors(pending);
+	bool sections_changed = apply_sections(pending);
+	shale_placement_update(server);
+	shale_refocus(server);
+	struct shale_desktop *d = shale_focused_desktop(server);
+	if (sections_changed && d != NULL) {
+		/* Bars get a report with it. */
+		struct shale_event e = {
+		    .type = EVENT_DESKTOP_FOCUS, .monitor_id = d->monitor->id, .desktop_id = d->id};
+		shale_ipc_emit(server, &e);
+	}
 	apply_binds(pending);
 	bool changed = apply_rules(pending);
 	shale_anim_profile_store_reset(server);
@@ -640,9 +571,7 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		shale_anim_profile_store_set(server, p->name, &p->def, true);
 	}
 	changed |= apply_configs(pending);
-	changed |= apply_roles(pending);
-	shale_monitor_drop_unnamed(server);
-	shale_placement_update(server);
+	shale_placement_update(server); /* the primary screen can be another one */
 
 	if (!server->autostart_ran) {
 		struct lua_pending_autostart *a;

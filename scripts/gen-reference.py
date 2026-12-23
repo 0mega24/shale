@@ -184,7 +184,7 @@ def event_catalogue():
 
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 GETTER = re.compile(r'\bshale_config_get(?:_(?P<type>int|bool|double|color))?'
-                    r'(?:_for_(?P<scope>desktop|monitor|role))?\s*\(')
+                    r'(?:_for_(?P<scope>desktop|monitor))?\s*\(')
 
 
 def split_args(text, start):
@@ -426,7 +426,8 @@ def build_model():
     keys, cfgdocs = config_model(sources)
     lua_src = source_of(sources, 'lua_apis[] = {')
     shale_table = re.findall(r'lua_pushcfunction\(L, shale_lua_call_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
-    lua = {*table_names(lua_src, 'lua_apis'), *('shale.' + name for name in shale_table)}
+    values = re.findall(r'lua_pushcfunction\(L, \w+\);\s*lua_setglobal\(L, "(\w+)"\)', lua_src)  # such as each(), which stages nothing
+    lua = {*table_names(lua_src, 'lua_apis'), *values, *('shale.' + name for name in shale_table)}
     literals = {lit for text in sources.values() for lit in STRING.findall(text)}
     literals.update(*setting_choices(source_of(sources, CONFIG_TABLE)).values())
     found = problems(subjects, ipc_docs(), keys, cfgdocs, events, lua, literals)

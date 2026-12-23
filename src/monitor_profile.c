@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_output.h>
@@ -91,16 +92,11 @@ shale_monitor_profile_find(struct shale_server *server, const char *identity,
 
 bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *a,
 				      const struct shale_monitor_profile_value *b) {
-	bool same = a->field == b->field && a->x == b->x && a->y == b->y && a->width == b->width &&
-		    a->height == b->height && a->refresh_mhz == b->refresh_mhz &&
-		    a->scale == b->scale && a->transform == b->transform &&
-		    a->enabled == b->enabled && a->name_count == b->name_count &&
-		    strcmp(a->str, b->str) == 0 && strcmp(a->key, b->key) == 0 &&
-		    strcmp(a->value, b->value) == 0;
-	for (int i = 0; same && i < a->name_count; i++) {
-		same = strcmp(a->names[i], b->names[i]) == 0;
-	}
-	return same;
+	return a->field == b->field && a->x == b->x && a->y == b->y && a->width == b->width &&
+	       a->height == b->height && a->refresh_mhz == b->refresh_mhz && a->scale == b->scale &&
+	       a->transform == b->transform && a->enabled == b->enabled &&
+	       strcmp(a->str, b->str) == 0 && strcmp(a->key, b->key) == 0 &&
+	       strcmp(a->value, b->value) == 0;
 }
 
 bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
@@ -129,7 +125,6 @@ bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value
 		config->has_enabled = true;
 		config->enabled = v->enabled;
 		return true;
-	case MON_PROFILE_DESKTOPS:
 	case MON_PROFILE_NAME:
 	case MON_PROFILE_CONFIG:
 		break;
@@ -178,7 +173,6 @@ bool shale_monitor_profile_start_config(struct shale_output *output,
 		config->has_enabled = !v->enabled && !wlr_output->enabled;
 		config->enabled = true;
 		return config->has_enabled;
-	case MON_PROFILE_DESKTOPS:
 	case MON_PROFILE_NAME:
 	case MON_PROFILE_CONFIG:
 		break;
@@ -214,6 +208,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	}
 	struct shale_monitor *m = output->monitor;
 	struct shale_monitor_profile *p = find_output_profile(server, output);
+	assert(p != NULL); /* it gave the config above */
 	if (m == NULL) {
 		const struct shale_monitor_profile_value *name = shale_monitor_profile_find(
 		    server, p->identity,
@@ -239,7 +234,6 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 		case MON_PROFILE_SCALE:
 		case MON_PROFILE_TRANSFORM:
 		case MON_PROFILE_ENABLED:
-		case MON_PROFILE_DESKTOPS:
 			break;
 		}
 	}
@@ -267,33 +261,4 @@ void shale_monitor_profile_apply_logical(struct shale_server *server, struct sha
 		snprintf(m->name, sizeof(m->name), "%s", output->name);
 		shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	}
-}
-
-bool shale_monitor_profile_has_desktops(struct shale_server *server) {
-	struct shale_monitor_profile *p;
-	wl_list_for_each(p, &server->monitor_profiles, link) {
-		struct shale_monitor_profile_action *a;
-		wl_list_for_each(a, &p->actions, link) {
-			if (a->v.field == MON_PROFILE_DESKTOPS && a->v.name_count > 0) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m) {
-	const struct shale_monitor_profile_value *v = shale_monitor_profile_find(
-	    server, m->identity,
-	    &(struct shale_monitor_profile_value){.field = MON_PROFILE_DESKTOPS});
-	if (v == NULL || v->name_count <= 0) {
-		return;
-	}
-	if (m->desktop_list == NULL) {
-		m->desktop_list = shale_xcalloc(1, sizeof(*m->desktop_list));
-	} else if (shale_monitor_profile_value_same(m->desktop_list, v)) {
-		return;
-	}
-	*m->desktop_list = *v;
-	shale_monitor_apply_desktop_list(server, m, (const char (*)[64])v->names, v->name_count);
 }

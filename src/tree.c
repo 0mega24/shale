@@ -492,7 +492,8 @@ static void replace_node(struct shale_desktop *d, struct shale_node *old, struct
 }
 
 /* Take the window out of the tree and keep its place. Its state is set before, because that says
- * whether the place has space. */
+ * whether the place has space. The caller lays the monitor out again once the window is in the
+ * floating list, because core looks for it there. */
 static void leave_place(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
@@ -509,7 +510,6 @@ static void leave_place(struct shale_server *server, struct shale_toplevel *topl
 		struct shale_toplevel *recent = shale_focus_history(server, d, toplevel, true);
 		d->focus = recent != NULL ? recent->node : shale_first_extrema(d->root);
 	}
-	shale_tree_relayout_monitor(server, d->monitor);
 }
 
 static void drop_place(struct shale_server *server, struct shale_node *n) {
@@ -833,6 +833,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	if (owner != NULL && server->focused_toplevel == toplevel) {
 		owner->focus_floating = true;
 	}
+	shale_tree_relayout_monitor(server, owner != NULL ? owner->monitor : NULL);
 	shale_scene_restack(server);
 	return true;
 }
@@ -866,6 +867,16 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 void shale_tree_insert_receptacle(struct shale_server *server) {
 	struct shale_node *n = shale_make_node(server);
 	insert_node_into_tree(server, shale_focused_desktop(server), n);
+}
+
+void shale_tree_free_cells(struct shale_server *server, struct shale_desktop *d) {
+	struct shale_node *n;
+	while ((n = shale_first_extrema(d->root)) != NULL) {
+		release_receptacle(server, d, n);
+		shale_unlink_from_tree(server, d, n);
+		shale_history_remove(server, n);
+		free(n);
+	}
 }
 
 bool shale_tree_insert_void(struct shale_server *server, struct shale_desktop *d,
@@ -1018,16 +1029,18 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	if (n == NULL || dest == NULL) {
 		return false;
 	}
+	dest = shale_placement_target(server, dest);
 
 	struct shale_floating_entry *floating = toplevel->floating_entry;
 	struct shale_desktop *src =
 	    floating != NULL ? floating->desktop : shale_node_owning_desktop(server, n);
-	if (src == NULL) {
+	if (src == NULL || dest == NULL) {
 		return false;
 	}
 	if (src == dest) {
 		return true;
 	}
+	shale_placement_open(server, dest);
 	shale_events_mark_window(toplevel);
 
 	if (floating != NULL) {
@@ -1045,6 +1058,9 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		}
 		struct wlr_box box = n->rectangle;
 		if (toplevel->state == NODE_FULLSCREEN) {
+			/* One that was a tile keeps the space of its desktop. */
+			shale_tree_relayout_monitor(server, src->monitor);
+			shale_tree_relayout_monitor(server, dest->monitor);
 			box = shale_desktop_full_rect(dest);
 		} else if (toplevel->maximized) {
 			box = dest_box;
@@ -1427,7 +1443,11 @@ struct shale_node *shale_tree_drop_target_toward(struct shale_server *server,
 		}
 	}
 	struct shale_monitor *m = shale_monitor_in_direction(server, d->monitor, dir);
-	if (m == NULL || m->desk == NULL || m->desk == d) {
+	if (m == NULL || m->desk == d) {
+		return NULL;
+	}
+	if (m->desk == NULL) {
+		*empty = &m->blank;
 		return NULL;
 	}
 	if (shale_first_extrema(m->desk->root) == NULL) {
@@ -1500,6 +1520,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 			entry->desktop = d;
 			wl_list_insert(server->floating.entries.prev, &entry->link);
 			toplevel->floating_entry = entry;
+			shale_tree_relayout_monitor(server, d != NULL ? d->monitor : NULL);
 		}
 		struct wlr_box box = shale_desktop_full_rect(d);
 		shale_toplevel_apply_outer_box(toplevel, box);

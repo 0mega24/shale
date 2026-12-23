@@ -7,11 +7,11 @@ every key with its default, and `make docs-check` compares the names and default
 A setting can be for everything or for a part. The first one that exists counts:
 
 ```text
-desktop -> monitor -> role -> global
+workspace -> monitor -> global
 name of an input device -> its type -> global
 ```
 
-`config()` sets the global value and `config_for()` one for a monitor, desktop or role, also for a screen that is not
+`config()` sets the global value and `config_for()` one for a monitor or a workspace, also for a screen that is not
 connected, by its identity. `shalec config` changes a running session, and the change ends with it.
 `xwayland.enabled` is only global.
 
@@ -83,12 +83,12 @@ An error costs only the item it is in. This is the same at startup and on a relo
 
 | Error | Result |
 | --- | --- |
-| Unknown key or field, bad value, bad `bind`, `rule`, `role`, `group` or `autostart` entry | That item is skipped, all others apply. In a table (`config{}`, `monitor`, `profile`, `rule` or `bind` options) only the bad field is skipped. |
+| Unknown key or field, bad value, bad `bind`, `rule`, `workspace` or `autostart` entry | That item is skipped, all others apply. In a table (`config{}`, `monitor`, `profile`, `rule` or `bind` options) only the bad field is skipped. |
 | `keyboard.*` keymap settings that do not compile | The five keymap keys are skipped together. |
 | `require()` of a module that does not load, or that raises an error while it loads | What the module set before the error is dropped. Reload: the last good text of the module runs in its place, so its live settings stay. Startup, or a module that never loaded: `require` returns a stand-in (see below). |
 | An error in a function of a module that `init.lua` calls, such as `require("rules").setup()` | Startup: what the function set before the error stays, the call returns the stand-in, and `init.lua` goes on with its next line. Reload: the same as an error in `init.lua` itself. |
 | Bad `idle` entry, or a failed module when no other file calls `idle` | The live idle list stays whole. At startup the good entries apply. |
-| Outputs that the backend refuses | No output changes; names, desktops and all other settings apply. |
+| Outputs that the backend refuses | No output changes; names, workspaces and all other settings apply. |
 | Syntax error or runtime error in `init.lua` itself | Reload: the live config stays whole. Startup: what was set before the error applies. |
 | More than 2 s of evaluation, or no memory left | Nothing from the file applies: the live config stays, or startup uses the built-in configuration. |
 
@@ -153,12 +153,11 @@ goes to its default in the same way. A line that is the same as before does noth
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
 | `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
-| `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below); a dropped one leaves the desktops |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `capture` | At once, also over IPC, for a recording that runs too |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
-| `role()`, `group()` | At once. One changed line sets all roles and groups of the file again |
+| `workspace()` | At once ([see below](#workspaces-and-screens)) |
 | `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up |
 | `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
@@ -173,22 +172,15 @@ goes to its default in the same way. A line that is the same as before does noth
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run |
 
-A changed `desktop` list replaces the desktops of that output, matched by name: a new name gets an empty desktop, and
-a desktop that is not in the list goes, also one that IPC added. Its windows move to the desktop before it, or to the
-first one in the list. The shown desktop stays; if it goes, the output shows the desktop that got its windows.
-Desktops that an unplugged output left here stay. An output that is unplugged at the reload gets its new list when it
-comes back.
-
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
 and preselections, scratchpads, an open overview, a window drag, a started key chain, a locked
-key table, a held repeat, the elapsed idle time, and all that was set over IPC: configs, rules, binds, roles,
-groups, and the scale, name and other settings of an output.
+key table, a held repeat, the elapsed idle time, and all that was set over IPC: configs, rules, binds,
+and the scale, name and other settings of an output.
 
 What a reload loses:
 
 - the IPC value of a line that changed in the file; it does not come back when the line is dropped;
-- that a command removed a rule, a role or a group of the file, when another `rule()`, or another `role()` or
-  `group()`, changed.
+- that a command removed a rule of the file, when another `rule()` changed.
 
 If a reload sets the animation durations to 0 while a window opens or moves, the window can stay drawn at its old
 place until it moves again (shale-neu).
@@ -209,7 +201,8 @@ runs in a Nix build. libxkbcommon can add its own lines about a keyboard layout.
 `io.popen` returns an empty stream. `os.exit` is an error, because it would end the session. All other Lua code runs as usual, also code that writes files.
 
 It cannot find an error that needs a real output: a mode that the monitor refuses, or a `config_for`
-name that is no monitor, desktop or role. `shale.monitors()` returns an empty list.
+name that is no monitor or workspace. A screen in `workspace()` that no `monitor()` names is only a warning, because it can be
+the port of a screen that is not there. `shale.monitors()` returns an empty list.
 
 ### Global API
 
@@ -222,12 +215,12 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
-| `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
+| `config_for` | `config_for(scope, key, value)` | Sets a value for a monitor, a workspace or an EDID identity. Names are those after the `monitor` calls of the same load: the old name of a renamed monitor is an error. |
 | `input` | `input(device, {option=value, ...})` | Sets `input.*` settings, without the `input.` in the name, for one [input device](#keyboard-and-input-devices): its name, or `type:` and its type. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
-| `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
-| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. At most 32 members; a larger group is skipped. |
+| `workspace` | `workspace(name, {screen, ...}, ...)` | Declares a workspace and the screens for each of its sections: [workspaces](#workspaces-and-screens). |
+| `each` | `each("external"[, screen, ...])` | In place of a list of screens in `workspace()`: one section for each external screen that no line names. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
@@ -248,10 +241,10 @@ config error that names the line and skips the item; no value is cut. The
 | `config` key, `config_for` scope | 127 |
 | `config_for` key | 58 |
 | `input` device and option, together | 113 |
-| `monitor` identity and `name`, `role` `identity`, animation `curve` | 127 |
+| `monitor` identity and `name`, a screen in `workspace`, animation `curve` | 127 |
 | `monitor` `mode` | 63 |
-| `profile`, `role`, `group`, role, desktop and `fallback` names | 63 |
-| `monitor` `desktop` list | 32 entries |
+| `profile` and `workspace` names | 63 |
+| `workspace` | 16 lists, 4 screens in each |
 | `idle` stages | 16 entries |
 
 ### Functions
@@ -389,10 +382,44 @@ Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. Wi
 
 - `smart_gaps`: no gap around a window that is alone on its desktop. It uses `on`.
 - `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
-  25 minutes. A new window waits on the desktop `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
-  a reload, the windows come to the desktop that you look at. Options: `minutes` (25), `dim` (0.5), `desktop` (`"later"`) and
+  25 minutes. A new window waits on the workspace `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
+  a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `desktop` (`"later"`, the name of that workspace) and
   `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
   brings the windows back.
+
+### Workspaces and screens
+
+A workspace is what a number key shows. It has one section or more, and each section is on one screen at a time.
+`workspace()` has a list of screens for each section, and the first one that is there gets it:
+
+```lua
+-- One screen: it waits until that is back.
+workspace("mail", {"laptop"})
+-- One section. On the desk while that is plugged in, else on the laptop.
+workspace("web", {"desk", "laptop"})
+-- Two sections, on two screens at once. Without the desk they are side by side on the laptop.
+workspace("code", {"laptop"}, {"desk", "laptop"})
+-- One section on the laptop, and one on each other external screen that no line names.
+workspace("music", {"laptop"}, each("external", "laptop"))
+```
+
+A screen is the `name` that `monitor()` gave it, its port, its identity, or `any`. Without a `workspace()` line there are the
+workspaces `1` to `9` and `0`, each `{"any"}`.
+
+- **`any`** is each screen. When it stands first, the workspace has no place until somebody opens it. It then opens on the
+  focused screen and stays there.
+- **An unplug** changes no list. The sections of the screen go to the next one of their list, and home when the screen is
+  back. A section without a next one waits, and `desktop -f` refuses it.
+- **Side by side:** only sections of the same workspace share a screen. An empty one takes no space.
+- **A screen that no line names** is blank until somebody opens a workspace there. The first window takes a hidden
+  workspace without windows. When only such screens are connected, each list acts as if it ends with `any`, so a laptop at a
+  foreign projector with a closed lid shows its windows.
+- **`each("external", ...)`** is for the screens on each port but eDP, LVDS and DSI. One that a line names gets no section
+  from it: the `desk` above has none of `music`.
+- **The order** of the lines is the order of the workspaces.
+- **The same name twice** adds sections. Two sections of a workspace that start with the same screen are an error.
+- **A reload** matches a section by its workspace and the text of its first screen, and keeps the windows, the layout and the
+  place. The windows of a section that is gone go to another one of its workspace, else to the workspace before it.
 
 ### Structured Lua values
 
@@ -405,7 +432,6 @@ Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. Wi
 | `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
-| `desktop` | string array | Desktops of the output, in this order |
 | `name` | string | Stable logical output name |
 
 `profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,
@@ -425,10 +451,6 @@ profile and removes a Lua-only name.
 
 `profile()` holds animation profiles only. Effects come from the `blur.*`, `shadow.*` and other effect keys,
 `config_for()` and `rule()`.
-
-`role(name, options)` requires `identity`; `policy` is `park` (default),
-or `collapse` (also as `move_to_fallback`); `fallback` names another role. One role name
-cannot name two identities: the second declaration is skipped. A name with a `:` is skipped too.
 
 Example covering every Lua API:
 
@@ -453,10 +475,10 @@ profile("fast", {
 monitor("DEL:U2720Q:ABC123", {
     pos = {0, 0}, mode = "2560x1440@144", scale = 1,
     transform = "normal", enabled = true,
-    desktop = {"1", "2", "3"}, name = "desk",
+    name = "desk",
 })
-role("primary", {identity = "DEL:U2720Q:ABC123", policy = "park"})
-group("work", {primary = "1"})
+workspace("1", {"desk"}, each("external", "desk"))
+workspace("2", {"desk", "any"})
 
 rule("firefox:*:*", {desktop = "2", follow = true})
 bind("super+Return", common.terminal)
@@ -577,7 +599,7 @@ the namespace suffix is user-defined.
 
 The backend-wide blur grading keys (`passes`, `radius`, `noise`, `brightness`,
 `contrast`, `saturation`) are global in practice. Per-window effect defaults
-and animation selection are desktop/monitor/role scope-aware.
+and animation selection can be for a monitor or a workspace.
 
 ### Scratchpad, bindings, session, and idle
 
@@ -694,7 +716,7 @@ window gets the rule. A mirror is black as a whole in a recording while its sour
 ## CRT underscan
 
 `underscan.*` keeps the edges of an output free, for a screen that does not show them. The values are logical pixels.
-They can be for a monitor or a role, not for a desktop, and a pair that is too large leaves one pixel.
+They can be for a monitor, not for a workspace, and a pair that is too large leaves one pixel.
 
 ```lua
 local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000" -- from shalec query -M --json
