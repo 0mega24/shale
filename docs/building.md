@@ -268,7 +268,8 @@ and lists every error. The nightly runs it, and a failure there does not fail th
 ### Tests on a release build
 
 Tests that replace a wlroots function with an `LD_PRELOAD` shim cannot run on a release build. Two
-contracts skip that part there.
+contracts skip that part there. Its screens keep the names of wlroots (`HEADLESS-1`), so a test asks shale
+for a name. A pull request that changes the random session runs `make test-release`.
 
 ## Logging
 

@@ -438,7 +438,10 @@ class Walk:
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
         self.check_rest('a desktop')
-        for scene, begin, end in REST:
+        source, mirror, _ = (m['name'] for m in self.screens())  # a release build has names of its own
+        for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
+                                  ('a mirror', ('monitor', mirror, '--mirror', source),
+                                   ('monitor', mirror, '--mirror', 'off'))):
             self.session.ipc(*begin)
             self.check_rest(scene)
             self.session.ipc(*end)
@@ -448,10 +451,6 @@ class Walk:
         self.check_rest('a lock')
         self.lock()
 
-
-# Scenes at rest: how each begins and ends.
-REST = [('the overview', ('overview', 'open'), ('overview', 'close')),
-        ('a mirror', ('monitor', 'DP-2', '--mirror', 'DP-1'), ('monitor', 'DP-2', '--mirror', 'off'))]
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
                 Walk.focus: 3, Walk.desktops: 3, Walk.plug: 2, Walk.unplug: 1, Walk.replug: 3,
