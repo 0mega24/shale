@@ -14,10 +14,11 @@ from stream import Stream  # noqa: E402
 WIDTH, HEIGHT, EDGE = 2 * 1280, 720, 4
 # On black no shadow is seen, and each window of the test client is grey.
 CARD, SELECTED = b'\x80\x80\x80', b'\x5c\xc4\xc4'
-CONFIG = '''config{["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
+CONFIG = r'''config{["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
 monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})
 monitor("unknown:unknown:HEADLESS-2", {desktop = {"three"}})
 rule("hidden", {desktop = "two"})
+bind("super+e", "\"$SHALEC_BIN\" overview toggle")
 rule("Pineapple", {desktop = "three"})
 on("window", function(new)
     if new.title == "tell" then
@@ -50,7 +51,42 @@ STEPS = [
     ('overview close', None, None, None, '', None),
     ('overview open', 'expose', 'all-desktops', '', ALL, 'pear'),
     ('overview close', None, None, None, '', None),
+    # The keys. A character goes to the search, and one with ctrl, alt or super does not.
+    ('overview open', 'expose', 'all-desktops', '', ALL, 'pear'),
+    ('keys shift+a p', 'expose', 'all-desktops', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys super+p ctrl+p alt+p super+h', 'expose', 'all-desktops', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys p back', 'expose', 'all-desktops', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys back back back', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('keys ö altgr+e', 'expose', 'all-desktops', 'ö€', '', None),
+    ('keys enter tab ctrl+l', 'expose', 'all-desktops', 'ö€', '', None),  # nothing to take
+    ('keys back', 'expose', 'all-desktops', 'ö', '', None),
+    ('keys ctrl+back', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('keys p space', 'expose', 'all-desktops', 'p ', '', None),
+    ('keys esc', 'expose', 'all-desktops', '', ALL, 'apple'),  # first the text
+    ('keys tab', 'expose', 'all-desktops', '', ALL, 'pear'),
+    ('keys shift+tab', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('keys ctrl+l', 'expose', 'all-desktops', '', ALL, 'pear'),
+    ('keys ctrl+h', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('keys right', 'expose', 'all-desktops', '', ALL, 'pear'),
+    ('keys h', 'expose', 'all-desktops', 'h', 'hidden', 'hidden'),
+    (f'overview search {"x" * 254}', 'expose', 'all-desktops', 'x' * 254, '', None),
+    ('keys ö', 'expose', 'all-desktops', 'x' * 254, '', None),  # no room for the whole character
+    ('keys esc esc', None, None, None, '', None),
+    # In the switch mode nothing types, and the letters move.
+    ('overview open --mode switch --filter current-desktop', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search e', 'switch', 'current-desktop', 'e', 'apple pear Pineapple', 'Pineapple'),
+    ('keys p back ctrl+back', 'switch', 'current-desktop', 'e', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search ', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
+    ('keys shift+tab', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'pear'),
+    ('keys l', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
+    ('keys h h', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'apple'),
+    ('keys space', None, None, None, '', None),
+    ('overview open', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('keys h i d enter', None, None, None, '', None),
 ]
+CODES = {'a': 30, 'd': 32, 'e': 18, 'h': 35, 'i': 23, 'l': 38, 'p': 25, 'ö': 39, 'space': 57, 'back': 14, 'tab': 15,
+         'enter': 28, 'esc': 1, 'right': 106}
+MODIFIERS = {'shift': 1, 'ctrl': 4, 'alt': 8, 'super': 64, 'altgr': 128}
 REFUSED = [
     ('', 'overview select {pear}', 'the overview is not open'),
     ('', 'overview search pear', 'the overview is not open'),
@@ -105,9 +141,39 @@ def says(stream):
             sorted(names[card['id']] for card in stream.cards.values()), names.get(overview['selected']))
 
 
-def main():
-    with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
+def press(client, keys):
+    for key in keys:
+        *held, key = key.split('+')
+        client('modifiers', str(sum(MODIFIERS[name] for name in held)))
+        client('key', str(CODES[key]), '1')
+        client('key', str(CODES[key]), '0')
+        client('modifiers', '0')
+
+
+def check_opening():
+    """The picture is right in the end when the search changes while the Overview opens."""
+    with Session(CONFIG.replace('["overview.animation"] = "none", ', ''), WLR_HEADLESS_OUTPUTS='2', KEY_LAYOUT='de') as session:
         client = session.client()
+        client('modifiers', '0')
+        for name in ('apple', 'hidden', 'Pineapple', 'pear'):
+            client('open', name)
+        stream = Stream(session)
+        stream.apply()
+        session.watch(stream.socket, stream.catch_up)
+        for keys, cards in (('a p', 2), ('a p back back', 4)):
+            stream.do('overview', 'open')
+            press(client, keys.split())
+            session.wait(lambda: len(stream.cards) == cards, lambda: f'{cards} cards, not {stream.cards}')
+            check_picture(session, stream, f'{keys} while it opens')
+            stream.do('overview', 'close')
+            check_picture(session, stream, 'the close')
+
+
+def main():
+    check_opening()
+    with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2', KEY_LAYOUT='de') as session:
+        client = session.client()
+        client('modifiers', '0')  # the seat has a keyboard once there is a device
         for name in ('apple', 'hidden', 'Pineapple', 'pear'):
             client('open', name)
         stream = Stream(session)
@@ -122,6 +188,8 @@ def main():
             want[3] = sorted(want[3].split())
             if program == 'client':
                 client(*words)
+            elif program == 'keys':
+                press(client, words)
             elif number % 2:  # a number is the window here, and its node on the other socket
                 assert (done := stream.do(program, *words))['ok'], (step, done)
                 assert says(stream) == tuple(want), f'{step}: {says(stream)}, not {want}, with the answer'
@@ -140,6 +208,19 @@ def main():
             late.apply()
             assert (late.overview, late.cards) == (stream.overview, stream.cards), f'{step}: {late.overview}, {late.cards}'
             late.close()
+
+        # Enter took the window that the search found, on a workspace that was hidden.
+        session.wait(lambda: stream.focus['window'] == ids['hidden'], lambda: f'the focus {stream.focus}')
+        session.ipc('node', str(stream.windows[str(ids['pear'])]['node']), '-f')
+
+        # A key that the Overview does not use goes to the binds with super: the one that opened it closes it.
+        client('modifiers', '64')
+        for opened in (True, False):
+            client('key', str(CODES['e']), '1')
+            session.wait(lambda: (stream.overview is not None) == opened, f'super+e, open: {opened}')
+            check_picture(session, stream, f'super+e, open: {opened}')
+            client('key', str(CODES['e']), '0')
+        client('modifiers', '0')
 
         for before, step, reason in REFUSED:
             if before:
