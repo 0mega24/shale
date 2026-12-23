@@ -253,6 +253,9 @@ FILES = [
         (A, '', 'window_gap=5 z=live a mine{state=floating}'),
         ('', '', 'window_gap=5 builtin z=live mine{state=floating}')]),
     ('an error that ends the file', [
+    ('workspaces are in the order of their lines', [
+        ('workspace("a", {"@"}) workspace("b", {"@"})', '', 'builtin a[+] b[+]'),
+        ('workspace("b", {"@"}) workspace("c", {"@"}) workspace("a", {"@"})', '', 'builtin b[+] c[+] a[+]')]),
         (A + 'config("border_width", 3) workspace("w", {"A:B:C"})', '', KEPT),
         ('config("border_width", 77) bind("super+c", "true")\nerror("boom")', 'init.lua:2: boom', KEPT),
         ('config("border_width", 77) bind("super+c" -- no end',
@@ -507,8 +510,6 @@ class Config(Session):
                              ''.join(f'/{v}' for k, v in bind.items() if k not in ('combo', 'command')))
         parts += [f'{r["pattern"]}{{{r["options"]}}}' for r in state['rules']]
         workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-W')]
-        order = self.ipc('query', '--subspaces').splitlines()
-        workspaces.sort(key=lambda w: order.index(w[0]) if w[0] in order else len(order))
         if {name for name, _ in workspaces} != {*'1234567890'}:
             parts += [name + '[' + ''.join({'live': '+', 'parked': '-', 'unopened': '?'}[s] for s in states) + ']'
                       for name, states in workspaces]

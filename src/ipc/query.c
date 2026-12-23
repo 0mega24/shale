@@ -432,20 +432,36 @@ char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_
 	return sb.data;
 }
 
+/* The first one of a workspace, in the order of the config. */
+static struct shale_subspace *first_subspace(struct shale_server *server, shale_id workspace) {
+	struct shale_subspace *d;
+	wl_list_for_each(d, &server->subspaces, line) {
+		if (shale_subspace_workspace(server, d) == workspace) {
+			return d;
+		}
+	}
+	return NULL;
+}
+
 char *ipc_json_workspaces(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "[");
 	const char *comma = "";
-	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
+	struct shale_subspace *first;
+	wl_list_for_each(first, &server->subspaces, line) {
+		shale_id id = shale_subspace_workspace(server, first);
+		if (first_subspace(server, id) != first) {
+			continue;
+		}
 		sb_appendf(&sb, "%s{\"version\":4,\"type\":\"workspace\",\"name\":", comma);
 		comma = ",";
-		json_escape_append(&sb, workspace->name);
+		json_escape_append(&sb, first->name);
 		sb_append(&sb, ",\"members\":[");
 		const char *separator = "";
 		struct shale_subspace *d;
 		wl_list_for_each(d, &server->subspaces, line) {
-			if (shale_subspace_workspace(server, d) != workspace->id) {
+			if (shale_subspace_workspace(server, d) != id) {
 				continue;
 			}
 			sb_appendf(&sb, "%s{\"subspace\":\"0x%x\",\"monitor\":", separator, d->id);
