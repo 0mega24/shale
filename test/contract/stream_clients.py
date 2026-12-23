@@ -10,11 +10,12 @@ import os
 import random
 import re
 import sys
+import time
 from contextlib import suppress
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session  # noqa: E402
+from session import HANG, Session  # noqa: E402
 from stream import KINDS, SINGLES, Stream  # noqa: E402
 
 SEED = int(os.environ.get('RANDOM_SEED') or sys.argv[1])
@@ -188,7 +189,10 @@ def main():
                 walk.watchers, walk.others = [], []
                 while walk.names:
                     walk.app('close', walk.names.pop())
-                session.wait(lambda: sockets(session) <= before, lambda: f'{before} sockets, not {sockets(session)}')
+                end = time.monotonic() + HANG
+                while sockets(session) > before:  # no event tells that shale closed one
+                    assert time.monotonic() < end, f'{before} sockets, not {sockets(session)}'
+                    session.ipc('query', '-M')
         except BaseException:
             print(f'seed {SEED}, step {len(done)}: {done[-20:]}', file=sys.stderr)
             print(*(file.read_text() for file in folder.glob('leaks.*')), file=sys.stderr)  # why shale ended

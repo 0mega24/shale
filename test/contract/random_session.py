@@ -327,14 +327,19 @@ class Walk:
 
     def check_refocus(self, window):
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
-        def drawn():
-            return self.session.query('--perf')['damage_px']
-        before = None
-        while before != (before := drawn()):
+        def perf():
+            return self.session.query('--perf')
+        before = {'damage_px': None}
+        while before['damage_px'] != (before := perf())['damage_px']:
             time.sleep(.1)
         self.ipc('node', self.ids()[window.name], '-f')
         time.sleep(.1)
-        assert drawn() == before, f'the focus for {window.name}, which has it, draws {drawn() - before} pixels'
+        now = perf()
+        self.stream.catch_up()
+        drew = [self.stream.windows[id]['app_id'] for id, w in now['windows'].items() if w != before['windows'].get(id)]
+        assert now['damage_px'] == before['damage_px'], (
+            f'the focus for {window.name}, which has it, draws {now["damage_px"] - before["damage_px"]} pixels, '
+            f'and {drew or "no window"} committed')
 
     def focus_window(self, window):
         """A window on a screen gets the focus, and is shown when it was hidden. One of a missing screen
