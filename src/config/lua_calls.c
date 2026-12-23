@@ -51,6 +51,29 @@ void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit) {
 	lua_sethook(L, limit_hook, LUA_MASKCOUNT, LIMIT_HOOK_COUNT);
 }
 
+void shale_lua_start_call(struct shale_lua_pending *config) {
+	config->fatal = false;
+	config->raise = false;
+	/* Processor time: a busy machine does not end a call that is not slow itself. */
+	shale_lua_start_limit(config->L,
+			      (struct shale_lua_limit){.clock = CLOCK_THREAD_CPUTIME_ID,
+						       .ms = CALL_LIMIT_MS,
+						       .error = "the function exceeded 100 ms"});
+}
+
+bool shale_lua_end_call(struct shale_lua_pending *config, int status, const char *what) {
+	if (status == LUA_OK) {
+		return true;
+	}
+	const char *msg = lua_tostring(config->L, -1);
+	if (msg == NULL) {
+		msg = "unknown Lua error";
+	}
+	shale_lua_report_error(config, lua_pushfstring(config->L, "%s%s", what, msg));
+	lua_pop(config->L, 2);
+	return false;
+}
+
 void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b) {
 	struct shale_lua_pending *config = server->lua_applied;
 	if (b->lua_function == 0 || config == NULL || config->L == NULL) {
@@ -59,27 +82,17 @@ void shale_lua_run_bind(struct shale_server *server, const struct shale_binding 
 	lua_State *L = config->L;
 	/* The call can remove the bind. */
 	const char *what = lua_pushfstring(L, "bind('%s'): ", b->combo);
-	config->fatal = false;
-	config->raise = false;
-	/* Processor time: a busy machine does not end a call that is not slow itself. */
-	shale_lua_start_limit(L, (struct shale_lua_limit){.clock = CLOCK_THREAD_CPUTIME_ID,
-							  .ms = CALL_LIMIT_MS,
-							  .error = "the function exceeded 100 ms"});
+	shale_lua_start_call(config);
 	lua_rawgeti(L, LUA_REGISTRYINDEX, b->lua_function);
 	int status = lua_pcall(L, 0, 0, 0);
 	lua_sethook(L, NULL, 0, 0);
-	if (status != LUA_OK) {
-		const char *msg = lua_tostring(L, -1);
-		if (msg == NULL) {
-			msg = "unknown Lua error";
-		}
-		shale_lua_report_error(config, lua_pushfstring(L, "%s%s", what, msg));
+	if (!shale_lua_end_call(config, status, what)) {
 		shale_bindings_stop_repeat(server);
 	}
 	lua_settop(L, 0);
 }
 
-static struct shale_lua_pending *need_call(lua_State *L, const char *name) {
+struct shale_lua_pending *shale_lua_need_call(lua_State *L, const char *name) {
 	struct shale_lua_pending *config = shale_lua_pending_from_registry(L);
 	if (!config->loaded) {
 		luaL_error(L, "%s works only in a function that runs after the load, as in bind()",
@@ -90,7 +103,7 @@ static struct shale_lua_pending *need_call(lua_State *L, const char *name) {
 
 /* shale.run("node", "-f", "west"): the words of shalec. Returns the answer, or raises the error. */
 int shale_lua_call_run(lua_State *L) {
-	struct shale_lua_pending *config = need_call(L, "shale.run");
+	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.run");
 	int argc = lua_gettop(L);
 	if (argc < 1 || argc > IPC_MAX_ARGV) {
 		return luaL_error(L, "shale.run takes 1 to %d words", IPC_MAX_ARGV);
@@ -108,6 +121,7 @@ int shale_lua_call_run(lua_State *L) {
 	if (!ipc_parse(argc, argv, &command, err, sizeof(err))) {
 		return luaL_error(L, "%s", err);
 	}
+	command.window_ids = true; /* as in the objects of shale.get() and of the event stream */
 	struct ipc_response response = ipc_exec(config->server, &command, NULL);
 	luaL_where(L, 1);
 	if (response.payload != NULL) {
@@ -125,7 +139,7 @@ int shale_lua_call_run(lua_State *L) {
 
 /* shale.spawn("foot"): a shell command that shale does not wait for. */
 int shale_lua_call_spawn(lua_State *L) {
-	struct shale_lua_pending *config = need_call(L, "shale.spawn");
+	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.spawn");
 	if (shale_spawn_command(config->server, luaL_checkstring(L, 1)) < 0) {
 		return luaL_error(L, "cannot start a process");
 	}

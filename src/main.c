@@ -315,6 +315,7 @@ static void print_usage(FILE *out, const char *argv0) {
 		"  -s <command>       run a command once the session starts\n"
 		"  -l <file>          also log to <file> (rotated at 5 MiB)\n"
 		"      --check-config print the errors of a config and exit (1 if there are any)\n"
+		"      --no-hooks     do not call the functions of on() in the config\n"
 		"  -h, --help         show this help\n"
 		"  -v, --version      show the version\n",
 		argv0, argv0);
@@ -376,11 +377,12 @@ int main(int argc, char *argv[]) {
 
 	static const struct option long_options[] = {
 	    {"check-config", no_argument, NULL, 'c'},
+	    {"no-hooks", no_argument, NULL, 'n'},
 	    {"help", no_argument, NULL, 'h'},
 	    {"version", no_argument, NULL, 'v'},
 	    {0, 0, 0, 0},
 	};
-	bool check_config = false;
+	bool check_config = false, hooks_off = false;
 	int c;
 	while ((c = getopt_long(argc, argv, "ds:l:hv", long_options, NULL)) != -1) {
 		switch (c) {
@@ -396,6 +398,9 @@ int main(int argc, char *argv[]) {
 			break;
 		case 'c':
 			check_config = true;
+			break;
+		case 'n':
+			hooks_off = true;
 			break;
 		case 'h':
 			print_usage(stdout, argv[0]);
@@ -431,6 +436,7 @@ int main(int argc, char *argv[]) {
 
 	struct shale_server server = {0};
 	server.restart_argv = argv;
+	server.hooks_off = hooks_off;
 	wl_list_init(&server.children);
 	/* Hotplug can emit IPC events before shale_ipc_init(); see design
 	 * notes. */

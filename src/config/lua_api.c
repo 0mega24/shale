@@ -336,6 +336,7 @@ static const struct lua_api {
 	keep_fn keep;
 } lua_apis[] = {
     {"bind", shale_lua_call_bind, shale_lua_keep_bind},
+    {"on", shale_lua_call_on, NULL},
     {"rule", shale_lua_call_rule, NULL},
     {"config", l_config, NULL},
     {"config_for", l_config_for, NULL},
@@ -398,6 +399,8 @@ void shale_lua_register_api(lua_State *L) {
 	lua_newtable(L);
 	lua_pushcfunction(L, shale_lua_call_monitors);
 	lua_setfield(L, -2, "monitors");
+	lua_pushcfunction(L, shale_lua_call_get);
+	lua_setfield(L, -2, "get");
 	lua_pushcfunction(L, shale_lua_call_run);
 	lua_setfield(L, -2, "run");
 	lua_pushcfunction(L, shale_lua_call_spawn);

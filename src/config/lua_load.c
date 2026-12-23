@@ -33,6 +33,7 @@ static struct shale_lua_pending *pending_create(struct shale_server *server) {
 	pending->server = server;
 	wl_list_init(&pending->keeps);
 	wl_list_init(&pending->binds);
+	wl_list_init(&pending->hooks);
 	wl_list_init(&pending->rules);
 	wl_list_init(&pending->configs);
 	wl_list_init(&pending->profiles);
@@ -73,6 +74,7 @@ void shale_lua_drop_items(struct wl_list *list, int module) {
 void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 	shale_lua_drop_items(&pending->keeps, module);
 	shale_lua_drop_items(&pending->binds, module);
+	shale_lua_drop_items(&pending->hooks, module);
 	shale_lua_drop_items(&pending->rules, module);
 	shale_lua_drop_items(&pending->configs, module);
 	shale_lua_drop_items(&pending->profiles, module);
