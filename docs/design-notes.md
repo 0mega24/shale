@@ -42,14 +42,14 @@ string rather than by shale_monitor. Monitor ids are ephemeral (reused across
 unplug/replug, reassigned per connect), so identity is the only stable key
 across a physical monitor's whole lifetime. shale_monitor_profile_apply() is
 called both right after a fresh connect (src/output.c) and once per
-already-connected monitor at the end of every Lua apply (src/config_lua.c), so a
+already-connected monitor at the end of every Lua apply (src/config/lua_apply.c), so a
 declaration takes effect immediately if the monitor is already live, and again on
 every future reconnect regardless of which port it lands on.
 
 This store is entirely Lua-owned: nothing else in the tree writes to it, so every
 Lua apply (initial load or SIGUSR1 reload) wholesale-clears and rebuilds it from
 that run's monitor()/config_for() calls, the same atomic-replace shape
-config_lua.c already uses for binds/rules/config.
+src/config/ already uses for binds/rules/config.
 
 ## VT Output Preservation
 

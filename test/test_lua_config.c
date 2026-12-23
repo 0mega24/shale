@@ -126,7 +126,7 @@ static void teardown_server(struct shale_server *server) {
 	while (waitpid(-1, NULL, 0) > 0) {
 	}
 	shale_child_reap(server);
-	/* Autostart entries are private to config_lua.c; each starts with its list link. */
+	/* Autostart entries are private to lua_apply.c; each starts with its list link. */
 	while (!wl_list_empty(&server->autostart_commands)) {
 		struct wl_list *link = server->autostart_commands.next;
 		/* The list unlink in the loop body is invisible to the analyzer. */

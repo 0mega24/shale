@@ -224,7 +224,6 @@ src/
 ├── animation_profile.c      # Runtime animation profile store
 ├── child.c                  # Child process spawn and reap helpers
 ├── config.c                 # Scoped config values and defaults
-├── config_lua.c             # Lua parsing, staging, validation and apply
 ├── constraints.c            # Pointer constraint lifetime and activation
 ├── dnd.c                    # Drag icon and data-device drag state
 ├── drm_lease.c              # DRM lease protocol wiring
@@ -285,6 +284,16 @@ src/
 │   ├── records.c, records.h
 │   ├── session.c            # the nested parts of the session object
 │   └── stream.c             # the clients of the stream
+├── config/                  # init.lua: load, staged items, apply
+│   ├── lua_api.c            # config(), profile(), autostart(), idle() and the table of all calls
+│   ├── lua_apply.c          # checks of the whole file, then the commit to the live stores
+│   ├── lua_bind.c           # bind() and rule()
+│   ├── lua_errors.c         # error reports, one item at a time
+│   ├── lua_internal.h       # what these files share
+│   ├── lua_load.c           # the Lua state, startup, reload and --check-config
+│   ├── lua_modules.c        # require() and dofile()
+│   ├── lua_screen.c         # monitor(), role() and group()
+│   └── lua_values.c         # checks of Lua values
 └── ipc/
     ├── dispatch.c           # Command execution by subject
     ├── names.c              # Name/value tables for IPC enums
@@ -307,7 +316,7 @@ contrib/                     # Session/portal integration and the reference conf
 ```
 
 Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
-(`wm --bind`) or by `config_lua.c`'s `bind()`, both funneling through the same
+(`wm --bind`) or by the `bind()` of `config/lua_bind.c`, both funneling through the same
 `shale_bindings_add()`/`_add_lua()` pair.
 
 ### Lua evaluation lifecycle
@@ -330,7 +339,7 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   entries.
 - Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
   `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
-  default `init.lua` string in `config_lua.c`. Errors are logged and kept in
+  default `init.lua` string in `config/lua_load.c`. Errors are logged and kept in
   `server->config_errors` (`wm -d`). The built-in string runs when no file exists, when the load hit
   the deadline or ran out of memory, and when it staged no bind; there is no meson `install()`
   target yet, so the `/etc/xdg` path only ever resolves on a system that
@@ -445,7 +454,7 @@ identifies its main responsibility.
 - **Input:** `constraints.c`, `dnd.c`, `gestures.c`, `input.c`,
   `input_method.c`, `keybind.c`, `move_chord.c`, `seat.c`, `tablet.c`,
   `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
-- **Config/Lua:** `animation_profile.c`, `config.c`, `config_lua.c`,
+- **Config/Lua:** `animation_profile.c`, `config.c`, `config/*`,
   `monitor_profile.c`, `rule.c`, `workspace_group.c`.
 - **Modal UI:** `easymotion.c`, `overview.c`, `overview_layout.c`,
   `overview_layout.h`.
