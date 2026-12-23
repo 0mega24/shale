@@ -20,6 +20,7 @@
  * - lock, unlock: a session lock with a surface on each screen. Says locked, or lock-finished.
  * - capture NAME: a capture session of any window, frame after frame. Says captured NAME.
  * - look OUTPUT X Y W H: the color of this part of the picture. Says look OUTPUT RRGGBB, or mixed.
+ * - watch OUTPUT X Y W H: the same for each new picture. Says watch OUTPUT RRGGBB when it changes.
  */
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -63,6 +64,8 @@ struct capture {
 	struct wl_buffer *buffer;
 	uint32_t *pixels; /* of buffer, for look */
 	int area[4];
+	bool watches;
+	char seen[8]; /* what watch said last */
 	struct ext_image_copy_capture_session_v1 *session;
 };
 
@@ -116,7 +119,7 @@ static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
 
 static const struct wl_buffer_listener buffer_listener = {.release = buffer_release};
 
-static void draw(struct wl_surface *surface, int width, int height, int grey) {
+void surface_draw(struct wl_surface *surface, int width, int height, int grey) {
 	struct wl_buffer *buffer = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888, NULL, grey);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_surface_attach(surface, buffer, 0, 0);
@@ -448,7 +451,7 @@ static void lock_surface_configure(void *data, struct ext_session_lock_surface_v
 				   uint32_t serial, uint32_t width, uint32_t height) {
 	struct screen *s = data;
 	ext_session_lock_surface_v1_ack_configure(lock_surface, serial);
-	draw(s->surface, (int)width, (int)height, 0x40);
+	surface_draw(s->surface, (int)width, (int)height, 0x40);
 }
 
 static const struct ext_session_lock_surface_v1_listener lock_surface_listener = {
@@ -562,11 +565,19 @@ static void look(struct capture *c) {
 	if (c->format == WL_SHM_FORMAT_XBGR8888 || c->format == WL_SHM_FORMAT_ABGR8888) {
 		first = (first & 0xff) << 16 | (first & 0xff00) | first >> 16;
 	}
-	if (mixed) {
-		say("look %s mixed", c->name);
-	} else {
-		say("look %s %06x", c->name, first);
+	char color[8] = "mixed";
+	if (!mixed) {
+		snprintf(color, sizeof(color), "%06x", first);
 	}
+	if (c->watches) {
+		if (strcmp(c->seen, color) != 0) {
+			say("watch %s %s", c->name, color);
+		}
+		memcpy(c->seen, color, sizeof(color));
+		capture_next(c);
+		return;
+	}
+	say("look %s %s", c->name, color);
 	munmap(c->pixels, (size_t)c->width * (size_t)c->height * 4);
 	wl_buffer_destroy(c->buffer);
 	ext_image_copy_capture_session_v1_destroy(c->session);
@@ -725,6 +736,7 @@ static bool cmd_look(UNUSED int argc, char **argv) {
 			for (int i = 0; i < 4; i++) {
 				c->area[i] = atoi(argv[2 + i]);
 			}
+			c->watches = strcmp(argv[0], "watch") == 0;
 			return true;
 		}
 	}
@@ -846,8 +858,8 @@ static const struct command commands[] = {
     {"popup", 7, cmd_popup}, {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
     {"thaw", 2, cmd_freeze}, {"draw", 2, cmd_draw},	{"blink", 2, cmd_draw},
     {"lock", 1, cmd_lock},   {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
-    {"look", 6, cmd_look},   {"list", 1, cmd_list},	{"flip", 3, cmd_flip},
-    {"title", 3, cmd_title},
+    {"look", 6, cmd_look},   {"watch", 6, cmd_look},	{"list", 1, cmd_list},
+    {"flip", 3, cmd_flip},   {"title", 3, cmd_title},
 };
 
 static bool run_command(int argc, char **argv) {
