@@ -57,17 +57,17 @@ assert w["visible"] and w["focused"], w
 		*) fail "hotplug_merge: guests not on primary $hm_base: '$hm_base_ring'" ;;
 	esac
 
-	# When the primary leaves, its guests go to the focused monitor.
+	# When the primary leaves, its guests go to the first monitor that is connected.
 	add_monitor
 	hm_last=$("$SHALEC_BIN" query -M | sed -n 3p)
 	"$SHALEC_BIN" monitor "$hm_last" -d 5 6 || fail "hotplug_merge: last -d failed"
 	"$SHALEC_BIN" monitor "$hm_last" --primary || fail "hotplug_merge: $hm_last --primary failed"
 	"$SHALEC_BIN" monitor -f "$hm_mid" || fail "hotplug_merge: focus $hm_mid failed"
 	remove_monitor
-	hm_mid_ring=$("$SHALEC_BIN" query -D -m "$hm_mid" | tr '\n' ' ')
-	case "$hm_mid_ring" in
+	hm_base_ring=$("$SHALEC_BIN" query -D -m "$hm_base" | tr '\n' ' ')
+	case "$hm_base_ring" in
 		*" 5 6 ") ;;
-		*) fail "hotplug_merge: primary's guests not on focused $hm_mid: '$hm_mid_ring'" ;;
+		*) fail "hotplug_merge: primary's guests not on $hm_base: '$hm_base_ring'" ;;
 	esac
 	"$SHALEC_BIN" monitor "$hm_base" --primary || fail "hotplug_merge: $hm_base --primary failed"
 	remove_monitor

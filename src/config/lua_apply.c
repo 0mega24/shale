@@ -641,6 +641,8 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 	}
 	changed |= apply_configs(pending);
 	changed |= apply_roles(pending);
+	shale_monitor_drop_unnamed(server);
+	shale_placement_update(server);
 
 	if (!server->autostart_ran) {
 		struct lua_pending_autostart *a;

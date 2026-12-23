@@ -385,7 +385,11 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		struct shale_toplevel *top = entry->toplevel;
-		if (entry->desktop != d || top->node == NULL || top->state != NODE_FULLSCREEN ||
+		/* It covers the whole screen, also the desktops beside its own. */
+		bool here = entry->desktop == d || (d != NULL && shale_desktop_shown(d) &&
+						    shale_desktop_shown(entry->desktop) &&
+						    entry->desktop->monitor == d->monitor);
+		if (!here || top->node == NULL || top->state != NODE_FULLSCREEN ||
 		    (top->flags & NODE_FLAG_HIDDEN)) {
 			continue;
 		}
@@ -489,6 +493,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	if (m == NULL || m->desk == NULL) {
 		return;
 	}
+	shale_placement_share(server, m);
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		if (shale_desktop_shown(d)) {
 			relayout_desktop(server, d);

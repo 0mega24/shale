@@ -23,11 +23,12 @@ EXPECT_FAIL_CONTAINS="duplicate desktop"
 expect_fail "monitor -o duplicate desktop" "$SHALEC_BIN" monitor -o phase3 phase3
 EXPECT_FAIL_CONTAINS="reorder requires exactly"
 expect_fail "monitor -o missing desktop" "$SHALEC_BIN" monitor -o phase3
-"$SHALEC_BIN" desktop -s chat || fail "desktop -s chat failed"
+# A swap exchanges the windows. The desktops stay where they are.
+"$SHALEC_BIN" desktop phase3 -s chat || fail "desktop phase3 -s chat failed"
 out=$("$SHALEC_BIN" query -D)
-[ "$out" = "chat
-phase3" ] || fail "query -D after desktop -s chat expected chat/phase3, got '$out'"
-"$SHALEC_BIN" desktop -s phase3 || fail "desktop -s phase3 restore failed"
+[ "$out" = "phase3
+chat" ] || fail "query -D after desktop -s chat expected phase3/chat, got '$out'"
+"$SHALEC_BIN" desktop phase3 -s chat || fail "desktop -s restore failed"
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
 
 EXPECT_FAIL_CONTAINS="no such desktop"

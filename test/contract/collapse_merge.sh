@@ -1,5 +1,5 @@
-# shale-y9w.17: a collapse merges the desktop it shares a group with into the fallback's desktop,
-# group activation shows the windows there, and the replug returns tiled and floating windows.
+# shale-y9w.17: a collapse shows the desktop beside the one of the fallback that it shares a group
+# with, also after a group activation, and the replug returns tiled and floating windows.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	cm_monitors=$("$SHALEC_BIN" query -M --json | python3 -c '
@@ -31,8 +31,8 @@ print(m[0]["name"], ident(m[0]), m[1]["name"], ident(m[1]))
 	wait_for_mapped_client "$CLIENT_LOG3"
 	"$SHALEC_BIN" node -t floating || fail "collapse_merge: float MergeF failed"
 
-	# cm_where <where>: all three windows are visible, on one desktop of the base ("base") or B
-	# and F back on the side monitor ("side").
+	# cm_where <where>: all three windows are visible, on the base side by side ("base") or B
+	# and F back on the side monitor ("side"). B and F keep their desktop.
 	cm_where() {
 		"$SHALEC_BIN" query --windows | CM_WHERE="$1" CM_BASE="$cm_base" CM_SIDE="$cm_side" \
 			python3 -c '
@@ -43,14 +43,16 @@ assert a["visible"] and b["visible"] and f["visible"], (a, b, f)
 assert a["monitor"]["name"] == os.environ["CM_BASE"], a
 want = os.environ["CM_BASE" if os.environ["CM_WHERE"] == "base" else "CM_SIDE"]
 assert b["monitor"]["name"] == want and f["monitor"]["name"] == want, (b, f)
-same = a["desktop"]["id"] == b["desktop"]["id"] == f["desktop"]["id"]
-assert same == (os.environ["CM_WHERE"] == "base"), (a, b, f)
+assert a["desktop"]["id"] != b["desktop"]["id"] == f["desktop"]["id"], (a, b, f)
+ra, rb = a["rectangle"], b["rectangle"]
+if os.environ["CM_WHERE"] == "base":
+    assert ra["x"] + ra["width"] <= rb["x"] and ra["width"] == rb["width"], (a, b)
 '
 	}
 	remove_monitor
-	wait_until "collapse_merge: windows on the base desktop" 3 cm_where base
+	wait_until "collapse_merge: windows side by side on the base" 3 cm_where base
 	"$SHALEC_BIN" group -a cmg || fail "collapse_merge: group -a after collapse failed"
-	wait_until "collapse_merge: group activation shows the merged windows" 3 cm_where base
+	wait_until "collapse_merge: group activation shows both desktops" 3 cm_where base
 
 	add_monitor
 	wait_until "collapse_merge: replug returns the windows" 3 cm_where side

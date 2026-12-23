@@ -17,16 +17,8 @@ struct shale_monitor_profile {
 	struct wl_list link;
 };
 
-/* The desktop list that an output got last. It outlives the monitor, which an unplug frees. */
-struct applied_desktops {
-	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	struct shale_monitor_profile_value v;
-	struct wl_list link;
-};
-
 void shale_monitor_profile_store_init(struct shale_server *server) {
 	wl_list_init(&server->monitor_profiles);
-	wl_list_init(&server->applied_desktops);
 }
 
 void shale_monitor_profile_store_clear(struct shale_server *server) {
@@ -277,22 +269,17 @@ void shale_monitor_profile_apply_logical(struct shale_server *server, struct sha
 	}
 }
 
-static struct applied_desktops *find_applied(struct shale_server *server, const char *identity) {
-	struct applied_desktops *a;
-	wl_list_for_each(a, &server->applied_desktops, link) {
-		if (strcmp(a->identity, identity) == 0) {
-			return a;
+bool shale_monitor_profile_has_desktops(struct shale_server *server) {
+	struct shale_monitor_profile *p;
+	wl_list_for_each(p, &server->monitor_profiles, link) {
+		struct shale_monitor_profile_action *a;
+		wl_list_for_each(a, &p->actions, link) {
+			if (a->v.field == MON_PROFILE_DESKTOPS && a->v.name_count > 0) {
+				return true;
+			}
 		}
 	}
-	return NULL;
-}
-
-void shale_monitor_profile_forget_desktops(struct shale_server *server, const char *identity) {
-	struct applied_desktops *a = find_applied(server, identity);
-	if (a != NULL) {
-		wl_list_remove(&a->link);
-		free(a);
-	}
+	return false;
 }
 
 void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m) {
@@ -302,14 +289,11 @@ void shale_monitor_profile_apply_desktops(struct shale_server *server, struct sh
 	if (v == NULL || v->name_count <= 0) {
 		return;
 	}
-	struct applied_desktops *a = find_applied(server, m->identity);
-	if (a == NULL) {
-		a = shale_xcalloc(1, sizeof(*a));
-		snprintf(a->identity, sizeof(a->identity), "%s", m->identity);
-		wl_list_insert(&server->applied_desktops, &a->link);
-	} else if (shale_monitor_profile_value_same(&a->v, v)) {
+	if (m->desktop_list == NULL) {
+		m->desktop_list = shale_xcalloc(1, sizeof(*m->desktop_list));
+	} else if (shale_monitor_profile_value_same(m->desktop_list, v)) {
 		return;
 	}
-	a->v = *v;
+	*m->desktop_list = *v;
 	shale_monitor_apply_desktop_list(server, m, (const char (*)[64])v->names, v->name_count);
 }

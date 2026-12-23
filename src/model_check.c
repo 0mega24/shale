@@ -152,5 +152,5 @@ bool shale_model_check(struct shale_server *server) {
 			}
 		}
 	}
-	return check_floating(server);
+	return check_floating(server) && shale_placement_check(server);
 }

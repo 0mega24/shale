@@ -1,4 +1,4 @@
-# The window model. Nothing in the compositor uses it before stage 6 (docs/roadmap.md).
+# The window model. Only src/placement.c talks to it.
 libm = cc.find_library('m', required: false)
 shale_core = static_library('shale_core',
   files('model.c', 'resolve.c', 'rules.c', 'screen.c', 'table.c', 'tree.c', 'window.c', 'workspace.c'),

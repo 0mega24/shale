@@ -15,7 +15,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server, const cha
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
 	m->id = ++server->next_monitor_id;
-	m->ring = m->id;
+	wl_list_insert(server->known_monitors.prev, &m->known);
 	const char *safe_name = bootstrap_name;
 	if (name != NULL) {
 		safe_name = name;
@@ -39,17 +39,47 @@ static struct shale_desktop *make_desktop(struct shale_server *server, const cha
 	return d;
 }
 
+/* A desktop of m, for the next shale_placement_update. */
+static struct shale_desktop *add_line(struct shale_server *server, struct shale_monitor *m,
+				      const char *name) {
+	struct shale_desktop *d = make_desktop(server, name);
+	d->home = m;
+	/* After the last one of this monitor. */
+	struct wl_list *place = server->sections.prev;
+	struct shale_desktop *other;
+	wl_list_for_each(other, &server->sections, line) {
+		if (other->home == m) {
+			place = &other->line;
+		}
+	}
+	wl_list_insert(place, &d->line);
+	return d;
+}
+
+struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
+						struct shale_monitor *m, const char *name) {
+	struct shale_desktop *d = add_line(server, m, name);
+	shale_placement_update(server);
+	return d;
+}
+
+/* The next desktop that belongs to m, also while another monitor has it. */
+static struct shale_desktop *next_own(struct shale_server *server, const struct shale_monitor *m,
+				      const struct shale_desktop *after) {
+	struct wl_list *link = after != NULL ? after->line.next : server->sections.next;
+	for (; link != &server->sections; link = link->next) {
+		struct shale_desktop *d = wl_container_of(link, d, line);
+		if (d->home == m) {
+			return d;
+		}
+	}
+	return NULL;
+}
+
 void shale_monitor_init_single(struct shale_server *server) {
-	struct shale_monitor *m = make_monitor(server, NULL);
-	m->output = NULL;
-	m->prev = NULL;
-	m->next = NULL;
-
-	server->mon = m;
-	server->mon_head = m;
-	server->mon_tail = m;
-
-	shale_monitor_add_desktop(server, m, NULL);
+	shale_placement_init(server);
+	server->mon = make_monitor(server, NULL);
+	shale_monitor_add_desktop(server, server->mon, NULL);
 }
 
 static void insert_monitor_sorted(struct shale_server *server, struct shale_monitor *m) {
@@ -84,6 +114,32 @@ static void insert_monitor_sorted(struct shale_server *server, struct shale_moni
 	}
 }
 
+static void unlink_monitor(struct shale_server *server, struct shale_monitor *m) {
+	if (m->prev != NULL) {
+		m->prev->next = m->next;
+	} else {
+		server->mon_head = m->next;
+	}
+	if (m->next != NULL) {
+		m->next->prev = m->prev;
+	} else {
+		server->mon_tail = m->prev;
+	}
+	m->prev = NULL;
+	m->next = NULL;
+}
+
+void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed) {
+	shale_events_mark(server, SHALE_EVENTS_SCREENS);
+	if (m->listed) {
+		unlink_monitor(server, m);
+	}
+	m->listed = listed;
+	if (listed) {
+		insert_monitor_sorted(server, m);
+	}
+}
+
 static void cache_output_identity(struct shale_monitor *m, const struct wlr_output *output) {
 	struct shale_monitor_identity id = shale_output_identity_parts(output);
 	snprintf(m->connector, sizeof(m->connector), "%s",
@@ -94,27 +150,7 @@ static void cache_output_identity(struct shale_monitor *m, const struct wlr_outp
 	shale_output_identity_string(output, m->identity, sizeof(m->identity));
 }
 
-static struct shale_monitor *find_output_less_monitor(struct shale_server *server,
-						      const char *identity) {
-	/* A suspended or parked monitor must reclaim only its own recreated
-	 * output. DRM connector enumeration order is not stable across resume.
-	 */
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->output == NULL && m->identity[0] != '\0' &&
-		    strcmp(m->identity, identity) == 0) {
-			return m;
-		}
-	}
-	/* The single bootstrap monitor has no identity until the first output.
-	 */
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->output == NULL && m->identity[0] == '\0') {
-			return m;
-		}
-	}
-	return NULL;
-}
-
+/* Each place that a floating window has or returns to. */
 void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
 	boxes[0] = &t->node->rectangle;
 	boxes[1] = &t->saved_geometry;
@@ -149,56 +185,30 @@ void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m
 	}
 }
 
-static bool has_guest_from(struct shale_server *server, const struct shale_monitor *home) {
-	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
-		if (src == home) {
-			continue; /* take_desktops skips home too: guests already there stay */
-		}
-		for (struct shale_desktop *d = src->desk_head; d != NULL; d = d->next) {
-			if (strcmp(d->home, home->identity) == 0) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-static void adopt_placeholders(struct shale_server *server, struct shale_monitor *m);
-
-struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
-						struct shale_output *output, const char *name,
-						struct wlr_box rect) {
+struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
+						  struct shale_output *output, const char *name,
+						  struct wlr_box rect) {
 	/* A unit fixture can bind an output that has only a name. */
 	const struct wlr_output named = {.name = (char *)name};
 	const struct wlr_output *wlr_output =
 	    output->wlr_output != NULL ? output->wlr_output : &named;
-	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	shale_output_identity_string(wlr_output, identity, sizeof(identity));
-	struct shale_monitor *m = find_output_less_monitor(server, identity);
-	/* After zero outputs, a new monitor takes the placeholders' rings instead of an empty
-	 * desktop (shale-lee). */
-	bool adopt = false, created = m == NULL;
-	if (created) {
-		adopt = server->mon_head != NULL;
-		for (struct shale_monitor *p = server->mon_head; p != NULL; p = p->next) {
-			adopt = adopt && p->output == NULL;
+	struct shale_monitor seen = {.rectangle = rect};
+	cache_output_identity(&seen, wlr_output);
+	shale_id screen = shale_placement_connect(server, &seen);
+	struct shale_monitor *m = shale_placement_monitor(server, screen);
+	if (m == NULL) {
+		bool alone = true;
+		for (struct shale_monitor *other = server->mon_head; other != NULL;
+		     other = other->next) {
+			alone &= !shale_monitor_live(other);
 		}
 		m = make_monitor(server, name);
-		if (!adopt) {
-			shale_monitor_add_desktop(server, m, NULL);
-		}
 		m->rectangle = rect;
-		insert_monitor_sorted(server, m);
-	} else {
-		shale_monitor_set_rect(server, m, rect);
-		/* It may come back elsewhere; the layout change came before this bind. */
-		shale_monitor_sort(server, m);
-		/* Park hid the desktops of this monitor; a session resume or the identity-less
-		 * bootstrap monitor never did. */
-		if (!m->session_suspended && m->identity[0] != '\0') {
-			shale_monitor_update_desktop_ownership(server, m);
-		}
+		m->stranger = alone;
 	}
+	m->screen = screen;
+	shale_monitor_set_rect(server, m, rect);
+	m->usable_rectangle = (struct wlr_box){0};
 	output->monitor_resumed = m->session_suspended;
 	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
 	bool named_by_connector =
@@ -209,18 +219,11 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	}
 	m->session_suspended = false;
 	m->output = output;
-	shale_events_mark(server,
-			  SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	output->monitor = m;
+	shale_monitor_set_listed(server, m, true);
 	struct shale_monitor_role *role = shale_monitor_role_find_by_identity(server, m->identity);
 	if (role != NULL) {
 		snprintf(m->role, sizeof(m->role), "%s", shale_monitor_role_get_name(role));
-	}
-	if (created && !has_guest_from(server, m)) {
-		shale_monitor_profile_forget_desktops(server, m->identity);
-	}
-	if (adopt) {
-		adopt_placeholders(server, m);
 	}
 	if (server->mon == NULL) {
 		server->mon = m;
@@ -312,12 +315,32 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, d
 }
 
 bool shale_desktop_shown(const struct shale_desktop *d) {
-	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
+	return d != NULL && d->monitor != NULL && (d->beside || d->monitor->desk == d);
 }
 
 struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly) {
 	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
-	return m != NULL ? m->desk : NULL;
+	struct shale_desktop *best = m != NULL ? m->desk : NULL;
+	/* The area of one without a tiled window is the whole screen, below the other ones. */
+	for (struct shale_desktop *d = best != NULL ? m->desk_head : NULL; d != NULL; d = d->next) {
+		if (wlr_box_contains_point(&d->area, lx, ly) && shale_desktop_shown(d) &&
+		    (!wlr_box_contains_point(&best->area, lx, ly) ||
+		     d->area.width * d->area.height < best->area.width * best->area.height)) {
+			best = d;
+		}
+	}
+	return best;
+}
+
+void shale_desktop_set_current(struct shale_server *server, struct shale_desktop *d) {
+	struct shale_monitor *m = d->monitor;
+	if (d->beside) {
+		m->desk->beside = true;
+		d->beside = false;
+		m->desk = d;
+	}
+	server->mon = m;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }
 
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
@@ -382,6 +405,9 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
+	if (!wlr_box_empty(&d->area)) {
+		return d->area;
+	}
 	if (d->monitor->usable_rectangle.width > 0 && d->monitor->usable_rectangle.height > 0) {
 		return d->monitor->usable_rectangle;
 	}
@@ -393,22 +419,6 @@ struct wlr_box shale_desktop_full_rect(struct shale_desktop *d) {
 		return (struct wlr_box){0};
 	}
 	return shale_monitor_content_rect(d->monitor);
-}
-
-struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
-						struct shale_monitor *m, const char *name) {
-	struct shale_desktop *d = make_desktop(server, name);
-	d->monitor = m;
-	if (m->desk_head == NULL) {
-		m->desk = d;
-		m->desk_head = d;
-		m->desk_tail = d;
-	} else {
-		m->desk_tail->next = d;
-		d->prev = m->desk_tail;
-		m->desk_tail = d;
-	}
-	return d;
 }
 
 /* Floating windows are outside the tree, so an empty tree alone is not an empty desktop. */
@@ -429,52 +439,18 @@ static bool require_empty_desktop(struct shale_server *server, const struct shal
 	return empty;
 }
 
-/* The desktop m shows when d leaves it: the last one it showed, else the ring neighbour. */
-static struct shale_desktop *desktop_after(struct shale_monitor *m, struct shale_desktop *d) {
-	struct shale_desktop *best = d->prev != NULL ? d->prev : d->next;
-	uint64_t seq = 0;
-	for (struct shale_desktop *c = m->desk_head; c != NULL; c = c->next) {
-		if (c != d && c->left_on == m->ring && c->left_seq > seq) {
-			best = c;
-			seq = c->left_seq;
-		}
+/* After shale_placement_update: no monitor has them any more. */
+static void free_desktops(struct wl_list *dropped) {
+	struct shale_desktop *d, *next;
+	wl_list_for_each_safe(d, next, dropped, line) {
+		wl_list_remove(&d->line);
+		free(d);
 	}
-	return best;
 }
 
-/* Call before m stops to show its desktop: desktop_after finds it again. */
-static void note_desktop_left(struct shale_server *server, struct shale_monitor *m) {
-	m->desk->left_seq = ++server->desktop_switches;
-	m->desk->left_on = m->ring;
-}
-
-static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
-	if (m->desk == d) {
-		m->desk = desktop_after(m, d);
-	}
-	if (d->prev != NULL) {
-		d->prev->next = d->next;
-	} else {
-		m->desk_head = d->next;
-	}
-	if (d->next != NULL) {
-		d->next->prev = d->prev;
-	} else {
-		m->desk_tail = d->prev;
-	}
-	d->prev = NULL;
-	d->next = NULL;
-}
-
-static bool remove_empty_desktop(struct shale_server *server, struct shale_monitor *m,
-				 struct shale_desktop *d, char *err, size_t errlen) {
-	if (!require_empty_desktop(server, d, err, errlen)) {
-		return false;
-	}
-	unlink_desktop(m, d);
-	free(d);
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-	return true;
+static void drop_line(struct shale_desktop *d, struct wl_list *dropped) {
+	wl_list_remove(&d->line);
+	wl_list_insert(dropped, &d->line);
 }
 
 bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_monitor *m,
@@ -484,48 +460,33 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 		snprintf(err, errlen, "monitor reset-desktops requires at least one desktop");
 		return false;
 	}
-
-	struct shale_desktop *d = m->desk_head;
+	struct shale_desktop *d = next_own(server, m, NULL);
 	for (int i = 0; i < name_count; i++) {
 		if (d == NULL) {
-			shale_monitor_add_desktop(server, m, names[i]);
+			add_line(server, m, names[i]);
 		} else {
 			snprintf(d->name, sizeof(d->name), "%s", names[i]);
-			d = d->next;
+			d = next_own(server, m, d);
 		}
 	}
-
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-	uint32_t shown = m->desk->id;
+	struct wl_list dropped;
+	wl_list_init(&dropped);
 	bool removed = true;
 	while (d != NULL && removed) {
-		struct shale_desktop *next = d->next;
-		removed = remove_empty_desktop(server, m, d, err, errlen);
+		struct shale_desktop *next = next_own(server, m, d);
+		removed = require_empty_desktop(server, d, err, errlen);
+		if (removed) {
+			drop_line(d, &dropped);
+		}
 		d = next;
 	}
-	if (m->desk->id != shown) {
-		shale_monitor_update_desktop_ownership(server, m);
-		shale_tree_relayout_monitor(server, m);
-		shale_refocus(server);
-	}
+	shale_placement_update(server);
+	free_desktops(&dropped);
+	shale_refocus_hidden(server);
 	return removed;
 }
 
-bool shale_desktop_is_guest(const struct shale_desktop *d) {
-	/* A swap or a placeholder can bring it back to its home without a restore. */
-	return d->guest && strcmp(d->home, d->monitor->identity) != 0;
-}
-
-static bool on_ring(struct shale_desktop *const *ring, int count, const struct shale_desktop *d) {
-	for (int i = 0; i < count; i++) {
-		if (ring[i] == d) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/* The windows of d go to dest on the same monitor, which is shown if d was. */
+/* The windows of d go to dest. */
 static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_desktop *dest) {
 	bool shown = shale_desktop_shown(d);
@@ -545,136 +506,115 @@ static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 	}
 	if (shown) {
 		dest->focus_floating = d->focus_floating;
-		dest->monitor->desk = dest;
 	}
+	shale_desktop_set_visible(server, dest, dest->drawn);
 }
 
 void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_monitor *m,
 				      const char names[][64], int count) {
-	struct shale_desktop **ring = (struct shale_desktop **)shale_xcalloc(count, sizeof(*ring));
-	struct shale_desktop *d, *next;
+	size_t old_count = wl_list_length(&server->sections);
+	struct shale_desktop **old =
+	    (struct shale_desktop **)shale_xcalloc(old_count, sizeof(*old));
+	bool *kept = shale_xcalloc(old_count, sizeof(*kept));
+	old_count = 0;
+	for (struct shale_desktop *d = next_own(server, m, NULL); d != NULL;
+	     d = next_own(server, m, d)) {
+		old[old_count++] = d;
+	}
+	struct wl_list *place = old_count > 0 ? old[0]->line.prev : server->sections.prev;
+	struct wl_list lines, dropped;
+	wl_list_init(&lines);
+	wl_list_init(&dropped);
 	for (int i = 0; i < count; i++) {
-		for (d = m->desk_head; d != NULL && ring[i] == NULL; d = d->next) {
-			if (strcmp(d->name, names[i]) == 0 && !shale_desktop_is_guest(d) &&
-			    !on_ring(ring, i, d)) {
-				ring[i] = d;
+		struct shale_desktop *d = NULL;
+		for (size_t k = 0; k < old_count && d == NULL; k++) {
+			if (!kept[k] && strcmp(old[k]->name, names[i]) == 0) {
+				d = old[k];
+				kept[k] = true;
 			}
 		}
-	}
-	for (int i = 0; i < count; i++) {
-		if (ring[i] == NULL) {
-			ring[i] = shale_monitor_add_desktop(server, m, names[i]);
+		if (d == NULL) {
+			d = add_line(server, m, names[i]);
 		}
+		wl_list_remove(&d->line);
+		wl_list_insert(lines.prev, &d->line);
 	}
+	struct shale_desktop *dest = wl_container_of(lines.next, dest, line), *shown = NULL;
+	for (size_t k = 0; k < old_count; k++) {
+		if (kept[k]) {
+			dest = old[k];
+			continue;
+		}
+		if (shale_desktop_shown(old[k]) && !old[k]->monitor->shares) {
+			shown = dest;
+		}
+		merge_desktop(server, old[k], dest);
+		drop_line(old[k], &dropped);
+	}
+	wl_list_insert_list(place, &lines);
+	free((void *)old);
+	free(kept);
 
-	struct shale_desktop *dest = ring[0], *dropped = NULL;
-	for (d = m->desk_head; d != NULL; d = next) {
-		next = d->next;
-		if (on_ring(ring, count, d)) {
-			dest = d;
-		} else if (!shale_desktop_is_guest(d)) {
-			merge_desktop(server, d, dest);
-			unlink_desktop(m, d);
-			d->next = dropped;
-			dropped = d;
-		}
+	shale_placement_update(server);
+	free_desktops(&dropped);
+	if (shown != NULL && !shale_desktop_shown(shown) && shale_monitor_live(m)) {
+		shale_placement_show(server, shown);
 	}
-	struct shale_desktop *shown = m->desk;
-	for (int i = count - 1; i >= 0; i--) {
-		unlink_desktop(m, ring[i]);
-		ring[i]->next = m->desk_head;
-		if (m->desk_head != NULL) {
-			m->desk_head->prev = ring[i];
-		} else {
-			m->desk_tail = ring[i];
-		}
-		m->desk_head = ring[i];
-	}
-	m->desk = shown;
-	for (d = dropped; d != NULL; d = next) {
-		next = d->next;
-		free(d);
-	}
-	free((void *)ring);
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-
-	shale_monitor_update_desktop_ownership(server, m);
-	shale_tree_relayout_monitor(server, m);
 	shale_refocus(server);
-	/* Bars get a report with it, and ext-workspace clients the new desktops. */
-	struct shale_event e = {
-	    .type = EVENT_DESKTOP_FOCUS, .monitor_id = m->id, .desktop_id = m->desk->id};
-	shale_ipc_emit(server, &e);
-}
-
-static int desktop_count(struct shale_monitor *m) {
-	int count = 0;
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		count++;
+	if (m->desk != NULL) {
+		/* Bars get a report with it, and ext-workspace clients the new desktops. */
+		struct shale_event e = {
+		    .type = EVENT_DESKTOP_FOCUS, .monitor_id = m->id, .desktop_id = m->desk->id};
+		shale_ipc_emit(server, &e);
 	}
-	return count;
-}
-
-static struct shale_desktop *find_desktop_by_name(struct shale_monitor *m, const char *name) {
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		if (strcmp(d->name, name) == 0) {
-			return d;
-		}
-	}
-	return NULL;
 }
 
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen) {
-	int count = desktop_count(m);
+	struct shale_server *server = m->server;
+	int count = 0;
+	for (struct shale_desktop *d = next_own(server, m, NULL); d != NULL;
+	     d = next_own(server, m, d)) {
+		count++;
+	}
 	if (name_count != count) {
 		snprintf(err, errlen, "reorder requires exactly %d desktop names", count);
 		return false;
 	}
-
-	struct shale_desktop **ordered =
-	    (struct shale_desktop **)shale_xcalloc(count, sizeof(*ordered));
 	for (int i = 0; i < name_count; i++) {
-		struct shale_desktop *d = find_desktop_by_name(m, names[i]);
+		const struct shale_desktop *d = next_own(server, m, NULL);
+		while (d != NULL && strcmp(d->name, names[i]) != 0) {
+			d = next_own(server, m, d);
+		}
 		if (d == NULL) {
 			snprintf(err, errlen, "no such desktop '%s'", names[i]);
-			free((void *)ordered);
 			return false;
 		}
 		for (int j = 0; j < i; j++) {
-			if (ordered[j] == d) {
+			if (strcmp(names[j], names[i]) == 0) {
 				snprintf(err, errlen, "duplicate desktop '%s'", names[i]);
-				free((void *)ordered);
 				return false;
 			}
 		}
-		ordered[i] = d;
 	}
-
-	shale_events_mark(m->server, SHALE_EVENTS_SECTIONS);
-	m->desk_head = ordered[0];
-	m->desk_tail = ordered[count - 1];
-	for (int i = 0; i < count; i++) {
-		ordered[i]->prev = NULL;
-		if (i > 0) {
-			ordered[i]->prev = ordered[i - 1];
-		}
-		ordered[i]->next = NULL;
-		if (i + 1 < count) {
-			ordered[i]->next = ordered[i + 1];
-		}
-	}
-	free((void *)ordered);
+	shale_monitor_apply_desktop_list(server, m, names, name_count);
 	return true;
 }
 
 static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
 static void clear_keyboard_focus(struct shale_server *server);
 
-/* Focus a window of the focused monitor's desktop, or none. */
+/* Focus a window that the focused monitor shows, or none. */
 static void focus_monitor_window(struct shale_server *server) {
-	if (server->mon->desk != NULL) {
-		focus_desktop_window(server, server->mon->desk);
+	struct shale_monitor *m = server->mon;
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (d->beside && shale_desktop_focus_target(server, m->desk) == NULL &&
+		    shale_desktop_focus_target(server, d) != NULL) {
+			shale_desktop_set_current(server, d);
+		}
+	}
+	if (m->desk != NULL) {
+		focus_desktop_window(server, m->desk);
 	} else {
 		clear_keyboard_focus(server);
 	}
@@ -698,8 +638,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	return true;
 }
 
-static void set_desktop_visible(struct shale_server *server, struct shale_desktop *d,
-				bool visible) {
+void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop *d, bool visible) {
 	shale_desktop_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
@@ -716,42 +655,6 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 		shale_toplevel_set_visible(entry->toplevel,
 					   visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
 	}
-}
-
-struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
-					     struct shale_monitor *removed) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m != removed && m->output != NULL) {
-			return m;
-		}
-	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m != removed) {
-			return m;
-		}
-	}
-	return NULL;
-}
-
-void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m) {
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
-	if (m->prev != NULL) {
-		m->prev->next = m->next;
-	} else {
-		server->mon_head = m->next;
-	}
-	if (m->next != NULL) {
-		m->next->prev = m->prev;
-	} else {
-		server->mon_tail = m->prev;
-	}
-	m->prev = NULL;
-	m->next = NULL;
-}
-
-void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m) {
-	shale_monitor_unlink(server, m);
-	insert_monitor_sorted(server, m);
 }
 
 static int clamp_axis(int pos, int size, int min, int max) {
@@ -813,18 +716,32 @@ static bool same_place(const struct wlr_box *a, const struct wlr_box *b) {
 	       abs((2 * a->y + a->height) - (2 * b->y + b->height)) <= 2;
 }
 
-/* Its monitor went away: the window waits on dest, and keeps its place for the return. */
+/* The same place on m as it had at home, also when the client has another size now. */
+static void place_as_home(struct wlr_box *box, const struct wlr_box *home,
+			  const struct shale_monitor *m) {
+	box->x = m->rectangle.x + home->x + (home->width - box->width) / 2;
+	box->y = m->rectangle.y + home->y + (home->height - box->height) / 2;
+}
+
+/* Nobody moved the guest since its desktop came to m. */
+static bool is_guest(struct shale_floating_entry *entry, const struct shale_monitor *m) {
+	struct wlr_box place = box_on(&entry->toplevel->node->rectangle, m);
+	return entry->home[0] != '\0' && same_place(&place, &entry->guest_boxes[0]);
+}
+
+/* The window waits on dest, and keeps its place for the return. */
 static void lodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
 			   const struct shale_monitor *removed, struct shale_monitor *dest) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
 	shale_floating_boxes(entry->toplevel, boxes);
-	/* A guest that nobody moved keeps its first home. */
-	struct wlr_box place = box_on(boxes[0], removed);
-	if (entry->home[0] == '\0' || !same_place(&place, &entry->guest_boxes[0])) {
+	if (!is_guest(entry, removed)) {
 		snprintf(entry->home, sizeof(entry->home), "%s", removed->identity);
 		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 			entry->home_boxes[i] = box_on(boxes[i], removed);
 		}
+	}
+	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
+		place_as_home(boxes[i], &entry->home_boxes[i], dest);
 	}
 	clamp_floating_toplevel(server, entry->toplevel, dest);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
@@ -832,17 +749,15 @@ static void lodge_floating(struct shale_server *server, struct shale_floating_en
 	}
 }
 
-/* The window is home on m. Where the user moved it since, it stays. */
+/* The window is home on m. */
 static void unlodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
 			     const struct shale_monitor *from, struct shale_monitor *m) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
 	shale_floating_boxes(entry->toplevel, boxes);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 		struct wlr_box *box = boxes[i], place = box_on(box, from);
-		const struct wlr_box *home = &entry->home_boxes[i], *guest = &entry->guest_boxes[i];
-		if (same_place(&place, guest)) {
-			box->x = m->rectangle.x + home->x + (home->width - box->width) / 2;
-			box->y = m->rectangle.y + home->y + (home->height - box->height) / 2;
+		if (same_place(&place, &entry->guest_boxes[i])) {
+			place_as_home(box, &entry->home_boxes[i], m);
 		}
 		/* Its monitor can be smaller now. */
 		if (!wlr_box_contains_point(&m->rectangle, box->x + box->width / 2.0,
@@ -854,64 +769,37 @@ static void unlodge_floating(struct shale_server *server, struct shale_floating_
 	place_floating_toplevel(server, entry->toplevel, m);
 }
 
-static void migrate_floating_toplevels(struct shale_server *server,
-				       const struct shale_monitor *removed,
-				       struct shale_monitor *dest, bool restorable) {
+void shale_monitor_carry_floating(struct shale_server *server, struct shale_desktop *d) {
+	const struct shale_monitor *from = d->came_from;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel == NULL || toplevel->node == NULL ||
-		    shale_toplevel_monitor(server, toplevel) != removed) {
+		if (entry->desktop != d || entry->toplevel->node == NULL) {
 			continue;
 		}
-		if (restorable) {
-			lodge_floating(server, entry, removed, dest);
+		if (is_guest(entry, from) && strcmp(entry->home, d->monitor->identity) == 0) {
+			unlodge_floating(server, entry, from, d->monitor);
 		} else {
-			entry->home[0] = '\0';
-			clamp_floating_toplevel(server, toplevel, dest);
+			lodge_floating(server, entry, from, d->monitor);
 		}
 	}
 }
 
-/* The monitor whose area holds the window: m if it does, else also one with no screen. */
-static struct shale_monitor *monitor_under(struct shale_server *server, struct shale_monitor *m,
-					   struct shale_toplevel *toplevel) {
-	struct wlr_box r = toplevel->node->rectangle;
-	double x = r.x + r.width / 2.0, y = r.y + r.height / 2.0;
-	if (wlr_box_contains_point(&m->rectangle, x, y)) {
-		return m;
-	}
-	for (m = server->mon_head; m != NULL; m = m->next) {
-		if (wlr_box_contains_point(&m->rectangle, x, y)) {
-			return m;
-		}
-	}
-	return NULL;
-}
-
-/* A floating window belongs to a monitor by position: move the ones of m's desktops that sit
- * elsewhere onto m. A monitor with no size yet has no place to move them to. */
-static void clamp_desktop_floating_toplevels(struct shale_server *server, struct shale_monitor *m) {
-	if (wlr_box_empty(&m->rectangle)) {
-		return;
-	}
+/* m can have another size than before. A window that is home, or that the user keeps on another
+ * monitor, does not wait for it any more. */
+static void settle_floating(struct shale_server *server, struct shale_monitor *m) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel == NULL || toplevel->node == NULL || entry->desktop == NULL ||
-		    entry->desktop->monitor != m) {
+		if (strcmp(entry->home, m->identity) == 0) {
+			entry->home[0] = '\0';
+		}
+		if (entry->desktop == NULL || entry->desktop->monitor != m ||
+		    entry->toplevel->node == NULL || wlr_box_empty(&m->rectangle)) {
 			continue;
 		}
-		const struct shale_monitor *from = monitor_under(server, m, toplevel);
-		if (from != NULL && entry->home[0] != '\0' &&
-		    strcmp(entry->home, m->identity) == 0) {
-			unlodge_floating(server, entry, from, m);
-		} else if (from != NULL && from != m && from->output == NULL &&
-			   toplevel->node->home.role[0] != '\0') {
-			/* Its desktop merged into one of m. */
-			lodge_floating(server, entry, from, m);
-		} else if (from != m) {
-			clamp_floating_toplevel(server, toplevel, m);
+		struct wlr_box box = entry->toplevel->node->rectangle;
+		if (!wlr_box_contains_point(&m->rectangle, box.x + box.width / 2.0,
+					    box.y + box.height / 2.0)) {
+			clamp_floating_toplevel(server, entry->toplevel, m);
 		}
 	}
 }
@@ -927,18 +815,6 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 	struct wlr_box r = home->rectangle;
 	box->x = clamp_axis(box->x, box->width, r.x, r.x + r.width);
 	box->y = clamp_axis(box->y, box->height, r.y, r.y + r.height);
-}
-
-void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		d->monitor = m;
-	}
-	/* Before the visibility pass, which shows the moved windows where they now are. */
-	clamp_desktop_floating_toplevels(server, m);
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		set_desktop_visible(server, d, d == m->desk);
-	}
 }
 
 /* A suspended monitor counts as live: its output comes back when the session resumes. */
@@ -977,9 +853,11 @@ void shale_refocus(struct shale_server *server) {
 		return;
 	}
 	if (!shale_monitor_live(server->mon)) {
-		m = shale_monitor_fallback(server, server->mon);
-		if (m != NULL && m->output != NULL) {
+		m = shale_placement_focused(server);
+		if (m != NULL) {
 			server->mon = m;
+		} else if (server->mon == NULL || !server->mon->listed) {
+			server->mon = server->mon_head;
 		}
 	}
 	/* Without a focused window, a focused surface is a layer surface: it keeps the keyboard. */
@@ -1000,225 +878,80 @@ void shale_refocus_hidden(struct shale_server *server) {
 	}
 }
 
-void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
-			     struct shale_monitor *dest, bool restorable) {
-	struct shale_desktop *visible = m->desk;
-	migrate_floating_toplevels(server, m, dest, restorable);
-	/* After the migration, which shows the floating windows it moves. */
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		set_desktop_visible(server, d, false);
-		d->monitor = dest;
-		d->guest = true;
-		/* A desktop already tagged keeps its first home through a chained unplug. */
-		if (restorable && d->home[0] == '\0') {
-			snprintf(d->home, sizeof(d->home), "%s", m->identity);
-			d->home_ring = m->ring;
-			d->home_visible = d == m->desk;
+void shale_monitor_drop_unnamed(struct shale_server *server) {
+	if (server->config_loads > 0 || !shale_monitor_profile_has_desktops(server)) {
+		return;
+	}
+	struct wl_list dropped;
+	wl_list_init(&dropped);
+	struct shale_monitor *m;
+	wl_list_for_each(m, &server->known_monitors, known) {
+		struct shale_desktop *d = next_own(server, m, NULL);
+		char err[128];
+		if (m->desktop_list == NULL && d != NULL && wl_list_length(&server->sections) > 1 &&
+		    require_empty_desktop(server, d, err, sizeof(err))) {
+			drop_line(d, &dropped);
 		}
 	}
-
-	if (dest->desk_tail != NULL) {
-		dest->desk_tail->next = m->desk_head;
-		if (m->desk_head != NULL) {
-			m->desk_head->prev = dest->desk_tail;
-		}
-	} else {
-		dest->desk_head = m->desk_head;
-	}
-	if (m->desk_tail != NULL) {
-		dest->desk_tail = m->desk_tail;
-	}
-	if (dest->desk == NULL) {
-		dest->desk = visible != NULL ? visible : m->desk_head;
-		if (dest->desk != NULL) {
-			set_desktop_visible(server, dest->desk, true);
-		}
-	}
-	m->desk = NULL;
-	m->desk_head = NULL;
-	m->desk_tail = NULL;
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-	shale_tree_relayout_monitor(server, dest);
-	if (server->mon == m) {
-		server->mon = dest;
-	}
+	shale_placement_update(server);
+	free_desktops(&dropped);
 }
 
-void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
-				 const char *home, const char *role) {
-	struct shale_desktop *visible = NULL;
-	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
-		if (src == m) {
-			continue;
-		}
-		struct shale_desktop *src_desk = src->desk;
-		struct shale_desktop *d = src->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *next = d->next;
-			if ((home != NULL && strcmp(d->home, home) == 0) ||
-			    (role != NULL && strcmp(d->role, role) == 0)) {
-				if (d->home_visible) {
-					visible = d;
-				}
-				if (home != NULL) {
-					m->ring = d->home_ring;
-				}
-				unlink_desktop(src, d);
-				shale_desktop_splice_onto(m, d);
-			}
-			d = next;
-		}
-		if (src->desk == src_desk) {
-			continue;
-		}
-		/* src lost its visible desktop or every desktop; it needs one to show now or on
-		 * return. */
-		if (src->desk_head == NULL) {
-			src->desk = shale_monitor_add_desktop(server, src, NULL);
-		}
-		if (src->output != NULL) {
-			shale_monitor_update_desktop_ownership(server, src);
-			shale_tree_relayout_monitor(server, src);
-		}
-	}
-	/* A monitor that comes home shows the desktop it showed when it left. */
-	if (home != NULL || m->desk == NULL) {
-		m->desk = visible != NULL ? visible : m->desk_head;
-	}
-	shale_monitor_update_desktop_ownership(server, m);
-	shale_tree_relayout_monitor(server, m);
+static struct shale_monitor_role *role_of(struct shale_server *server,
+					  const struct shale_monitor *m) {
+	return m->role[0] != '\0' ? shale_monitor_role_find_by_name(server, m->role) : NULL;
 }
 
-/* The desktops and windows of m come back from the other monitors. */
-static void take_home(struct shale_server *server, struct shale_monitor *m) {
-	if (m->identity[0] != '\0' && has_guest_from(server, m)) {
-		struct shale_desktop *d = m->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *next = d->next;
-			char err[128];
-			/* A desktop with windows stays; only the empty bootstrap or profile ones
-			 * go. */
-			(void)remove_empty_desktop(server, m, d, err, sizeof(err));
-			d = next;
-		}
-		shale_monitor_take_desktops(server, m, m->identity, NULL);
-	}
-	struct shale_monitor_role *role = NULL;
-	if (m->role[0] != '\0') {
-		role = shale_monitor_role_find_by_name(server, m->role);
-	}
-	if (role != NULL && shale_monitor_role_get_policy(role) != ROLE_POLICY_MOVE_TO_FALLBACK) {
-		shale_workspace_role_restore(server, role, m);
-	}
-	/* After the desktops and their windows are back: the list can be new since then. */
+void shale_monitor_place(struct shale_server *server, struct shale_monitor *m) {
 	shale_monitor_profile_apply_desktops(server, m);
-}
-
-void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
-	take_home(server, m);
-	/* A profile can also give m another size than it had when its windows came home. */
-	shale_monitor_update_desktop_ownership(server, m);
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (strcmp(entry->home, m->identity) == 0) {
-			entry->home[0] = '\0'; /* the user keeps it on another monitor */
-		}
+	/* A screen that the config does not name is blank, when it names another one. */
+	if (!m->placed && next_own(server, m, NULL) == NULL &&
+	    (wl_list_empty(&server->sections) || !shale_monitor_profile_has_desktops(server))) {
+		add_line(server, m, NULL);
 	}
+	m->placed = true;
+	shale_placement_update(server);
+	/* A window that opened while no screen was here is not drawn yet. */
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		shale_desktop_set_visible(server, d, d->drawn);
+	}
+	settle_floating(server, m);
+	const struct shale_monitor_role *role = role_of(server, m);
+	if (m->left && role != NULL && shale_monitor_role_get_policy(role) != ROLE_POLICY_PARK) {
+		struct shale_event e = {.type = EVENT_ROLE_RESTORE, .monitor_id = m->id};
+		snprintf(e.str_val, sizeof(e.str_val), "%s", m->role);
+		shale_ipc_emit(server, &e);
+	}
+	m->left = false;
 	shale_refocus(server);
 }
 
-static bool has_windows(struct shale_server *server, const struct shale_monitor *m) {
-	char err[128];
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		if (!require_empty_desktop(server, d, err, sizeof(err))) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/* m gets its own desktops and windows first, as on each return. Then each placeholder hands its
- * ring to m as an unplug does, a parked one too, so its own output takes everything back later. A
- * suspended monitor waits for its session to resume. */
-static void adopt_placeholders(struct shale_server *server, struct shale_monitor *m) {
-	take_home(server, m);
-	for (struct shale_monitor *p = server->mon_head, *next; p != NULL; p = next) {
-		next = p->next;
-		if (p == m || p->session_suspended) {
-			continue;
-		}
-		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, p->role);
-		if (role != NULL &&
-		    shale_monitor_role_get_policy(role) != ROLE_POLICY_MOVE_TO_FALLBACK) {
-			shale_workspace_role_collapse(server, p, false);
-			continue;
-		}
-		/* Without a window of its own, m shows the last desktop of p. */
-		if (m->desk != NULL && !has_windows(server, m)) {
-			set_desktop_visible(server, m->desk, false);
-			m->desk = NULL;
-		}
-		shale_monitor_hand_over(server, p, m, true);
-		shale_monitor_unlink(server, p);
-		free(p);
-	}
-	if (m->desk_head == NULL) {
-		shale_monitor_add_desktop(server, m, NULL);
-	}
-}
-
-/* Park m, or give its desktops to another monitor and free it. Each way, also a collapse with no
- * destination, leaves m without the output. */
-static void release_monitor(struct shale_server *server, struct shale_monitor *m) {
-	struct shale_monitor *primary = shale_primary_monitor(server);
-	m->output = NULL;
-	if (m->role[0] != '\0') {
-		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
-		if (role != NULL) {
-			shale_tree_drop_places(server, m);
-			switch (shale_monitor_role_get_policy(role)) {
-			case ROLE_POLICY_PARK:
-				shale_workspace_role_park(server, m);
-				/* Parked windows have no screen. */
-				for (struct shale_desktop *d = m->desk_head; d != NULL;
-				     d = d->next) {
-					set_desktop_visible(server, d, false);
-				}
-				return;
-			case ROLE_POLICY_COLLAPSE:
-				shale_workspace_role_collapse(server, m, false);
-				return;
-			case ROLE_POLICY_MOVE_TO_FALLBACK:
-				shale_workspace_role_collapse(server, m, true);
-				return;
-			}
-		}
-	}
-
-	/* When the primary is the one leaving, the focused monitor gets the ring. */
-	struct shale_monitor *dest = server->mon;
-	if (primary != NULL && primary != m) {
-		dest = primary;
-	}
-	if (dest == NULL || dest == m || dest->output == NULL) {
-		dest = shale_monitor_fallback(server, m);
-	}
-	if (dest == NULL) {
-		server->mon = m;
-		return;
-	}
-
-	shale_monitor_hand_over(server, m, dest, true);
-	shale_monitor_unlink(server, m);
-	free(m);
+struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
+						struct shale_output *output, const char *name,
+						struct wlr_box rect) {
+	struct shale_monitor *m = shale_monitor_attach_output(server, output, name, rect);
+	shale_monitor_place(server, m);
+	return m;
 }
 
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return;
 	}
-	shale_events_mark(server, SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS);
-	release_monitor(server, m);
+	shale_placement_disconnect(server, m);
+	m->left = true;
+	const struct shale_monitor_role *role = role_of(server, m);
+	const struct shale_desktop *first = next_own(server, m, NULL);
+	struct shale_event e = {.type = EVENT_ROLE_PARK, .monitor_id = m->id};
+	bool parks = role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_PARK;
+	if (role != NULL && !parks) {
+		e.type = EVENT_ROLE_COLLAPSE;
+		e.monitor_id = first != NULL ? first->monitor->id : m->id;
+	}
+	if (parks || (role != NULL && first != NULL && shale_monitor_live(first->monitor))) {
+		snprintf(e.str_val, sizeof(e.str_val), "%s", m->role);
+		shale_ipc_emit(server, &e);
+	}
 	shale_refocus(server);
 }
 
@@ -1231,24 +964,18 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	if (a == b) {
 		return true;
 	}
-
-	struct shale_desktop *desk = a->desk;
-	struct shale_desktop *head = a->desk_head;
-	struct shale_desktop *tail = a->desk_tail;
-	a->desk = b->desk;
-	a->desk_head = b->desk_head;
-	a->desk_tail = b->desk_tail;
-	b->desk = desk;
-	b->desk_head = head;
-	b->desk_tail = tail;
-	uint32_t ring = a->ring;
-	a->ring = b->ring;
-	b->ring = ring;
-
-	shale_monitor_update_desktop_ownership(server, a);
-	shale_monitor_update_desktop_ownership(server, b);
-	shale_tree_relayout_monitor(server, a);
-	shale_tree_relayout_monitor(server, b);
+	struct shale_desktop *focused = shale_focused_desktop(server), *d;
+	wl_list_for_each(d, &server->sections, line) {
+		if (d->home == a || d->home == b) {
+			shale_placement_settle_on(server, d, d->home == a ? b : a);
+		}
+	}
+	shale_placement_swap_history(server, a, b);
+	shale_placement_update(server);
+	/* On the other screen it can have another role, and so another workspace. */
+	if (focused != NULL && !shale_desktop_shown(focused)) {
+		shale_placement_show(server, focused);
+	}
 	shale_refocus(server);
 	return true;
 }
@@ -1313,33 +1040,27 @@ static void clear_keyboard_focus(struct shale_server *server) {
 }
 
 bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d) {
+	/* A blank screen can show each desktop, also a parked one. */
+	bool blank = shale_monitor_live(server->mon) && server->mon->desk == NULL;
 	/* With no screen nobody sees the desktop: the focus stays where it is. */
-	if (d == NULL || !shale_monitor_live(d->monitor)) {
+	if (d == NULL || (!shale_monitor_live(d->monitor) && !blank)) {
 		return false;
 	}
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
-	struct shale_monitor *m = d->monitor;
-	server->mon = m;
-	if (m->desk == d) {
-		shale_events_mark(server, SHALE_EVENTS_FOCUS);
+	if (shale_desktop_shown(d)) {
+		shale_desktop_set_current(server, d);
 		return true;
 	}
-	if (m->desk != NULL) {
-		set_desktop_visible(server, m->desk, false);
-		note_desktop_left(server, m);
-	}
-	m->desk = d;
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS);
-	set_desktop_visible(server, d, true);
+	shale_placement_show(server, d);
+	shale_desktop_set_current(server, d);
 	shale_protocols_update_idle(server);
-	shale_tree_relayout_monitor(server, m);
 	shale_pointer_rebase(server);
 	return true;
 }
 
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
-	bool focused = d != NULL && server->mon == d->monitor && d->monitor->desk == d;
+	bool focused = shale_desktop_shown(d) && server->mon == d->monitor && d->monitor->desk == d;
 	if (!shale_desktop_show(server, d)) {
 		return false;
 	}
@@ -1349,19 +1070,6 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	return true;
 }
 
-/* The user chose its monitor: it is no guest any more. */
-static void forget_home(struct shale_server *server, struct shale_desktop *d) {
-	d->guest = false;
-	d->home[0] = '\0';
-	d->home_visible = false;
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop == d) {
-			entry->home[0] = '\0';
-		}
-	}
-}
-
 bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
 				   struct shale_monitor *dest, char *err, size_t errlen) {
 	if (d == NULL || d->monitor == NULL || dest == NULL) {
@@ -1369,61 +1077,54 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 		return false;
 	}
 	struct shale_monitor *src = d->monitor;
-	if (src == dest) {
+	if (d->home == dest) {
 		return true;
 	}
 	if (d->prev == NULL && d->next == NULL) {
 		snprintf(err, errlen, "cannot move the only desktop");
 		return false;
 	}
-
-	bool was_focused_monitor = server->mon == src;
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-	bool was_active = src->desk == d;
-	struct shale_desktop *fallback = desktop_after(src, d);
-
-	if (d->prev != NULL) {
-		d->prev->next = d->next;
-	} else {
-		src->desk_head = d->next;
-	}
-	if (d->next != NULL) {
-		d->next->prev = d->prev;
-	} else {
-		src->desk_tail = d->prev;
-	}
-	if (was_active) {
-		note_desktop_left(server, src);
-		set_desktop_visible(server, d, false);
-		src->desk = fallback;
-		set_desktop_visible(server, src->desk, true);
-	}
-
-	d->monitor = dest;
-	forget_home(server, d);
-	d->prev = dest->desk_tail;
-	d->next = NULL;
-	if (dest->desk_tail != NULL) {
-		dest->desk_tail->next = d;
-	} else {
-		dest->desk_head = d;
-		dest->desk = d;
-	}
-	dest->desk_tail = d;
-
-	if (dest->desk != d) {
-		set_desktop_visible(server, d, false);
-	}
-	if (was_focused_monitor) {
+	bool was_focused = server->mon == src;
+	shale_placement_settle_on(server, d, dest);
+	wl_list_remove(&d->line);
+	wl_list_insert(server->sections.prev, &d->line);
+	shale_placement_update(server);
+	if (was_focused) {
 		server->mon = src;
 	}
-	clamp_desktop_floating_toplevels(server, dest);
-	shale_tree_relayout_monitor(server, src);
-	shale_tree_relayout_monitor(server, dest);
-	if (was_active) {
-		shale_refocus(server);
-	}
+	shale_refocus_hidden(server);
 	return true;
+}
+
+/* A floating window keeps its place on the screen. */
+static void swap_floating(struct shale_server *server, struct shale_desktop *a,
+			  struct shale_desktop *b) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->toplevel->node == NULL || (entry->desktop != a && entry->desktop != b)) {
+			continue;
+		}
+		struct wlr_box from = entry->desktop->monitor->rectangle;
+		entry->desktop = entry->desktop == a ? b : a;
+		struct shale_monitor *m = entry->desktop->monitor;
+		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
+		shale_floating_boxes(entry->toplevel, boxes);
+		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
+			boxes[i]->x += m->rectangle.x - from.x;
+			boxes[i]->y += m->rectangle.y - from.y;
+		}
+		entry->home[0] = '\0';
+		clamp_floating_toplevel(server, entry->toplevel, m);
+	}
+}
+
+static void redraw(struct shale_server *server, struct shale_desktop *d) {
+	shale_desktop_set_visible(server, d, d->drawn);
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
+		shale_events_mark_window(n->client);
+	}
+	shale_tree_relayout_monitor(server, d->monitor);
 }
 
 bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
@@ -1435,102 +1136,18 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	if (a == b) {
 		return true;
 	}
-
-	struct shale_monitor *ma = a->monitor;
-	struct shale_monitor *mb = b->monitor;
-	struct shale_desktop *ap = a->prev;
-	struct shale_desktop *an = a->next;
-	struct shale_desktop *bp = b->prev;
-	struct shale_desktop *bn = b->next;
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-
-	if (ma->desk == a) {
-		note_desktop_left(server, ma);
-	}
-	if (mb->desk == b) {
-		note_desktop_left(server, mb);
-	}
-	if (ma == mb) {
-		if (ma->desk == a) {
-			ma->desk = b;
-		} else if (ma->desk == b) {
-			ma->desk = a;
-		}
-	} else {
-		if (ma->desk == a) {
-			ma->desk = b;
-		}
-		if (mb->desk == b) {
-			mb->desk = a;
-		}
-	}
-
-	if (ma->desk_head == a) {
-		ma->desk_head = b;
-	} else if (ma == mb && ma->desk_head == b) {
-		ma->desk_head = a;
-	}
-	if (ma->desk_tail == a) {
-		ma->desk_tail = b;
-	} else if (ma == mb && ma->desk_tail == b) {
-		ma->desk_tail = a;
-	}
-	if (ma != mb) {
-		if (mb->desk_head == b) {
-			mb->desk_head = a;
-		}
-		if (mb->desk_tail == b) {
-			mb->desk_tail = a;
-		}
-	}
-
-	if (ap != NULL && ap != b) {
-		ap->next = b;
-	}
-	if (an != NULL && an != b) {
-		an->prev = b;
-	}
-	if (bp != NULL && bp != a) {
-		bp->next = a;
-	}
-	if (bn != NULL && bn != a) {
-		bn->prev = a;
-	}
-
-	a->prev = bp;
-	if (bp == a) {
-		a->prev = b;
-	}
-	a->next = bn;
-	if (bn == a) {
-		a->next = b;
-	}
-	b->prev = ap;
-	if (ap == b) {
-		b->prev = a;
-	}
-	b->next = an;
-	if (an == b) {
-		b->next = a;
-	}
-
-	a->monitor = mb;
-	b->monitor = ma;
-	if (ma != mb) {
-		forget_home(server, a);
-		forget_home(server, b);
-	}
-	set_desktop_visible(server, a, mb->desk == a);
-	set_desktop_visible(server, b, ma->desk == b);
-	clamp_desktop_floating_toplevels(server, ma);
-	clamp_desktop_floating_toplevels(server, mb);
-	shale_tree_relayout_monitor(server, ma);
-	if (mb != ma) {
-		shale_tree_relayout_monitor(server, mb);
-	}
-	if (ma->desk == b || mb->desk == a) {
-		shale_refocus(server);
-	}
+	struct shale_node *root = a->root, *focus = a->focus;
+	bool focus_floating = a->focus_floating;
+	a->root = b->root;
+	a->focus = b->focus;
+	a->focus_floating = b->focus_floating;
+	b->root = root;
+	b->focus = focus;
+	b->focus_floating = focus_floating;
+	swap_floating(server, a, b);
+	redraw(server, a);
+	redraw(server, b);
+	shale_refocus(server);
 	return true;
 }
 
@@ -1548,17 +1165,16 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 		snprintf(err, errlen, "cannot remove the only desktop");
 		return false;
 	}
-	if (m->desk == d) {
-		shale_desktop_focus(server, desktop_after(m, d));
+	bool shown = shale_desktop_shown(d) && shale_monitor_live(m);
+	struct wl_list dropped;
+	wl_list_init(&dropped);
+	drop_line(d, &dropped);
+	shale_placement_update(server);
+	free_desktops(&dropped);
+	if (shown && m->desk != NULL) {
+		server->mon = NULL; /* also when it had the focus: another desktop has it now */
+		shale_desktop_focus(server, m->desk);
 	}
-	unlink_desktop(m, d);
-	free(d);
-	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
-	if (shale_monitor_live(m)) {
-		server->mon = m;
-	}
-	shale_pointer_follow(server, false);
-	shale_tree_relayout_monitor(server, m);
 	return true;
 }
 
