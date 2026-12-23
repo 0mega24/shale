@@ -12,6 +12,22 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The four animation durations
+
+Last commit with them: 15e29e9e.
+Lost: `animation.window_open`, `animation.window_close`, `animation.move` and `animation.resize`. They gave a duration
+to a kind of the profile that had none, so with most profiles they did nothing.
+Use instead: a profile of your own, and `animation.profile = "mine"`:
+
+```lua
+profile("mine", {open = {duration_ms = 140, tracks = {"opacity"}, opacity_from = 0}, geometry = {duration_ms = 90, tracks = {"scale"}}})
+```
+
+Config change: delete them: a config that still has one gets a reported error, and the rest applies.
+Changed output: `query --effects` and `query -T` have only `profile` for the animation, and `enabled` of `--effects`
+tells if the profile animates. Before it knew only these keys.
+Names: `animation.window_open` `animation.window_close` `"animation.move"` `"animation.resize"` `legacy_duration`
+
 ## 2026-12-23 The rule option center
 
 Last commit with it: 4c506953.

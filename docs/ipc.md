@@ -414,7 +414,7 @@ Each answer has `version` and `type` at its root.
       "opacity": 1.0,
       "corner": 8,
       "blur": true,
-      "animation": {"window_open": 140, "window_close": 90, "move": 0, "resize": 0, "profile": "default"}
+      "animation": {"profile": "default"}
     }
   }
 }
@@ -433,7 +433,7 @@ Without a window, `root` is `null`. A split has `"type": "container"` with `spli
   "opacity": {"enabled": true, "default": 0.82},
   "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
   "corner": {"configured_radius": 8},
-  "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "profile": "default"}
+  "animation": {"enabled": true, "profile": "default"}
 }
 ```
 

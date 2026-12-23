@@ -45,7 +45,6 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",",
 		   ipc_name_of(ipc_node_states, state, "tiled"),
 		   ipc_name_of(ipc_layers, layer, "normal"));
-	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
 	/* A cell without a window shows the settings of its subspace. */
 	struct shale_subspace *d = config_subspace_for_node(server, n);
 	const char *animation_profile = "default";
@@ -58,11 +57,9 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	}
 	sb_appendf(sb,
 		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
-		   "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
-		   "\"move\":%d,\"resize\":%d,\"profile\":",
+		   "\"animation\":{\"profile\":",
 		   opacity, positive_or_zero(corner),
-		   shale_toplevel_effective_blur(n->client) ? "true" : "false",
-		   animation.window_open, animation.window_close, animation.move, animation.resize);
+		   shale_toplevel_effective_blur(n->client) ? "true" : "false");
 	json_escape_append(sb, animation_profile);
 	sb_append(sb, "}},");
 

@@ -1102,26 +1102,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 			blur_exclude = "";
 		}
 		int blur_excluded = count_blur_excluded(server);
-		int animation_window_open =
-		    shale_config_get_int_for_subspace(server, d, "animation.window_open", 0);
-		int animation_window_close =
-		    shale_config_get_int_for_subspace(server, d, "animation.window_close", 0);
-		int animation_move =
-		    shale_config_get_int_for_subspace(server, d, "animation.move", 0);
-		int animation_resize =
-		    shale_config_get_int_for_subspace(server, d, "animation.resize", 0);
-		if (animation_window_open < 0) {
-			animation_window_open = 0;
-		}
-		if (animation_window_close < 0) {
-			animation_window_close = 0;
-		}
-		if (animation_move < 0) {
-			animation_move = 0;
-		}
-		if (animation_resize < 0) {
-			animation_resize = 0;
-		}
 		const char *animation_profile =
 		    shale_config_get_for_subspace(server, d, "animation.profile");
 		if (animation_profile == NULL || animation_profile[0] == '\0') {
@@ -1136,8 +1116,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			blur_text = "true";
 		}
 		const char *animation_text = "false";
-		if (animation_window_open > 0 || animation_window_close > 0 || animation_move > 0 ||
-		    animation_resize > 0) {
+		if (shale_anim_profile_is_animated(server, animation_profile)) {
 			animation_text = "true";
 		}
 		struct strbuf sb;
@@ -1151,11 +1130,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 		sb_appendf(&sb,
 			   ",\"excluded\":%d},"
 			   "\"corner\":{\"configured_radius\":%d},"
-			   "\"animation\":{\"enabled\":%s,\"window_open\":%d,"
-			   "\"window_close\":%d,\"move\":%d,\"resize\":%d,"
-			   "\"profile\":",
-			   blur_excluded, corner_radius, animation_text, animation_window_open,
-			   animation_window_close, animation_move, animation_resize);
+			   "\"animation\":{\"enabled\":%s,\"profile\":",
+			   blur_excluded, corner_radius, animation_text);
 		json_escape_append(&sb, animation_profile);
 		sb_append(&sb, "}}");
 		return resp_ok(sb.data);

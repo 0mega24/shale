@@ -160,16 +160,8 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	     toplevel->last_outer_box.height != box.height);
 	bool animate = box_changed;
 	if (animate) {
-		struct shale_animation_effect legacy =
-		    shale_node_effective_animation(toplevel->server, toplevel->node);
-		bool resized = box.width != toplevel->last_outer_box.width ||
-			       box.height != toplevel->last_outer_box.height;
-		int legacy_duration = legacy.move;
-		if (resized) {
-			legacy_duration = legacy.resize;
-		}
 		struct shale_anim_kind_spec spec =
-		    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, toplevel, legacy_duration);
+		    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, toplevel);
 		if (spec.duration_ms > 0 && (spec.tracks & SHALE_ANIM_TRACK_SCALE)) {
 			/* Retarget from current rendered geometry to avoid
 			 * snapping. */

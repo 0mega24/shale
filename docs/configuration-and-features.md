@@ -588,10 +588,6 @@ to no action.
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
-| `animation.window_open` | integer ms | `0` | Legacy open duration extension |
-| `animation.window_close` | integer ms | `0` | Legacy close duration extension |
-| `animation.move` | integer ms | `0` | Legacy move duration extension |
-| `animation.resize` | integer ms | `0` | Legacy resize duration extension |
 | `animation.profile` | profile name | `default` | Default named animation profile |
 | `animation.curve` | curve | empty | Global override: `linear`, `ease-out`, or cubic Bezier syntax |
 
