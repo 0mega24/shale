@@ -82,7 +82,7 @@ clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
-.PHONY: fmt fmt-check comments lint lint-nix lint-actions typos analyze docs-check shell-check
+.PHONY: fmt fmt-check comments core-includes lint lint-nix lint-actions typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
 	$(DEV) nixfmt flake.nix
@@ -93,6 +93,11 @@ fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
 
 comments: ## Definition-block comment rules (docs/STYLE_GUIDE.md)
 	$(C_FILES) | xargs -0 $(DEV) python3 scripts/check-comment-blocks.py
+
+# The Nix shell puts the wlroots headers on every include path, so the compiler does not see this.
+core-includes: ## src/core includes only itself, log.h and libc
+	! grep -HnE '^ *# *include' src/core/*.[ch] | grep -vE \
+	  '"(internal|model|log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'
 
 lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
 	$(call need,clang-tidy)
@@ -126,7 +131,7 @@ shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-contract test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -144,6 +149,13 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite
 	$(DEV) meson compile -C $(B)-asan
 	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:unit
 
+# 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
+test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
+	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson compile -C $(B)-asan test_core_cases test_core_random
+	$(B)-asan/test/unit/core/test_core_cases
+	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
+
 # Every sanitizer report goes to a file in $(SAN_LOGS), so a report in any process fails the run,
 # also one a test does not check (a client, or a shale that a test kills).
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
@@ -160,7 +172,7 @@ sanitize-contract: sanitize ## Contracts and the hotplug stress run on the sanit
 .PHONY: quick check check-full fix
 # Aggregates enter the dev shell once: each `nix develop` costs about a second.
 quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
-	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments docs-check shell-check typos
+	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments core-includes docs-check shell-check typos
 
 # Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
 check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pre-push hook runs it)

@@ -10,6 +10,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Lint (clang-tidy, Nix, workflows) | `make lint` | a build | 10 s | yes |
 | Static analyzer | `make analyze` | a build | 1 min | yes |
 | Unit | `make test-unit` | none | 5 s | yes |
+| Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus contract, analyzer, sanitizers | `make check-full` | as contract | about 3 min | no |

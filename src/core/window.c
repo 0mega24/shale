@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "internal.h"
+
+static const struct shale_window_place *place_of(const struct shale_model *model, shale_id window) {
+	return &model->now.windows[shale_id_row(window)];
+}
+
+shale_id shale_window_open(struct shale_model *model, shale_id section) {
+	shale_id focused_section = model->now.focus_section;
+	if (section == 0) {
+		section = focused_section;
+	}
+	if (shale_section_find(model, section) == NULL || !shale_table_has_room(&model->nodes, 2)) {
+		return 0;
+	}
+	struct shale_window *window = shale_table_add(&model->windows);
+	if (window == NULL) {
+		return 0;
+	}
+	shale_id id = window->id;
+	window->section = section;
+	if (!shale_node_insert(model, window, true)) {
+		window->mode = SHALE_WINDOW_FLOATING;
+	}
+	if (section == focused_section) {
+		shale_model_store_focus(model);
+		model->focus = id;
+	}
+	shale_model_update(model);
+	if (section == focused_section) {
+		shale_model_store_focus(model);
+	}
+	return id;
+}
+
+bool shale_window_close(struct shale_model *model, shale_id id) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL) {
+		return false;
+	}
+	bool focused = model->now.focus == id;
+	if (focused) {
+		shale_model_store_focus(model);
+	}
+	if (model->focus == id) {
+		model->focus = 0;
+	}
+	shale_node_unlink(model, window);
+	shale_table_remove(&model->windows, id);
+	shale_model_update(model);
+	if (focused) {
+		shale_model_store_focus(model);
+	}
+	return true;
+}
+
+bool shale_window_focus(struct shale_model *model, shale_id id) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || place_of(model, id)->screen == 0) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	if (!place_of(model, id)->visible) {
+		shale_workspace_touch(model, shale_section_find(model, window->section)->workspace);
+	}
+	model->focus = id;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
+/* Smaller is nearer: first windows that share an edge span, then the closest centre. */
+struct distance {
+	long gap, along, across;
+};
+
+static bool is_nearer(struct distance a, struct distance b) {
+	if (a.gap != b.gap) {
+		return a.gap < b.gap;
+	}
+	if (a.along != b.along) {
+		return a.along < b.along;
+	}
+	return a.across < b.across;
+}
+
+static long span_gap(struct shale_box a, struct shale_box b, bool stacked) {
+	long gap = stacked ? (long)b.y - a.y - a.height : (long)b.x - a.x - a.width;
+	long other = stacked ? (long)a.y - b.y - b.height : (long)a.x - b.x - b.width;
+	gap = gap > other ? gap : other;
+	return gap > 0 ? gap : 0;
+}
+
+/* The search for a window from a box in a direction. */
+struct search {
+	struct shale_box from;
+	enum shale_direction direction;
+	shale_id screen; /* 0 = all */
+	shale_id exclude;
+	bool tiled_only;
+	bool any_side; /* also windows that are not in that direction */
+};
+
+static shale_id find_window(const struct shale_model *model, const struct search *search) {
+	bool stacked = shale_direction_is_stacked(search->direction);
+	bool backward = shale_direction_is_first(search->direction);
+	struct shale_box a = search->from;
+	struct distance best = {0};
+	shale_id found = 0;
+	shale_for_each(struct shale_window, window, &model->windows) {
+		const struct shale_window_place *place = place_of(model, window->id);
+		if (window->id == search->exclude || !place->visible ||
+		    (search->screen != 0 && place->screen != search->screen) ||
+		    (search->tiled_only && window->mode != SHALE_WINDOW_TILED)) {
+			continue;
+		}
+		struct shale_box b = place->box;
+		long dx = ((long)b.x + b.width / 2) - ((long)a.x + a.width / 2);
+		long dy = ((long)b.y + b.height / 2) - ((long)a.y + a.height / 2);
+		long along = stacked ? dy : dx;
+		if (!search->any_side && (along == 0 || (along < 0) != backward)) {
+			continue;
+		}
+		struct distance distance = {span_gap(a, b, !stacked), labs(along),
+					    labs(stacked ? dx : dy)};
+		if (found == 0 || is_nearer(distance, best)) {
+			found = window->id;
+			best = distance;
+		}
+	}
+	return found;
+}
+
+bool shale_window_focus_toward(struct shale_model *model, enum shale_direction direction,
+			       bool cross_screens) {
+	shale_id focus = model->now.focus;
+	if (focus == 0) {
+		return false;
+	}
+	struct search search = {
+	    .from = place_of(model, focus)->box, .direction = direction, .exclude = focus};
+	if (!cross_screens) {
+		search.screen = model->now.focus_screen;
+	}
+	return shale_window_focus(model, find_window(model, &search));
+}
+
+bool shale_window_focus_next(struct shale_model *model, bool forward) {
+	const struct shale_window *window = shale_window_find(model, model->now.focus);
+	if (window == NULL) {
+		return false;
+	}
+	shale_id root = shale_section_find(model, window->section)->root;
+	shale_id cell = 0;
+	if (window->mode == SHALE_WINDOW_TILED) {
+		cell = shale_node_next_cell(model, root, window->node, forward);
+	}
+	if (cell == 0) {
+		cell = shale_node_next_cell(model, root, 0, forward);
+	}
+	const struct shale_node *node = shale_node_find(model, cell);
+	return node != NULL && node->window != window->id &&
+	       shale_window_focus(model, node->window);
+}
+
+bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_window_mode mode) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode == mode) {
+		return false;
+	}
+	if (mode == SHALE_WINDOW_TILED && window->node == 0 &&
+	    !shale_node_insert(model, window, false)) {
+		return false;
+	}
+	struct shale_node *node = shale_node_find(model, window->node);
+	if (node != NULL) {
+		node->preselected = false;
+	}
+	window->mode = mode;
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode != SHALE_WINDOW_FLOATING || box.width <= 0 ||
+	    box.height <= 0) {
+		return false;
+	}
+	const struct shale_screen *screen = shale_screen_find(model, place_of(model, id)->screen);
+	if (screen == NULL) {
+		return false;
+	}
+	long x = (long)box.x - screen->area.x, y = (long)box.y - screen->area.y;
+	if (x < INT_MIN || x > INT_MAX || y < INT_MIN || y > INT_MAX) {
+		return false;
+	}
+	window->box = (struct shale_box){(int)x, (int)y, box.width, box.height};
+	window->box_screen_width = screen->area.width;
+	window->box_screen_height = screen->area.height;
+	shale_model_update(model);
+	return true;
+}
+
+static void enter_section(struct shale_model *model, struct shale_window *window,
+			  shale_id section) {
+	shale_node_unlink(model, window);
+	window->section = section;
+}
+
+bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_id section) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || shale_section_find(model, section) == NULL ||
+	    window->section == section || !shale_table_has_room(&model->nodes, 2)) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	enter_section(model, window, section);
+	if (window->mode == SHALE_WINDOW_TILED) {
+		shale_node_insert(model, window, false);
+	}
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
+bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id target,
+			      enum shale_direction side) {
+	struct shale_window *window = shale_window_find(model, id);
+	const struct shale_window *other = shale_window_find(model, target);
+	if (window == NULL || other == NULL || window->mode != SHALE_WINDOW_TILED ||
+	    !shale_node_can_insert_beside(model, window, other, side) ||
+	    !shale_table_has_room(&model->nodes, 2)) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	enter_section(model, window, other->section);
+	shale_node_insert_beside(model, window, other->node, side);
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
+bool shale_window_move_toward(struct shale_model *model, shale_id id,
+			      enum shale_direction direction) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode != SHALE_WINDOW_TILED || !place_of(model, id)->visible) {
+		return false;
+	}
+	const struct shale_window_place *place = place_of(model, id);
+	struct search search = {.from = place->box,
+				.direction = direction,
+				.screen = place->screen,
+				.exclude = id,
+				.tiled_only = true};
+	shale_id target = find_window(model, &search);
+	if (target == 0) {
+		search.screen = shale_screen_find_toward(model, place->screen, direction);
+		if (search.screen == 0) {
+			return false;
+		}
+		search.any_side = true;
+		target = find_window(model, &search);
+	}
+	if (target == 0) {
+		shale_id workspace = model->now.screens[shale_id_row(search.screen)].workspace;
+		return workspace != 0 &&
+		       shale_window_move_to_section(
+			   model, id,
+			   shale_section_find_for(model, &model->now, workspace, search.screen));
+	}
+	/* As a short drag: the edge that faces the window. When it is there already, they swap. */
+	enum shale_direction facing = (enum shale_direction)((direction + 2) % 4);
+	if (shale_window_move_beside(model, id, target, facing)) {
+		return true;
+	}
+	if (search.any_side) {
+		return shale_window_move_to_section(model, id,
+						    shale_window_find(model, target)->section);
+	}
+	return shale_window_swap(model, id, target);
+}
+
+static void swap_cells(struct shale_model *model, struct shale_window *a, struct shale_window *b) {
+	shale_id node = a->node, section = a->section;
+	a->node = b->node;
+	a->section = b->section;
+	b->node = node;
+	b->section = section;
+	shale_node_find(model, a->node)->window = a->id;
+	shale_node_find(model, b->node)->window = b->id;
+}
+
+bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second) {
+	struct shale_window *a = shale_window_find(model, first);
+	struct shale_window *b = shale_window_find(model, second);
+	if (a == NULL || b == NULL || a == b || a->mode != SHALE_WINDOW_TILED ||
+	    b->mode != SHALE_WINDOW_TILED) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	swap_cells(model, a, b);
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
+bool shale_section_rotate_windows(struct shale_model *model, shale_id id, bool forward) {
+	const struct shale_section *section = shale_section_find(model, id);
+	if (section == NULL) {
+		return false;
+	}
+	/* Each window moves one cell on, and the last one goes through all of them to the start. */
+	shale_id cell = shale_node_next_cell(model, section->root, 0, !forward);
+	bool moved = false;
+	while (cell != 0) {
+		shale_id next = shale_node_next_cell(model, section->root, cell, !forward);
+		shale_node_find(model, cell)->preselected = false;
+		if (next != 0) {
+			swap_cells(model,
+				   shale_window_find(model, shale_node_find(model, cell)->window),
+				   shale_window_find(model, shale_node_find(model, next)->window));
+			moved = true;
+		}
+		cell = next;
+	}
+	shale_model_update(model);
+	return moved;
+}
+
+bool shale_window_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
+			    double ratio) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode != SHALE_WINDOW_TILED || !(ratio >= 0 && ratio <= 1)) {
+		return false;
+	}
+	struct shale_node *node = shale_node_find(model, window->node);
+	node->preselected = true;
+	node->preselect_direction = side;
+	node->preselect_ratio = ratio;
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_window_cancel_preselect(struct shale_model *model, shale_id id) {
+	const struct shale_window *window = shale_window_find(model, id);
+	struct shale_node *node = window != NULL ? shale_node_find(model, window->node) : NULL;
+	if (node == NULL || !node->preselected) {
+		return false;
+	}
+	node->preselected = false;
+	shale_model_update(model);
+	return true;
+}

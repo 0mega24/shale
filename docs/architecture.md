@@ -42,6 +42,19 @@ deliberately, not automatically.
 Everything in this list is render-backend agnostic except the small
 tree-to-scene translation layer described below.
 
+## The core library
+
+`src/core/` is the window model of [stage 6](roadmap.md#stages): screens, workspaces, sections,
+windows and split trees. The compositor does not use it yet. It has no wlroots, SceneFX, wayland or
+Lua, so its tests need no session.
+
+- `src/core/model.h` is the header for users of the library, `src/core/internal.h` for its own files.
+- Flat tables hold what is stored. A record names another one by a checked id, never by a pointer.
+- `shale_arrangement_resolve()` calculates where everything is from the tables. No stored fact says
+  where a section is now, so an unplug changes one flag, and a replug gives the old picture back.
+- Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
+  list of a section. A command that would pass a limit is refused.
+
 ## Scene-graph structure
 
 ```

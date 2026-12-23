@@ -1,6 +1,8 @@
 # A shale session exports SHALE_SOCKET. A test must never reach that live compositor.
 add_test_setup('default', env: {'SHALE_SOCKET': ''}, is_default: true)
 
+subdir('unit/core')
+
 xwayland_lifecycle_unit = executable('test_xwayland_lifecycle',
   files('test_xwayland_lifecycle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('xwayland_lifecycle', xwayland_lifecycle_unit, suite: 'unit')

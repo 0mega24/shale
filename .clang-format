@@ -9,6 +9,7 @@ SortIncludes: false
 InsertBraces: true
 SpaceBeforeParens: ControlStatementsExceptControlMacros
 ForEachMacros:
+  - shale_for_each
   - wl_array_for_each
   - wl_list_for_each
   - wl_list_for_each_reverse
