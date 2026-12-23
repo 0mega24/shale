@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <yyjson.h>
+
+#include "events/events.h"
+
+/* The kinds that a client gets, in the order of the message. */
+static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_WINDOW};
+
+#define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
+
+static char *end(yyjson_mut_doc *doc, size_t *length) {
+	char *line = yyjson_mut_write(doc, YYJSON_WRITE_NEWLINE_AT_END, length);
+	yyjson_mut_doc_free(doc);
+	if (line == NULL) {
+		shale_log_error("events: no memory for a message");
+		abort();
+	}
+	return line;
+}
+
+static yyjson_mut_val *begin(yyjson_mut_doc *doc, const char *type) {
+	yyjson_mut_val *root = yyjson_mut_obj(doc);
+	yyjson_mut_doc_set_root(doc, root);
+	yyjson_mut_obj_add_str(doc, root, "type", type);
+	return root;
+}
+
+char *shale_hello_message(size_t *length) {
+	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
+	yyjson_mut_val *root = begin(doc, "hello");
+	yyjson_mut_obj_add_uint(doc, root, "protocol", 1);
+	yyjson_mut_obj_add_str(doc, root, "version", SHALE_VERSION);
+	return end(doc, length);
+}
+
+char *shale_error_message(const char *message, size_t *length) {
+	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
+	yyjson_mut_obj_add_str(doc, begin(doc, "error"), "message", message);
+	return end(doc, length);
+}
+
+/* The bytes of the character at s, 0 when it is not valid UTF-8 (RFC 3629). */
+static size_t character_length(const unsigned char *s) {
+	if (s[0] < 0x80) {
+		return 1;
+	}
+	size_t length = 2;
+	unsigned int low = 0x80, high = 0xbf; /* of the second byte */
+	if (s[0] < 0xc2 || s[0] > 0xf4) {
+		return 0;
+	}
+	if (s[0] >= 0xf0) {
+		length = 4;
+	} else if (s[0] >= 0xe0) {
+		length = 3;
+	}
+	if (s[0] == 0xe0) {
+		low = 0xa0; /* else too long for its value */
+	} else if (s[0] == 0xed) {
+		high = 0x9f; /* no surrogates */
+	} else if (s[0] == 0xf0) {
+		low = 0x90;
+	} else if (s[0] == 0xf4) {
+		high = 0x8f; /* U+10FFFF is the last one */
+	}
+	if (s[1] < low || s[1] > high) {
+		return 0;
+	}
+	for (size_t i = 2; i < length; i++) {
+		if ((s[i] & 0xc0) != 0x80) {
+			return 0;
+		}
+	}
+	return length;
+}
+
+static const char replacement[] = {'\xef', '\xbf', '\xbd'}; /* U+FFFD */
+
+/* A client can set any bytes as its title. Each invalid byte becomes U+FFFD. */
+static yyjson_mut_val *text_value(yyjson_mut_doc *doc, const char *text) {
+	char cut[SHALE_PROTOCOL_STRING_MAX + 1],
+	    valid[SHALE_PROTOCOL_STRING_MAX * sizeof(replacement)];
+	const unsigned char *s = (const unsigned char *)shale_protocol_string(text, cut);
+	size_t used = 0;
+	while (*s != '\0') {
+		size_t length = character_length(s);
+		if (length == 0) {
+			memcpy(valid + used, replacement, sizeof(replacement));
+			used += sizeof(replacement);
+			s++;
+			continue;
+		}
+		memcpy(valid + used, s, length);
+		used += length;
+		s += length;
+	}
+	return yyjson_mut_strncpy(doc, valid, used);
+}
+
+static yyjson_mut_val *record_value(yyjson_mut_doc *doc, const struct shale_record_type *type,
+				    const struct shale_record *record) {
+	yyjson_mut_val *object = yyjson_mut_obj(doc);
+	yyjson_mut_obj_add_uint(doc, object, "id", record->id);
+	for (size_t i = 0; i < type->field_count && type->fields[i].string; i++) {
+		const struct shale_record_field *field = &type->fields[i];
+		const char *text = *(const char *const *)((const char *)record + field->offset);
+		yyjson_mut_obj_add_val(doc, object, field->name, text_value(doc, text));
+	}
+	return object;
+}
+
+/* A NULL value says that the object is gone. */
+static void add_entry(yyjson_mut_doc *doc, yyjson_mut_val *map, uint32_t id,
+		      yyjson_mut_val *value) {
+	char key[16];
+	snprintf(key, sizeof(key), "%u", id);
+	yyjson_mut_obj_add(map, yyjson_mut_strcpy(doc, key), value);
+}
+
+static void add_map(yyjson_mut_doc *doc, yyjson_mut_val *root, const struct shale_record_type *type,
+		    yyjson_mut_val *map) {
+	char key[32];
+	snprintf(key, sizeof(key), "%ss", type->name);
+	yyjson_mut_obj_add(root, yyjson_mut_strcpy(doc, key), map);
+}
+
+char *shale_full_message(const struct shale_events *events, size_t *length) {
+	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
+	yyjson_mut_val *root = begin(doc, "full");
+	yyjson_mut_obj_add_uint(doc, root, "revision", events->revision);
+	for (size_t k = 0; k < SENT_KINDS; k++) {
+		const struct shale_record_type *type = &shale_record_types[sent_kinds[k]];
+		const struct shale_records *records = &events->records[sent_kinds[k]];
+		yyjson_mut_val *map = yyjson_mut_obj(doc);
+		for (size_t i = 0; i < records->count; i++) {
+			const struct shale_record *record = shale_records_row(records, i);
+			add_entry(doc, map, record->id, record_value(doc, type, record));
+		}
+		add_map(doc, root, type, map);
+	}
+	return end(doc, length);
+}
+
+char *shale_patch_message(const struct shale_events *events, uint64_t since,
+			  const struct shale_known_ids *known, size_t *length) {
+	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
+	yyjson_mut_val *root = begin(doc, "patch");
+	yyjson_mut_obj_add_uint(doc, root, "revision", events->revision);
+	bool empty = true;
+	for (size_t k = 0; k < SENT_KINDS; k++) {
+		const struct shale_record_type *type = &shale_record_types[sent_kinds[k]];
+		const struct shale_records *records = &events->records[sent_kinds[k]];
+		const struct shale_known_ids *ids = &known[sent_kinds[k]];
+		yyjson_mut_val *map = yyjson_mut_obj(doc);
+		for (size_t i = 0; i < records->count; i++) {
+			const struct shale_record *record = shale_records_row(records, i);
+			if (record->revision > since) {
+				add_entry(doc, map, record->id, record_value(doc, type, record));
+			}
+		}
+		size_t next = 0;
+		for (size_t i = 0; i < ids->count; i++) {
+			if (shale_records_find(records, ids->ids[i], &next) == NULL) {
+				add_entry(doc, map, ids->ids[i], yyjson_mut_null(doc));
+			}
+		}
+		if (yyjson_mut_obj_size(map) > 0) {
+			add_map(doc, root, type, map);
+			empty = false;
+		}
+	}
+	if (empty) {
+		yyjson_mut_doc_free(doc);
+		return NULL;
+	}
+	return end(doc, length);
+}
+
+void shale_known_ids_update(const struct shale_events *events, struct shale_known_ids *known) {
+	for (size_t k = 0; k < SENT_KINDS; k++) {
+		const struct shale_records *records = &events->records[sent_kinds[k]];
+		struct shale_known_ids *ids = &known[sent_kinds[k]];
+		if (records->count > ids->capacity) {
+			ids->capacity = records->capacity;
+			ids->ids = shale_xrealloc(ids->ids, ids->capacity * sizeof(*ids->ids));
+		}
+		ids->count = records->count;
+		for (size_t i = 0; i < records->count; i++) {
+			const struct shale_record *record = shale_records_row(records, i);
+			ids->ids[i] = record->id;
+		}
+	}
+}
+
+void shale_known_ids_finish(struct shale_known_ids *known) {
+	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
+		free(known[kind].ids);
+	}
+}

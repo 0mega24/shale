@@ -48,7 +48,8 @@ fallback builds wlroots 0.20.3 from source. The wraps were verified on 2026-12-0
 0.20.2 (d783533), wayland-protocols 1.50 (3eab2dc) and SceneFX (b96cb6c) all from
 their wraps, system LuaJIT 2.1.1795877850.
 
-LuaJIT is always the system library (pkg-config `luajit`); there is no wrap.
+LuaJIT is always the system library (pkg-config `luajit`); there is no wrap. yyjson, the JSON library of
+the event stream, comes from its wrap when the system has none, and is then in the binary.
 
 In a container, run the unit tests with an init process (`docker run --init`).
 Without one, the shell is PID 1 and does not reap orphans, so `shale:child`

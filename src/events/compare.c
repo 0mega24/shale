@@ -2,42 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "events/records.h"
-
-struct marked_window {
-	uint32_t id;
-	struct shale_toplevel *toplevel; /* NULL = destroyed since */
-};
-
-struct shale_events {
-	struct shale_server *server;
-	struct shale_records records[SHALE_RECORD_KINDS]; /* of the last compare step */
-	struct shale_records spare[SHALE_RECORD_KINDS];	  /* keeps its memory for the next one */
-	unsigned int marked;				  /* bits of enum shale_record_kind */
-	struct marked_window *windows;			  /* each marked window once */
-	size_t window_count, window_capacity;
-	struct wl_event_source *idle, *check;
-};
-
-static uint32_t *row_at(const struct shale_records *records, size_t i) {
-	return (uint32_t *)((char *)records->rows +
-			    i * records->size); /* a record starts with its id */
-}
-
-/* The order of the objects rarely changes, so the search goes on after the last hit. */
-static void *find(const struct shale_records *records, uint32_t id, size_t *next) {
-	for (size_t n = 0; n < records->count; n++, (*next)++) {
-		if (*next >= records->count) {
-			*next = 0;
-		}
-		uint32_t *row = row_at(records, *next);
-		if (*row == id) {
-			(*next)++;
-			return row;
-		}
-	}
-	return NULL;
-}
+#include "events/events.h"
 
 static char **string_of(const struct shale_record_field *field, void *row) {
 	return (char **)((char *)row + field->offset);
@@ -93,7 +58,7 @@ static void send_geometry(struct shale_server *server, const struct shale_screen
 		return;
 	}
 	struct shale_event e = {.type = EVENT_MONITOR_GEOMETRY,
-				.monitor_id = now->id,
+				.monitor_id = now->head.id,
 				.geometry = now->box,
 				.content = now->area};
 	shale_ipc_emit(server, &e);
@@ -110,14 +75,19 @@ static void require_mark(bool marked, const struct shale_record_type *type, uint
 
 /* Takes the strings that the new record needs from the old one, and tells what changed. */
 static void compare_record(struct shale_events *events, enum shale_record_kind kind, bool marked,
-			   uint32_t *was, uint32_t *now) {
+			   struct shale_record *was, struct shale_record *now) {
 	const struct shale_record_type *type = &shale_record_types[kind];
+	if (was != NULL) {
+		now->revision = was->revision;
+	}
 	own_strings(type, was, now);
 	const char *what = difference(type, (char *)was, (char *)now);
 	if (what == NULL) {
 		return;
 	}
-	require_mark(marked, type, *now, what);
+	require_mark(marked, type, now->id, what);
+	now->revision = events->revision + 1;
+	events->changed = true;
 	if (kind == SHALE_RECORD_SCREEN) {
 		send_geometry(events->server, (void *)was, (void *)now);
 	}
@@ -134,17 +104,18 @@ static void compare(struct shale_events *events, enum shale_record_kind kind, bo
 	type->collect(events->server, was, now);
 	size_t next = 0;
 	for (size_t i = 0; i < now->count; i++) {
-		uint32_t *row = row_at(now, i);
-		uint32_t *old = find(was, *row, &next);
+		struct shale_record *row = shale_records_row(now, i);
+		struct shale_record *old = shale_records_find(was, row->id, &next);
 		compare_record(events, kind, marked, old, row);
 		if (old != NULL) {
-			*old = 0;
+			old->id = 0;
 		}
 	}
 	for (size_t i = 0; i < was->count; i++) {
-		uint32_t *row = row_at(was, i);
-		if (*row != 0) {
-			require_mark(marked, type, *row, "is gone");
+		struct shale_record *row = shale_records_row(was, i);
+		if (row->id != 0) {
+			require_mark(marked, type, row->id, "is gone");
+			events->changed = true;
 			free_strings(type, row, NULL);
 		}
 	}
@@ -158,16 +129,17 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 			   size_t *next) {
 	struct shale_records *records = &events->records[SHALE_RECORD_WINDOW];
 	struct shale_window_record now, *was;
-	was = find(records, marked->id, next);
+	was = shale_records_find(records, marked->id, next);
 	if (marked->toplevel != NULL && shale_window_record_read(marked->toplevel, &now)) {
-		compare_record(events, SHALE_RECORD_WINDOW, true, (void *)was, &now.id);
+		compare_record(events, SHALE_RECORD_WINDOW, true, (void *)was, &now.head);
 		if (was == NULL) {
-			was = shale_records_add(records, now.id);
+			was = shale_records_add(records, now.head.id);
 		}
 		memcpy(was, &now, sizeof(now));
 	} else if (was != NULL) {
+		events->changed = true;
 		free_strings(&shale_record_types[SHALE_RECORD_WINDOW], was, NULL);
-		memmove(was, row_at(records, --records->count), sizeof(now));
+		memmove(was, shale_records_row(records, --records->count), sizeof(now));
 	}
 }
 
@@ -189,6 +161,11 @@ static void end_turn(void *data) {
 		compare_window(events, &events->windows[i], &next);
 	}
 	events->window_count = 0;
+	if (events->changed) {
+		events->changed = false;
+		events->revision++;
+		shale_stream_publish(events);
+	}
 }
 
 /* libwayland calls this after each turn, when all idle sources ran. */
@@ -262,6 +239,7 @@ void shale_events_finish(struct shale_server *server) {
 	if (events == NULL) {
 		return;
 	}
+	shale_stream_finish(server);
 	server->events = NULL;
 	if (events->idle != NULL) {
 		wl_event_source_remove(events->idle);
@@ -272,7 +250,7 @@ void shale_events_finish(struct shale_server *server) {
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
 		const struct shale_record_type *type = &shale_record_types[kind];
 		for (size_t i = 0; i < events->records[kind].count; i++) {
-			free_strings(type, row_at(&events->records[kind], i), NULL);
+			free_strings(type, shale_records_row(&events->records[kind], i), NULL);
 		}
 		free(events->records[kind].rows);
 		free(events->spare[kind].rows);

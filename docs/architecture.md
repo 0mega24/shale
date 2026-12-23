@@ -69,7 +69,10 @@ through the scratchpad.
   section, or `shale_events_mark_window()`. A mark costs nothing more until the turn of the event loop
   ends.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
-  sends what changed. Today that is `monitor_geometry`; the event stream of stage 2 is built on it.
+  sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
+- Each record has the revision of the turn that changed it last. A patch is all records that are newer than
+  what the client has, plus the ids that it knows and that are gone. There is no queue: `stream.c` keeps at
+  most one unsent message and the list of known ids for each client. `messages.c` writes the JSON.
 - With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
   that nobody marked. The log names the record and the field.
 - A new field needs a line in the struct, a line in its field table, and a mark where it changes.
@@ -265,7 +268,11 @@ src/
 ├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
 ├── events/                  # state records, compared at the end of an event-loop turn
 │   ├── compare.c
-│   └── records.c, records.h
+│   ├── events.h             # what these files share
+│   ├── listen.c             # a socket in the runtime folder, also for ipc/server.c
+│   ├── messages.c           # records as JSON
+│   ├── records.c, records.h
+│   └── stream.c             # the clients of the stream
 └── ipc/
     ├── dispatch.c           # Command execution by subject
     ├── names.c              # Name/value tables for IPC enums

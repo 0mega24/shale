@@ -9,7 +9,7 @@ Shale is a tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5 (C, Meson, 
 |---|---|
 | What is next, and why | `docs/roadmap.md`, then `bd ready` or GitHub Issues |
 | Change code | `docs/STYLE_GUIDE.md`, `docs/architecture.md` |
-| Change IPC or config | `docs/ipc.md`, `docs/configuration-and-features.md` |
+| Change IPC or config | `docs/ipc.md`, `docs/stream.md`, `docs/configuration-and-features.md` |
 | Build, run, test | `docs/building.md`, `docs/testing.md`, `make help` |
 | Review or merge | `docs/review.md` |
 | A tool misbehaves | `docs/known-issues.md` |

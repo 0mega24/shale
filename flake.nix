@@ -76,6 +76,7 @@
             wayland
             wayland-protocols
             wlr-protocols
+            yyjson
             (wlrootsFor pkgs)
             (scenefxFor pkgs)
           ];

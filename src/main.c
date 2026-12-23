@@ -350,6 +350,10 @@ static bool start(struct shale_server *server) {
 		shale_log_error("failed to start IPC socket");
 		return false;
 	}
+	if (!shale_stream_init(server)) {
+		shale_log_error("failed to start the event stream socket");
+		return false;
+	}
 	return true;
 }
 
