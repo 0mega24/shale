@@ -9,8 +9,8 @@
 
 #include "events/events.h"
 
-/* The event stream: one JSON object on each line, docs/ipc.md. A client that does not read has at
- * most one unsent message here. When it reads again, it gets one patch from what it has to the
+/* The event stream: one JSON object on each line, docs/stream.md. A client that does not read has
+ * at most one unsent message here. When it reads again, it gets one patch from what it has to the
  * newest state, so its memory does not grow with the number of changes. */
 
 #define SOCKET_NAME "shale-stream"
@@ -231,7 +231,7 @@ bool shale_stream_init(struct shale_server *server) {
 	struct shale_events *events = server->events;
 	struct shale_stream *stream = shale_xcalloc(1, sizeof(*stream));
 	wl_list_init(&stream->clients);
-	stream->fd = shale_listen(SOCKET_NAME, 0600, stream->path, sizeof(stream->path));
+	stream->fd = shale_listen(SOCKET_NAME, stream->path, sizeof(stream->path));
 	if (stream->fd < 0) {
 		free(stream);
 		return false;
