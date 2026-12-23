@@ -774,7 +774,6 @@ struct shale_server {
 
 	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_manager;
 	struct wl_listener new_toplevel_decoration;
-	struct wl_listener new_kde_decoration;
 	struct wlr_server_decoration_manager *server_decoration_manager;
 
 	struct wlr_xdg_activation_v1 *xdg_activation;

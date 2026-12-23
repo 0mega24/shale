@@ -51,6 +51,10 @@ CONFIG += '''
 command("hide", function(args)
     shale.run("node", args[1], "-g", "hidden")
     return shale.get("window")[tonumber(args[1])].app_id
+end)
+command("hide_later", function(args)
+    shale.after(10, function() shale.run("lua", "hide", args[1]) end)
+    return shale.get("window")[tonumber(args[1])].app_id
 end)'''
 
 
@@ -310,7 +314,7 @@ class Walk:
         return window.name
 
     def command(self):
-        """A Lua function hides a window or shows it again."""
+        """A Lua function hides a window or shows it again, at once or later."""
         if not self.shown():  # the stream can have no state yet
             return False
         self.stream.catch_up()
@@ -318,9 +322,12 @@ class Walk:
         if not ids:
             return False
         name = self.rng.choice(sorted(ids))
-        assert self.ipc('lua', 'hide', ids[name]) == name
+        command = self.rng.choice(['hide', 'hide_later'])
+        assert self.ipc('lua', command, ids[name]) == name
         self.windows[name].flags ^= {'hidden'}
-        return name
+        hidden = 'hidden' in self.windows[name].flags
+        self.session.wait(lambda: ('hidden' in self.stream.windows[ids[name]]['flags']) == hidden, command)
+        return name, command
 
     def scratchpad(self):
         """Into the scratchpad, or out of it."""

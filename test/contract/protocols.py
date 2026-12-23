@@ -47,7 +47,7 @@ ROWS = [
     ('zxdg_decoration', f'{UNMAPPED}; bind m zxdg_decoration_manager_v1; m.get_toplevel_decoration d b.top; show b; '
      'expect d.configure 2; d.set_mode 1; none d.*'),  # it stays 2, the side of the server
     ('org_kde_kwin_server_decoration', 'bind m org_kde_kwin_server_decoration_manager; expect m.default_mode 2; '
-     'm.create d a; d.request_mode 1; expect d.mode 2; d.release'),
+     'm.create d a; expect d.mode 2; d.request_mode 1; expect d.mode 1; none d.*; d.release'),  # GTK 3 asks until it is 1
     ('wp_content_type', 'bind m wp_content_type_manager_v1; m.get_surface_content_type t a; t.set_content_type 1; '
      'a.commit; t.set_content_type 3; a.commit; t.destroy; a.commit'),
     ('wp_tearing_control', 'ipc config render.allow_tearing true; a.top.set_fullscreen null; bind m wp_tearing_control_manager_v1; m.get_tearing_control t a; t.set_presentation_hint 1; '

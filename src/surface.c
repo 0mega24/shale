@@ -2972,34 +2972,6 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 	}
 }
 
-struct kde_decoration_policy {
-	struct wlr_server_decoration *decoration;
-	struct wl_listener mode, destroy;
-};
-static void kde_decoration_mode(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct kde_decoration_policy *policy = wl_container_of(listener, policy, mode);
-	/* wlroots sends decoration->mode after this signal returns. */
-	policy->decoration->mode = WLR_SERVER_DECORATION_MANAGER_MODE_SERVER;
-}
-static void kde_decoration_destroy(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct kde_decoration_policy *policy = wl_container_of(listener, policy, destroy);
-	wl_list_remove(&policy->mode.link);
-	wl_list_remove(&policy->destroy.link);
-	free(policy);
-}
-static void new_kde_decoration(struct wl_listener *listener, void *data) {
-	(void)listener;
-	struct wlr_server_decoration *decoration = data;
-	struct kde_decoration_policy *policy = shale_xcalloc(1, sizeof(*policy));
-	policy->decoration = decoration;
-	policy->mode.notify = kde_decoration_mode;
-	wl_signal_add(&decoration->events.mode, &policy->mode);
-	policy->destroy.notify = kde_decoration_destroy;
-	wl_signal_add(&decoration->events.destroy, &policy->destroy);
-}
-
 void shale_surface_init(struct shale_server *server) {
 	wl_list_init(&server->popups);
 	/* Advertise the legacy server-decoration protocol for GTK clients that
@@ -3007,9 +2979,7 @@ void shale_surface_init(struct shale_server *server) {
 	server->server_decoration_manager =
 	    wlr_server_decoration_manager_create(server->wl_display);
 	if (server->server_decoration_manager != NULL) {
-		server->new_kde_decoration.notify = new_kde_decoration;
-		wl_signal_add(&server->server_decoration_manager->events.new_decoration,
-			      &server->new_kde_decoration);
+		/* Only the default: GTK 3 asks again after each answer that is not its wish. */
 		wlr_server_decoration_manager_set_default_mode(
 		    server->server_decoration_manager, WLR_SERVER_DECORATION_MANAGER_MODE_SERVER);
 	}
@@ -3035,9 +3005,6 @@ void shale_surface_init(struct shale_server *server) {
 }
 
 void shale_surface_finish(struct shale_server *server) {
-	if (server->server_decoration_manager) {
-		wl_list_remove(&server->new_kde_decoration.link);
-	}
 	wl_list_remove(&server->new_xdg_toplevel.link);
 	wl_list_remove(&server->new_xdg_popup.link);
 	wl_list_remove(&server->new_toplevel_decoration.link);
