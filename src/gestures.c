@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <math.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_pointer.h>
 #include <wlr/types/wlr_pointer_gestures_v1.h>
@@ -17,13 +18,28 @@ struct gesture_listener {
 	struct shale_gestures *owner;
 	unsigned kind;
 };
-/* Targets map to swipe, pinch and hold; listeners follow signal order. */
+/* shortcut: guesses for how far a gesture() goes, in the units of libinput. Settings if they do not
+ * fit a real touchpad. */
+#define SWIPE_DISTANCE 80
+#define PINCH_CHANGE 0.2
+
+enum hold_back {
+	PASSING, /* it is for the window */
+	WAITING, /* a gesture() can take it: the direction is not known yet */
+	TAKEN,
+};
+
+/* Targets map to swipe, pinch and hold; listeners follow signal order. From state on it is the
+ * gesture that runs, for gesture(). */
 struct shale_gestures {
 	struct shale_server *server;
 	struct wlr_pointer_gestures_v1 *manager;
 	struct gesture_listener listeners[8];
 	struct gesture_target targets[3];
 	struct wl_listener pointer_focus;
+	enum hold_back state;
+	unsigned fingers;
+	double dx, dy, scale, rotation;
 };
 
 static bool allowed(struct shale_server *server) {
@@ -107,10 +123,129 @@ static void begin(struct gesture_target *target, uint32_t time, uint32_t fingers
 							fingers);
 	}
 }
+static bool is_bound(struct shale_gestures *g, enum shale_gesture gesture) {
+	return shale_bindings_have_alone(g->server, shale_gesture_sym(gesture, g->fingers));
+}
+
+static enum shale_gesture direction(const struct shale_gestures *g, unsigned kind) {
+	if (kind == 1 && g->scale < 1) {
+		return SHALE_PINCH_IN;
+	}
+	if (kind == 1) {
+		return SHALE_PINCH_OUT;
+	}
+	if (fabs(g->dx) > fabs(g->dy)) {
+		return SHALE_SWIPE_LEFT + (g->dx > 0);
+	}
+	return SHALE_SWIPE_UP + (g->dy > 0);
+}
+
+/* The window gets the start and all of the movement so far. */
+static void hand_over(struct gesture_target *target, uint32_t time) {
+	struct shale_gestures *g = target->owner;
+	g->state = PASSING;
+	begin(target, time, g->fingers);
+	if (target->client != NULL && target->kind == 0) {
+		wlr_pointer_gestures_v1_send_swipe_update(g->manager, g->server->seat, time, g->dx,
+							  g->dy);
+	} else if (target->client != NULL) {
+		wlr_pointer_gestures_v1_send_pinch_update(g->manager, g->server->seat, time, g->dx,
+							  g->dy, g->scale, g->rotation);
+	}
+}
+
+static void hold_back_begin(struct shale_gestures *g, unsigned kind) {
+	g->dx = g->dy = g->rotation = 0;
+	g->scale = 1;
+	bool any = false;
+	for (int i = 0; i < SHALE_GESTURES; i++) {
+		any |= (i >= SHALE_PINCH_IN) == (kind == 1) && is_bound(g, (enum shale_gesture)i);
+	}
+	g->state = PASSING;
+	if (any && !shale_protocols_shortcuts_inhibited(g->server)) {
+		g->state = WAITING;
+		shale_gestures_cancel(g->server);
+	}
+}
+
+/* The direction is known once the fingers went far enough. */
+static void hold_back_update(struct shale_gestures *g, unsigned kind, uint32_t time) {
+	bool far = fmax(fabs(g->dx), fabs(g->dy)) >= SWIPE_DISTANCE;
+	if (kind == 1) {
+		far = fabs(g->scale - 1) >= PINCH_CHANGE;
+	}
+	if (g->state != WAITING || !far) {
+		return;
+	}
+	enum shale_gesture gesture = direction(g, kind);
+	if (!is_bound(g, gesture)) {
+		hand_over(&g->targets[kind], time);
+		return;
+	}
+	g->state = TAKEN;
+	shale_bindings_run_alone(g->server, shale_gesture_sym(gesture, g->fingers));
+}
+
+/* A short gesture runs nothing. It is for the window when its direction is not bound. */
+static void hold_back_end(struct shale_gestures *g, unsigned kind, uint32_t time) {
+	if (g->state == WAITING && !is_bound(g, direction(g, kind))) {
+		hand_over(&g->targets[kind], time);
+	}
+}
+
+/* True when the window does not get this event. The overview has gestures too: one can close it. */
+static bool hold_back(struct shale_gestures *g, unsigned event_kind, void *data) {
+	if (g->server->session_locked || g->server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+		g->state = PASSING;
+		return false;
+	}
+	bool held = g->state != PASSING;
+	switch (event_kind) {
+	case 0:
+		g->fingers = ((struct wlr_pointer_swipe_begin_event *)data)->fingers;
+		hold_back_begin(g, 0);
+		return g->state != PASSING;
+	case 3:
+		g->fingers = ((struct wlr_pointer_pinch_begin_event *)data)->fingers;
+		hold_back_begin(g, 1);
+		return g->state != PASSING;
+	case 1: {
+		const struct wlr_pointer_swipe_update_event *e = data;
+		g->dx += e->dx;
+		g->dy += e->dy;
+		hold_back_update(g, 0, e->time_msec);
+		return held;
+	}
+	case 4: {
+		const struct wlr_pointer_pinch_update_event *e = data;
+		g->dx += e->dx;
+		g->dy += e->dy;
+		g->scale = e->scale;
+		g->rotation += e->rotation;
+		hold_back_update(g, 1, e->time_msec);
+		return held;
+	}
+	case 2:
+		hold_back_end(g, 0, ((struct wlr_pointer_swipe_end_event *)data)->time_msec);
+		break;
+	case 5:
+		hold_back_end(g, 1, ((struct wlr_pointer_pinch_end_event *)data)->time_msec);
+		break;
+	default: /* a hold */
+		return false;
+	}
+	held = g->state != PASSING;
+	g->state = PASSING;
+	return held;
+}
+
 static void event(struct wl_listener *listener, void *data) {
 	struct gesture_listener *bridge = wl_container_of(listener, bridge, listener);
 	struct shale_gestures *g = bridge->owner;
 	shale_input_activity(g->server, g->server->seat);
+	if (hold_back(g, bridge->kind, data)) {
+		return;
+	}
 	if (!allowed(g->server)) {
 		shale_gestures_cancel(g->server);
 		return;
