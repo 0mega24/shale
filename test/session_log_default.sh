@@ -5,14 +5,13 @@ set -eu
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-: "${SHALE_SESSION_TEMPLATE:?set to contrib/shale-session.in}"
+: "${SHALE_SESSION_LAUNCHER:?set to contrib/shale-session}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 bin="$tmp/bin"
 mkdir "$bin"
 
-# Render the template as meson's configure_file does: every @NAME@ becomes a value.
-sed 's|@[A-Z_]*@|/nonexistent|g' "$SHALE_SESSION_TEMPLATE" > "$bin/shale-session"
+cp "$SHALE_SESSION_LAUNCHER" "$bin/shale-session"
 chmod 755 "$bin/shale-session"
 cat > "$bin/shale" <<'EOF'
 #!/bin/sh

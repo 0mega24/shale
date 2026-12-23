@@ -31,7 +31,7 @@ makes a reload not need to keep the Lua VM alive between evaluations.
 
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
-rather than installed, since the tree has no Meson `install()` rules yet.
+rather than installed.
 
 ## Monitor Profile Store
 

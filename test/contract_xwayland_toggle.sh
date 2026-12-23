@@ -23,9 +23,12 @@ trap cleanup EXIT INT TERM
 mkdir -p "$XDG_RUNTIME_DIR/bin"
 printf '#!/bin/sh\necho "DISPLAY=${DISPLAY:-}" >>"%s"\n' "$IMPORT_LOG" \
 	>"$XDG_RUNTIME_DIR/bin/dbus-update-activation-environment"
-chmod +x "$XDG_RUNTIME_DIR/bin/dbus-update-activation-environment"
+# This shale runs as a session: it must not reach the real user manager.
+printf '#!/bin/sh\n' >"$XDG_RUNTIME_DIR/bin/systemctl"
+chmod +x "$XDG_RUNTIME_DIR/bin/dbus-update-activation-environment" "$XDG_RUNTIME_DIR/bin/systemctl"
 
-shale_start SHALE_SESSION=1 PATH="$XDG_RUNTIME_DIR/bin:$PATH" "$SHALE_BIN"
+# shellcheck disable=SC2016 # the inner shell expands $$: the import runs only for the launcher's pid
+shale_start PATH="$XDG_RUNTIME_DIR/bin:$PATH" sh -c 'SHALE_SESSION=$$ exec "$0"' "$SHALE_BIN"
 
 # imports_at_least <count>: at start the IPC socket is there before both imports have run.
 imports_at_least() {

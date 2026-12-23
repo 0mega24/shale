@@ -2098,6 +2098,7 @@ void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
 bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
 bool shale_session_import_environment(void);
+void shale_session_start(void);
 
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);

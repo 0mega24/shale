@@ -540,12 +540,12 @@ endif
 
 session_environment_probe = executable('session_environment_probe',
   files('session_environment_probe.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
-test('session_packaging', find_program('session_packaging.py'), suite: 'contract', timeout: 30,
+test('session_packaging', find_program('session_packaging.py'), suite: 'contract', timeout: 60,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path()],
   depends: [shale_exe, shalec_exe, session_environment_probe])
 test('session_log_default', find_program('session_log_default.sh'), suite: 'unit', timeout: 30,
-  env: ['SHALE_SESSION_TEMPLATE=' + meson.project_source_root() / 'contrib/shale-session.in'])
+  env: ['SHALE_SESSION_LAUNCHER=' + meson.project_source_root() / 'contrib/shale-session'])
 
 test('run_session_nested', find_program('run_session_nested.sh'), suite: 'contract', timeout: 30,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(), 'SHALEC_BIN=' + shalec_exe.full_path()],

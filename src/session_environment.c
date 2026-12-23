@@ -1,12 +1,35 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <errno.h>
-#include <spawn.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include "shale.h"
 
-extern char **environ;
+/* Returns the exit status, or -1. The child gets a clean signal mask: shale blocks SIGTERM. */
+static int run(char *argv[]) {
+	pid_t pid = fork();
+	if (pid == 0) {
+		shale_child_reset_signals();
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	int status = -1;
+	while (pid > 0 && waitpid(pid, &status, 0) < 0) {
+		if (errno != EINTR) {
+			return -1;
+		}
+	}
+	if (pid < 0 || !WIFEXITED(status)) {
+		return -1;
+	}
+	if (WEXITSTATUS(status) == 127) {
+		shale_log_error("cannot start %s", argv[0]);
+	}
+	return WEXITSTATUS(status);
+}
+
 static bool import_environment(bool systemd) {
 	char *argv[10];
 	size_t count = 0;
@@ -24,31 +47,49 @@ static bool import_environment(bool systemd) {
 		}
 	}
 	argv[count] = NULL;
-	pid_t pid;
-	int error = posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ);
-	if (error) {
-		shale_log_error("cannot start session environment import: %s", strerror(error));
-		return false;
-	}
-	int status;
-	while (waitpid(pid, &status, 0) < 0) {
-		if (errno != EINTR) {
-			return false;
-		}
-	}
-	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+	return run(argv) == 0;
 }
-bool shale_session_import_environment(void) {
+
+/* shale-session sets SHALE_SESSION to its own pid, and exec keeps it. A shale inside a session
+ * inherits the value of another process and must leave that session alone. */
+static bool is_session(void) {
 	const char *session = getenv("SHALE_SESSION");
-	if (!session || strcmp(session, "1") != 0) {
-		return true;
+	char pid[16];
+	snprintf(pid, sizeof(pid), "%d", (int)getpid());
+	return session != NULL && strcmp(session, pid) == 0;
+}
+
+/* Returns true when the systemd user manager has the environment too. */
+bool shale_session_import_environment(void) {
+	if (!is_session()) {
+		return false;
 	}
 	/* Complete the import before launching startup clients. A non-systemd
 	 * session still needs the D-Bus environment, so retry without
 	 * --systemd. */
-	if (import_environment(true) || import_environment(false)) {
+	if (import_environment(true)) {
 		return true;
 	}
-	shale_log_error("session environment import failed; check D-Bus portal activation");
+	if (!import_environment(false)) {
+		shale_log_error("session environment import failed; check D-Bus portal activation");
+	}
 	return false;
+}
+
+void shale_session_start(void) {
+	if (!shale_session_import_environment()) {
+		return;
+	}
+	/* Units of an earlier session hold a dead display. The screen is black until this returns,
+	 * so a unit that hangs gets 5 s: the start below replaces a stop that is still queued. */
+	if (run((char *[]){"timeout", "5", "systemctl", "--user", "stop",
+			   "graphical-session.target", NULL}) == 124) {
+		shale_log_error("graphical-session.target did not stop in 5 s; starting anyway");
+	}
+	/* No wait for the start: a unit of the target can wait for this compositor, which does not
+	 * serve clients yet. */
+	if (run((char *[]){"systemctl", "--user", "--no-block", "start", "shale-session.target",
+			   NULL}) != 0) {
+		shale_log_error("cannot start shale-session.target; portals may refuse to start");
+	}
 }

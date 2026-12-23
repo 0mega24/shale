@@ -595,7 +595,7 @@ int main(int argc, char *argv[]) {
 	bool started = start(&server);
 	if (started) {
 		shale_xwayland_update(&server);
-		shale_session_import_environment();
+		shale_session_start();
 		if (startup_cmd) {
 			shale_spawn_command(&server, startup_cmd);
 		}

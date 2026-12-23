@@ -16,23 +16,10 @@ portal, receive a PipeWire stream, and leave source selection to the portal.
 
 Install `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, PipeWire, and a chooser
 supported by xdpw (`slurp`, `fuzzel`, `wofi`, or another documented chooser).
-Copy the supplied configurations into the user configuration directory:
-
-```sh
-mkdir -p ~/.config/xdg-desktop-portal ~/.config/xdg-desktop-portal-wlr
-cp contrib/xdg-desktop-portal/shale-portals.conf \
-  ~/.config/xdg-desktop-portal/shale-portals.conf
-cp contrib/xdg-desktop-portal-wlr/config \
-  ~/.config/xdg-desktop-portal-wlr/config
-```
-
-The example Lua configuration imports `WAYLAND_DISPLAY` and the Shale desktop
-identity into D-Bus activation and starts the portal processes on non-systemd
-sessions. On a desktop with working user-service activation, the services can
-instead be allowed to start on demand.
-
-It advertises `XDG_CURRENT_DESKTOP=shale:wlroots`, placing the compositor's
-specific portal routing ahead of the generic wlroots fallback.
+The Shale package installs the portal routes, and a session from `shale-session` needs no more
+setup: D-Bus starts the portals on demand. See [session integration](session-integration.md).
+To choose another picker, set `chooser_type` and `chooser_cmd` in
+`~/.config/xdg-desktop-portal-wlr/config` (`man 5 xdg-desktop-portal-wlr`).
 
 After changing portal routing, terminate existing portal processes and start a
 fresh Shale login session. Mixing portal processes inherited from another
