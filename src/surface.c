@@ -59,9 +59,8 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, 
 	(void)sx;
 	(void)sy;
 
-	/* Keep compositor opacity separate from client alpha in our state. The
-	 * scene helper still resets the public buffer opacity on commits; see
-	 * docs/performance-and-polish.md for the remaining damage overhead. */
+	/* Keep compositor opacity separate from client alpha in our state: the
+	 * scene helper resets the public buffer opacity on commits. */
 	shale_scene_buffer_set_opacity(buffer, ctx->opacity);
 }
 

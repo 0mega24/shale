@@ -213,19 +213,11 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 bench: build-release ## CPU per frame, and wakeups in an idle minute (LOWPRIO=0; docs/performance.md)
 	$(DEV) scripts/bench.py $(B)-release
 
-# Report only: nothing compares these counts to a limit.
-size: ## Line counts per area into docs/size.md (never gates)
-	@count() { printf '| %s | %s | %s |\n' "$$1" "$$(git ls-files -- "$${@:2}" | wc -l)" \
-	  "$$(git ls-files -z -- "$${@:2}" | xargs -0 -r cat | wc -l)"; }; \
-	{ printf '# Size\n\nLines per area, from `make size`. Report only: nothing compares these to a limit.\n\n'; \
-	  printf '| Area | Files | Lines |\n|---|---:|---:|\n'; \
-	  count 'src/ (top level)' 'src/*' ':!src/ipc/*'; \
-	  count 'src/ipc/' 'src/ipc/*'; \
-	  count 'shalec/' 'shalec/*'; \
-	  count 'test/' 'test/*'; \
-	  count 'scripts/' 'scripts/*'; \
-	  count 'docs/' 'docs/*' ':!docs/size.md'; } > docs/size.md
-	@cat docs/size.md
+size: ## Files and lines per area
+	@for area in src shalec test scripts docs; do \
+	  printf '%-8s %4s files %6s lines\n' "$$area/" "$$(git ls-files -- "$$area" | wc -l)" \
+	    "$$(git ls-files -z -- "$$area" | xargs -0 cat | wc -l)"; \
+	done
 
 complexity: ## Functions over 100 lines or cyclomatic complexity 20 (lizard)
 	$(DEV) lizard -l c -L 100 -C 20 -w src shalec || true

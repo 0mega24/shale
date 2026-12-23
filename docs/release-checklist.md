@@ -1,72 +1,47 @@
 # Release checklist
 
-Use this list to cut 0.1 and later releases. Do the steps in order on the exact
-release candidate commit. Release scope and milestones are in [the roadmap](roadmap.md).
-Blocking bugs are defined in [triage](triage.md).
+Do the steps in order, on the exact commit of the release.
 
-## 1. Scope
+## Bugs that block
 
-- [ ] Every issue in the release milestone is closed. For M6: `gh issue list --milestone M6 --state open` shows nothing. Do the same for M1 to M5.
-- [ ] No open S1 bug: `gh issue list --label S1 --state open` shows nothing.
-- [ ] `docs/features.md` matches the release. The protocol table is current:
-      `python3 scripts/sync-wayland-catalogue.py --check`.
+| Severity | Meaning |
+| --- | --- |
+| S1 critical | A security boundary is broken, data is lost, or the session crashes or freezes |
+| S2 major | A core feature does not work and there is no other way |
+| S3 minor | A feature is wrong, but there is another way |
+| S4 cosmetic | A visual or text error without an effect |
 
-## 2. Version
+Severity is the effect on the user, not the cost of the fix.
 
-- [ ] Set the version in `meson.build` (`project(... version: ...)`).
-- [ ] Set the same version in `flake.nix` (the shale package `version`).
-- [ ] `shale --version` and `shalec --version` print the new version.
+- [ ] No open S1 bug, and no open P0 or P1 of the release, in bd and in GitHub Issues.
+- [ ] The known S2 and S3 bugs are in the release notes.
+
+## Version
+
+- [ ] Set the version in `meson.build` and in `flake.nix`. `shale --version` and `shalec --version` print it.
+- [ ] In `CHANGELOG.md`, `[Unreleased]` becomes `[X.Y.Z] - YYYY-MM-DD`, and a new empty `[Unreleased]` goes above it.
 - [ ] Commit: `chore(release): bump version to X.Y.Z`.
 
-## 3. Automated checks
+## Checks
 
-Record each command, the commit and the result.
+- [ ] In a fresh clone: `make check-full`, `make check-full DEV=` and `make nix-check`.
+- [ ] CI is green on the commit.
 
-- [ ] `make build` in a fresh clone (no build dirs, network for the SceneFX wrap).
-- [ ] `make check-full` passes (format, lint, analyzer, unit, contracts, sanitizers, docs gates).
-- [ ] `make check-full DEV=` passes on the host toolchain.
-- [ ] `make nix-check` passes.
-- [ ] `nix build` and `nix flake check` pass.
-- [ ] CI is green on the candidate commit.
+## By hand, on real hardware
 
-## 4. Manual hardware pass
+Record the hardware, the driver, the commit and the result. A step that you cannot do is "not run", never a pass.
 
-Run each gate on the exact package. For each gate record the hardware, driver,
-build identity, command or workload, raw artifact location, result and limits.
-A gate that you cannot run is "not run" with the missing prerequisite. It is never a pass.
+- [ ] **Fresh install** with an empty config on Arch with greetd: log in, open windows, change desktops.
+- [ ] **Input**: key repeat, chains, release binds, pointer drag, touch, tablet.
+- [ ] **Lock and idle**: lock, unlock, a locker that crashes, dim, power off, suspend.
+- [ ] **Screens**: unplug, replug, another port, each role policy, scale, rotation, VT switch, kanshi, wlr-randr.
+- [ ] **Drawing**: GTK, a terminal, a browser, dialogs, popups, Xwayland, blur, corners, shadows, animations, Overview.
+- [ ] **Capture**: grim; a screen and a window in OBS, a browser and a video call, with the window hidden, resized and
+      closed, with a hotplug, and while locked.
+- [ ] **One full working day**, then `make bench` against the last release ([performance](performance.md)).
+- [ ] **NVIDIA**: the same with the proprietary driver and three monitors. For 0.1, "not run" is allowed.
 
-- [ ] **Factory session and package**: empty user config, package-only install, launch from the
-      session manager, basic window and desktop workflow (shale-43k.5, shale-y41.6).
-- [ ] **Input, idle and lock**: physical keyboard repeat, replay, chains and release; pointer drag and
-      cancel; touch and tablet; idle recovery; real lock, unlock and locker crash
-      (shale-y41.1, shale-y41.2, shale-y41.4).
-- [ ] **Multi-monitor**: physical disconnect, reconnect and port move; role park, collapse, move and
-      restore; floating and fullscreen reachability; scale and rotation; VT switch, suspend and
-      resume; kanshi and wlr-randr (shale-y41.8).
-- [ ] **Rendering**: GTK, Ghostty, browser, dialogs, popups and Xwayland; requested and committed size;
-      blur, corners, shadows, animation and Overview; intermediate and settled frames (shale-y41.3).
-- [ ] **Capture and portal**: grim; OBS, browser and video-call monitor and window capture; cursor modes;
-      obscured and hidden windows; resize and close; sustained SHM and DMA-BUF; hotplug, scale,
-      transform and lock (shale-y41.7).
-- [ ] **Performance and soak**: comparable optimized CPU, RSS, PSS, GPU and frame data; a clean perf trace;
-      the idle fast path; one full working day with profiles, reload, autostart, idle, apps and
-      capture (shale-y41.9, shale-y41.10).
-- [ ] **NVIDIA**: proprietary driver, three monitors, TTY session, effects and monitor checks.
-      Required for a stable release. For 0.1, record the result or "not run" in the release notes.
-- [ ] **Fresh install**: install and source manifests; docs and man pages are enough without
-      earlier context; the exact package passes on a fresh Arch install with greetd (shale-y41.10).
+## Publish
 
-## 5. Changelog and docs
-
-- [ ] In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and add a new empty `[Unreleased]`.
-- [ ] Add known S2 and S3 bugs and "not run" gates to the release notes.
-- [ ] Add a dated entry in the decision record in `docs/roadmap.md` if scope changed.
-- [ ] `python3 scripts/check-docs.py` passes.
-- [ ] Commit: `docs(release): changelog for X.Y.Z`.
-
-## 6. Tag and publish
-
-- [ ] `git tag -a vX.Y.Z -m "shale X.Y.Z"` on the release commit.
-- [ ] `git push origin main vX.Y.Z`.
-- [ ] Publish the release notes (changelog section, known bugs, "not run" gates, install steps).
-- [ ] Update the status lines in `docs/roadmap.md` and close the release milestone on GitHub.
+- [ ] `git tag -a vX.Y.Z -m "shale X.Y.Z"`, then `git push origin main vX.Y.Z`.
+- [ ] Publish the notes: the changelog, the known bugs, the steps that were "not run", how to install.
