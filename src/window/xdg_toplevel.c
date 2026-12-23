@@ -215,7 +215,10 @@ static void xdg_toplevel_request_minimize(struct wl_listener *listener, void *da
 static void xdg_toplevel_request_fullscreen(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_fullscreen);
-	shale_toplevel_apply_requested_fullscreen(toplevel);
+	/* A client does not know where its window is, so the output it names is a guess. It counts
+	 * only before the map. */
+	shale_toplevel_request_fullscreen(toplevel, toplevel->xdg_toplevel->requested.fullscreen,
+					  NULL);
 	if (toplevel->xdg_toplevel->base->initialized) {
 		wlr_xdg_surface_schedule_configure(toplevel->xdg_toplevel->base);
 	}

@@ -700,8 +700,10 @@ def travels():
                      'g: hint g 100 80; g: free; pointer_by 8 0',
                      {'g': 'motion 1200 600; locked-pointer; motion 100 80; relative 8 0; motion 108 80'}),
                     ('and back', 'g: lock-pointer g; ipc monitor HEADLESS-2 --scale 1; node g -m HEADLESS-1 -f; rest; settle', None),
-                    ('it asks for the first monitor, which is the primary', f'g: full g; rest; settle; {MOTION}; where g',
-                     {'g': f'{held}; at 1280 0'}),
+                    ('it asks for fullscreen on the first monitor, as GLFW after a guess: it stays on its own', f'g: full g; rest; settle; {MOTION}; where g',
+                     {'g': f'{held}; at 0 0'}),
+                    ('the same before its window shows: it goes there', 'g: free; g: unmap g; forget; g: full g; g: open g; rest; settle; forget; where g', {'g': 'at 1280 0'}),
+                    ('it holds the pointer there', 'to g 30 40; g: lock-pointer g; settle', None),
                     ('that monitor goes away', f'unplug; rest; settle; {MOTION}; where g', {'g': f'{held}; at 0 0'})])
             else:
                 def free():
