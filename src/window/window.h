@@ -102,8 +102,9 @@ struct shale_floating_entry {
 	struct wl_list link;
 
 	struct wlr_box placed; /* what core said last. Another box is from the user or the client */
-	struct wlr_box waits_on; /* its monitor when core refused its box, because that is away */
-	shale_id visits;	 /* the shown subspace that a sticky window of a hidden one is in */
+	struct wlr_box placed_on; /* where its monitor was then */
+	bool waits;		  /* its monitor was away since then */
+	shale_id visits; /* the shown subspace that a sticky window of a hidden one is in */
 };
 
 struct shale_floating {
@@ -417,6 +418,8 @@ void shale_placement_tell(struct shale_toplevel *toplevel);
 /* After it: the window takes the box that core gives it there. */
 void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
+/* Core gave this box to a floating window, or took it. */
+void shale_placement_note(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The same as shale_placement_tell for a window that goes to d, or stays there. */
 void shale_placement_tell_on(struct shale_toplevel *toplevel, struct shale_subspace *d);
 /* Core gets a new tiled window. False: it floats, because no cell has room for two. */

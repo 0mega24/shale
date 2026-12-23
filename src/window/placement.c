@@ -275,37 +275,56 @@ static void tell_own_size(struct shale_server *server, struct shale_toplevel *to
 	}
 }
 
-/* The user or the client gave the window another box. A guest that only takes another size, as a
- * terminal at another scale, keeps the box from home. Core takes no box while the monitor is away,
- * and that can come back at another place: the box moves along with it. */
+static const struct shale_core_monitor *monitor_of(struct shale_toplevel *toplevel) {
+	struct shale_model *model = &toplevel->server->model;
+	return shale_core_monitor_find(
+	    model, model->now.windows[shale_id_row(toplevel->core_window)].monitor);
+}
+
+void shale_placement_note(struct shale_toplevel *toplevel, struct wlr_box box) {
+	const struct shale_core_monitor *monitor = monitor_of(toplevel);
+	toplevel->floating_entry->placed = box;
+	toplevel->floating_entry->waits = false;
+	if (monitor != NULL) {
+		toplevel->floating_entry->placed_on = from_core(monitor->box);
+	}
+}
+
+/* The user or the client gave the window another box. On a monitor of another size core has scaled
+ * the box: a window that only takes another size there, as a terminal at another scale, keeps the
+ * box from home, also when it waits for its monitor after that. Core takes no box while the monitor
+ * is away, and that can come back at another place: the box moves along with it. */
 static void tell_box(struct shale_server *server, struct shale_toplevel *toplevel,
 		     const struct shale_subspace *d) {
 	struct shale_floating_entry *entry = toplevel->floating_entry;
+	const struct shale_window *window =
+	    shale_window_find(&server->model, toplevel->core_window);
 	const struct wlr_box *box = &toplevel->node->rectangle;
 	if (entry == NULL || toplevel->state != NODE_FLOATING || toplevel->maximized) {
 		return;
 	}
-	struct wlr_box waits_on = entry->waits_on;
-	entry->waits_on = (struct wlr_box){0};
+	const struct shale_core_monitor *monitor = monitor_of(toplevel);
+	entry->waits |= monitor == NULL;
+	bool scaled = window->box_monitor_width != 0 &&
+		      (window->box_monitor_width != entry->placed_on.width ||
+		       window->box_monitor_height != entry->placed_on.height);
 	if (wlr_box_equal(box, &entry->placed) ||
-	    (d->monitor != d->home && !wlr_box_empty(&entry->placed) &&
-	     same_centre(box, &entry->placed))) {
+	    (scaled && !wlr_box_empty(&entry->placed) && same_centre(box, &entry->placed))) {
 		return;
 	}
-	struct shale_model *model = &server->model;
-	const struct shale_core_monitor *monitor = shale_core_monitor_find(
-	    model, model->now.windows[shale_id_row(toplevel->core_window)].monitor);
 	if (monitor == NULL) {
-		entry->waits_on = wlr_box_empty(&waits_on) ? d->monitor->rectangle : waits_on;
+		if (wlr_box_empty(&entry->placed_on)) {
+			entry->placed_on = d->monitor->rectangle;
+		}
 		return;
 	}
 	struct wlr_box told = *box;
-	if (!wlr_box_empty(&waits_on)) {
-		told.x += monitor->box.x - waits_on.x;
-		told.y += monitor->box.y - waits_on.y;
+	if (entry->waits) {
+		told.x += monitor->box.x - entry->placed_on.x;
+		told.y += monitor->box.y - entry->placed_on.y;
 	}
-	if (shale_window_set_box(model, toplevel->core_window, to_core(told))) {
-		entry->placed = *box;
+	if (shale_window_set_box(&server->model, toplevel->core_window, to_core(told))) {
+		shale_placement_note(toplevel, *box);
 	}
 }
 
@@ -622,7 +641,7 @@ static void place_box(struct shale_server *server, struct shale_toplevel *toplev
 	bool moved = !wlr_box_equal(&box, &entry->placed);
 	bool resized = !wlr_box_equal(now, &entry->placed) && same_centre(now, &entry->placed);
 	if (toplevel->state != NODE_FULLSCREEN) {
-		entry->placed = box;
+		shale_placement_note(toplevel, box);
 	}
 	if (moved && resized && toplevel->state == NODE_FLOATING && !toplevel->maximized) {
 		/* The client chose this size while it was a guest: it keeps it. */

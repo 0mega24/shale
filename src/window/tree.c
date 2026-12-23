@@ -685,7 +685,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	shale_window_set_fullscreen(&server->model, toplevel->core_window, false);
 	struct wlr_box box = shale_placement_box(toplevel);
 	if (toplevel->floating_entry != NULL) {
-		toplevel->floating_entry->placed = box;
+		shale_placement_note(toplevel, box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
