@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 /* The window model: which screens, workspaces, sections and windows exist (stored), and where each
  * one is now (calculated, in shale_model.now). Every command below updates `now` before it returns.
@@ -260,6 +261,15 @@ static inline struct shale_node *shale_node_find(const struct shale_model *model
 	return shale_table_find(&model->nodes, id);
 }
 
+static inline bool shale_section_is_any(const struct shale_section *section) {
+	return section->own_screen == 0 && strcmp(section->preferences[0], "any") == 0;
+}
+
+/* Nobody used it so far, so it is on no screen. */
+static inline bool shale_section_is_unopened(const struct shale_section *section) {
+	return section->last_screen == 0 && shale_section_is_any(section);
+}
+
 void shale_model_init(struct shale_model *model);
 void shale_model_finish(struct shale_model *model);
 void shale_model_update(struct shale_model *model);
@@ -294,6 +304,8 @@ bool shale_workspace_show(struct shale_model *model, shale_id id);
 /* The focused screen shows a hidden workspace when it is blank and no line lists it. */
 void shale_workspace_fill_blank(struct shale_model *model);
 
+/* An unopened section opens on the focused screen. Each command that uses a section calls this. */
+void shale_section_open(struct shale_model *model, shale_id id);
 /* The section of a workspace that is on the screen, else one that is on another screen, else a
  * parked one. Workspace 0 means all of them. */
 shale_id shale_section_find_for(const struct shale_model *model,

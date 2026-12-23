@@ -241,9 +241,10 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	}
 	struct shale_server *server = toplevel->server;
 	struct wlr_box box = toplevel->node->rectangle;
-	struct shale_desktop *d =
+	struct shale_desktop *there =
 	    shale_desktop_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	if (d == NULL) {
+	struct shale_desktop *d = shale_placement_target(server, there);
+	if (d == NULL || d->monitor != there->monitor) {
 		return;
 	}
 	if (toplevel->floating_entry->desktop != d) {

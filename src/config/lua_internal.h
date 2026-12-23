@@ -101,26 +101,15 @@ struct lua_pending_autostart {
 	char cmd[512];
 };
 
-/* role(name, opts): identity-bound role declaration, staged and handed to
- * workspace_group.c's store as-is. */
-struct lua_pending_role {
+/* One list of workspace(name, list, ...). */
+struct lua_pending_section {
 	struct wl_list link;
 	int module;
-	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	char name[64];
-	char fallback_role[64];
-	enum shale_monitor_role_policy policy;
+	struct shale_section_line line;
+	char where[160]; /* "file:line:" of the call */
 };
 
-/* group(name, {role=desktop, ...}): name -> per-role desktop-name mapping. */
-struct lua_pending_group {
-	struct wl_list link;
-	int module;
-	char name[64];
-	char member_roles[SHALE_MAX_GROUP_MEMBERS][64];
-	char member_desktops[SHALE_MAX_GROUP_MEMBERS][64];
-	int member_count;
-};
+#define SHALE_WORKSPACE_SECTIONS_MAX 16
 
 /* idle(list): the last one wins. */
 struct lua_pending_idle {
@@ -172,8 +161,7 @@ struct shale_lua_pending {
 	struct wl_list profiles;
 	struct wl_list monitors;
 	struct wl_list autostarts;
-	struct wl_list roles;
-	struct wl_list groups;
+	struct wl_list sections;
 	struct wl_list idles;
 	struct wl_list modules;
 	const struct lua_module *last_good; /* the next module load runs this text, not a file */
@@ -212,8 +200,7 @@ ASSERT_ITEM(struct lua_pending_config);
 ASSERT_ITEM(struct lua_pending_profile);
 ASSERT_ITEM(struct lua_pending_monitor);
 ASSERT_ITEM(struct lua_pending_autostart);
-ASSERT_ITEM(struct lua_pending_role);
-ASSERT_ITEM(struct lua_pending_group);
+ASSERT_ITEM(struct lua_pending_section);
 ASSERT_ITEM(struct lua_pending_keep);
 ASSERT_ITEM(struct lua_pending_idle);
 ASSERT_ITEM(struct lua_module);
@@ -317,10 +304,12 @@ void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
 				  const struct lua_pending_keep *keep);
 void shale_lua_keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
 int shale_lua_call_monitor(lua_State *L);
-void shale_lua_keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-int shale_lua_call_role(lua_State *L);
-void shale_lua_keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
-int shale_lua_call_group(lua_State *L);
+void shale_lua_keep_workspace(struct shale_lua_pending *pending,
+			      const struct lua_pending_keep *keep);
+int shale_lua_call_workspace(lua_State *L);
+int shale_lua_call_each(lua_State *L);
+/* Not an error: it can be a port, or a screen that comes later. */
+void shale_lua_warn_unknown_screens(const struct shale_lua_pending *pending);
 int shale_lua_call_monitors(lua_State *L);
 
 /* lua_timers.c */

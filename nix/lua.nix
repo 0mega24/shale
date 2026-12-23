@@ -20,6 +20,12 @@ let
       function "" b.lua
     else
       b.command;
+  section =
+    s:
+    if lib.isList s then
+      s
+    else
+      lib.mkLuaInline "each(${lib.concatMapStringsSep ", " toLua ([ s.each ] ++ s.screens)})";
   each = f: set: lib.concatStrings (lib.mapAttrsToList f set);
 
   flat =
@@ -73,21 +79,8 @@ let
         (clean m)
       ]
     ) cfg.monitors)
-    (each (
-      name: r:
-      call "role" [
-        name
-        (clean r)
-      ]
-    ) cfg.roles)
-    (each (
-      name: g:
-      call "group" [
-        name
-        g
-      ]
-    ) cfg.groups)
-    # After the names of monitors and roles.
+    (lib.concatMapStrings (w: call "workspace" ([ w.name ] ++ map section w.sections)) cfg.workspaces)
+    # After the names of monitors.
     (each (
       scope: s:
       each (

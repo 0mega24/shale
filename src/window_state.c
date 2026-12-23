@@ -146,10 +146,11 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 	struct shale_server *s = top->server;
 	if (enabled && output) {
 		for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
-			if (!m->output || m->output->wlr_output != output || !m->desk) {
+			if (!m->output || m->output->wlr_output != output) {
 				continue;
 			}
-			shale_tree_move_toplevel_to_desktop(s, top, m->desk);
+			shale_tree_move_toplevel_to_desktop(s, top,
+							    shale_placement_open_blank(s, m));
 			break;
 		}
 	}

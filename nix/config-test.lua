@@ -37,10 +37,6 @@ profile("fast", {
   }
 })
 monitor("DEL:U2720Q:ABC123", {
-  ["desktop"] = {
-    "1",
-    "2"
-  },
   ["name"] = "desk",
   ["pos"] = {
     0,
@@ -48,12 +44,13 @@ monitor("DEL:U2720Q:ABC123", {
   },
   ["scale"] = 1.5
 })
-role("primary", {
-  ["identity"] = "DEL:U2720Q:ABC123"
+workspace("2", {
+  "desk"
+}, {
+  "DP-2",
+  "desk"
 })
-group("work", {
-  ["primary"] = "1"
-})
+workspace("1", (each("external", "desk")))
 config_for("desk", "window_gap", 12)
 bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
