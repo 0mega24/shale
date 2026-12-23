@@ -127,6 +127,10 @@ static int watch(void) {
 			status = 1;
 		}
 	}
+	if (ferror(stream)) {
+		perror("read");
+		status = 1;
+	}
 	free(line);
 	fclose(stream);
 	return status;

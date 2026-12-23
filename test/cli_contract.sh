@@ -24,23 +24,36 @@ expect 2 "shalec without subject" -- "$SHALEC_BIN"
 "$SHALE_BIN" stray 2>&1 >/dev/null | grep -q "unexpected argument 'stray'" ||
 	fail "shale names the stray argument on stderr"
 
-# The end of the stream and a read error are not the same (shale-y41.6.1). The peer accepts a
-# subscription, sends one event and closes; it closes at once on any other command.
+# The end of an answer and a read error are not the same (shale-y41.6.1). The peer answers "query" and closes at
+# once on any other command. A watch gets one line. The first one ends well. The peer closes on the second one before
+# it has read the request, which is a read error.
 DIR=$(mktemp -d)
 trap 'kill "$PEER_PID" 2>/dev/null; rm -rf "$DIR"' EXIT
-export SHALE_SOCKET="$DIR/peer"
-python3 - "$SHALE_SOCKET" <<'EOF' &
-import os, socket, sys
-server = socket.socket(socket.AF_UNIX)
-server.bind(sys.argv[1] + ".new")
-server.listen()
-os.rename(sys.argv[1] + ".new", sys.argv[1])
+export SHALE_SOCKET="$DIR/peer" SHALE_STREAM="$DIR/stream"
+python3 - "$SHALE_SOCKET" "$SHALE_STREAM" <<'EOF' &
+import os, select, socket, sys, threading
+def listen(path):
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(path + ".new")
+    server.listen()
+    os.rename(path + ".new", path)
+    return server
+stream, server = listen(sys.argv[2]), listen(sys.argv[1])
+def watched():
+    for ends_well in (True, False):
+        conn = stream.accept()[0]
+        select.select([conn], [], [])  # the request is there
+        if ends_well:
+            conn.recv(4096)
+        conn.sendall(b"line\n")
+        conn.close()
+threading.Thread(target=watched, daemon=True).start()
 while True:
     conn = server.accept()[0]
     head = conn.recv(4, socket.MSG_WAITALL)
     try:
-        if conn.recv(int.from_bytes(head, "little"), socket.MSG_WAITALL) == b"subscribe\0":
-            conn.sendall(bytes(5) + b"event\n")
+        if conn.recv(int.from_bytes(head, "little"), socket.MSG_WAITALL) == b"query\0":
+            conn.sendall(b"\0\6\0\0\0answer")
     except OSError:
         pass  # shalec stopped at its first read
     conn.close()
@@ -56,12 +69,13 @@ reads() {
 		{ echo "FAIL: $6, read $4 fails with $5: exit $got, '$out', '$(cat "$DIR/err")'"; bad=1; }
 }
 bad=0 EINTR=4 EIO=5
-reads 0 event none 0 0 subscribe
-reads 0 event none 1 $EINTR subscribe
-reads 0 event none 3 $EINTR subscribe
-reads 1 '' 'Input/output error' 1 $EIO subscribe
-reads 1 '' 'Input/output error' 3 $EIO subscribe
-reads 1 event 'Input/output error' 4 $EIO subscribe
-reads 1 '' 'connection closed before response' 0 0 query
+reads 0 answer none 0 0 query
+reads 0 answer none 1 $EINTR query
+reads 0 answer none 3 $EINTR query
+reads 1 '' 'Input/output error' 1 $EIO query
+reads 1 '' 'Input/output error' 3 $EIO query
+reads 1 '' 'connection closed before response' 0 0 wm
+reads 0 line none 0 0 watch
+reads 1 line 'Connection reset' 0 0 watch
 [ "$bad" = 0 ] || exit 1
 echo "cli contract OK"

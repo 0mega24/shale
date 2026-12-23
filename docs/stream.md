@@ -13,7 +13,7 @@ leaves the first one alone. A file that a crash left behind is replaced.
 
 ## Messages
 
-`shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it.
+`shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it or the connection broke.
 
 One JSON object on each line, in valid UTF-8. An invalid byte in a title becomes U+FFFD, and a text is cut
 at 2048 bytes. This is a whole exchange on one screen, and `test/contract/stream_example.py` replays it.
