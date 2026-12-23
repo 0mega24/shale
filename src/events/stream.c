@@ -9,6 +9,7 @@
 
 #include "events/events.h"
 #include "ipc.h"
+#include "ipc/socket_path.h"
 #include "ipc/wire.h"
 
 /* The event stream: one JSON object on each line, docs/stream.md. A client that does not read has
@@ -16,7 +17,6 @@
  * newest state, so its memory does not grow with the number of changes. Nor does it with the number
  * of commands: shale takes the next line only after it wrote the answer to the last one. */
 
-#define SOCKET_NAME "shale-stream"
 #define MAX_CLIENTS 64
 #define MAX_LINE ((size_t)64 * 1024)
 
@@ -338,7 +338,7 @@ bool shale_stream_init(struct shale_server *server) {
 	struct shale_events *events = server->events;
 	struct shale_stream *stream = shale_xcalloc(1, sizeof(*stream));
 	wl_list_init(&stream->clients);
-	stream->fd = shale_listen(SOCKET_NAME, stream->path, sizeof(stream->path));
+	stream->fd = shale_listen(STREAM_SOCKET_NAME, stream->path, sizeof(stream->path));
 	if (stream->fd < 0) {
 		free(stream);
 		return false;

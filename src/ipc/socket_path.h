@@ -5,8 +5,9 @@
 
 #include <stdlib.h>
 
-/* Both sides must agree on the file name. */
+/* Both sides must agree on the file names. */
 #define IPC_SOCKET_NAME "shale-socket"
+#define STREAM_SOCKET_NAME "shale-stream"
 
 static inline const char *ipc_runtime_dir(void) {
 	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");

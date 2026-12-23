@@ -3,8 +3,7 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-The stream grows during stage 2. Today it has screens, workspaces, sections, windows, the
-focus and the session.
+It has the screens, workspaces, sections and windows, the focus and the session.
 
 ## Socket
 
@@ -14,22 +13,38 @@ leaves the first one alone. A file that a crash left behind is replaced.
 
 ## Messages
 
+`shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it.
+
 One JSON object on each line, in valid UTF-8. An invalid byte in a title becomes U+FFFD, and a text is cut
-at 2048 bytes.
+at 2048 bytes. This is a whole exchange on one screen, and `test/contract/stream_example.py` replays it.
+Long lines are wrapped here.
 
 ```
 shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
 client: {"type":"watch"}
-shale:  {"type":"full","revision":41,"screens":{"1":{...}},"workspaces":{"4":{...}},"sections":{"2":{...}},
-         "windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2},"session":{...}}
-shale:  {"type":"patch","revision":42,"windows":{"7":{...},"9":null}}
-shale:  {"type":"patch","revision":43,"focus":{"window":null,"screen":1,"section":3}}
-client: {"type":"do","id":1,"args":["node","7","-f"]}
-shale:  {"type":"patch","revision":44,"focus":{"window":7,"screen":1,"section":2}}
-shale:  {"type":"done","id":1,"ok":true,"output":"","revision":44}
-client: {"type":"do","id":2,"args":["node","99","-f"]}
-shale:  {"type":"done","id":2,"ok":false,"error":"no matching node to focus","revision":44}
-shale:  {"type":"error","message":"not a JSON object"}
+shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","role":"","connected":true,"primary":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "scale":1.0,"transform":"normal"}},
+         "workspaces":{"2":{"id":2,"name":"1"},"3":{"id":3,"name":"2"}},
+         "sections":{"2":{"id":2,"name":"1","workspace":2,"screen":1,"order":0,"layout":"tiled","shown":true},
+         "3":{"id":3,"name":"2","workspace":3,"screen":1,"order":1,"layout":"tiled","shown":false}},
+         "windows":{},"focus":{"window":null,"screen":1,"section":2},
+         "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
+# an editor opens
+shale:  {"type":"patch","revision":2,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
+         "screen":1,"node":1,"mode":"tiled","fullscreen":false,"maximized":false,"visible":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}},
+         "focus":{"window":1,"screen":1,"section":2}}
+client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
+shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
+         "screen":1,"node":1,"mode":"tiled","fullscreen":true,"maximized":false,"visible":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}}}
+shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
+client: {"type":"do","id":"b","args":["node","99","-f"]}
+shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
+# the editor closes
+shale:  {"type":"patch","revision":4,"windows":{"1":null},"focus":{"window":null,"screen":1,"section":2}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
