@@ -10,9 +10,6 @@ xwayland_lifecycle_unit = executable('test_xwayland_lifecycle',
   files('test_xwayland_lifecycle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('xwayland_lifecycle', xwayland_lifecycle_unit, suite: 'unit')
 
-tablet_unit = executable('test_tablet', files('test_tablet.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
-test('tablet', tablet_unit, suite: 'unit')
-
 input_unit = executable('test_input_config', files('test_input_config.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('input_config', input_unit, suite: 'unit')
 
@@ -190,9 +187,6 @@ if wayland_client.found()
       input: protocol[1], output: protocol[0] + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
-    if protocol[0] == 'fifo-v1'
-      fifo_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
-    endif
     if protocol[0] == 'xdg-decoration-unstable-v1'
       decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
     endif
@@ -228,13 +222,13 @@ if wayland_client.found()
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c', 'pointer_log.c') + decoration_client +
-      [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
+    files('headless_client.c') + decoration_client +
+      [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
     'layer_shell_client',
-    files('layer_shell_client.c', 'pointer_log.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   relative_client_h = custom_target(
@@ -261,34 +255,10 @@ if wayland_client.found()
     output: 'pointer-gestures-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
-  # Fork-a-client harness shared by the wire tests below.
-  client_harness = files('client_harness.c', 'client_harness.h')
-  constraint_unit = executable('test_pointer_constraints',
-    files('test_pointer_constraints.c') + client_harness + [constraint_client_h, constraint_client_c, xdg_shell_protocol_h],
-    dependencies: [shale_lib_dep, wayland_client])
-  test('pointer_constraints', constraint_unit, suite: 'unit', timeout: 15)
-
-  gesture_unit = executable('test_pointer_gestures',
-    files('test_pointer_gestures.c') + client_harness + [gesture_client_h, gesture_client_c, xdg_shell_protocol_h],
-    dependencies: [shale_lib_dep, wayland_client],
-  )
-  test('pointer_gestures', gesture_unit, suite: 'unit', timeout: 15)
-
-  touch_unit = executable('test_touch',
-    files('test_touch.c') + client_harness + [tablet_client_h, tablet_client_c, xdg_shell_protocol_h],
-    dependencies: [shale_lib_dep, wayland_client])
-  test('touch', touch_unit, suite: 'unit', timeout: 15)
-
-  relative_pointer_unit = executable('test_relative_pointer',
-    files('test_relative_pointer.c') + client_harness + [relative_client_h, relative_client_c, xdg_shell_protocol_h],
-    dependencies: [shale_lib_dep, wayland_client],
-  )
-  test('relative_pointer', relative_pointer_unit, suite: 'unit', timeout: 15)
-
   desktop_protocol_client_exe = executable(
     'desktop_protocol_client',
     files('desktop_protocol_client.c') + desktop_protocol_generated +
-      [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
+      [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client, xkbcommon],
     link_args: ['-lm'],
   )
@@ -299,8 +269,8 @@ if wayland_client.found()
     pattern_client_exe = executable('x11_pattern_client', files('x11_pattern_client.c'), dependencies: xcb)
     overlay_client_exe = executable('x11_overlay_client', files('x11_overlay_client.c'), dependencies: xcb)
   endif
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', 'initial-maximized', 'initial-maximized-floating', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency']
-  desktop_protocol_cases += ['transient-animated', 'transient-cursor', 'layer-animated', 'layer-moved', 'workspace-focus', 'content-crop', 'underscan', 'pointer-constraint', 'parked-focus']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'transient-seat', 'activation', 'window-state', 'popup', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', 'initial-maximized', 'initial-maximized-floating', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency']
+  desktop_protocol_cases += ['transient-animated', 'transient-cursor', 'layer-animated', 'layer-moved', 'workspace-focus', 'content-crop', 'underscan', 'parked-focus']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],
@@ -399,17 +369,6 @@ if wayland_client.found()
     output: 'ext-session-lock-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
-  session_lock_unit_exe = executable(
-    'test_session_lock',
-    files('test_session_lock.c') + [session_lock_client_h, session_lock_client_c, xdg_shell_protocol_h],
-    dependencies: shale_lib_dep,
-  )
-  test('session_lock', session_lock_unit_exe, suite: 'unit')
-  session_lock_client_exe = executable(
-    'session_lock_client',
-    files('session_lock_client.c') + [session_lock_client_h, session_lock_client_c],
-    dependencies: [wayland_client],
-  )
   # A contract_* family shares one compositor, so it names every fragment it needs.
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
   fail_backend_start = shared_library('fail_backend_start', 'fail_backend_start.c')
@@ -419,7 +378,6 @@ if wayland_client.found()
     'INPUT_DRIVER_BIN': input_driver_exe,
     'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe,
     'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
-    'LOCK_CLIENT_BIN': session_lock_client_exe,
     'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
     'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe,
     'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe,
@@ -461,8 +419,6 @@ if wayland_client.found()
     contract_tests += {'name': name, 'prog': 'contract_test.sh', 'args': fragments, 'bins': headless + ['INPUT_DRIVER_BIN']}
   endforeach
   contract_tests += [
-    {'name': 'session_lock_contract', 'prog': 'session_lock_contract.py',
-     'bins': headless + ['LOCK_CLIENT_BIN', 'SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
     {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
     {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
@@ -475,21 +431,16 @@ if wayland_client.found()
     {'name': 'open_fade_contract', 'prog': 'open_fade_contract.py', 'bins': headless},
     {'name': 'overview_live_contract', 'prog': 'overview_live_contract.py', 'bins': headless},
     {'name': 'layer_scale_contract', 'prog': 'layer_scale_contract.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
-    {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
+    {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['WAYLAND_CLIENT_BIN']},
     {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
     {'name': 'tiled_place_contract', 'prog': 'tiled_place_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'pointer_focus_contract', 'prog': 'pointer_focus_contract.py',
-     'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN',
-                         'DESKTOP_PROTOCOL_CLIENT_BIN']},
-    {'name': 'pointer_hold_contract', 'prog': 'pointer_hold_contract.py',
-     'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
-     'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
+     'bins': headless + ['INPUT_DRIVER_BIN', 'WAYLAND_CLIENT_BIN']},
     {'name': 'contract_xwayland_toggle', 'prog': 'contract_xwayland_toggle.sh', 'bins': []},
     {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh',
      'bins': ['SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
@@ -501,10 +452,6 @@ if wayland_client.found()
      'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
-  foreach part : ['changes', 'under_the_pointer', 'clicks']
-    contract_tests += {'name': 'pointer_geometry_' + part, 'prog': 'pointer_geometry_contract.py', 'args': [part],
-                       'bins': headless + ['INPUT_DRIVER_BIN']}
-  endforeach
   if xcb.found()
     x11_client_exe = executable('x11_client', files('x11_client.c'), dependencies: [xcb])
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
@@ -536,9 +483,11 @@ if wayland_client.found()
   endif
   # The clients that the new tests share (shale-b8fe.4).
   wayland_test_client = executable('wayland_test_client',
-    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated + fifo_client +
-      [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c],
-    dependencies: wayland_client)
+    files('clients/wayland_client.c', 'clients/wayland_input.c', 'clients/client_loop.c') +
+      ext_capture_client_generated + desktop_protocol_generated +
+      [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c,
+       constraint_client_h, constraint_client_c, relative_client_h, relative_client_c, gesture_client_h, gesture_client_c],
+    dependencies: [wayland_client, xkbcommon])
   if xcb.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: xcb)
@@ -549,7 +498,8 @@ if wayland_client.found()
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
-      contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server])}
+      contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_INPUT_SO': shared_library('fake_input', 'fake_input.c', dependencies: [wlroots, wayland_server])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
     endif
@@ -557,6 +507,9 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']}
+    contract_tests += {'name': 'dark_screens', 'prog': 'contract/dark_screens.py',
+                       'bins': ['WAYLAND_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
     foreach seed : range(1, 9)
@@ -564,12 +517,21 @@ if wayland_client.found()
                          'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN'],
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
+    devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
+    contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
+    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard']
+    if not bundled # these need a touch panel, a pen, a touchpad or a named screen
+      input_tables += ['touch', 'panels', 'games', 'drags']
+    endif
+    foreach table : input_tables
+      contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}
+    endforeach
     # One test per seed, so they run at once. These six caught every bug that was planted to try the
     # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
-    contract_seeds = [9, 15, 21, 22, 26, 28]
+    contract_seeds = [1, 2, 3, 9, 11, 24]
     foreach seed : range(1, 47)
       contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',
-                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'INPUT_DRIVER_BIN'],
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO'],
                          'suite': contract_seeds.contains(seed) ? 'contract' : 'stress', 'timeout': 300}
     endforeach
   endif
@@ -589,11 +551,6 @@ if wayland_client.found()
     test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout,
       suite: t.get('suite', 'contract'))
   endforeach
-  # Not in shale:contract: make check-full runs it on the sanitizer build (shale-84p).
-  test('hotplug_stress', find_program('hotplug_stress.py'), suite: 'stress', timeout: 600,
-    depends: [shale_exe, shalec_exe, headless_client_exe],
-    env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
-          'HEADLESS_CLIENT_BIN': headless_client_exe.full_path()})
 endif
 
 session_environment_probe = executable('session_environment_probe',

@@ -214,12 +214,95 @@ void shale_output_schedule_all_frames(struct shale_server *server) {
 	}
 }
 
-static bool commit_power(struct shale_output *output, bool enabled) {
+/* The advertised mode for a request: the nearest rate within 0.5 Hz (a "120 Hz" mode is often
+ * 119.88 or 119.999). Without a rate the preferred mode, then the highest rate. */
+static struct wlr_output_mode *find_mode(struct wlr_output *output,
+					 const struct shale_output_config *config) {
+	struct wlr_output_mode *mode, *match = NULL;
+	wl_list_for_each(mode, &output->modes, link) {
+		if (mode->width != config->width || mode->height != config->height) {
+			continue;
+		}
+		if (config->refresh_mhz > 0) {
+			int off = abs(mode->refresh - config->refresh_mhz);
+			if (off <= 500 &&
+			    (match == NULL || off < abs(match->refresh - config->refresh_mhz))) {
+				match = mode;
+			}
+		} else if (match == NULL || (mode->preferred && !match->preferred) ||
+			   (mode->preferred == match->preferred &&
+			    mode->refresh > match->refresh)) {
+			match = mode;
+		}
+	}
+	return match;
+}
+
+static void set_mode(struct wlr_output_state *state, struct wlr_output *output,
+		     const struct shale_output_config *config) {
+	struct wlr_output_mode *match = find_mode(output, config);
+	if (match != NULL) {
+		wlr_output_state_set_mode(state, match);
+	} else {
+		wlr_output_state_set_custom_mode(state, config->width, config->height,
+						 config->refresh_mhz);
+	}
+}
+
+struct shale_output *shale_output_from_wlr(struct shale_server *server,
+					   const struct wlr_output *wlr_output) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->wlr_output == wlr_output) {
+			return output;
+		}
+	}
+	return NULL;
+}
+
+/* Also while it is dark, by idle or by a power client: then it keeps its monitor and its windows.
+ */
+bool shale_output_in_use(const struct shale_output *output) {
+	return output->wlr_output->enabled || output->monitor != NULL ||
+	       output->mirror_source != NULL;
+}
+
+static bool commit_enabled(struct shale_output *output, bool enabled, bool with_mode) {
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
 	wlr_output_state_set_enabled(&state, enabled);
+	if (with_mode) {
+		set_mode(&state, output->wlr_output,
+			 &(struct shale_output_config){.width = output->wake_width,
+						       .height = output->wake_height,
+						       .refresh_mhz = output->wake_refresh_mhz});
+	}
 	bool ok = wlr_output_commit_state(output->wlr_output, &state);
 	wlr_output_state_finish(&state);
+	return ok;
+}
+
+/* With the mode that it was given while it was dark. If the screen refuses that, with the old one.
+ */
+static bool wake(struct shale_output *output) {
+	bool with_mode = output->wake_width > 0;
+	bool ok = commit_enabled(output, true, with_mode);
+	if (!ok && with_mode) {
+		shale_log_error("mode %dx%d rejected for %s", output->wake_width,
+				output->wake_height, output->wlr_output->name);
+		ok = commit_enabled(output, true, false);
+	}
+	output->wake_width = 0;
+	if (ok && with_mode) {
+		/* The layout follows a new size by itself; a new refresh rate alone is no change to
+		 * it. */
+		shale_output_management_update(output->server);
+	}
+	return ok;
+}
+
+static bool commit_power(struct shale_output *output, bool enabled) {
+	bool ok = enabled ? wake(output) : commit_enabled(output, false, false);
 	if (!ok) {
 		shale_log_error("output power change rejected for %s", output->wlr_output->name);
 	} else if (enabled) {
@@ -259,6 +342,18 @@ bool shale_output_power_tick(struct shale_output *output, uint32_t now) {
 		output->power_overlay = NULL;
 	}
 	return output->power_animation.active || output->power_off_pending;
+}
+
+/* The output is disabled: no input wakes it, and it is not black when it is enabled again. */
+void shale_output_forget_power(struct shale_output *output) {
+	output->idle_power_off = false;
+	output->power_off_pending = false;
+	output->power_animation.active = false;
+	output->wake_width = 0;
+	if (output->power_overlay != NULL) {
+		wlr_scene_node_destroy(&output->power_overlay->node);
+		output->power_overlay = NULL;
+	}
 }
 
 void shale_output_set_power(struct shale_output *output, bool enabled) {
@@ -373,9 +468,9 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 	if (output->mirror_region) {
 		/* A region mirror stays out of the layout; only remember where
 		 * it was moved so the overlap reconcile can re-evaluate it. */
-		if (!output->wlr_output->enabled) {
+		if (!enabled) {
 			shale_output_unmirror(server, output);
-		} else if (enabled) {
+		} else {
 			if (has_position) {
 				output->mirror_x = x;
 				output->mirror_y = y;
@@ -409,30 +504,6 @@ static void place_auto(struct shale_server *server, struct shale_output *output)
 	}
 }
 
-/* The advertised mode for a request: the nearest rate within 0.5 Hz (a "120 Hz" mode is often
- * 119.88 or 119.999). Without a rate the preferred mode, then the highest rate. */
-static struct wlr_output_mode *find_mode(struct wlr_output *output,
-					 const struct shale_output_config *config) {
-	struct wlr_output_mode *mode, *match = NULL;
-	wl_list_for_each(mode, &output->modes, link) {
-		if (mode->width != config->width || mode->height != config->height) {
-			continue;
-		}
-		if (config->refresh_mhz > 0) {
-			int off = abs(mode->refresh - config->refresh_mhz);
-			if (off <= 500 &&
-			    (match == NULL || off < abs(match->refresh - config->refresh_mhz))) {
-				match = mode;
-			}
-		} else if (match == NULL || (mode->preferred && !match->preferred) ||
-			   (mode->preferred == match->preferred &&
-			    mode->refresh > match->refresh)) {
-			match = mode;
-		}
-	}
-	return match;
-}
-
 bool shale_output_parse_mode(const char *text, struct shale_output_config *config) {
 	int width, height, end = 0;
 	double rate = 0;
@@ -458,6 +529,63 @@ bool shale_output_parse_mode(const char *text, struct shale_output_config *confi
 	return true;
 }
 
+/* A dark output that the configuration does not disable stays dark. */
+static bool stays_dark(const struct shale_output *output, const struct wlr_output_state *state) {
+	bool disables = (state->committed & WLR_OUTPUT_STATE_ENABLED) != 0 && !state->enabled;
+	return output != NULL && !output->wlr_output->enabled && shale_output_in_use(output) &&
+	       !disables;
+}
+
+static void keep_mode(struct shale_output *output, const struct wlr_output_state *state) {
+	if (state->mode_type == WLR_OUTPUT_STATE_MODE_FIXED) {
+		output->wake_width = state->mode->width;
+		output->wake_height = state->mode->height;
+		output->wake_refresh_mhz = state->mode->refresh;
+	} else {
+		output->wake_width = state->custom_mode.width;
+		output->wake_height = state->custom_mode.height;
+		output->wake_refresh_mhz = state->custom_mode.refresh;
+	}
+}
+
+/* wlroots takes a scale and a transform for a dark output, but a mode only together with the power.
+ * So the test has both, and the mode waits until the output wakes. */
+bool shale_output_commit_states(struct shale_server *server,
+				struct wlr_backend_output_state *states, size_t count,
+				bool test_only) {
+	if (count == 0) {
+		return true;
+	}
+	for (size_t i = 0; i < count; i++) {
+		struct wlr_output_state *state = &states[i].base;
+		if ((state->committed & WLR_OUTPUT_STATE_MODE) != 0 &&
+		    stays_dark(shale_output_from_wlr(server, states[i].output), state)) {
+			wlr_output_state_set_enabled(state, true);
+		}
+	}
+	if (server->backend == NULL || !wlr_backend_test(server->backend, states, count)) {
+		return false;
+	}
+	if (test_only) {
+		return true;
+	}
+	for (size_t i = 0; i < count; i++) {
+		struct wlr_output_state *state = &states[i].base;
+		struct shale_output *output = shale_output_from_wlr(server, states[i].output);
+		if (!stays_dark(output, state)) {
+			continue;
+		}
+		if ((state->committed & WLR_OUTPUT_STATE_MODE) != 0) {
+			keep_mode(output, state);
+		}
+		/* shortcut: adaptive sync is dropped here, keep it too when shale has a setting for
+		 * it. */
+		state->committed &= ~(uint32_t)(WLR_OUTPUT_STATE_ENABLED | WLR_OUTPUT_STATE_MODE |
+						WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED);
+	}
+	return wlr_backend_commit(server->backend, states, count);
+}
+
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen) {
 	struct shale_output *outputs[] = {output};
@@ -479,7 +607,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 	int enabled_count = 0;
 	struct shale_output *candidate;
 	wl_list_for_each(candidate, &server->outputs, link) {
-		bool enabled = candidate->wlr_output->enabled;
+		bool enabled = shale_output_in_use(candidate);
 		for (size_t i = 0; i < count; i++) {
 			if (outputs[i] == candidate && configs[i].has_enabled) {
 				enabled = configs[i].enabled;
@@ -505,7 +633,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			continue;
 		}
 		bool enabled =
-		    config->has_enabled ? config->enabled : outputs[i]->wlr_output->enabled;
+		    config->has_enabled ? config->enabled : shale_output_in_use(outputs[i]);
 		struct wlr_backend_output_state *state = &states[state_count++];
 		state->output = outputs[i]->wlr_output;
 		wlr_output_state_init(&state->base);
@@ -513,14 +641,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			wlr_output_state_set_enabled(&state->base, config->enabled);
 		}
 		if (enabled && config->has_mode) {
-			struct wlr_output_mode *match = find_mode(state->output, config);
-			if (match != NULL) {
-				wlr_output_state_set_mode(&state->base, match);
-			} else {
-				wlr_output_state_set_custom_mode(&state->base, config->width,
-								 config->height,
-								 config->refresh_mhz);
-			}
+			set_mode(&state->base, state->output, config);
 		}
 		if (enabled && config->has_scale) {
 			wlr_output_state_set_scale(&state->base,
@@ -530,12 +651,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			wlr_output_state_set_transform(&state->base, config->transform);
 		}
 	}
-	bool ok = true;
-	if (state_count > 0) {
-		ok = server->backend != NULL &&
-		     wlr_backend_test(server->backend, states, state_count) &&
-		     wlr_backend_commit(server->backend, states, state_count);
-	}
+	bool ok = shale_output_commit_states(server, states, state_count, false);
 	for (size_t i = 0; i < state_count; i++) {
 		wlr_output_state_finish(&states[i].base);
 	}
@@ -549,9 +665,12 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 	for (int enabled_pass = 1; enabled_pass >= 0; enabled_pass--) {
 		for (size_t i = 0; i < count; i++) {
 			bool enabled = configs[i].has_enabled ? configs[i].enabled
-							      : outputs[i]->wlr_output->enabled;
+							      : shale_output_in_use(outputs[i]);
 			if (enabled != (enabled_pass != 0)) {
 				continue;
+			}
+			if (!enabled) {
+				shale_output_forget_power(outputs[i]);
 			}
 			shale_output_sync_configuration(server, outputs[i], enabled,
 							configs[i].has_position, configs[i].x,

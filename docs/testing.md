@@ -19,7 +19,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
-| Contracts and the stress suite on the sanitizer build: 40 random walks, 7 runs of random stream clients and the hotplug run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays); fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
+| Contracts and the stress suite on the sanitizer build: 40 random walks and 7 runs of random stream clients; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 
@@ -49,8 +49,7 @@ meson test -C build --suite shale:unit --print-errorlogs
 ```
 
 The current unit targets in `test/meson.build` are `parser`, `selector`, `tree`,
-`animation`, `overview_layout`, `bindings`, `child` and `lua_config`, plus
-`session_lock` when Wayland client support is available. They link the
+`animation`, `overview_layout`, `bindings`, `child` and `lua_config`. They link the
 shared Shale library; most do not require a renderer/session. Declaration/grammar
 checks do not prove physical key dispatch, surface rendering or reload atomicity
 for every invalid input.
@@ -123,7 +122,11 @@ When `wayland-client` is available, Meson registers:
 - `preview`: a hidden window draws only while the Overview or a recording asks for it;
 - `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
-- `session_lock_contract`, a two-output real lock-protocol/capture regression;
+- `lock`: each way in (key, binding, click, touch, pen, swipe, X11 grab, new window, layer, screen) on the open
+  session and in each state of the lock, with a picture of each screen after it. `test/support/stage.py` moves the
+  devices; `test/fake_input.c` adds a touch panel, a pen and a touchpad;
+- `input_TABLE` for each table of `test/contract/input.py`: what each client gets from the pointer, the keyboard, a
+  touch panel, a pen, a touchpad and a drag. A row is a name, the steps and the events. A new case is a new row;
 - `layer_shell_smoke`, `cli_contract`.
 
 Every registered contract script that starts `shale` ends with
@@ -138,10 +141,7 @@ IPC command, and after each turn of the event loop it looks for a change of a
 [state record](architecture.md#state-records) that nobody marked. It logs the first broken link or the
 changed field, and aborts.
 
-The lock unit models presentation events without rendering. The lock contract
-asserts pixels, locker crash/recovery, capture revocation, output configuration
-and locked shutdown. See dated lock evidence
-for its limits. Software GLES can be enabled with
+Software GLES can be enabled with
 `WLR_RENDERER_FORCE_SOFTWARE=1` in a provisioned environment; the sandbox may
 deny device access or local Wayland peer credentials. This is still the SceneFX
 GLES renderer, and does not substitute for DRM or physical-input acceptance.

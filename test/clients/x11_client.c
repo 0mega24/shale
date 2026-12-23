@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The X11 client of the tests. client_loop.h describes how a test talks to it.
- *   open NAME [fixed]   a window with this class; fixed: of one size, so it floats    -> mapped
- * NAME unmap NAME          takes the window off the screen; open shows it again close NAME destroys
- * it, as an answer to WM_DELETE_WINDOW too              -> closed NAME X11 tells the window manager
- * later: after ok the test waits until shale has the window. */
+ *
+ * - open NAME [fixed]: a window with this class; fixed: of one size, so it floats. Says mapped
+ * NAME.
+ * - unmap NAME: takes the window off the screen; open shows it again.
+ * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
+ * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
+ *
+ * With listen, each event: press|release NAME X Y, focus|unfocus NAME, key NAME
+ * CODE STATE. X11 tells the window manager later: after ok the test waits until shale has the
+ * window. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <xcb/xcb.h>
@@ -20,6 +27,7 @@ static xcb_connection_t *connection;
 static xcb_screen_t *screen;
 static struct window *windows;
 static xcb_atom_t protocols, delete_window;
+static bool listening;
 
 static xcb_atom_t atom(const char *name) {
 	xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(
@@ -53,11 +61,17 @@ static void window_create(const char *name, bool fixed) {
 	if (w == NULL) {
 		fail("out of memory");
 	}
-	strncpy(w->name, name, sizeof(w->name) - 1);
+	snprintf(w->name, sizeof(w->name), "%s", name);
 	w->id = xcb_generate_id(connection);
 	w->next = windows;
 	windows = w;
-	const uint32_t values[] = {screen->white_pixel, XCB_EVENT_MASK_STRUCTURE_NOTIFY};
+	const uint32_t values[] = {
+	    screen->white_pixel,
+	    XCB_EVENT_MASK_STRUCTURE_NOTIFY |
+		(listening ? XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
+				 XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
+				 XCB_EVENT_MASK_FOCUS_CHANGE
+			   : 0)};
 	xcb_create_window(connection, XCB_COPY_FROM_PARENT, w->id, screen->root, 40, 50, 200, 150,
 			  0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
@@ -84,7 +98,8 @@ static void window_create(const char *name, bool fixed) {
 
 static bool run_command(int argc, char **argv) {
 	if (argc < 2) {
-		return strcmp(argv[0], "sync") == 0;
+		listening = listening || strcmp(argv[0], "listen") == 0;
+		return listening || strcmp(argv[0], "sync") == 0;
 	}
 	if (strcmp(argv[0], "open") == 0) {
 		if (*find_window(argv[1], 0) == NULL) {
@@ -101,10 +116,50 @@ static bool run_command(int argc, char **argv) {
 		xcb_unmap_window(connection, (*w)->id);
 	} else if (strcmp(argv[0], "close") == 0) {
 		window_destroy(w);
+	} else if (strcmp(argv[0], "grab") == 0) {
+		xcb_grab_pointer(connection, 1, (*w)->id,
+				 XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE,
+				 XCB_GRAB_MODE_ASYNC, XCB_GRAB_MODE_ASYNC, XCB_NONE, XCB_NONE,
+				 XCB_CURRENT_TIME);
+		xcb_grab_keyboard(connection, 1, (*w)->id, XCB_CURRENT_TIME, XCB_GRAB_MODE_ASYNC,
+				  XCB_GRAB_MODE_ASYNC);
+	} else if (strcmp(argv[0], "ungrab") == 0) {
+		xcb_ungrab_pointer(connection, XCB_CURRENT_TIME);
+		xcb_ungrab_keyboard(connection, XCB_CURRENT_TIME);
 	} else {
 		return false;
 	}
 	return true;
+}
+
+/* The events of the pointer and the keyboard have one shape. */
+static void say_input(int type, xcb_generic_event_t *event) {
+	static const char *const names[] = {
+	    [XCB_BUTTON_PRESS] = "press", [XCB_BUTTON_RELEASE] = "release",
+	    [XCB_KEY_PRESS] = "key",	  [XCB_KEY_RELEASE] = "key",
+	    [XCB_FOCUS_IN] = "focus",	  [XCB_FOCUS_OUT] = "unfocus"};
+	const size_t count = sizeof(names) / sizeof(names[0]);
+	if ((size_t)type >= count || names[type] == NULL) {
+		return;
+	}
+	bool focus = type == XCB_FOCUS_IN || type == XCB_FOCUS_OUT;
+	xcb_button_press_event_t *e = (void *)event;
+	struct window *w =
+	    *find_window(NULL, focus ? ((xcb_focus_in_event_t *)event)->event : e->event);
+	if (w == NULL) {
+		return;
+	}
+	if (focus) { /* not when only the pointer enters or leaves, or for a grab */
+		xcb_focus_in_event_t *f = (void *)event;
+		if (f->detail < XCB_NOTIFY_DETAIL_POINTER && f->mode != XCB_NOTIFY_MODE_GRAB &&
+		    f->mode != XCB_NOTIFY_MODE_UNGRAB) {
+			say("%s %s", names[type], w->name);
+		}
+	} else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
+		say("key %s %u %d", w->name, e->detail - 8, type == XCB_KEY_PRESS);
+	} else {
+		say("%s %s %d %d", names[type], w->name, e->event_x, e->event_y);
+	}
 }
 
 static void prepare(void) {
@@ -126,6 +181,8 @@ static void prepare(void) {
 			if (*w != NULL && message->data.data32[0] == delete_window) {
 				window_destroy(w);
 			}
+		} else {
+			say_input(type, event);
 		}
 		free(event);
 	}

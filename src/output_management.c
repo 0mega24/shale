@@ -8,17 +8,6 @@
 
 #include "shale.h"
 
-static struct shale_output *output_for_wlr(struct shale_server *server,
-					   struct wlr_output *wlr_output) {
-	struct shale_output *output;
-	wl_list_for_each(output, &server->outputs, link) {
-		if (output->wlr_output == wlr_output) {
-			return output;
-		}
-	}
-	return NULL;
-}
-
 void shale_output_management_update(struct shale_server *server) {
 	shale_capture_answer_waiting(server);
 	if (server->output_manager == NULL || wl_list_empty(&server->outputs)) {
@@ -40,6 +29,7 @@ void shale_output_management_update(struct shale_server *server) {
 			shale_log_error("failed to create output-management head");
 			return;
 		}
+		head->state.enabled = shale_output_in_use(output);
 		if (output->monitor != NULL) {
 			head->state.x = output->monitor->rectangle.x;
 			head->state.y = output->monitor->rectangle.y;
@@ -54,11 +44,14 @@ void shale_output_management_update(struct shale_server *server) {
 
 static void apply_layout_head(struct shale_server *server,
 			      struct wlr_output_configuration_head_v1 *head) {
-	struct shale_output *output = output_for_wlr(server, head->state.output);
+	struct shale_output *output = shale_output_from_wlr(server, head->state.output);
 	if (output == NULL) {
 		return;
 	}
 
+	if (!head->state.enabled) {
+		shale_output_forget_power(output);
+	}
 	bool was_unbound = output->monitor == NULL;
 	shale_output_sync_configuration(server, output, head->state.enabled, true, head->state.x,
 					head->state.y);
@@ -87,7 +80,7 @@ static bool commit_configuration(struct shale_server *server,
 	int enabled_count = 0;
 	struct shale_output *projected_output;
 	wl_list_for_each(projected_output, &server->outputs, link) {
-		bool enabled = projected_output->wlr_output->enabled;
+		bool enabled = shale_output_in_use(projected_output);
 		struct wlr_output_configuration_head_v1 *projected_head;
 		wl_list_for_each(projected_head, &config->heads, link) {
 			if (projected_head->state.output == projected_output->wlr_output) {
@@ -111,12 +104,7 @@ static bool commit_configuration(struct shale_server *server,
 		return false;
 	}
 
-	bool ok;
-	if (test_only) {
-		ok = wlr_backend_test(server->backend, states, states_len);
-	} else {
-		ok = wlr_backend_commit(server->backend, states, states_len);
-	}
+	bool ok = shale_output_commit_states(server, states, states_len, test_only);
 	free(states);
 	if (!ok || test_only) {
 		return ok;
