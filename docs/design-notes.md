@@ -184,8 +184,8 @@ desktop tagged before keeps its first home through a chained unplug. A window th
 merged into another desktop does the same with its own tag (`home` of the node), as long as its role
 exists and is collapsed. So a window that is alone on its desktop waits on the laptop for its own
 output, and one that shares the desktop goes along with the others. A permanent move
-(`move_to_fallback`) does not tag. A handover marks each desktop as a `guest`, until it comes home or is
-reclaimed; the role tag is only the key for `group -m` and stays after that. A desktop whose `home` is the
+(`move_to_fallback`) does not tag. A handover marks each desktop as a `guest`, until it comes home, is
+reclaimed, or the user moves or swaps it to another monitor; the role tag is only the key for `group -m` and stays after that. A desktop whose `home` is the
 monitor it is on is no guest: after zero outputs an output takes its own desktops from a placeholder.
 
 A floating window gets a place on the other monitor, which can be smaller. Its place at home waits in
