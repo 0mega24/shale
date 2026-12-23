@@ -146,11 +146,21 @@ void shale_toplevel_cancel_close_timeout(struct shale_toplevel *toplevel) {
 	}
 }
 
+/* A hide shrinks the window. */
+static void place_at_rest(struct shale_toplevel *toplevel) {
+	bool have_box;
+	struct wlr_box box = shale_toplevel_current_box(toplevel, &have_box);
+	if (have_box) {
+		shale_toplevel_apply_animated_box(toplevel, box);
+	}
+}
+
 static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) {
 	(void)data;
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
+	place_at_rest(toplevel); /* first: the content of a disabled window stays as it is */
 	shale_toplevel_set_enabled(toplevel, false);
 	shale_effects_apply_toplevel(toplevel);
 	shale_pointer_rebase(toplevel->server);
@@ -164,13 +174,9 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {
-		/* The end of the hide would disable the window. Undo its partial shrink. */
+		/* The end of the hide would disable the window. */
 		toplevel->anim = (struct shale_animation_state){0};
-		bool have_box;
-		struct wlr_box box = shale_toplevel_current_box(toplevel, &have_box);
-		if (have_box) {
-			shale_toplevel_apply_animated_box(toplevel, box);
-		}
+		place_at_rest(toplevel);
 		entering = true;
 	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);

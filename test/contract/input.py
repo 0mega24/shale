@@ -18,6 +18,7 @@ from stage import FAKES, Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
 HOME = (1290, 470)  # on the second monitor, beside its window
+BLACK, GREY, WHITE = '000000', '808080', 'ffffff'
 
 
 def run(stage, rows):
@@ -1374,7 +1375,8 @@ def fades():
     with Stage(WORKSPACES + 'profile("slide", {hide = {duration_ms = 0}, show = {duration_ms = 600000, offset_dx = 60, '
                'tracks = {"opacity", "scale", "offset"}}})\n'
                'profile("slow", {hide = {duration_ms = 600000}, show = {duration_ms = 0}, '
-               'close = {duration_ms = 600000}})\n') as stage:
+               'close = {duration_ms = 600000}})\n'
+               'profile("leaves", {hide = {duration_ms = 1}, show = {duration_ms = 0}})\n') as stage:
         three(stage, 'pointer', 'keyboard')
         for name in 'ed':
             stage.start(name, 'pointer', 'keyboard')
@@ -1401,6 +1403,24 @@ def fades():
         stage.settle()
         pressed = [name for name, events in stage.news().items() if 'press' in events]
         assert pressed == ['d'], f'the click in a slide goes to {pressed}'
+        # A hide makes the window smaller. After it the window has its size and its place again, on its card too, and also
+        # when no animation shows it.
+        stage.do('ipc config animation.profile none; ipc subspace -f side; ipc subspace -f reuse; rest; move 100 60; '
+                 'd: blink d; ipc config animation.profile leaves; ipc subspace -f void')
+        x, y = stage.at('d', 1, 1)
+        corner = lambda: stage.look('HEADLESS-2', x - 1280, y, 8, 8)  # noqa: E731
+        stage.until(lambda: corner() == BLACK, 'the end of the hide')
+        stage.do('ipc overview open')
+        stream = Stream(stage)
+        stream.apply()
+        stream.close()
+        card, = [card['box'] for id, card in stream.cards.items() if stream.windows[id]['app_id'] == 'd']
+        size = card['width'] / stage.windows()['d']['rectangle']['width']  # 8x16 white pixels are at 40, 40 of the window
+        mark = (*(round(place) for place in (card['x'] - 1280 + 40 * size + 1, card['y'] + 40 * size + 1)), 2, 6)
+        stage.until(lambda: stage.look('HEADLESS-2', *mark) == WHITE, lambda: f'the card with the whole window, on {card}')
+        stage.do('ipc overview close')
+        stage.do('ipc subspace -f reuse')
+        stage.until(lambda: corner() == GREY, 'the window to be at its place')
         stage.forget()
         # A closed window that fades out over another one
         stage.do('ipc config animation.profile none; ipc subspace -f side; ipc monitor HEADLESS-1 -f; e: open e; node e -t floating; '
