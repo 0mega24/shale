@@ -8,6 +8,7 @@
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
+ * - inhibit NAME: the window keeps the session awake until it closes.
  * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
  * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the screen, or with height
  * 0 over all of it; again: another keyboard mode.
@@ -38,6 +39,7 @@
 #include "ext-image-copy-capture-v1-client-protocol.h"
 #include "ext-session-lock-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
+#include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
@@ -76,6 +78,7 @@ bool says_states;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
+static struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
 static struct zwlr_layer_shell_v1 *layer_shell;
 static struct ext_session_lock_manager_v1 *lock_manager;
 static struct ext_session_lock_v1 *lock;
@@ -421,6 +424,12 @@ static bool cmd_close(UNUSED int argc, char **argv) {
 static bool cmd_title(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	xdg_toplevel_set_title(w->toplevel, argv[2]);
+	return true;
+}
+
+static bool cmd_inhibit(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	zwp_idle_inhibit_manager_v1_create_inhibitor(must(idle_inhibit_manager), w->surface);
 	return true;
 }
 
@@ -798,6 +807,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
+	    {&zwp_idle_inhibit_manager_v1_interface, 1, (void **)&idle_inhibit_manager},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
 	     (void **)&source_manager},
 	    {&ext_output_image_capture_source_manager_v1_interface, 1,
@@ -867,13 +877,13 @@ static void receive(void) { check(wl_display_dispatch(display)); }
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},   {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
-    {"popup", 7, cmd_popup}, {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
-    {"thaw", 2, cmd_freeze}, {"draw", 2, cmd_draw},	{"blink", 2, cmd_draw},
-    {"lock", 1, cmd_lock},   {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
-    {"look", 6, cmd_look},   {"watch", 6, cmd_look},	{"list", 1, cmd_list},
-    {"flip", 3, cmd_flip},   {"title", 3, cmd_title},
-    {"parent", 3, cmd_parent},
+    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},   {"close", 2, cmd_close},
+    {"popup", 7, cmd_popup},	 {"layer", 4, cmd_layer},   {"freeze", 2, cmd_freeze},
+    {"thaw", 2, cmd_freeze},	 {"draw", 2, cmd_draw},	    {"blink", 2, cmd_draw},
+    {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
+    {"look", 6, cmd_look},	 {"watch", 6, cmd_look},    {"list", 1, cmd_list},
+    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},   {"parent", 3, cmd_parent},
+    {"inhibit", 2, cmd_inhibit},
 };
 
 static bool run_command(int argc, char **argv) {

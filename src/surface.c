@@ -1818,6 +1818,7 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 	}
 	shale_layer_effects_reapply_all(server);
 	shale_private_update(server);
+	shale_protocols_update_idle(server);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {

@@ -31,10 +31,29 @@ PLACES = [
     ('of a scratchpad', 'w', 'state=scratch size=1280x200 position=0,0', (0, 40, 1280, 200)),
 ]
 
+# The rule, and steps with what follows: is the session held awake. b has no rule.
+IDLES = [
+    ('no rule', '', [('w: open w; w: inhibit w', True), ('node w -d away', False)]),
+    ('off', 'w idle_inhibit=off', [('w: open w; w: inhibit w', False), ('ipc rule -r all', True)]),
+    ('visible', 'w idle_inhibit=visible', [
+        ('w: open w; node b -f', True), ('node w -d away', False), ('ipc desktop -f HEADLESS-1/away', True),
+        ('ipc desktop -f HEADLESS-1/home', False), ('node w -d home', True), ('ipc rule -r all', False),
+        ('ipc rule -a w idle_inhibit=visible', True), ('b: lock; heard b locked', False), ('b: unlock', True), ('w: close w', False)]),
+    ('visible, X11', 'x idle_inhibit=visible', [('x: open x', True), ('x: unmap x', False)]),
+    ('visible, scratchpad', 'w idle_inhibit=visible', [
+        ('w: open w; ipc scratchpad move pad', False), ('ipc scratchpad toggle pad', True), ('ipc scratchpad hide pad', False),
+        ('ipc scratchpad toggle pad; w: close w', False)]),
+    ('focus', 'w idle_inhibit=focus', [('w: open w; node w -f', True), ('node b -f', False), ('node w -f', True)]),
+    ('fullscreen', 'w idle_inhibit=fullscreen', [
+        ('w: open w; node w -f', False), ('node w -t fullscreen', True), ('node w -d away', False),
+        ('ipc desktop -f HEADLESS-1/away', True), ('node w -t tiled', False)]),
+]
+
 
 def rule(stage, *words):
     stage.ipc('rule', '-r', 'all')
-    stage.ipc('rule', '-a', *words)
+    if words:
+        stage.ipc('rule', '-a', *words)
 
 
 def places(stage):
@@ -64,9 +83,31 @@ def places(stage):
         stage.do('w: close w')
 
 
-with Stage() as stage:
+def idles(stage):
+    def held():
+        said = [line for line in stage.log.read_text(errors='replace').splitlines() if 'idle inhibition: ' in line]
+        return bool(said) and said[-1].endswith(' active')
+
+    stage.start('b')('open', 'b')
+    for what, options, steps in IDLES:
+        stage.ipc('desktop', '-f', 'HEADLESS-1/home')
+        rule(stage, *options.split())
+        for step, want in steps:
+            stage.do(step)
+            stage.settle()
+            assert held() == want, f'{what}: {step}: the session is {"held" if held() else "not held"}'
+        for name in 'wx':
+            if name in stage.windows():
+                stage.do(f'{name}: close {name}')
+        stage.wait(lambda: not {'w', 'x'} & set(stage.windows()), 'the windows to close')
+    stage.do('b: close b')
+
+
+with Stage(args=['-d']) as stage:  # the debug log says when the session is held
+    stage.ipc('monitor', 'HEADLESS-1', '-d', 'home', 'away')
     stage.x11_display()
     stage.start('w')('open', 'main')
     stage.start('x', program='X11_TEST_CLIENT_BIN')
     stage.start('bar')('layer', 'bar', 'top', '40')
     places(stage)
+    idles(stage)

@@ -592,6 +592,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
 | `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center` |
+| `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the screen, has the focus, or is fullscreen on the screen. `off`: not even when the window asks for it. A locked session is never held |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |

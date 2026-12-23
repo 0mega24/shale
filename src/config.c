@@ -190,6 +190,7 @@ static const struct choice {
     {"pointer_action3", "move resize_side resize_corner focus none"},
     {"state", "tiled floating fullscreen scratch"},
     {"layer", "below normal above"},
+    {"idle_inhibit", "off visible focus fullscreen"},
 };
 
 /* The options of a window or layer rule. */
@@ -213,6 +214,7 @@ static const struct rule_option {
     {"center", CONFIG_BOOL},
     {"size", CONFIG_SIZE},
     {"position", CONFIG_POSITION},
+    {"idle_inhibit", CONFIG_CHOICE},
     {"opacity", CONFIG_DOUBLE},
     {"corner", CONFIG_INT},
     {"blur", CONFIG_BOOL},

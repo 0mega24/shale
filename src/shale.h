@@ -2074,6 +2074,8 @@ void shale_rule_remove_lua_owned(struct shale_server *server);
 bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key);
 bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *toplevel,
 			    const char *state);
+bool shale_rule_has_option(struct shale_server *server,
+			   const char *key); /* true: some rule has it */
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
 			     const char *key, char *out, size_t out_len);
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,

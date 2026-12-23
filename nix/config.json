@@ -923,6 +923,17 @@
    "help": "Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center`"
   },
   {
+   "key": "idle_inhibit",
+   "type": "choice",
+   "help": "Holds the idle stages and the idle clients while the window is on the screen, has the focus, or is fullscreen on the screen. `off`: not even when the window asks for it. A locked session is never held",
+   "choices": [
+    "off",
+    "visible",
+    "focus",
+    "fullscreen"
+   ]
+  },
+  {
    "key": "opacity",
    "type": "double",
    "help": "Per-window opacity override"
