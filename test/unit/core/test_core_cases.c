@@ -46,7 +46,9 @@ static const struct {
     {"no-4b", "1:primary 4:primary 4.c:reference,primary"},
     {"4-any", "4:primary 4.b:any"},
     {"laptop", "1:laptop 1.x:each,laptop 2:laptop 2.x:each,laptop 2.t:tv,laptop"},
+    {"or-any", "1:primary,any 2:primary,any"},
     {"no-each", "1:laptop 2:laptop"},
+    {"dock", "4:laptop 4.b:primary,laptop 4.c:secondary,primary,laptop"},
     {"only-each", "1:primary 1.x:each"},
 };
 
@@ -337,18 +339,6 @@ static const struct test_case CASES[] = {
      "show 6; open a; sticky a; show 4; unplug secondary",
      "primary 4: a 250,120 500x360; reference 4"},
 
-    /* each: sections for external screens */
-    {"a new external screen gets its sections", "laptop",
-     "open a; plug primary; screen primary; open b",
-     "laptop 1: a -1000,0 1000x600; primary 1: *b 0,0 1000x600"},
-    {"they fold onto the laptop", "laptop",
-     "open a; plug primary; open b 1/primary; unplug primary",
-     "laptop 1: *a -1000,0 500x600, b -500,0 500x600"},
-    {"a screen with its own line gets only that one", "laptop", "plug tv", "laptop 1; tv 2"},
-    {"a screen without a line is blank", "one", "plug secondary", "primary 1; secondary -"},
-    {"the laptop panel is not external", "one", "plug laptop; plug secondary; reload only-each",
-     "primary 1; laptop -; secondary 1"},
-
     /* any */
     {"any opens where you are", "any", "open a; plug secondary; screen secondary; show 2; open b",
      "primary 1: a 0,0 1000x600; secondary 2: *b 1000,0 1000x600"},
@@ -393,20 +383,225 @@ static const struct test_case CASES[] = {
      "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference -"},
     {"sections of each can go", "laptop", "open a; plug primary; open b 1/primary; reload no-each",
      "laptop 1: *a -1000,0 500x600, b -500,0 500x600; primary -"},
+};
 
-    /* unplug and replug */
+/* What happens when screens leave and return: each group is one rule. */
+static const struct test_case SCREEN_CASES[] = {
+    /* its screen is unplugged: the next connected choice, with the tree intact */
+    {"its workspace is hidden there when another one shows", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary",
+     "primary 4: *a 0,0 1000x600; reference 4; hidden s"},
+    {"the user can show it there", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; show 6",
+     "primary 6: *s 0,0 1000x600; reference 4; hidden a"},
+    {"each screen of a chain hands on what it has", "dock",
+     "show 4; open a; open b 4/primary; open c 4/secondary; unplug secondary",
+     "laptop 4: *a -1000,0 1000x600; primary 4: b 0,0 500x600, c 500,0 500x600"},
+    {"also when the next one goes too", "dock",
+     "show 4; open a; open b 4/primary; open c 4/secondary; unplug secondary; unplug primary",
+     "laptop 4: *a -1000,0 333x600, b -667,0 333x600, c -334,0 334x600"},
+    {"a floating window is pulled into a smaller screen", "any",
+     "open a - float; box a 700,400 300x200; plug reference; unplug primary",
+     "reference 1: *a 2200,200 300x200"},
+    {"and has its old box after the return", "any",
+     "open a - float; box a 700,400 300x200; plug reference; unplug primary; plug primary",
+     "primary 1: *a 700,400 300x200; reference -"},
+
+    /* that screen shows the same workspace: both sections share it */
     {"a section moves whole and shares the screen", "desktop",
      "show 4; open a; open b 4/secondary; open c 4/secondary; unplug secondary",
      "primary 4: *a 0,0 500x600, b 500,0 250x600, c 750,0 250x600; reference 4"},
+    {"an empty section takes no space", "desktop",
+     "show 4; open a; unplug secondary; unplug reference", "primary 4: *a 0,0 1000x600"},
+    {"a floating window comes along", "desktop",
+     "show 4; open a; open b 4/secondary; open f 4/secondary float; unplug secondary",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600, f 250,120 500x360; reference 4"},
+    {"and all return", "desktop",
+     "show 4; open a; open b 4/secondary; open f 4/secondary float; unplug secondary; plug "
+     "secondary",
+     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600, f 1250,120 500x360; reference 4"},
+
+    /* no choice is connected: parked */
+    {"a parked window is still listed", "desktop",
+     "show 4; open a; open b 4/secondary; unplug primary",
+     "secondary 4: *b 1000,0 1000x600; reference 4; parked a"},
+    {"it cannot have the focus", "desktop",
+     "show 4; open a; open b 4/secondary; focus b; unplug primary; refused focus a; plug primary",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
+    {"nor can its screen", "desktop",
+     "show 4; open a; open b 4/secondary; focus b; unplug primary; refused screen primary",
+     "secondary 4: *b 1000,0 1000x600; reference 4; parked a"},
+    {"it can be moved out", "desktop",
+     "show 4; open a; open b 4/secondary; unplug primary; send a 4/secondary",
+     "secondary 4: a 1500,0 500x600, *b 1000,0 500x600; reference 4"},
+    {"and a window can be moved in", "desktop",
+     "show 4; open a; open b 4/secondary; unplug primary; send b 4/primary; plug primary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4; reference 4"},
+
+    /* a window opens while away: it joins the section of the focused window and travels with it */
+    {"a window that opens in the moved section goes home with it", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; focus b; open c; plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 4: b 1000,0 1000x300, *c 1000,300 1000x300; reference "
+     "4"},
+    {"a window that opens beside it stays", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; focus a; open c; plug secondary",
+     "primary 4: a 0,0 1000x300, *c 0,300 1000x300; secondary 4: b 1000,0 1000x600; reference 4"},
+
+    /* a window moves to another section: it stays there */
+    {"a window that the user moved stays", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; send b 4/primary; plug secondary",
+     "primary 4: *a 0,0 1000x300, b 0,300 1000x300; secondary 4; reference 4"},
+    {"also when it went beside another one", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; beside b a west; plug secondary",
+     "primary 4: *a 500,0 500x600, b 0,0 500x600; secondary 4; reference 4"},
+    {"until the user moves it back", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; send b 4/primary; plug secondary; send "
+     "b 4/secondary",
+     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
+
+    /* the workspace changes while away: the missing screen returns to what it showed */
+    {"the returning screen shows its own workspace", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; show 1; show 2; plug "
+     "secondary",
+     "primary 2; secondary 6: s 1000,0 1000x600; reference 4; hidden a"},
+    {"and the other one goes back to what it showed before", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; show 6; plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 6: *s 1000,0 1000x600; reference 4"},
+
+    /* the screen returns on any port: the section goes back with its changes */
     {"it returns on any port", "desktop",
      "show 4; open a; open b 4/secondary; unplug secondary; plug secondary HDMI-1",
      "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
-    {"a close after the return leaves the focus on that screen", "desktop",
-     "show 4; open a; open b 4/secondary; unplug secondary; focus b; plug secondary; close b",
-     "primary 4: a 0,0 1000x600; secondary 4; reference 4"},
+    {"two screens return on the port of the other", "desktop",
+     "show 4; open b 4/secondary; open c 4/reference; unplug secondary; unplug reference; plug "
+     "secondary DP-3; plug reference DP-2",
+     "primary 4; secondary 4: b 1000,0 1000x600; reference 4: c 2000,0 500x400"},
+    {"a split that changed while away stays changed", "desktop",
+     "show 4; open a; open b 4/secondary; open c 4/secondary; unplug secondary; resize b east 100; "
+     "plug secondary",
+     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 700x600, c 1700,0 300x600; reference 4"},
+    {"a chain returns in the other order", "dock",
+     "show 4; open a; open b 4/primary; open c 4/secondary; unplug secondary; unplug primary; plug "
+     "secondary",
+     "laptop 4: *a -1000,0 500x600, b -500,0 500x600; secondary 4: c 1000,0 1000x600"},
+    {"or in the same one", "dock",
+     "show 4; open a; open b 4/primary; open c 4/secondary; unplug secondary; unplug primary; plug "
+     "primary",
+     "laptop 4: *a -1000,0 1000x600; primary 4: b 0,0 500x600, c 500,0 500x600"},
+
+    /* every screen goes away: all parked, and the first one back takes only what lists it */
+    {"nothing is lost without a screen", "desktop",
+     "show 4; open a; open b 4/secondary; open c 4/reference; unplug reference; unplug secondary; "
+     "unplug primary",
+     "; parked a b c"},
+    {"the first one back takes its own section", "desktop",
+     "show 4; open a; open b 4/secondary; open c 4/reference; unplug reference; unplug secondary; "
+     "unplug primary; plug reference",
+     "reference 4: *c 2000,0 500x400; parked a b"},
+    {"or all that list it", "desktop",
+     "show 4; open a; open b 4/secondary; open c 4/reference; unplug reference; unplug secondary; "
+     "unplug primary; plug primary",
+     "primary 4: *a 0,0 333x600, b 333,0 333x600, c 666,0 334x600"},
+    {"a window that opens meanwhile joins the last focused one", "desktop",
+     "show 4; open a; open b 4/secondary; unplug reference; unplug primary; unplug secondary; open "
+     "d; plug primary",
+     "primary 4: a 0,0 250x600, b 500,0 500x600, *d 250,0 250x600"},
+    {"a closed lid, then the dock goes and the lid opens", "dock",
+     "show 4; open a; open b 4/primary; unplug laptop; unplug secondary; unplug primary; plug "
+     "laptop",
+     "laptop 4: *a -1000,0 500x600, b -500,0 500x600"},
+
+    /* an unknown screen appears: each line gives it sections, else it is blank */
+    {"a new external screen gets its sections", "laptop",
+     "open a; plug primary; screen primary; open b",
+     "laptop 1: a -1000,0 1000x600; primary 1: *b 0,0 1000x600"},
+    {"they fold onto the laptop", "laptop",
+     "open a; plug primary; open b 1/primary; unplug primary",
+     "laptop 1: *a -1000,0 500x600, b -500,0 500x600"},
+    {"a screen with its own line gets only that one", "laptop", "plug tv", "laptop 1; tv 2"},
+    {"a screen without a line is blank", "one", "plug secondary", "primary 1; secondary -"},
+    {"the laptop panel is not external", "one", "plug laptop; plug secondary; reload only-each",
+     "primary 1; laptop -; secondary 1"},
+    {"it keeps its sections when it returns", "laptop",
+     "open a; plug secondary; open b 1/secondary; unplug secondary; plug secondary DP-7",
+     "laptop 1: *a -1000,0 1000x600; secondary 1: b 1000,0 1000x600"},
+    {"alone, it serves the session", "laptop",
+     "open a; unplug laptop; plug secondary; open b; send a 1/secondary",
+     "secondary 1: a 1500,0 500x600, *b 1000,0 500x600"},
+    {"without a line it is blank, also alone", "one", "open a; unplug primary; plug tv",
+     "tv -; parked a"},
+    {"unless the lines end with any", "one", "reload or-any; open a; unplug primary; plug tv",
+     "tv 1: *a -2000,0 1000x600"},
+
+    /* the config drops a section: its windows move to the first one of the workspace */
+    {"also while its screen is away", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; reload no-4b; plug secondary",
+     "primary 4: *a 0,0 1000x300, b 0,300 1000x300; secondary -; reference 4"},
+
+    /* sleep: all screens go and return, and nothing changes */
+    {"a tree and its preselection are as before", "one",
+     "open a; open b; resize a east 100; preselect b south 0.3; unplug primary; plug primary; open "
+     "c",
+     "primary 1: a 0,0 600x600, b 600,0 400x180, *c 600,180 400x420"},
+    {"each screen shows what it showed, in any order", "desktop",
+     "show 4; open a; open b 4/secondary; screen secondary; show 6; open s; screen reference; show "
+     "8; open r; focus s; unplug primary; unplug secondary; unplug reference; plug reference; plug "
+     "secondary; plug primary",
+     "primary 4: a 0,0 1000x600; secondary 6: *s 1000,0 1000x600; reference 8: r 2000,0 500x400; "
+     "hidden b"},
+
+    /* two displays with the same identity */
     {"two displays with one identity stay distinct", "one",
      "twin DP-8 left; twin DP-9 right; unplug left; unplug right; twin DP-9 again; twin DP-8 more",
      "primary 1; more -; again -"},
+    {"each port keeps its windows", "any",
+     "twin DP-8 left; twin DP-9 right; screen left; show 2; open a; screen right; show 3; open b; "
+     "unplug left; unplug right; twin DP-9 right; twin DP-8 left",
+     "primary 1; left 2: a 3000,0 1000x600; right 3: *b 3000,0 1000x600"},
+    {"in each order", "any",
+     "twin DP-8 left; twin DP-9 right; screen left; show 2; open a; screen right; show 3; open b; "
+     "unplug left; unplug right; twin DP-8 left; twin DP-9 right",
+     "primary 1; left 2: a 3000,0 1000x600; right 3: *b 3000,0 1000x600"},
+    {"a third one is a new screen", "one",
+     "twin DP-8 left; twin DP-9 right; unplug left; twin DP-7 third",
+     "primary 1; right -; third -"},
+
+    /* the old focus returns, unless the user chose another one meanwhile */
+    {"the focus returns with its screen", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 6: *s 1000,0 1000x600; reference 4"},
+    {"not after a focus", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; focus a; plug secondary",
+     "primary 4: *a 0,0 1000x600; secondary 6: s 1000,0 1000x600; reference 4"},
+    {"nor after an open", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; open c; plug secondary",
+     "primary 4: a 0,0 500x600, *c 500,0 500x600; secondary 6: s 1000,0 1000x600; reference 4"},
+    {"nor after a close of the focused window", "desktop",
+     "show 4; open a; open c; screen secondary; show 6; open s; unplug secondary; close c; plug "
+     "secondary",
+     "primary 4: *a 0,0 1000x600; secondary 6: s 1000,0 1000x600; reference 4"},
+    {"nor after a move of the focused window", "desktop",
+     "show 4; open a; open c; screen secondary; show 6; open s; unplug secondary; move-toward c "
+     "west; plug secondary",
+     "primary 4: a 500,0 500x600, *c 0,0 500x600; secondary 6: s 1000,0 1000x600; reference 4"},
+    {"nor after another workspace", "desktop",
+     "show 4; open a; screen secondary; show 6; open s; unplug secondary; show 1; plug secondary",
+     "primary 1; secondary 6: s 1000,0 1000x600; reference 4; hidden a"},
+    {"a close after the return leaves the focus on that screen", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; focus b; plug secondary; close b",
+     "primary 4: a 0,0 1000x600; secondary 4; reference 4"},
+
+    /* over and over: each window stays reachable */
+    {"cycles of both screens change nothing", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; plug secondary; unplug primary; plug "
+     "primary; unplug secondary; plug secondary; unplug primary; plug primary; unplug secondary; "
+     "plug secondary; unplug primary; plug primary; unplug reference; plug reference",
+     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
+    {"also cycles of the chain", "dock",
+     "show 4; open a; open b 4/primary; open c 4/secondary; unplug secondary; unplug primary; plug "
+     "primary; plug secondary; unplug secondary; unplug primary; plug primary; plug secondary; "
+     "unplug primary; unplug secondary; plug secondary; plug primary",
+     "laptop 4: *a -1000,0 1000x600; primary 4: b 0,0 1000x600; secondary 4: c 1000,0 1000x600"},
 };
 
 static struct shale_display display_for(const char *name) {
@@ -532,8 +727,12 @@ static void setup(struct shale_model *model, const char *layout) {
 		plug(model, display_for("secondary"), "secondary");
 		plug(model, display_for("reference"), "reference");
 		configure(model, layout);
-	} else if (strcmp(layout, "laptop") == 0) {
+	} else if (strcmp(layout, "laptop") == 0 || strcmp(layout, "dock") == 0) {
 		plug(model, display_for("laptop"), "laptop");
+		if (layout[0] == 'd') {
+			plug(model, display_for("primary"), "primary");
+			plug(model, display_for("secondary"), "secondary");
+		}
 		configure(model, layout);
 	} else {
 		struct shale_display display = display_for("primary");
@@ -905,11 +1104,12 @@ static bool check_limits(void) {
 
 int main(void) {
 	int failed = check_limits() ? 0 : 1;
-	int count = (int)(sizeof(CASES) / sizeof(CASES[0]));
-	for (int i = 0; i < count; i++) {
-		if (!run_case(&CASES[i])) {
-			failed++;
-		}
+	int count = 0;
+	for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++, count++) {
+		failed += !run_case(&CASES[i]);
+	}
+	for (size_t i = 0; i < sizeof(SCREEN_CASES) / sizeof(SCREEN_CASES[0]); i++, count++) {
+		failed += !run_case(&SCREEN_CASES[i]);
 	}
 	printf("%d cases, %d failed\n", count + 1, failed);
 	return failed == 0 ? 0 : 1;
