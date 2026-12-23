@@ -26,12 +26,26 @@ static void take_focus(struct shale_model *model, struct shale_window *window) {
 	shale_model_store_focus(model);
 }
 
-shale_id shale_window_open(struct shale_model *model, shale_id section,
-			   enum shale_window_mode mode) {
-	shale_id focused_section = model->now.focus_section;
-	if (section == 0) {
-		section = focused_section;
+static bool is_visible(const struct shale_model *model, const struct shale_window *window) {
+	return window != NULL && place_of(model, window->id)->visible;
+}
+
+static shale_id section_for(struct shale_model *model, const struct shale_opening *opening) {
+	const struct shale_window *parent = shale_window_find(model, opening->parent);
+	if (opening->section != 0 || opening->mode == SHALE_WINDOW_SCRATCH) {
+		return opening->section;
 	}
+	if (is_visible(model, parent) && parent->section != 0) {
+		return parent->section;
+	}
+	shale_workspace_fill_blank(model);
+	return model->now.focus_section;
+}
+
+shale_id shale_window_open(struct shale_model *model, struct shale_opening opening) {
+	enum shale_window_mode mode = opening.mode;
+	shale_id section = section_for(model, &opening);
+	shale_id focused_section = model->now.focus_section;
 	shale_section_open(model, section);
 	if ((mode != SHALE_WINDOW_SCRATCH && shale_section_find(model, section) == NULL) ||
 	    !shale_table_has_room(&model->nodes, 2)) {
@@ -43,6 +57,10 @@ shale_id shale_window_open(struct shale_model *model, shale_id section,
 	}
 	shale_id id = window->id;
 	window->mode = mode;
+	window->hidden = opening.hidden;
+	if (shale_window_find(model, opening.parent) != NULL) {
+		window->parent = opening.parent;
+	}
 	if (mode == SHALE_WINDOW_SCRATCH) {
 		shale_model_update(model);
 		return id;
@@ -54,7 +72,9 @@ shale_id shale_window_open(struct shale_model *model, shale_id section,
 	/* Below a fullscreen window nobody sees it, and what the user types would go to it. */
 	const struct shale_screen_place *screen =
 	    &model->now.screens[shale_id_row(model->now.focus_screen)];
-	if (section == focused_section && (model->now.focus_screen == 0 || screen->cover == 0)) {
+	bool covered = model->now.focus_screen != 0 && screen->cover != 0 &&
+		       !shale_window_is_in_family(model, window, screen->cover);
+	if (section == focused_section && !covered && !opening.hidden && !opening.leaves_focus) {
 		take_focus(model, window);
 		return id;
 	}
@@ -71,8 +91,18 @@ bool shale_window_close(struct shale_model *model, shale_id id) {
 	if (focused) {
 		shale_model_store_focus(model);
 	}
+	shale_id parent = window->parent;
 	if (model->focus == id) {
 		model->focus = 0;
+	}
+	if (focused && is_visible(model, shale_window_find(model, parent))) {
+		model->focus = parent;
+		model->focus_covered = false;
+	}
+	shale_for_each(struct shale_window, child, &model->windows) {
+		if (child->parent == id) {
+			child->parent = parent;
+		}
 	}
 	shale_node_unlink(model, window);
 	shale_table_remove(&model->windows, id);
@@ -89,6 +119,10 @@ bool shale_window_focus(struct shale_model *model, shale_id id) {
 	if (window == NULL || place_of(model, id)->screen == 0) {
 		return false;
 	}
+	if (window->hidden) {
+		window->hidden = false;
+		shale_model_update(model);
+	}
 	const struct shale_section *section = shale_section_find(model, window->section);
 	bool covered = window->fullscreen == 0 && place_of(model, id)->covered;
 	if (section != NULL && !place_of(model, id)->visible) {
@@ -102,6 +136,33 @@ bool shale_window_focus(struct shale_model *model, shale_id id) {
 		shale_model_update(model);
 		shale_model_store_focus(model);
 	}
+	return true;
+}
+
+bool shale_window_set_parent(struct shale_model *model, shale_id id, shale_id parent) {
+	struct shale_window *window = shale_window_find(model, id);
+	const struct shale_window *other = shale_window_find(model, parent);
+	if (window == NULL || window->parent == parent || (parent != 0 && other == NULL) ||
+	    shale_window_is_in_family(model, other, id)) {
+		return false;
+	}
+	window->parent = parent;
+	shale_model_update(model);
+	return true;
+}
+
+bool shale_window_set_hidden(struct shale_model *model, shale_id id, bool hidden) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->hidden == hidden) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	window->hidden = hidden;
+	if (hidden && model->focus == id) {
+		model->focus = 0;
+	}
+	shale_model_update(model);
+	shale_model_store_focus(model);
 	return true;
 }
 
@@ -342,6 +403,26 @@ bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_b
 	window->box_screen_height = screen->area.height;
 	shale_model_update(model);
 	return true;
+}
+
+bool shale_window_center(struct shale_model *model, shale_id id, int width, int height) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || width <= 0 || height <= 0) {
+		return false;
+	}
+	const struct shale_screen *screen = shale_screen_find(model, place_of(model, id)->screen);
+	if (screen == NULL) {
+		return false;
+	}
+	struct shale_box over = screen->area;
+	if (is_visible(model, shale_window_find(model, window->parent)) &&
+	    place_of(model, window->parent)->screen == screen->id) {
+		over = place_of(model, window->parent)->box;
+	}
+	/* The calculation keeps it on the screen, as each floating window. */
+	struct shale_box box = {over.x + (over.width - width) / 2,
+				over.y + (over.height - height) / 2, width, height};
+	return shale_window_set_box(model, id, box);
 }
 
 bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_id section) {

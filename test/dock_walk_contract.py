@@ -39,7 +39,7 @@ for i = 1, 5 do
 end
 ''' if roles else ''
     return f'''
-config("easymotion.font", "{mark}")
+config("scratchpad.default", "{mark}")
 config("window_gap", 0)
 profile("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
 for i, x in ipairs({{1280, 3200, 7040}}) do
@@ -97,7 +97,7 @@ class Walk:
         self.mark += 1
         write_config(self.env, config(self.count, f'm{self.mark}', self.roles))
         self.server.send_signal(signal.SIGUSR1)
-        wait_until(lambda: self.ipc('config', 'easymotion.font').strip() == f'm{self.mark}', 5, 'the reload')
+        wait_until(lambda: self.ipc('config', 'scratchpad.default').strip() == f'm{self.mark}', 5, 'the reload')
 
     def shared(self, state='tiled'):
         """Windows in this state on the focused desktop, when it is on a screen."""

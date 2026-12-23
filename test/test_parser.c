@@ -577,30 +577,6 @@ static void test_scratchpad_demote_move(void) {
 	CHECK(cmd2.u.scratchpad.has_profile == false);
 }
 
-static void test_easymotion_default_and_action_template(void) {
-	char *argv[] = {"easymotion"};
-	struct ipc_command cmd;
-	CHECK(parse(argv, 1, &cmd));
-	CHECK(cmd.subject == SUBJ_EASYMOTION);
-	CHECK(strcmp(cmd.u.easymotion.action, "") == 0);
-
-	char *argv2[] = {"easymotion", "node", "{}", "-c"};
-	struct ipc_command cmd2;
-	CHECK(parse(argv2, 4, &cmd2));
-	CHECK(cmd2.subject == SUBJ_EASYMOTION);
-	CHECK(strcmp(cmd2.u.easymotion.action, "node {} -c") == 0);
-}
-
-static void test_easymotion_rejects_long_action(void) {
-	char long_arg[600];
-	memset(long_arg, 'x', sizeof(long_arg) - 1);
-	long_arg[sizeof(long_arg) - 1] = '\0';
-
-	char *argv[] = {"easymotion", long_arg};
-	struct ipc_command cmd;
-	CHECK(!parse(argv, 2, &cmd));
-}
-
 static void test_overview_verbs(void) {
 	char *toggle[] = {"overview"};
 	struct ipc_command cmd;
@@ -885,8 +861,6 @@ int main(void) {
 	test_scratchpad_promote();
 	test_scratchpad_demote_move();
 	test_node_move_dir_and_drop();
-	test_easymotion_default_and_action_template();
-	test_easymotion_rejects_long_action();
 	test_overview_verbs();
 	test_subscribe_json_and_types();
 	test_malformed_inputs();

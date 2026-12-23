@@ -131,7 +131,7 @@ EDID-derived identity selector — see §11.
 ```
 request      ::= subject SP verb-or-flags
 subject      ::= "node" | "desktop" | "workspace" | "monitor" | "query"
-              | "config" | "rule" | "wm" | "easymotion" | "overview" | "scratchpad"
+              | "config" | "rule" | "wm" | "overview" | "scratchpad"
               | "subscribe"
 flag         ::= "-" letter | "--" word
 selector     ::= see §4
@@ -276,7 +276,7 @@ answer the same for a window or a desktop of a disconnected monitor. The focus s
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
-| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`) (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
+| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), and for each output by connector (`screens`) its `frames_rendered`, which stands still while nothing on that output changes (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
 | `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
 | `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
@@ -365,7 +365,6 @@ Shale-extension namespaces:
 | `animation.*` | `window_open`, `window_close`, `move`, `resize` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
 | `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
-| `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
 | `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width`, `workspace_gap`, `workspace_strip_height`, `workspace_background_color` |
 | `preview.*` | `max_fps` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
@@ -446,7 +445,7 @@ Escape in a table and a session lock end a held repeat.
     "desktops": {"<monitor-name>/<desktop-name>": {"<key>": "<value>"}, "...": {}}
   },
   "rules": [{"pattern": "firefox", "options": "state=floating"}],
-  "bindings": [{"combo": "super+j", "command": ["shalec", "easymotion"]},
+  "bindings": [{"combo": "super+j", "command": ["shalec", "overview", "toggle"]},
                {"combo": "super+Left", "command": ["sh", "-c", "..."], "repeat_interval_ms": 30}],
   "monitors": [{"name": "desk-left", "desktops": ["1", "2", "3"]}],
   "config_error": "init.lua:2: config: unknown config key 'no_such.key'",
@@ -483,30 +482,6 @@ shalec scratchpad move [PROFILE]
 See §10 for the architecture. Config keys: `scratchpad.spawn_command`,
 `scratchpad.default`, `scratchpad.profile_<NAME>` (up to 16 profiles),
 `scratch.width_ratio`, `scratch.height_ratio` (default `0.5`, centered).
-
-### `easymotion` — compositor-native target labels
-
-```
-shalec easymotion [ACTION...]
-```
-
-Shows one-key labels over visible windows and grabs the next keypress.
-The default action is `node -f {}`. A custom action is joined from
-`ACTION...` and must contain `{}`, which is replaced with the selected
-node ID before dispatching through shale's normal IPC parser, for example
-`shalec easymotion node {} -c`. `Escape` cancels the modal without
-running an action. Config key: `easymotion.keys` (default
-`abcdefghijklmnopqrstuvwxyz`). Label styling is controlled through
-`easymotion.font`, `easymotion.font_size`, `easymotion.padding_x`,
-`easymotion.padding_y`, `easymotion.min_width`, `easymotion.min_height`,
-`easymotion.corner_radius`, `easymotion.border_width`,
-`easymotion.background_color`, `easymotion.border_color`, and
-`easymotion.text_color`. `easymotion.font_file` (default empty) points
-directly at a `.ttf`/`.otf` file instead of naming an installed font
-family; when set, the file is registered with fontconfig and its family
-name is used in place of `easymotion.font`. An invalid or unreadable path
-logs an error and falls back to `easymotion.font`/`"Sans Bold"` rather
-than failing the command.
 
 ### `overview` — global Exposé, window switcher, workspace carousel, and activities view
 
@@ -555,8 +530,8 @@ workspace-strip selection in this mode. `activities` accepts zero windows
 `overview.mode` is `expose` (default), `switch`, `workspaces`, or `activities`;
 `overview.layout` is `natural` (default) or `grid`. `overview.filter` is
 `all-desktops` (default), `current-desktop`, or `current-app`. `overview.action`
-defaults to `node -f {}` and uses the same internal IPC substitution
-convention as EasyMotion. Geometry and appearance are controlled by
+defaults to `node -f {}` and runs inside shale, with the ID of the
+chosen window in place of `{}`. Geometry and appearance are controlled by
 `overview.outer_gap`, `overview.inner_gap`, `overview.section_gap`,
 `overview.section_label_height`, `overview.min_preview_short_edge`,
 `overview.max_preview_scale`, `overview.dim_color`, `overview.selection_color`,

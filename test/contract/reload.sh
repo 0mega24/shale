@@ -15,12 +15,12 @@ reload_and_settle() {
 	"$SHALEC_BIN" query -M >/dev/null || fail "reload: shale stopped answering"
 }
 
-printf 'config("easymotion.font", "reload-good")\nbind("super+F9", "true")\n' >"$RELOAD_INIT"
+printf 'config("scratchpad.default", "reload-good")\nbind("super+F9", "true")\n' >"$RELOAD_INIT"
 reload_and_settle
 config_is() {
 	[ "$("$SHALEC_BIN" config "$1")" = "$2" ]
 }
-wait_until "reload: good init.lua not applied" 5 config_is easymotion.font reload-good
+wait_until "reload: good init.lua not applied" 5 config_is scratchpad.default reload-good
 
 "$SHALEC_BIN" subscribe config_reload_error >"$RELOAD_EVENTS" 2>&1 &
 reload_sub=$!
@@ -35,7 +35,7 @@ until grep -q config_reload_error "$RELOAD_EVENTS"; do
 done
 reload_layout=$("$SHALEC_BIN" config keyboard.layout)
 
-# reload_expect_error <case> <init.lua text> <text the event must contain> [easymotion.font after]
+# reload_expect_error <case> <init.lua text> <text the event must contain> [scratchpad.default after]
 reload_expect_error() {
 	before=$(grep -c config_reload_error "$RELOAD_EVENTS")
 	printf '%b' "$2" >"$RELOAD_INIT"
@@ -47,14 +47,14 @@ reload_expect_error() {
 		fail "reload: $1: expected one config_reload_error event"
 	grep config_reload_error "$RELOAD_EVENTS" | tail -n 1 | grep -q "$3" ||
 		fail "reload: $1: event does not name '$3': $(tail -n 1 "$RELOAD_EVENTS")"
-	out=$("$SHALEC_BIN" config easymotion.font)
-	[ "$out" = "${4:-reload-good}" ] || fail "reload: $1: easymotion.font is '$out'"
+	out=$("$SHALEC_BIN" config scratchpad.default)
+	[ "$out" = "${4:-reload-good}" ] || fail "reload: $1: scratchpad.default is '$out'"
 	"$SHALEC_BIN" wm --binds | grep -q "super+F9" || fail "reload: $1 dropped the old binding"
 	out=$("$SHALEC_BIN" config keyboard.layout)
 	[ "$out" = "$reload_layout" ] || fail "reload: $1 changed keyboard.layout to '$out'"
 }
 
-reload_rest='config("easymotion.font", "reload-rest")\nbind("super+F9", "true")\n'
+reload_rest='config("scratchpad.default", "reload-rest")\nbind("super+F9", "true")\n'
 reload_expect_error "bad binding" \
 	"${reload_rest}bind(\"super+NotAKey\", \"true\")\n" "init.lua:3" reload-rest
 reload_expect_error "bad keyboard layout" \
@@ -67,7 +67,7 @@ reload_expect_error "refused output commit" \
 	"${reload_rest}for _, id in ipairs(shale.monitors()) do monitor(id, {enabled=false}) end\n" \
 	"last enabled output" reload-rest
 reload_expect_error "error in init.lua" \
-	'config("easymotion.font", "reload-bad")\nerror("boom")\n' "init.lua:2: boom" reload-rest
+	'config("scratchpad.default", "reload-bad")\nerror("boom")\n' "init.lua:2: boom" reload-rest
 
 # All errors of one load go in one JSON event and in wm -d, also for a client that connects later.
 "$SHALEC_BIN" subscribe --json config_reload_error >"$RELOAD_EVENTS.json" 2>&1 &

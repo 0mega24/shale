@@ -1052,10 +1052,6 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		snprintf(err, errlen, "session is locked");
 		return false;
 	}
-	if (server->easymotion.active) {
-		snprintf(err, errlen, "easymotion is active");
-		return false;
-	}
 	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
 		snprintf(err, errlen, "interactive move or resize is active");
 		return false;
@@ -1125,7 +1121,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		}
 		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
 		     desktop = desktop->next) {
-			if (strcmp(filter, "current-desktop") == 0 && desktop != candidate->desk) {
+			if (strcmp(filter, "current-desktop") == 0 &&
+			    !shale_desktop_shown(desktop)) {
 				continue;
 			}
 			ctx.desktop = desktop;
@@ -1527,7 +1524,7 @@ static bool reconcile_cards(struct shale_server *server) {
 		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
 		     desktop = desktop->next) {
 			if (strcmp(server->overview.filter, "current-desktop") == 0 &&
-			    desktop != candidate->desk) {
+			    !shale_desktop_shown(desktop)) {
 				continue;
 			}
 			ctx.desktop = desktop;

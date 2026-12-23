@@ -28,7 +28,6 @@ shale_lib_sources = files(
   'animation_profile.c',
   'overview_layout.c',
 	'overview.c',
-  'easymotion.c',
   'move_chord.c',
   'mirror.c',
   'fx.c',
@@ -108,11 +107,6 @@ shale_deps = [
   yyjson,
   pixman,
   glesv2,
-  cairo,
-  pango,
-  pangocairo,
-  fontconfig,
-  freetype2,
   xcb_dep,
 ]
 

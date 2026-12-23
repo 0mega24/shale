@@ -193,7 +193,8 @@ char *shale_ipc_build_report(struct shale_server *server) {
 			if (d->name[0] != '\0') {
 				name = d->name;
 			}
-			sb_appendf(&sb, "%c%s", desktop_letter(server, d, d == m->desk), name);
+			sb_appendf(&sb, "%c%s", desktop_letter(server, d, shale_desktop_shown(d)),
+				   name);
 		}
 	}
 

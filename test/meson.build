@@ -484,8 +484,6 @@ if wayland_client.found()
     {'name': 'pointer_focus_contract', 'prog': 'pointer_focus_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN',
                          'DESKTOP_PROTOCOL_CLIENT_BIN']},
-    {'name': 'pointer_geometry_contract', 'prog': 'pointer_geometry_contract.py',
-     'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'pointer_hold_contract', 'prog': 'pointer_hold_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
@@ -503,6 +501,10 @@ if wayland_client.found()
      'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
+  foreach part : ['changes', 'under_the_pointer', 'clicks']
+    contract_tests += {'name': 'pointer_geometry_' + part, 'prog': 'pointer_geometry_contract.py', 'args': [part],
+                       'bins': headless + ['INPUT_DRIVER_BIN']}
+  endforeach
   if xcb.found()
     x11_client_exe = executable('x11_client', files('x11_client.c'), dependencies: [xcb])
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
@@ -520,8 +522,6 @@ if wayland_client.found()
        'env': {'SHALE_OVERLAY_MENU': '1'}},
       {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'x11_stack_contract', 'prog': 'x11_stack_contract.py',
-       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']},
       {'name': 'stream_contract', 'prog': 'stream_contract.py', 'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
@@ -529,6 +529,10 @@ if wayland_client.found()
       {'name': 'contract_xwayland_wake', 'prog': 'contract_xwayland_wake.sh',
        'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
+    foreach part : ['swaps', 'cases', 'walk']
+      contract_tests += {'name': 'x11_stack_' + part, 'prog': 'x11_stack_contract.py', 'args': [part],
+                         'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']}
+    endforeach
   endif
   # The clients that the new tests share (shale-b8fe.4).
   wayland_test_client = executable('wayland_test_client',
@@ -540,6 +544,7 @@ if wayland_client.found()
       dependencies: xcb)
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'other_screens', 'prog': 'contract/other_screens.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}

@@ -36,7 +36,6 @@ static const char *const commands[] = {
     "config -r desk border_width",
     "wm --bind super+j --repeat-delay 200 --repeat-interval 30 -- shalec node -f west",
     "wm --unbind super+w;s",
-    "easymotion node {} -s focused",
     "overview open --mode expose --filter current-app --layout grid --reverse --action node",
     "scratchpad toggle term",
     "subscribe node_focus node_add --json",

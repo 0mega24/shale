@@ -1404,19 +1404,29 @@ static struct ipc_response exec_query(struct shale_server *server,
 			fps = (double)server->perf.frames / uptime_s;
 		}
 		struct blur_tally blur = count_active_blur_nodes(server);
-		char *buf = shale_xcalloc(1, 512);
-		snprintf(buf, 512,
-			 "{\"version\":2,\"type\":\"perf\","
-			 "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
-			 "\"frames_rendered\":%llu,\"damage_px\":%llu,"
-			 "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
-			 "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
-			 "\"blur_renderer\":\"upstream-scenefx\"}",
-			 uptime_s, (unsigned long long)server->perf.frames, fps,
-			 (unsigned long long)server->perf.frames_rendered,
-			 (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,
-			 blur.active, blur.cached);
-		return resp_ok(buf);
+		struct strbuf sb;
+		sb_init(&sb);
+		sb_appendf(&sb,
+			   "{\"version\":2,\"type\":\"perf\","
+			   "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
+			   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
+			   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
+			   "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
+			   "\"blur_renderer\":\"upstream-scenefx\",\"screens\":{",
+			   uptime_s, (unsigned long long)server->perf.frames, fps,
+			   (unsigned long long)server->perf.frames_rendered,
+			   (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,
+			   blur.active, blur.cached);
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->link.prev != &server->outputs) {
+				sb_append(&sb, ",");
+			}
+			json_escape_append(&sb, output->wlr_output->name);
+			sb_appendf(&sb, ":{\"frames_rendered\":%u}", output->frames_rendered);
+		}
+		sb_append(&sb, "}}");
+		return resp_ok(sb.data);
 	}
 	return resp_err("query requires at least one output flag");
 }
@@ -1700,15 +1710,6 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 	return resp_err("unknown scratchpad verb");
 }
 
-static struct ipc_response exec_easymotion(struct shale_server *server,
-					   const struct ipc_easymotion_command *cmd) {
-	char err[256];
-	if (!shale_easymotion_begin(server, cmd->action, err, sizeof(err))) {
-		return resp_err("%s", err);
-	}
-	return resp_ok(NULL);
-}
-
 static struct ipc_response exec_overview(struct shale_server *server,
 					 const struct ipc_overview_command *cmd) {
 	if (cmd->verb == OVERVIEW_CLOSE) {
@@ -1773,8 +1774,6 @@ static struct ipc_response exec_subject(struct shale_server *server, const struc
 		return exec_config(server, &cmd->u.config);
 	case SUBJ_WM:
 		return exec_wm(server, &cmd->u.wm);
-	case SUBJ_EASYMOTION:
-		return exec_easymotion(server, &cmd->u.easymotion);
 	case SUBJ_OVERVIEW:
 		return exec_overview(server, &cmd->u.overview);
 	case SUBJ_SCRATCHPAD:

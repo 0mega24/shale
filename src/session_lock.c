@@ -383,7 +383,6 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	/* The screens too: each window is suspended. */
 	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
 	shale_overview_abort(server);
-	shale_easymotion_finish(server);
 	shale_move_chord_cancel(server);
 	clear_lock_input(server);
 	shale_toplevel_capture_set_locked(server, true);

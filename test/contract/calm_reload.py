@@ -14,7 +14,7 @@ from stream import Stream  # noqa: E402
 
 SCREEN = 'unknown:unknown:HEADLESS-1'
 LINES = {
-    'other': 'config("easymotion.font", "one")',
+    'other': 'config("scratchpad.spawn_command", "one")',
     'timeout': 'config("bindings.chain_timeout_ms", 600000)',
     'border': 'config("border_width", 3)',
     'scoped': f'config_for("{SCREEN}", "window_gap", 4)',
@@ -111,7 +111,7 @@ def main():
         }
         lost = []
         for name, (enter, holds) in rows.items():
-            for changed in ({}, {'other': f'config("easymotion.font", "{name}")'}):
+            for changed in ({}, {'other': f'config("scratchpad.spawn_command", "{name}")'}):
                 # Each row starts from the file, with no key down and no chain.
                 send(f'key {KEYS["r"]} 0', 'modifiers 0')
                 tap('escape')

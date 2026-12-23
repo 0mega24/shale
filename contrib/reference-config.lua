@@ -125,34 +125,6 @@ config({
     -- color: Urgent inactive overlay color
     ["dim_inactive.urgent_color"] = "#900000FF",
 
-    -- easymotion
-    -- color: Label background
-    ["easymotion.background_color"] = "#0A0D0FE0",
-    -- color: Label border
-    ["easymotion.border_color"] = "#D9EBFFFF",
-    -- integer px: Clamped to 0–32
-    ["easymotion.border_width"] = 1,
-    -- integer px: Clamped to 0–128
-    ["easymotion.corner_radius"] = 5,
-    -- font family: Pango label font
-    ["easymotion.font"] = "Sans Bold",
-    -- path: Optional `.ttf`/`.otf`; unreadable paths fall back to `font`
-    ["easymotion.font_file"] = "",
-    -- integer px: Clamped to 6–96
-    ["easymotion.font_size"] = 16,
-    -- string: Label alphabet; empty falls back to the default alphabet
-    ["easymotion.keys"] = "abcdefghijklmnopqrstuvwxyz",
-    -- integer px: Clamped to 1–1024
-    ["easymotion.min_height"] = 24,
-    -- integer px: Clamped to 1–1024
-    ["easymotion.min_width"] = 28,
-    -- integer px: Clamped to 0–256
-    ["easymotion.padding_x"] = 10,
-    -- integer px: Clamped to 0–256
-    ["easymotion.padding_y"] = 5,
-    -- color: Label text
-    ["easymotion.text_color"] = "#FFFFFFFF",
-
     -- floating
     -- number: Initial floating height; invalid ratios fall back to default
     ["floating.height_ratio"] = 0.6,
