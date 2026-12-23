@@ -149,33 +149,7 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 			if (!m->output || m->output->wlr_output != output || !m->desk) {
 				continue;
 			}
-			if (top->floating_entry) {
-				struct shale_desktop *old = top->floating_entry->desktop;
-				int dx = old && old->monitor
-					     ? m->rectangle.x - old->monitor->rectangle.x
-					     : 0;
-				int dy = old && old->monitor
-					     ? m->rectangle.y - old->monitor->rectangle.y
-					     : 0;
-				top->floating_entry->desktop = m->desk;
-				shale_events_mark_window(top);
-				shale_tree_drop_places(s, NULL);
-				if (top->node->state == NODE_FULLSCREEN) {
-					top->node->saved_geometry.x += dx;
-					top->node->saved_geometry.y += dy;
-				} else {
-					struct wlr_box box = top->node->rectangle;
-					box.x += dx;
-					box.y += dy;
-					shale_toplevel_apply_outer_box_immediate(top, box);
-				}
-			} else {
-				shale_tree_move_toplevel_to_desktop(s, top, m->desk);
-			}
-			if (top->node->state == NODE_FULLSCREEN) {
-				shale_toplevel_apply_outer_box_immediate(
-				    top, shale_desktop_full_rect(m->desk));
-			}
+			shale_tree_move_toplevel_to_desktop(s, top, m->desk);
 			break;
 		}
 	}

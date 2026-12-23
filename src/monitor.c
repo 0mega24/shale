@@ -115,8 +115,7 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
-/* Each place that a floating window has or returns to. */
-static void floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
+void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
 	boxes[0] = &t->node->rectangle;
 	boxes[1] = &t->node->saved_geometry;
 	boxes[2] = &t->maximize_restore_box;
@@ -140,7 +139,7 @@ void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m
 			continue;
 		}
 		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-		floating_boxes(t, boxes);
+		shale_floating_boxes(t, boxes);
 		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 			boxes[i]->x += dx;
 			boxes[i]->y += dy;
@@ -797,7 +796,7 @@ static void place_floating_toplevel(struct shale_server *server, struct shale_to
 static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_monitor *dest) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	floating_boxes(toplevel, boxes);
+	shale_floating_boxes(toplevel, boxes);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 		clamp_box(boxes[i], dest->rectangle);
 	}
@@ -819,7 +818,7 @@ static bool same_place(const struct wlr_box *a, const struct wlr_box *b) {
 static void lodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
 			   const struct shale_monitor *removed, struct shale_monitor *dest) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	floating_boxes(entry->toplevel, boxes);
+	shale_floating_boxes(entry->toplevel, boxes);
 	/* A guest that nobody moved keeps its first home. */
 	struct wlr_box place = box_on(boxes[0], removed);
 	if (entry->home[0] == '\0' || !same_place(&place, &entry->guest_boxes[0])) {
@@ -838,7 +837,7 @@ static void lodge_floating(struct shale_server *server, struct shale_floating_en
 static void unlodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
 			     const struct shale_monitor *from, struct shale_monitor *m) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	floating_boxes(entry->toplevel, boxes);
+	shale_floating_boxes(entry->toplevel, boxes);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
 		struct wlr_box *box = boxes[i], place = box_on(box, from);
 		const struct wlr_box *home = &entry->home_boxes[i], *guest = &entry->guest_boxes[i];
