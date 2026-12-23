@@ -18,7 +18,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Compile of the release build, which `make promote` installs. `-O3` finds warnings that the debug build does not | `make build-release` | none | 25 s from nothing | yes |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
-| Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
+| Sanitizers (ASan, UBSan): the unit suite, and one run of random stream clients that finds what shale does not free at its exit | `make sanitize` | none | 1 min | yes |
 | Contracts and the stress suite on the sanitizer build: 40 random walks and 7 runs of random stream clients; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |

@@ -490,6 +490,7 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 	} else {
 		shale_keyboard_enter(server, NULL);
 		server->focused_toplevel = NULL;
+		shale_scratchpad_hide_others(server, NULL);
 	}
 }
 
