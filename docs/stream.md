@@ -32,13 +32,15 @@ shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:u
          "windows":{},"focus":{"window":null,"screen":1,"section":2},
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
-shale:  {"type":"patch","revision":2,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
-         "screen":1,"node":1,"mode":"tiled","fullscreen":false,"maximized":false,"visible":true,
+shale:  {"type":"patch","revision":2,"windows":{"1":{"id":1,"title":"","app_id":"editor",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
+         "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}},
          "focus":{"window":1,"screen":1,"section":2}}
 client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
-shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
-         "screen":1,"node":1,"mode":"tiled","fullscreen":true,"maximized":false,"visible":true,
+shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","section":2,"screen":1,"node":1,"mode":"tiled",
+         "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
@@ -100,6 +102,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
+| `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
 | `section`, `screen` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `screen` is `null` while its section is parked |
 | `node` | the id that the commands take today. It changes when the window goes to the scratchpad and back, and leaves in stage 6. `null` in the scratchpad |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |

@@ -48,6 +48,7 @@ struct listed {
 	struct wl_list link;
 	struct ext_foreign_toplevel_handle_v1 *handle;
 	char name[64];
+	char identifier[64];
 };
 
 struct capture {
@@ -295,6 +296,12 @@ static void listed_app_id(void *data, UNUSED struct ext_foreign_toplevel_handle_
 static void listed_string(UNUSED void *data, UNUSED struct ext_foreign_toplevel_handle_v1 *handle,
 			  UNUSED const char *text) {}
 
+static void listed_identifier(void *data, UNUSED struct ext_foreign_toplevel_handle_v1 *handle,
+			      const char *identifier) {
+	struct listed *l = data;
+	snprintf(l->identifier, sizeof(l->identifier), "%s", identifier);
+}
+
 static void listed_done(UNUSED void *data, UNUSED struct ext_foreign_toplevel_handle_v1 *handle) {}
 
 static void listed_closed(void *data, struct ext_foreign_toplevel_handle_v1 *handle) {
@@ -309,7 +316,7 @@ static const struct ext_foreign_toplevel_handle_v1_listener listed_listener = {
     .done = listed_done,
     .title = listed_string,
     .app_id = listed_app_id,
-    .identifier = listed_string,
+    .identifier = listed_identifier,
 };
 
 static void list_toplevel(UNUSED void *data, UNUSED struct ext_foreign_toplevel_list_v1 *l,
@@ -445,6 +452,14 @@ static bool cmd_capture(UNUSED int argc, char **argv) {
 	return false;
 }
 
+static bool cmd_list(UNUSED int argc, UNUSED char **argv) {
+	struct listed *l;
+	wl_list_for_each(l, &list, link) {
+		say("listed %s %s", l->name, l->identifier);
+	}
+	return true;
+}
+
 /* --- connection */
 static void wm_base_ping(UNUSED void *data, struct xdg_wm_base *base, uint32_t serial) {
 	xdg_wm_base_pong(base, serial);
@@ -535,7 +550,7 @@ static bool run_command(int argc, char **argv) {
 	} commands[] = {
 	    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap}, {"close", 2, cmd_close},
 	    {"draw", 2, cmd_draw},	 {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
-	    {"capture", 2, cmd_capture},
+	    {"capture", 2, cmd_capture}, {"list", 1, cmd_list},
 	};
 	for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
 		if (strcmp(argv[0], commands[i].name) == 0) {

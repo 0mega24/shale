@@ -68,6 +68,7 @@ class Walk:
         self.locker = None
         self.loads = 1  # of the config
         self.recorder = None
+        self.lister = session.client()
         self.recorded = []
         self.stream = Stream(session)
         self.route = random.Random(SEED)  # its own, so that the steps of a seed stay the same
@@ -173,13 +174,16 @@ class Walk:
                                     w['desktop']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
             focus = w['app_id'] if w['focused'] else focus
         scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
+        self.lister.events.clear()
+        self.lister('list')
+        identifiers = sorted(self.lister.events)
         focused = self.session.query('-M', '-m', 'focused', '--json')[0]
         focused = (focused['id'], self.session.ipc('query', '-D', '-d', 'focused').strip()) if focused['id'] in live else None
         sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
                     for m in monitors if m['enabled']}
         session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
                    'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
-        return screens, sections, windows, scratch, focus, focused, session
+        return screens, sections, windows, scratch, focus, focused, session, identifiers
 
     def stream_says(self):
         self.stream.catch_up()
@@ -203,7 +207,9 @@ class Walk:
         shown = [s['screen'] for s in self.stream.sections.values() if s['shown']]
         assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
         focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
-        return screens, sections, windows, scratch, window, focused, self.stream.session
+        identifiers = sorted(f"listed {w['app_id']} {w['identifier']}" for w in self.stream.windows.values()
+                             if w['identifier'] or w['mode'] != 'scratch')
+        return screens, sections, windows, scratch, window, focused, self.stream.session, identifiers
 
     def check_rest(self, scene):
         """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""

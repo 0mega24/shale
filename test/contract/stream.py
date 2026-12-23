@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What one step changes in the event stream: exactly these fields of these objects. A command goes over the
-stream too, and its answer comes when the client has the whole change. A `box`, an `area` and a `node` are left
-out, because the random walk compares them with the queries."""
+stream too, and its answer comes when the client has the whole change. A `box`, an `area`, a `node` and an
+`identifier` are left out, because the random walk compares them."""
 import signal
 import sys
 from pathlib import Path
@@ -67,7 +67,7 @@ ROWS = [
     ('node {d} -m far', {'d': {'section': 'three', 'screen': None, 'visible': False}, 'focus': {'window': None}}),
     ('client close a', {'a': None}),
 ]
-LEFT_OUT = ('box', 'area', 'node', 'id')
+LEFT_OUT = ('box', 'area', 'node', 'id', 'identifier')
 
 
 def state(stream):
