@@ -74,7 +74,9 @@ void shale_scratchpad_init(struct shale_server *server) {
 
 struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
-	struct shale_subspace *d = shale_focused_subspace(server);
+	struct shale_monitor *m = shale_focused_monitor(server);
+	struct shale_subspace *d =
+	    m != NULL && m->subspace == NULL ? &m->blank : shale_focused_subspace(server);
 	struct wlr_box box = shale_subspace_layout_rect(d);
 	double width_ratio =
 	    shale_config_get_double_for_subspace(server, d, "scratch.width_ratio", 0.5);

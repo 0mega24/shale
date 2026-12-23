@@ -201,7 +201,7 @@ WM = [
      'refused unknown_modifier wm --bind notamod+q -- echo bad')]
 
 # The keyboard is with a window on the focused monitor, and only the user moves the focus to another one. `side` is on
-# HEADLESS-2, the monitor on the right.
+# HEADLESS-2, the monitor on the right, and HEADLESS-3 has no workspace.
 HERE, THERE = 'says HEADLESS-1 query -M -m focused', 'says HEADLESS-2 query -M -m focused'
 MONITORS = [
     ('a window goes to the other monitor', f'{ABC}; node c -m next; focus b; {HERE}; node b -w side; focus a; {HERE}; node a -n c; focus -; '
@@ -217,6 +217,8 @@ MONITORS = [
      f'is a focused True; {HERE}'),
     ('a monitor gets the focus while a window is resized', f'{AB}; to b 100 100; hand modifiers 64; press 273; ipc monitor -f HEADLESS-2; '
      f'focus b; release 273; hand modifiers 0; focus -; {THERE}'),
+    ('a scratchpad window on a monitor without a workspace', 'ipc rule -a p state=scratch; scratch p; ipc monitor -f HEADLESS-3; '
+     'ipc scratchpad toggle p; ipc scratchpad promote p; focus p; box p 2560 0 1280 720'),
 ]
 
 
@@ -335,7 +337,7 @@ class Commands(Stage):
 def main():
     failed = 0
     one, two = NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM, MONITORS
-    for lines, monitors, rows in (LINES, '1', one), (LINES + ' workspace("side", {"HEADLESS-2"})', '2', two):
+    for lines, monitors, rows in (LINES, '1', one), (LINES + ' workspace("side", {"HEADLESS-2"})', '3', two):
         rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
         while rows:
             with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:
