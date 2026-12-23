@@ -225,6 +225,22 @@ def animated():
             ipc('config', 'animation.profile', 'still')
             ipc('node', nodes[name], '-t', 'tiled')
         ipc('config', 'focus_follows_pointer', 'false')
+        # The menu of a panel at 300,16 stays above a window that becomes fullscreen.
+        panel, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'panel', extra={
+            'SHALE_POINTER_LOG': 'log', 'SHALE_LAYER_LAYER': 'overlay', 'SHALE_LAYER_POPUP': '1'})
+        session.wait(lambda: 'mapped' in log.read_text())
+        ipc('config', 'animation.profile', 'slow')
+        ipc('node', nodes[name], '-t', 'fullscreen')
+        session.input(f'move 300 16 {WIDTH} {HEIGHT}')
+        session.input('button 1', settle=0)
+        session.input('button 0')
+        if log.read_text().splitlines()[-3:] != ['enter 8 8', 'button 1', 'button 0']:
+            print(f'FAIL: {name} becomes fullscreen below the menu of a panel, the menu got '
+                  f'{log.read_text().splitlines()}', file=sys.stderr)
+            good = False
+        ipc('config', 'animation.profile', 'still')
+        panel.kill()
+        panel.wait()
         close(clients)
     return good
 
