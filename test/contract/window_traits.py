@@ -95,4 +95,9 @@ with DesktopSession(CONFIG, input_first=False) as session:
     got = traits()[app]
     if (got['layer'], got['flags']) != ('above', ['locked', 'marked', 'borderless']):
         failures.append(f'opens in the scratchpad: {got}')
+    # The capture client picks the window from the list that a taskbar reads.
+    for name in ('b', app):
+        client, log = session.start([os.environ['EXT_IMAGE_COPY_CLIENT_BIN'], name], f'capture-{name}')
+        if client.wait(20) != 0:
+            failures.append(f'{name} is not in the window list: {log.read_text().strip()}')
     assert not failures, '\n'.join(failures)

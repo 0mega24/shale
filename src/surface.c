@@ -1440,7 +1440,7 @@ static void foreign_request_minimize(struct wl_listener *listener, void *data) {
 	}
 }
 
-static void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
+void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
