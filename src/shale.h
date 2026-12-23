@@ -377,6 +377,7 @@ struct shale_monitor {
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
+	uint32_t focus; /* the window of its family that had the keyboard last; 0 = none */
 	struct wl_list link;
 };
 
@@ -791,6 +792,7 @@ struct shale_server {
 	struct wl_list session_lock_surfaces;
 	struct wl_list popups;
 	struct wl_list capture_toplevels; /* XDG and Xwayland, including unmapped */
+	int demand; /* of all windows: 0 = nobody asks for frames of a hidden one */
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
@@ -882,6 +884,7 @@ struct shale_server {
 	double tiled_grab_x, tiled_grab_y;
 
 	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
+	struct shale_dpoint hold_told; /* the place of the pointer that a held surface knows */
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
 	bool cursor_hidden;
@@ -1061,6 +1064,7 @@ struct shale_toplevel {
 	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
+	uint32_t hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 	struct shale_floating_entry *floating_entry;
 
 	enum shale_node_state state; /* these five last from the map to the unmap */
@@ -1129,6 +1133,13 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
+
+	/* The size that the client drew when it answered a configure. */
+	struct shale_answer {
+		uint32_t serial;
+		struct shale_isize size;
+	} answer;
+
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
@@ -1720,8 +1731,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy);
-bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
-			       struct shale_dpoint from);
+void shale_pointer_hold_here(struct shale_server *server);
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time);
 void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
 			  enum wl_pointer_button_state state);
 /* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */
@@ -1973,6 +1984,10 @@ void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size
 /* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top);
 void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
+/* For a new window: hides a dialog of a scratchpad window that is hidden. False for another one. */
+bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog);
+/* Shows the scratchpad window that this dialog was hidden with, and its dialogs. No new focus. */
+void shale_scratchpad_show_family(struct shale_toplevel *dialog);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,

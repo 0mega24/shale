@@ -1289,7 +1289,16 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 		height = 1;
 	}
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+		struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+		const struct wlr_box *now = &xdg->base->geometry;
+		const struct shale_isize *answer = &toplevel->answer.size;
+		/* wlroots sends each call to the client, and many clients answer with a frame. A
+		 * client can answer with another size, as a terminal with its cells; only one that
+		 * left its answer by itself is asked again. */
+		if (xdg->scheduled.width != width || xdg->scheduled.height != height ||
+		    now->width != answer->width || now->height != answer->height) {
+			wlr_xdg_toplevel_set_size(xdg, width, height);
+		}
 	} else if (toplevel->xwayland_surface != NULL) {
 		int bw = shale_toplevel_border_width(toplevel);
 		int x = toplevel->node ? toplevel->node->rectangle.x + bw
@@ -2139,6 +2148,7 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 	toplevel->state = NODE_TILED;
 	toplevel->layer = LAYER_NORMAL;
 	toplevel->flags = 0;
+	toplevel->hidden_with = 0;
 }
 
 /* The first configure has the size of the place that the window will get, so its first frame fits.
@@ -2241,6 +2251,9 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		apply_requested_fullscreen(toplevel);
 	}
 	apply_rule_layer_and_flags(toplevel);
+	if (shale_scratchpad_hide_dialog(toplevel)) {
+		toplevel->activation_urgent = true;
+	}
 	shale_toplevel_apply_rule_effects(toplevel);
 	shale_foreign_toplevel_create(toplevel);
 	if (animate) {
@@ -2252,7 +2265,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_desktop_focus(toplevel->server, owner);
 		allow_focus = true;
 	}
-	/* Under a fullscreen window, or with a hidden rule, nobody sees it: it waits there, also
+	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
 	 * when a launcher gave it an activation token. */
 	bool unseen = toplevel->node != NULL &&
 		      ((toplevel->flags & NODE_FLAG_HIDDEN) ||
@@ -2418,7 +2431,7 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 		box = fit_box_to_bounds(box, bounds);
 		if (wlr_box_equal(&box, &n->rectangle)) {
 			/* Ask once; a client that cannot be so small answers with the same size. */
-			shale_toplevel_set_size(toplevel, box.width - bw * 2, box.height - bw * 2);
+			wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
 			return;
 		}
 	}
@@ -2433,7 +2446,14 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
 	}
 
-	if (toplevel->xdg_toplevel->base->initial_commit) {
+	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
+	if (toplevel->answer.serial != xdg->current.configure_serial) {
+		toplevel->answer = (struct shale_answer){
+		    .serial = xdg->current.configure_serial,
+		    .size = {xdg->geometry.width, xdg->geometry.height},
+		};
+	}
+	if (xdg->initial_commit) {
 		wlr_xdg_toplevel_set_wm_capabilities(
 		    toplevel->xdg_toplevel, WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
@@ -2594,6 +2614,9 @@ static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, in
  * surface then. When no screen shows it any more, the capture has to answer, also a FIFO client.
  * Each frame has to ask, as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
+	if (server->demand == 0) {
+		return;
+	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		if (toplevel->demand == 0 || toplevel->image_capture_scene == NULL) {

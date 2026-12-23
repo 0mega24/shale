@@ -31,6 +31,7 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
  * end. */
 void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	top->demand += change;
+	top->server->demand += change;
 	shale_events_mark_window(top);
 	shale_output_schedule_all_frames(top->server);
 }

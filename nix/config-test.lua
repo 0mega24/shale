@@ -9,6 +9,7 @@ rule("mpv", {
   ["size"] = "640x50%",
   ["state"] = "floating"
 })
+plugin("focus", {})
 plugin("overruled", {})
 plugin("smart_gaps", {
   ["gap"] = 12

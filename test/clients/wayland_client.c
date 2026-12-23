@@ -19,6 +19,7 @@
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
  * cursor of a terminal.
+ * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -505,6 +506,13 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	return true;
 }
 
+static bool cmd_size(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	w->drawn_width = atoi(argv[2]);
+	w->drawn_height = atoi(argv[3]);
+	return cmd_draw(argc, argv);
+}
+
 static bool cmd_flip(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	struct wp_fifo_v1 *fifo = wp_fifo_manager_v1_get_fifo(must(fifo_manager), w->surface);
@@ -940,7 +948,7 @@ static const struct command commands[] = {
     {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock},	{"capture", 2, cmd_capture},
     {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
     {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 3, cmd_parent},
-    {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
+    {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
 };
 
 static bool run_command(int argc, char **argv) {

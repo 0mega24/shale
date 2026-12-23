@@ -179,6 +179,7 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 	wlr_seat_pointer_notify_motion(server->seat, time_msec, sx, sy);
 	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface : point->surface);
 	shale_xwayland_hold_press(server);
+	shale_pointer_hold_here(server);
 	wlr_seat_pointer_notify_button(server->seat, time_msec, BTN_LEFT,
 				       WL_POINTER_BUTTON_STATE_PRESSED);
 	wlr_seat_pointer_notify_frame(server->seat);
@@ -333,6 +334,7 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 		if (shale_cursor_mode_motion(server, event->time_msec)) {
 			return;
 		}
+		shale_pointer_hold_here(server);
 		wlr_seat_pointer_notify_motion(server->seat, event->time_msec, sx, sy);
 		wlr_seat_pointer_notify_frame(server->seat);
 		return;
