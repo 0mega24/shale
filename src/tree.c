@@ -849,7 +849,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	}
 	struct wlr_box box = default_floating_box(server, toplevel, owner);
 	shale_toplevel_apply_outer_box(toplevel, box);
-	shale_border_update(toplevel, false);
+	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	shale_effects_apply_toplevel(toplevel);
 
 	struct shale_floating_entry *entry = shale_xcalloc(1, sizeof(*entry));
