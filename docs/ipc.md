@@ -246,7 +246,8 @@ connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
 enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
 desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
-monitor, or a suspended one) is rejected with `monitor has no output`.
+monitor, or a suspended one) is rejected with `monitor has no output`. `node -f` and `desktop -f`
+answer the same for a window or a desktop of a disconnected monitor. The focus stays where it was.
 
 ### `group` — hybrid workspace groups & dynamic monitor policy
 

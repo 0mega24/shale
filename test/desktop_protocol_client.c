@@ -785,6 +785,7 @@ static const struct ext_transient_seat_v1_listener transient_listener = {.ready 
 									 .denied = transient_deny};
 static struct xdg_activation_v1 *activation_manager;
 static char activation_token[256];
+static struct xdg_toplevel *new_top; /* of activated-window */
 static void activation_done(void *d, struct xdg_activation_token_v1 *token, const char *value) {
 	(void)d;
 	(void)token;
@@ -2539,6 +2540,10 @@ int main(void) {
 			REQUIRE(dialog_manager && test_dialog == NULL);
 			test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(dialog_manager, toplevel);
 			xdg_dialog_v1_set_modal(test_dialog);
+		} else if (!strcmp(command, "dialog-parent\n")) {
+			REQUIRE(new_top);
+			xdg_toplevel_set_parent(toplevel, new_top);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
 		} else if (!strcmp(command, "undialog\n")) {
 			REQUIRE(test_dialog);
 			xdg_dialog_v1_unset_modal(test_dialog);
@@ -2873,7 +2878,7 @@ int main(void) {
 			static bool new_configured; /* the window outlives this block */
 			new_configured = false;
 			xdg_surface_add_listener(new_xdg, &xdg_surface_listener, &new_configured);
-			struct xdg_toplevel *new_top = xdg_surface_get_toplevel(new_xdg);
+			new_top = xdg_surface_get_toplevel(new_xdg);
 			xdg_toplevel_add_listener(new_top, &xdg_toplevel_listener, NULL);
 			xdg_toplevel_set_app_id(new_top, "activated");
 			xdg_activation_v1_activate(activation_manager, activation_token,

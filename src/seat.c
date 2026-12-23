@@ -433,8 +433,21 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	    keyboard != NULL ? &keyboard->modifiers : NULL);
 }
 
+static struct shale_desktop *toplevel_desktop(struct shale_toplevel *toplevel) {
+	return toplevel->floating_entry != NULL
+		   ? toplevel->floating_entry->desktop
+		   : shale_node_owning_desktop(toplevel->server, toplevel->node);
+}
+
+bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {
+	/* A scratchpad window or an X11 menu has no desktop: it shows on the focused monitor. */
+	struct shale_desktop *d = toplevel_desktop(toplevel);
+	struct shale_monitor *m = d != NULL ? d->monitor : shale_focused_monitor(toplevel->server);
+	return m == NULL || shale_monitor_live(m);
+}
+
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
-	if (toplevel == NULL) {
+	if (toplevel == NULL || !shale_toplevel_has_screen(toplevel)) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -458,7 +471,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		wl_list_for_each(child, &server->capture_toplevels, capture_link) {
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
-			    !shale_toplevel_surface(child)->mapped) {
+			    !shale_toplevel_surface(child)->mapped ||
+			    !shale_toplevel_has_screen(child)) {
 				continue;
 			}
 			struct wlr_xdg_dialog_v1 *dialog =
@@ -476,9 +490,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	struct shale_monitor *previous_monitor = shale_focused_monitor(server);
 	struct shale_desktop *previous_desktop = shale_focused_desktop(server);
-	struct shale_desktop *owner = toplevel->floating_entry != NULL
-					  ? toplevel->floating_entry->desktop
-					  : shale_node_owning_desktop(server, toplevel->node);
+	struct shale_desktop *owner = toplevel_desktop(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
 	if (owner != NULL) {
@@ -930,6 +942,7 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 		shale_monitor_focus(server, owner->monitor);
 	}
 	shale_focus_toplevel(moved, shale_toplevel_surface(moved));
+	shale_refocus_hidden(server);
 }
 
 /* NULL: no surface. In a menu that opened with a press the held button stays pressed, so the item

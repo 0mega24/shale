@@ -222,11 +222,16 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("no matching node to focus");
 			}
 			if (n->client != NULL) {
+				if (!shale_toplevel_has_screen(n->client)) {
+					return resp_err("monitor has no output");
+				}
 				shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
 			} else if (shale_is_leaf(n)) {
 				struct shale_desktop *d = shale_node_owning_desktop(server, n);
 				if (d != NULL) {
-					shale_desktop_focus(server, d);
+					if (!shale_desktop_focus(server, d)) {
+						return resp_err("monitor has no output");
+					}
 					d->focus = n;
 					n->accepts_next_client = true;
 				}
@@ -386,6 +391,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				target = moved->node;
 				target_id = target->id;
 				shale_focus_toplevel(moved, shale_toplevel_surface(moved));
+				shale_refocus_hidden(server);
 			}
 			emit_node_event(server, EVENT_NODE_SWAP, target);
 			break;
@@ -738,7 +744,9 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			if (target == NULL) {
 				return resp_err("no such desktop");
 			}
-			shale_desktop_focus(server, target);
+			if (!shale_desktop_focus(server, target)) {
+				return resp_err("monitor has no output");
+			}
 			target = shale_focused_desktop(server);
 			struct shale_event e = {0};
 			e.type = EVENT_DESKTOP_FOCUS;
