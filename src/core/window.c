@@ -394,13 +394,13 @@ bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_b
 	if (screen == NULL) {
 		return false;
 	}
-	long x = (long)box.x - screen->area.x, y = (long)box.y - screen->area.y;
+	long x = (long)box.x - screen->box.x, y = (long)box.y - screen->box.y;
 	if (x < INT_MIN || x > INT_MAX || y < INT_MIN || y > INT_MAX) {
 		return false;
 	}
 	window->box = (struct shale_box){(int)x, (int)y, box.width, box.height};
-	window->box_screen_width = screen->area.width;
-	window->box_screen_height = screen->area.height;
+	window->box_screen_width = screen->box.width;
+	window->box_screen_height = screen->box.height;
 	shale_model_update(model);
 	return true;
 }
@@ -419,10 +419,9 @@ bool shale_window_center(struct shale_model *model, shale_id id, int width, int 
 	    place_of(model, window->parent)->screen == screen->id) {
 		over = place_of(model, window->parent)->box;
 	}
-	/* The calculation keeps it on the screen, as each floating window. */
 	struct shale_box box = {over.x + (over.width - width) / 2,
 				over.y + (over.height - height) / 2, width, height};
-	return shale_window_set_box(model, id, box);
+	return shale_window_set_box(model, id, shale_box_pull_in(box, screen->area));
 }
 
 bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_id section) {
