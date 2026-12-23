@@ -21,6 +21,9 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 
 Contracts run with `WLR_RENDERER_FORCE_SOFTWARE=1`; set it to 0 to use the GPU.
+Each test runs through `test/support/isolate.sh`, with its own `/tmp`, network and X displays, so two
+suites can run on one machine at once. It needs user namespaces: without them each test fails. A
+build folder under `/tmp` does not work, because the tests do not see it.
 A test that cannot run exits 77 and meson reports SKIP with a printed reason.
 `wayland_legacy-drm` prints `SKIP: no usable DRM render node` in that case.
 Run one test with `meson test -C build shale:<name> --print-errorlogs`.

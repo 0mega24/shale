@@ -1,5 +1,8 @@
 # A shale session exports SHALE_SOCKET. A test must never reach that live compositor.
-add_test_setup('default', env: {'SHALE_SOCKET': ''}, is_default: true)
+# Each test runs through isolate.sh, with its own X displays.
+isolate = find_program('support/isolate.sh')
+add_test_setup('default', env: {'SHALE_SOCKET': ''}, exe_wrapper: isolate, is_default: true)
+test('isolate', python3, args: [files('support/isolate_check.py'), isolate], suite: 'unit', timeout: 10)
 
 subdir('unit/core')
 
