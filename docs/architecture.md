@@ -48,14 +48,17 @@ Lua, so its tests need no session.
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each screen, workspace,
-section and window, one for the focus and one for the session (`records.h`), in the words of the
+section, window and card of the Overview, and one for the focus, the session and the open Overview
+(`records.h`), in the words of the
 [roadmap](roadmap.md#words). A window has an `id` for its whole life, and shale never uses one again in the
 same run. The node id changes when a window goes through the scratchpad.
 
 - Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section,
-  the focus or the session, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
+  a card, the Overview, the focus or the session, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
   gives its windows the new screen. A mark costs nothing more until the turn of the event loop
   ends.
+- The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
+  gets the full state at the end of the turn, when these are there.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
   sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
 - Before that it brings along what follows a window: the state that its client and the bars see, popups,

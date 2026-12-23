@@ -602,6 +602,16 @@ static void test_overview_verbs(void) {
 	CHECK(cmd.u.overview.reverse);
 	CHECK(strcmp(cmd.u.overview.action, "node -f {}") == 0);
 
+	char *search[] = {"overview", "search", ""};
+	CHECK(parse(search, 3, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_SEARCH && cmd.u.overview.search[0] == '\0');
+	CHECK(!parse(search, 2, &cmd));
+
+	char *select[] = {"overview", "select", "focused", "extra"};
+	CHECK(parse(select, 3, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_SELECT);
+	CHECK(!parse(select, 4, &cmd));
+
 	char *bad[] = {"overview", "explode"};
 	CHECK(!parse(bad, 2, &cmd));
 	char *extra[] = {"overview", "open", "extra"};
@@ -753,6 +763,7 @@ static void test_input_limits(void) {
 	    {{"overview", "--filter", "@"}, 3, 31, NULL},
 	    {{"overview", "--layout", "@"}, 3, 15, NULL},
 	    {{"overview", "--action", "@"}, 3, 511, NULL},
+	    {{"overview", "search", "@"}, 3, 255, NULL},
 	    {{"scratchpad", "toggle", "@"}, 3, 63, NULL},
 	};
 	static char word[1024];
