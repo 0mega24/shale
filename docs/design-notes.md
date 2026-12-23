@@ -77,7 +77,7 @@ and viewports), transforms all content positions and logical destination sizes
 around the geometry origin, and gives every content buffer the same rounded
 window boundary. Popups have their own surface roots and are excluded.
 
-The pinned SceneFX patch exposes a buffer-local rounding boundary independent
+SceneFX exposes a buffer-local rounding boundary independent
 of the buffer destination. Rendering, opaque-region calculation and direct
 scanout eligibility all honor it, including single-pixel buffers. Content
 listeners reapply the transform after independent subsurface commits. Input

@@ -1,0 +1,47 @@
+# Removed features
+
+One entry for each feature that left, newest first. The reason is in the
+[decision record](roadmap.md#decision-record). `scripts/check-removed.sh` (in `make quick`) fails
+when a name from a `Names` line is still in the tree. Use names that are specific to the feature.
+Before a pin bump, search the repos that use shale too:
+
+```sh
+make docs-check USERS="../lattice ../dots"
+```
+
+## 2026-12-08 wm --load-state
+
+Decision: roadmap.md, 2026-12-08. Last commit with it: 053a444.
+Lost: the restore of config, rules, bindings and desktop rings from a state dump.
+Use instead: `init.lua`. `wm --dump-state` stays.
+Names: `load-state` `load_state`
+
+## 2026-11-18 The ./dev script
+
+Decision: roadmap.md, 2026-11-18. Last commit with it: de62880.
+Use instead: `make help`.
+Names: `./dev `
+
+## 2026-11-12 Desktop files in contrib/
+
+Last commit with them: b195bb1.
+Lost: the Quickshell desktop, the user config, the flameshot wrapper and the shell config example.
+Use instead: a shell from its own repo, and `contrib/reference-config.lua`.
+Names: `contrib/quickshell` `contrib/user-config` `shale-flameshot` `shalerc`
+
+## 2026-11-04 Patched SceneFX
+
+Last commit with it: 7a66630.
+Use instead: upstream SceneFX, pinned in `subprojects/scenefx.wrap`.
+Names: `packagefiles/scenefx` `SceneFX patch` `patched SceneFX`
+
+## 2026-07-29 shale-hkd and sxhkdrc
+
+Last commit with it: 447d772.
+Use instead: `bind()` in `init.lua`, or `shalec wm --bind`.
+Names: `shale-hkd` `sxhkdrc`
+
+## 2026-07-27 external_rules_command
+
+Use instead: `rule()` in `init.lua`.
+Names: `external_rules_command`

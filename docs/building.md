@@ -147,10 +147,7 @@ commit with Meson and install it into a prefix on `PKG_CONFIG_PATH`; Shale
 then uses the external pkg-config dependency rather than its fallback source.
 A system package meeting this API floor may be newer than the fallback.
 
-After migrating an existing checkout, preserve the old patched
-`subprojects/scenefx` outside that path before building, so Meson can fetch the
-new fallback. `make run-release` builds and
-launches Shale; no special rotation launcher or LD_LIBRARY_PATH override is
+`make run-release` builds and launches Shale; no special rotation launcher or LD_LIBRARY_PATH override is
 needed. Screen rotation's blur correction is part of upstream SceneFX. Touch
 coordinates are mapped by Shale to the associated display's current transform,
 position and logical size.

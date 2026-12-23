@@ -684,10 +684,6 @@ static void test_malformed_inputs(void) {
 		CHECK(!parse(argv, 2, &cmd));
 	}
 	{
-		char *argv[] = {"wm", "--load-state", "x"}; /* shale-w7x: load-state was removed */
-		CHECK(!parse(argv, 3, &cmd));
-	}
-	{
 		char *argv[] = {"wm", "-l", "x"};
 		CHECK(!parse(argv, 3, &cmd));
 	}

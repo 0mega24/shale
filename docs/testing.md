@@ -165,14 +165,14 @@ image differentials and intermediate-frame checks.
 ## Documentation and syntax checks
 
 ```sh
-bash scripts/check-ipc-verb-coverage.sh
-bash scripts/check-user-surface-coverage.sh
-python3 scripts/check-docs.py
+make docs-check
 ```
 
-The first two check documented names and parser literals. The docs check
-verifies that every relative link in `README.md`, `CONTRIBUTING.md`, `AGENTS.md`
-and `docs/` resolves. None proves behavior or semantic correctness.
+It runs three scripts. `check-docs.py` verifies that every relative link in
+`README.md`, `CONTRIBUTING.md`, `AGENTS.md` and `docs/` resolves.
+`gen-reference.py --check` compares the names of IPC subjects, flags, events, Lua
+functions and config keys in the code and the docs, both ways. `check-removed.sh`
+looks for names of [removed features](removed.md). None proves behavior.
 
 `make check` runs `clang-format --dry-run --Werror` and `make lint`
 (clang-tidy, zero warnings) on the C sources, and `bash -n` on the shell

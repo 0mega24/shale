@@ -147,7 +147,6 @@ def ipc_model(parse_src):
             'entries': extract_parser(parser, body) if parser else [],
         })
     lists = {}
-    lists['selector_filters'] = re.findall(r'"([^"]+)"', bodies.get('is_filter_word', (0, ''))[1])
     _, selector = bodies.get('parse_selector', (0, ''))
     lists['selector_refs'] = [lit for expr, lit in re.findall(
         r'strcmp\(\s*(base)\s*,\s*"([^"]+)"\s*\)', selector)]
@@ -187,8 +186,9 @@ def ipc_docs():
                     usage = None
                     continue
                 text = usage.split('#', 1)[0]
+                unquoted = re.sub(r'"[^"]*"', '', text)
                 comment = usage.split('#', 1)[1].strip() if '#' in usage else ''
-                words = re.findall(r'(?<![\w<])(--?[a-zA-Z][\w-]*)', text)
+                words = re.findall(r'(?<![\w<])(--?[a-zA-Z][\w-]*)', unquoted)
                 words += [w for group in re.findall(r'\[([^\]]+)\]', text)
                           for w in group.split('|') if re.fullmatch(r'[a-z][\w-]*', w)]
                 first = re.match(r'\s*([a-z][\w-]*)', text)
@@ -207,10 +207,17 @@ def ipc_docs():
     return docs
 
 
-def event_names(names_src):
-    """Event type names from the ipc_event_types table (src/ipc/names.c)."""
-    table = re.search(r'ipc_event_types\[\] = \{(.*?)\};', names_src, re.S)
-    return re.findall(r'\{EVENT_\w+, "([^"]+)"\}', table.group(1)) if table else []
+def table_names(src, table):
+    """The first string of each row of a C table."""
+    rows = re.search(re.escape(table) + r'\[\] = \{(.*?)\n\};', src, re.S)
+    return re.findall(r'\{(?:\w+, )?"([^"]+)"', rows.group(1)) if rows else []
+
+
+def config_doc_names(heading, cell):
+    """Names in backticks in one column of the first table under a heading of the config doc."""
+    section = CONFIG_DOC.read_text().split(f'\n{heading}\n', 1)[-1]
+    table = re.search(r'(?:^\|.*\n)+', section, re.M).group(0)
+    return {n for row in table.splitlines() for n in re.findall(r'`([\w.]+)`', row.split('|')[cell])}
 
 
 def event_catalogue():
@@ -366,21 +373,37 @@ def protocol_globals(sources):
 
 # --------------------------------------------------------------- problems
 
-def problems(subjects, ipcdocs, keys, cfgdocs, events, catalogue):
+def problems(subjects, ipcdocs, keys, cfgdocs, lists, lua, literals):
     found = []
+    names = {n for s in subjects for n in [s['name'], *s['aliases']]}
+    # What, the names in the code, the names in the doc, the doc.
+    for what, code, doc, where in (
+            ('IPC event', set(lists['event_types']), event_catalogue(), 'docs/ipc.md'),
+            ('IPC event', set(lists['event_types']), config_doc_names('### Events', 2), CONFIG_DOC.name),
+            ('IPC subject', {s['name'] for s in subjects}, set(ipcdocs), 'docs/ipc.md'),
+            ('IPC subject', names, config_doc_names('## IPC command inventory', 1), CONFIG_DOC.name),
+            ('Lua function', lua, config_doc_names('### Global API', 1), CONFIG_DOC.name)):
+        if not code:
+            found.append(('empty', what, '', 'no name found in src/, the scan is broken'))
+        found += [('undocumented', what, name, f'not in {where}') for name in sorted(code - doc)]
+        found += [('stale', what, name, f'in {where} but not in the code') for name in sorted(doc - code)]
+    for name in ('selector_filters', 'selector_refs'):
+        if not lists[name]:
+            found.append(('empty', name, '', 'no name found in src/, the scan is broken'))
     for subject in subjects:
+        # A flag must be in this parser. Another word can be a value that a later step reads.
+        flags = {n for entry in subject['entries'] for n in entry['names']}
+        for word in ipcdocs.get(subject['name'], {}):
+            if '.' not in word and word != '_summary' and \
+                    word not in (flags if word.startswith('-') else literals):
+                found.append(('stale', 'IPC word', f'{subject["name"]} {word}',
+                              'in docs/ipc.md but not in the code'))
         doc = ipcdocs.get(subject['name'], {})
         for entry in subject['entries']:
             if not any(n in doc for n in entry['names']):
                 found.append(('ipc-undocumented', subject['name'],
                               '/'.join(entry['names']),
                               f'not described in docs/ipc.md under `{subject["name"]}`'))
-    for name in events:
-        if name not in catalogue:
-            found.append(('ipc-event-undocumented', name, '',
-                          'missing from the event catalogue in docs/ipc.md'))
-    for name in sorted(catalogue - set(events)):
-        found.append(('ipc-event-unknown', name, '', 'in the docs/ipc.md event catalogue but not in src/ipc/names.c'))
     for key, entry in sorted(keys.items()):
         if entry['default'] is None:
             found.append(('config-no-default', key, '', 'read in code but missing from the defaults table in src/config.c'))
@@ -453,8 +476,9 @@ def render_html(model):
 def build_model():
     parse_src = strip_comments((SRC / 'ipc/parse.c').read_text())
     subjects, lists = ipc_model(parse_src)
-    events = event_names(strip_comments((SRC / 'ipc/names.c').read_text()))
-    lists['event_types'] = events
+    names_src = strip_comments((SRC / 'ipc/names.c').read_text())
+    lists['event_types'] = table_names(names_src, 'ipc_event_types')
+    lists['selector_filters'] = table_names(names_src, 'ipc_filters')
     ipcdocs = ipc_docs()
     for subject in subjects:
         doc = ipcdocs.get(subject['name'], {})
@@ -468,8 +492,10 @@ def build_model():
                for p in sorted(SRC.rglob('*.c'))}
     keys, patterns, cfgdocs = config_model(sources)
     lua_src = sources['src/config_lua.c']
-    lua_globals = sorted(set(re.findall(r'lua_setglobal\(\s*\w+\s*,\s*"([^"]+)"', lua_src)))
-    found = problems(subjects, ipcdocs, keys, cfgdocs, events, event_catalogue())
+    shale_table = re.findall(r'lua_pushcfunction\(L, l_shale_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
+    lua_globals = sorted(table_names(lua_src, 'lua_apis') + ['shale.' + name for name in shale_table])
+    literals = {lit for text in sources.values() for lit in STRING.findall(text)}
+    found = problems(subjects, ipcdocs, keys, cfgdocs, lists, set(lua_globals), literals)
     return {
         'subjects': subjects,
         'lists': lists,
