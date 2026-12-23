@@ -67,9 +67,22 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
         return 'press' in log.read_text() and 'release' in log.read_text()
     session.wait(answered)
 
-    session.ipc('node', window()['id'], '-t', 'floating')
     drawn = lambda: [line for line in log.read_text().splitlines() if line.startswith('size ')]
     fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['rectangle'])
+    # A tile draws each new size once, and the last one when two come at once.
+    beside, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'beside')
+    for ratios in ['0.3'], ['0.6', '0.3', '0.6']:
+        session.wait(fits)
+        time.sleep(.2)
+        before = len(drawn())
+        for ratio in ratios:
+            session.ipc('node', window()['id'], '-r', ratio)
+        session.wait(fits)
+        time.sleep(.2)  # nothing more may come
+        assert fits() and len(drawn()) - before <= len(ratios), f'{ratios}: drew {drawn()[before:]}, not {window()["rectangle"]}'
+    beside.kill()
+
+    session.ipc('node', window()['id'], '-t', 'floating')
     session.wait(fits)
     before = len(drawn())
     os.kill(client.pid, signal.SIGSTOP)

@@ -127,11 +127,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 			toplevel->last_tiled_edges_sent = (int32_t)want_tiled_edges;
 		}
 	}
-	if (is_tiled_state) {
-		shale_toplevel_request_tiled_size(toplevel, content.width, content.height);
-	} else {
-		shale_toplevel_set_size(toplevel, content.width, content.height);
-	}
+	shale_toplevel_set_size(toplevel, content.width, content.height);
 	shale_output_schedule_all_frames(toplevel->server);
 	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;

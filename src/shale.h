@@ -1085,17 +1085,12 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
-	int last_requested_tiled_w;
-	int last_requested_tiled_h;
-	int last_reasserted_tiled_w;
-	int last_reasserted_tiled_h;
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
-	bool tiled_wiggle_pending;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
@@ -1495,7 +1490,6 @@ const char *shale_toplevel_title(struct shale_toplevel *toplevel);
 #define SHALE_PROTOCOL_STRING_MAX 2048
 const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_MAX + 1]);
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
-void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
 void shale_toplevel_close(struct shale_toplevel *toplevel);
