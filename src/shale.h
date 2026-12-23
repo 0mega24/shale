@@ -1696,6 +1696,8 @@ double shale_tree_leaf_area(struct shale_node *n);
 bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 /* A floating window goes into the tree of its own desktop, any other of the focused one. */
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+/* A window is drawn when a screen shows its desktop and it has no hidden flag. */
+bool shale_node_drawn(const struct shale_desktop *d, const struct shale_node *n);
 bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,
 					     struct shale_desktop *desktop);

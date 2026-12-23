@@ -52,6 +52,7 @@ static void build_grid(struct shale_server *server) {
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
 	shale_monitor_init_single(server);
+	server->mon->session_suspended = true; /* live without an output */
 	server->mon->desk->root = root;
 	server->mon->desk->focus = nw;
 	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name), "main");

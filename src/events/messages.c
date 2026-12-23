@@ -8,7 +8,8 @@
 #include "ipc.h"
 
 /* The kinds that a client gets, in the order of the message. */
-static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN, SHALE_RECORD_WINDOW,
+static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN, SHALE_RECORD_WORKSPACE,
+						    SHALE_RECORD_SECTION, SHALE_RECORD_WINDOW,
 						    SHALE_RECORD_FOCUS};
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))

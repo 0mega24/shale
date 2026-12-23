@@ -3,8 +3,7 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-The stream grows during stage 2. Today it has screens, windows and the focus. Workspaces and sections come
-next, so a `section` is only an id until then.
+The stream grows during stage 2. Today it has screens, workspaces, sections, windows and the focus.
 
 ## Socket
 
@@ -20,7 +19,8 @@ at 2048 bytes.
 ```
 shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
 client: {"type":"watch"}
-shale:  {"type":"full","revision":41,"screens":{"1":{...}},"windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2}}
+shale:  {"type":"full","revision":41,"screens":{"1":{...}},"workspaces":{"4":{...}},"sections":{"2":{...}},
+         "windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2}}
 shale:  {"type":"patch","revision":42,"windows":{"7":{...},"9":null}}
 shale:  {"type":"patch","revision":43,"focus":{"window":null,"screen":1,"section":3}}
 shale:  {"type":"error","message":"not a JSON object"}
@@ -46,6 +46,19 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `box`, `area` | the whole screen, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 
+| Workspace | |
+|---|---|
+| `name` | of the group, or of the desktop when it is in no group. Such a desktop is a workspace of its own |
+
+| Section | |
+|---|---|
+| `name` | of the desktop, for the commands |
+| `workspace` | the one that it is a part of. A workspace of which no screen is there has no section |
+| `screen` | `null` while it is parked |
+| `order` | its place on its screen, from 0 |
+| `layout` | `tiled` or `monocle` |
+| `shown` | its screen shows it now. Each connected screen shows one |
+
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
@@ -54,7 +67,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
 | `fullscreen`, `maximized` | |
 | `visible` | on a screen now, also while the animation of its hide runs. Another window can cover it |
-| `box` | where the window belongs, with its borders. An animation does not change it |
+| `box` | where the window belongs, with its borders. An animation does not change it. While its section is hidden this is the box from the last time that it was shown, also when the screen has changed since (shale-abk6.10) |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
 

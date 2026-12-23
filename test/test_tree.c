@@ -2591,6 +2591,7 @@ static void test_borderless_x11_effects(void) {
 static void test_floating_workspace_transfer(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
+	server.mon->session_suspended = true; /* live without an output */
 	server.scene = wlr_scene_create();
 	wl_list_init(&server.outputs);
 	shale_tree_insert_receptacle(&server);

@@ -841,6 +841,9 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	entry->desktop = owner;
 	wl_list_insert(server->floating.entries.prev, &entry->link);
 	toplevel->floating_entry = entry;
+	if (owner != NULL && server->focused_toplevel == toplevel) {
+		owner->focus_floating = true;
+	}
 	shale_scene_restack(server);
 	return true;
 }
@@ -961,9 +964,8 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 	return true;
 }
 
-/* A window is drawn when its desktop is shown and it has no hidden flag. */
-static bool node_drawn(const struct shale_desktop *d, const struct shale_node *n) {
-	return d != NULL && d->monitor != NULL && d->monitor->desk == d &&
+bool shale_node_drawn(const struct shale_desktop *d, const struct shale_node *n) {
+	return d != NULL && shale_monitor_live(d->monitor) && d->monitor->desk == d &&
 	       !(n->flags & NODE_FLAG_HIDDEN);
 }
 
@@ -987,7 +989,11 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 		drop_place(server, n);
 		insert_node_into_tree(server, desktop, n);
 	}
-	bool visible = node_drawn(desktop, n);
+	if (server->focused_toplevel == toplevel) {
+		desktop->focus = n;
+		desktop->focus_floating = false;
+	}
+	bool visible = shale_node_drawn(desktop, n);
 	if (toplevel->scene_tree != NULL) {
 		bool was_visible = toplevel->scene_tree->node.enabled;
 		shale_toplevel_set_enabled(toplevel, visible);
@@ -1047,10 +1053,8 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 		shale_effects_apply_toplevel(toplevel);
-		bool visible = dest->monitor != NULL && dest->monitor->desk == dest &&
-			       !(n->flags & NODE_FLAG_HIDDEN);
 		if (toplevel->scene_tree != NULL) {
-			shale_toplevel_set_enabled(toplevel, visible);
+			shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, n));
 		}
 		shale_scene_restack(server);
 		shale_pointer_rebase(server);
@@ -1065,9 +1069,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 
 	insert_node_into_tree(server, dest, n);
 
-	bool visible =
-	    dest->monitor != NULL && dest->monitor->desk == dest && !(n->flags & NODE_FLAG_HIDDEN);
-	shale_toplevel_set_enabled(toplevel, visible);
+	shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, n));
 
 	shale_tree_relayout_monitor(server, dest->monitor);
 	shale_pointer_rebase(server);
@@ -1210,8 +1212,7 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 		if (moved[i] == NULL || moved[i]->scene_tree == NULL || dest[i] == NULL) {
 			continue;
 		}
-		bool visible = dest[i]->monitor != NULL && dest[i]->monitor->desk == dest[i] &&
-			       !(moved[i]->node->flags & NODE_FLAG_HIDDEN);
+		bool visible = shale_node_drawn(dest[i], moved[i]->node);
 		rebase |= moved[i]->scene_tree->node.enabled && !visible;
 		shale_toplevel_set_enabled(moved[i], visible);
 	}
@@ -1316,7 +1317,7 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 	dest->focus = moving;
 	shale_events_mark_window(toplevel);
 
-	bool visible = node_drawn(dest, moving);
+	bool visible = shale_node_drawn(dest, moving);
 	if (toplevel->scene_tree != NULL) {
 		shale_toplevel_set_enabled(toplevel, visible);
 	}
@@ -1569,7 +1570,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
 		struct shale_desktop *d = shale_toplevel_desktop(toplevel);
-		shale_toplevel_set_enabled(toplevel, node_drawn(d, toplevel->node));
+		shale_toplevel_set_enabled(toplevel, shale_node_drawn(d, toplevel->node));
 		shale_effects_apply_toplevel(toplevel);
 		if (changed) {
 			shale_pointer_rebase(toplevel->server);

@@ -81,9 +81,7 @@ static struct shale_desktop *node_desktop(struct shale_server *server, struct sh
 }
 
 static bool node_is_visible(struct shale_server *server, struct shale_node *node) {
-	struct shale_desktop *desktop = node_desktop(server, node);
-	return desktop != NULL && desktop->monitor != NULL && desktop->monitor->desk == desktop &&
-	       (node->flags & NODE_FLAG_HIDDEN) == 0;
+	return shale_node_drawn(node_desktop(server, node), node);
 }
 
 static struct shale_node *focused_node(struct shale_server *server, struct shale_node **candidates,

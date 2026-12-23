@@ -10,7 +10,7 @@ import sys
 from desktop_session import DesktopSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
-from stream import Stream  # noqa: E402
+from stream import KINDS, Stream  # noqa: E402
 
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
 LIMIT = 64 * 1024
@@ -68,8 +68,7 @@ def check_state(session):
     late = Stream(session)
     late.apply()
     stream.catch_up()
-    assert (late.revision, late.screens, late.windows, late.focus) == (
-        stream.revision, stream.screens, stream.windows, stream.focus)
+    assert all(getattr(late, key) == getattr(stream, key) for key in (*KINDS, 'focus', 'revision'))
     late.send(b'{"type":"a word of a later version"}\n')
     session.start([CLIENT], 'three', extra={'SHALE_HEADLESS_TITLE': 'three'})
     late.until(lambda windows: 'three' in titles(windows))

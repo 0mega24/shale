@@ -2002,8 +2002,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		toplevel->opened.tile = toplevel->node->rectangle;
 		toplevel->opened.msec = shale_now_msec();
 	}
-	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
-	shale_toplevel_set_enabled(toplevel, visible);
+	shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, toplevel->node));
 	if (floating && !transient) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 		apply_rule_center(toplevel, dest);
