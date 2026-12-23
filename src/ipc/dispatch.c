@@ -1399,7 +1399,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 		sb_init(&sb);
 		sb_appendf(&sb,
 			   "{\"version\":2,\"type\":\"effects\",\"renderer\":\"%s\","
-			   "\"scenefx_version\":\"0.5.0\","
 			   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
 			   "\"blur\":{\"enabled\":%s,\"strength\":%d,\"exclude\":",
 			   rname, opacity_text, opacity_default, blur_text, blur_strength);

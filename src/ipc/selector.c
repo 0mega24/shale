@@ -37,9 +37,6 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 		case FILT_MARKED:
 			val = (n->flags & NODE_FLAG_MARKED) != 0;
 			break;
-		case FILT_SCRATCH:
-			val = false;
-			break;
 		default:
 			val = true;
 		}

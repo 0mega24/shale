@@ -38,17 +38,11 @@ const struct ipc_name ipc_role_policies[] = {
 };
 
 const struct ipc_name ipc_filters[] = {
-    {FILT_FLOATING, "floating"},
-    {FILT_TILED, "tiled"},
-    {FILT_HIDDEN, "hidden"},
-    {FILT_URGENT, "urgent"},
-    {FILT_LEAF, "leaf"},
-    {FILT_WINDOW, "window"},
-    {FILT_STICKY, "sticky"},
-    {FILT_LOCKED, "locked"},
-    {FILT_MARKED, "marked"},
-    {FILT_SCRATCH, "scratch"},
-    {0, NULL},
+    {FILT_FLOATING, "floating"}, {FILT_TILED, "tiled"},
+    {FILT_HIDDEN, "hidden"},	 {FILT_URGENT, "urgent"},
+    {FILT_LEAF, "leaf"},	 {FILT_WINDOW, "window"},
+    {FILT_STICKY, "sticky"},	 {FILT_LOCKED, "locked"},
+    {FILT_MARKED, "marked"},	 {0, NULL},
 };
 
 const struct ipc_name ipc_event_types[] = {

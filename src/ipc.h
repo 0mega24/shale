@@ -51,7 +51,6 @@ enum ipc_sel_filter {
 	FILT_STICKY,
 	FILT_LOCKED,
 	FILT_MARKED,
-	FILT_SCRATCH,
 };
 
 #define IPC_MAX_FILTERS 8
