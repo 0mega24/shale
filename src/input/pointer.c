@@ -226,6 +226,32 @@ struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, d
 	return shale_subspace_toplevel_at_for_seat(server, server->seat, lx, ly, surface, sx, sy);
 }
 
+/* A window that holds the pointer keeps it when shale moves the window away from under it: the
+ * pointer goes to the same place in the window, or to its middle. */
+static void follow_held_window(struct shale_server *server) {
+	struct shale_toplevel *window = server->focused_toplevel;
+	struct wlr_seat_pointer_state *pointer = &server->seat->pointer_state;
+	if (window == NULL || !shale_constraints_active(server) ||
+	    wlr_surface_get_root_surface(pointer->focused_surface) !=
+		shale_toplevel_surface(window) ||
+	    shale_monitor_showing(server, window) == NULL) {
+		return;
+	}
+	struct wlr_box box = shale_toplevel_rest_box(window);
+	if (wlr_box_contains_point(&box, server->cursor->x, server->cursor->y)) {
+		return;
+	}
+	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
+	struct shale_dpoint middle = shale_toplevel_rest_point(window, x, y);
+	double same_x = x + pointer->sx - middle.x, same_y = y + pointer->sy - middle.y;
+	if (wlr_box_contains_point(&box, same_x, same_y)) {
+		x = same_x;
+		y = same_y;
+	}
+	wlr_cursor_warp_closest(server->cursor, NULL, x, y);
+	shale_zoom_follow(server);
+}
+
 /* Looks under the pointer if that is due. It stays due while a button or a grab holds the pointer:
  * the window that got the press must also get its release, even when it is hidden by then. Until
  * the window under the pointer has settled, a shown window keeps the pointer: it may be the same
@@ -237,6 +263,9 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    server->seat->pointer_state.button_count > 0) {
 		return;
+	}
+	if (server->pointer_rebase_due) {
+		follow_held_window(server);
 	}
 	double sx, sy;
 	struct wlr_surface *surface = NULL, *focused = server->seat->pointer_state.focused_surface;
@@ -328,7 +357,7 @@ static void pointer_follow(void *data) {
 	if (toplevel != NULL || server->seat->keyboard_state.focused_surface == NULL) {
 		server->pointer_follow_toplevel = toplevel;
 	}
-	if (by_pointer || !pointer_focus_allowed(server)) {
+	if (by_pointer || !pointer_focus_allowed(server) || shale_constraints_active(server)) {
 		return;
 	}
 

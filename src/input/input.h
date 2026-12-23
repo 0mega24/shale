@@ -146,6 +146,7 @@ enum shale_gesture {
 bool shale_constraints_init(struct shale_server *server);
 void shale_constraints_finish(struct shale_server *server);
 void shale_constraints_release(struct shale_server *server);
+bool shale_constraints_active(struct shale_server *server);
 bool shale_constraints_motion(struct shale_server *server, double *dx, double *dy);
 
 /* dnd.c */

@@ -20,6 +20,7 @@
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
  * cursor of a terminal.
  * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
+ * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -808,6 +809,13 @@ static struct capture *capture_start(const char *name, struct ext_image_capture_
 	return c;
 }
 
+static bool cmd_full(UNUSED int argc, char **argv) {
+	struct monitor *first =
+	    wl_container_of(monitors.prev, first, link); /* new ones go in front */
+	xdg_toplevel_set_fullscreen(find_toplevel(argv[1]), first->output);
+	return true;
+}
+
 static bool cmd_look(UNUSED int argc, char **argv) {
 	struct monitor *s;
 	wl_display_roundtrip(display); /* a new monitor, */
@@ -949,6 +957,7 @@ static const struct command commands[] = {
     {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
     {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
+    {"full", 2, cmd_full},
 };
 
 static bool run_command(int argc, char **argv) {

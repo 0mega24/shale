@@ -328,6 +328,10 @@ bool shale_monitor_profile_output_config(struct shale_server *server, struct sha
 
 /* output.c */
 void shale_output_init(struct shale_server *server);
+/* Makes the primary monitor the first wl_output. A program that cannot tell where its window is,
+ * such as Minecraft, takes that one for fullscreen. Only before the first client: it takes the
+ * other outputs away and gives them again. */
+void shale_output_put_primary_first(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);

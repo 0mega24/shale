@@ -586,7 +586,7 @@ GAMES = [
      {'a': 'unlocked-pointer; leave', 'b': 'enter 30 30'}),
     ('it comes back', 'node a -w home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer', 'b': 'leave'}),
     ('it goes beside a window of another subspace', 'node b -w away; node a -n b', {'a': 'unlocked-pointer; leave'}),
-    ('both come back', 'node a -w home; node b -w home; node a -f; rest; to a 30 30', None),
+    ('both come back', 'node a -w home; node b -w home; node a -f; rest; a: free; to a 30 30; a: lock-pointer a', None),
     ('another subspace comes', 'ipc subspace -f away', {'a': 'unlocked-pointer; leave'}),
     ('and goes', 'ipc subspace -f home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer'}),
     ('the overview', 'ipc overview open; ipc overview close; to a 30 30',
@@ -636,6 +636,49 @@ def games():
             ('a bar moves the game down and keeps the focus: a click is at the place of the pointer',
              'new: layer bar top 8 exclusive; rest; settle; x: ungrab x; press; release',
              {'new': 'mapped bar', 'x': 'press 30 22; release 30 22'})])
+
+
+# A game that holds the pointer: the pointer goes where shale puts the window, and the motion goes on. Also where a
+# window on X11 has its pointer then: X keeps that at the edge of a window that moves.
+MOTION = 'pointer_by 0 5; pointer_by 0 -5'
+TRIPS = [
+    ('to another monitor', 'node g -m HEADLESS-2', 0),
+    ('back', 'node g -m HEADLESS-1 -f', 639),
+    ('it swaps with its neighbour', 'node g -s b', 639),
+]
+TRAVELS = """
+config("monitor.primary", "HEADLESS-2")
+workspace("home", {"HEADLESS-1"}, {"HEADLESS-2", "any"})
+"""
+
+
+def travels():
+    held = 'relative 0 5; relative 0 -5'
+    for x11 in (False, True):
+        with Stage(TRAVELS) as stage:
+            stage.unplug = lambda: stage.signal(signal.SIGHUP)  # noqa: B023
+            stage.x11_display()
+            stage.named['hand'] = stage.hand
+            stage.ipc('monitor', 'HEADLESS-1', '-f')
+            stage.open('b')
+            if x11:
+                stage.open('g', program='X11_TEST_CLIENT_BIN')  # a click waits until X knows its place
+                stage.do('rest; to g 30 40; press; release; heard g release g 30 40')
+            else:
+                stage.open('g', 'pointer', 'relative', 'keyboard')
+            run(stage, [
+                ('a game', f'rest; to g 30 40; g: {"turn" if x11 else "lock-pointer"} g', None),
+                ('nothing of a locked session', 'hand: lock; heard hand locked; pointer_by 5 0; key 30; press; release',
+                 {'g': 'unfocus' if x11 else 'leave; unlocked-pointer; unfocus', 'hand': 'locked'}),
+                ('the unlock', 'hand: unlock' + '; heard g focus g; heard g turn g 35 40' * x11, None)])
+            for what, steps, x in TRIPS:
+                run(stage, [(what, f'{steps}; rest', {'g': f'turn {x} 40'} if x11 else {}),
+                            (f'{what}: the motion goes on', MOTION, {'g': f'turn {x} 45; turn {x} 40' if x11 else held})])
+            if not x11:
+                run(stage, [
+                    ('it asks for the first monitor, which is the primary', f'g: full g; rest; settle; {MOTION}; where g',
+                     {'g': f'{held}; at 1280 0'}),
+                    ('that monitor goes away', f'unplug; rest; settle; {MOTION}; where g', {'g': f'{held}; at 0 0'})])
 
 
 # --- drags: of a text, and of a window
@@ -1435,6 +1478,6 @@ TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes
           'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
           'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
-          'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
+          'panels': panels, 'games': games, 'travels': travels, 'drags': drags, 'settings': settings, 'triggers': triggers,
           'gestures': gestures}
 TABLES[sys.argv[1]]()
