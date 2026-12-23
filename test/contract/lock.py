@@ -237,9 +237,12 @@ def main():
         try_all(stage, 'the lock client died', BLACK)
         locker = lock(stage)
         try_all(stage, 'a new lock client', LOCK)
+        stage.move(*stage.at('a'))
         locker('unlock')
         locker.kill()
-        stage.expect('the unlock', a='focus; resumed')
+        stage.expect('the unlock, and no motion after it (shale-abk6.20)', a='focus; resumed; enter 10 10')
+        stage.move(*HOME)
+        stage.forget()
         try_all(stage, 'open again', None)
         stage.wait(lambda: len(stage.bound) >= 2, 'the command of the binding')
         assert len(stage.bound) == 2, f'the binding ran {len(stage.bound)} times on two open sessions'
