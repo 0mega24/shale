@@ -177,7 +177,7 @@ void shale_input_update_capabilities(struct shale_server *s) {
 	}
 	wlr_seat_set_capabilities(s->seat, caps);
 	if (!(caps & WL_SEAT_CAPABILITY_POINTER)) {
-		wlr_seat_pointer_clear_focus(s->seat);
+		wlr_seat_pointer_notify_clear_focus(s->seat);
 	}
 }
 static void record_destroyed(struct wl_listener *listener, void *data) {
