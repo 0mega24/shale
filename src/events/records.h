@@ -17,6 +17,7 @@ struct shale_record {
 struct shale_screen_record {
 	struct shale_record head;
 	const char *identity, *connector, *name, *role;
+	const char *stack; /* the ids of its shown windows with a comma between them, front first */
 	bool connected, primary;
 	struct wlr_box box, area; /* of the last time that it was connected, as the next line */
 	float scale;
@@ -93,7 +94,8 @@ struct shale_records {
 
 enum shale_field_kind {
 	SHALE_FIELD_TEXT,
-	SHALE_FIELD_ID, /* of another record; 0 = none */
+	SHALE_FIELD_IDS, /* the text of a list. Up to here the record owns a string */
+	SHALE_FIELD_ID,	 /* of another record; 0 = none */
 	SHALE_FIELD_NUMBER,
 	SHALE_FIELD_SCALE,
 	SHALE_FIELD_BOOL,

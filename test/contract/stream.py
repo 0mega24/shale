@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What one step changes in the event stream: exactly these fields of these objects. A command goes over the
-stream too, and its answer comes when the client has the whole change. A `box`, an `area`, a `node` and an
+stream too, and its answer comes when the client has the whole change. A `box`, an `area`, a `stack`, a `node` and an
 `identifier` are left out, because the random walk compares them."""
 import signal
 import sys
@@ -67,7 +67,16 @@ ROWS = [
     ('node {d} -m far', {'d': {'section': 'three', 'screen': None, 'visible': False}, 'focus': {'window': None}}),
     ('client close a', {'a': None}),
 ]
-LEFT_OUT = ('box', 'area', 'node', 'id', 'identifier')
+# The windows of the left screen after a step, the front one first.
+STACKS = [
+    ('client open a', 'a'), ('client open b', 'b a'), ('client open c', 'c b a'),
+    ('node {a} -t floating', 'a c b'), ('node {b} -t floating', 'b a c'), ('node {c} -f', 'b a c'),
+    ('node {a} -f', 'a b c'), ('node {b} -l above', 'b a c'), ('node {b} -l normal', 'a b c'),
+    ('node {c} -t fullscreen', 'c a b'), ('node {c} -t tiled', 'a b c'), ('node {b} -g hidden=on', 'a c'),
+    ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad demote', 'a b'),
+    ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('desktop two -f', ''), ('desktop one -f', 'a b'),
+]
+LEFT_OUT = ('box', 'area', 'stack', 'node', 'id', 'identifier')
 
 
 def state(stream):
@@ -95,7 +104,27 @@ def change(was, now):
             for name in was | now if was.get(name) != now.get(name)}
 
 
+def check_stacks(session, stream, client):
+    for step, want in STACKS:
+        program, *words = step.format(**{w['app_id']: w['id'] for w in stream.windows.values()}).split()
+        if program == 'client':
+            client(*words)
+            session.query('--windows')
+            stream.catch_up()
+        else:
+            assert (done := stream.do(program, *words))['ok'], (step, done)
+        left = next(s for s in stream.screens.values() if s['connector'] == 'HEADLESS-1')
+        names = ' '.join(stream.windows[str(id)]['app_id'] for id in left['stack'])
+        assert names == want, f'{step}: {names}, not {want}'
+
+
 def main():
+    # Also while a window moves or fades: one that hides leaves the stack at the start of its fade.
+    for profile in ('none', 'default'):
+        with Session(f'{CONFIG}config("animation.profile", "{profile}")\n', WLR_HEADLESS_OUTPUTS='2') as session:
+            stream = Stream(session)
+            stream.apply()
+            check_stacks(session, stream, session.client())
     with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
         client = session.client()
         stream = Stream(session)

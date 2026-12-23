@@ -938,9 +938,7 @@ bool shale_monitor_live(const struct shale_monitor *m) {
 	return m != NULL && (m->output != NULL || m->session_suspended);
 }
 
-/* The live monitor that shows t, or NULL. */
-static struct shale_monitor *monitor_showing(struct shale_server *server,
-					     struct shale_toplevel *t) {
+struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t) {
 	if (t == NULL) {
 		return NULL;
 	}
@@ -958,7 +956,7 @@ static struct shale_monitor *monitor_showing(struct shale_server *server,
 
 void shale_refocus(struct shale_server *server) {
 	shale_pointer_follow(server, false);
-	struct shale_monitor *m = monitor_showing(server, server->focused_toplevel);
+	struct shale_monitor *m = shale_monitor_showing(server, server->focused_toplevel);
 	if (m != NULL) {
 		server->mon = m;
 		/* A fullscreen window that came to this desktop can cover the focused one. */
@@ -990,7 +988,7 @@ void shale_refocus(struct shale_server *server) {
 }
 
 void shale_refocus_hidden(struct shale_server *server) {
-	if (monitor_showing(server, server->focused_toplevel) == NULL) {
+	if (shale_monitor_showing(server, server->focused_toplevel) == NULL) {
 		shale_refocus(server);
 	}
 }
