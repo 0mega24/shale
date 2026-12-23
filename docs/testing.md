@@ -120,7 +120,7 @@ When `wayland-client` is available, Meson registers:
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `capture_smoke`, `capture_hidden`, `security_context_smoke`;
-- `random_session_1` to `_6`, random steps on a live shale with Wayland and X11 windows. A failure prints its
+- `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
 - `session_lock_contract`, a two-output real lock-protocol/capture regression;
 - `layer_shell_smoke`, `cli_contract`.

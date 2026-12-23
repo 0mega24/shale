@@ -535,12 +535,13 @@ if wayland_client.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: xcb)
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
-    # One test per seed, so they run at once. The seeds from 7 on are in shale:stress, which make
-    # check-full runs on the sanitizer build.
+    # One test per seed, so they run at once. These six caught every bug that was planted to try the
+    # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
+    contract_seeds = [9, 15, 21, 22, 26, 28]
     foreach seed : range(1, 47)
       contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',
                          'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO'],
-                         'suite': seed < 7 ? 'contract' : 'stress', 'timeout': seed < 7 ? 60 : 300}
+                         'suite': contract_seeds.contains(seed) ? 'contract' : 'stress', 'timeout': 300}
     endforeach
   endif
   foreach t : contract_tests
