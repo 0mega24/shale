@@ -32,6 +32,7 @@ Each stage is a bd epic. Its tasks are written before the stage starts, not mont
 | 7 Expose | All windows at a glance, live, drawn only on demand | Nothing hidden draws after it closes |
 | 8 Old code leaves | Old socket, verbs and words are gone | The leftover check is clean in all four repos |
 | 9 Features | Scrolling layout, VRR, per-device input, gestures, zoom and more | Each has an option that is off by default |
+| 9a Effects | An effects renderer built for shale, in place of SceneFX | Reference images match and GPU time is lower, or it stops |
 | 10 Release | The hardware checks, once, on the final code | The [release checklist](release-checklist.md) passes |
 
 Bugs do not interrupt a stage, except a crash, an open lock, lost data or a lost window.
@@ -57,10 +58,13 @@ Each scope or gate change has a dated entry here. Design rationale is in [design
 9. wlroots carries one patch until upstream has the fix: a client with an odd buffer size and a
    viewport is not closed. It is the only exception to "no patches". Shale builds pinned wlroots
    and SceneFX on every machine, and a check reports when the patch can go.
-10. SceneFX stays. A renderer of our own would be about 11,000 lines to maintain. Its calls stay in
-    one folder, so a measured reason can change this later.
+10. Shale gets its own effects renderer after stage 7, cut from the MIT code of SceneFX to the
+    effects that the config offers. It starts with a measurement and a prototype. If the prototype
+    is not faster, SceneFX stays. Until then all SceneFX calls stay in one folder.
 11. The session name is `shale`. Portals, keyring and the other session parts are declared
     dependencies, on by default and each one switchable.
+12. Everything that Lua or the socket can configure can also be set in a NixOS or home-manager
+    config. The module writes Lua and its options come from the config table.
 
 ### 2026-12-08: scope cuts and open decisions after the scope audit
 
