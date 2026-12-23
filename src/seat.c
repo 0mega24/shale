@@ -343,7 +343,7 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 			d = shale_focused_desktop(server);
 		}
 		if (d != NULL && d->monitor != NULL) {
-			server->mon = d->monitor;
+			shale_desktop_set_current(server, d);
 		}
 		if (d != NULL) {
 			d->focus = toplevel->node;
@@ -356,7 +356,10 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 		wl_list_remove(&toplevel->floating_entry->link);
 		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
 		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-		if (m != NULL) {
+		if (toplevel->floating_entry->desktop != NULL &&
+		    toplevel->floating_entry->desktop->monitor == m) {
+			shale_desktop_set_current(server, toplevel->floating_entry->desktop);
+		} else if (m != NULL) {
 			server->mon = m;
 		}
 	}

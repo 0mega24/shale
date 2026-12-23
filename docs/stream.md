@@ -26,9 +26,9 @@ shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:u
          "connector":"HEADLESS-1","name":"main","role":"","stack":[],"connected":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal"}},
-         "workspaces":{"2":{"id":2,"name":"1"},"3":{"id":3,"name":"2"}},
-         "sections":{"2":{"id":2,"name":"1","workspace":2,"screen":1,"order":0,"layout":"tiled","shown":true},
-         "3":{"id":3,"name":"2","workspace":3,"screen":1,"order":1,"layout":"tiled","shown":false}},
+         "workspaces":{"65537":{"id":65537,"name":"1"},"65538":{"id":65538,"name":"2"}},
+         "sections":{"2":{"id":2,"name":"1","workspace":65537,"screen":1,"order":0,"layout":"tiled","shown":true},
+         "3":{"id":3,"name":"2","workspace":65538,"screen":1,"order":1,"layout":"tiled","shown":false}},
          "windows":{},"focus":{"window":null,"screen":1,"section":2},
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
@@ -98,7 +98,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 
 | Workspace | |
 |---|---|
-| `name` | of the group, or of the desktop when it is in no group. Such a desktop is a workspace of its own |
+| `name` | of the group, or of the desktop when it is in no group. Desktops with the same name and no group are one workspace |
 
 | Section | |
 |---|---|
@@ -107,7 +107,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `screen` | `null` while it is parked |
 | `order` | its place on its screen, from 0 |
 | `layout` | `tiled` or `monocle` |
-| `shown` | its screen shows it now. Each connected screen shows one |
+| `shown` | its screen shows it now. A connected screen shows one, or more of one workspace side by side, or none when it is blank |
 
 | Window | |
 |---|---|

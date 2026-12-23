@@ -51,6 +51,7 @@ static void build_grid(struct shale_server *server) {
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
+	shale_scratchpad_init(server);
 	shale_monitor_init_single(server);
 	server->mon->session_suspended = true; /* live without an output */
 	server->mon->desk->root = root;
@@ -69,19 +70,11 @@ static void free_tree(struct shale_node *n) {
 }
 
 static void teardown(struct shale_server *server) {
-	struct shale_monitor *m = server->mon_head;
-	while (m != NULL) {
-		struct shale_monitor *next = m->next;
-		struct shale_desktop *d = m->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *dnext = d->next;
-			free_tree(d->root);
-			free(d);
-			d = dnext;
-		}
-		free(m);
-		m = next;
+	struct shale_desktop *d;
+	wl_list_for_each(d, &server->sections, line) {
+		free_tree(d->root);
 	}
+	shale_placement_finish(server);
 	shale_config_finish(server);
 }
 
@@ -311,17 +304,12 @@ static void test_monitor_qualified_desktop_selector(void) {
 	struct shale_monitor *left = server.mon;
 	snprintf(left->desk->name, sizeof(left->desk->name), "3");
 
-	struct shale_monitor *right = calloc(1, sizeof(*right));
-	struct shale_desktop *right_two = calloc(1, sizeof(*right_two));
-	snprintf(right->name, sizeof(right->name), "desk-right");
+	struct shale_output out_left = {0}, out_right = {0};
+	shale_monitor_bind_output(&server, &out_left, "eDP-1", left->rectangle);
+	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
+								(struct wlr_box){200, 0, 200, 200});
+	struct shale_desktop *right_two = right->desk;
 	snprintf(right_two->name, sizeof(right_two->name), "2");
-	right_two->monitor = right;
-	right->desk = right_two;
-	right->desk_head = right_two;
-	right->desk_tail = right_two;
-	right->prev = left;
-	left->next = right;
-	server.mon_tail = right;
 
 	struct ipc_selector qualified = {
 	    .present = true,

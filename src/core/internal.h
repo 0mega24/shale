@@ -45,8 +45,9 @@ bool shale_screen_is_listed(const struct shale_model *model, shale_id id);
 /* The workspace becomes the newest one on each screen that has a section of it. */
 void shale_workspace_touch(struct shale_model *model, shale_id workspace);
 
-/* The focused screen shows a hidden workspace when it is blank and no line lists it. */
-void shale_workspace_fill_blank(struct shale_model *model);
+/* The screen showed the workspace at that time, or later. */
+void shale_view_touch(struct shale_model *model, shale_id screen, shale_id workspace,
+		      uint64_t shown);
 
 /* The first part of a split box. */
 struct split {

@@ -1,5 +1,5 @@
 # shale-y9w.11: role a collapses onto b, then b collapses onto the base monitor. Each monitor that
-# returns gets back exactly its own desktops. The headless backend unplugs the newest output and
+# returns gets back its own desktops, and b also those of a: it is the fallback. The headless backend unplugs the newest output and
 # replugs the lowest free connector, so b returns before a.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
@@ -43,10 +43,11 @@ assert r.get("a") == "live" and r.get("b") == "live", r
 	remove_monitor
 	hc_ring_is "$hc_base" "x1 b1 b2 a1 a2 "
 	add_monitor
-	hc_ring_is "$hc_b" "b1 b2 "
-	hc_ring_is "$hc_base" "x1 a1 a2 "
+	hc_ring_is "$hc_b" "b1 b2 a1 a2 "
+	hc_ring_is "$hc_base" "x1 "
 	add_monitor
 	hc_ring_is "$hc_a" "a1 a2 "
+	hc_ring_is "$hc_b" "b1 b2 "
 	hc_ring_is "$hc_base" "x1 "
 	"$SHALEC_BIN" monitor -f "$hc_a" || fail "hotplug_chain: focus a failed"
 	hc_desk=$("$SHALEC_BIN" query -D -d focused)

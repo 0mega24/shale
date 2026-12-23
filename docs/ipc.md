@@ -140,10 +140,10 @@ focused or removed.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[SEL]` | focus a desktop |
+| `-f`, `--focus` | `[SEL]` | focus a desktop. The other screens show the rest of its group |
 | `-a`, `--activate` | `[SEL]` | activate without changing focus history |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor; the source monitor then shows the desktop it showed before |
-| `-s`, `--swap` | `SEL` | swap two desktops, trees included |
+| `-s`, `--swap` | `SEL` | swap the windows of two desktops. The names, the order and the layout modes stay |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the desktop's layout mode, or cycle it |
 | `-n`, `--rename` | `NAME` | rename the desktop |
 | `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
@@ -158,7 +158,7 @@ focused or removed.
 | `-d`, `--reset-desktops` | `NAME...` | replace the monitor's desktop ring: the names go to its desktops in order, more names add desktops, and the rest is removed (an error when one is not empty). The monitor shows the same desktop as before; when that one is removed, the one it showed last |
 | `-a`, `--add-desktops` | `NAME...` | append desktops to the ring |
 | `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
-| `-s`, `--swap` | `SEL` | swap desktop rings between two monitors |
+| `-s`, `--swap` | `SEL` | swap the desktops of two monitors for good, without guests |
 | `-n`, `--rename` | `NAME` | rename the monitor |
 | `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `--scale` | `FACTOR` | set output scale |
@@ -183,23 +183,23 @@ focused or removed.
 | Flag | Args | Description |
 |---|---|---|
 | `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy). Another `NAME` for the same identity renames the role: it keeps its policy and fallback, the groups, fallbacks and `config -r` settings that name it follow, and windows that wait for its monitor still go home. Fails with `role '<NAME>' is already bound to another monitor` when another identity holds `NAME`; the role is unchanged. `NAME` cannot contain `:`, which separates the parts of `role:desktop` |
-| `--policy` | `NAME POLICY` | set a role's missing-monitor policy: `park`, `collapse`, or `move_to_fallback` |
+| `--policy` | `NAME POLICY` | set a role's missing-monitor policy: `park` or `collapse`. `move_to_fallback` is the same as `collapse` |
 | `--fallback` | `NAME ROLE` | set the role to collapse/move onto when its monitor disconnects (combines with a preceding `--policy` for the same role in one command) |
 | `-g`, `--group` | `NAME MEMBER...` | declare/replace a workspace group, each `MEMBER` is `role:desktop` |
-| `-a`, `--activate` | `NAME` | activate a group: focuses each live member role's mapped desktop |
-| `-m`, `--move` | `ROLE MONITOR_SEL` | explicitly reclaim a parked/collapsed/moved role's desktops onto a live monitor |
+| `-a`, `--activate` | `NAME` | activate a group: the monitor of each live member role shows its desktop. The focus stays on its monitor |
+| `-m`, `--move` | `ROLE MONITOR_SEL` | move the desktops of a role to a live monitor for good |
 
 A role is a name for a screen, by identity. A group is a set of `role:desktop` pairs that one command shows together. A
 desktop that does not exist yet is made, and a role whose screen is not there is skipped. When the screen of a role leaves:
 
 | Policy | The desktops of the role |
 |---|---|
-| `park` | wait, and nothing shows them, until the screen returns. When no output is left and another one comes, they collapse onto it |
-| `collapse` | go to the fallback role, else to the primary monitor. One that shares a group with a desktop there merges into it, next to its windows. When the screen returns, all of them go home, also after a swap, a rotation or a change to floating. A window that the user moved to another desktop stays, and so does one that opened there |
-| `move_to_fallback` | go there and stay, until `group -m` |
+| `park` | wait, and nothing shows them, until the screen returns. This does not count while only screens are here that shale did not know and that came when no other one was live: else nobody would see the windows |
+| `collapse` | go to the screen of the fallback role, or of its fallback, else to the primary monitor, else to any. The desktops of a screen without a role do the same. When the screen returns, all of them go home |
 
-`group -m` puts the desktops of a role on a monitor, where they stay when the screen of the role returns. A window whose
-desktop is gone by then goes to the one that the monitor shows.
+A desktop that is away from home and shares a group with one there is shown beside it. The two divide the screen, and
+each keeps its windows and layout. `group -m` gives the desktops of a role another home: they stay there when the
+screen of the role returns.
 
 ```sh
 shalec group -r desk DEL:U2720Q:ABC123
@@ -492,7 +492,6 @@ config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
 idle_state dim
 role_park 0x2 laptop
 role_collapse 0x2 laptop
-role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
