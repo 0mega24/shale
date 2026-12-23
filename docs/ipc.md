@@ -118,7 +118,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
 | `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
-| `-c`, `--close` | | send a close request to the client |
+| `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
@@ -363,7 +363,7 @@ shalec scratchpad move [PROFILE]
 - One shows at a time, above all other windows. It hides when another window gets the focus.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
-- `promote` makes the visible one a normal, locked window of this desktop, and `toggle` then focuses it. `demote` puts the
+- `promote` makes the visible one a normal window of this desktop, and `toggle` then focuses it. `demote` puts the
   focused window back, under the profile that it had, else its app id. `move` does the one or the other.
 
 ### `overview` — all windows at a glance

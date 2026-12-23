@@ -1599,7 +1599,7 @@ const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
-void shale_toplevel_close(struct shale_toplevel *toplevel);
+bool shale_toplevel_close(struct shale_toplevel *toplevel); /* false: it is locked */
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
@@ -1910,6 +1910,19 @@ void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop 
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
+/* A number of px, or a part of the room there is. */
+struct shale_length {
+	int value;
+	bool percent;
+};
+bool shale_size_parse(const char *text, struct shale_length size[2]);
+bool shale_position_parse(const char *text, struct shale_length position[2]);
+bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
+bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]);
+/* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */
+struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
+				struct wlr_box bounds);
+bool shale_toplevel_has_fixed_size(struct shale_toplevel *toplevel);
 struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
@@ -1948,7 +1961,7 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n);
 struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf);
 
 void shale_scratchpad_init(struct shale_server *server);
-struct wlr_box shale_scratchpad_box(struct shale_server *server);
+struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
@@ -2138,6 +2151,8 @@ void shale_rule_remove_lua_owned(struct shale_server *server);
 bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key);
 bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *toplevel,
 			    const char *state);
+bool shale_rule_has_option(struct shale_server *server,
+			   const char *key); /* true: some rule has it */
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
 			     const char *key, char *out, size_t out_len);
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,
@@ -2330,6 +2345,11 @@ void shale_input_update_capabilities(struct shale_server *server);
 void shale_input_note_user_action(struct shale_server *server);
 /* Report seat input to idle-notify clients and shale's idle stages. */
 void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
+/* What a window gets that asks for the focus. */
+enum shale_activation { SHALE_ACTIVATION_OFF, SHALE_ACTIVATION_URGENT, SHALE_ACTIVATION_FOCUS };
+enum shale_activation shale_toplevel_find_activation(struct shale_toplevel *toplevel, bool allowed);
+void shale_toplevel_apply_activation(struct shale_toplevel *toplevel,
+				     enum shale_activation activation, const char *reason);
 bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
 bool shale_session_import_environment(void);
