@@ -56,7 +56,7 @@ jobs:
   release:
     name: release
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
+    runs-on: [self-hosted, nixmox] # any: the small runner is mostly idle
     timeout-minutes: 10
     steps:
       - *checkout
