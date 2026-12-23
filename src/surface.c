@@ -2928,8 +2928,7 @@ static void activation_new_token(struct wl_listener *listener, void *data) {
 	struct activation_evidence *evidence = shale_xcalloc(1, sizeof(*evidence));
 	bool recent =
 	    s->has_user_action && (uint32_t)(shale_now_msec() - s->last_user_action_msec) <= 5000;
-	if (!s->session_locked && recent && token->seat == s->seat &&
-	    s->overview.phase == SHALE_OVERVIEW_HIDDEN && !s->easymotion.active &&
+	if (!shale_input_is_modal(s) && recent && token->seat == s->seat &&
 	    s->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
 		struct wlr_seat_client *keyboard = s->seat->keyboard_state.focused_client;
 		struct wlr_seat_client *pointer = s->seat->pointer_state.focused_client;
@@ -2957,8 +2956,7 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 	 * evidence. Client tokens always pass through activation_new_token
 	 * above. */
 	struct activation_evidence *evidence = event->token->data;
-	bool allowed = !s->session_locked && s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
-		       !s->easymotion.active && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
+	bool allowed = !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
 		       (!evidence || evidence->allowed);
 	if (!event->surface->mapped || !top->node) {
 		top->activation_pending = allowed;

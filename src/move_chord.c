@@ -326,9 +326,7 @@ bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *
 		snprintf(err, errlen, "chord moves need a tiled window");
 		return false;
 	}
-	if (server->session_locked || server->easymotion.active ||
-	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
-	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+	if (shale_input_is_modal(server) || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
 		snprintf(err, errlen, "another modal interaction is active");
 		return false;
 	}

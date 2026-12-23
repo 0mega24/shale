@@ -20,9 +20,7 @@ struct shale_constraints {
 	struct wl_event_source *region_idle;
 };
 static bool allowed(struct shale_server *s) {
-	return s->cursor && !s->session_locked && !s->easymotion.active &&
-	       s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
-	       s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
+	return s->cursor && !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
 static void deactivate(struct shale_constraints *c, bool hint) {
 	if (!c->active) {
