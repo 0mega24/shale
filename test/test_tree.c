@@ -512,9 +512,8 @@ static void test_fx_blur_precedes_window_content(void) {
 	shale_config_init(&server);
 	shale_config_set(&server, "blur.enabled", "true");
 	shale_config_set(&server, "blur.xray", "true");
-	toplevel.blur_override = true;
-	toplevel.opacity_override = true;
-	toplevel.opacity = .5;
+	toplevel.rule_effects =
+	    (struct shale_rule_effects){.blur = true, .opacity_set = true, .opacity = .5};
 	toplevel.scratchpad_box = (struct wlr_box){0, 0, 100, 100};
 	shale_fx_blur_toplevel_update(&toplevel);
 	CHECK(toplevel.blur->node.enabled);
@@ -566,13 +565,9 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	struct shale_output output = {.server = &server, .monitor = &monitor, .wlr_output = wo};
 	shale_fx_blur_output_create(&output);
 	struct wlr_scene_output *scene_output = wlr_scene_output_create(server.scene, wo);
-	struct shale_node node = {
-	    .state = NODE_TILED, .blur = true, .rectangle = {40, 40, 200, 160}};
-	struct shale_toplevel top = {.server = &server,
-				     .node = &node,
-				     .blur_override = true,
-				     .opacity_override = true,
-				     .opacity = 1};
+	struct shale_node node = {.state = NODE_TILED, .rectangle = {40, 40, 200, 160}};
+	struct shale_toplevel top = {
+	    .server = &server, .node = &node, .rule_effects = {.blur = true}};
 	top.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
 	wlr_scene_node_set_position(&top.scene_tree->node, 40, 40);
 	CHECK(shale_fx_blur_toplevel_create(&top));
@@ -693,12 +688,12 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	node.state = NODE_FLOATING;
 	shale_fx_blur_prepare_output(&output);
 	CHECK(!top.blur->should_only_blur_bottom_layer);
-	node.blur_xray_override = true;
-	node.blur_xray = true;
+	top.rule_effects.blur_xray_set = true;
+	top.rule_effects.blur_xray = true;
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur->should_only_blur_bottom_layer);
 	CHECK(!top.blur_automatic_cache);
-	node.blur_xray = false;
+	top.rule_effects.blur_xray = false;
 	node.state = NODE_TILED;
 	wlr_scene_node_set_position(&top.scene_tree->node, 1200, 40);
 	shale_fx_blur_prepare_output(&output);
@@ -1271,17 +1266,19 @@ static void test_monocle_borderless_suppresses_corner_radius(void) {
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *n = server.mon->desk->root;
-	n->corner_radius = 7;
-	n->corner_radius_override = true;
+	struct shale_toplevel top = {
+	    .server = &server,
+	    .node = n,
+	    .rule_effects = {.corner_radius_set = true, .corner_radius = 7}};
 
 	server.mon->desk->layout = DESKTOP_MONOCLE;
-	CHECK(shale_node_effective_corner_radius(&server, n) == 0);
+	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
 
 	shale_config_set(&server, "borderless_monocle", "false");
-	CHECK(shale_node_effective_corner_radius(&server, n) == 7);
+	CHECK(shale_toplevel_effective_corner_radius(&top) == 7);
 
-	n->corner_radius_override = false;
-	CHECK(shale_node_effective_corner_radius(&server, n) == 11);
+	top.rule_effects.corner_radius_set = false;
+	CHECK(shale_toplevel_effective_corner_radius(&top) == 11);
 	teardown_server(&server);
 }
 
@@ -2342,10 +2339,9 @@ static void blur_box_setup(struct blur_box_fixture *f) {
 	shale_config_set(&f->server, "blur.enabled", "true");
 	shale_config_set(&f->server, "border_width", "3");
 	f->x11 = (struct wlr_xwayland_surface){.class = "Steam"};
-	f->node =
-	    (struct shale_node){.state = NODE_TILED, .blur = true, .rectangle = {0, 0, 100, 80}};
-	f->top =
-	    (struct shale_toplevel){.server = &f->server, .node = &f->node, .blur_override = true};
+	f->node = (struct shale_node){.state = NODE_TILED, .rectangle = {0, 0, 100, 80}};
+	f->top = (struct shale_toplevel){
+	    .server = &f->server, .node = &f->node, .rule_effects = {.blur = true}};
 	f->node.client = &f->top;
 	f->server.mon->desk->root = &f->node;
 	f->top.scene_tree = wlr_scene_tree_create(&f->server.scene->tree);
@@ -2454,8 +2450,8 @@ static void test_corner_clip_regions(void) {
 	};
 	struct blur_box_fixture f;
 	blur_box_setup(&f);
-	f.node.corner_radius = 5;
-	f.node.corner_radius_override = true;
+	f.top.rule_effects.corner_radius = 5;
+	f.top.rule_effects.corner_radius_set = true;
 	shale_border_update_box(&f.top, (struct wlr_box){0, 0, 100, 80}, false, false, false);
 	const float color[4] = {1, 1, 1, 1};
 	struct wlr_scene_rect *feedback[4];
@@ -2572,8 +2568,8 @@ static void test_borderless_x11_effects(void) {
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
 	CHECK(!shale_toplevel_effective_shadow(&top));
 	node.state = NODE_FLOATING;
-	node.corner_radius_override = true;
-	node.corner_radius = 0;
+	top.rule_effects.corner_radius_set = true;
+	top.rule_effects.corner_radius = 0;
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
 	shale_rule_remove_all(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);

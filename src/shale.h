@@ -288,23 +288,7 @@ struct shale_node {
 	struct wlr_scene_rect *queued_fill;
 	struct wlr_scene_rect *queued_border[4];
 	struct wlr_scene_rect *queued_border_corner[4];
-	double opacity;
-	bool opacity_override;
-	int corner_radius;
-	bool corner_radius_override;
-	bool effects_initialized;
-	double applied_opacity;
-	int applied_corner_radius;
-	bool applied_blur;
-	struct shale_animation_effect applied_animation;
 	bool skip_open_animation;
-	bool blur;
-	bool blur_xray;
-	bool blur_xray_override;
-	bool blur_ignore_transparent;
-	bool blur_ignore_transparent_override;
-	double dim_inactive;
-	bool dim_inactive_override;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
 	struct shale_node *place;      /* of a window out of the tree: the empty leaf it left */
@@ -390,6 +374,8 @@ struct shale_monitor {
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
+	enum shale_layer layer; /* the window has no node here: these go back to it on promote */
+	unsigned int flags;
 	struct wl_list link;
 };
 
@@ -1008,6 +994,26 @@ static inline bool shale_output_scale_valid(double scale) {
 
 static inline double shale_output_scale_round(double scale) { return round(scale * 120.0) / 120.0; }
 
+/* What the rules set for a window. A value counts only with its _set. */
+struct shale_rule_effects {
+	double opacity;
+	double dim_inactive;
+	int corner_radius;
+	bool opacity_set, dim_inactive_set, corner_radius_set;
+	bool blur;
+	bool blur_xray, blur_xray_set;
+	bool blur_ignore_transparent, blur_ignore_transparent_set;
+};
+
+/* The effects of the last frame, to see a change. */
+struct shale_applied_effects {
+	bool initialized;
+	bool blur;
+	double opacity;
+	int corner_radius;
+	struct shale_animation_effect animation;
+};
+
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
@@ -1041,10 +1047,8 @@ struct shale_toplevel {
 
 	struct shale_animation_state anim;
 	struct shale_curve animation_curve_override;
-	double opacity;
-	double dim_inactive;
-	double applied_opacity;
-	struct shale_animation_effect applied_animation;
+	struct shale_rule_effects rule_effects;
+	struct shale_applied_effects applied_effects;
 	int capture_sessions;
 
 	/* Profile kept across promote/demote so the window keeps its key. */
@@ -1066,8 +1070,6 @@ struct shale_toplevel {
 	struct wlr_box last_outer_box;
 	enum shale_node_state maximize_restore_state;
 	int last_bounds_width, last_bounds_height;
-	int corner_radius;
-	int applied_corner_radius;
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
@@ -1079,22 +1081,12 @@ struct shale_toplevel {
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
-	bool opacity_override;
-	bool corner_radius_override;
-	bool blur_xray;
-	bool blur_xray_override;
-	bool blur_ignore_transparent;
-	bool blur_ignore_transparent_override;
-	bool dim_inactive_override;
-	bool effects_initialized;
-	bool applied_blur;
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
 	bool tiled_wiggle_pending;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
-	bool blur_override;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -1515,6 +1507,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* Shows or hides the window in the scene at once, without an animation. */
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 struct wlr_scene *shale_capture_scene_create(void);
+/* Where a window takes its settings from; a scratchpad window shows on the focused desktop. */
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
 /* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
@@ -1529,10 +1522,7 @@ void shale_layer_animation_apply(struct shale_layer_surface *surface);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
-double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
-int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
-bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
-bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n);
+bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);

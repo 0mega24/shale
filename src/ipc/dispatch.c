@@ -51,7 +51,7 @@ struct blur_excluded_ctx {
 
 static void count_blur_excluded_leaf(struct shale_node *n, void *data) {
 	struct blur_excluded_ctx *ctx = data;
-	if (n != NULL && n->client != NULL && shale_node_blur_excluded(ctx->server, n)) {
+	if (n != NULL && shale_toplevel_blur_excluded(n->client)) {
 		ctx->count++;
 	}
 }
