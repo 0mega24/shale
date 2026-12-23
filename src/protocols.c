@@ -289,7 +289,7 @@ static void dialog_apply_modal(struct dialog_policy *policy) {
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return;
 	}
-	if (policy->dialog->modal && toplevel->node->state == NODE_TILED) {
+	if (policy->dialog->modal && toplevel->state == NODE_TILED) {
 		shale_tree_float_toplevel(policy->server, toplevel);
 	}
 	if (policy->dialog->modal && toplevel->xdg_toplevel->base->surface->mapped) {

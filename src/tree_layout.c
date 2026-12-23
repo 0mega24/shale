@@ -299,17 +299,14 @@ static void pile_settle(struct wl_array *pile) {
 static struct wlr_scene_tree *raise_toplevel(struct wl_array *pile,
 					     struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
-	struct shale_node *n = toplevel->node;
 	enum shale_fx_layer fx_layer = SHALE_FX_TILED_NORMAL;
-	if (n != NULL && n->state == NODE_FULLSCREEN) {
+	if (toplevel->state == NODE_FULLSCREEN) {
 		fx_layer = SHALE_FX_FULLSCREEN;
 	} else if (toplevel->scratchpad_entry != NULL) {
 		fx_layer = SHALE_FX_SCRATCHPAD;
 	} else {
-		bool floating =
-		    toplevel->floating_entry != NULL || (n != NULL && n->state == NODE_FLOATING);
-		enum shale_layer layer = n != NULL ? n->layer : LAYER_NORMAL;
-		if (floating) {
+		enum shale_layer layer = toplevel->layer;
+		if (toplevel->floating_entry != NULL || toplevel->state == NODE_FLOATING) {
 			fx_layer = layer == LAYER_BELOW	  ? SHALE_FX_FLOATING_BELOW
 				   : layer == LAYER_ABOVE ? SHALE_FX_FLOATING_ABOVE
 							  : SHALE_FX_FLOATING_NORMAL;
@@ -325,8 +322,8 @@ static struct wlr_scene_tree *raise_toplevel(struct wl_array *pile,
 }
 
 static void raise_tiled(struct wl_array *pile, struct shale_node *n, enum shale_layer layer) {
-	if (n->client != NULL && n->client->scene_tree != NULL && n->layer == layer &&
-	    n->state != NODE_FLOATING && n->client->scene_tree->node.enabled) {
+	if (n->client != NULL && n->client->scene_tree != NULL && n->client->layer == layer &&
+	    n->client->state != NODE_FLOATING && n->client->scene_tree->node.enabled) {
 		raise_toplevel(pile, n->client);
 	}
 }
@@ -394,8 +391,8 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 		bool here = entry->desktop == d || (d != NULL && shale_desktop_shown(d) &&
 						    shale_desktop_shown(entry->desktop) &&
 						    entry->desktop->monitor == d->monitor);
-		if (!here || top->node == NULL || top->node->state != NODE_FULLSCREEN ||
-		    (top->node->flags & NODE_FLAG_HIDDEN)) {
+		if (!here || top->node == NULL || top->state != NODE_FULLSCREEN ||
+		    (top->flags & NODE_FLAG_HIDDEN)) {
 			continue;
 		}
 		return shale_toplevel_in_family_of(toplevel, top) ? NULL : top;
@@ -414,7 +411,7 @@ static void raise_transient_children(struct wl_array *pile, struct wlr_scene_tre
 		/* A scratchpad window has no node: it is above each layer. */
 		if (child == parent || !child->node || !child->scene_tree ||
 		    !child->scene_tree->node.enabled ||
-		    (parent->node && child->node->layer != parent->node->layer) ||
+		    (parent->node && child->layer != parent->layer) ||
 		    !transient_child_of(child, parent)) {
 			continue;
 		}
@@ -432,7 +429,7 @@ static void restack_floating(struct shale_server *server, struct wl_array *pile,
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
 		if (toplevel->node != NULL && toplevel->scene_tree != NULL &&
-		    toplevel->node->layer == layer && toplevel->scene_tree->node.enabled) {
+		    toplevel->layer == layer && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
 		}
@@ -443,7 +440,7 @@ static void raise_fullscreen_toplevels(struct shale_server *server, struct wl_ar
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN &&
+		if (toplevel->node != NULL && toplevel->state == NODE_FULLSCREEN &&
 		    toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);

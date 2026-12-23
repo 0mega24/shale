@@ -7,35 +7,37 @@
 #define MAX_CANDIDATES 256
 
 static bool node_matches_filters(struct shale_node *n, const struct ipc_selector *sel) {
+	const struct shale_toplevel *window = n->client;
+	unsigned int flags = window != NULL ? window->flags : 0;
 	for (int i = 0; i < sel->filter_count; i++) {
 		bool val;
 		switch (sel->filters[i].filt) {
 		case FILT_FLOATING:
-			val = n->state == NODE_FLOATING;
+			val = window != NULL && window->state == NODE_FLOATING;
 			break;
 		case FILT_TILED:
-			val = n->state == NODE_TILED || n->state == NODE_PSEUDO_TILED;
+			val = shale_node_is_tiled(n);
 			break;
 		case FILT_HIDDEN:
-			val = (n->flags & NODE_FLAG_HIDDEN) != 0;
+			val = (flags & NODE_FLAG_HIDDEN) != 0;
 			break;
 		case FILT_URGENT:
-			val = (n->flags & NODE_FLAG_URGENT) != 0;
+			val = (flags & NODE_FLAG_URGENT) != 0;
 			break;
 		case FILT_LEAF:
 			val = shale_is_leaf(n);
 			break;
 		case FILT_WINDOW:
-			val = n->client != NULL;
+			val = window != NULL;
 			break;
 		case FILT_STICKY:
-			val = (n->flags & NODE_FLAG_STICKY) != 0;
+			val = (flags & NODE_FLAG_STICKY) != 0;
 			break;
 		case FILT_LOCKED:
-			val = (n->flags & NODE_FLAG_LOCKED) != 0;
+			val = (flags & NODE_FLAG_LOCKED) != 0;
 			break;
 		case FILT_MARKED:
-			val = (n->flags & NODE_FLAG_MARKED) != 0;
+			val = (flags & NODE_FLAG_MARKED) != 0;
 			break;
 		default:
 			val = true;
