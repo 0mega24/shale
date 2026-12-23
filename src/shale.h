@@ -1540,7 +1540,7 @@ void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel);
 void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel);
 /* Puts the window in the lists that taskbars read, once. */
 void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
+bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
@@ -2163,10 +2163,13 @@ void shale_session_start(void);
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
-void shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
+bool shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,
 				       struct wlr_output *output);
-void shale_shell_update(struct shale_server *server);
+/* Tell the client, the bars and the popups what changed. The events module calls them at the end of
+ * a turn for what was marked. True: something was behind. */
+bool shale_toplevel_sync(struct shale_toplevel *toplevel);
+bool shale_popups_sync(struct shale_server *server);
 void shale_popup_unconstrain(struct shale_server *server, struct wlr_xdg_popup *popup);
 
 bool shale_layer_focus_exclusive(struct shale_server *server);

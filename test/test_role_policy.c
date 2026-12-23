@@ -616,6 +616,11 @@ static void run_unmarked(void) {
 	add_window(&s, &window, s.mon);
 	window.id = 1;
 	window.xdg_toplevel = &client;
+	/* The client is not real: it has its size already, so shale sends it nothing. */
+	struct wlr_box bounds = shale_desktop_layout_rect(s.mon->desk);
+	window.last_bounds_width = bounds.width;
+	window.last_bounds_height = bounds.height;
+	wl_list_init(&s.popups);
 	s.wl_display = wl_display_create();
 	setenv("SHALE_CHECK_MODEL", "1", 1);
 	shale_events_init(&s);

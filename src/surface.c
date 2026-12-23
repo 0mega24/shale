@@ -807,6 +807,8 @@ bool shale_animation_tick(struct shale_server *server) {
 	if (server->animation_tick_valid && server->animation_tick_ms == now) {
 		return server->animation_tick_any_active;
 	}
+	/* The last step of an animation moves too, and one can have only that step. */
+	bool moved = server->animation_tick_any_active || !server->animation_tick_valid;
 	struct animation_tick_ctx ctx = {
 	    .now = now,
 	    .any_active = false,
@@ -830,6 +832,9 @@ bool shale_animation_tick(struct shale_server *server) {
 	}
 	if (shale_overview_tick(server, ctx.now)) {
 		ctx.any_active = true;
+	}
+	if (moved || ctx.any_active) {
+		shale_popups_sync(server);
 	}
 	server->animation_tick_valid = true;
 	server->animation_tick_ms = now;
@@ -1222,6 +1227,7 @@ void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activate
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_activated(toplevel->foreign_handle, activated);
 	}
+	shale_events_mark_window(toplevel);
 }
 
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen) {
@@ -1243,10 +1249,11 @@ static void shale_toplevel_send_close_now(struct shale_toplevel *toplevel) {
 	}
 }
 
-static void foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
+static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->foreign_handle == NULL) {
-		return;
+		return false;
 	}
+	bool changed = false;
 	struct wlr_foreign_toplevel_handle_v1 *handle = toplevel->foreign_handle;
 	struct wlr_foreign_toplevel_handle_v1_output *entry, *tmp;
 	struct wlr_box box = toplevel->node ? toplevel->node->rectangle : (struct wlr_box){0};
@@ -1256,14 +1263,18 @@ static void foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 		wlr_output_layout_get_box(toplevel->server->output_layout, entry->output, &ob);
 		if (!visible || !wlr_box_intersection(&intersection, &box, &ob)) {
 			wlr_foreign_toplevel_handle_v1_output_leave(handle, entry->output);
+			changed = true;
 		}
 	}
 	for (struct shale_monitor *m = toplevel->server->mon_head; visible && m; m = m->next) {
 		struct wlr_box intersection;
 		if (m->output && wlr_box_intersection(&intersection, &box, &m->rectangle)) {
+			int entered = wl_list_length(&handle->outputs);
 			wlr_foreign_toplevel_handle_v1_output_enter(handle, m->output->wlr_output);
+			changed |= wl_list_length(&handle->outputs) != entered;
 		}
 	}
+	return changed;
 }
 
 const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_MAX + 1]) {
@@ -1288,26 +1299,29 @@ static bool foreign_str_changed(const char *current, const char *next) {
 	return current == NULL || strcmp(current, next) != 0;
 }
 
-/* Called from every output frame (shale_shell_update). wlroots re-sends
- * title/app_id events whenever they are set, even if unchanged, so set them
- * only on a real change; otherwise every frame floods each foreign-toplevel
- * client (bars, docks) with title+app_id+done for every window. The other
- * setters below already ignore unchanged state inside wlroots. */
-void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
+/* wlroots sends title and app_id again whenever they are set, so set them only on a change. The
+ * other setters ignore unchanged state. */
+bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
-		return;
+		return false;
 	}
+	bool changed = false;
 	char title_buf[SHALE_PROTOCOL_STRING_MAX + 1];
 	char app_id_buf[SHALE_PROTOCOL_STRING_MAX + 1];
 	const char *safe_title = shale_protocol_string(shale_toplevel_title(toplevel), title_buf);
 	const char *safe_app_id =
 	    shale_protocol_string(shale_toplevel_app_id(toplevel), app_id_buf);
 	if (toplevel->foreign_handle != NULL) {
+		uint32_t state = toplevel->foreign_handle->state;
+		struct wlr_foreign_toplevel_handle_v1 *old_parent =
+		    toplevel->foreign_handle->parent;
 		if (foreign_str_changed(toplevel->foreign_handle->title, safe_title)) {
+			changed = true;
 			wlr_foreign_toplevel_handle_v1_set_title(toplevel->foreign_handle,
 								 safe_title);
 		}
 		if (foreign_str_changed(toplevel->foreign_handle->app_id, safe_app_id)) {
+			changed = true;
 			wlr_foreign_toplevel_handle_v1_set_app_id(toplevel->foreign_handle,
 								  safe_app_id);
 		}
@@ -1332,7 +1346,9 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		}
 		wlr_foreign_toplevel_handle_v1_set_parent(toplevel->foreign_handle,
 							  parent ? parent->foreign_handle : NULL);
-		foreign_toplevel_update_output(toplevel);
+		changed |= foreign_toplevel_update_output(toplevel);
+		changed |= toplevel->foreign_handle->state != state ||
+			   toplevel->foreign_handle->parent != old_parent;
 	}
 	if (toplevel->ext_foreign_handle != NULL &&
 	    (foreign_str_changed(toplevel->ext_foreign_handle->title, safe_title) ||
@@ -1343,7 +1359,9 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		};
 		wlr_ext_foreign_toplevel_handle_v1_update_state(toplevel->ext_foreign_handle,
 								&state);
+		changed = true;
 	}
+	return changed;
 }
 
 static void foreign_unlink_listeners(struct shale_toplevel *toplevel) {
@@ -2642,10 +2660,11 @@ void shale_popup_unconstrain(struct shale_server *s, struct wlr_xdg_popup *popup
 		}
 	}
 }
-static void popup_sync_tree(struct shale_popup *popup) {
+static bool popup_sync_tree(struct shale_popup *popup) {
 	if (popup->tree == NULL) {
-		return;
+		return false;
 	}
+	struct wlr_scene_node was = popup->tree->node;
 	int x = 0, y = 0;
 	bool visible =
 	    popup->relative != NULL && wlr_scene_node_coords(&popup->relative->node, &x, &y);
@@ -2658,24 +2677,28 @@ static void popup_sync_tree(struct shale_popup *popup) {
 		}
 		wlr_scene_node_set_position(&popup->tree->node, x, y);
 	}
+	const struct wlr_scene_node *now = &popup->tree->node;
+	return now->enabled != was.enabled || now->x != was.x || now->y != was.y;
 }
-void shale_shell_update(struct shale_server *s) {
-	struct shale_toplevel *top;
-	wl_list_for_each(top, &s->capture_toplevels, capture_link) {
-		shale_toplevel_update_window_state(top);
-		shale_foreign_toplevel_update(top);
-	}
+bool shale_toplevel_sync(struct shale_toplevel *top) {
+	bool changed = shale_toplevel_update_window_state(top);
+	return shale_foreign_toplevel_update(top) || changed;
+}
+bool shale_popups_sync(struct shale_server *s) {
+	bool changed = false;
 	struct shale_popup *popup;
 	wl_list_for_each(popup, &s->popups, link) {
-		popup_sync_tree(popup);
+		changed |= popup_sync_tree(popup);
 		struct wlr_box box;
 		if (popup->xdg_popup->base->initialized &&
 		    popup_constraint(s, popup->xdg_popup, &box) &&
 		    (!popup->have_constraint ||
 		     memcmp(&box, &popup->last_constraint, sizeof(box)) != 0)) {
 			shale_popup_unconstrain(s, popup->xdg_popup);
+			changed = true;
 		}
 	}
+	return changed;
 }
 static void popup_repositioned(struct wl_listener *listener, void *data) {
 	(void)data;

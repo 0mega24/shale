@@ -850,6 +850,7 @@ static void test_subsurface_content_transform(void) {
 	};
 	wl_list_init(&server.layer_surfaces);
 	wl_list_init(&server.close_snapshots);
+	wl_list_init(&server.popups);
 	wl_list_insert(&server.capture_toplevels, &top.capture_link);
 	shale_animation_tick(&server);
 	shale_effects_apply_toplevel(&top);
