@@ -20,6 +20,10 @@ config({
   ["scratchpad.profile_notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
   ["window_gap"] = 8
 })
+input("type:touchpad", {
+  ["scroll_method"] = "edge",
+  ["tap_to_click"] = false
+})
 profile("fast", {
   ["open"] = {
     ["curve"] = "ease-out",

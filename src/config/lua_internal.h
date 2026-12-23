@@ -47,6 +47,7 @@ struct lua_pending_rule {
 enum lua_pending_config_scope {
 	PENDING_CONFIG_GLOBAL,
 	PENDING_CONFIG_MONITOR_OR_DESKTOP,
+	PENDING_CONFIG_DEVICE, /* scope_name is "device:" and the name or type */
 };
 
 struct lua_pending_config {
@@ -296,6 +297,7 @@ void shale_lua_register_modules(lua_State *L);
 
 /* lua_apply.c */
 void shale_lua_keep_config(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
+void shale_lua_keep_input(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
 void shale_lua_resolve_pending(struct shale_lua_pending *pending);
 void shale_lua_apply_pending(struct shale_lua_pending *pending);
 
