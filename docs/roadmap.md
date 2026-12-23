@@ -21,7 +21,7 @@ Each stage is a bd epic. Its tasks are written before the stage starts, not mont
 
 | Stage | Outcome | Done when |
 |---|---|---|
-| 0 Safe install | A bad build is never the next login. Portals, keyring and session parts come with shale | Both machines run a promoted build, one rollback was used, `shale-doctor` finds nothing missing |
+| 0 Safe install | A bad build is never the next login. Portals, keyring and session parts come with shale | Both machines run a promoted build, one rollback was used, `shale-doctor` finds nothing missing, no click lands in the wrong X11 window |
 | 1 Clean tree | One job per folder, clear names, no copied blocks, tests sized to risk | No surviving source file over 800 lines without a reason, include check green |
 | B Core library | Placement rules without wlroots, beside stages 1 to 4 | A million random steps and every named unplug case pass |
 | 2 Stream | One socket gives the full state, then each change | `shalec watch` shows every object, no change is missed in the contract suite |
@@ -35,11 +35,24 @@ Each stage is a bd epic. Its tasks are written before the stage starts, not mont
 | 9a Effects | An effects renderer built for shale, in place of SceneFX | Reference images match and GPU time is lower, or it stops |
 | 10 Release | The hardware checks, once, on the final code | The [release checklist](release-checklist.md) passes |
 
-Bugs do not interrupt a stage, except a crash, an open lock, lost data or a lost window.
+Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost window or a click in the wrong window.
 
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
+
+### 2026-12-22: a click in the wrong X11 window is fixed in stage 0 (owner, shale-89ym)
+
+When two X11 windows swap places, or a restack or workspace switch puts another one on top, a click
+in that moment can reach the wrong window or none. X picks the window by its own positions, and
+shale sends the moves and the click over two sockets, so X can handle the click between two moves.
+Wayland windows are not affected. It is rare: seen once in CI and once on a dev machine, and more
+often when X is slow.
+
+Fix: shale holds the press until X has done the earlier moves. This reverses "leave it" in
+shale-8l6a, whose reason was that a hung X would freeze shale: shale does not block, it goes on with
+the pointer, the frames and all other windows. When the pointer leaves the window while X hangs, the
+press goes out as it does today. No machine switches to a new build before this is merged.
 
 ### 2026-12-22: rebuild in stages (owner)
 
