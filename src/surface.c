@@ -2481,7 +2481,8 @@ static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, in
 }
 
 /* wlroots schedules the answer to a frame callback at the commit, on the screen that shows the
- * surface then. When no screen shows it any more, the capture has to answer (shale-abk6.11). */
+ * surface then. When no screen shows it any more, the capture has to answer. Each frame has to ask,
+ * as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {

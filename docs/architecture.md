@@ -71,11 +71,14 @@ through the scratchpad.
   ends.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
   sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
+- Before that it brings along what follows a window: the state that its client and the bars see, popups,
+  the input-method popup, a drag, the focus of a transient seat and the idle inhibitors. No frame does this
+  work, so a change that these follow needs a mark too.
 - Each record has the revision of the turn that changed it last. A patch is all records that are newer than
   what the client has, plus the ids that it knows and that are gone. There is no queue: `stream.c` keeps at
   most one unsent message and the list of known ids for each client. `messages.c` writes the JSON.
 - With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
-  that nobody marked. The log names the record and the field.
+  that nobody marked, or when a follower is not where it belongs. The log names the record and the field.
 - A new field needs a line in the struct, a line in its field table, and a mark where it changes.
 
 ## Scene-graph structure
@@ -96,6 +99,7 @@ fx_scene (root), per output
 ├── scratchpad_tree           # always the topmost managed group when visible
 ├── top_layer_tree           # wlr-layer-shell top (waybar)
 ├── overlay_layer_tree       # wlr-layer-shell overlay (notifications)
+├── modal                    # overview and window labels
 ├── session_lock_tree        # ext-session-lock-v1 surface
 ├── drag_icon_tree           # drag-and-drop icons
 └── cursor                   # hardware cursor plane where possible
@@ -112,8 +116,8 @@ bookkeeping.
 **Stacking order invariant:** layer-shell background/bottom, then tiled
 windows, then floating windows (layer-ordered `below`/`normal`/`above`
 within that group), then scratchpad windows as the topmost managed group
-when visible, then layer-shell top/overlay, then session-lock, then drag
-icons. `shale_scene_restack` enforces this order. It is reasserted on focus
+when visible, then layer-shell top/overlay, then the overview and the window
+labels, then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
 change, relayout, state/layer change, layer-shell commit/map/unmap,
 session-lock map, and `node -A`.
 
@@ -136,6 +140,10 @@ The scene graph is retained-mode. Focusing a node doesn't repaint — it
 mutates the scene tree (update border color node, raise a floating window,
 adjust z-index). scenefx recomputes damage from the mutations; the render
 loop itself is scenefx's frame scheduler per output, not shale's.
+
+A scene in which nothing changes draws no frame. Even a raise to the place that a node already has makes
+damage, and the damage makes the next frame, so do no such write in `output_frame`. A mirror has no
+scene: `mirror_stale` says that it must draw. The random walk checks this (`check_rest`).
 
 What shale writes for rendering:
 
