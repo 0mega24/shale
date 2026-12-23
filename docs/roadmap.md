@@ -1,132 +1,70 @@
 # Roadmap
 
-bd owns each task. This page owns the order, the milestones to 0.1 and the decision record.
-Feature status is in [features](features.md). Bug triage is in [triage](triage.md).
-The release steps are in the [release checklist](release-checklist.md).
+bd owns each task. This page owns the order of the stages and the decision record.
 
-## Status (2026-12-08)
+Shale is a stable, fast Wayland compositor for daily use. With a good shell it replaces a desktop
+environment. What people could want is there, and what is optional is off by default.
 
-1. Version 0.1.0 is set in `meson.build` and `flake.nix`. There is no tag and no release yet.
-2. The core is implemented: BSP tree, monitors, Lua config, IPC, Overview, effects and all 58
-   Wayland catalogue entries. All proof is headless on a software renderer.
-3. Correctness debt is open in config validation, reload atomicity and monitor roles
-   (shale-43k, shale-y9w).
-4. `make check` is the merge gate (pre-push hook). CI runs check, contract and sanitize on every
-   pull request in about one minute, on self-hosted runners for now (shale-nj1.8).
-5. No hardware pass, package validation or fresh-install test has been done for a release candidate.
+## Words
 
-## Target: 0.1 (public)
+| Word | Meaning | Before stage 6 |
+|---|---|---|
+| Workspace | What a number key shows. It has one section or more | group |
+| Section | The part of a workspace for one screen, with its own tiled windows | desktop |
+| Screen | A display that shale remembers by its identity, also while unplugged | monitor |
+| Window | One app window, Wayland or X11 | toplevel, client |
 
-Other people can install shale, run it as their session and file useful bugs on GitHub Issues.
-0.1 is not a stable release. The IPC and config contracts can still change, with a changelog entry.
+## Stages
 
-In bd, shale-y41.10 is the final gate. The milestones below contain its full
-dependency closure, plus open P0 and P1 tasks that a semi-public release needs.
-The order follows the bd `blocks` graph: no task depends on a task in a later milestone.
-In each milestone, start with the tasks that `bd ready` shows.
+A stage ends when its "done when" holds and the owner used the build for one normal day.
+Each stage is a bd epic. Its tasks are written before the stage starts, not months ahead.
 
-### M1: Trustworthy gates
+| Stage | Outcome | Done when |
+|---|---|---|
+| 0 Safe install | A bad build is never the next login. Portals, keyring and session parts come with shale | Both machines run a promoted build, one rollback was used, `shale-doctor` finds nothing missing |
+| 1 Clean tree | One job per folder, clear names, no copied blocks, tests sized to risk | No surviving source file over 800 lines without a reason, include check green |
+| B Core library | Placement rules without wlroots, beside stages 1 to 4 | A million random steps and every named unplug case pass |
+| 2 Stream | One socket gives the full state, then each change | `shalec watch` shows every object, no change is missed in the contract suite |
+| 3 Lattice | The shell stops polling. Which-key and window labels work | An idle minute starts no `shalec` |
+| 4 Frames | A frame only animates, draws and reports | The 11 per-frame steps are gone |
+| 5 Live Lua | Hooks, plugins, calm reloads | A bad hook cannot harm the session |
+| 6 Workspace model | Sections replace desktops, groups and roles | Unplug and replug restores everything, on 20 seeds and a real dock |
+| 7 Expose | All windows at a glance, live, drawn only on demand | Nothing hidden draws after it closes |
+| 8 Old code leaves | Old socket, verbs and words are gone | The leftover check is clean in all four repos |
+| 9 Features | Scrolling layout, VRR, per-device input, gestures, zoom and more | Each has an option that is off by default |
+| 9a Effects | An effects renderer built for shale, in place of SceneFX | Reference images match and GPU time is lower, or it stops |
+| 10 Release | The hardware checks, once, on the final code | The [release checklist](release-checklist.md) passes |
 
-Goal: a red test blocks a merge, and a test fails when the compositor exits badly.
-
-- Tasks: shale-bf9.1, shale-bf9.2, shale-tah.4, shale-bf9.14, shale-bf9.15
-- Exit test: `make check-full` passes on `main`. A pull request with a failing contract
-  is blocked. An abort-on-quit fixture fails the harness. `make sanitize` passes.
-
-### M2: IPC, JSON and config input boundaries
-
-Goal: no client can block, crash or corrupt the compositor through IPC, JSON or config values.
-
-- Tasks: shale-bf9.3, shale-bf9.4, shale-bf9.5, shale-bf9.6, shale-bf9.7, shale-bf9.9 (done),
-  shale-mux.17, shale-mux.8
-- Exit test: the unit tests in each task's acceptance criteria pass under `make sanitize`.
-  A stalled reader cannot stop frames. Oversized and malformed frames are rejected before mutation.
-
-### M3: Config, reload and model correctness
-
-Goal: a bad config or state file changes nothing. Monitor loss keeps every window reachable.
-
-- Tasks: shale-bf9.31, shale-84p, shale-43k.4, shale-43k.1, shale-43k.2, shale-w7x, shale-453,
-  shale-y9w.1, shale-y9w.6, shale-y9w.2, shale-y41.1
-- From the 2026-11-19 audit: shale-bf9.21 (test harness, first), shale-bf9.22 to
-  shale-bf9.25, shale-bf9.33, shale-43k.7, shale-y9w.7 (decision)
-- Exit test: invalid Lua, IPC config and state files leave every old store unchanged (unit and
-  contract tests). Removing the last output under each role policy keeps all clients.
-  The fail-closed lock passes on real outputs (shale-y41.1).
-
-### M4: First run, Overview core and fresh builds
-
-Goal: a usable first run, an Overview that does what it shows, and reproducible builds.
-
-- Tasks: shale-43k.5, shale-n1f, shale-2cc.1, shale-2cc.2, shale-2cc.3, shale-43k.6,
-  shale-bf9.11, shale-bf9.12, shale-bf9.13, shale-43k.3, shale-y9w.3, shale-y9w.5
-- Exit test: fresh system and wrap-fallback builds pass with recorded revisions. Every test helper is
-  registered or retired. An empty user config can launch a terminal and manage windows.
-
-### M5: Hardware validation
-
-Goal: the desktop works on real hardware with real clients.
-
-- Tasks: shale-dxz, shale-y41.1, shale-y41.3, shale-y41.9.1, shale-y41.2, shale-y41.8, shale-y41.4,
-  shale-y41.5, shale-bf9.16
-- Start a rough hardware pass early, beside M3: it holds the unknowns (freeze, lock, hotplug,
-  capture).
-- Exit test: each task's hardware matrix row has a dated record (hardware, driver, build,
-  workload, result, limits). Freeze reports have a reproduction or a disposition.
-  Performance limits are adopted as numbers.
-- NVIDIA: the proprietary NVIDIA pass is a separate task with the label `milestone:later`.
-  The 0.1 release notes name NVIDIA as not validated.
-
-### M6: Package and release candidate
-
-Goal: an exact package that a new user can install and run.
-
-- Tasks: shale-y41.6, shale-y41.7, shale-y41.11, shale-nj1 (public release), shale-y41.10
-- Exit test: the [release checklist](release-checklist.md) passes on the exact candidate,
-  on a fresh Arch install with greetd and an empty config. Then tag `v0.1.0`.
-
-## After 0.1
-
-These tasks are not in the 0.1 dependency closure. They have the label `milestone:later`.
-
-- Geometry and capture: shale-bf9.10 (committed and pending geometry), shale-mux.1,
-  shale-9nc.10, shale-y41.9.2.
-- Performance (shale-9nc): damage, blur kernel reuse, reconciliation, scratchpad identity and
-  animation.
-- Daily-driver gaps: VRR (shale-m0e), per-device input settings (shale-484).
-- Maintainability (shale-mux): module boundaries, IPC subject parser, focus ownership, style.
-- Overview extensions (shale-2cc.4 to shale-2cc.12).
-- Group reporting (shale-y9w.4).
-- Ledger features (shale-7v6.1 to shale-7v6.4, shale-7v6.6) and native zoom (shale-lcz).
-
-Correctness fixes can pull a later task forward when they need the shared piece it makes.
-
-## Gates for new features
-
-A new feature needs scope, prerequisite ids and acceptance criteria in bd and on this page first.
-Broad feature work stays closed until 0.1 is tagged.
-A change with a narrower gate can start when its prerequisite ids are closed.
-
-## Daily-driver waves
-
-The owner uses shale every day, so rough edges in daily use come before cleanup. The bd labels
-`wave:1` to `wave:4` hold the tasks. A wave ends when its pull requests are merged and the owner has
-used the build for a day. Test steps: [building](building.md#run-nested-or-on-a-tty).
-
-1. Focus, unplug, borders and X11: shale-bf9.44, shale-fve.6, shale-fve.8, shale-fve.9, shale-laz,
-   shale-4jf, shale-bf9.35, shale-bf9.36, shale-e4q.
-2. Multi-monitor comfort and app problems: shale-fve.5, shale-fve.7, shale-4xr, shale-bf9.41,
-   shale-bf9.19, shale-bf9.16, shale-2cc.13, shale-9yg (X11 windows lost when Xwayland starts),
-   shale-lg0, shale-7mz (monitor modes) and the busy output commits (EBUSY).
-3. Config that fails loudly and softly: shale-5zr (skip the bad item, apply the rest), shale-ggm
-   (`shale --check-config`), shale-8ex (reload without a relogin), shale-5fs, shale-pgk, shale-zcv,
-   shale-m9o, shale-iie, shale-pnw.
-4. Real hardware on a second TTY: shale-y41.1, shale-y41.4.3, shale-y41.8.1, shale-y41.9.1,
-   shale-y41.3.1.
+Bugs do not interrupt a stage, except a crash, an open lock, lost data or a lost window.
 
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
+
+### 2026-12-22: rebuild in stages (owner)
+
+1. The event stream comes before the new model, because it breaks nothing and shows what the model
+   switch changes. The model comes before 0.1. This reverses the order of 2026-12-08.
+2. Breaking changes to the config and the socket are fine. There is no transition period.
+3. A removed feature leaves completely and gets an entry in `docs/removed.md`.
+4. Shale is extended by Lua plugins and the socket. Native plugins stay out: one crash would end
+   the session. This replaces "no plugin runtime".
+5. The compositor supports a live expose. A window of a hidden workspace draws only while something
+   asks for it. This replaces the freeze of Overview and the rule against repainting hidden windows.
+   Standard capture protocols are enough, so there is no custom protocol.
+6. Tests follow risk: full sessions and tables of variants, no unit test per function.
+7. A fix is caught by a test. A row in a table is better than a new file.
+8. yyjson is a new dependency.
+9. wlroots carries one patch until upstream has the fix: a client with an odd buffer size and a
+   viewport is not closed. It is the only exception to "no patches". Shale builds pinned wlroots
+   and SceneFX on every machine, and a check reports when the patch can go.
+10. Shale gets its own effects renderer after stage 7, cut from the MIT code of SceneFX to the
+    effects that the config offers. It starts with a measurement and a prototype. If the prototype
+    is not faster, SceneFX stays. Until then all SceneFX calls stay in one folder.
+11. The session name is `shale`. Portals, keyring and the other session parts are declared
+    dependencies, on by default and each one switchable.
+12. Everything that Lua or the socket can configure can also be set in a NixOS or home-manager
+    config. The module writes Lua and its options come from the config table.
 
 ### 2026-12-08: scope cuts and open decisions after the scope audit
 

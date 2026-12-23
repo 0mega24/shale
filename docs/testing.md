@@ -10,9 +10,11 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Lint (clang-tidy, Nix, workflows) | `make lint` | a build | 10 s | yes |
 | Static analyzer | `make analyze` | a build | 1 min | yes |
 | Unit | `make test-unit` | none | 5 s | yes |
+| Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
+| Unit and contract on the release build, which has wlroots and SceneFX in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
-| Everything above, plus contract, analyzer, sanitizers | `make check-full` | as contract | about 3 min | no |
+| Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
 | Contracts and the seeded hotplug stress run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays) on the sanitizer build; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
@@ -22,6 +24,10 @@ Contracts run with `WLR_RENDERER_FORCE_SOFTWARE=1`; set it to 0 to use the GPU.
 A test that cannot run exits 77 and meson reports SKIP with a printed reason.
 `wayland_legacy-drm` prints `SKIP: no usable DRM render node` in that case.
 Run one test with `meson test -C build shale:<name> --print-errorlogs`.
+
+Meson writes its whole environment to `meson-logs/testlog.txt` and `testlog.json`. The `make`
+targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_SECRET` or `_KEY`;
+a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
 
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
 manual (benchmarks and TTY tools run by hand: `phase2_*`,
@@ -161,14 +167,14 @@ image differentials and intermediate-frame checks.
 ## Documentation and syntax checks
 
 ```sh
-bash scripts/check-ipc-verb-coverage.sh
-bash scripts/check-user-surface-coverage.sh
-python3 scripts/check-docs.py
+make docs-check
 ```
 
-The first two check documented names and parser literals. The docs check
-verifies that every relative link in `README.md`, `CONTRIBUTING.md`, `AGENTS.md`
-and `docs/` resolves. None proves behavior or semantic correctness.
+It runs three scripts. `check-docs.py` verifies that every relative link in
+`README.md`, `CONTRIBUTING.md`, `AGENTS.md` and `docs/` resolves.
+`gen-reference.py --check` compares the names of IPC subjects, flags, events, Lua
+functions and config keys in the code and the docs, both ways. `check-removed.sh`
+looks for names of [removed features](removed.md). None proves behavior.
 
 `make check` runs `clang-format --dry-run --Werror` and `make lint`
 (clang-tidy, zero warnings) on the C sources, and `bash -n` on the shell

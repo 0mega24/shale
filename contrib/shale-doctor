@@ -1,0 +1,84 @@
+#!/bin/sh
+# Name each missing or wrong part of a running Shale session. Run it in a terminal of the session.
+# Exit 1 when a part is missing that a normal day needs; a warning does not change the status.
+# It cannot check the polkit agent: polkit does not list agents.
+set -u
+status=0
+ok() { echo "ok: $1"; }
+missing() { echo "missing: $1"; status=1; }
+warning() { echo "warning: $1"; }
+property() { busctl --user --timeout=10 get-property "$@" 2>/dev/null; }
+owned() { printf '%s\n' "$names" | grep -q "^$1 "; }
+
+if [ -n "${SHALE_SESSION:-}" ] && [ "${XDG_CURRENT_DESKTOP:-}" = shale ]; then
+	ok "session started by shale-session"
+else
+	missing "session from shale-session (XDG_CURRENT_DESKTOP is '${XDG_CURRENT_DESKTOP:-}'); choose Shale at the login screen"
+fi
+
+shale=$(readlink -f "$(command -v shale)")
+shalec=$(readlink -f "$(command -v shalec)")
+if [ -n "$shale" ] && [ "$(dirname "$shale")" = "$(dirname "$shalec")" ]; then
+	ok "one version in $(dirname "$shale")"
+else
+	missing "one version: shale is '$shale', shalec is '$shalec'"
+fi
+
+if command -v Xwayland >/dev/null; then
+	ok "Xwayland"
+else
+	missing "Xwayland on PATH; X11 programs do not start"
+fi
+
+if [ -S "${XDG_RUNTIME_DIR:-}/pipewire-0" ]; then
+	ok "audio and screen share (PipeWire)"
+else
+	missing "audio and screen share: PipeWire does not run"
+fi
+
+if command -v systemctl >/dev/null; then
+	if systemctl --user --quiet is-active shale-session.target; then
+		ok "shale-session.target"
+	else
+		missing "shale-session.target is not active; portals may refuse to start"
+	fi
+fi
+
+# This call starts the portal, so the list of names comes after it.
+sources=$(property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop \
+	org.freedesktop.portal.ScreenCast AvailableSourceTypes)
+if ! names=$(busctl --user list --acquired --no-legend 2>/dev/null); then
+	missing "session bus: busctl gets no answer, so portals, keyring, notifications and tray are unknown"
+	exit 1
+fi
+case $sources in
+"u 3" | "u 7") ok "portal shares screens and windows" ;;
+"") missing "portal: no ScreenCast; install xdg-desktop-portal and xdg-desktop-portal-wlr" ;;
+*) missing "portal shares only some sources (AvailableSourceTypes $sources, want u 3)" ;;
+esac
+for name in $(printf '%s\n' "$names" | grep -o '^org\.freedesktop\.impl\.portal\.desktop\.[^ ]*'); do
+	case ${name##*.} in
+	wlr | gtk) ;;
+	*) warning "$name also answers portal calls; it belongs to another desktop" ;;
+	esac
+done
+
+# Only the lock state, never an item.
+case $(property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default \
+	org.freedesktop.Secret.Collection Locked) in
+"b false") ok "keyring is unlocked" ;;
+"b true") warning "keyring is locked; the login does not unlock it (PAM)" ;;
+*) warning "keyring: none, or no default collection; programs cannot store passwords" ;;
+esac
+
+if owned org.freedesktop.Notifications; then
+	ok "notifications"
+else
+	missing "notifications: no program shows them; start the shell"
+fi
+if owned org.kde.StatusNotifierWatcher; then
+	ok "tray"
+else
+	warning "tray: no program shows tray icons"
+fi
+exit "$status"

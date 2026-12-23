@@ -350,8 +350,6 @@ Color values accept `#RRGGBB` or `#RRGGBBAA`.
 desktop's usable-area boundary; `window_gap_inner` is applied where a
 leaf's edge meets a split fence against a sibling (split each get half of
 it, so two adjacent windows are `window_gap_inner` apart in total).
-`external_rules_command` was removed 2026-07-27 (see the project roadmap (docs/roadmap.md)) — the
-Lua config core supersedes an external shell-out rules hook.
 
 Shale-extension namespaces:
 
@@ -891,15 +889,14 @@ identity selector for a monitor that isn't currently connected doesn't
 error — it's stored as a **pending profile** keyed by that identity. The
 moment an output connects whose EDID identity matches, shale applies every
 pending command for that identity, in the order they were issued, before
-the monitor's first relayout. This means `shalerc` can declare per-monitor
-setup declaratively and unconditionally, the same way it declares
-everything else — no separate profile file, no external daemon required
+the monitor's first relayout. `init.lua` declares the same with `monitor()`
+(below) — no separate profile file, no external daemon required
 (unlike kanshi, which applies profiles from outside over
 `wlr-output-management` and only helps with mode/position/scale, not
 desktop rings or shale's own scoped config):
 
 ```sh
-# ~/.config/shale/shalerc — monitor profiles, applied whenever each
+# monitor profiles, applied whenever each
 # physical monitor connects, regardless of which port it's plugged into
 shalec monitor "DEL:U2720Q:ABC123"  --pos 0,0    --mode 3840x2160@60
 shalec monitor "DEL:U2720Q:ABC123"  -d "1 2 3 4"
@@ -918,7 +915,7 @@ and port-stable:
 ```sh
 shalec monitor "DEL:U2720Q:ABC123" -n desk-left
 shalec monitor "AUO:B140HAN:0"     -n laptop-panel
-# elsewhere in shalerc, after shale assigns stable names above:
+# in a wallpaper script, after shale assigns the stable names above:
 swaybg -o desk-left     -i ~/wallpapers/desk.png   -m fill &
 swaybg -o laptop-panel  -i ~/wallpapers/laptop.png -m fill &
 ```
@@ -1120,7 +1117,7 @@ monitor id and role name (terse form: `role_park 0x%x %s`, etc.; see §6's
 event catalogue for the JSON shape).
 
 ```sh
-# ~/.config/shale/shalerc — two roles for a hybrid laptop+dock setup,
+# two roles for a hybrid laptop+dock setup,
 # collapsing the external monitor's desktops onto the laptop panel when
 # undocked, with two groups that focus both panels together
 shalec group -r laptop DEL:U2720Q:ABC123

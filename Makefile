@@ -34,6 +34,12 @@ else
 RUN_B ?= build-nix
 endif
 
+# meson writes its whole environment to testlog.txt, so secrets leave it first. A session that
+# run starts keeps them: its programs may need them.
+ifeq ($(filter run run-release,$(MAKECMDGOALS)),)
+unexport $(filter %_TOKEN %_PASSWORD %_SECRET %_KEY,$(.VARIABLES))
+endif
+
 ARGS ?=
 # Contracts use the software renderer, here and in CI, so results do not depend on the GPU.
 export WLR_RENDERER_FORCE_SOFTWARE ?= 1
@@ -54,14 +60,17 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
+RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 %/build.ninja:
-	$(DEV) meson setup $* $(if $(findstring release,$*),--buildtype=release)
+	$(DEV) meson setup $* $(if $(findstring release,$*),$(RELEASE))
 
 .PHONY: build build-release run run-release clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
-build-release: $(B)-release/build.ninja ## Release build (build-nix-release/, or build-release/)
+build-release: $(B)-release/build.ninja ## Release build with its own pinned wlroots and SceneFX in the binary (build-release/)
+	@# A folder from before the bundled libraries: meson keeps old subproject options, so start again.
+	grep -q wlroots-separate $(B)-release/build.ninja || $(DEV) meson setup $(B)-release --wipe $(RELEASE)
 	$(DEV) meson compile -C $(B)-release
 
 run: ## Build and start shale: nested in a session, or a DRM session on a TTY (ARGS="--timeout 60")
@@ -76,7 +85,7 @@ clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
-.PHONY: fmt fmt-check comments lint lint-nix lint-actions typos analyze docs-check shell-check
+.PHONY: fmt fmt-check comments core-includes lint lint-nix lint-actions typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
 	$(DEV) nixfmt flake.nix
@@ -87,6 +96,11 @@ fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
 
 comments: ## Definition-block comment rules (docs/STYLE_GUIDE.md)
 	$(C_FILES) | xargs -0 $(DEV) python3 scripts/check-comment-blocks.py
+
+# The Nix shell puts the wlroots headers on every include path, so the compiler does not see this.
+core-includes: ## src/core includes only itself, log.h and libc
+	! grep -HnE '^ *# *include' src/core/*.[ch] | grep -vE \
+	  '"(internal|model|log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'
 
 lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
 	$(call need,clang-tidy)
@@ -110,16 +124,17 @@ lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 typos: ## Spelling in code and docs
 	$(DEV) typos
 
-docs-check: ## Doc links, IPC verb coverage and the user-surface reference
+USERS ?=
+docs-check: ## Doc links, code and docs name the same things, no removed name (USERS="../dots": also there)
 	$(DEV) python3 scripts/check-docs.py
-	$(DEV) bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
-	$(DEV) bash scripts/check-user-surface-coverage.sh
+	$(DEV) python3 scripts/gen-reference.py --check
+	$(DEV) bash scripts/check-removed.sh $(USERS)
 
 shell-check: ## bash -n on every shell script
-	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
+	git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-contract test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -129,6 +144,9 @@ test-unit: build ## Unit suite only
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) --suite shale:contract
 
+test-release: build-release ## Unit and contract suites on the release build
+	$(DEV) meson test -C $(B)-release --print-errorlogs --suite shale:unit --suite shale:contract
+
 test-render: build ## Blur render tests (needs a GPU render node)
 	$(DEV) $(MESON_TEST) --suite shale:render
 
@@ -136,6 +154,13 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite
 	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
 	$(DEV) meson compile -C $(B)-asan
 	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:unit
+
+# 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
+test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
+	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson compile -C $(B)-asan test_core_cases test_core_random
+	$(B)-asan/test/unit/core/test_core_cases
+	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
 
 # Every sanitizer report goes to a file in $(SAN_LOGS), so a report in any process fails the run,
 # also one a test does not check (a client, or a shale that a test kills).
@@ -153,15 +178,16 @@ sanitize-contract: sanitize ## Contracts and the hotplug stress run on the sanit
 .PHONY: quick check check-full fix
 # Aggregates enter the dev shell once: each `nix develop` costs about a second.
 quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
-	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments docs-check shell-check typos
+	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments core-includes docs-check shell-check typos
 
 # Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
 check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pre-push hook runs it)
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j2 --output-sync=target lint test-unit
 
-check-full: check ## check, plus the contracts, the analyzer and the sanitizer runs
+check-full: check ## check, plus the contracts, the release build, the analyzer and the sanitizer runs
 	$(DEV) $(MAKE) test-contract
+	$(DEV) $(MAKE) test-release
 	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize-contract
 	$(DEV) $(MAKE) size dupes coverage
 

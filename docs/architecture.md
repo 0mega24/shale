@@ -42,6 +42,19 @@ deliberately, not automatically.
 Everything in this list is render-backend agnostic except the small
 tree-to-scene translation layer described below.
 
+## The core library
+
+`src/core/` is the window model of [stage 6](roadmap.md#stages): screens, workspaces, sections,
+windows and split trees. The compositor does not use it yet. It has no wlroots, SceneFX, wayland or
+Lua, so its tests need no session.
+
+- `src/core/model.h` is the header for users of the library, `src/core/internal.h` for its own files.
+- Flat tables hold what is stored. A record names another one by a checked id, never by a pointer.
+- `shale_arrangement_resolve()` calculates where everything is from the tables. No stored fact says
+  where a section is now, so an unplug changes one flag, and a replug gives the old picture back.
+- Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
+  list of a section. A command that would pass a limit is refused.
+
 ## Scene-graph structure
 
 ```
@@ -427,17 +440,19 @@ select the render suite.
 
 | Script | Purpose |
 |---|---|
-| `scripts/check-ipc-verb-coverage.sh` | Compare documented IPC verbs with parser literals. |
-| `scripts/check-user-surface-coverage.sh` | Check documentation for user-facing names. |
+| `scripts/separate-wlroots.sh` | Remove the names from the bundled wlroots that SceneFX defines too. |
+| `scripts/patch-wlroots.sh` | Apply the one wlroots patch to the source of the wrap. |
+| `scripts/check-removed.sh` | Fail when a name from `docs/removed.md` is still in the tree. |
 | `scripts/check-docs.py` | Check that relative links in the docs resolve. |
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |
 | `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
 | `scripts/sync-wayland-catalogue.py` | Write the features.md protocol table from the wayland-protocols.md inventory. |
 
-`contrib/shale-session.in` and `contrib/wayland-sessions/shale.desktop.in`
-are installed session templates. The portal directories hold desktop portal
-selection and capture settings. `contrib/reference-config.lua` is the
+`contrib/shale-session`, `contrib/shale-doctor`,
+`contrib/wayland-sessions/shale.desktop.in` and
+`contrib/systemd/shale-session.target` are the installed session files.
+`contrib/xdg-desktop-portal/` holds the portal routes. `contrib/reference-config.lua` is the
 generated reference configuration. See the
 [contrib setup notes](../contrib/README.md). The desktop shell and user
 configuration live in a separate shell config.

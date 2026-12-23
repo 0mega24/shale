@@ -29,17 +29,28 @@ add_project_arguments('-DSHALE_VERSION="@0@"'.format(meson.project_version()),
 add_project_arguments(shale_strict_warning_args, language: 'c')
 
 # --- external dependencies ---
-# wlroots version is pinned per shale release.
+# A build from the wraps links wlroots and SceneFX into the binary, so an install does not change when
+# the system updates them. make build-release forces it with force_fallback_for. The features are
+# named: with auto, a missing library drops the DRM backend without an error.
 wlroots_version = ['>=0.20.0', '<0.21.0']
 wlroots        = dependency('wlroots-0.20', version: wlroots_version,
-                  fallback: ['wlroots', 'wlroots'])
+                  fallback: ['wlroots', 'wlroots'],
+                  default_options: ['default_library=static', 'werror=false', 'examples=false',
+                                    'backends=drm,libinput,x11', 'renderers=gles2',
+                                    'allocators=gbm,udmabuf', 'session=enabled', 'xwayland=enabled',
+                                    'color-management=enabled', 'libliftoff=enabled'])
+bundled = wlroots.type_name() == 'internal'
+if bundled
+  run_command('scripts/patch-wlroots.sh', check: true)
+endif
 # SceneFX snapshots share version 0.5.0. Probe the required upstream API
 # before resolving a dependency: rejecting it afterwards would prevent the
 # fallback subproject from registering its dependency override.
 pkg_config = find_program('pkg-config')
 scenefx_flags = run_command(pkg_config, '--cflags', '--libs', 'scenefx-0.5', check: false)
 scenefx_current = false
-if scenefx_flags.returncode() == 0
+# An installed SceneFX brings the installed wlroots, so it does not go with a bundled one.
+if scenefx_flags.returncode() == 0 and not bundled
   scenefx_current = cc.has_function('wlr_scene_blur_set_ignore_alpha_threshold',
     prefix: '#include <scenefx/types/wlr_scene.h>',
     args: ['-DWLR_USE_UNSTABLE'] + scenefx_flags.stdout().strip().split())
@@ -48,7 +59,23 @@ if scenefx_current
   scenefx = dependency('scenefx-0.5', version: '>=0.5.0', method: 'pkg-config')
 else
   message('Using pinned, unpatched upstream SceneFX fallback')
-  scenefx = subproject('scenefx', default_options: ['examples=false']).get_variable('scenefx')
+  scenefx_proj = subproject('scenefx',
+    default_options: ['default_library=' + (bundled ? 'static' : 'shared'), 'werror=false', 'examples=false'])
+  scenefx = scenefx_proj.get_variable('scenefx')
+  if bundled
+    # A copy: the library target of SceneFX would bring the wlroots archive that it was built with.
+    scenefx_archive = custom_target('scenefx-copy', output: 'libscenefx-copy.a',
+      input: scenefx_proj.get_variable('lib_scenefx'), command: ['cp', '@INPUT@', '@OUTPUT@'])
+    wlroots_archive = custom_target('wlroots-separate', output: 'libwlroots-separate.a',
+      input: [scenefx_archive, subproject('wlroots').get_variable('lib_wlr')],
+      command: [find_program('scripts/separate-wlroots.sh'), '@INPUT@', '@OUTPUT@'])
+    # Everything of the two dependencies but their archives.
+    flags_only = {'compile_args': true, 'includes': true, 'link_args': true, 'sources': true}
+    wlroots = declare_dependency(link_with: wlroots_archive,
+      dependencies: wlroots.partial_dependency(kwargs: flags_only))
+    scenefx = declare_dependency(link_with: scenefx_archive,
+      dependencies: scenefx.partial_dependency(kwargs: flags_only))
+  endif
 endif
 # Upstream headers are not -Wpedantic clean; keep strict warnings for Shale only.
 scenefx = scenefx.as_system('system')
@@ -108,14 +135,10 @@ test('reference_drift', python3, args: [gen_reference, '--check'], suite: 'unit'
 # Session integration is installed alongside the compositor, not left as examples.
 session_conf = configuration_data()
 session_conf.set('SHALE_SESSION_EXEC', join_paths(get_option('prefix'), get_option('bindir'), 'shale-session'))
-session_conf.set('SHALE_XDG_CONFIG_DIR', join_paths(get_option('prefix'), get_option('sysconfdir'), 'xdg'))
-session_conf.set('SHALE_DATA_DIR', join_paths(get_option('prefix'), get_option('datadir')))
-configure_file(input: 'contrib/shale-session.in', output: 'shale-session', configuration: session_conf,
-  install: true, install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+install_data('contrib/shale-session', 'contrib/shale-doctor', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 configure_file(input: 'contrib/wayland-sessions/shale.desktop.in', output: 'shale.desktop',
   configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')
 install_data('contrib/xdg-desktop-portal/shale-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
-install_data('contrib/xdg-desktop-portal-wlr/config', rename: 'shale',
-  install_dir: get_option('sysconfdir') / 'xdg/xdg-desktop-portal-wlr')
+install_data('contrib/systemd/shale-session.target', install_dir: 'lib/systemd/user')

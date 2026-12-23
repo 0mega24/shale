@@ -31,7 +31,7 @@ makes a reload not need to keep the Lua VM alive between evaluations.
 
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
-rather than installed, since the tree has no Meson `install()` rules yet.
+rather than installed.
 
 ## Monitor Profile Store
 
@@ -77,7 +77,7 @@ and viewports), transforms all content positions and logical destination sizes
 around the geometry origin, and gives every content buffer the same rounded
 window boundary. Popups have their own surface roots and are excluded.
 
-The pinned SceneFX patch exposes a buffer-local rounding boundary independent
+SceneFX exposes a buffer-local rounding boundary independent
 of the buffer destination. Rendering, opaque-region calculation and direct
 scanout eligibility all honor it, including single-pixel buffers. Content
 listeners reapply the transform after independent subsurface commits. Input

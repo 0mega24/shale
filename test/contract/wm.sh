@@ -1,13 +1,10 @@
-# wm subject: status report, state dump, removed load-state, and bind/unbind/binds.
+# wm subject: status report, state dump, and bind/unbind/binds.
 
 out=$("$SHALEC_BIN" wm -g)
 case "$out" in
 	WM*) ;;
 	*) fail "wm -g expected a report-shaped string starting with 'WM' (docs/ipc.md's bspwm-style report grammar), got '$out'" ;;
 esac
-
-EXPECT_FAIL_CONTAINS="unknown wm flag '--load-state'"
-expect_fail "wm --load-state was removed (shale-w7x)" "$SHALEC_BIN" wm --load-state x
 
 out=$("$SHALEC_BIN" wm -d)
 case "$out" in

@@ -93,7 +93,7 @@ Status values:
 ## Out of scope
 
 Shale does not include status bars or widgets, a plugin runtime, third-party
-extensions, custom Wayland protocols, custom shaders, or patched wlroots or SceneFX.
+extensions, custom Wayland protocols, custom shaders, or forks of wlroots or SceneFX.
 UI that a shell can build from `shalec` and standard protocols (Overview extensions,
 window labels, screenshot wrappers, application rule sets) belongs in the shell or the user
 config, not in the compositor.

@@ -25,7 +25,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Monitor identity profiles keyed by EDID, and hybrid workspace groups with monitor roles.
 - Named scratchpad windows outside the tree, with rule capture, promotion and demotion.
 - Window rules for floating, fullscreen, layer, flags, desktop, monitor, center, borders and effects.
-- `shalec` IPC client with bspwm-style commands, selectors, JSON queries, state dump and load,
+- `shalec` IPC client with bspwm-style commands, selectors, JSON queries, a state dump,
   and an event stream.
 - LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,
   rules, profiles, autostart and idle policy. Reload with SIGUSR1.
@@ -48,7 +48,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Changed
 
-- Rendering moved to unpatched upstream SceneFX 0.5 and wlroots 0.20 (pinned to 0.20.3).
+- Rendering moved to unpatched upstream SceneFX 0.5 and wlroots 0.20 (pinned to 0.20.3, with one patch).
+- A release build has its own wlroots and SceneFX in the binary.
 - The blur pipeline was rebuilt on SceneFX and the old pipeline was removed.
 - Performance: cached background blur for tiled windows, exact backdrop sampling under monocle,
   hashed config store, and one subscription write per event batch.

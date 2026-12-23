@@ -61,7 +61,7 @@ start_fails() {
 	[ "$status" -eq 1 ] || fail "the start error '$text' ended with status $status, not 1"
 	grep -q "$text" "$SHALE_LOG" || fail "the log does not have '$text'"
 }
-start_fails 'failed to start the backend' LD_PRELOAD="$FAIL_BACKEND_START_SO"
+[ -n "${BUNDLED:-}" ] || start_fails 'failed to start the backend' LD_PRELOAD="$FAIL_BACKEND_START_SO"
 start_fails 'failed to add a Wayland socket' XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR/missing"
 mkdir -p "$SOCKET.tmp/used"
 start_fails 'failed to start IPC socket'
