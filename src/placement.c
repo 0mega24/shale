@@ -205,11 +205,10 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 			const struct shale_desktop *d, void *data) {
 	(void)data;
 	struct shale_model *model = &server->model;
-	const struct shale_node *n = toplevel->node;
-	bool floats =
-	    n->state == NODE_FLOATING || (n->state == NODE_FULLSCREEN && !n->fullscreen_from_tiled);
+	bool floats = toplevel->state == NODE_FLOATING ||
+		      (toplevel->state == NODE_FULLSCREEN && !toplevel->fullscreen_from_tiled);
 	enum shale_window_mode mode = floats ? SHALE_WINDOW_FLOATING : SHALE_WINDOW_TILED;
-	bool hidden = (n->flags & NODE_FLAG_HIDDEN) != 0;
+	bool hidden = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
 	const struct shale_window *window = shale_window_find(model, toplevel->core_window);
 	if (window == NULL) {
 		toplevel->core_window =

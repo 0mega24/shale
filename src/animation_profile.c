@@ -353,7 +353,7 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 	}
 
 	if (kind != SHALE_ANIM_KIND_GEOMETRY && toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FULLSCREEN) {
+	    toplevel->state == NODE_FULLSCREEN) {
 		spec.tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	return spec;

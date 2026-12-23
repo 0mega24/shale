@@ -143,7 +143,7 @@ static void add_entry(struct shale_server *server, struct shale_toplevel *toplev
 		      const char *profile) {
 	struct shale_scratchpad_entry *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
-	entry->layer = LAYER_NORMAL;
+	toplevel->state = NODE_FLOATING; /* no place in a tree and not fullscreen any more */
 	snprintf(entry->profile, sizeof(entry->profile), "%s", profile);
 	snprintf(toplevel->scratchpad_profile, sizeof(toplevel->scratchpad_profile), "%s", profile);
 	toplevel->scratchpad_entry = entry;
@@ -440,18 +440,15 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile, 
 	}
 
 	struct shale_toplevel *toplevel = entry->toplevel;
-	enum shale_layer layer = entry->layer;
-	unsigned int flags = entry->flags & ~NODE_FLAG_HIDDEN; /* only a shown window gets here */
 	shale_scratchpad_remove(toplevel);
 	shale_toplevel_set_visible(toplevel, true);
+	toplevel->flags &= ~NODE_FLAG_HIDDEN; /* only a shown window gets here */
+	toplevel->flags |= NODE_FLAG_LOCKED;
 	shale_tree_insert_toplevel(server, toplevel);
 	if (toplevel->node == NULL) {
 		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");
 		return false;
 	}
-	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, (flags & NODE_FLAG_BORDERLESS) != 0);
-	toplevel->node->flags = flags | NODE_FLAG_LOCKED;
-	shale_tree_set_layer(toplevel, layer);
 	/* It has none when it opened in the scratchpad. */
 	shale_foreign_toplevel_create(toplevel);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
@@ -467,14 +464,12 @@ bool shale_scratchpad_demote(struct shale_server *server, const char *profile, c
 		snprintf(err, errlen, "no focused managed window to demote");
 		return false;
 	}
-	if (toplevel->node->state == NODE_FULLSCREEN) {
+	if (toplevel->state == NODE_FULLSCREEN) {
 		shale_toplevel_set_fullscreen(toplevel, false);
 	}
 	if (toplevel->maximized) {
 		shale_toplevel_set_maximized(toplevel, false);
 	}
-	enum shale_layer layer = toplevel->node->layer;
-	unsigned int flags = toplevel->node->flags;
 	if (toplevel->floating_entry != NULL) {
 		shale_tree_remove_floating_toplevel(server, toplevel);
 	} else {
@@ -485,9 +480,9 @@ bool shale_scratchpad_demote(struct shale_server *server, const char *profile, c
 	}
 	char key[64];
 	snprintf(key, sizeof(key), "%s", profile);
+	unsigned int flags = toplevel->flags;
 	add_entry(server, toplevel, key);
-	toplevel->scratchpad_entry->layer = layer;
-	toplevel->scratchpad_entry->flags = flags;
+	toplevel->flags = flags; /* the rules applied again; the border stays */
 	hide_entry(server, toplevel);
 	server->scratchpad.last_shown = toplevel;
 	shale_overview_request_rebuild(server);

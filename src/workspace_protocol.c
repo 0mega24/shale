@@ -99,14 +99,14 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 static bool urgent(struct shale_server *s, struct shale_desktop *d) {
 	for (struct shale_node *n = shale_first_extrema(d->root); n;
 	     n = shale_next_leaf(n, d->root)) {
-		if (n->flags & NODE_FLAG_URGENT) {
+		if (n->client != NULL && (n->client->flags & NODE_FLAG_URGENT)) {
 			return true;
 		}
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &s->floating.entries, link) {
 		if (entry->desktop == d && entry->toplevel->node &&
-		    (entry->toplevel->node->flags & NODE_FLAG_URGENT)) {
+		    (entry->toplevel->flags & NODE_FLAG_URGENT)) {
 			return true;
 		}
 	}

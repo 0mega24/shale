@@ -33,7 +33,7 @@ struct shale_desktop *config_desktop_for_node(struct shale_server *server, struc
 
 static bool node_in_borderless_monocle(struct shale_server *server, struct shale_node *n) {
 	/* Floating nodes never inherit monocle border policy from focus. */
-	if (n->state == NODE_FLOATING) {
+	if (n->client != NULL && n->client->state == NODE_FLOATING) {
 		return false;
 	}
 	struct shale_desktop *d = config_desktop_for_node(server, n);
@@ -67,8 +67,9 @@ int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
 		return 0;
 	}
 	struct shale_node *n = toplevel->node;
-	if (n != NULL && (node_in_borderless_monocle(toplevel->server, n) ||
-			  n->state == NODE_FULLSCREEN || (n->flags & NODE_FLAG_BORDERLESS) != 0)) {
+	if (n != NULL &&
+	    (node_in_borderless_monocle(toplevel->server, n) ||
+	     toplevel->state == NODE_FULLSCREEN || (toplevel->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
 	struct shale_desktop *d = config_desktop_for_node(toplevel->server, n);
@@ -105,8 +106,8 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
 		return 0;
 	}
 	struct shale_node *n = toplevel->node;
-	if (n != NULL &&
-	    (node_in_borderless_monocle(toplevel->server, n) || n->state == NODE_FULLSCREEN)) {
+	if (n != NULL && (node_in_borderless_monocle(toplevel->server, n) ||
+			  toplevel->state == NODE_FULLSCREEN)) {
 		return 0;
 	}
 	if (toplevel->rule_effects.corner_radius_set) {
@@ -201,7 +202,7 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return false;
 	}
-	if (toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN) {
+	if (toplevel->node != NULL && toplevel->state == NODE_FULLSCREEN) {
 		return false;
 	}
 	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
@@ -478,10 +479,11 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	}
 	struct shale_server *server = toplevel->server;
 	bool hide = !shale_toplevel_server_decorations(toplevel) ||
-		    node_in_borderless_monocle(server, n) || n->state == NODE_FULLSCREEN ||
-		    (n->flags & NODE_FLAG_BORDERLESS) != 0;
+		    node_in_borderless_monocle(server, n) || toplevel->state == NODE_FULLSCREEN ||
+		    (toplevel->flags & NODE_FLAG_BORDERLESS) != 0;
 	struct wlr_box box = shale_toplevel_current_animated_box(toplevel, n->rectangle);
-	shale_border_update_box(toplevel, box, focused, (n->flags & NODE_FLAG_URGENT) != 0, hide);
+	shale_border_update_box(toplevel, box, focused, (toplevel->flags & NODE_FLAG_URGENT) != 0,
+				hide);
 }
 
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel) {
