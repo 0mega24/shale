@@ -21,6 +21,7 @@ static unsigned seed;
 static int step;
 static uint64_t random_state;
 static long round_trips, shared_screens, parked_windows, empty_cells, preselected_empty_cells;
+static long unlisted_only, guests;
 
 static _Noreturn void fail(const char *rule, int line) {
 	printf("FAIL line %d: %s\n  seed %u, step %d: test_core_random %d %u\n", line, rule, seed,
@@ -140,26 +141,67 @@ static void check_windows(const struct shale_model *model) {
 	}
 }
 
+/* Its line starts with "any", so it has no screen of its own. */
+static bool is_any(const struct shale_section *section) {
+	return section->own_screen == 0 && strcmp(section->preferences[0], "any") == 0;
+}
+
+static bool is_unopened(const struct shale_section *section) {
+	return section->last_screen == 0 && is_any(section);
+}
+
+/* Does the line of the section have a connected screen? */
+static bool line_fits(const struct shale_model *model, const struct shale_section *section) {
+	bool any = false;
+	for (int i = 0; i < section->preference_count; i++) {
+		any |= strcmp(section->preferences[i], "any") == 0;
+	}
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		bool fits = (any && !is_unopened(section)) || section->own_screen == screen->id;
+		for (int i = 0; i < section->preference_count; i++) {
+			fits |= strcmp(screen->name, section->preferences[i]) == 0;
+		}
+		if (fits && screen->connected) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Without a line that has a connected screen, each section in use is on some screen. */
+static void check_places(const struct shale_model *model) {
+	bool connected = false, fits = false, blank = true;
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		connected |= screen->connected;
+		blank &= model->now.screens[shale_id_row(screen->id)].workspace == 0;
+	}
+	shale_for_each(struct shale_section, section, &model->sections) {
+		const struct shale_screen *opened = shale_screen_find(model, section->last_screen);
+		bool guest = !is_any(section) && opened != NULL && opened->connected;
+		fits |= !guest && line_fits(model, section);
+		guests += guest;
+	}
+	shale_for_each(struct shale_section, section, &model->sections) {
+		const struct shale_screen *opened = shale_screen_find(model, section->last_screen);
+		shale_id screen = model->now.sections[shale_id_row(section->id)].screen;
+		bool here = opened != NULL && opened->connected;
+		bool can_show = here || line_fits(model, section) ||
+				(connected && !fits && !is_unopened(section));
+		CHECK((screen != 0) == can_show);
+		CHECK(!here || screen == opened->id);
+	}
+	unlisted_only += connected && !fits;
+	shale_for_each(struct shale_window, window, &model->windows) {
+		CHECK(!connected || !blank || window->mode == SHALE_WINDOW_SCRATCH);
+	}
+}
+
 /* A window that floated from the start has no cell, so cells and windows can differ in number. */
 static void check_sections(const struct shale_model *model) {
 	int cells = 0, windows_with_cell = 0, nodes = 0;
 	long empty_before = empty_cells;
 	shale_for_each(struct shale_section, section, &model->sections) {
-		bool can_show = false, any = false;
-		for (int i = 0; i < section->preference_count; i++) {
-			any |= strcmp(section->preferences[i], "any") == 0;
-		}
-		bool unopened = section->own_screen == 0 && section->last_screen == 0 &&
-				strcmp(section->preferences[0], "any") == 0;
-		shale_for_each(struct shale_screen, screen, &model->screens) {
-			bool fits = (any && !unopened) || section->own_screen == screen->id;
-			for (int i = 0; i < section->preference_count; i++) {
-				fits |= strcmp(screen->name, section->preferences[i]) == 0;
-			}
-			can_show |= fits && screen->connected;
-		}
-		CHECK((model->now.sections[shale_id_row(section->id)].screen != 0) == can_show);
-		CHECK(!unopened || section->root == 0);
+		CHECK(!is_unopened(section) || section->root == 0);
 		CHECK(shale_workspace_find(model, section->workspace) != NULL);
 		if (section->root != 0) {
 			const struct shale_node *root = shale_node_find(model, section->root);
@@ -210,6 +252,7 @@ static void check_focus(const struct shale_model *model) {
 
 static void check_model(const struct shale_model *model) {
 	check_windows(model);
+	check_places(model);
 	check_sections(model);
 	check_focus(model);
 }
@@ -671,8 +714,9 @@ int main(int argc, char **argv) {
 		}
 	}
 	printf("ok: %ld steps, %ld unplug and replug round trips, %ld shared screens, %ld parked "
-	       "windows, %ld empty cells, %ld of them with a preselection\n",
+	       "windows, %ld empty cells, %ld of them with a preselection, %ld times only unlisted "
+	       "screens, %ld sections opened on one\n",
 	       done, round_trips, shared_screens, parked_windows, empty_cells,
-	       preselected_empty_cells);
+	       preselected_empty_cells, unlisted_only, guests);
 	return 0;
 }

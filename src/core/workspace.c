@@ -29,12 +29,25 @@ void shale_workspace_touch(struct shale_model *model, shale_id workspace) {
 	}
 }
 
+/* A screen that no line lists has only what the user opens there. That stays, as with "any". */
+static void open_on_unlisted(struct shale_model *model, shale_id id) {
+	struct shale_section *section = shale_section_find(model, id);
+	const struct shale_section_place *place = &model->now.sections[shale_id_row(id)];
+	shale_id screen = model->now.focus_screen;
+	if (screen != 0 && screen != place->screen && !place->visible &&
+	    !shale_section_is_any(section) && !shale_screen_is_listed(model, screen)) {
+		section->last_screen = screen;
+		shale_model_update(model);
+	}
+}
+
 bool shale_workspace_show(struct shale_model *model, shale_id id) {
 	shale_id section = shale_section_find_for(model, &model->now, id, model->now.focus_screen);
 	if (id == 0 || section == 0) {
 		return false;
 	}
 	shale_section_open(model, section);
+	open_on_unlisted(model, section);
 	struct shale_screen *screen =
 	    shale_screen_find(model, model->now.sections[shale_id_row(section)].screen);
 	if (screen == NULL) {

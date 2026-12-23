@@ -68,6 +68,15 @@ static shale_id workspace_named(struct shale_model *model, const char *name) {
 	return workspace->id;
 }
 
+bool shale_screen_is_listed(const struct shale_model *model, shale_id id) {
+	const struct shale_screen *screen = shale_screen_find(model, id);
+	bool each = false;
+	for (uint32_t i = 0; i < model->rule_count; i++) {
+		each |= model->rules[i].each_external;
+	}
+	return screen != NULL && (is_named(model, screen) || (each && screen->external));
+}
+
 static struct shale_section *find_section(const struct shale_model *model, const char *key,
 					  shale_id own_screen) {
 	shale_for_each(struct shale_section, section, &model->sections) {
@@ -104,6 +113,10 @@ static void put_section(struct shale_model *model, const struct shale_rule *rule
 		if (section->last_screen == 0) {
 			section->last_screen = shale_screen_find_newest(model);
 		}
+	}
+	if (!shale_section_is_any(section) &&
+	    (was_any || shale_screen_is_listed(model, section->last_screen))) {
+		section->last_screen = 0;
 	}
 }
 

@@ -80,7 +80,7 @@ struct shale_section {
 	shale_id id, workspace;
 	shale_id root;	      /* node */
 	shale_id own_screen;  /* from an "each" line: this screen comes before the preferences */
-	shale_id last_screen; /* for "any": where it opened */
+	shale_id last_screen; /* where the user opened it: for "any", or on an unlisted screen */
 	uint32_t order;	      /* as in the config */
 	bool dropped;	      /* the config does not have it any more */
 	enum shale_section_layout layout;
@@ -161,7 +161,9 @@ struct shale_layout_settings {
 
 /* One line of the config: a section for a workspace. The preferences are screen names, best first,
  * and "any" is any screen. With "any" first, the section opens on the focused screen when it is
- * first used, and stays there. */
+ * first used, and stays there. A screen that no line lists is blank until the user opens a
+ * workspace there. When only such screens are connected, all lines act as if they end with "any".
+ */
 struct shale_section_rule {
 	const char *key; /* finds the section again on a reload */
 	const char *workspace;
@@ -270,6 +272,8 @@ shale_id shale_screen_find_toward(const struct shale_model *model, shale_id from
 bool shale_model_configure(struct shale_model *model, const struct shale_section_rule *rules,
 			   uint32_t count);
 
+/* Shows it where it is. When the focused screen is one that no line lists, a hidden workspace opens
+ * there and stays. */
 bool shale_workspace_show(struct shale_model *model, shale_id id);
 
 /* The section of a workspace that is on the screen, else one that is on another screen, else a

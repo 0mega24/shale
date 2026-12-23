@@ -53,7 +53,8 @@ Lua, so its tests need no session.
 - `shale_arrangement_resolve()` calculates where everything is from the tables. No stored fact says
   where a section is now, so an unplug changes one flag, and a replug gives the old picture back.
 - `shale_model_configure()` takes the config lines, at the start and on a reload. A section is found again
-  by its key, so a config that did not change moves nothing.
+  by its key, so a config that did not change moves nothing. A screen that no line lists is blank until
+  the user opens a workspace there. When only such screens are connected, they get all sections.
 - Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
   list of a section. A command that would pass a limit is refused.
 

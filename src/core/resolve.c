@@ -40,14 +40,9 @@ void shale_arrangement_finish(struct shale_arrangement *arrangement) {
 	*arrangement = (struct shale_arrangement){0};
 }
 
-/* For "any": where the section opened, else the first connected screen, which stays the same while
- * the focus moves. */
+/* For "any": the first connected screen, which stays the same while the focus moves. */
 static shale_id place_anywhere(const struct shale_model *model,
 			       const struct shale_section *section) {
-	const struct shale_screen *last = shale_screen_find(model, section->last_screen);
-	if (last != NULL && last->connected) {
-		return last->id;
-	}
 	shale_for_each(struct shale_screen, screen, &model->screens) {
 		if (screen->connected && !shale_section_is_unopened(section)) {
 			return screen->id;
@@ -65,23 +60,45 @@ static shale_id place_by_name(const struct shale_model *model, const char *name)
 	return 0;
 }
 
-/* 1. Each section goes to the first connected screen on its list. */
-static void place_section(const struct shale_model *model, const struct shale_section *section,
+/* 1. Each section goes to the screen where the user opened it, or to the first connected screen on
+ * its list. False: no line put it on a screen. */
+static bool place_section(const struct shale_model *model, const struct shale_section *section,
 			  struct shale_section_place *place) {
+	const struct shale_screen *opened = shale_screen_find(model, section->last_screen);
 	const struct shale_screen *own = shale_screen_find(model, section->own_screen);
+	if (opened != NULL && opened->connected) {
+		place->screen = opened->id;
+		return shale_section_is_any(section);
+	}
 	if (own != NULL && own->connected) {
 		place->screen = own->id;
-		return;
+		return true;
 	}
 	for (int i = 0; i < section->preference_count && place->screen == 0; i++) {
 		const char *name = section->preferences[i];
 		place->preference = i + (own != NULL);
 		if (strcmp(name, "any") == 0) {
 			place->screen = place_anywhere(model, section);
-			place->preference +=
-			    place->screen != 0 && place->screen != section->last_screen;
+			place->preference += place->screen != 0;
 		} else {
 			place->screen = place_by_name(model, name);
+		}
+	}
+	return place->screen != 0;
+}
+
+static void place_sections(const struct shale_model *model, struct shale_arrangement *result) {
+	bool placed = false;
+	shale_for_each(struct shale_section, section, &model->sections) {
+		placed |=
+		    place_section(model, section, &result->sections[shale_id_row(section->id)]);
+	}
+	/* No line has a connected screen: all act as if they end with "any". */
+	shale_for_each(struct shale_section, section, &model->sections) {
+		struct shale_section_place *place = &result->sections[shale_id_row(section->id)];
+		if (!placed && place->screen == 0) {
+			place->screen = place_anywhere(model, section);
+			place->preference++;
 		}
 	}
 }
@@ -445,8 +462,8 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			used[shale_id_row(window->section)] = true;
 		}
 	}
+	place_sections(model, result);
 	shale_for_each(struct shale_section, section, &model->sections) {
-		place_section(model, section, &result->sections[shale_id_row(section->id)]);
 		count_cells(model, result, section->root);
 	}
 	shale_for_each(struct shale_screen, screen, &model->screens) {
