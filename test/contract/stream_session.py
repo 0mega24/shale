@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""The session object of the event stream: a started chord with its next keys, the lock, the idle stage and
+the result of each config load."""
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import Session  # noqa: E402
+from stream import Stream  # noqa: E402
+
+CONFIG = '''config("bindings.chain_timeout_ms", 600000)
+bind("super+w;h", "true left")
+bind("super+w;@l", "true right")
+bind("super+w;r;s", "true small")
+bind("super+w;r;b", "true big")
+bind("super+m:x", "true again")
+'''
+KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'x': 45, 'm': 50}
+
+
+def next_keys(*keys):
+    """A command as `wm --binds` prints it: a string of the config runs in a shell."""
+    return [{'key': key, 'command': command and f'/bin/sh -c {command}'} for key, command in keys]
+
+
+FIRST = {'keys': ['super+w'], 'next': next_keys(('h', 'true left'), ('@l', 'true right'), ('r', None))}
+RESIZE = {'keys': ['super+w', 'r'], 'next': next_keys(('s', 'true small'), ('b', 'true big'))}
+TABLE = {'keys': ['super+m'], 'next': next_keys(('x', 'true again'))}
+# After each step: the chord. A step is a key, or a command for shale.
+CHORDS = [
+    ('super+w', FIRST), ('h', None),
+    ('super+w', FIRST), ('r', RESIZE), ('s', None),
+    ('super+w', FIRST), ('escape', None),
+    ('super+w', FIRST), ('x', None),
+    ('super+m', TABLE), ('x', TABLE), ('escape', None),
+    # A bind that goes ends the chord that could still reach it: its memory is gone.
+    ('super+w', FIRST), ('wm --unbind super+w;h', None),
+    ('super+w', {**FIRST, 'next': FIRST['next'][1:]}), ('wm --bind super+w;@l -- true new', None),
+    ('super+w', {**FIRST, 'next': [*next_keys(('r', None)), {'key': '@l', 'command': 'true new'}]}), ('config bindings.chain_timeout_ms 1', ...),
+    ('escape', None), ('super+w', None),  # the timeout ends it
+]
+
+
+def press(session, key):
+    *modifier, key = key.split('+')
+    lines = [f'key {KEYS[key]} 1', f'key {KEYS[key]} 0', 'quit']
+    if modifier:
+        lines = ['modifiers 64', *lines[:2], 'modifiers 0', 'quit']
+    subprocess.run([os.environ['INPUT_DRIVER_BIN']], input='\n'.join(lines) + '\n', text=True, check=True,
+                   env=session.env, stdout=subprocess.DEVNULL, timeout=30)
+
+
+def main():
+    with Session(CONFIG) as session:
+        init = session.path/'config/shale/init.lua'
+        good = init.read_text()
+        stream = Stream(session)
+        stream.apply()
+        session.watch(stream.socket, stream.catch_up)
+
+        def becomes(key, want):
+            session.wait(lambda: stream.session[key] == want, lambda: f'{key} to be {want}, not {stream.session[key]}')
+
+        assert stream.session == {'locked': False, 'idle': None, 'chord': None,
+                                  'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
+        for number, (step, want) in enumerate(CHORDS):
+            if step.split('+')[-1] in KEYS:
+                press(session, step)
+            else:
+                session.ipc(*step.split())
+            session.ipc('query', '-M')
+            stream.catch_up()
+            if step == 'super+w' and want is None:
+                becomes('chord', None)
+            assert want is ... or stream.session['chord'] == want, f'{number}, {step}: {stream.session["chord"]}, not {want}'
+
+        # A lock ends a chord at once. Locked is true later, when each screen shows the lock.
+        session.ipc('config', 'bindings.chain_timeout_ms', '600000')
+        press(session, 'super+m')
+        history = Stream(session)
+        history.apply()
+        seen = [(history.session['chord'] is not None, history.session['locked'])]
+        locker = session.client()
+        locker('lock')
+        session.wait(lambda: locker.take('locked'), 'the lock')
+        session.ipc('query', '-M')
+        stream.catch_up()
+        assert stream.session['locked'] and stream.session['chord'] is None, stream.session
+        locker.kill()  # the screens stay covered
+        locker = session.client()
+        locker('lock')
+        session.wait(lambda: locker.take('locked'), 'the second lock')
+        locker('unlock')
+        session.ipc('query', '-M')
+        stream.catch_up()
+        while history.revision < stream.revision:
+            history.apply()
+            now = (history.session['chord'] is not None, history.session['locked'])
+            if now != seen[-1]:
+                seen.append(now)
+        # Also when the first locker died.
+        assert seen == [(True, False), (False, False), (False, True), (False, False)], seen
+
+        # The errors: all are counted, the first 32 are sent, and a long one loses its middle.
+        init.write_text(good + 'config("no.such.key", 1)\n' * 40 + f'error("{"long " * 400}")\n')
+        session.signal(signal.SIGUSR1)
+        stream.catch_up()
+        config = stream.session['config']
+        assert config['loads'] == 2 and len(config['errors']) == 32 and config['error_count'] == 41, config
+        assert 'init.lua:' in config['errors'][0] and max(map(len, config['errors'])) < 512, config
+        init.write_text(good + 'idle{{timeout_ms = 300, action = "dim"}}\n')
+        session.signal(signal.SIGUSR1)
+        becomes('config', {'loads': 3, 'errors': [], 'error_count': 0})
+        becomes('idle', 'dim')
+        press(session, 'x')
+        becomes('idle', None)
+
+
+main()

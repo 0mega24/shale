@@ -181,6 +181,16 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	}
 }
 
+static void collect_session(struct shale_server *server, const struct shale_records *was,
+			    struct shale_records *now) {
+	(void)was;
+	struct shale_session_record *r = shale_records_add(now, 1);
+	r->locked = server->session_locked && server->session_lock_acknowledged;
+	r->idle_stage = server->idle.current_stage;
+	r->chain_changes = server->hkd.chain_changes;
+	r->config_loads = server->config_loads;
+}
+
 static const struct ipc_name modes[] = {
     {SHALE_MODE_TILED, "tiled"},
     {SHALE_MODE_PSEUDO_TILED, "pseudo_tiled"},
@@ -195,6 +205,10 @@ static const struct ipc_name modes[] = {
 #define WORDS(record, member, kind, words)                                                         \
 	{#member, offsetof(struct shale_##record##_record, member),                                \
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, words}
+
+#define NAMED(record, member, kind, name)                                                          \
+	{name, offsetof(struct shale_##record##_record, member),                                   \
+	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
 static const struct shale_record_field screen_fields[] = {
     FIELD(screen, identity, TEXT),  FIELD(screen, connector, TEXT),
@@ -234,6 +248,13 @@ static const struct shale_record_field focus_fields[] = {
     FIELD(focus, section, ID),
 };
 
+static const struct shale_record_field session_fields[] = {
+    FIELD(session, locked, BOOL),
+    NAMED(session, idle_stage, IDLE, "idle"),
+    NAMED(session, chain_changes, CHORD, "chord"),
+    NAMED(session, config_loads, CONFIG, "config"),
+};
+
 #define TYPE(word, single, collect)                                                                \
 	{#word,		sizeof(struct shale_##word##_record),                                      \
 	 word##_fields, sizeof(word##_fields) / sizeof(word##_fields[0]),                          \
@@ -245,4 +266,5 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_SECTION] = TYPE(section, false, collect_sections),
     [SHALE_RECORD_WINDOW] = TYPE(window, false, collect_windows),
     [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
+    [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),
 };

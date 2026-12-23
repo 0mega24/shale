@@ -64,6 +64,7 @@ class Walk:
         self.opened = 0
         self.plugged = [MONITORS[0]]
         self.locker = None
+        self.loads = 1  # of the config
         self.recorder = None
         self.recorded = []
         self.stream = Stream(session)
@@ -159,7 +160,9 @@ class Walk:
         focused = (focused['id'], self.session.ipc('query', '-D', '-d', 'focused').strip()) if focused['id'] in live else None
         sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
                     for m in monitors if m['enabled']}
-        return screens, sections, windows, scratch, focus, focused
+        session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
+                   'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
+        return screens, sections, windows, scratch, focus, focused, session
 
     def stream_says(self):
         self.stream.catch_up()
@@ -183,7 +186,7 @@ class Walk:
         shown = [s['screen'] for s in self.stream.sections.values() if s['shown']]
         assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
         focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
-        return screens, sections, windows, scratch, window, focused
+        return screens, sections, windows, scratch, window, focused, self.stream.session
 
     def on_screen(self, window):
         return any(m['id'] == window['monitor']['id'] for m in self.screens())
@@ -380,6 +383,7 @@ class Walk:
 
     def reload(self):
         self.session.signal(signal.SIGUSR1)
+        self.loads += 1
         return True
 
     def lock(self):

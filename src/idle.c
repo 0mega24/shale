@@ -120,6 +120,7 @@ static void run_stage(struct shale_server *server, int stage) {
 	struct shale_idle_state *idle = &server->idle;
 	const struct shale_idle_entry *entry = &idle->entries[stage];
 	idle->current_stage = stage;
+	shale_events_mark(server, SHALE_EVENTS_SESSION);
 	if (strcmp(entry->action, "dim") == 0) {
 		enter_dim(server);
 	} else if (strcmp(entry->action, "off") == 0) {
@@ -202,6 +203,7 @@ void shale_idle_notify_activity(struct shale_server *server) {
 	struct shale_idle_state *idle = &server->idle;
 	if (idle->current_stage >= 0) {
 		idle->current_stage = -1;
+		shale_events_mark(server, SHALE_EVENTS_SESSION);
 		exit_dim(server);
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {

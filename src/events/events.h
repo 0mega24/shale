@@ -41,6 +41,13 @@ char *shale_patch_message(const struct shale_events *events, uint64_t since,
 void shale_known_ids_update(const struct shale_events *events, struct shale_known_ids *known);
 void shale_known_ids_finish(struct shale_known_ids *known);
 
+struct yyjson_mut_doc;
+/* Any bytes as valid UTF-8, cut at SHALE_PROTOCOL_STRING_MAX. */
+struct yyjson_mut_val *shale_text_value(struct yyjson_mut_doc *doc, const char *text);
+struct yyjson_mut_val *shale_idle_value(struct yyjson_mut_doc *doc, struct shale_server *server);
+struct yyjson_mut_val *shale_chord_value(struct yyjson_mut_doc *doc, struct shale_server *server);
+struct yyjson_mut_val *shale_config_value(struct yyjson_mut_doc *doc, struct shale_server *server);
+
 void shale_stream_finish(struct shale_server *server);
 /* Sends the last turn to the clients of the stream. */
 void shale_stream_publish(struct shale_events *events);

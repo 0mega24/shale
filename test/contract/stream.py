@@ -82,7 +82,7 @@ def state(session, stream):
     def named(value):
         return {key: names[key].get(field) if key in names else field for key, field in value.items()
                 if key not in LEFT_OUT}
-    return {name: named(value) for name, value in (objects | {'focus': stream.focus}).items()}
+    return {name: named(value) for name, value in (objects | {'focus': stream.focus, 'session': stream.session}).items()}
 
 
 def change(was, now):
