@@ -188,6 +188,10 @@ output, and one that shares the desktop goes along with the others. A permanent 
 reclaimed; the role tag is only the key for `group -m` and stays after that. A desktop whose `home` is the
 monitor it is on is no guest: after zero outputs an output takes its own desktops from a placeholder.
 
+A floating window gets a place on the other monitor, which can be smaller. Its place at home waits in
+its floating entry, from the corner of that monitor, and it goes back there with its desktop unless the
+user moved it meanwhile (`lodge_floating`, `unlodge_floating`, shale-fhom).
+
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
 visible desktop. The returning monitor first drops its empty desktops (the bootstrap and profile
