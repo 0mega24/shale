@@ -268,8 +268,9 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
  * keyboard and its monitor is the focused one; else a live monitor is, with a window it shows or
  * none. */
 void shale_refocus(struct shale_server *server);
-/* shale_refocus, only when no monitor shows the focused window: the focused monitor stays. */
-void shale_refocus_hidden(struct shale_server *server);
+/* After a window moved: the focused monitor stays, and when the focused window is not on it, the
+ * keyboard goes to a window there, or to none. */
+void shale_refocus_monitor(struct shale_server *server);
 /* The windows of d go to dest. */
 void shale_subspace_merge(struct shale_server *server, struct shale_subspace *d,
 			  struct shale_subspace *dest);

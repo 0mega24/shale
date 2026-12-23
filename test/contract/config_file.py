@@ -32,6 +32,7 @@ bind("super+NotAKey", "true") --> bind('super+NotAKey'): unknown keysym 'NotAKey
 bind("super+c") --> bad argument #2 to 'bind' (command or function expected)
 bind("super+c", "true", {no_such=1}) --> bind() has no option 'no_such' ==> c
 bind("super+c", "true", {repeat_delay_ms=-1}) --> bind() option 'repeat_delay_ms' must be an integer of 0 or more ==> c
+pcall(os.exit) config("window_gap_inner", 4) --> os.exit would end the session ==> window_gap_inner=4
 config("no_such.key", 5) --> config: unknown config key 'no_such.key'
 config{["no_such.key"]=1, ["window_gap_inner"]=4} --> config: unknown config key 'no_such.key' ==> window_gap_inner=4
 config("window_gap", {}) --> config: window_gap has an unsupported value type
@@ -42,7 +43,7 @@ config("border_width", -1) --> config: -1 for border_width is not from 0 to 1000
 config("border_width", 10001) --> config: 10001 for border_width is not from 0 to 10000
 config("border_width", 1e20) --> config: invalid value '1e+20' for border_width
 config{border_width = "wide"} --> config: invalid value 'wide' for border_width
-config("bindings.chain_timeout_ms", -5) --> config: -5 for bindings.chain_timeout_ms is not from 0 to 2.14748e+09
+config("bindings.chain_timeout_ms", -5) --> config: -5 for bindings.chain_timeout_ms is not from 0 to 2147483647
 config("shadow.offset_x", -10001) --> config: -10001 for shadow.offset_x is not from -10000 to 10000
 config("keyboard.repeat_rate", 1001) --> config: 1001 for keyboard.repeat_rate is not from 0 to 1000
 config("keyboard.layout", "nosuchlayout") --> keyboard settings are invalid (layout 'nosuchlayout')
@@ -78,7 +79,8 @@ rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state
 rule("x", {layer="top"}) --> rule('x', ...): invalid value 'top' for layer, not one of: below normal above ==> x{}
 rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky ==> x{}
 rule("x", {opacity="half"}) --> rule('x', ...): invalid value 'half' for opacity ==> x{}
-rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2.14748e+09 ==> x{}
+rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2147483647 ==> x{}
+rule("x", {center=true, sticky=true}) --> rule('x', ...): no option 'center' ==> x{sticky=true}
 rule("x", {workspace="two words"}) --> rule('x', ...): option 'workspace' has a space in its value ==> x{}
 rule("x", {size="800"}) --> rule('x', ...): invalid value '800' for size ==> x{}
 rule("x", {size="800x"}) --> rule('x', ...): invalid value '800x' for size ==> x{}
@@ -251,6 +253,9 @@ FILES = [
         '$ wm --bind super+z -- live', '$ config window_gap 5', '$ rule -a mine state=floating',
         (A, '', 'window_gap=5 z=live a mine{state=floating}'),
         ('', '', 'window_gap=5 builtin z=live mine{state=floating}')]),
+    ('workspaces are in the order of their lines', [
+        ('workspace("a", {"@"}) workspace("b", {"@"})', '', 'builtin a[+] b[+]'),
+        ('workspace("b", {"@"}) workspace("c", {"@"}) workspace("a", {"@"})', '', 'builtin b[+] c[+] a[+]')]),
     ('an error that ends the file', [
         (A + 'config("border_width", 3) workspace("w", {"A:B:C"})', '', KEPT),
         ('config("border_width", 77) bind("super+c", "true")\nerror("boom")', 'init.lua:2: boom', KEPT),
@@ -400,10 +405,6 @@ CHECKS = [
      {'init': 'require("one").setup()\nrequire("two").setup()', 'one': SETUP.format('error("first")'),
       'two': SETUP.format('config("no_such.key", 1)')},
      "init.lua:1: one.lua:1: first && two.lua:1: config: unknown config key 'no_such.key'"),
-    ('os.exit', 'os.exit(0)', 'init.lua:1: os.exit would end the session'),
-    ('os.exit in a pcall, and what comes after it', 'pcall(os.exit) config("no_such.key", 1)',
-     "init.lua:1: os.exit would end the session && init.lua:1: config: unknown config key 'no_such.key'"),
-    ('os.exit in a module', {'init': 'require("m")', 'm': 'os.exit(0)'}, 'm.lua:1: os.exit would end the session'),
     ('a loop', '\nwhile true do end', 'init.lua:2: config evaluation exceeded 2 s'),
     ('more errors than wm -d keeps', 'for i = 1, 40 do config("no_such." .. i, 1) end',
      ' && '.join(f"init.lua:1: config: unknown config key 'no_such.{i}'" for i in range(1, 41))),
@@ -510,8 +511,6 @@ class Config(Session):
                              ''.join(f'/{v}' for k, v in bind.items() if k not in ('combo', 'command')))
         parts += [f'{r["pattern"]}{{{r["options"]}}}' for r in state['rules']]
         workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-W')]
-        order = self.ipc('query', '--subspaces').splitlines()
-        workspaces.sort(key=lambda w: order.index(w[0]) if w[0] in order else len(order))
         if {name for name, _ in workspaces} != {*'1234567890'}:
             parts += [name + '[' + ''.join({'live': '+', 'parked': '-', 'unopened': '?'}[s] for s in states) + ']'
                       for name, states in workspaces]

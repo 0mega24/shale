@@ -241,10 +241,11 @@ of that window gets the focus instead.
 | --- | --- | --- |
 | A window closes | Its parent, for a dialog or a floating window. Else the newest window of the history on that subspace, tiled or floating. Else the first leaf, or the newest floating window. Else none | Unchanged |
 | Switch to a subspace (IPC, protocol, Overview) | The window of the subspace | The one that has the subspace |
-| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, but not while the Overview is open or a window is dragged or resized | That one |
+| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, but while the Overview is open or a window is dragged or resized only at the end of that | That one |
 | `workspace -a` | The window of the subspace on the focused monitor | Unchanged |
 | A shown subspace moves or is swapped (`subspace -s`, a reload) | Unchanged while the focused window is on screen, else the window of the subspace on the focused monitor | The one that now shows the focused window |
-| A window moves (`node -w`, `-m`, `-n`) | The same rule | Unchanged |
+| A window moves (`node -w`, `-m`, `-n`, `-v`) | Unchanged while the focused window is on the focused monitor, else the window of the subspace there | Unchanged. It goes along with the focused window when that floats and `-v` moves it |
+| The focused window asks for fullscreen on another monitor | Unchanged | That one |
 | A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
 | A monitor returns | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused subspace is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
@@ -279,9 +280,10 @@ the pointer, while a button is held, and while the window that will be under the
 drawn its new size: a pointer that stays inside a window gets no leave, which would also end a pointer lock. A
 lookup that waits runs before a press, because the click is for the window on screen.
 
-A window with an active pointer lock or confinement keeps the pointer when shale moves the window away from under it: to
-another monitor, by a swap or by a new layout. The pointer goes to the same place in the window, or to its middle. It
-stays when the user moves the focus or when the window hides.
+A window with an active pointer lock or confinement keeps the pointer when shale moves the window away from under it and
+the focus goes along: by a swap, by a new layout, or to another monitor with `node -m -f`. The pointer goes to the same
+place in the window, or to its middle. It stays when the focus goes to another window or when the window hides. So
+`node -m` without `-f` ends the lock, and the pointer is free on the old monitor.
 
 ## Configuration
 

@@ -287,6 +287,13 @@ WINDOWS = [
     ('an empty cell beside the window', 'ipc subspace --add-void focused; ipc node -f biggest.~window; '
      'ipc subspace -f spare; is a focused False; ipc subspace -f home; is a focused True; ipc monitor -f next; '
      'ipc subspace -f home; is a focused True'),
+    # The other window floats, so the pointer is on the empty monitor when the game is gone
+    ('a game with a pointer lock and a hidden cursor goes to another monitor, and the focus does not', 'bind s wl_seat; '
+     's.get_pointer p; bind m zwp_pointer_constraints_v1; ipc config cursor.theme squares; window float; box float 320 144 640 432; '
+     'node a -f; buffer n 1280 720; a.attach n 0 0; a.damage 0 0 1280 720; a.commit; to a 100 100; expect p.enter $enter a * *; p.set_cursor $enter null 0 0; m.lock_pointer l a p null 2; '
+     'expect l.locked; color a 100 100 24 24 808080; node a -m HEADLESS-2; expect l.unlocked; expect p.leave * a; '
+     'is float focused True; is a focused False; color float -220 -44 24 24 ff0000; pointer_by 50 0; color float -170 -44 24 24 ff0000; '
+     'none l.locked; node a -f; to a 100 100; expect l.locked; ipc config cursor.theme default'),
     ('a picker has the keyboard until it lets it go, then the window that a taskbar asked for', f'{TOPLEVEL}; '
      's.get_keyboard k; bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit; expect k.enter * bar *; '
      'node a -w HEADLESS-1/other; $t.activate s; none k.leave; none k.enter; bar.xdg.set_keyboard_interactivity 0; bar.commit; '

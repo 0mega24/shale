@@ -17,8 +17,8 @@ static bool parse_double(const char *flag, const char *text, double min, double 
 	char *end = NULL;
 	double v = strtod(text, &end);
 	if (end == text || *end != '\0' || !isfinite(v) || v < min || v > max) {
-		snprintf(err, errlen, "%s requires a number from %g to %g, got '%s'", flag, min,
-			 max, text);
+		snprintf(err, errlen, "%s requires a number from %.10g to %.10g, got '%s'", flag,
+			 min, max, text);
 		return false;
 	}
 	*out = v;

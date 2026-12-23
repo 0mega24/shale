@@ -12,6 +12,14 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The rule option center
+
+Last commit with it: 4c506953.
+Lost: nothing. A floating window without `position` is always in the middle, so the option changed nothing. Now it is an
+unknown option, and the rest of its rule still counts.
+Use instead: `position = "50%,50%"`, where another rule gives the window a position.
+Names: `center=on` `center = true`
+
 ## 2026-12-23 The words desktop, group, screen and section
 
 Last commit with them: 1577ec67.

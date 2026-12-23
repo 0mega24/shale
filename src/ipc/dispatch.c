@@ -186,8 +186,8 @@ static struct shale_node *node_or_split(struct shale_server *server, struct shal
 	return NULL;
 }
 
-static struct ipc_response exec_node(struct shale_server *server,
-				     const struct ipc_node_command *cmd) {
+static struct ipc_response run_node_actions(struct shale_server *server,
+					    const struct ipc_node_command *cmd, bool *moved_any) {
 	struct shale_node *target = ipc_selector_resolve_node(server, &cmd->target);
 	uint32_t target_id = target != NULL ? target->id : 0;
 	const char *refusal;
@@ -240,7 +240,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (!shale_tree_move_toplevel_to_subspace(server, tl, dest)) {
 				return resp_err("node has no subspace to transfer from");
 			}
-			shale_refocus_hidden(server);
+			*moved_any = true;
 			break;
 		}
 		case NACT_TO_MONITOR: {
@@ -263,7 +263,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (!shale_tree_move_toplevel_to_subspace(server, tl, dest_m->subspace)) {
 				return resp_err("node has no subspace to transfer from");
 			}
-			shale_refocus_hidden(server);
+			*moved_any = true;
 			break;
 		}
 		case NACT_TO_NODE: {
@@ -287,7 +287,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_tree_detach_toplevel(server, tl);
 			dest->focus = other;
 			shale_tree_reattach_toplevel_on_subspace(server, tl, dest);
-			shale_refocus_hidden(server);
+			*moved_any = true;
 			break;
 		}
 		case NACT_SWAP: {
@@ -313,7 +313,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				target = moved->node;
 				target_id = target->id;
 				shale_focus_toplevel(moved, shale_toplevel_surface(moved));
-				shale_refocus_hidden(server);
+				*moved_any = true;
 			}
 			break;
 		}
@@ -425,6 +425,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 						"use -v west|east|north|south for tiled");
 			}
 			nudge_floating(server, target, (int)act->d1, (int)act->d2);
+			*moved_any = true;
 			break;
 		case NACT_MOVE_DIR: {
 			if (target == NULL || target->client == NULL) {
@@ -441,6 +442,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				int dx = dir == DIR_WEST ? -step : dir == DIR_EAST ? step : 0;
 				int dy = dir == DIR_NORTH ? -step : dir == DIR_SOUTH ? step : 0;
 				nudge_floating(server, target, dx, dy);
+				*moved_any = true;
 				break;
 			}
 			struct shale_toplevel *moved = target->client;
@@ -532,6 +534,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				box.height = 1;
 			}
 			place_floating(server, target, box);
+			*moved_any = true;
 			break;
 		}
 		case NACT_FLIP:
@@ -592,6 +595,17 @@ static struct ipc_response exec_node(struct shale_server *server,
 	}
 
 	return resp_ok(NULL);
+}
+
+/* The focus settles after the last action: with `-m next -f` the window keeps the keyboard. */
+static struct ipc_response exec_node(struct shale_server *server,
+				     const struct ipc_node_command *cmd) {
+	bool moved_any = false;
+	struct ipc_response answer = run_node_actions(server, cmd, &moved_any);
+	if (moved_any) {
+		shale_refocus_monitor(server);
+	}
+	return answer;
 }
 
 static struct ipc_response exec_subspace(struct shale_server *server,
