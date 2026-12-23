@@ -2330,4 +2330,28 @@ bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
 void shale_layer_forget_focus(struct shale_server *server);
 bool shale_layer_focus_surface(struct shale_server *server, struct wlr_surface *surface);
 
+struct shale_opacity {
+	float opacity;
+};
+
+void shale_opacity_set_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
+void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
+				 bool keep_pad);
+void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box);
+bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel);
+struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok);
+void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel);
+bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
+struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel);
+void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
+void shale_toplevel_cancel_close_timeout(struct shale_toplevel *toplevel);
+bool shale_toplevel_rule_bool(struct shale_server *server, struct shale_toplevel *toplevel,
+			      const char *key, bool *out);
+bool shale_toplevel_geometry_size(struct shale_toplevel *toplevel, struct shale_isize *size);
+void shale_toplevel_apply_requested_fullscreen(struct shale_toplevel *toplevel);
+void shale_toplevel_ask_dialog_size(struct shale_toplevel *toplevel);
+void shale_toplevel_configure_first(struct shale_toplevel *toplevel);
+void shale_toplevel_unmanage(struct shale_toplevel *toplevel);
+void shale_popup_handle_new(struct wl_listener *listener, void *data);
+
 #endif /* SHALE_H */
