@@ -311,6 +311,8 @@ class Walk:
 
     def command(self):
         """A Lua function hides a window or shows it again."""
+        if not self.shown():  # the stream can have no state yet
+            return False
         self.stream.catch_up()
         ids = {w['app_id']: str(w['id']) for w in self.stream.windows.values() if w['app_id'] in self.shown()}
         if not ids:
