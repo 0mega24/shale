@@ -57,7 +57,7 @@ static void window_destroy(struct window **at) {
 	free(w);
 }
 
-static void window_create(const char *name, const char *kind, const xcb_window_t *parent) {
+static void window_create(const char *name, const xcb_window_t *parent, const char *kind) {
 	struct window *w = calloc(1, sizeof(*w));
 	if (w == NULL) {
 		fail("out of memory");
@@ -112,8 +112,8 @@ static bool run_command(int argc, char **argv) {
 			if (argc > 3 && parent == NULL) {
 				return false;
 			}
-			window_create(argv[1], argc > 2 ? argv[2] : "",
-				      parent != NULL ? &parent->id : NULL);
+			window_create(argv[1], parent != NULL ? &parent->id : NULL,
+				      argc > 2 ? argv[2] : "");
 		}
 		xcb_map_window(connection, (*find_window(argv[1], 0))->id);
 		return true;
