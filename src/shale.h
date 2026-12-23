@@ -789,6 +789,7 @@ struct shale_server {
 	bool autostart_ran;
 	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
 	uint32_t config_loads;			  /* with or without errors */
+	uint32_t config_call_errors;		  /* since the start, beside those of the loads */
 	bool session_listener_attached;
 
 	struct shale_config config;

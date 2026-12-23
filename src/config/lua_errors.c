@@ -46,6 +46,10 @@ void shale_lua_report_error(struct shale_lua_pending *pending, const char *messa
 		shale_log_error("config_lua: %s", text);
 	}
 	errors->count++;
+	if (pending->loaded) {
+		pending->server->config_call_errors++;
+		shale_events_mark(pending->server, SHALE_EVENTS_SESSION);
+	}
 }
 
 /* Pushes "file:line: " of the innermost Lua code that runs, also below pcall and C functions. */

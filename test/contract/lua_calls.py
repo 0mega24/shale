@@ -97,10 +97,15 @@ def main():
         assert {width() for _ in range(100)} == {'1'}
         press(f'key {F1} 0')
 
-        # A reload while the key is down: the repeat goes on, with the function of the new file.
+        # The event stream tells of an error in a call.
+        save('bind("F1", function() error("told") end)')
         stream = Stream(session)
         stream.apply()
         session.watch(stream.socket, stream.catch_up)
+        press.tap(F1)
+        session.wait(lambda: 'told' in ''.join(stream.session['config']['errors']), 'the error')
+
+        # A reload while the key is down: the repeat goes on, with the function of the new file.
 
         def name():
             return next(iter(stream.screens.values()))['name']

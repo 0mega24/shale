@@ -228,7 +228,7 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->locked = server->session_locked && server->session_lock_acknowledged;
 	r->idle_stage = server->idle.current_stage;
 	r->chain_changes = server->hkd.chain_changes;
-	r->config_loads = server->config_loads;
+	r->config_changes = server->config_loads + server->config_call_errors;
 }
 
 static const struct ipc_name modes[] = {
@@ -299,7 +299,7 @@ static const struct shale_record_field session_fields[] = {
     FIELD(session, locked, BOOL),
     NAMED(session, idle_stage, IDLE, "idle"),
     NAMED(session, chain_changes, CHORD, "chord"),
-    NAMED(session, config_loads, CONFIG, "config"),
+    NAMED(session, config_changes, CONFIG, "config"),
 };
 
 #define TYPE(word, single, collect)                                                                \
