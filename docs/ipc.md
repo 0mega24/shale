@@ -486,11 +486,11 @@ See §10 for the architecture. Config keys: `scratchpad.spawn_command`,
 `scratchpad.default`, `scratchpad.profile_<NAME>` (up to 16 profiles),
 `scratch.width_ratio`, `scratch.height_ratio` (default `0.5`, centered).
 
-### `overview` — global Exposé, window switcher, workspace carousel, and activities view
+### `overview` — global Exposé and window switcher
 
 ```
 shalec overview [toggle|open|close]
-    [--mode expose|switch|workspaces|activities]
+    [--mode expose|switch]
     [--filter all-desktops|current-desktop|current-app]
     [--layout natural|grid] [--reverse]
     [--action "node -f {}"]
@@ -508,29 +508,12 @@ multi-buffer cards between source and target boxes using
 are coalesced to one retained-preview refresh per output frame. The card of a
 window on a hidden desktop moves too, at most `preview.max_fps` times a second.
 
-`workspaces` mode is the experimental workspace carousel. It renders every desktop,
-including empty desktops, as an aspect-correct miniature on its owning monitor.
-The active desktop starts selected. Arrow keys, `h/j/k/l`, or Tab move through
-the global monitor/desktop order; Enter, Space, or clicking a miniature jumps to
-it. Clicking a window inside a miniature jumps to and focuses that window.
-
 Arrow keys or `h/j/k/l` move the selection, `Tab` advances, `Enter`, `Space`,
 or left click focuses the selected window, middle click requests a graceful
 close, and `Escape` cancels without changing focus. Opening, closing, and
 transition interruption are idempotent.
 
-`activities` mode is an experimental GNOME-Activities-style hybrid: a slim workspace
-switcher strip (no per-window mini previews) sits along the top of each
-monitor, and the same sectioned Exposé mosaic used by `expose` fills the
-remaining area beneath it, grouped by desktop. Clicking a card behaves as in
-`expose` (focuses that window and closes the overview); clicking a workspace
-box in the strip jumps to that desktop, as in `workspaces` mode. Keyboard
-navigation (arrows, Tab, Enter/Space, Escape) only drives card selection, the
-same as `expose`; there is currently no keyboard binding to move the
-workspace-strip selection in this mode. `activities` accepts zero windows
-(an empty desktop still shows the switcher strip).
-
-`overview.mode` is `expose` (default), `switch`, `workspaces`, or `activities`;
+`overview.mode` is `expose` (default) or `switch`;
 `overview.layout` is `natural` (default) or `grid`. `overview.filter` is
 `all-desktops` (default), `current-desktop`, or `current-app`. `overview.action`
 defaults to `node -f {}` and runs inside shale, with the ID of the
@@ -540,11 +523,7 @@ chosen window in place of `{}`. Geometry and appearance are controlled by
 `overview.max_preview_scale`, `overview.dim_color`, `overview.selection_color`,
 and `overview.selection_width`. `overview.blur` optionally enables the SceneFX
 backdrop blur and `overview.focus_follows_mouse` controls hover selection. The
-built-in default binding is `Super+Tab`. Workspace-strip geometry and styling
-use `overview.workspace_gap`, `overview.workspace_strip_height`, and
-`overview.workspace_background_color`; the `activities` mode's slimmer strip
-band uses `overview.activities_strip_height` (fraction of monitor height,
-default `0.16`) instead of `overview.workspace_strip_height`.
+built-in default binding is `Super+Tab`.
 
 ### `subscribe` — event stream
 

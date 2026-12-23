@@ -43,7 +43,7 @@ Status values:
 
 | Feature | Status | Definition | bd |
 | --- | --- | --- | --- |
-| Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on all connected monitors. The workspace carousel and Activities view are experimental. The native core is frozen at these modes. | shale-2cc.1, shale-2cc.2 |
+| Overview modes | done | Exposé and window switcher on all connected monitors. | shale-2cc.1, shale-8u6h.3 |
 | Live previews | done | Each preview updates while Overview is open: of a window on screen, of one that Overview covers, and of one on a hidden desktop, at most `preview.max_fps` times a second. | shale-8u6h.2 |
 | Hidden windows draw on demand | done | A window on a hidden desktop draws only while Overview or a capture session (OBS, a shell preview) asks for it. Without one, and while the session is locked, it sleeps. | shale-2cc.13, shale-8u6h.2 |
 
