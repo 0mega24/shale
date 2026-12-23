@@ -68,7 +68,7 @@ shale:  {"type":"patch","revision":4,"screens":{"1":{"id":1,"identity":"unknown:
 ## Commands
 
 `do` runs a command and answers with `done`. `args` are the words of `shalec`, 1 to 64 of them
-([ipc](ipc.md)). `subscribe` does not work here.
+([ipc](ipc.md)). `subscribe` does not work here. A client that sends no `watch` gets the answers and no state.
 
 - A number that names a window is the `id` of the window, not its `node`. A command for `node` does not reach
   a window in the scratchpad, `scratchpad` does.
@@ -155,6 +155,6 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 - Read all the time. A client that stops reading gets one patch later, from the state that it has to the
   newest one. States between them are lost, and shale keeps at most one unsent message for it.
 - Keep both directions open. Shale closes the connection when the client closes the one that it writes to.
-- An `error` comes only when the stream is broken: a line that is not a JSON object, a line longer than
-  65,535 bytes, or a first message that is not `watch`. Shale then closes the connection.
+- An `error` comes only when the stream is broken: a line that is not a JSON object, or one longer than
+  65,535 bytes. Shale then closes the connection.
 - Shale takes 64 connections at once. One more gets an `error`.

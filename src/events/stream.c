@@ -252,22 +252,17 @@ static bool handle_line(struct stream_client *client, char *line, size_t length)
 	yyjson_doc *doc = yyjson_read(line, length, 0);
 	yyjson_val *root = yyjson_doc_get_root(doc);
 	yyjson_val *type = yyjson_obj_get(root, "type");
-	const char *problem = NULL;
-	if (!yyjson_is_obj(root)) {
-		problem = "not a JSON object";
-	} else if (yyjson_equals_str(type, "watch")) {
+	bool valid = yyjson_is_obj(root);
+	if (yyjson_equals_str(type, "watch")) {
 		start_watching(client);
-	} else if (!client->watches) {
-		problem = "the first message must be watch";
 	} else if (yyjson_equals_str(type, "do")) {
 		run_command(client, root);
 	} /* a message of another type is for a later shale */
 	yyjson_doc_free(doc);
-	if (problem != NULL) {
-		fail_client(client, problem);
-		return false;
+	if (!valid) {
+		fail_client(client, "not a JSON object");
 	}
-	return true;
+	return valid;
 }
 
 /* Takes the lines up to the first command. False when the client was closed. */
