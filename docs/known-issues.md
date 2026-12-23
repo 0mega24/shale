@@ -7,7 +7,8 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - `no DRM FD available`, in a sandbox for example: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
 - The software renderer can crash in Mesa when it records a window whose width is no multiple of 8 pixels: the udmabuf
   allocator of wlroots does not align the rows, and llvmpipe reads them with aligned instructions. A test that records a
-  window gives it such a width. A monitor whose height is no multiple of 4 crashes it too.
+  window gives it such a width. A height that is no multiple of 4, of the window or of a monitor, crashes it too: llvmpipe
+  works on blocks of 4x4 pixels, and the last ones reach past the end of the buffer.
 - `test/support/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
   function of shale.
 - `.gitignore` hides `.claude/`, `/prd-*.md` and `/plan-*.md`, so `git status` does not show them.
