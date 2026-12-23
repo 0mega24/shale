@@ -205,6 +205,11 @@ struct wlr_scene *shale_capture_scene_create(void);
 /* Call after a frame of a monitor, and when a monitor stops having frames. */
 void shale_capture_answer_waiting(struct shale_server *server);
 bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture);
+void handle_ext_foreign_toplevel_image_capture_source_request(struct wl_listener *listener,
+							      void *data);
+void handle_new_capture_session(struct wl_listener *listener, void *data);
+void shale_image_copy_capture_finish(struct shale_server *server);
+void shale_ext_foreign_toplevel_image_capture_source_finish(struct shale_server *server);
 
 /* drm_lease.c */
 void shale_drm_lease_init(struct shale_server *server);
@@ -212,6 +217,12 @@ void shale_drm_lease_finish(struct shale_server *server);
 void shale_drm_lease_lock(struct shale_server *server);
 bool shale_drm_lease_offer(struct shale_server *server, struct wlr_output *output);
 bool shale_drm_lease_allowed(struct shale_server *server, struct wlr_drm_lease_request_v1 *request);
+
+/* headless.c */
+extern struct wl_list runtime_headless_outputs;
+void shale_add_headless_outputs(struct wlr_backend *backend, int count);
+int handle_headless_output_add(int signal_number, void *data);
+int handle_headless_output_remove(int signal_number, void *data);
 
 /* mirror.c */
 void shale_mirror_output_init(struct shale_output *output);

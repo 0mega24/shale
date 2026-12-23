@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
+#include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
+#include <wlr/types/wlr_ext_image_capture_source_v1.h>
+#include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 
 #include "shale.h"
 
@@ -100,4 +103,89 @@ void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked)
 			}
 		}
 	}
+}
+
+void handle_ext_foreign_toplevel_image_capture_source_request(struct wl_listener *listener,
+							      void *data) {
+	struct shale_server *server =
+	    wl_container_of(listener, server, ext_foreign_toplevel_image_capture_source_request);
+	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request *request = data;
+	struct shale_toplevel *toplevel = NULL;
+	if (request->toplevel_handle != NULL) {
+		toplevel = request->toplevel_handle->data;
+	}
+	struct wlr_ext_image_capture_source_v1 *source = NULL;
+	if (!server->session_locked && toplevel != NULL && toplevel->image_capture_scene != NULL) {
+		if (toplevel->image_capture_source == NULL) {
+			toplevel->image_capture_source =
+			    wlr_ext_image_capture_source_v1_create_with_scene_node(
+				&toplevel->image_capture_scene->tree.node,
+				wl_display_get_event_loop(server->wl_display), server->allocator,
+				server->renderer);
+		}
+		source = toplevel->image_capture_source;
+	}
+	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(request, source);
+}
+
+struct capture_session {
+	struct shale_toplevel *toplevel;
+	struct wl_listener destroy, frame;
+};
+
+/* A recording lets a FIFO client go on when no monitor does. */
+static void capture_session_frame(struct wl_listener *listener, void *data) {
+	struct capture_session *session = wl_container_of(listener, session, frame);
+	struct wlr_surface *surface = shale_toplevel_surface(session->toplevel);
+	if (surface != NULL && shale_capture_answers(surface, data)) {
+		shale_pacing_latched(session->toplevel->server, data);
+	}
+}
+
+/* The window outlives its sessions: it destroys its capture source, which ends them, before it is
+ * freed. */
+static void capture_session_destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct capture_session *session = wl_container_of(listener, session, destroy);
+	shale_toplevel_demand(session->toplevel, -1);
+	wl_list_remove(&session->destroy.link);
+	wl_list_remove(&session->frame.link);
+	free(session);
+}
+
+void handle_new_capture_session(struct wl_listener *listener, void *data) {
+	struct shale_server *server = wl_container_of(listener, server, new_capture_session);
+	struct wlr_ext_image_copy_capture_session_v1 *wlr_session = data;
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (toplevel->image_capture_source != wlr_session->source) {
+			continue;
+		}
+		struct capture_session *session = shale_xcalloc(1, sizeof(*session));
+		session->toplevel = toplevel;
+		session->destroy.notify = capture_session_destroyed;
+		wl_signal_add(&wlr_session->events.destroy, &session->destroy);
+		struct wlr_scene_output *capture =
+		    wl_container_of(toplevel->image_capture_scene->outputs.next, capture, link);
+		session->frame.notify = capture_session_frame;
+		wl_signal_add(&capture->output->events.frame, &session->frame);
+		shale_toplevel_demand(toplevel, 1);
+		return;
+	}
+}
+
+void shale_image_copy_capture_finish(struct shale_server *server) {
+	if (server->ext_image_copy_capture_manager == NULL) {
+		return;
+	}
+	wl_list_remove(&server->new_capture_session.link);
+	server->ext_image_copy_capture_manager = NULL;
+}
+
+void shale_ext_foreign_toplevel_image_capture_source_finish(struct shale_server *server) {
+	if (server->ext_foreign_toplevel_image_capture_source_manager == NULL) {
+		return;
+	}
+	wl_list_remove(&server->ext_foreign_toplevel_image_capture_source_request.link);
+	server->ext_foreign_toplevel_image_capture_source_manager = NULL;
 }
