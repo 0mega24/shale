@@ -57,7 +57,7 @@ static void window_destroy(struct window **at) {
 	free(w);
 }
 
-static void window_create(const char *name, char kind, const xcb_window_t *parent) {
+static void window_create(const char *name, const char *kind, const xcb_window_t *parent) {
 	struct window *w = calloc(1, sizeof(*w));
 	if (w == NULL) {
 		fail("out of memory");
@@ -67,7 +67,7 @@ static void window_create(const char *name, char kind, const xcb_window_t *paren
 	w->next = windows;
 	windows = w;
 	const uint32_t values[] = {
-	    screen->white_pixel, kind == 'm',
+	    screen->white_pixel, kind[0] == 'm',
 	    XCB_EVENT_MASK_STRUCTURE_NOTIFY |
 		(listening ? XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
 				 XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
@@ -89,7 +89,7 @@ static void window_create(const char *name, char kind, const xcb_window_t *paren
 		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id,
 				    XCB_ATOM_WM_TRANSIENT_FOR, XCB_ATOM_WINDOW, 32, 1, parent);
 	}
-	if (kind == 'f') {
+	if (kind[0] == 'f') {
 		uint32_t hints[18] = {[0] = 1u << 4 | 1u << 5, /* minimum and maximum size */
 				      [5] = 200,
 				      [6] = 150,
@@ -112,7 +112,7 @@ static bool run_command(int argc, char **argv) {
 			if (argc > 3 && parent == NULL) {
 				return false;
 			}
-			window_create(argv[1], argc > 2 ? argv[2][0] : 0,
+			window_create(argv[1], argc > 2 ? argv[2] : "",
 				      parent != NULL ? &parent->id : NULL);
 		}
 		xcb_map_window(connection, (*find_window(argv[1], 0))->id);
