@@ -51,7 +51,6 @@ struct animation_tick_ctx {
 	bool any_active;
 };
 
-static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel);
 static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
@@ -911,10 +910,6 @@ void shale_animation_kick(struct shale_server *server) {
 	animation_schedule(server);
 }
 
-struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel) {
-	return config_desktop_for_toplevel(toplevel);
-}
-
 static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel, bool *ok) {
 	if (toplevel->node != NULL) {
 		*ok = toplevel->has_outer_box;
@@ -949,7 +944,7 @@ struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
 
 static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *toplevel,
 							 enum shale_anim_kind kind) {
-	struct shale_animation_effect legacy = toplevel->applied_animation;
+	struct shale_animation_effect legacy = toplevel->applied_effects.animation;
 	if (toplevel->node != NULL) {
 		legacy = shale_node_effective_animation(toplevel->server, toplevel->node);
 	}
@@ -1066,16 +1061,6 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	    spec.opacity_to, spec.duration_ms, spec.curve);
 }
 
-static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return NULL;
-	}
-	if (toplevel->node != NULL) {
-		return config_desktop_for_node(toplevel->server, toplevel->node);
-	}
-	return shale_focused_desktop(toplevel->server);
-}
-
 static int clamp_corner_radius(int radius, struct shale_isize size) {
 	if (radius < 0) {
 		return 0;
@@ -1155,28 +1140,20 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface != NULL && toplevel->xwayland_surface->override_redirect) {
 		return;
 	}
-	struct shale_node *n = toplevel->node;
-	double opacity = shale_toplevel_effective_opacity(toplevel);
-	int corner_radius = shale_toplevel_effective_corner_radius(toplevel);
-	bool blur = shale_toplevel_effective_blur(toplevel);
-	struct shale_animation_effect animation = toplevel->applied_animation;
-	bool initialized = toplevel->effects_initialized;
-	double applied_opacity = toplevel->applied_opacity;
-	int applied_corner_radius = toplevel->applied_corner_radius;
-	bool applied_blur = toplevel->applied_blur;
-	struct shale_animation_effect applied_animation = toplevel->applied_animation;
-	if (n != NULL) {
-		animation = shale_node_effective_animation(toplevel->server, n);
-		initialized = n->effects_initialized;
-		applied_opacity = n->applied_opacity;
-		applied_corner_radius = n->applied_corner_radius;
-		applied_blur = n->applied_blur;
-		applied_animation = n->applied_animation;
-	}
-	bool opacity_dirty = !initialized || applied_opacity != opacity;
-	bool corner_dirty = !initialized || applied_corner_radius != corner_radius;
-	bool blur_dirty = !initialized || applied_blur != blur;
-	bool animation_dirty = !initialized || !animation_equal(applied_animation, animation);
+	struct shale_applied_effects *applied = &toplevel->applied_effects;
+	struct shale_applied_effects now = {
+	    .initialized = true,
+	    .blur = shale_toplevel_effective_blur(toplevel),
+	    .opacity = shale_toplevel_effective_opacity(toplevel),
+	    .corner_radius = shale_toplevel_effective_corner_radius(toplevel),
+	    .animation = toplevel->node != NULL
+			     ? shale_node_effective_animation(toplevel->server, toplevel->node)
+			     : applied->animation,
+	};
+	bool dirty = !applied->initialized || applied->blur != now.blur ||
+		     applied->opacity != now.opacity ||
+		     applied->corner_radius != now.corner_radius ||
+		     !animation_equal(applied->animation, now.animation);
 	struct opacity_ctx ctx = {
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
 	};
@@ -1187,22 +1164,10 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	int crop_w = outer.width > crop_bw * 2 ? outer.width - crop_bw * 2 : 1;
 	int crop_h = outer.height > crop_bw * 2 ? outer.height - crop_bw * 2 : 1;
 	sync_toplevel_content(toplevel, crop_w, crop_h);
-	if (opacity_dirty || corner_dirty || blur_dirty || animation_dirty) {
+	if (dirty) {
 		schedule_effect_frame(toplevel->server);
 	}
-	if (n != NULL) {
-		n->effects_initialized = true;
-		n->applied_opacity = opacity;
-		n->applied_corner_radius = corner_radius;
-		n->applied_blur = blur;
-		n->applied_animation = animation;
-	} else {
-		toplevel->effects_initialized = true;
-		toplevel->applied_opacity = opacity;
-		toplevel->applied_corner_radius = corner_radius;
-		toplevel->applied_blur = blur;
-		toplevel->applied_animation = animation;
-	}
+	*applied = now;
 	restack_toplevel_effects(toplevel);
 }
 
@@ -1759,92 +1724,32 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
-	struct shale_node *n = toplevel->node;
+	struct shale_rule_effects *effects = &toplevel->rule_effects;
 
 	bool border = true;
 	rule_bool(toplevel->server, toplevel, "border", &border);
 	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !border);
 	char value[64];
-	if (shale_rule_match_option(toplevel->server, toplevel, "opacity", value, sizeof(value))) {
-		double opacity = 1.0;
-		if (sscanf(value, "%lf", &opacity) == 1) {
-			if (opacity < 0.0) {
-				opacity = 0.0;
-			}
-			if (opacity > 1.0) {
-				opacity = 1.0;
-			}
-			if (n != NULL) {
-				n->opacity = opacity;
-				n->opacity_override = true;
-			} else {
-				toplevel->opacity = opacity;
-				toplevel->opacity_override = true;
-			}
-		}
+	if (shale_rule_match_option(toplevel->server, toplevel, "opacity", value, sizeof(value)) &&
+	    sscanf(value, "%lf", &effects->opacity) == 1) {
+		effects->opacity_set = true;
 	}
-	if (shale_rule_match_option(toplevel->server, toplevel, "corner", value, sizeof(value))) {
-		int radius = 0;
-		if (sscanf(value, "%d", &radius) == 1) {
-			if (radius < 0) {
-				radius = 0;
-			}
-			if (n != NULL) {
-				n->corner_radius = radius;
-				n->corner_radius_override = true;
-			} else {
-				toplevel->corner_radius = radius;
-				toplevel->corner_radius_override = true;
-			}
-		}
-	}
-	bool blur;
-	if (rule_bool(toplevel->server, toplevel, "blur", &blur)) {
-		if (n != NULL) {
-			n->blur = blur;
-		} else {
-			toplevel->blur_override = blur;
-		}
-	}
-	bool blur_xray;
-	if (rule_bool(toplevel->server, toplevel, "blur_xray", &blur_xray)) {
-		if (n != NULL) {
-			n->blur_xray = blur_xray;
-			n->blur_xray_override = true;
-		} else {
-			toplevel->blur_xray = blur_xray;
-			toplevel->blur_xray_override = true;
-		}
-	}
-	bool blur_ignore_transparent;
-	if (rule_bool(toplevel->server, toplevel, "blur_ignore_transparent",
-		      &blur_ignore_transparent)) {
-		if (n != NULL) {
-			n->blur_ignore_transparent = blur_ignore_transparent;
-			n->blur_ignore_transparent_override = true;
-		} else {
-			toplevel->blur_ignore_transparent = blur_ignore_transparent;
-			toplevel->blur_ignore_transparent_override = true;
-		}
+	if (shale_rule_match_option(toplevel->server, toplevel, "corner", value, sizeof(value)) &&
+	    sscanf(value, "%d", &effects->corner_radius) == 1) {
+		effects->corner_radius_set = true;
 	}
 	if (shale_rule_match_option(toplevel->server, toplevel, "dim_inactive", value,
-				    sizeof(value))) {
-		double dim = 0.0;
-		if (sscanf(value, "%lf", &dim) == 1) {
-			if (dim < 0.0) {
-				dim = 0.0;
-			}
-			if (dim > 1.0) {
-				dim = 1.0;
-			}
-			if (n != NULL) {
-				n->dim_inactive = dim;
-				n->dim_inactive_override = true;
-			} else {
-				toplevel->dim_inactive = dim;
-				toplevel->dim_inactive_override = true;
-			}
-		}
+				    sizeof(value)) &&
+	    sscanf(value, "%lf", &effects->dim_inactive) == 1) {
+		effects->dim_inactive_set = true;
+	}
+	rule_bool(toplevel->server, toplevel, "blur", &effects->blur);
+	if (rule_bool(toplevel->server, toplevel, "blur_xray", &effects->blur_xray)) {
+		effects->blur_xray_set = true;
+	}
+	if (rule_bool(toplevel->server, toplevel, "blur_ignore_transparent",
+		      &effects->blur_ignore_transparent)) {
+		effects->blur_ignore_transparent_set = true;
 	}
 	if (shale_rule_match_option(toplevel->server, toplevel, "animation", value,
 				    sizeof(value))) {
@@ -1862,20 +1767,6 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	shale_effects_apply_toplevel(toplevel);
 }
 
-static void shale_node_reset_rule_effects(struct shale_node *n) {
-	n->opacity = 1.0;
-	n->opacity_override = false;
-	n->corner_radius = 0;
-	n->corner_radius_override = false;
-	n->blur = false;
-	n->blur_xray = false;
-	n->blur_xray_override = false;
-	n->blur_ignore_transparent = false;
-	n->blur_ignore_transparent_override = false;
-	n->dim_inactive = 0.0;
-	n->dim_inactive_override = false;
-}
-
 static void toplevel_reset_animation_rule_overrides(struct shale_toplevel *toplevel) {
 	toplevel->animation_profile_override[0] = '\0';
 	toplevel->animation_curve_override_set = false;
@@ -1885,22 +1776,7 @@ static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
-	struct shale_node *n = toplevel->node;
-	if (n != NULL) {
-		shale_node_reset_rule_effects(n);
-	} else {
-		toplevel->opacity = 1.0;
-		toplevel->opacity_override = false;
-		toplevel->corner_radius = 0;
-		toplevel->corner_radius_override = false;
-		toplevel->blur_override = false;
-		toplevel->blur_xray = false;
-		toplevel->blur_xray_override = false;
-		toplevel->blur_ignore_transparent = false;
-		toplevel->blur_ignore_transparent_override = false;
-		toplevel->dim_inactive = 0.0;
-		toplevel->dim_inactive_override = false;
-	}
+	toplevel->rule_effects = (struct shale_rule_effects){0};
 	toplevel_reset_animation_rule_overrides(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
 	/* The border, the shadow and the dimming take the opacity, corner and dim values too. */

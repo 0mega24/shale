@@ -79,8 +79,7 @@ static void run_case(int margin, double opacity) {
 	struct shale_toplevel top = {.server = &server,
 				     .xdg_toplevel = &xdg_top,
 				     .scratchpad_box = {40, 40, width, height},
-				     .opacity_override = true,
-				     .opacity = opacity};
+				     .rule_effects = {.opacity_set = true, .opacity = opacity}};
 	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 	wlr_scene_node_set_position(&top.scene_tree->node, 40, 40);
 	top.content_tree = wlr_scene_tree_create(top.scene_tree);

@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
+#include "geometry.h"
 #include "ipc.h"
 #include "strbuf.h"
 
@@ -35,20 +36,22 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 		   ipc_name_of(ipc_node_states, n->state, "tiled"),
 		   ipc_name_of(ipc_layers, n->layer, "normal"));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
+	/* A cell without a window shows the settings of its desktop. */
+	struct shale_desktop *d = config_desktop_for_node(server, n);
 	const char *animation_profile = "default";
+	double opacity = desktop_effective_opacity(server, d);
+	int corner = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
 	if (n->client != NULL) {
 		animation_profile = shale_toplevel_resolved_profile(n->client);
-	}
-	const char *blur_enabled = "false";
-	if (shale_node_effective_blur(server, n)) {
-		blur_enabled = "true";
+		opacity = shale_toplevel_effective_opacity(n->client);
+		corner = shale_toplevel_effective_corner_radius(n->client);
 	}
 	sb_appendf(sb,
 		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 		   "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
 		   "\"move\":%d,\"resize\":%d,\"profile\":",
-		   shale_node_effective_opacity(server, n),
-		   shale_node_effective_corner_radius(server, n), blur_enabled,
+		   opacity, positive_or_zero(corner),
+		   shale_toplevel_effective_blur(n->client) ? "true" : "false",
 		   animation.window_open, animation.window_close, animation.move, animation.resize);
 	json_escape_append(sb, animation_profile);
 	sb_append(sb, "}},");

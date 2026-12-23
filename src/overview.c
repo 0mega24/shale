@@ -363,7 +363,7 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 			card->seen = true;
 			card->desktop_id = ctx->desktop->id;
 			card->monitor_id = ctx->desktop->monitor->id;
-			card->corner_radius = shale_node_effective_corner_radius(ctx->server, node);
+			card->corner_radius = shale_toplevel_effective_corner_radius(node->client);
 			return true;
 		}
 	}
@@ -372,7 +372,7 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	card->node_id = node->id;
 	card->desktop_id = ctx->desktop->id;
 	card->monitor_id = ctx->desktop->monitor->id;
-	card->corner_radius = shale_node_effective_corner_radius(ctx->server, node);
+	card->corner_radius = shale_toplevel_effective_corner_radius(node->client);
 	card->seen = true;
 	card->source_visible = node->client->scene_tree->node.enabled;
 	card->tree = wlr_scene_tree_create(ctx->server->overview.scene_tree);

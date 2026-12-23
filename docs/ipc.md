@@ -151,7 +151,7 @@ relevant table here, not a parser change.
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
-| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |
+| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. |
@@ -818,7 +818,7 @@ inserts it into the focused workspace as a managed node, and sets its
 
 `demote` is the inverse: it takes the focused managed window (tiled,
 floating, fullscreen or maximized) out of its workspace, returns it to the
-scratchpad and hides it. The profile defaults to the one the window had
+scratchpad and hides it. `promote` gives it its layer and flags back. The profile defaults to the one the window had
 before promotion, else its app_id, so `scratchpad toggle <profile>` finds it
 again. `move` toggles: it promotes a focused visible scratchpad window and
 demotes anything else. While promoted, `scratchpad toggle <profile>` focuses

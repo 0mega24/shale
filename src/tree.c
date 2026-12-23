@@ -224,14 +224,19 @@ int shale_balance_tree(struct shale_node *n) {
 	}
 }
 
-/* The windows of two leaves change places and take their homes along. */
+static void place_window_of(struct shale_node *to, const struct shale_node *from) {
+	to->client = from->client;
+	to->home = from->home;
+	to->state = from->state;
+	to->layer = from->layer;
+	to->flags = from->flags;
+}
+
+/* The windows of two leaves change places and take along what a rule or the user gave them. */
 static void swap_windows(struct shale_node *a, struct shale_node *b) {
-	struct shale_toplevel *client = a->client;
-	a->client = b->client;
-	b->client = client;
-	struct shale_node_home home = a->home;
-	a->home = b->home;
-	b->home = home;
+	struct shale_node old = *a;
+	place_window_of(a, b);
+	place_window_of(b, &old);
 	if (a->client != NULL) {
 		a->client->node = a;
 	}
@@ -276,7 +281,6 @@ struct shale_node *shale_make_node(struct shale_server *server) {
 	n->split_type = TYPE_VERTICAL;
 	n->id = ++server->next_node_id;
 	n->layer = LAYER_NORMAL;
-	n->opacity = 1.0;
 	return n;
 }
 
