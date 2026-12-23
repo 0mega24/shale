@@ -2122,8 +2122,9 @@ void shale_syncobj_track_scene(struct shale_server *server);
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
-void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
-					const struct wlr_box *clip);
+void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					struct fx_corner_radii corners);
+bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);

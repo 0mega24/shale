@@ -19,6 +19,8 @@ import threading
 import time
 from pathlib import Path
 from desktop_session import DesktopSession, wait_until
+sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
+from session import own_processes  # noqa: E402
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
 except ImportError:
@@ -40,13 +42,6 @@ logs, xids, nodes, colors = {}, {}, {}, {}
 def ipc(*args):
     """Runs a command; the walk also tries some that the state does not allow."""
     subprocess.run([session.env['SHALEC_BIN'], *map(str, args)], env=session.env, capture_output=True)
-
-
-def read(path):
-    try:
-        return path.read_text()
-    except OSError:  # the process is gone
-        return ''
 
 
 def windows():
@@ -90,9 +85,7 @@ def close(clients):
 
 
 def x_server():
-    # It has the session id of the compositor, and is no child of it.
-    return next(int(stat.parent.name) for stat in Path('/proc').glob('[0-9]*/stat')
-                if '(Xwayland)' in (text := read(stat)) and int(text.rsplit(')')[1].split()[3]) == session.compositor.pid)
+    return next(pid for pid, name in own_processes().items() if name == 'Xwayland')
 
 
 def stop_x(seconds, server=None):
