@@ -87,6 +87,16 @@ static struct shale_section *find_section(const struct shale_model *model, const
 	return NULL;
 }
 
+/* The section has another workspace now. Each screen that showed the old one shows the new one. */
+static void copy_views(struct shale_model *model, shale_id from, shale_id to) {
+	for (uint32_t row = 0; row < model->views.count; row++) {
+		const struct shale_view *view = (const struct shale_view *)model->views.rows + row;
+		if (view->id != 0 && view->workspace == from) {
+			shale_view_touch(model, view->screen, to, view->shown);
+		}
+	}
+}
+
 /* The section of a line, new or as it was. */
 static void put_section(struct shale_model *model, const struct shale_rule *rule,
 			shale_id own_screen, uint32_t order) {
@@ -103,6 +113,9 @@ static void put_section(struct shale_model *model, const struct shale_rule *rule
 	memcpy(section->key, rule->key, sizeof(section->key));
 	memcpy(section->preferences, rule->preferences, sizeof(section->preferences));
 	section->preference_count = rule->preference_count;
+	if (!is_new && section->workspace != workspace) {
+		copy_views(model, section->workspace, workspace);
+	}
 	section->workspace = workspace;
 	section->own_screen = own_screen;
 	section->order = order;
@@ -179,17 +192,19 @@ static void move_views(struct shale_model *model, shale_id from, shale_id to) {
 
 static void drop_section(struct shale_model *model, struct shale_section *section) {
 	struct shale_section *heir = find_heir(model, section);
+	bool had_cells = section->root != 0;
 	if (heir == NULL || !shale_node_merge(model, section, heir)) {
 		return;
 	}
-	bool used = heir->root != 0;
+	bool used = heir->root != 0, moved = had_cells;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->section == section->id) {
 			window->section = heir->id;
-			used = true;
+			used = moved = true;
 		}
 	}
-	if (heir->workspace != section->workspace) {
+	/* When nothing moved, a screen that showed it shows what it showed before. */
+	if (moved && heir->workspace != section->workspace) {
 		move_views(model, section->workspace, heir->workspace);
 	}
 	shale_table_remove(&model->sections, section->id);
@@ -205,9 +220,15 @@ static void remove_unused_workspaces(struct shale_model *model) {
 		shale_for_each(struct shale_section, section, &model->sections) {
 			used |= section->workspace == workspace->id;
 		}
-		if (!used) {
-			shale_table_remove(&model->workspaces, workspace->id);
+		if (used) {
+			continue;
 		}
+		shale_for_each(struct shale_view, view, &model->views) {
+			if (view->workspace == workspace->id) {
+				shale_table_remove(&model->views, view->id);
+			}
+		}
+		shale_table_remove(&model->workspaces, workspace->id);
 	}
 }
 

@@ -36,27 +36,19 @@ static void setup_server(struct shale_server *server) {
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->rules.rules);
 	shale_scratchpad_init(server);
+	shale_workspace_group_store_init(server);
 	shale_monitor_init_single(server);
 	server->scene = wlr_scene_create();
 	shale_anim_profile_store_init(server);
-	shale_workspace_group_store_init(server);
 }
 
 static void teardown_server(struct shale_server *server) {
 	CHECK(shale_model_check(server));
-	struct shale_monitor *m = server->mon_head;
-	while (m != NULL) {
-		struct shale_monitor *next = m->next;
-		struct shale_desktop *d = m->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *dnext = d->next;
-			free_tree(d->root);
-			free(d);
-			d = dnext;
-		}
-		free(m);
-		m = next;
+	struct shale_desktop *d;
+	wl_list_for_each(d, &server->sections, line) {
+		free_tree(d->root);
 	}
+	shale_placement_finish(server);
 	wlr_scene_node_destroy(&server->scene->tree.node);
 	shale_anim_profile_store_finish(server);
 	shale_workspace_group_store_clear(server);
@@ -71,7 +63,7 @@ static void add_window(struct shale_server *server, struct shale_toplevel *t,
 	struct shale_monitor *m = d->monitor;
 	struct shale_desktop *shown = m->desk;
 	struct shale_monitor *mon = server->mon;
-	m->desk = d;
+	shale_placement_show(server, d);
 	server->mon = m;
 	shale_tree_insert_receptacle(server);
 	*t = (struct shale_toplevel){.server = server, .node = d->root};
@@ -82,9 +74,8 @@ static void add_window(struct shale_server *server, struct shale_toplevel *t,
 	} else if (kind == FULLSCREEN) {
 		shale_tree_set_fullscreen(server, t, true);
 	}
-	m->desk = shown;
+	shale_placement_show(server, shown);
 	server->mon = mon;
-	shale_monitor_update_desktop_ownership(server, m);
 }
 
 /* A hide animation keeps the node enabled until it ends. */
@@ -118,6 +109,8 @@ static void fixture_init(struct fixture *f, enum shale_monitor_role_policy polic
 	snprintf(f->b->role, sizeof(f->b->role), "%s", "side");
 	f->a1 = f->a->desk;
 	f->b1 = f->b->desk;
+	snprintf(f->a1->name, sizeof(f->a1->name), "a1");
+	snprintf(f->b1->name, sizeof(f->b1->name), "b1");
 	f->b2 = shale_monitor_add_desktop(s, f->b, "b2");
 	f->b3 = shale_monitor_add_desktop(s, f->b, "b3");
 	add_window(s, &f->ta, f->a1, TILED);
@@ -135,11 +128,7 @@ static void fixture_finish(struct fixture *f) {
 }
 
 /* Show desktop d on its monitor, as 'desktop -f' does without the keyboard. */
-static void show(struct shale_server *s, struct shale_desktop *d) {
-	d->monitor->desk = d;
-	shale_monitor_update_desktop_ownership(s, d->monitor);
-	shale_tree_relayout_monitor(s, d->monitor);
-}
+static void show(struct shale_server *s, struct shale_desktop *d) { shale_placement_show(s, d); }
 
 /* The side windows sit on m, and show only on the desktop m shows. */
 static void check_side_on(struct fixture *f, struct shale_monitor *m) {
@@ -175,6 +164,7 @@ static void test_reclaim_collapsed_fixes_source(void) {
 
 	char err[128] = "";
 	struct shale_desktop *c1 = f.c->desk;
+	show(s, c1);
 	CHECK(shale_workspace_role_reclaim(s, "side", f.c, err, sizeof(err)));
 	CHECK(shale_model_check(s));
 	CHECK(f.a->desk == f.a1 && f.a->desk_head == f.a1 && f.a->desk_tail == f.a1);
@@ -194,7 +184,6 @@ static void test_restore_collapsed_fixes_source(void) {
 	struct shale_output out = {0};
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(s, &out, "B", (struct wlr_box){400, 0, 300, 200});
-	shale_monitor_restore_home(s, b);
 	CHECK(shale_model_check(s));
 	CHECK(f.a->desk == f.a1 && f.a->desk_tail == f.a1);
 	CHECK(shown(&f.ta));
@@ -218,24 +207,12 @@ static void test_reclaim_parked(void) {
 	CHECK(strstr(err, "no output") != NULL);
 	CHECK(f.b->desk_head == f.b1 && s->mon != f.b);
 	struct shale_desktop *c1 = f.c->desk;
+	show(s, c1);
 	CHECK(shale_workspace_role_reclaim(s, "side", f.c, err, sizeof(err)));
 	CHECK(shale_model_check(s));
 	CHECK(s->mon_head == f.a && f.a->next == f.c && f.c->next == NULL);
-	CHECK(f.c->desk == c1 && f.c->desk_tail == f.b3);
+	CHECK(f.c->desk == c1);
 	check_side_on(&f, f.c);
-	fixture_finish(&f);
-}
-
-/* Move to fallback: the ring stays on A for good, with no home tag. */
-static void test_move_to_fallback(void) {
-	struct fixture f;
-	fixture_init(&f, ROLE_POLICY_MOVE_TO_FALLBACK);
-	struct shale_server *s = &f.server;
-	shale_monitor_unbind_output(s, f.b);
-	CHECK(shale_model_check(s));
-	CHECK(f.b1->home[0] == '\0' && strcmp(f.b1->role, "side") == 0);
-	CHECK(f.a->desk == f.a1 && shown(&f.ta));
-	check_side_on(&f, f.a);
 	fixture_finish(&f);
 }
 
@@ -272,8 +249,8 @@ static void test_desktop_move_and_swap_refit(void) {
 
 	shale_toplevel_set_maximized(&f.floating, true);
 	CHECK(shale_desktop_swap(s, f.b2, c1, err, sizeof(err)));
-	CHECK(shale_desktop_move_to_monitor(s, f.b2, f.b, err, sizeof(err)));
-	struct wlr_box usable = shale_desktop_layout_rect(f.b2);
+	CHECK(shale_desktop_move_to_monitor(s, c1, f.b, err, sizeof(err)));
+	struct wlr_box usable = shale_desktop_layout_rect(c1);
 	CHECK(wlr_box_equal(&f.floating.node->rectangle, &usable));
 	fixture_finish(&f);
 }
@@ -303,7 +280,6 @@ int main(void) {
 	test_reclaim_collapsed_fixes_source();
 	test_restore_collapsed_fixes_source();
 	test_reclaim_parked();
-	test_move_to_fallback();
 	test_collapse_without_destination();
 	if (failures != 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

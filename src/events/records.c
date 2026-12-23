@@ -109,23 +109,12 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 	}
 }
 
-static void add_workspace(struct shale_workspace_group *group, void *data) {
-	struct shale_workspace_record *r =
-	    shale_records_add(data, shale_workspace_group_get_id(group));
-	r->name = shale_workspace_group_get_name(group);
-}
-
 static void collect_workspaces(struct shale_server *server, const struct shale_records *was,
 			       struct shale_records *now) {
 	(void)was;
-	shale_workspace_group_for_each(server, add_workspace, now);
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			if (shale_desktop_workspace(server, d) == d->id) {
-				struct shale_workspace_record *r = shale_records_add(now, d->id);
-				r->name = d->name;
-			}
-		}
+	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
+		struct shale_workspace_record *r = shale_records_add(now, workspace->id);
+		r->name = workspace->name;
 	}
 }
 
@@ -146,8 +135,8 @@ static void collect_sections(struct shale_server *server, const struct shale_rec
 	}
 }
 
-static enum shale_window_record_mode mode_of(const struct shale_node *n) {
-	switch (n->state) {
+static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplevel) {
+	switch (toplevel->state) {
 	case NODE_TILED:
 		return SHALE_MODE_TILED;
 	case NODE_PSEUDO_TILED:
@@ -155,7 +144,7 @@ static enum shale_window_record_mode mode_of(const struct shale_node *n) {
 	case NODE_FLOATING:
 		return SHALE_MODE_FLOATING;
 	case NODE_FULLSCREEN: /* the one that it returns to */
-		return n->fullscreen_from_tiled ? SHALE_MODE_TILED : SHALE_MODE_FLOATING;
+		return toplevel->fullscreen_from_tiled ? SHALE_MODE_TILED : SHALE_MODE_FLOATING;
 	}
 	return SHALE_MODE_TILED;
 }
@@ -175,22 +164,20 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->identifier = text_or_empty(r->identifier);
 	r->maximized = toplevel->maximized;
 	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+	r->layer = toplevel->layer;
+	r->flags = toplevel->flags;
 	if (n == NULL) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;
-		r->layer = toplevel->scratchpad_entry->layer;
-		r->flags = toplevel->scratchpad_entry->flags;
 		return true;
 	}
 	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	r->section = d != NULL ? d->id : 0;
 	r->screen = live_screen(shale_toplevel_monitor(toplevel->server, toplevel));
 	r->node = n->id;
-	r->mode = mode_of(n);
-	r->fullscreen = n->state == NODE_FULLSCREEN;
+	r->mode = mode_of(toplevel);
+	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
 	r->box = n->rectangle;
-	r->layer = n->layer;
-	r->flags = n->flags;
 	return true;
 }
 
@@ -229,6 +216,31 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->idle_stage = server->idle.current_stage;
 	r->chain_changes = server->hkd.chain_changes;
 	r->config_changes = server->config_loads + server->config_call_errors;
+}
+
+static void add_card(uint32_t window, const struct wlr_box *box, void *data) {
+	struct shale_card_record *r = shale_records_add(data, window);
+	r->box = *box;
+}
+
+static void collect_cards(struct shale_server *server, const struct shale_records *was,
+			  struct shale_records *now) {
+	(void)was;
+	shale_overview_for_each_card(server, add_card, now);
+}
+
+static void collect_overview(struct shale_server *server, const struct shale_records *was,
+			     struct shale_records *now) {
+	(void)was;
+	if (!shale_overview_is_open(server)) {
+		return;
+	}
+	struct shale_overview_record *r = shale_records_add(now, 1);
+	r->mode = server->overview.mode;
+	r->filter = server->overview.filter;
+	r->search = server->overview.search;
+	r->selected = shale_overview_get_selected(server);
+	r->move = server->overview.move_ms;
 }
 
 static const struct ipc_name modes[] = {
@@ -302,6 +314,14 @@ static const struct shale_record_field session_fields[] = {
     NAMED(session, config_changes, CONFIG, "config"),
 };
 
+static const struct shale_record_field card_fields[] = {
+    FIELD(card, box, BOX),
+};
+static const struct shale_record_field overview_fields[] = {
+    FIELD(overview, mode, TEXT),   FIELD(overview, filter, TEXT), FIELD(overview, search, TEXT),
+    FIELD(overview, selected, ID), FIELD(overview, move, NUMBER),
+};
+
 #define TYPE(word, single, collect)                                                                \
 	{#word,		sizeof(struct shale_##word##_record),                                      \
 	 word##_fields, sizeof(word##_fields) / sizeof(word##_fields[0]),                          \
@@ -314,4 +334,6 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_WINDOW] = TYPE(window, false, collect_windows),
     [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
     [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),
+    [SHALE_RECORD_CARD] = TYPE(card, false, collect_cards),
+    [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
 };

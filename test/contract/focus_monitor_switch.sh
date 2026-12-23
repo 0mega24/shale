@@ -62,6 +62,8 @@ fms_desk=$("$SHALEC_BIN" query -D -d focused)
 fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -s, hidden: $fms_out"
 "$SHALEC_BIN" desktop fms-other -s "$fms_desk" || fail "focus_monitor_switch: desktop -s failed"
 fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: desktop -s, shown: $fms_out"
+# With another name than the desktop that comes: two of one name are one workspace, side by side.
+"$SHALEC_BIN" monitor "$fms_side" -d fms-side || fail "focus_monitor_switch: monitor -d failed"
 "$SHALEC_BIN" desktop "$fms_desk" -m "$fms_side" || fail "focus_monitor_switch: desktop -m failed"
 fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -m, hidden: $fms_out"
 

@@ -5,9 +5,11 @@ screen, the rings are right, super+N shows desktop N of every output, and the fo
 that share a desktop also swap, rotate, float, go fullscreen, move and get a preselection and a new neighbour, and each reload gives
 the roles other names. One walk has no roles and groups."""
 import json
+import os
 from pathlib import Path
 import random
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -74,8 +76,6 @@ class Walk:
             self.parked = False
         elif 1 in self.on and 1 not in now:
             self.parked = True
-        elif not self.on and 1 not in now:
-            self.parked = False  # the first output after none takes the ring of the laptop
         self.on = now
 
     def plug(self):
@@ -111,6 +111,8 @@ class Walk:
         if len(windows := self.shared()) > 1:
             a, b = self.random.sample(windows, 2)
             self.steps[-1] += f' {a["app_id"]} {b["app_id"]}'
+            a_home, b_home = self.home[a['app_id']], self.home[b['app_id']]
+            self.home[a['app_id']], self.home[b['app_id']] = b_home, a_home
             self.ipc('node', a['id'], '-s', b['id'])
 
     def rotate(self):
@@ -139,8 +141,7 @@ class Walk:
         if there and (here := self.shared()):
             w, to = self.random.choice(here), self.random.choice(there)
             self.steps[-1] += f' {w["app_id"]} {to["app_id"]}'
-            n = next(n for n, m in self.live().items() if m['name'] == self.focused())
-            self.home[w['app_id']] = (n, to['desktop']['name'])
+            self.home[w['app_id']] = self.home[to['app_id']]
             self.ipc('node', w['id'], '-n', to['id'])
 
     def preselect(self):
@@ -156,6 +157,10 @@ class Walk:
             n = next(n for n, m in self.live().items() if m['name'] == self.focused())
             self.home[app] = (n, self.shown)
             self.open(app)
+            at = {w['app_id']: w['desktop']['id'] for w in self.query('--windows')}
+            for other in at:  # the desktop of another screen can be here too
+                if other != app and at[other] == at[app]:
+                    self.home[app] = self.home[other]
 
     def open(self, app):
         self.clients.append(subprocess.Popen([self.env['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
@@ -322,6 +327,8 @@ def walk(seed, roles=True):
             return f'seed {seed}, roles {roles}: {", ".join(w.steps)}: {error}{died}'
         finally:
             w.close()
+            if keep := os.environ.get('WALK_LOG'):  # for a developer: the log of shale stays
+                shutil.copy(Path(runtime, 'shale.log'), keep)
 
 
 walks = [(int(a), r) for a in sys.argv[1:] for r in (True, False)] or WALKS

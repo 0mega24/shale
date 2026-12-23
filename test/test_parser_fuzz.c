@@ -38,6 +38,7 @@ static const char *const commands[] = {
     "wm --unbind super+w;s",
     "overview open --mode expose --filter current-app --layout grid --reverse --action node",
     "scratchpad toggle term",
+    "lua gap 12 -f",
     "subscribe node_focus node_add --json",
 };
 
@@ -175,6 +176,7 @@ static void setup_server(void) {
 	shale_config_init(&server);
 	shale_monitor_profile_store_init(&server);
 	shale_workspace_group_store_init(&server);
+	shale_scratchpad_init(&server);
 	shale_monitor_init_single(&server);
 	snprintf(server.mon->name, sizeof(server.mon->name), "eDP-1");
 	snprintf(server.mon->desk->name, sizeof(server.mon->desk->name), "main");

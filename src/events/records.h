@@ -5,8 +5,8 @@
 #include "shale.h"
 
 /* What shale tells others about its state, in the words of docs/roadmap.md: one record for each
- * screen, workspace, section and window, one for the focus and one for the session. The strings of
- * a new record are borrowed from the live state. */
+ * screen, workspace, section, window and card of the Overview, and one for the focus, the session
+ * and the open Overview. The strings of a new record are borrowed from the live state. */
 
 /* Each record starts with it. */
 struct shale_record {
@@ -76,6 +76,20 @@ struct shale_session_record {
 	uint32_t chain_changes, config_changes;
 };
 
+/* Its id is that of the window. */
+struct shale_card_record {
+	struct shale_record head;
+	struct wlr_box box; /* where it rests after the animation */
+};
+
+/* None while the Overview is closed. Its id is 1. */
+struct shale_overview_record {
+	struct shale_record head;
+	const char *mode, *filter, *search;
+	uint32_t selected; /* a window; 0 = none */
+	uint32_t move;	   /* ms that a card takes to a new box */
+};
+
 enum shale_record_kind {
 	SHALE_RECORD_SCREEN,
 	SHALE_RECORD_WORKSPACE,
@@ -83,6 +97,8 @@ enum shale_record_kind {
 	SHALE_RECORD_WINDOW,
 	SHALE_RECORD_FOCUS,
 	SHALE_RECORD_SESSION,
+	SHALE_RECORD_CARD,
+	SHALE_RECORD_OVERVIEW,
 	SHALE_RECORD_KINDS,
 };
 
@@ -120,7 +136,7 @@ struct shale_record_type {
 	size_t size;
 	const struct shale_record_field *fields; /* all but the head; strings first */
 	size_t field_count;
-	bool single; /* one record, not a set */
+	bool single; /* one record or none, not a set */
 
 	/* Adds a record for each object of the live state. was: the records before. */
 	void (*collect)(struct shale_server *server, const struct shale_records *was,

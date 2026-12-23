@@ -44,9 +44,14 @@ def lua(value):
 
 CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
-# The third one is smaller than the others, as a laptop beside a dock.
-CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s, desktop = {"1", "2"}})' % (':'.join(m.split()[1:]), scale)
-                  for m, scale in zip(MONITORS, (1, 1, 1.5, 1)))
+# The third one is smaller than the others, as a laptop beside a dock. The fourth has no desktop of its own: it is blank.
+CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s%s})' % (':'.join(m.split()[1:]), scale, desktops)
+                  for m, scale, desktops in zip(MONITORS, (1, 1, 1.5, 1), [', desktop = {"1", "2"}'] * 3 + ['']))
+CONFIG += '''
+command("hide", function(args)
+    shale.run("node", args[1], "-g", "hidden")
+    return shale.get("window")[tonumber(args[1])].app_id
+end)'''
 
 
 class Window:
@@ -103,7 +108,8 @@ class Walk:
         if ids and self.rng.random() < 0.5:
             return self.rng.choice(ids)
         monitor = self.monitor()
-        return f"{monitor}/{self.rng.choice(self.session.ipc('query', '-D', '-m', monitor).split())}"
+        names = self.session.ipc('query', '-D', '-m', monitor).split() or ['none']  # it can be blank
+        return f'{monitor}/{self.rng.choice(names)}'
 
     def monitor(self):
         """Any monitor, also one that waits for its screen."""
@@ -115,13 +121,13 @@ class Walk:
         ids = {hex(w['node']): str(w['id']) for w in self.stream.windows.values() if w['node']}
         by_stream = self.route.random() < 0.5
         if not by_stream or args[0] == 'node' and args[1] not in ids:  # the stream does not have it yet
-            self.session.ipc(*args)
-            return
+            return self.session.ipc(*args)
         if args[0] == 'node':
             args = [ids.get(arg, arg) for arg in args]
         done = self.stream.do(*args)
         if not done['ok']:
             raise Failed(f"{args}: {done['error']}")
+        return done['output']
 
     def try_ipc(self, *args):
         """A refusal is an answer too: the rules after the step hold in both cases."""
@@ -183,9 +189,11 @@ class Walk:
         self.lister('list')
         identifiers = sorted(self.lister.events)
         focused = self.session.query('-M', '-m', 'focused', '--json')[0]
-        focused = (focused['id'], self.session.ipc('query', '-D', '-d', 'focused').strip()) if focused['id'] in live else None
         sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
                     for m in monitors if m['enabled']}
+        sections = {screen: names for screen, names in sections.items() if names}  # the others are blank
+        on_focused = int(focused['id'], 16) in sections and self.session.ipc('query', '-D', '-d', 'focused').strip()
+        focused = (focused['id'], on_focused or None) if focused['id'] in live else None
         session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
                    'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
         return screens, sections, windows, scratch, focus, focused, session, identifiers
@@ -209,9 +217,12 @@ class Walk:
             assert str(s['workspace']) in self.stream.workspaces, s
             if s['screen']:
                 sections.setdefault(s['screen'], []).append(s['name'])
-        shown = [s['screen'] for s in self.stream.sections.values() if s['shown']]
-        assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
-        focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
+        shown = {(s['screen'], s['workspace']) for s in self.stream.sections.values() if s['shown']}
+        assert sorted(screen for screen, _ in shown) == sorted(sections), f'the shown workspaces are {shown}'
+        for s in self.stream.sections.values():  # all parts of a workspace that are on its screen
+            assert s['shown'] == ((s['screen'], s['workspace']) in shown), (s, shown)
+        section = self.stream.sections[str(focus['section'])]['name'] if focus['section'] else None
+        focused = (hex(focus['screen']), section) if focus['screen'] else None
         identifiers = sorted(f"listed {w['app_id']} {w['identifier']}" for w in self.stream.windows.values()
                              if w['identifier'] or w['mode'] != 'scratch')
         return screens, sections, windows, scratch, window, focused, self.stream.session, identifiers
@@ -298,6 +309,19 @@ class Walk:
         window.flags ^= {'hidden'}
         return window.name
 
+    def command(self):
+        """A Lua function hides a window or shows it again."""
+        if not self.shown():  # the stream can have no state yet
+            return False
+        self.stream.catch_up()
+        ids = {w['app_id']: str(w['id']) for w in self.stream.windows.values() if w['app_id'] in self.shown()}
+        if not ids:
+            return False
+        name = self.rng.choice(sorted(ids))
+        assert self.ipc('lua', 'hide', ids[name]) == name
+        self.windows[name].flags ^= {'hidden'}
+        return name
+
     def scratchpad(self):
         """Into the scratchpad, or out of it."""
         window = self.rng.choice(list(self.windows.values())) if self.windows else None
@@ -326,14 +350,19 @@ class Walk:
 
     def check_refocus(self, window):
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
-        def drawn():
-            return self.session.query('--perf')['damage_px']
-        before = None
-        while before != (before := drawn()):
+        def perf():
+            return self.session.query('--perf')
+        before = {'damage_px': None}
+        while before['damage_px'] != (before := perf())['damage_px']:
             time.sleep(.1)
         self.ipc('node', self.ids()[window.name], '-f')
         time.sleep(.1)
-        assert drawn() == before, f'the focus for {window.name}, which has it, draws {drawn() - before} pixels'
+        now = perf()
+        self.stream.catch_up()
+        drew = [self.stream.windows[id]['app_id'] for id, w in now['windows'].items() if w != before['windows'].get(id)]
+        assert now['damage_px'] == before['damage_px'], (
+            f'the focus for {window.name}, which has it, draws {now["damage_px"] - before["damage_px"]} pixels, '
+            f'and {drew or "no window"} committed')
 
     def focus_window(self, window):
         """A window on a screen gets the focus, and is shown when it was hidden. One of a missing screen
@@ -382,6 +411,14 @@ class Walk:
         self.try_ipc('desktop', *command)
         return command
 
+    def screen(self):
+        """Any screen gets the focus. On a blank one there is nothing for a command."""
+        name = self.monitor()
+        if self.try_ipc('monitor', name, '-f') and not self.session.ipc('query', '-D', '-m', name).split():
+            assert not self.try_ipc('node', '-i'), 'a blank screen takes a receptacle'
+            self.try_ipc('node', '-C', 'forward')
+        return name
+
     def plug(self, monitor=None):
         missing = [m for m in MONITORS if m not in self.plugged]
         if not missing:
@@ -415,47 +452,50 @@ class Walk:
         return self.plugged.pop()
 
     def places(self):
-        """Where each window is, and what each monitor has. Under a fullscreen window the others keep the size
-        they had, also one that a layout would change, so there the rectangle does not count. Nor does that of a
-        tiled window that is not shown: it is from the last time it was (shale-abk6.10)."""
+        """Where each window is on its screen, which can have another position in the layout. Under a
+        fullscreen window the others keep the size they had, also one that a layout would change, so
+        there the rectangle does not count, and not on a hidden workspace (shale-abk6.10)."""
         listed = self.listed()
-        full = {w['desktop']['id'] for w in listed if w['state'] == 'fullscreen'}
-        windows = {w['app_id']: (w['state'], w['desktop']['id'], w['monitor']['name'], w['visible'],
-                                 w['desktop']['id'] not in full and (w['visible'] or w['state'] == 'floating')
-                                 and w['rectangle']) for w in listed}
+        full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen'}
+        corners = {m['id']: m['rectangle'] for m in self.screens()}
+        places = {}
+        for w in listed:
+            box, corner = dict(w['rectangle']), corners.get(w['monitor']['id'])
+            if corner:
+                box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
+            counts = w['monitor']['id'] not in full and (w['visible'] or w['state'] == 'floating')
+            places[w['app_id']] = (w['state'], w['desktop']['id'], w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
-        shown = {hex(s['screen']): s['name'] for s in self.stream.sections.values() if s['screen'] and s['shown']}
-        return windows | {m['connector']: (m['rectangle'], self.session.ipc('query', '-D', '-m', m['name']).split(),
-                                           shown[m['id']]) for m in self.screens()}
+        for m in self.screens():
+            places[m['connector']] = (self.session.ipc('query', '-D', '-m', m['name']).split(), sorted(
+                s['name'] for s in self.stream.sections.values() if s['screen'] == int(m['id'], 16) and s['shown']))
+        return places
 
     def replug(self):
-        """The same monitors come back, one or more: every window is where it was. Not with the policy
-        move_to_fallback, which leaves them there. The release build does not take a fake identity.
-        The focus does not come back yet (shale-ifba)."""
-        if len(self.plugged) < 2 or os.environ['BUNDLED']:
+        """Some screens go, or all, and come back in any order: every window is where it was. So any screen
+        is the last one after it. The release build does not take a fake identity."""
+        if not self.plugged or os.environ['BUNDLED']:
             return False
-        gone = self.plugged[self.rng.randrange(1, len(self.plugged)):]
-        policies = {role['identity']: role['policy'] for role in self.session.query('--roles')}
-        if any(policies.get(':'.join(m.split()[1:])) == 'move_to_fallback' for m in gone):
-            return False
-        if self.shown():  # so that one has a window
-            self.try_ipc('node', self.pick()[1], '-m', gone[-1].split()[0])
+        if self.shown():  # so that it has a window
+            self.try_ipc('node', self.pick()[1], '-m', self.plugged[-1].split()[0])
         self.check()
         # A client that draws another size than it was asked for moves its window a little.
         for _ in range(2):
             for client in {w.client for w in self.windows.values()}:
                 client('sync')
         before = self.places()
-        for _ in gone:
-            self.unplug()
+        gone = []
+        for _ in range(self.rng.randint(1, len(self.plugged))):
+            gone.append(self.unplug())
             self.check()
-        for monitor in gone:
+        back = self.rng.sample(gone, len(gone))
+        for monitor in back:
             self.plug(monitor)
             self.check()
         after = self.places()
-        moved = {name: (before[name], after.get(name)) for name in before if before[name] != after.get(name)}
-        assert not moved, f'not in their place after {gone} came back: {moved}'
-        return gone
+        moved = {name: (before[name], after[name]) for name in before if before[name] != after[name]}
+        assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
+        return gone, back
 
     def roles(self):
         """Gives the plugged monitors a role, each with what happens when it goes."""
@@ -534,8 +574,8 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
-                Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1,
+STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.command: 2, Walk.scratchpad: 2,
+                Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1,
                 Walk.replug: 3, Walk.roles: 1, Walk.group: 2, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
 
 

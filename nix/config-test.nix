@@ -104,12 +104,19 @@ let
         shale.run("node", "-f", "west")
       '';
     };
+    gestures = {
+      "pinch:2:in" = "shalec overview open";
+      "swipe:3:left".lua = ''
+        shale.run("desktop", "-f", "next")
+      '';
+    };
     hooks = [
       {
         on = "window";
         lua = "if not old then shale.spawn('true') end";
       }
     ];
+    commands.gap = "shale.run('config', 'window_gap', args[1])";
     autostart = [ "latticectl start" ];
     idle = [
       {
@@ -174,6 +181,7 @@ let
       ];
     };
     "a bind without a command" = refused { binds.F1.repeats = false; };
+    "a gesture without a command" = refused { gestures."swipe:3:left" = { }; };
     "a bind with a command and Lua" = refused {
       binds.F1 = {
         command = "true";

@@ -26,6 +26,73 @@ Every scene draws in 12 turns, and its fastest turn counts.
 
 **Not measured:** key press to updated bar. The bar is lattice, which is another repo.
 
+## What each effect costs the GPU
+
+```sh
+make bench LOWPRIO=0 ARGS=--effects
+```
+
+About a minute, on the release build. Five tiled windows lie under a floating one, on a screen of 2560x1440. One
+window draws, all of it or 8x16 pixels, and the table has a row for each effect, for all of them, and for the usual
+profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind a window that is not opaque, so
+compare the blur rows with the opacity row.
+
+Two more rows record a screen of 3840x2160 with ext-image-copy-capture, one of them while another window has the
+rule `capture = false`. Shale then copies each frame and paints that window black: the difference of the two rows is
+the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
+
+| Column | What it is |
+|---|---|
+| GPU, ms per frame | `GL_EXT_disjoint_timer_query` around the render pass of SceneFX, the median frame of a turn. The upload of the new content is not in it |
+| Pixels damaged | `damage_px` of `query --perf`: what shale asks for |
+| Pixels drawn | The area of all that the pass draws, with each step of the blur. A pixel counts each time |
+| Main thread, ms per frame | As above, but with the work of the timer. For the cost of shale itself take `make bench` |
+
+The timer is `test/gpu_time.c`, which the script preloads. It is not installed, and the script stops when the driver
+has no such timer or when a frame has not exactly one render pass (two with the copy for a recorder).
+
+**Is the number right?**
+
+- Run it twice: the GPU times must agree within 10 %, and the pixels must be the same.
+- The usual profile is also there on 1280x720. Its GPU time must fall with the pixels drawn.
+- A GPU with little work lowers its clock, which makes each frame slower. Fix the clock for the run
+  (`nvidia-smi -lgc MHZ`, back with `nvidia-smi -rgc`, both as root), and do not run other work on that GPU.
+
+With the software renderer the times are those of the CPU: good for a test of the script, not for a result.
+
+**A row that costs nothing extra** can be right: new content does not draw the border or the shadow again, because
+they lie outside of it.
+
+### RTX 5060, 2026-12-23
+
+Two runs of #389 with a free clock. The pixels are the same in both. The whole floating window (1280x864) or a whole tile
+(1280x1440) is new:
+
+| Effect | Screen | GPU, ms per frame | Pixels drawn |
+|---|---|---|---|
+| nothing | 2560x1440 | 0.012 and 0.012 | 1105920 |
+| opacity | 2560x1440 | 0.044 and 0.043 | 3317760 |
+| opacity, live blur | 2560x1440 | 0.795 and 0.772 | 11266559 |
+| all | 2560x1440 | 0.797 and 0.810 | 13248835 |
+| usual profile | 2560x1440 | 0.694 and 0.747 | 11183305 |
+| usual profile, a tile | 2560x1440 | 0.537 and 0.525 | 10089245 |
+| recorded | 3840x2160 | 0.022 and 0.022 | 2488320 |
+| recorded, a window has `capture = false` | 3840x2160 | 0.195 and 0.195 | 12234240 |
+
+An 8x16 change of the floating window:
+
+| Effect | GPU, ms per frame | Pixels drawn |
+|---|---|---|
+| opacity | 0.006 and 0.006 | 384 |
+| opacity, live blur | 1.012 and 1.051 | 846658 |
+| usual profile | 0.656 and 0.507 | 852790 |
+| all | 0.536 and 1.086 | 910131 |
+
+**Do not compare the small rows with each other.** The GPU goes to a lower clock when it has little to do (P3, 2.0 to
+2.5 GHz and half the memory clock, instead of P0 and 2.86 GHz). So 8x16 pixels under live blur cost 0.5 to 1.1 ms, and
+nothing finer can be said. The small screen took longer than the big one, 1.5 and 2.1 ms, with a third of the pixels: that
+row does not show that the time follows the area. For small changes, count the pixels.
+
 ## Compare two builds
 
 Give both build folders to one run. They draw in turns, so other work on the machine hits both. Give the

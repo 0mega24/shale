@@ -1260,6 +1260,17 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 	} else if (strcmp(argv[0], "close") == 0) {
 		out->verb = OVERVIEW_CLOSE;
 		i++;
+	} else if (strcmp(argv[0], "select") == 0 || strcmp(argv[0], "search") == 0) {
+		if (argc != 2) {
+			snprintf(err, errlen, "overview %s takes one value", argv[0]);
+			return false;
+		}
+		if (strcmp(argv[0], "select") == 0) {
+			out->verb = OVERVIEW_SELECT;
+			return parse_selector(argv[1], &out->target, err, errlen);
+		}
+		out->verb = OVERVIEW_SEARCH;
+		return copy_arg(out->search, sizeof(out->search), argv[1], err, errlen);
 	} else {
 		snprintf(err, errlen, "unknown overview verb '%s'", argv[0]);
 		return false;
@@ -1369,6 +1380,16 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 	return true;
 }
 
+static bool parse_lua(int argc, char **argv, struct ipc_lua_command *out, char *err,
+		      size_t errlen) {
+	if (argc == 0) {
+		snprintf(err, errlen, "lua needs the NAME of a command");
+		return false;
+	}
+	*out = (struct ipc_lua_command){argv[0], argv + 1, argc - 1};
+	return true;
+}
+
 static bool parse_subscribe(int argc, char **argv, struct ipc_subscribe_command *out, char *err,
 			    size_t errlen) {
 	memset(out, 0, sizeof(*out));
@@ -1439,6 +1460,10 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 	if (strcmp(subj, "scratchpad") == 0) {
 		out->subject = SUBJ_SCRATCHPAD;
 		return parse_scratchpad(rargc, rargv, &out->u.scratchpad, errbuf, errbuf_len);
+	}
+	if (strcmp(subj, "lua") == 0) {
+		out->subject = SUBJ_LUA;
+		return parse_lua(rargc, rargv, &out->u.lua, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "subscribe") == 0) {
 		out->subject = SUBJ_SUBSCRIBE;

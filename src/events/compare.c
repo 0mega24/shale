@@ -129,7 +129,9 @@ static void compare_kind(struct shale_events *events, enum shale_record_kind kin
 	const struct shale_record_type *type = &shale_record_types[kind];
 	struct shale_records *was = &events->records[kind], *now = &events->spare[kind];
 	now->count = 0;
-	type->collect(events->server, was, now);
+	if (events->followed || !(SHALE_EVENTS_ON_DEMAND & (1U << kind))) {
+		type->collect(events->server, was, now);
+	}
 	size_t next = 0;
 	for (size_t i = 0; i < now->count; i++) {
 		struct shale_record *row = shale_records_row(now, i);
@@ -199,8 +201,19 @@ static void update_marked(struct shale_events *events) {
 	update_followers(events->server);
 }
 
+/* When the first one starts to follow or the last one stops, these records come or go. */
+static void update_followed(struct shale_events *events) {
+	bool followed =
+	    events->watchers > 0 || shale_lua_has_hook(events->server, SHALE_EVENTS_ON_DEMAND);
+	if (followed != events->followed) {
+		events->followed = followed;
+		events->marked |= SHALE_EVENTS_ON_DEMAND;
+	}
+}
+
 static void take_turn(struct shale_events *events) {
 	update_marked(events);
+	update_followed(events);
 	/* These are few, and any other change can move the focus or change a stack. */
 	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_SCREENS;
 	events->marked = 0;

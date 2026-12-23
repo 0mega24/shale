@@ -33,9 +33,18 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 		   n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
+	/* A split and an empty cell show as a normal tiled window. */
+	enum shale_node_state state = NODE_TILED;
+	enum shale_layer layer = LAYER_NORMAL;
+	unsigned int flags = 0;
+	if (n->client != NULL) {
+		state = n->client->state;
+		layer = n->client->layer;
+		flags = n->client->flags;
+	}
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",",
-		   ipc_name_of(ipc_node_states, n->state, "tiled"),
-		   ipc_name_of(ipc_layers, n->layer, "normal"));
+		   ipc_name_of(ipc_node_states, state, "tiled"),
+		   ipc_name_of(ipc_layers, layer, "normal"));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
 	/* A cell without a window shows the settings of its desktop. */
 	struct shale_desktop *d = config_desktop_for_node(server, n);
@@ -60,7 +69,7 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_append(sb, "\"flags\":[");
 	bool first = true;
 	for (const struct ipc_name *f = ipc_node_flags; f->name != NULL; f++) {
-		if (n->flags & (unsigned int)f->value) {
+		if (flags & (unsigned int)f->value) {
 			if (!first) {
 				sb_append(sb, ",");
 			}
@@ -320,8 +329,8 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 	}
 	json_escape_append(sb, title);
 	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",",
-		   ipc_name_of(ipc_node_states, n->state, "tiled"),
-		   ipc_name_of(ipc_layers, n->layer, "normal"));
+		   ipc_name_of(ipc_node_states, toplevel->state, "tiled"),
+		   ipc_name_of(ipc_layers, toplevel->layer, "normal"));
 	const char *focused = "false";
 	if (shale_toplevel_is_focused(server, toplevel)) {
 		focused = "true";
@@ -447,8 +456,9 @@ static void append_role(struct shale_monitor_role *role, void *data) {
 
 	const char *name = shale_monitor_role_get_name(role);
 	uint32_t live_monitor_id = 0;
-	const char *status = role_status_for(
-	    ctx->server, name, shale_monitor_role_is_collapsed(role), &live_monitor_id);
+	const char *status =
+	    role_status_for(ctx->server, name, shale_monitor_role_is_collapsed(ctx->server, role),
+			    &live_monitor_id);
 
 	sb_append(ctx->sb, "{\"version\":2,\"type\":\"role\",\"name\":");
 	json_escape_append(ctx->sb, name);
@@ -505,7 +515,8 @@ static void append_group_member(struct shale_group_member_ref member, void *data
 	if (role != NULL) {
 		uint32_t live_monitor_id = 0;
 		status = role_status_for(ctx->server, role_name,
-					 shale_monitor_role_is_collapsed(role), &live_monitor_id);
+					 shale_monitor_role_is_collapsed(ctx->server, role),
+					 &live_monitor_id);
 	}
 	json_escape_append(ctx->sb, status);
 	sb_append(ctx->sb, "}");
@@ -725,7 +736,6 @@ char *ipc_json_event(const struct shale_event *e) {
 		break;
 	case EVENT_ROLE_PARK:
 	case EVENT_ROLE_COLLAPSE:
-	case EVENT_ROLE_MOVE_TO_FALLBACK:
 	case EVENT_ROLE_RESTORE:
 		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"role\":", e->monitor_id);
 		json_escape_append(&sb, e->str_val);

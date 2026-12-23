@@ -51,6 +51,9 @@ static const struct {
     {"no-each", "1:laptop 2:laptop"},
     {"dock", "4:laptop 4.b:primary,laptop 4.c:secondary,primary,laptop"},
     {"only-each", "1:primary 1.x:each 2:primary"},
+    {"three", "1:primary 2:primary 3:primary"},
+    {"renamed", "1:primary 2=9:primary"},
+    {"guest", "1:primary,secondary 2:secondary"},
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
@@ -447,6 +450,12 @@ static const struct test_case CASES[] = {
      "show 3; open a; reload one", "primary 2: *a 0,0 1000x600; secondary -; reference -"},
     {"or to the first one", "one", "open a; show 2; open b; show 1; reload second",
      "primary 2: *a 500,0 500x600, b 0,0 500x600"},
+    {"without a window the screen shows what it showed before", "one",
+     "reload three; show 2; show 1; show 3; reload one", "primary 1"},
+    {"a line for another workspace stays on the screen", "one",
+     "show 2; open a; show 1; show 2; reload renamed", "primary 9: *a 0,0 1000x600"},
+    {"also when the screen shows another one", "one",
+     "open a; show 2; open b; show 1; reload renamed", "primary 1: *a 0,0 1000x600; hidden b"},
     {"sections share a screen in the order of the lines", "desktop",
      "show 4; open a; open b 4/secondary; unplug secondary; reload turned",
      "primary 4: *a 500,0 500x600, b 0,0 500x600; reference -"},
@@ -597,6 +606,8 @@ static const struct test_case SCREEN_CASES[] = {
     {"a screen without a line is blank", "one", "plug secondary", "primary 1; secondary -"},
     {"the laptop panel is not external", "one", "plug laptop; plug secondary; reload only-each",
      "primary 1; laptop -; secondary 1"},
+    {"a guest does not replace what the screen shows", "one",
+     "plug secondary; reload guest; unplug primary", "secondary 2"},
     {"it keeps its sections when it returns", "laptop",
      "open a; plug secondary; open b 1/secondary; unplug secondary; plug secondary DP-7",
      "laptop 1: *a -1000,0 1000x600; secondary 1: b 1000,0 1000x600"},
@@ -814,7 +825,8 @@ static bool plug(struct shale_model *model, struct shale_display display, const 
 	return id != 0 && shale_screen_set_name(model, id, name);
 }
 
-/* "4.b:secondary,primary" is a line with the key "4.b" for workspace 4. */
+/* "4.b:secondary,primary" is a line with the key "4.b" for workspace 4. "2=9:primary" has the key 2
+ * and is for workspace 9. */
 static bool configure(struct shale_model *model, const char *name) {
 	enum { LINES_MAX = 32 };
 	char text[512], workspaces[LINES_MAX][8];
@@ -837,8 +849,14 @@ static bool configure(struct shale_model *model, const char *name) {
 		char *names = strchr(line, ':');
 		struct shale_section_rule *rule = &rules[count];
 		*names++ = '\0';
-		snprintf(workspaces[count], sizeof(workspaces[0]), "%.*s", (int)strcspn(line, "."),
-			 line);
+		char *workspace = strchr(line, '=');
+		if (workspace != NULL) {
+			*workspace++ = '\0';
+		} else {
+			workspace = line;
+		}
+		snprintf(workspaces[count], sizeof(workspaces[0]), "%.*s",
+			 (int)strcspn(workspace, "."), workspace);
 		rule->key = line;
 		rule->workspace = workspaces[count++];
 		int used = 0;

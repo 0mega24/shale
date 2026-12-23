@@ -46,6 +46,10 @@ struct shale_stream {
 
 static void close_client(struct stream_client *client) {
 	client->events->stream->client_count--;
+	if (client->watches) {
+		client->events->watchers--;
+		shale_events_mark(client->events->server, 0);
+	}
 	wl_list_remove(&client->link);
 	if (client->source != NULL) {
 		wl_event_source_remove(client->source);
@@ -129,6 +133,9 @@ static char *next_message(struct stream_client *client, size_t *length) {
 	uint64_t want = client->events->revision;
 	if (client->done_revision != 0) {
 		want = client->done_revision;
+	}
+	if (client->watches && client->revision == 0 && client->events->idle != NULL) {
+		return NULL; /* the end of the turn adds the records that only a watcher needs */
 	}
 	if (client->watches && client->revision < want) {
 		char *message = state_message(client, length);
@@ -232,6 +239,14 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	shale_events_mark(server, 0); /* the turn ends also when nothing changed */
 }
 
+static void start_watching(struct stream_client *client) {
+	if (!client->watches) {
+		client->watches = true;
+		client->events->watchers++;
+		shale_events_mark(client->events->server, 0);
+	}
+}
+
 /* False when the client was closed. */
 static bool handle_line(struct stream_client *client, char *line, size_t length) {
 	yyjson_doc *doc = yyjson_read(line, length, 0);
@@ -241,7 +256,7 @@ static bool handle_line(struct stream_client *client, char *line, size_t length)
 	if (!yyjson_is_obj(root)) {
 		problem = "not a JSON object";
 	} else if (yyjson_equals_str(type, "watch")) {
-		client->watches = true;
+		start_watching(client);
 	} else if (!client->watches) {
 		problem = "the first message must be watch";
 	} else if (yyjson_equals_str(type, "do")) {

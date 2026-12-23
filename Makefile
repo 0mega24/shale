@@ -163,10 +163,12 @@ test-release: build-release ## Unit and contract suites on the release build
 test-render: build ## Blur render tests (needs a GPU render node)
 	$(DEV) $(MESON_TEST) --suite shale:render
 
-sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite
+sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and a leak check of a whole session
 	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
 	$(DEV) meson compile -C $(B)-asan
 	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:unit
+	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 \
+	  $(DEV) meson test -C $(B)-asan --print-errorlogs shale:stream_clients_1
 
 # 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
 test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
@@ -213,8 +215,8 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 ##@ Analysis (reports, not gates)
 .PHONY: size complexity dupes dupes-check cppcheck coverage iwyu bench
 # LOWPRIO=0, or other work on the machine changes the numbers more than it must.
-bench: build-release ## CPU per frame, and wakeups in an idle minute (LOWPRIO=0; docs/performance.md)
-	$(DEV) scripts/bench.py $(B)-release
+bench: build-release ## CPU per frame, and wakeups in an idle minute; ARGS=--effects: GPU per effect (LOWPRIO=0; docs/performance.md)
+	$(DEV) scripts/bench.py $(ARGS) $(B)-release
 
 size: ## Files and lines per area
 	@for area in src shalec test scripts docs; do \

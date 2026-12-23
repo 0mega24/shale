@@ -299,17 +299,14 @@ static void pile_settle(struct wl_array *pile) {
 static struct wlr_scene_tree *raise_toplevel(struct wl_array *pile,
 					     struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
-	struct shale_node *n = toplevel->node;
 	enum shale_fx_layer fx_layer = SHALE_FX_TILED_NORMAL;
-	if (n != NULL && n->state == NODE_FULLSCREEN) {
+	if (toplevel->state == NODE_FULLSCREEN) {
 		fx_layer = SHALE_FX_FULLSCREEN;
 	} else if (toplevel->scratchpad_entry != NULL) {
 		fx_layer = SHALE_FX_SCRATCHPAD;
 	} else {
-		bool floating =
-		    toplevel->floating_entry != NULL || (n != NULL && n->state == NODE_FLOATING);
-		enum shale_layer layer = n != NULL ? n->layer : LAYER_NORMAL;
-		if (floating) {
+		enum shale_layer layer = toplevel->layer;
+		if (toplevel->floating_entry != NULL || toplevel->state == NODE_FLOATING) {
 			fx_layer = layer == LAYER_BELOW	  ? SHALE_FX_FLOATING_BELOW
 				   : layer == LAYER_ABOVE ? SHALE_FX_FLOATING_ABOVE
 							  : SHALE_FX_FLOATING_NORMAL;
@@ -325,8 +322,8 @@ static struct wlr_scene_tree *raise_toplevel(struct wl_array *pile,
 }
 
 static void raise_tiled(struct wl_array *pile, struct shale_node *n, enum shale_layer layer) {
-	if (n->client != NULL && n->client->scene_tree != NULL && n->layer == layer &&
-	    n->state != NODE_FLOATING && n->client->scene_tree->node.enabled) {
+	if (n->client != NULL && n->client->scene_tree != NULL && n->client->layer == layer &&
+	    n->client->state != NODE_FLOATING && n->client->scene_tree->node.enabled) {
 		raise_toplevel(pile, n->client);
 	}
 }
@@ -369,8 +366,10 @@ static bool transient_child_of(struct shale_toplevel *child, struct shale_toplev
 	return false;
 }
 
-/* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. */
-static bool in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
+bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
+	if (toplevel == NULL) {
+		return false;
+	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	while (x != NULL && x != top->xwayland_surface) {
 		x = x->parent;
@@ -388,11 +387,15 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		struct shale_toplevel *top = entry->toplevel;
-		if (entry->desktop != d || top->node == NULL ||
-		    top->node->state != NODE_FULLSCREEN || (top->node->flags & NODE_FLAG_HIDDEN)) {
+		/* It covers the whole screen, also the desktops beside its own. */
+		bool here = entry->desktop == d || (d != NULL && shale_desktop_shown(d) &&
+						    shale_desktop_shown(entry->desktop) &&
+						    entry->desktop->monitor == d->monitor);
+		if (!here || top->node == NULL || top->state != NODE_FULLSCREEN ||
+		    (top->flags & NODE_FLAG_HIDDEN)) {
 			continue;
 		}
-		return in_family_of(toplevel, top) ? NULL : top;
+		return shale_toplevel_in_family_of(toplevel, top) ? NULL : top;
 	}
 	return NULL;
 }
@@ -405,8 +408,10 @@ static void raise_transient_children(struct wl_array *pile, struct wlr_scene_tre
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &parent->server->floating.entries, link) {
 		struct shale_toplevel *child = entry->toplevel;
-		if (child == parent || !child->node || !parent->node || !child->scene_tree ||
-		    !child->scene_tree->node.enabled || child->node->layer != parent->node->layer ||
+		/* A scratchpad window has no node: it is above each layer. */
+		if (child == parent || !child->node || !child->scene_tree ||
+		    !child->scene_tree->node.enabled ||
+		    (parent->node && child->layer != parent->layer) ||
 		    !transient_child_of(child, parent)) {
 			continue;
 		}
@@ -424,7 +429,7 @@ static void restack_floating(struct shale_server *server, struct wl_array *pile,
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
 		if (toplevel->node != NULL && toplevel->scene_tree != NULL &&
-		    toplevel->node->layer == layer && toplevel->scene_tree->node.enabled) {
+		    toplevel->layer == layer && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
 		}
@@ -435,7 +440,7 @@ static void raise_fullscreen_toplevels(struct shale_server *server, struct wl_ar
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN &&
+		if (toplevel->node != NULL && toplevel->state == NODE_FULLSCREEN &&
 		    toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
@@ -456,16 +461,15 @@ void shale_scene_restack(struct shale_server *server) {
 	restack_floating(server, &pile, LAYER_NORMAL);
 	restack_floating(server, &pile, LAYER_ABOVE);
 	struct shale_scratchpad_entry *scratch;
-	struct shale_toplevel *front = NULL; /* the one that was shown last */
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
 		if (scratch->toplevel->scene_tree != NULL &&
 		    scratch->toplevel->scene_tree->node.enabled) {
 			raise_toplevel(&pile, scratch->toplevel);
-			front = front == NULL ? scratch->toplevel : front;
 		}
 	}
-	if (front != NULL) {
-		raise_toplevel(&pile, front);
+	struct shale_toplevel *front = server->scratchpad.last_shown;
+	if (front != NULL && front->scene_tree != NULL && front->scene_tree->node.enabled) {
+		raise_transient_children(&pile, raise_toplevel(&pile, front), front, 0);
 	}
 	raise_fullscreen_toplevels(server, &pile);
 	pile_settle(&pile);
@@ -492,6 +496,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	if (m == NULL || m->desk == NULL) {
 		return;
 	}
+	shale_placement_share(server, m);
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		if (shale_desktop_shown(d)) {
 			relayout_desktop(server, d);

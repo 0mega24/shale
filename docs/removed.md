@@ -9,6 +9,25 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 Overview: letters and Space as keys of the mode `expose`
+
+Last commit with them: 357e153.
+Lost: in `expose`, `h/j/k/l` moved the choice and Space took it. They go to the search now, as each character does.
+The mode `switch` keeps them.
+Use instead: `ctrl+h/j/k/l` or the arrows, and Enter.
+Config change: none.
+Names: `Enter, Space or a click takes it`
+
+## 2026-12-23 The permanent move and the merge of an unplugged monitor
+
+Decision: roadmap.md, 2026-12-23. Last commit with them: 4d8bc83.
+Lost: the policy `move_to_fallback` left the desktops of a role on the fallback monitor when its own came back.
+It is now the same as `collapse`. A collapse no longer puts windows into the tree of the other desktop: the two
+desktops are side by side. The event `role_move_to_fallback` is not sent any more.
+Use instead: `group -m ROLE MONITOR` for a permanent move.
+Config change: none.
+Names: `EVENT_ROLE_MOVE_TO_FALLBACK` `"role_move_to_fallback` `shale_monitor_hand_over` `shale_monitor_restore_home` `adopt_placeholders`
+
 ## 2026-12-23 Overview: the workspace carousel and the Activities view
 
 Decision: roadmap.md, 2026-12-23. Last commit with them: 114063f.

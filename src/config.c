@@ -203,6 +203,7 @@ static const struct rule_option {
     {"monitor", CONFIG_STRING},
     {"state", CONFIG_CHOICE},
     {"layer", CONFIG_CHOICE},
+    {"above_overview", CONFIG_BOOL},
     {"follow", CONFIG_BOOL},
     {"focus", CONFIG_BOOL},
     {"sticky", CONFIG_BOOL},

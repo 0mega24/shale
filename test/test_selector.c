@@ -19,8 +19,6 @@ static struct shale_node *make_leaf(uint32_t id, struct wlr_box box) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->id = id;
 	n->rectangle = box;
-	n->state = NODE_TILED;
-	n->layer = LAYER_NORMAL;
 	return n;
 }
 
@@ -51,6 +49,7 @@ static void build_grid(struct shale_server *server) {
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
+	shale_scratchpad_init(server);
 	shale_monitor_init_single(server);
 	server->mon->session_suspended = true; /* live without an output */
 	server->mon->desk->root = root;
@@ -69,19 +68,11 @@ static void free_tree(struct shale_node *n) {
 }
 
 static void teardown(struct shale_server *server) {
-	struct shale_monitor *m = server->mon_head;
-	while (m != NULL) {
-		struct shale_monitor *next = m->next;
-		struct shale_desktop *d = m->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *dnext = d->next;
-			free_tree(d->root);
-			free(d);
-			d = dnext;
-		}
-		free(m);
-		m = next;
+	struct shale_desktop *d;
+	wl_list_for_each(d, &server->sections, line) {
+		free_tree(d->root);
 	}
+	shale_placement_finish(server);
 	shale_config_finish(server);
 }
 
@@ -147,11 +138,11 @@ static void test_directional_filter_is_applied_during_search(void) {
 	build_grid(&server);
 	struct shale_node floating_node = {
 	    .id = 5,
-	    .state = NODE_FLOATING,
 	    .rectangle = {60, 10, 20, 20},
 	};
 	struct shale_toplevel floating_toplevel = {
 	    .node = &floating_node,
+	    .state = NODE_FLOATING,
 	};
 	struct shale_floating_entry entry = {
 	    .toplevel = &floating_toplevel,
@@ -218,7 +209,8 @@ static void test_biggest_with_filter(void) {
 	struct shale_node *n = ipc_selector_resolve_node(&server, &big);
 	CHECK(n != NULL && n->id == 4);
 
-	se->state = NODE_FLOATING;
+	struct shale_toplevel window = {.node = se, .state = NODE_FLOATING};
+	se->client = &window;
 	struct ipc_selector big_tiled = sel_ref(SEL_BIGGEST);
 	big_tiled.filter_count = 1;
 	big_tiled.filters[0].filt = FILT_TILED;
@@ -231,7 +223,8 @@ static void test_negated_filter(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_node *se = shale_tree_find_node(&server, 4);
-	se->flags |= NODE_FLAG_URGENT;
+	struct shale_toplevel window = {.node = se, .flags = NODE_FLAG_URGENT};
+	se->client = &window;
 
 	struct ipc_selector s = sel_ref(SEL_FOCUSED);
 	s.filter_count = 1;
@@ -311,17 +304,12 @@ static void test_monitor_qualified_desktop_selector(void) {
 	struct shale_monitor *left = server.mon;
 	snprintf(left->desk->name, sizeof(left->desk->name), "3");
 
-	struct shale_monitor *right = calloc(1, sizeof(*right));
-	struct shale_desktop *right_two = calloc(1, sizeof(*right_two));
-	snprintf(right->name, sizeof(right->name), "desk-right");
+	struct shale_output out_left = {0}, out_right = {0};
+	shale_monitor_bind_output(&server, &out_left, "eDP-1", left->rectangle);
+	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
+								(struct wlr_box){200, 0, 200, 200});
+	struct shale_desktop *right_two = right->desk;
 	snprintf(right_two->name, sizeof(right_two->name), "2");
-	right_two->monitor = right;
-	right->desk = right_two;
-	right->desk_head = right_two;
-	right->desk_tail = right_two;
-	right->prev = left;
-	left->next = right;
-	server.mon_tail = right;
 
 	struct ipc_selector qualified = {
 	    .present = true,

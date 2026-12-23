@@ -11,7 +11,7 @@ from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 KINDS = {'screen': 'screens', 'workspace': 'workspaces', 'section': 'sections', 'window': 'windows',
-         'focus': 'focus', 'session': 'session'}
+         'focus': 'focus', 'session': 'session', 'card': 'cards', 'overview': 'overview'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
 HEAD = '''
 local function text(v)
@@ -24,6 +24,7 @@ local function text(v)
     return (#v > 0 and "[%s]" or "{%s}"):format(table.concat(parts, ","))
 end
 function named(objects)  -- a table by id is no list
+    if not objects then return nil end
     local names = {}
     for id, object in pairs(objects) do names[tostring(id)] = object end
     return names
@@ -103,7 +104,9 @@ def main():
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
                      lambda: session.ipc('desktop', '-l', 'monocle'), lambda: session.ipc('monitor', '-a', '2'),
                      lambda: session.ipc('desktop', '-f', '2'),
-                     lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second')):
+                     lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
+                     lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
+                     lambda: session.ipc('overview', 'close')):
             step()
             calls = hooks.lines()
             stream.do('query', '-M')
@@ -111,7 +114,7 @@ def main():
             for call in calls:
                 kind, new, old = call['kind'], call.get('new'), call.get('old')
                 told.add((kind, new is not None, old is not None))
-                if kind in ('focus', 'session'):
+                if kind in ('focus', 'session', 'overview'):
                     assert old == seen[kind], (old, seen[kind])
                     seen[kind] = new
                 else:
@@ -121,10 +124,11 @@ def main():
                         seen[kind][key] = new
             for kind, name in KINDS.items():
                 assert seen[kind] == plain(getattr(stream, name)), (kind, seen[kind], getattr(stream, name))
-            last = {call['kind']: call['all'] for call in calls}  # an earlier turn had another state
+            last = {call['kind']: call.get('all') for call in calls}  # an earlier turn had another state
             assert last == {kind: seen[kind] for kind in last}, last
         assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('section', True, True),
-                        ('screen', True, True), ('focus', True, True)}, told
+                        ('screen', True, True), ('focus', True, True), ('overview', True, False), ('overview', True, True),
+                        ('overview', False, True), ('card', True, False), ('card', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.
         good = 'on("window", function(new) log(new.title) end)'

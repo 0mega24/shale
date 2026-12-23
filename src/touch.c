@@ -173,10 +173,7 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 	struct shale_toplevel *toplevel =
 	    shale_window_at(server, lx, ly, &hit_surface, &hit_sx, &hit_sy);
 	if (toplevel == NULL) {
-		struct shale_monitor *m = shale_monitor_at(server, lx, ly);
-		if (m != NULL) {
-			shale_monitor_focus(server, m);
-		}
+		shale_monitor_press(server, lx, ly);
 	}
 	wlr_seat_pointer_notify_enter(server->seat, point->surface, sx, sy);
 	wlr_seat_pointer_notify_motion(server->seat, time_msec, sx, sy);
@@ -284,10 +281,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 			if (toplevel != NULL) {
 				shale_focus_toplevel(toplevel, surface);
 			} else {
-				struct shale_monitor *m = shale_monitor_at(server, lx, ly);
-				if (m != NULL) {
-					shale_monitor_focus(server, m);
-				}
+				shale_monitor_press(server, lx, ly);
 			}
 		}
 		wlr_seat_touch_notify_down(server->seat, surface, event->time_msec, event->touch_id,

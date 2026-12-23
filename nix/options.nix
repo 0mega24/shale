@@ -77,9 +77,16 @@ let
   text = types.attrsOf types.str;
   fields = options: types.submodule { inherit options; };
 
-  bind = fields {
+  action = {
     command = optional types.str "Shell command.";
     lua = optional types.lines "Body of a Lua function, in place of a command: `shale.run(\"node\", \"-f\", \"west\")`.";
+  };
+  orCommand = types.coercedTo types.str (command: {
+    inherit command;
+  });
+
+  bind = fields {
+    inherit (action) command lua;
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
@@ -252,15 +259,21 @@ in
         desktop = "2";
       }
     ] "`rule()`: window and layer rules, in this order.";
-    binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
+    binds = set (orCommand bind) {
       "super+Return" = "ghostty";
     } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
+    gestures = set (orCommand (fields action)) {
+      "swipe:3:left" = "shalec desktop -f next";
+    } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
     hooks = list hook [
       {
         on = "session";
         lua = ''if new.locked and not old.locked then shale.spawn("playerctl pause") end'';
       }
     ] "`on()`: Lua functions that shale calls after a change.";
+    commands = set types.lines {
+      gap = ''shale.run("config", "window_gap", args[1])'';
+    } "`command()`: Lua functions for `shalec lua NAME`, with the words after the name in `args`.";
     autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
     idle = list idle [
       {

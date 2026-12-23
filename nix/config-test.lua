@@ -62,8 +62,15 @@ bind("super+scroll_up", "shalec desktop -f prev")
 bind("super+w", (function()
 shale.run("node", "-f", "west")
 end))
+gesture("pinch:2:in", "shalec overview open")
+gesture("swipe:3:left", (function()
+shale.run("desktop", "-f", "next")
+end))
 on("window", (function(new, old)
 if not old then shale.spawn('true') end
+end))
+command("gap", (function(args)
+shale.run('config', 'window_gap', args[1])
 end))
 autostart({
   "latticectl start"

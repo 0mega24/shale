@@ -44,6 +44,7 @@ shale_lib_sources = files(
   'tablet.c',
   'monitor.c',
   'monitor_profile.c',
+  'placement.c',
   'workspace_group.c',
   'tree.c',
   'model_check.c',
@@ -66,6 +67,7 @@ shale_lib_sources = files(
   'config/lua_apply.c',
   'config/lua_bind.c',
   'config/lua_calls.c',
+  'config/lua_commands.c',
   'config/lua_errors.c',
   'config/lua_hooks.c',
   'config/lua_load.c',
@@ -119,7 +121,7 @@ shale_lib = static_library(
   'shale_lib',
   shale_lib_sources,
   dependencies: shale_deps,
-  link_with: shale_base,
+  link_with: [shale_base, shale_core],
 )
 
 shale_lib_dep = declare_dependency(

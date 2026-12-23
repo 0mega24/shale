@@ -68,13 +68,13 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 				free(top->floating_entry);
 				top->floating_entry = NULL;
 			}
-			top->node->state = entry->original_state;
+			top->state = entry->original_state;
 			shale_tree_reattach_toplevel_on_desktop(s, top, desktop);
 			shale_tree_relayout_monitor(s, desktop->monitor);
 		} else {
 			if (desktop && top->floating_entry) {
 				top->floating_entry->desktop = desktop;
-				shale_tree_drop_places(s, NULL);
+				shale_tree_drop_places(s);
 				shale_toplevel_set_visible(top,
 							   shale_node_drawn(desktop, top->node));
 			}
@@ -104,11 +104,11 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 			continue;
 		}
 		if (!entry->moving) {
-			entry->original_state = top->node->state;
+			entry->original_state = top->state;
 			entry->original_box = top->node->rectangle;
 			struct shale_desktop *d = shale_toplevel_desktop(top);
 			entry->original_desktop = d ? d->id : 0;
-			if (top->node->state == NODE_FULLSCREEN) {
+			if (top->state == NODE_FULLSCREEN) {
 				shale_tree_set_fullscreen(s, top, false);
 			}
 			if (!shale_tree_float_toplevel(s, top)) {

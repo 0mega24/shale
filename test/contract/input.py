@@ -7,11 +7,13 @@ import json
 import signal
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
+from stream import Stream  # noqa: E402
 
 HOME = (1290, 470)  # on the second screen, beside its window
 
@@ -368,6 +370,9 @@ FOCUS = [
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
     ('nor Escape, after a move of the choice', 'ipc overview open --mode expose; key 15; key 1',
      {'s': 'leave; enter 700 420'}),
+    ('nor a key without a bind, and no window gets it',
+     'ipc overview open --mode expose; hand: modifiers 4; key 25; hand: modifiers 0; ipc overview close',
+     {'s': 'leave; enter 700 420'}),
     ('a key in the overview does', 'ipc overview open --mode expose; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
     ('a new window in the place of a closed one, on a desktop of its own',
@@ -648,8 +653,8 @@ DRAGS = [
      'finger down 7 a 50 50; finger down 8 a 60 50; finger up 7; a: drag a; finger up 8',
      {'a': 'down 7 50 50; down 8 60 50; up 7; drag-cancelled; up 8'}),
     ('by pen, to another screen: the drag takes the pen as the pointer',
-     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; stylus up s 90 80; '
-     'stylus out s 90 80',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; settle; '
+     'stylus up s 90 80; stylus out s 90 80',
      {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; leave; drag-dropped; '
            'drag-finished; drag-cancelled',
       'b': 'drag-enter 60 60; drag-leave',
@@ -710,6 +715,12 @@ DRAGS = [
     ('the focus goes to another window in a drag and back: only one is active',
      'to a 50 50; press; a: drag a; node b -f; node a -f; settle; release',
      {'a': 'enter 50 50; press; leave; drag-cancelled; enter 50 50'}),
+    ('a drag out of a menu: it is still one after the drag, and a click on another window closes it',
+     'to a 50 50; press; release; a: popup menu a 100 100 40 40 grab; to a 110 110; press; a: drag menu; '
+     'to b 60 60; settle; release; heard a drag-cancelled; to b 70 60; press; release',
+     {'a': 'press; release; mapped menu; leave; enter menu 10 10; press menu; leave menu; drag-dropped; '
+           'drag-finished; drag-cancelled; closed menu; unfocus',
+      'b': 'drag-enter 60 60; drop text/plain; drag-leave; focus; enter 70 60'}),
 ]
 
 
@@ -791,7 +802,12 @@ LAUNCHER = [
     ('t: open t; t: close t', 'b'), ('node h -f; t: open t', 't'), ('t: open t; node h -f', 'h'),
     ('t: open t; ipc desktop -f HEADLESS-1/away', 'h'), ('node h -f; ipc rule -a t desktop=away; t: open t', 'h'),
     ('ipc rule -a t desktop=away follow=on; t: open t', 't'), ('ipc rule -a t hidden=on; t: open t', 'b'),
-    ('node b -t fullscreen; t: open t; node b -t tiled', 'b')]
+    ('node b -t fullscreen; t: open t; node b -t tiled', 'b'),
+    # A press on the layer: a capture tool takes its picture with it
+    ('ipc scratchpad toggle pad; move 100 10; press; release', 'd'),
+    ('ipc scratchpad toggle pad; ipc monitor -f HEADLESS-2', 's'), ('ipc scratchpad toggle pad; ipc desktop -f HEADLESS-1/empty', None)]
+if FAKES:
+    LAUNCHER += [('ipc scratchpad toggle pad; fake panel HEADLESS-1; fake touch down 7 0.1 0.01; fake touch up 7', 'd')]
 
 
 # A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
@@ -839,7 +855,12 @@ def launcher(stage):
                 assert got == [top], f'{opened}, before {layer} of {closed} closes: {got} has the keyboard, not {top}'
                 stage.do(f'{layer}: close {layer}')
             got = typed()
-            assert got == [want], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+            assert got == [want][:want is not None], f'{opened}, close {closed}: {got} has the keyboard, not {want}'
+            stream = Stream(stage)
+            stream.apply()
+            stream.close()
+            shown = any(w['visible'] for w in stream.windows.values() if w['app_id'] == 'd')
+            assert shown == (want == 'd'), f'{opened}, close {closed}: the scratchpad window is {"" if shown else "not "}visible'
             if 't' in stage.windows():
                 stage.do('t: close t')
     # A window that gets the keyboard ends the wait: the next launcher does not bring the old request back.
@@ -966,6 +987,56 @@ def settings():
         assert MOUSE not in devices()
 
 
+# --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard
+def dialogs():
+    with Stage() as stage:
+        stage.x11_display()
+        three(stage)
+        wrong = []
+        for program, kind in (('WAYLAND_CLIENT_BIN', 'child'), ('WAYLAND_CLIENT_BIN', 'modal'), ('X11_TEST_CLIENT_BIN', 'child')):
+            pad = stage.start('pad', *(['pointer'] if program[0] == 'W' else []), program=program)
+
+            def state():
+                stream = Stream(stage)
+                stream.apply()
+                stream.close()
+                names = {int(key): w['app_id'] for key, w in stream.windows.items()}
+                return names.get(stream.focus['window']), any(w['visible'] for w in stream.windows.values() if w['app_id'] == 'pad')
+
+            def check(what, focus, visible):
+                end = time.monotonic() + 2  # X11 clients hear of the focus later
+                while (got := state()) != (focus, visible) and time.monotonic() < end:
+                    stage.settle()
+                if got != (focus, visible):
+                    wrong.append(f'{program} {kind}, {what}: (focus, visible) is {got}, not {(focus, visible)}')
+
+            def above():
+                stage.forget()
+                stage.do('to dialog 60 60; press; release')
+                stage.until(lambda: any(e.startswith('press') for e in pad.events), 'a press')
+                if not any(e.startswith('press dialog') for e in pad.events):
+                    wrong.append(f'{program} {kind}: the dialog is not above its window: {pad.events}')
+
+            stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; ipc scratchpad toggle pad')
+            check('toggled', 'pad', True)
+            stage.do(f'pad: open dialog {kind} pad')
+            check('a dialog opens', 'dialog', True)
+            above()
+            stage.do('pad: open second child dialog')
+            check('a dialog of the dialog', 'second', True)
+            stage.do('pad: close second; node b -f')
+            check('another window gets the focus', 'b', False)
+            stage.do('ipc scratchpad toggle pad')
+            check('toggled again', 'dialog' if kind == 'modal' else 'pad', True)
+            stage.do('node dialog -f')
+            check('back to the dialog', 'dialog', True)
+            above()
+            stage.do('pad: close dialog')
+            check('the dialog closes', 'pad', True)
+            stage.do('pad: close pad')
+        assert not wrong, '\n'.join(wrong)
+
+
 # --- triggers: a binding of a button, of a scroll and of a switch. The combo, the steps, what a gets, and how often
 # the command runs. A wheel moves 15 and 120 for each step.
 SUPER_DOWN, SUPER_UP = 'hand: modifiers 64', 'hand: modifiers 0'
@@ -1033,6 +1104,77 @@ def triggers():
             if 'unbind' not in steps:
                 stage.ipc('wm', '--unbind', combo)
         stage.do('fake unplug')
+
+
+# --- gestures: what a gesture() takes and what goes on to the window. The steps, what a gets, and what runs
+def swipe(dx, dy, fingers=3, end='end'):
+    return f'fake swipe begin {fingers}; fake swipe update {dx} {dy}; fake swipe update {dx} {dy}; fake swipe {end}'
+
+
+def pinch(scale, fingers=2):
+    return f'fake pinch begin {fingers}; fake pinch update 1 0 {scale}; fake pinch end'
+
+
+GESTURES = [
+    ('to the left', swipe(-60, 5), '', 'left'),
+    ('once, also when it goes on', f'{swipe(-60, 5).removesuffix("; fake swipe end")}; fake swipe update -200 0; fake swipe end',
+     '', 'left'),
+    ('a short one does nothing', swipe(-20, 5), '', ''),
+    ('nor a short one that is cancelled', swipe(20, 5, end='cancel'), '', ''),
+    ('another direction is for the window, with all of its movement', swipe(5, 60),
+     'swipe 3; swipe-by 10 120; swipe-end', ''),
+    ('also a short one', swipe(1, 10), 'swipe 3; swipe-by 2 20; swipe-end', ''),
+    ('and the rest of it', f'{swipe(5, 60).removesuffix("; fake swipe end")}; fake swipe update 1 2; fake swipe end',
+     'swipe 3; swipe-by 10 120; swipe-by 1 2; swipe-end', ''),
+    ('another number of fingers too, at once', swipe(-60, 5, fingers=4),
+     'swipe 4; swipe-by -60 5; swipe-by -60 5; swipe-end', ''),
+    ('fingers together', pinch(.7), '', 'in'),
+    ('fingers apart are for the window', pinch(1.5), 'pinch 2; pinch-by 1 0 1.5 30; pinch-end', ''),
+    ('a hold is for the window', 'fake hold begin; fake hold end', 'hold 3; hold-end', ''),
+    ('a function', swipe(60, 5), '', 'right'),
+    ('in the overview', f'ipc overview open; {swipe(-60, 5)}; ipc overview close', 'leave; enter 30 30', 'left'),
+    ('not in a locked session', f'hand: lock; heard hand locked; {swipe(-60, 5)}; hand: unlock', 'leave; enter 30 30', ''),
+    ('nor when the lock comes in it',
+     'fake swipe begin; fake swipe update -60 5; hand: lock; heard hand locked; fake swipe update -60 5; '
+     'hand: unlock; fake swipe update -60 5; fake swipe end', 'leave; enter 30 30', ''),
+    ('nor while the pointer moves a window', f'{SUPER_DOWN}; press; {swipe(-60, 5)}; release; {SUPER_UP}', None, ''),
+    ('one over IPC', f'ipc wm --bind swipe:3:down -- sh -c $SAY_DOWN; {swipe(5, 60)}', '', 'down'),
+    ('and without it', f'ipc wm --unbind swipe:3:down; {swipe(5, 60)}', 'swipe 3; swipe-by 10 120; swipe-end', ''),
+]
+
+
+def gestures():
+    lines = '\n'.join(f'gesture("{name}", {action})' for name, action in (
+        ('swipe:3:left', '"echo left >$BOUND"'), ('pinch:2:in', '"echo in >$BOUND"'),
+        ('swipe:3:right', 'function() shale.spawn("echo right >$BOUND") end')))
+    with Stage(lines + '\nbind("F12", "echo end >$BOUND")') as stage:
+        three(stage, 'pointer', 'gestures')
+        stage.named['hand'] = stage.hand
+        def keys():
+            return [b['keys'] for b in json.loads(stage.ipc('wm', '--binds')) if b['keys'] != 'super+Tab']
+        assert keys() == ['swipe:3:left', 'pinch:2:in', 'swipe:3:right', 'F12']
+        ran = []
+        for what, steps, want, runs in GESTURES:
+            stage.do('to a 30 30; forget')
+            if '$SAY_DOWN' in steps:
+                stage.ipc('wm', '--bind', 'swipe:3:down', '--', 'sh', '-c', 'echo down >$BOUND')
+                steps = steps.split('; ', 1)[1]
+            stage.do(steps)
+            if want is not None:
+                stage.expect(what, a=want, hand='locked' if 'locked' in steps else '')
+            ran += [runs.encode()] if runs else []
+            stage.wait(lambda: len(stage.bound) >= len(ran), f'the command of: {what}')
+            stage.key(88)
+            ran.append(b'end')
+            stage.wait(lambda: len(stage.bound) >= len(ran), f'the end of: {what}')
+            assert stage.bound == ran, f'{what}: {stage.bound}, not {ran}'
+        # A name that is none is an error of the config, and the others stay.
+        for bad in ('swipe:2:left', 'swipe:3:in', 'pinch:3:left', 'hold:3', 'F11'):
+            (stage.path/'config/shale/init.lua').write_text(f'gesture("{bad}", "true")\ngesture("swipe:4:up", "true")')
+            stage.signal(signal.SIGUSR1)
+            errors = json.loads(stage.ipc('wm', '-d'))['config_errors']
+            assert len(errors) == 1 and f"gesture('{bad}'): no such gesture" in errors[0], errors
+            assert keys() == ['swipe:4:up'], bad
 
 
 # --- changes: what the pointer or the client does to the window under the pointer
@@ -1161,6 +1303,7 @@ def focus():
 
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
-          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'touch': touch_and_pen, 'panels': panels,
-          'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers}
+          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': dialogs, 'touch': touch_and_pen,
+          'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
+          'gestures': gestures}
 TABLES[sys.argv[1]]()

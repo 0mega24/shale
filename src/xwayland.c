@@ -142,8 +142,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_keyboard_enter(server, NULL);
 		struct wlr_xwayland_surface *x11_parent = toplevel->xwayland_surface->parent;
 		struct shale_toplevel *parent = x11_parent != NULL ? x11_parent->data : NULL;
-		if (parent != NULL && parent->node != NULL &&
-		    (parent->node->flags & NODE_FLAG_HIDDEN)) {
+		if (parent != NULL && parent->node != NULL && (parent->flags & NODE_FLAG_HIDDEN)) {
 			shale_refocus(server); /* nobody asked for the hidden parent */
 		} else if (parent != NULL) {
 			shale_toplevel_activate_visible(parent);
@@ -335,7 +334,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		configure_x11(toplevel->server, x, event->x, event->y, event->width, event->height);
 		return;
 	}
-	if (toplevel->node->state != NODE_FLOATING || toplevel->maximized) {
+	if (toplevel->state != NODE_FLOATING || toplevel->maximized) {
 		/* Shale owns this box: tell the one client that asked, with no layout pass. */
 		struct wlr_box box = toplevel->node->rectangle;
 		int bw = shale_toplevel_border_width(toplevel);
@@ -417,6 +416,7 @@ static void xwayland_surface_set_title(struct wl_listener *listener, void *data)
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
 	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
+	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -425,6 +425,7 @@ static void xwayland_surface_set_class(struct wl_listener *listener, void *data)
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_class);
 	shale_private_update(toplevel->server);
 	shale_events_mark_window(toplevel);
+	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -437,7 +438,7 @@ static void xwayland_surface_set_parent(struct wl_listener *listener, void *data
 static void xwayland_surface_size_hints(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_size_hints);
-	if (!top->node || top->node->state != NODE_FLOATING || top->maximized) {
+	if (!top->node || top->state != NODE_FLOATING || top->maximized) {
 		return;
 	}
 	int bw = shale_toplevel_border_width(top);
@@ -459,7 +460,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 	if (!top->node || top->xwayland_surface->override_redirect) {
 		return;
 	}
-	if (top->node->state == NODE_FLOATING && !top->maximized) {
+	if (top->state == NODE_FLOATING && !top->maximized) {
 		/* Preserve client geometry across decoration changes, including
 		 * pending ConfigureRequests, instead of interpreting the old
 		 * outer box as content. */
@@ -551,7 +552,7 @@ static void xwayland_surface_geometry(struct wl_listener *listener, void *data) 
 static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_move);
-	if (top->node && top->node->state == NODE_FLOATING &&
+	if (top->node && top->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_MOVE, top, 0);
 	}
@@ -559,7 +560,7 @@ static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 static void xwayland_surface_resize(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *top = wl_container_of(listener, top, request_resize);
 	struct wlr_xwayland_resize_event *event = data;
-	if (top->node && top->node->state == NODE_FLOATING &&
+	if (top->node && top->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_RESIZE, top, event->edges);
 	}

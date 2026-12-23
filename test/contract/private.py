@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """A window with the rule capture=off is on the screen and black in each picture of it (shale-t26a.7)."""
 import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -19,7 +21,7 @@ config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] 
 
 class Screens(Stage):
     def __init__(self):
-        super().__init__(CONFIG)
+        super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='3')
         if FAKES:  # the release build takes no shim: there only the pictures are tested
             self.env['LD_PRELOAD'] += ':' + os.environ['SCREEN_MEMORY_SO']
             self.env['SCREEN_MEMORY'] = str(self.path)
@@ -65,6 +67,12 @@ class Screens(Stage):
         width, height = round(box['width'] * scale), round(box['height'] * scale)
         return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
                 '270': (height - y - h, x, h, w)}[monitor['transform']]
+
+    def still(self):
+        """No screen draws any more."""
+        before = None
+        while before != (before := self.query('--perf')['screens']):
+            time.sleep(.2)
 
     def box(self, name, dx=0, dy=0, w=20, h=20):
         x, y = self.at(name, dx, dy)
@@ -192,8 +200,29 @@ def copies(stage, x):
     assert f'watch {RIGHT} {WHITE}' not in recorder.events, recorder.events
     stage.ipc('rule', '-r', 'all')
     stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the mirror in the recording')
+    # A busy recorder misses a frame. It gets the last picture when it asks, also when nothing draws any more
+    recorder('sync')
+    stage.still()
+    os.kill(recorder.process.pid, signal.SIGSTOP)
+    stage.ipc('rule', '-a', 'x', 'capture=off')
+    stage.still()
+    stage.ipc('rule', '-r', 'all')
+    stage.still()
+    os.kill(recorder.process.pid, signal.SIGCONT)
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {BLACK}'), 'the picture that the busy recorder waited for')
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the picture that the busy recorder missed')
     stage.ipc('monitor', RIGHT, '--mirror', 'off')
     recorder.kill()
+
+    # Alone on its screen, without the pointer, a window can be the frame itself. That is no picture for a mirror
+    stage.ipc('monitor', RIGHT, '--mirror', LEFT)
+    stage.move(stage.width - 100, 300)
+    alone = stage.open('alone')
+    stage.node('alone', '-t', 'fullscreen')
+    stage.settle()
+    alone('blink', 'alone')
+    if FAKES:
+        stage.until(lambda: stage.shown(RIGHT, 41, 41, 6, 6) == WHITE, 'the mirror to show the fullscreen window')
 
 
 def neighbours(stage, x):
@@ -220,6 +249,29 @@ def neighbours(stage, x):
             assert len(colors) == 1 and (colors == {BLACK}) == black, f'glass {what}, xray {xray}: {colors}'
             assert not FAKES or stage.shown(LEFT, *area) != BLACK, f'glass {what} on the screen'
     c('close', 'c')
+
+
+def memory(stage, x):
+    """A client that got the memory of a picture reads it while shale draws later pictures into it."""
+    a = stage.open('a', fixed=True)
+    stage.do('node a -v 300 0')
+    recorder = stage.client()
+    recorder('watch', LEFT, *map(str, stage.box('a')))
+    width, height = (stage.windows()['x']['rectangle'][k] for k in ('width', 'height'))
+    readers = [subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], LEFT, '--export', '--until-changed', '--area',
+                                 *map(str, stage.box('x', 0, 0, width, height))], env=stage.env, stdout=subprocess.PIPE,
+                                text=True) for _ in range(3)]
+    for reader in readers:
+        assert reader.stdout.readline().startswith('captured')
+        assert reader.stdout.readline() == f'color {BLACK}\n'
+    for _ in range(200):
+        a('draw', 'a')
+        stage.wait(lambda: a.take('frame a'), 'a frame')
+    ended = [reader.stdout.readline().strip() for reader in readers if reader.poll() is not None]
+    for reader in readers:
+        reader.kill()
+        reader.wait()
+    assert not ended, f'private pixels in the memory of a picture: {ended}'
 
 
 def shapes(stage, x):
@@ -251,7 +303,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, BLACK, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, neighbours, shapes, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, neighbours, memory, shapes, ends)}
 
 
 def main(stage, part):

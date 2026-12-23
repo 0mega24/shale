@@ -30,18 +30,13 @@ static void server_init(struct shale_server *server) {
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
+	shale_monitor_profile_store_init(server);
+	shale_workspace_group_store_init(server);
 	shale_monitor_init_single(server);
 }
 
 static void server_finish(struct shale_server *server) {
-	for (struct shale_monitor *m = server->mon_head, *next; m != NULL; m = next) {
-		next = m->next;
-		for (struct shale_desktop *d = m->desk_head, *dnext; d != NULL; d = dnext) {
-			dnext = d->next;
-			free(d);
-		}
-		free(m);
-	}
+	shale_placement_finish(server);
 	shale_config_finish(server);
 }
 
@@ -174,10 +169,10 @@ static void terse_catalogue(void) {
 	struct shale_server server = {0};
 	server_init(&server);
 	shale_monitor_add_desktop(&server, server.mon, "web");
-	struct shale_toplevel top = {0};
-	struct shale_node leaf = {.client = &top,
-				  .state = NODE_FLOATING,
-				  .flags = NODE_FLAG_URGENT | NODE_FLAG_LOCKED | NODE_FLAG_MARKED};
+	struct shale_toplevel top = {.state = NODE_FLOATING,
+				     .flags =
+					 NODE_FLAG_URGENT | NODE_FLAG_LOCKED | NODE_FLAG_MARKED};
+	struct shale_node leaf = {.client = &top};
 	top.node = &leaf;
 	server.mon->desk->root = &leaf;
 	server.mon->desk->layout = DESKTOP_MONOCLE;
@@ -268,8 +263,6 @@ static void terse_catalogue(void) {
 	    {{.type = EVENT_ROLE_PARK, .monitor_id = 2, .str_val = "main"}, "role_park 0x2 main"},
 	    {{.type = EVENT_ROLE_COLLAPSE, .monitor_id = 2, .str_val = "main"},
 	     "role_collapse 0x2 main"},
-	    {{.type = EVENT_ROLE_MOVE_TO_FALLBACK, .monitor_id = 2, .str_val = "main"},
-	     "role_move_to_fallback 0x2 main"},
 	    {{.type = EVENT_ROLE_RESTORE, .monitor_id = 2, .str_val = "main"},
 	     "role_restore 0x2 main"},
 	};

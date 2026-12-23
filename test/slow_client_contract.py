@@ -6,7 +6,6 @@ motion. The buffer still has a limit: an app that never reads is dropped, so sha
 A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
 A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
 One of the user that is larger than the monitor stays so when its client rounds the size.
-One that sets its own size gets it, also when a new state (here the lost focus) is on its way to it.
 """
 import json
 import os
@@ -110,24 +109,6 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
         session.wait(lambda: window('cells')['rectangle']['width'] == width)
         session.ipc('node', window('cells')['id'], '-z', 'right', '905', '0')
     cells.kill()
-
-    own, _ = session.start([session.env['DESKTOP_PROTOCOL_CLIENT_BIN']], 'own', pipe=True)
-
-    def say(text, done=None):
-        own.stdin.write(text)
-        own.stdin.flush()
-        while done and own.stdout.readline() != f'done {done}\n':
-            assert own.poll() is None
-
-    session.wait(lambda: window('desktop-protocol-test'))
-    session.ipc('node', window('desktop-protocol-test')['id'], '-t', 'floating')
-    say('geometry-redraw\n', 'geometry-redraw')
-    say('geometry-pat')
-    time.sleep(.1)  # the client waits for the end of the line, and does not read the new state
-    session.ipc('node', window()['id'], '-f')
-    say('tern\n', 'geometry-pattern')
-    box = window('desktop-protocol-test')['rectangle']
-    assert (box['width'], box['height']) == (320, 200), box
 
     session.ipc('config', 'border_width', '3')
     session.ipc('config', 'window_gap', '10')

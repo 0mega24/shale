@@ -6,16 +6,20 @@
  * - panel OUTPUT: the screen that the touch panel belongs to; without a name: not known
  * - pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for each axis
  * - pad attach, pad ring
- * - swipe|pinch|hold begin|update|end
+ * - swipe|pinch|hold begin FINGERS|end|cancel, swipe|pinch update DX DY SCALE; each number has a
+ * default
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
  * - lid|tablet_mode on|off
- * - unplug: the panel, the pen, the pad and the lid go away */
+ * - unplug: the panel, the pen, the pad and the lid go away
+ * - clock SECONDS: so much later for shale, not for the libraries: their timers stay right */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/auxv.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <wayland-server-core.h>
@@ -36,6 +40,26 @@ static struct wlr_switch lid;
 static struct wlr_backend *first_backend;
 static struct wlr_tablet_tool pen = {
     .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
+
+static time_t later; /* seconds */
+
+int clock_gettime(clockid_t id, struct timespec *t) {
+	static int (*real)(clockid_t, struct timespec *);
+	if (real == NULL) {
+		*(void **)&real = dlsym(RTLD_NEXT, "clock_gettime");
+	}
+	Dl_info caller, shale;
+	int result = real(id, t);
+	if (id == CLOCK_MONOTONIC && later != 0 && dladdr(__builtin_return_address(0), &caller) &&
+	    dladdr((void *)getauxval(AT_ENTRY), &shale) && caller.dli_fbase == shale.dli_fbase) {
+		t->tv_sec += later;
+	}
+	return result;
+}
+
+/* The shims are for shale alone. A command that it starts takes the /bin/sh of the host, and that
+ * can have an older libc than the shims need. */
+__attribute__((constructor)) static void keep_from_children(void) { unsetenv("LD_PRELOAD"); }
 
 static void touch(const char *what, int id, double x, double y) {
 	if (strcmp(what, "down") == 0) {
@@ -97,18 +121,29 @@ static void pen_do(const char *what, double x, double y) {
 #define GESTURE(kind, ...)                                                                         \
 	do {                                                                                       \
 		struct wlr_pointer_##kind##_begin_event begin = {                                  \
-		    .pointer = &touchpad, .time_msec = 10, .fingers = 3};                          \
-		struct wlr_pointer_##kind##_end_event end = {.pointer = &touchpad,                 \
-							     .time_msec = 12};                     \
+		    .pointer = &touchpad, .time_msec = 10, .fingers = fingers};                    \
+		struct wlr_pointer_##kind##_end_event end = {                                      \
+		    .pointer = &touchpad, .time_msec = 12, .cancelled = what[0] == 'c'};           \
 		if (strcmp(what, "begin") == 0) {                                                  \
 			wl_signal_emit_mutable(&touchpad.events.kind##_begin, &begin);             \
-		} else if (strcmp(what, "end") == 0) {                                             \
+		} else if (strcmp(what, "end") == 0 || strcmp(what, "cancel") == 0) {              \
 			wl_signal_emit_mutable(&touchpad.events.kind##_end, &end);                 \
 		}                                                                                  \
 	} while (0)
 
-static void gesture(char kind, const char *what) {
+struct gesture_numbers {
+	double dx, dy, scale;
+};
+
+static void gesture(char kind, const char *what, struct gesture_numbers by) {
 	bool step = strcmp(what, "update") == 0;
+	uint32_t fingers = 3;
+	if (!step && by.dx > 0) {
+		fingers = (uint32_t)by.dx;
+	}
+	if (by.dx == 0 && by.dy == 0 && by.scale == 0) {
+		by = (struct gesture_numbers){2.5, -1, 1.5};
+	}
 	if (kind == 's') {
 		GESTURE(swipe);
 	} else if (kind == 'p') {
@@ -117,13 +152,13 @@ static void gesture(char kind, const char *what) {
 		GESTURE(hold);
 	}
 	struct wlr_pointer_swipe_update_event swipe = {
-	    .pointer = &touchpad, .time_msec = 11, .fingers = 3, .dx = 2.5, .dy = -1};
+	    .pointer = &touchpad, .time_msec = 11, .fingers = 3, .dx = by.dx, .dy = by.dy};
 	struct wlr_pointer_pinch_update_event pinch = {.pointer = &touchpad,
 						       .time_msec = 11,
 						       .fingers = 3,
-						       .dx = 2.5,
-						       .dy = -1,
-						       .scale = 1.5,
+						       .dx = by.dx,
+						       .dy = by.dy,
+						       .scale = by.scale,
 						       .rotation = 30};
 	if (step && kind == 's') {
 		wl_signal_emit_mutable(&touchpad.events.swipe_update, &swipe);
@@ -197,8 +232,10 @@ static void run_line(const char *line) {
 		wlr_tablet_pad_finish(&pad);
 		wlr_touch_finish(&panel);
 		wlr_switch_finish(&lid);
+	} else if (strcmp(device, "clock") == 0) {
+		later += strtol(what, NULL, 10);
 	} else {
-		gesture(device[0], what);
+		gesture(device[0], what, (struct gesture_numbers){a, b, c});
 	}
 }
 
