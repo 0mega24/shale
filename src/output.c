@@ -678,12 +678,13 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		output->lock_frame_pending = true;
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
 	}
-	shale_syncobj_track_scene(output->server);
 	shale_fx_blur_prepare_output(output);
 	bool needs_render =
 	    output->scene_output != NULL && wlr_scene_output_needs_frame(output->scene_output);
 	uint64_t damage_px = 0;
 	if (needs_render) {
+		/* A buffer that is new in the scene always has damage. */
+		shale_syncobj_track_scene(output->server);
 		int n = 0;
 		const pixman_box32_t *rects = pixman_region32_rectangles(
 		    &output->scene_output->WLR_PRIVATE.pending_commit_damage, &n);
