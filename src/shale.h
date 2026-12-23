@@ -312,7 +312,7 @@ struct shale_floating_entry {
 	char home[SHALE_MONITOR_IDENTITY_SIZE];
 
 	/* Its place there and the one it got on the other monitor, each from the corner of that
-	 * monitor, for each box of floating_boxes. */
+	 * monitor, for each box of shale_floating_boxes. */
 	struct wlr_box home_boxes[SHALE_FLOATING_BOXES], guest_boxes[SHALE_FLOATING_BOXES];
 };
 
@@ -1271,6 +1271,8 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 /* Put m back in the top-left-first order after its position changed. */
 void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+/* Each place that a floating window has or returns to. */
+void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
 				  struct wlr_box *box);

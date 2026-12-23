@@ -1059,13 +1059,21 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		floating->desktop = dest;
 		floating->home[0] = '\0'; /* the same for the monitor it came from */
 		shale_tree_drop_places(server, NULL);
-		struct wlr_box box = n->rectangle;
 		struct wlr_box src_box = shale_desktop_layout_rect(src);
 		struct wlr_box dest_box = shale_desktop_layout_rect(dest);
-		box.x += dest_box.x - src_box.x;
-		box.y += dest_box.y - src_box.y;
-		box = n->state == NODE_FULLSCREEN ? shale_desktop_full_rect(dest)
-						  : fit_box_to_bounds(box, dest_box);
+		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
+		shale_floating_boxes(toplevel, boxes);
+		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
+			boxes[i]->x += dest_box.x - src_box.x;
+			boxes[i]->y += dest_box.y - src_box.y;
+			*boxes[i] = fit_box_to_bounds(*boxes[i], dest_box);
+		}
+		struct wlr_box box = n->rectangle;
+		if (n->state == NODE_FULLSCREEN) {
+			box = shale_desktop_full_rect(dest);
+		} else if (toplevel->maximized) {
+			box = dest_box;
+		}
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 		shale_effects_apply_toplevel(toplevel);
