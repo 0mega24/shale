@@ -264,8 +264,9 @@ bool shale_monitor_live(const struct shale_monitor *m);
 /* The live monitor that shows t, or NULL. */
 struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
-/* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
- * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
+/* The last step of a hotplug or workspace change. A focused window still on screen keeps the
+ * keyboard and its monitor is the focused one; else a live monitor is, with a window it shows or
+ * none. */
 void shale_refocus(struct shale_server *server);
 /* shale_refocus, only when no monitor shows the focused window: the focused monitor stays. */
 void shale_refocus_hidden(struct shale_server *server);

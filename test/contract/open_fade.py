@@ -21,21 +21,21 @@ SLIDE = f'profile("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "
 NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
 PLACE = f'profile("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
 FULLSCREEN = ['node', 'ID', '-t', 'fullscreen']
-BACK = ['desktop', '-f', '1']
+BACK = ['subspace', '-f', '1']
 MOVE = ['node', 'ID', '-v', '20', '0']
-# name: profile, state of the window, change in the open fade, changes after a switch of the desktop
-# (None waits for the end of the hide), the desktop that then has the window (it is visible only on
+# name: profile, state of the window, change in the open fade, changes after a switch of the subspace
+# (None waits for the end of the hide), the subspace that then has the window (it is visible only on
 # the one on screen)
 CASES = {
     'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
     'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
     'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], '1'),
-    'sent': (FADE, 'tiled', None, [['node', 'ID', '-d', '2']], '2'),
-    'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-d', '2']], '2'),
+    'sent': (FADE, 'tiled', None, [['node', 'ID', '-w', '2']], '2'),
+    'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-w', '2']], '2'),
     'floating, no animation': (NONE, 'floating', None, [MOVE], '1'),
     'fullscreen': (FADE, 'floating', FULLSCREEN, [['node', 'ID', '-t', 'floating']], '1'),
     'fullscreen in the hide, back': (PLACE, 'floating', None, [FULLSCREEN, BACK], '1'),
-    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['desktop', '-f', '2'], None, BACK], '1'),
+    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['subspace', '-f', '2'], None, BACK], '1'),
 }
 
 
@@ -92,7 +92,7 @@ def run(slower, name, profile, state, change, late, owner):
             wait_until(lambda: shown()[0] == (0, 255, 0), wait, lambda: f'full opacity, last {shown()}')
             if not late:
                 return
-            shalec('desktop', '-f', '2')
+            shalec('subspace', '-f', '2')
             if profile != NONE:
                 in_fade(wait_until(lambda: 255 - shown()[0][1], desc='the hide'))
             for command in late:
@@ -104,7 +104,7 @@ def run(slower, name, profile, state, change, late, owner):
             wait_until(lambda: shown()[0] == color, wait, lambda: f'{color} on {owner}, last {shown()}')
             if BACK in late:  # the client draws 100x100, which stays in the center of the window
                 wait_until(lambda: around() == [(0, 0, 0), color, color, (0, 0, 0)], 3, lambda: f'the new box, last {around()}')
-            assert window()['desktop']['name'] == owner, window()['desktop']
+            assert window()['subspace']['name'] == owner, window()['subspace']
         finally:
             if client:
                 client.kill()

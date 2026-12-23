@@ -61,7 +61,7 @@ def check(screens_of, more=(), waits=()):
         # One key shows a workspace on each of its screens, and leaves the others alone.
         for name in ALL:
             was = {s['screen']: s['name'] for s in stream.sections.values() if s['shown']}
-            session.ipc('group', '-a', name)
+            session.ipc('workspace', '-a', name)
             session.ipc('query', '-M')
             stream.catch_up()
             names = {s['id']: s['name'] for s in stream.screens.values()}

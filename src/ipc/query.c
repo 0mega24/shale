@@ -118,7 +118,7 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root) {
 	struct strbuf sb;
 	sb_init(&sb);
-	sb_append(&sb, "{\"version\":3,\"type\":\"tree\",\"root\":");
+	sb_append(&sb, "{\"version\":4,\"type\":\"tree\",\"root\":");
 	append_node(&sb, server, root);
 	sb_append(&sb, "}");
 	return sb.data;
@@ -156,7 +156,7 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 		const char *make = identity.make, *model = identity.model,
 			   *serial = identity.serial;
 		sb_appendf(&sb,
-			   "{\"version\":3,\"type\":\"monitor\",\"id\":\"0x%"
+			   "{\"version\":4,\"type\":\"monitor\",\"id\":\"0x%"
 			   "x\",\"name\":",
 			   m->id);
 		const char *name = connector;
@@ -202,7 +202,7 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 			sb_append(&sb, ",");
 		}
 		first = false;
-		sb_append(&sb, "{\"version\":3,\"type\":\"monitor\",\"id\":null,"
+		sb_append(&sb, "{\"version\":4,\"type\":\"monitor\",\"id\":null,"
 			       "\"name\":");
 		json_escape_append(&sb, o->name);
 		sb_append(&sb, ",\"connector\":");
@@ -378,7 +378,7 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 	} else {
 		sb_append(sb, "null");
 	}
-	sb_append(sb, ",\"desktop\":");
+	sb_append(sb, ",\"subspace\":");
 	if (d != NULL) {
 		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", d->id);
 		const char *name = "0";
@@ -438,7 +438,7 @@ char *ipc_json_workspaces(struct shale_server *server) {
 	sb_append(&sb, "[");
 	const char *comma = "";
 	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
-		sb_appendf(&sb, "%s{\"version\":3,\"type\":\"group\",\"name\":", comma);
+		sb_appendf(&sb, "%s{\"version\":4,\"type\":\"workspace\",\"name\":", comma);
 		comma = ",";
 		json_escape_append(&sb, workspace->name);
 		sb_append(&sb, ",\"members\":[");
@@ -448,7 +448,7 @@ char *ipc_json_workspaces(struct shale_server *server) {
 			if (shale_subspace_workspace(server, d) != workspace->id) {
 				continue;
 			}
-			sb_appendf(&sb, "%s{\"desktop\":\"0x%x\",\"monitor\":", separator, d->id);
+			sb_appendf(&sb, "%s{\"subspace\":\"0x%x\",\"monitor\":", separator, d->id);
 			separator = ",";
 			if (d->monitor == server->nowhere) {
 				sb_append(&sb, "null");
@@ -539,7 +539,7 @@ char *ipc_json_blur(struct shale_server *server) {
 	sb_init(&sb);
 	const struct blur_data *k = &server->scene->WLR_PRIVATE.blur_data;
 	sb_appendf(&sb,
-		   "{\"version\":3,\"type\":\"blur\",\"kernel\":{"
+		   "{\"version\":4,\"type\":\"blur\",\"kernel\":{"
 		   "\"folded_strength\":%.3f,\"passes\":%d,\"radius\":%.3f,"
 		   "\"reach_px\":%d,\"noise\":%.4f,\"brightness\":%.4f,"
 		   "\"contrast\":%.4f,\"saturation\":%.4f},\"outputs\":[",

@@ -31,7 +31,7 @@ Severity is the effect on the user, not the cost of the fix.
 
 Record the hardware, the driver, the commit and the result. A step that you cannot do is "not run", never a pass.
 
-- [ ] **Fresh install** with an empty config on Arch with greetd: log in, open windows, change desktops.
+- [ ] **Fresh install** with an empty config on Arch with greetd: log in, open windows, change workspaces.
 - [ ] **Input**: key repeat, chains, release binds, pointer drag, touch, tablet.
 - [ ] **Lock and idle**: lock, unlock, a locker that crashes, dim, power off, suspend.
 - [ ] **Screens**: unplug, replug, another port, a workspace that waits and one that moves, scale, rotation, VT switch, kanshi, wlr-randr.

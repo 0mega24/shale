@@ -289,14 +289,14 @@ in
     rules = list rule [
       {
         pattern = "firefox:*:*";
-        desktop = "2";
+        workspace = "2";
       }
     ] "`rule()`: window and layer rules, in this order.";
     binds = set (orCommand bind) {
       "super+Return" = "ghostty";
     } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
     gestures = set (orCommand (fields action)) {
-      "swipe:3:left" = "shalec desktop -f next";
+      "swipe:3:left" = "shalec subspace -f next";
     } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
     hooks = list hook [
       {

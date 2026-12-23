@@ -485,7 +485,7 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 	if (m != NULL) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
 	} else if (shale_placement_has_line(pending->server, scope)) {
-		snprintf(out, SHALE_SCOPED_KEY_SIZE, "desktop:%s:%s", scope, c->key);
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "workspace:%s:%s", scope, c->key);
 	} else if (c->where[0] != '\0' && !shale_string_is_monitor_identity(scope)) {
 		/* a kept value has no line: the error that kept it is reported */
 		char err[512];

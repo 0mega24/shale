@@ -76,13 +76,13 @@ def fullscreen(screens, client):
             ('the lock', lambda: (client('lock'), session.wait(lambda: client.take('locked'), 'the lock')), False),
             ('unlocked', lambda: client('unlock'), True),
             ('it is zoomed', lambda: (session.ipc('config', 'zoom.max', '2'), session.ipc('monitor', LEFT, '--zoom', '2')), True),
-            ('another desktop', lambda: session.ipc('desktop', '-f', 'other'), False),
-            ('back', lambda: session.ipc('desktop', '-f', 'one'), True),
+            ('another subspace', lambda: session.ipc('subspace', '-f', 'other'), False),
+            ('back', lambda: session.ipc('subspace', '-f', 'one'), True),
             ('no zoom any more', lambda: session.ipc('monitor', LEFT, '--zoom', 'off'), True),
             ('it hides', lambda: node('a', '-g', 'hidden=on'), False),
             ('it shows', lambda: node('a', '-g', 'hidden=off'), True),
-            ('it goes to the other screen', lambda: node('a', '-d', 'two'), False),
-            ('it comes back', lambda: node('a', '-d', 'one'), True),
+            ('it goes to the other screen', lambda: node('a', '-w', 'two'), False),
+            ('it comes back', lambda: node('a', '-w', 'one'), True),
             ('it is tiled again', lambda: node('a', '-t', 'tiled'), False),
             ('one of the other screen hangs over', lambda: (
                 node('b', '-t', 'floating'), node('b', '-t', 'fullscreen'),
@@ -109,8 +109,8 @@ def main():
                  VRR_REFUSE=str(refuse), LD_PRELOAD=os.environ['FAKE_VRR_SO']) as session:
         screens = Screens(session, log, refuse)
         client = screens.client = session.client()
-        for app, desktop in (('b', 'two'), ('a', 'one')):
-            session.ipc('desktop', '-f', desktop)
+        for app, subspace in (('b', 'two'), ('a', 'one')):
+            session.ipc('subspace', '-f', subspace)
             client('open', app)
         off = {'supported': True, 'setting': 'off', 'active': False}
         on = {'supported': True, 'setting': 'on', 'active': True}

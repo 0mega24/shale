@@ -174,8 +174,8 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			} else {
 				act->sel = out->target;
 			}
-		} else if (flag_is(a, "-d", "--to-desktop")) {
-			if (!take_arg(argc, &i, "-d requires a desktop selector", err, errlen)) {
+		} else if (flag_is(a, "-w", "--to-workspace")) {
+			if (!take_arg(argc, &i, "-w requires a workspace selector", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_TO_SUBSPACE;
@@ -479,14 +479,14 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 	while (i < argc) {
 		const char *a = argv[i];
 		if (out->action_count >= 8) {
-			snprintf(err, errlen, "too many desktop actions");
+			snprintf(err, errlen, "too many subspace actions");
 			return false;
 		}
 		struct ipc_subspace_action *act = &out->actions[out->action_count];
 		memset(act, 0, sizeof(*act));
 
 		if (flag_is(a, "-f", "--focus")) {
-			act->kind = DACT_FOCUS;
+			act->kind = SACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
 				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
@@ -500,7 +500,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
 				return false;
 			}
-			act->kind = DACT_SWAP;
+			act->kind = SACT_SWAP;
 			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
@@ -516,13 +516,13 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 				snprintf(err, errlen, "invalid layout '%s'", argv[i]);
 				return false;
 			}
-			act->kind = DACT_LAYOUT;
+			act->kind = SACT_LAYOUT;
 			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
 				return false;
 			}
 			i++;
 		} else if (strcmp(a, "--add-void") == 0) {
-			act->kind = DACT_ADD_VOID;
+			act->kind = SACT_ADD_VOID;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
 				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
@@ -533,7 +533,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 				act->sel.ref = SEL_FOCUSED;
 			}
 		} else {
-			snprintf(err, errlen, "unknown desktop flag '%s'", a);
+			snprintf(err, errlen, "unknown subspace flag '%s'", a);
 			return false;
 		}
 		out->action_count++;
@@ -702,11 +702,11 @@ static bool parse_workspace(int argc, char **argv, struct ipc_workspace_command 
 	while (i < argc) {
 		const char *a = argv[i];
 		if (flag_is(a, "-a", "--activate")) {
-			if (!take_arg(argc, &i, "-a requires a group NAME", err, errlen)) {
+			if (!take_arg(argc, &i, "-a requires a workspace NAME", err, errlen)) {
 				return false;
 			}
 			if (out->action_count >= 8) {
-				snprintf(err, errlen, "too many group actions");
+				snprintf(err, errlen, "too many workspace actions");
 				return false;
 			}
 			struct ipc_workspace_action *act = &out->actions[out->action_count];
@@ -718,7 +718,7 @@ static bool parse_workspace(int argc, char **argv, struct ipc_workspace_command 
 			out->action_count++;
 			i++;
 		} else {
-			snprintf(err, errlen, "unknown group flag '%s'", a);
+			snprintf(err, errlen, "unknown workspace flag '%s'", a);
 			return false;
 		}
 	}
@@ -732,7 +732,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 		const char *a = argv[i];
 		if (flag_is(a, "-N", "--nodes")) {
 			out->nodes = true;
-		} else if (flag_is(a, "-D", "--desktops")) {
+		} else if (strcmp(a, "--subspaces") == 0) {
 			out->subspaces = true;
 		} else if (flag_is(a, "-M", "--monitors")) {
 			out->monitors = true;
@@ -750,7 +750,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			out->perf = true;
 		} else if (strcmp(a, "--blur") == 0) {
 			out->blur = true;
-		} else if (flag_is(a, "-G", "--groups")) {
+		} else if (flag_is(a, "-W", "--workspaces")) {
 			out->workspaces = true;
 		} else if (strcmp(a, "--devices") == 0) {
 			out->devices = true;
@@ -764,12 +764,12 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			if (!parse_selector(argv[i], &out->m_sel, err, errlen)) {
 				return false;
 			}
-		} else if (strcmp(a, "-d") == 0) {
-			if (!take_arg(argc, &i, "-d requires a desktop selector", err, errlen)) {
+		} else if (strcmp(a, "-w") == 0) {
+			if (!take_arg(argc, &i, "-w requires a workspace selector", err, errlen)) {
 				return false;
 			}
-			out->has_d_sel = true;
-			if (!parse_selector(argv[i], &out->d_sel, err, errlen)) {
+			out->has_w_sel = true;
+			if (!parse_selector(argv[i], &out->w_sel, err, errlen)) {
 				return false;
 			}
 		} else if (strcmp(a, "-n") == 0) {
@@ -790,7 +790,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 	    !out->workspaces && !out->devices) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
-			 "-N/-D/-M/-T/-H/-S/-G/--windows/--effects/--perf/"
+			 "-N/-M/-T/-H/-S/-W/--subspaces/--windows/--effects/--perf/"
 			 "--blur/--devices");
 		return false;
 	}
@@ -865,11 +865,11 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 			return false;
 		}
 		i++;
-	} else if (i < argc && (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
+	} else if (i < argc && (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-w") == 0)) {
 		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
 		i++;
 		if (i >= argc) {
-			const char *flag = "-d";
+			const char *flag = "-w";
 			if (out->scope_is_monitor) {
 				flag = "-m";
 			}
@@ -1147,7 +1147,7 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 		out->subject = SUBJ_NODE;
 		return parse_node(rargc, rargv, &out->u.node, errbuf, errbuf_len);
 	}
-	if (strcmp(subj, "desktop") == 0 || strcmp(subj, "workspace") == 0) {
+	if (strcmp(subj, "subspace") == 0) {
 		out->subject = SUBJ_SUBSPACE;
 		return parse_subspace(rargc, rargv, &out->u.subspace, errbuf, errbuf_len);
 	}
@@ -1155,7 +1155,7 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 		out->subject = SUBJ_MONITOR;
 		return parse_monitor(rargc, rargv, &out->u.monitor, errbuf, errbuf_len);
 	}
-	if (strcmp(subj, "group") == 0) {
+	if (strcmp(subj, "workspace") == 0) {
 		out->subject = SUBJ_WORKSPACE;
 		return parse_workspace(rargc, rargv, &out->u.workspace, errbuf, errbuf_len);
 	}

@@ -1,4 +1,4 @@
--- No gap around a window that is alone on its desktop, and `gap` (8) pixels when there are more.
+-- No gap around a window that is alone on its subspace, and `gap` (8) pixels when there are more.
 return function(options)
     local gap = options.gap or 8
     local now = {} -- the gap of each section
@@ -14,7 +14,7 @@ return function(options)
             local want = (tiles[id] or 0) > 1 and gap or 0
             if now[id] ~= want then
                 now[id] = want
-                shale.run("config", "-d", section.name, "window_gap", want)
+                shale.run("config", "-w", section.name, "window_gap", want)
             end
         end
     end

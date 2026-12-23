@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Overview activation and dismissal end in the right client and desktop (shale-2cc.2).
+"""Overview activation and dismissal end in the right client and subspace (shale-2cc.2).
 
-Two headless outputs side by side. Monitor 1 has desktops a b c (c empty), monitor 2 has d;
+Two headless outputs side by side. Monitor 1 has subspaces a b c (c empty), monitor 2 has d;
 window A is on a, B on b, C on d. Each case drives real keys or the pointer and checks
-the final focused window, the focused monitor and the desktop each monitor shows, not only that
+the final focused window, the focused monitor and the subspace each monitor shows, not only that
 IPC returned success.
 """
 import json
@@ -56,11 +56,11 @@ def focused_monitor():
 
 
 def shown(monitor):
-    """The desktop a monitor shows. No query names it: the focused desktop for the focused
-    monitor, else the desktop of its visible windows (None when it shows an empty one)."""
+    """The subspace a monitor shows. No query names it: the focused subspace for the focused
+    monitor, else the subspace of its visible windows (None when it shows an empty one)."""
     if monitor == focused_monitor():
-        return shalec('query', '-D', '-d', 'focused').stdout.strip()
-    return next((w['desktop']['name'] for w in windows().values()
+        return shalec('query', '--subspaces', '-w', 'focused').stdout.strip()
+    return next((w['subspace']['name'] for w in windows().values()
                  if w['visible'] and w['monitor']['name'] == monitor), None)
 
 
@@ -126,11 +126,11 @@ def settle():
     time.sleep(CLOSE_WAIT)
 
 
-def expect(app, monitor, desktops, what):
+def expect(app, monitor, subspaces, what):
     wait_for(lambda: focused_app() == app, f'{what}: {app} focused')
     check(windows()[app]['visible'], f'{what}: {app} must be visible')
     check(focused_monitor() == monitor, f'{what}: focused monitor {focused_monitor()} != {monitor}')
-    for mon, desk in desktops.items():
+    for mon, desk in subspaces.items():
         check(shown(mon) == desk, f'{what}: {mon} shows {shown(mon)}, not {desk}')
     settle()
 
@@ -146,39 +146,39 @@ try:
     os.kill(server.pid, signal.SIGUSR2)
     wait_for(lambda: len(monitors()) == 2, 'monitor 2 to plug in')
     m1, m2 = (m['name'] for m in monitors())
-    shalec('desktop', '-f', 'a')
+    shalec('subspace', '-f', 'a')
     spawn('A')
-    shalec('desktop', '-f', 'b')
+    shalec('subspace', '-f', 'b')
     spawn('B')
-    shalec('desktop', '-f', 'd')
+    shalec('subspace', '-f', 'd')
     spawn('C')
     driver = subprocess.Popen([DRIVER], env=env, text=True,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     assert driver.stdout.readline().strip() == 'ready'
 
-    # Expose, Enter: the card after the focused one (A, B, C order) on a hidden desktop.
+    # Expose, Enter: the card after the focused one (A, B, C order) on a hidden subspace.
     focus('A')
     open_overview('--mode', 'expose')
     press('Tab')
     press('Return')
     expect('B', m1, {m1: 'b', m2: 'd'}, 'expose Tab+Return')
 
-    # Escape restores focus and every shown desktop after moving the selection.
+    # Escape restores focus and every shown subspace after moving the selection.
     open_overview('--mode', 'expose')
     press('Tab')
     press('Escape')
     settle()
     expect('B', m1, {m1: 'b', m2: 'd'}, 'expose Escape')
 
-    # Enter from an empty desktop activates the selected card on another desktop.
-    shalec('desktop', '-f', 'c')
-    wait_for(lambda: focused_app() is None, 'empty desktop c to drop focus')
+    # Enter from an empty subspace activates the selected card on another subspace.
+    shalec('subspace', '-f', 'c')
+    wait_for(lambda: focused_app() is None, 'empty subspace c to drop focus')
     open_overview('--mode', 'expose')
     press('Return')
-    expect('A', m1, {m1: 'a', m2: 'd'}, 'expose Return from empty desktop')
+    expect('A', m1, {m1: 'a', m2: 'd'}, 'expose Return from empty subspace')
 
-    # Click: with current-desktop C is the only card on monitor 2, centred there.
-    open_overview('--mode', 'expose', '--filter', 'current-desktop')
+    # Click: with current-workspace C is the only card on monitor 2, centred there.
+    open_overview('--mode', 'expose', '--filter', 'current-workspace')
     click(WIDTH + WIDTH // 2, HEIGHT // 2)
     expect('C', m2, {m1: 'a', m2: 'd'}, 'expose click')
 
@@ -195,7 +195,7 @@ try:
     expect('C', m2, {m1: 'a', m2: 'd'}, 'switch Escape')
 
     # A destroyed selected target: the selection falls back to a live card (the first, A).
-    shalec('desktop', '-f', 'd')
+    shalec('subspace', '-f', 'd')
     focus('C')
     open_overview('--mode', 'expose')
     clients.pop('C').kill()

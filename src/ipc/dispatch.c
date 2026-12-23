@@ -228,7 +228,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			struct shale_subspace *dest =
 			    ipc_selector_resolve_subspace_ptr(server, &act->sel);
 			if (dest == NULL) {
-				return resp_err("no such desktop");
+				return resp_err("no such workspace");
 			}
 			if (target == NULL) {
 				return resp_err("no matching node");
@@ -238,7 +238,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 			}
 			if (!shale_tree_move_toplevel_to_subspace(server, tl, dest)) {
-				return resp_err("node has no desktop to transfer from");
+				return resp_err("node has no subspace to transfer from");
 			}
 			shale_refocus_hidden(server);
 			break;
@@ -258,10 +258,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			shale_placement_open_blank(server, dest_m);
 			if (dest_m->subspace == NULL) {
-				return resp_err("monitor has no desktop");
+				return resp_err("monitor has no subspace");
 			}
 			if (!shale_tree_move_toplevel_to_subspace(server, tl, dest_m->subspace)) {
-				return resp_err("node has no desktop to transfer from");
+				return resp_err("node has no subspace to transfer from");
 			}
 			shale_refocus_hidden(server);
 			break;
@@ -575,7 +575,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 		}
 		case NACT_INSERT_RECEPTACLE:
 			if (shale_focused_subspace(server) == NULL) {
-				return resp_err("no such desktop");
+				return resp_err("no such subspace");
 			}
 			shale_tree_insert_receptacle(server);
 			break;
@@ -597,19 +597,19 @@ static struct ipc_response exec_node(struct shale_server *server,
 static struct ipc_response exec_subspace(struct shale_server *server,
 					 const struct ipc_subspace_command *cmd) {
 	if (server->mon == NULL) {
-		return resp_err("no desktop: no monitor is connected");
+		return resp_err("no subspace: no monitor is connected");
 	}
 	struct shale_subspace *target = ipc_selector_resolve_subspace_ptr(server, &cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_subspace_action *act = &cmd->actions[i];
-		if (target == NULL && act->kind != DACT_FOCUS) {
-			return resp_err("no such desktop");
+		if (target == NULL && act->kind != SACT_FOCUS) {
+			return resp_err("no such subspace");
 		}
 		switch (act->kind) {
-		case DACT_FOCUS: {
+		case SACT_FOCUS: {
 			target = ipc_selector_resolve_subspace_ptr(server, &act->sel);
 			if (target == NULL) {
-				return resp_err("no such desktop");
+				return resp_err("no such subspace");
 			}
 			if (!shale_subspace_focus(server, target)) {
 				return resp_err("monitor has no output");
@@ -617,7 +617,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			target = shale_focused_subspace(server);
 			break;
 		}
-		case DACT_SWAP: {
+		case SACT_SWAP: {
 			struct shale_subspace *other =
 			    ipc_selector_resolve_subspace_ptr(server, &act->sel);
 			char err[256];
@@ -626,7 +626,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			}
 			break;
 		}
-		case DACT_LAYOUT: {
+		case SACT_LAYOUT: {
 			bool cycle = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
 			if (cycle) {
 				/* Only two layouts exist, so next/prev both
@@ -645,7 +645,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			shale_tree_relayout_monitor(server, target->monitor);
 			break;
 		}
-		case DACT_ADD_VOID: {
+		case SACT_ADD_VOID: {
 			shale_placement_open(server, target);
 			/* The default is the focused leaf of the target. */
 			bool own_leaf =
@@ -848,7 +848,7 @@ static struct ipc_response exec_workspace(struct shale_server *server,
 	for (int i = 0; i < cmd->action_count; i++) {
 		const char *name = cmd->actions[i].workspace_name;
 		if (!shale_workspace_show_all(server, name)) {
-			return resp_err("no such group '%s'", name);
+			return resp_err("no such workspace '%s'", name);
 		}
 	}
 	return resp_ok(NULL);
@@ -975,10 +975,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 			return resp_err("no such monitor");
 		}
 	}
-	if (cmd->has_d_sel) {
-		scope_d = ipc_selector_resolve_subspace_ptr(server, &cmd->d_sel);
+	if (cmd->has_w_sel) {
+		scope_d = ipc_selector_resolve_subspace_ptr(server, &cmd->w_sel);
 		if (scope_d == NULL || (scope_m != NULL && scope_d->monitor != scope_m)) {
-			return resp_err("no such desktop");
+			return resp_err("no such workspace");
 		}
 	}
 	struct shale_subspace *d = shale_focused_subspace(server);
@@ -1129,7 +1129,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		struct strbuf sb;
 		sb_init(&sb);
 		sb_appendf(&sb,
-			   "{\"version\":3,\"type\":\"effects\",\"renderer\":\"%s\","
+			   "{\"version\":4,\"type\":\"effects\",\"renderer\":\"%s\","
 			   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
 			   "\"blur\":{\"enabled\":%s,\"strength\":%d,\"exclude\":",
 			   rname, opacity_text, opacity_default, blur_text, blur_strength);
@@ -1168,7 +1168,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		struct strbuf sb;
 		sb_init(&sb);
 		sb_appendf(&sb,
-			   "{\"version\":3,\"type\":\"perf\","
+			   "{\"version\":4,\"type\":\"perf\","
 			   "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
 			   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
 			   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
@@ -1284,7 +1284,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 		} else {
 			scope_d = ipc_selector_resolve_subspace_ptr(server, &cmd->scope);
 			if (scope_d == NULL) {
-				return resp_err("no such desktop");
+				return resp_err("no such workspace");
 			}
 		}
 	}

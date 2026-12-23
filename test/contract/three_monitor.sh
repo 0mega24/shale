@@ -43,13 +43,13 @@ focused=$("$SHALEC_BIN" query -M -m focused)
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to second monitor failed"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to third monitor failed"
 
-out=$("$SHALEC_BIN" query -m focused -D)
+out=$("$SHALEC_BIN" query -m focused --subspaces)
 [ "$out" = "gamma
-gamma-extra" ] || fail "third monitor desktop ring expected gamma/gamma-extra, got '$out'"
-out=$("$SHALEC_BIN" query -m prev -D)
-[ "$out" = "beta" ] || fail "second monitor desktop ring expected beta, got '$out'"
-out=$("$SHALEC_BIN" query -m next -D)
-[ "$out" = "alpha" ] || fail "wrapped first monitor desktop ring expected alpha, got '$out'"
+gamma-extra" ] || fail "third monitor subspace ring expected gamma/gamma-extra, got '$out'"
+out=$("$SHALEC_BIN" query -m prev --subspaces)
+[ "$out" = "beta" ] || fail "second monitor subspace ring expected beta, got '$out'"
+out=$("$SHALEC_BIN" query -m next --subspaces)
+[ "$out" = "alpha" ] || fail "wrapped first monitor subspace ring expected alpha, got '$out'"
 
 # shale-y9w.3.2: repeated cycles keep every window reachable, with a line that names only the side
 # monitor (its windows wait) and with one that names the first monitor too. SIGHUP removes the side one,

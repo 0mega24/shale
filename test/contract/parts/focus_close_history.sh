@@ -1,5 +1,5 @@
 # shale-fve.4: closing the focused, last tiled window must hand keyboard focus to the floating
-# window that stays on the desktop.
+# window that stays on the subspace.
 
 SHALE_HEADLESS_APP_ID=FocusCloseA "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
@@ -74,10 +74,10 @@ for fch_row in ":c a:c" "b:a b c:b" "b:b a c:a" "b c:a b c:b"; do
 	CLIENT_PID=""
 done
 
-# shale-1h2: a desktop keeps its own focus order when it moves. A, B and C are on "moves" and
-# have focus in the order B, A, C; D is on another desktop and has focus after them.
+# shale-1h2: a subspace keeps its own focus order when it moves. A, B and C are on "moves" and
+# have focus in the order B, A, C; D is on another subspace and has focus after them.
 add_monitor
-fch_newest() { # fch_newest: the window of the history that has focus on the shown desktop
+fch_newest() { # fch_newest: the window of the history that has focus on the shown subspace
 	"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys
 print(*[w["app_id"][-1] for w in json.load(sys.stdin) if w["focused"]])'
@@ -90,7 +90,7 @@ fch_lines() { # fch_lines <the screen of moves>
 	workspaces "workspace(\"other\", {\"HEADLESS-1\"}) workspace(\"moves\", {\"$1\", \"any\"})
 workspace(\"rest\", {\"HEADLESS-2\", \"any\"})"
 }
-for fch_row in "fch_lines HEADLESS-1" "$SHALEC_BIN desktop moves -s other" "remove_monitor" "fch_replug"; do
+for fch_row in "fch_lines HEADLESS-1" "$SHALEC_BIN subspace moves -s other" "remove_monitor" "fch_replug"; do
 	wait_until "focus_close_history: windows remained before '$fch_row'" 5 windowed_count_is 0
 	[ "$("$SHALEC_BIN" query -M | wc -l)" = 2 ] || add_monitor
 	fch_lines HEADLESS-2
@@ -98,7 +98,7 @@ for fch_row in "fch_lines HEADLESS-1" "$SHALEC_BIN desktop moves -s other" "remo
 	for fch_w in A B C D; do
 		fch_desk=moves
 		[ "$fch_w" != D ] || fch_desk=other
-		"$SHALEC_BIN" desktop -f "$fch_desk" || fail "focus_close_history: show $fch_desk failed"
+		"$SHALEC_BIN" subspace -f "$fch_desk" || fail "focus_close_history: show $fch_desk failed"
 		SHALE_HEADLESS_APP_ID=FocusMove$fch_w "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 		fch_pids="$fch_pids $!"
 		wait_for_mapped_client "$CLIENT_LOG" 10 || cat "$SHALE_LOG" >&2
@@ -112,7 +112,7 @@ for fch_row in "fch_lines HEADLESS-1" "$SHALEC_BIN desktop moves -s other" "remo
 	$fch_row || fail "focus_close_history: '$fch_row' failed"
 	fch_desk=moves
 	case "$fch_row" in *" -s other") fch_desk=other ;; esac # the windows are there now
-	"$SHALEC_BIN" desktop -f "$fch_desk" || fail "focus_close_history: show $fch_desk after '$fch_row' failed"
+	"$SHALEC_BIN" subspace -f "$fch_desk" || fail "focus_close_history: show $fch_desk after '$fch_row' failed"
 	for fch_w in C A B; do
 		[ "$(fch_newest)" = "$fch_w" ] ||
 			fail "focus_close_history: '$fch_row': '$(fch_newest)' has focus, not $fch_w"

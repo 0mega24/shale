@@ -11,9 +11,9 @@ from wire import Wire  # noqa: E402
 
 BOTH = 'screens SIGUSR2 1; screens SIGUSR2 2; modes'
 ROWS = [  # what hides it, the steps, and the steps back
-    ('another desktop', 'ipc desktop -f other', 'ipc desktop -f home'),
+    ('another subspace', 'ipc subspace -f other', 'ipc subspace -f home'),
     ('the hidden flag', 'node a -g hidden=on', 'node a -g hidden=off'),
-    ('a move to a hidden desktop', 'node a -d HEADLESS-1/other', 'node a -d HEADLESS-1/home'),
+    ('a move to a hidden subspace', 'node a -w HEADLESS-1/other', 'node a -w HEADLESS-1/home'),
     ('a fullscreen window', 'node cover -t fullscreen', 'node cover -t tiled'),
     ('the scratchpad', 'ipc scratchpad hide', 'ipc scratchpad toggle last'),
     ('an unplug of all screens', 'screens SIGHUP 1; screens SIGHUP 0', BOTH),

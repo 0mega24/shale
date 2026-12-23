@@ -147,7 +147,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Overview | `null` from the moment that it starts to close, and the cards are gone then |
 |---|---|
 | `mode` | `expose` or `switch` |
-| `filter` | which windows it takes: `all-desktops`, `current-desktop` or `current-app` |
+| `filter` | which windows it takes: `all-workspaces`, `current-workspace` or `current-app` |
 | `search` | the text that was typed or came with `overview search`, `""` for none |
 | `selected` | the window that Enter takes. `null` when the search finds none |
 | `move` | the ms that a card takes from its old `box` to a new one, from the patch on; 0: it is there at once. Its curve is `3t² - 2t³`, and after the open the one of the [`overview.animation`](configuration-and-features.md#effects-and-animations) profile, which is the same unless you change it |

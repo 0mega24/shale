@@ -20,8 +20,8 @@ runtime folder, so a live session does not notice it.
 | Wakeups, CPU, process starts, frames | Of one minute in which nothing changes. A thread counts as a process start |
 | Memory and open files | Before and after 500 windows, after 50 that fill the caches |
 
-**The scene.** Windows of 90 % opacity with blur, five to a desktop, on all outputs in turn. Each
-output shows its first desktop. One window of each output draws new content at each frame callback.
+**The scene.** Windows of 90 % opacity with blur, five to a subspace, on all outputs in turn. Each
+output shows its first subspace. One window of each output draws new content at each frame callback.
 Every scene draws in 12 turns, and its fastest turn counts.
 
 **Not measured:** key press to updated bar. The bar is lattice, which is another repo.

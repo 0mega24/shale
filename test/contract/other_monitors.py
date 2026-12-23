@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from desktop_session import capture  # noqa: E402
 from session import HANG, Session  # noqa: E402
 
-RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(5))
+RULES = ''.join(f'rule("{screen}{i}", {{workspace = "{screen}"}})\n' for screen in 'abc' for i in range(5))
 RULES += ''.join(f'rule("{screen}{i}", {{state = "floating"}})\n' for screen in 'abc' for i in (2, 3))
 RULES += ''.join(f'workspace("{screen}", {{"HEADLESS-{i}"}})\n' for i, screen in enumerate('abc', 1))
 PROFILE = 'config("animation.profile", "skippy")\nprofile("skippy", {geometry = {duration_ms = %d}})\n'
@@ -80,7 +80,7 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
 # A window that left the size that it was told, by itself, is told again when shale wants that size (#412).
 AGAIN = {  # the state of the window, and what gives it its size back
     'a floating window': ('floating', ['node w -v LEFT UP', 'node w -z right WIDTH 0', 'node w -z bottom 0 HEIGHT']),
-    'a tile, in a layout with the same tile': ('tiled', ['desktop -l monocle']),
+    'a tile, in a layout with the same tile': ('tiled', ['subspace -l monocle']),
     'a tile that floats in the same box': ('tiled', ['node w -t floating']),
     'in the scratchpad': ('scratch', ['scratchpad toggle w', 'scratchpad toggle w']),
 }

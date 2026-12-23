@@ -1,5 +1,5 @@
 # shale-fve.2: a window that closes on a monitor without keyboard focus must not take focus.
-# The desktop there remembers the next window as its focus.
+# The subspace there remembers the next window as its focus.
 
 add_monitor
 first_monitor=$("$SHALEC_BIN" query -M -m focused)

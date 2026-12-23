@@ -1490,17 +1490,17 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	char key[SHALE_SCOPED_KEY_SIZE];
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(strcmp(shale_config_get(&server, key), "9") == 0);
-	snprintf(key, sizeof(key), "desktop:%s:window_gap", d->name);
+	snprintf(key, sizeof(key), "workspace:%s:window_gap", d->name);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
 
 	CHECK(shale_config_clear_lua_owned(&server, NULL, 0));
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(shale_config_get(&server, key) == NULL);
-	snprintf(key, sizeof(key), "desktop:%s:window_gap_inner", d->name);
+	snprintf(key, sizeof(key), "workspace:%s:window_gap_inner", d->name);
 	CHECK(shale_config_get(&server, key) == NULL);
 	snprintf(key, sizeof(key), "monitor:%u:window_gap", m->id);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
-	snprintf(key, sizeof(key), "desktop:%s:window_gap", d->name);
+	snprintf(key, sizeof(key), "workspace:%s:window_gap", d->name);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
 	teardown_server(&server);
 }

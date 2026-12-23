@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
 	if (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
 		printf("usage: %s SUBJECT [ARGS...]\n"
 		       "Send a command to the running shale compositor.\n"
-		       "Subjects: node desktop workspace monitor query config "
+		       "Subjects: node subspace workspace monitor query config "
 		       "rule wm\n"
 		       "          overview scratchpad lua\n"
 		       "watch prints the state and each change, one JSON object on a line.\n"

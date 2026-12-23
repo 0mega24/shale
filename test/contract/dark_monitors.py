@@ -44,15 +44,15 @@ def main():
             session.wait(lambda: lit() == sorted(names), lambda: f'{names} to be lit, not {lit()}')
 
         def homes():
-            return {w['app_id']: w['desktop']['name'] for w in session.query('--windows')}
+            return {w['app_id']: w['subspace']['name'] for w in session.query('--windows')}
 
         def size(name):
             box = screens()[name]['rectangle']
             return box['width'], box['height']
 
         client = session.client()
-        for app, desktop in (('a', 'one'), ('b', 'two')):
-            session.ipc('desktop', '-f', desktop)
+        for app, subspace in (('a', 'one'), ('b', 'two')):
+            session.ipc('subspace', '-f', subspace)
             client('open', app)
         assert homes() == {'a': 'one', 'b': 'two'} and size(LEFT) == (1280, 720), screens()
 

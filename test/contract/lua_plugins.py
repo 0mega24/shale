@@ -136,7 +136,7 @@ def smart_gaps():
 def focus():
     """contrib/plugins/focus: however the time ends, no window stays on the workspace later."""
     with with_plugins('config("dim_inactive.default", 0.1)\nrule("dialog", {state = "floating"})\n'
-                      'rule("elsewhere", {desktop = "two"})\nworkspace("one", {"any"}) workspace("two", {"any"}) workspace("later", {"any"})\n'
+                      'rule("elsewhere", {workspace = "two"})\nworkspace("one", {"any"}) workspace("two", {"any"}) workspace("later", {"any"})\n'
                       'plugin("focus", {done = "echo done >>$XDG_RUNTIME_DIR/done", dim = 0.6})\n') as session:
         client = session.client()
         stream = Stream(session)
@@ -179,7 +179,7 @@ def focus():
                 ('a reload', lambda: session.signal(signal.SIGUSR1), False),
                 ('a reload of a changed file', edit, False)]
         for what, end, tells in ends:
-            for look in (False, True):  # the user can be on the desktop later when it ends
+            for look in (False, True):  # the user can be on the subspace later when it ends
                 work()
                 assert session.ipc('lua', 'focus', '60') == 'focus for 60 minutes'
                 client('open', 'new')
@@ -191,11 +191,11 @@ def focus():
                 session.wait(lambda: places() == want, lambda: f'{what}: {places()}')
                 assert state()[2] == 0.6, (what, state())
                 if look:
-                    session.ipc('desktop', '-f', 'later')
+                    session.ipc('subspace', '-f', 'later')
                 before = ended()
                 end()
                 session.wait(lambda: 'later' not in places().values(), lambda: f'{what}: {state()}')
-                want['new'] = 'two' if look else 'one'  # it comes along to the next desktop
+                want['new'] = 'two' if look else 'one'  # it comes along to the next subspace
                 assert state()[0] == want and state()[2] == 0.1, (what, look, state())
                 if tells:
                     wait_for_end(before)

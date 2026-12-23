@@ -468,11 +468,11 @@
   {
    "key": "overview.filter",
    "type": "choice",
-   "default": "all-desktops",
-   "help": "`all-desktops`, `current-desktop`, or `current-app`",
+   "default": "all-workspaces",
+   "help": "`all-workspaces`, `current-workspace`, or `current-app`",
    "choices": [
-    "all-desktops",
-    "current-desktop",
+    "all-workspaces",
+    "current-workspace",
     "current-app"
    ]
   },
@@ -517,18 +517,6 @@
    "help": "Monitor-edge inset"
   },
   {
-   "key": "overview.section_gap",
-   "type": "int",
-   "default": "32",
-   "help": "Gap between desktop sections"
-  },
-  {
-   "key": "overview.section_label_height",
-   "type": "int",
-   "default": "0",
-   "help": "Reserved section-label space"
-  },
-  {
    "key": "overview.selection_color",
    "type": "color",
    "default": "#5CC4C4FF",
@@ -539,6 +527,18 @@
    "type": "int",
    "default": "4",
    "help": "Selected-card outline width, clamped to 1\u201332"
+  },
+  {
+   "key": "overview.subspace_gap",
+   "type": "int",
+   "default": "32",
+   "help": "Gap between the subspaces"
+  },
+  {
+   "key": "overview.subspace_label_height",
+   "type": "int",
+   "default": "0",
+   "help": "Space for the label of a subspace"
   },
   {
    "key": "overview.switch_release_key",
@@ -631,7 +631,7 @@
    "key": "pointer_move_preview_empty_fill_alpha",
    "type": "double",
    "default": "0.14",
-   "help": "Empty-desktop preview alpha, clamped to 0\u20131"
+   "help": "Empty-subspace preview alpha, clamped to 0\u20131"
   },
   {
    "key": "pointer_move_preview_empty_scale",
@@ -832,9 +832,9 @@
  ],
  "rules": [
   {
-   "key": "desktop",
+   "key": "workspace",
    "type": "string",
-   "help": "Initial desktop"
+   "help": "The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor"
   },
   {
    "key": "monitor",
@@ -880,7 +880,7 @@
   {
    "key": "sticky",
    "type": "bool",
-   "help": "The window floats, and is on each desktop that its output shows"
+   "help": "The window floats, and is on each subspace that its output shows"
   },
   {
    "key": "locked",
@@ -941,7 +941,7 @@
   {
    "key": "activation",
    "type": "choice",
-   "help": "What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden desktop; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it",
+   "help": "What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden subspace; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it",
    "choices": [
     "focus",
     "urgent",

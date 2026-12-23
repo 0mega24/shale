@@ -16,9 +16,9 @@ CARD, SELECTED = b'\x80\x80\x80', b'\x5c\xc4\xc4'
 CONFIG = r'''config{["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
 profile("slow", {open = {tracks = {"opacity"}, duration_ms = 90, curve = "ease-out"}, close = {tracks = {"opacity"}, duration_ms = 10, curve = "ease-out"}, geometry = {tracks = {"scale"}, duration_ms = 70}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("three", {"HEADLESS-2"})
-rule("hidden", {desktop = "two"})
+rule("hidden", {workspace = "two"})
 bind("super+e", "\"$SHALEC_BIN\" overview toggle")
-rule("Pineapple", {desktop = "three"})
+rule("Pineapple", {workspace = "three"})
 on("window", function(new)
     if new.title == "tell" then
         local cards = 0
@@ -32,55 +32,55 @@ end)
 ALL = 'apple pear hidden Pineapple'
 # A step for shale or for the client, then the mode, the filter, the search, the cards and the selected window.
 STEPS = [
-    ('overview open', 'expose', 'all-desktops', '', ALL, 'pear'),
-    ('overview select {hidden}', 'expose', 'all-desktops', '', ALL, 'hidden'),
-    ('overview select {pear}', 'expose', 'all-desktops', '', ALL, 'pear'),
-    ('overview search APPLE', 'expose', 'all-desktops', 'APPLE', 'apple Pineapple', 'apple'),
-    ('overview select {Pineapple}', 'expose', 'all-desktops', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('client title pear an_apple_too', 'expose', 'all-desktops', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
-    ('client title pear -', 'expose', 'all-desktops', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('overview search nothing', 'expose', 'all-desktops', 'nothing', '', None),
-    ('overview search ', 'expose', 'all-desktops', '', ALL, 'apple'),
-    ('client open late', 'expose', 'all-desktops', '', f'{ALL} late', 'apple'),
-    ('client close late', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('overview select {hidden}', 'expose', 'all-workspaces', '', ALL, 'hidden'),
+    ('overview select {pear}', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('overview search APPLE', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'apple'),
+    ('overview select {Pineapple}', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('client title pear an_apple_too', 'expose', 'all-workspaces', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
+    ('client title pear -', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('overview search nothing', 'expose', 'all-workspaces', 'nothing', '', None),
+    ('overview search ', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('client open late', 'expose', 'all-workspaces', '', f'{ALL} late', 'apple'),
+    ('client close late', 'expose', 'all-workspaces', '', ALL, 'apple'),
     ('overview close', None, None, None, '', None),
-    ('overview open --mode switch --filter current-desktop', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
-    ('overview search ear', 'switch', 'current-desktop', 'ear', 'pear', 'pear'),
-    ('overview search ', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'pear'),
+    ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search ear', 'switch', 'current-workspace', 'ear', 'pear', 'pear'),
+    ('overview search ', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
     ('overview close', None, None, None, '', None),
-    ('overview open', 'expose', 'all-desktops', '', ALL, 'pear'),
+    ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
     ('overview close', None, None, None, '', None),
     # The keys. A character goes to the search, and one with ctrl, alt or super does not.
-    ('overview open', 'expose', 'all-desktops', '', ALL, 'pear'),
-    ('keys shift+a p', 'expose', 'all-desktops', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys super+p ctrl+p alt+p super+h', 'expose', 'all-desktops', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys p back', 'expose', 'all-desktops', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys back back back', 'expose', 'all-desktops', '', ALL, 'apple'),
-    ('keys ö altgr+e', 'expose', 'all-desktops', 'ö€', '', None),
-    ('keys enter tab ctrl+l', 'expose', 'all-desktops', 'ö€', '', None),  # nothing to take
-    ('keys back', 'expose', 'all-desktops', 'ö', '', None),
-    ('keys ctrl+back', 'expose', 'all-desktops', '', ALL, 'apple'),
-    ('keys p space', 'expose', 'all-desktops', 'p ', '', None),
-    ('keys esc', 'expose', 'all-desktops', '', ALL, 'apple'),  # first the text
-    ('keys tab', 'expose', 'all-desktops', '', ALL, 'pear'),
-    ('keys shift+tab', 'expose', 'all-desktops', '', ALL, 'apple'),
-    ('keys ctrl+l', 'expose', 'all-desktops', '', ALL, 'pear'),
-    ('keys ctrl+h', 'expose', 'all-desktops', '', ALL, 'apple'),
-    ('keys right', 'expose', 'all-desktops', '', ALL, 'pear'),
-    ('keys h', 'expose', 'all-desktops', 'h', 'hidden', 'hidden'),
-    (f'overview search {"x" * 254}', 'expose', 'all-desktops', 'x' * 254, '', None),
-    ('keys ö', 'expose', 'all-desktops', 'x' * 254, '', None),  # no room for the whole character
+    ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+a p', 'expose', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys super+p ctrl+p alt+p super+h', 'expose', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys p back', 'expose', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys back back back', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ö altgr+e', 'expose', 'all-workspaces', 'ö€', '', None),
+    ('keys enter tab ctrl+l', 'expose', 'all-workspaces', 'ö€', '', None),  # nothing to take
+    ('keys back', 'expose', 'all-workspaces', 'ö', '', None),
+    ('keys ctrl+back', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('keys p space', 'expose', 'all-workspaces', 'p ', '', None),
+    ('keys esc', 'expose', 'all-workspaces', '', ALL, 'apple'),  # first the text
+    ('keys tab', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+tab', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ctrl+l', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('keys ctrl+h', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('keys right', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('keys h', 'expose', 'all-workspaces', 'h', 'hidden', 'hidden'),
+    (f'overview search {"x" * 254}', 'expose', 'all-workspaces', 'x' * 254, '', None),
+    ('keys ö', 'expose', 'all-workspaces', 'x' * 254, '', None),  # no room for the whole character
     ('keys esc esc', None, None, None, '', None),
     # In the switch mode nothing types, and the letters move.
-    ('overview open --mode switch --filter current-desktop', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
-    ('overview search e', 'switch', 'current-desktop', 'e', 'apple pear Pineapple', 'Pineapple'),
-    ('keys p back ctrl+back', 'switch', 'current-desktop', 'e', 'apple pear Pineapple', 'Pineapple'),
-    ('overview search ', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
-    ('keys shift+tab', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'pear'),
-    ('keys l', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
-    ('keys h h', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'apple'),
+    ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search e', 'switch', 'current-workspace', 'e', 'apple pear Pineapple', 'Pineapple'),
+    ('keys p back ctrl+back', 'switch', 'current-workspace', 'e', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search ', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('keys shift+tab', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
+    ('keys l', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('keys h h', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'apple'),
     ('keys space', None, None, None, '', None),
-    ('overview open', 'expose', 'all-desktops', '', ALL, 'apple'),
+    ('overview open', 'expose', 'all-workspaces', '', ALL, 'apple'),
     ('keys h i d enter', None, None, None, '', None),
 ]
 CODES = {'a': 30, 'd': 32, 'e': 18, 'h': 35, 'i': 23, 'l': 38, 'p': 25, 'ö': 39, 'space': 57, 'back': 14, 'tab': 15,

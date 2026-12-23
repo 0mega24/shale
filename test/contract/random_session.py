@@ -119,15 +119,15 @@ class Walk:
         name = self.rng.choice(self.shown())
         return self.windows[name], self.ids()[name]
 
-    def desktop(self):
+    def subspace(self):
         """Of a window by its id, which also finds the guest of another monitor, or of a monitor by its name."""
-        ids = [w['desktop']['id'] for w in self.listed()]
+        ids = [w['subspace']['id'] for w in self.listed()]
         if ids and self.rng.random() < 0.5:
             return self.rng.choice(ids)
         if self.rng.random() < 0.3:  # also one that nobody opened so far
-            return self.rng.choice(self.session.ipc('query', '-D').split())
+            return self.rng.choice(self.session.ipc('query', '--subspaces').split())
         monitor = self.monitor()
-        names = monitor != 'none' and self.session.ipc('query', '-D', '-m', monitor).split() or ['none']  # it can be blank
+        names = monitor != 'none' and self.session.ipc('query', '--subspaces', '-m', monitor).split() or ['none']  # it can be blank
         return f'{monitor}/{self.rng.choice(names)}'
 
     def monitor(self):
@@ -201,7 +201,7 @@ class Walk:
         focus = None
         for w in self.listed():
             windows[w['app_id']] = (w['id'], w['title'], w['state'], w['layer'], w['visible'], w['rectangle'],
-                                    w['desktop']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
+                                    w['subspace']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
             focus = w['app_id'] if w['focused'] else focus
         scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
         self.lister.events.clear()
@@ -209,10 +209,10 @@ class Walk:
         identifiers = sorted(self.lister.events)
         # With no screen at all, none has the focus.
         focused = (self.session.query('-M', '-m', 'focused', '--json') or [{'id': '0x0'}])[0]
-        sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
+        sections = {int(m['id'], 16): self.session.ipc('query', '--subspaces', '-m', m['name']).split()
                     for m in monitors if m['enabled']}
         sections = {screen: names for screen, names in sections.items() if names}  # the others are blank
-        on_focused = int(focused['id'], 16) in sections and self.session.ipc('query', '-D', '-d', 'focused').strip()
+        on_focused = int(focused['id'], 16) in sections and self.session.ipc('query', '--subspaces', '-w', 'focused').strip()
         assert focused['id'] in live or not live, f'the focus is on {focused}, a screen that is away'
         focused = (focused['id'], on_focused or None) if focused['id'] in live else None
         session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
@@ -266,7 +266,7 @@ class Walk:
         got = (set(root['flags']) - {'urgent'}, root['layer'], root['effects']['opacity'])
         want = (window.flags, window.layer, window.opacity)
         assert got == want, f'{window.name} has {got}, not {want}'
-        # A fullscreen window and one that fills a monocle desktop have square corners.
+        # A fullscreen window and one that fills a monocle subspace have square corners.
         assert root['effects']['corner'] in (window.corner, 0), f'{window.name}: {root["effects"]}, not {window.corner}'
 
     # --- the steps; one that has nothing to act on returns False
@@ -314,7 +314,7 @@ class Walk:
         window, node = self.pick()
         _, other = self.pick()
         command = self.rng.choice([
-            ('-d', self.desktop()), ('-m', self.monitor()), ('-s', other), ('-n', other),
+            ('-w', self.subspace()), ('-m', self.monitor()), ('-s', other), ('-n', other),
             ('-C', self.rng.choice(['forward', 'backward'])),
             ('-D', other, self.rng.choice(['center', 'east', 'north'])),
             ('-v', self.rng.choice(['west', 'east', 'north', 'south'])),
@@ -331,7 +331,7 @@ class Walk:
         return window.name
 
     def stick(self):
-        """A sticky window is on each desktop of its screen, and also there when that screen goes and comes back."""
+        """A sticky window is on each subspace of its screen, and also there when that screen goes and comes back."""
         if not self.shown():
             return False
         window, node = self.pick()
@@ -339,12 +339,12 @@ class Walk:
         window.flags |= {'sticky'}
         monitor = next(w for w in self.listed() if w['id'] == node)['monitor']
         monitor = monitor and monitor['name']  # none for a workspace that nobody opened so far
-        for name in self.session.ipc('query', '-D', '-m', monitor).split() if monitor else ():
-            if self.try_ipc('desktop', f'{monitor}/{name}', '-f'):
+        for name in self.session.ipc('query', '--subspaces', '-m', monitor).split() if monitor else ():
+            if self.try_ipc('subspace', f'{monitor}/{name}', '-f'):
                 self.check()
                 w = next(w for w in self.listed() if w['id'] == node)
                 hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
-                assert hidden or w['visible'] and w['desktop']['name'] == name, f'{name} is shown without the sticky {w}'
+                assert hidden or w['visible'] and w['subspace']['name'] == name, f'{name} is shown without the sticky {w}'
         replugged = self.replug()
         self.ipc('node', node, '-g', 'sticky=off')
         window.flags -= {'sticky'}
@@ -455,16 +455,16 @@ class Walk:
         assert focus and focus['app_id'] == names[0], f'{names} are at {x},{y}, and the click went to {focus}'
         return names
 
-    def desktops(self):
-        a, b = self.desktop(), self.desktop()
+    def subspaces(self):
+        a, b = self.subspace(), self.subspace()
         command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', 'next')])
-        self.try_ipc('desktop', *command)
+        self.try_ipc('subspace', *command)
         return command
 
     def screen(self):
         """Any screen gets the focus. On a blank one there is nothing for a command."""
         name = self.monitor()
-        if self.try_ipc('monitor', name, '-f') and not self.session.ipc('query', '-D', '-m', name).split():
+        if self.try_ipc('monitor', name, '-f') and not self.session.ipc('query', '--subspaces', '-m', name).split():
             assert not self.try_ipc('node', '-i'), 'a blank screen takes a receptacle'
             self.try_ipc('node', '-C', 'forward')
         return name
@@ -515,10 +515,10 @@ class Walk:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
             counts = corner and (w['state'] in ('floating', 'fullscreen')
                                  or w['visible'] and w['monitor']['id'] not in full)
-            places[w['app_id']] = (w['state'], w['desktop']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
+            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.screens():
-            places[m['connector']] = (self.session.ipc('query', '-D', '-m', m['name']).split(), sorted(
+            places[m['connector']] = (self.session.ipc('query', '--subspaces', '-m', m['name']).split(), sorted(
                 s['name'] for s in self.stream.sections.values() if s['screen'] == int(m['id'], 16) and s['shown']))
         return places
 
@@ -564,10 +564,10 @@ class Walk:
         self.reload()
         return text.split('\n')[1:]
 
-    def group(self):
+    def workspace(self):
         """Shows all sections of a workspace at once."""
-        name = self.rng.choice(self.session.query('-G', '--json'))['name']
-        self.ipc('group', '-a', name)
+        name = self.rng.choice(self.session.query('-W', '--json'))['name']
+        self.ipc('workspace', '-a', name)
         return name
 
     def record(self):
@@ -614,7 +614,7 @@ class Walk:
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
             self.check_refocus(window)
-        self.check_rest('a desktop')
+        self.check_rest('a subspace')
         source, mirror, *_ = (m['name'] for m in self.screens())  # a release build has names of its own
         for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
                                   ('a mirror', ('monitor', mirror, '--mirror', source),
@@ -630,8 +630,8 @@ class Walk:
 
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
-                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2,
-                Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.group: 2, Walk.reload: 1,
+                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.screen: 2, Walk.plug: 2,
+                Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
                 Walk.lock: 1, Walk.record: 3}
 
 

@@ -178,9 +178,9 @@ static bool layout_items(struct shale_server *server, struct shale_overview_layo
 	    .outer_gap = clamp_int(shale_config_get_int(server, "overview.outer_gap", 32), 0, 4096),
 	    .inner_gap = clamp_int(shale_config_get_int(server, "overview.inner_gap", 20), 0, 4096),
 	    .subspace_gap =
-		clamp_int(shale_config_get_int(server, "overview.section_gap", 32), 0, 4096),
+		clamp_int(shale_config_get_int(server, "overview.subspace_gap", 32), 0, 4096),
 	    .subspace_label_height = clamp_int(
-		shale_config_get_int(server, "overview.section_label_height", 0), 0, 4096),
+		shale_config_get_int(server, "overview.subspace_label_height", 0), 0, 4096),
 	    .min_preview_short_edge = clamp_int(
 		shale_config_get_int(server, "overview.min_preview_short_edge", 48), 0, 4096),
 	    .max_preview_scale = shale_config_get_double(server, "overview.max_preview_scale", 1.0),
@@ -393,7 +393,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		mode = "expose";
 	}
 	if (filter == NULL || filter[0] == '\0') {
-		filter = "all-desktops";
+		filter = "all-workspaces";
 	}
 	if (action == NULL || action[0] == '\0') {
 		action = DEFAULT_ACTION;
@@ -486,7 +486,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		}
 		for (struct shale_subspace *subspace = candidate->subspace_head; subspace != NULL;
 		     subspace = subspace->next) {
-			if (strcmp(filter, "current-desktop") == 0 &&
+			if (strcmp(filter, "current-workspace") == 0 &&
 			    !shale_subspace_shown(subspace)) {
 				continue;
 			}
@@ -582,7 +582,7 @@ bool shale_overview_reconcile_cards(struct shale_server *server) {
 		}
 		for (struct shale_subspace *subspace = candidate->subspace_head; subspace != NULL;
 		     subspace = subspace->next) {
-			if (strcmp(server->overview.filter, "current-desktop") == 0 &&
+			if (strcmp(server->overview.filter, "current-workspace") == 0 &&
 			    !shale_subspace_shown(subspace)) {
 				continue;
 			}

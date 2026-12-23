@@ -7,8 +7,8 @@
 EXPECT_FAIL_CONTAINS="unknown node flag"
 expect_fail "node --bogus-flag" "$SHALEC_BIN" node --bogus-flag
 
-EXPECT_FAIL_CONTAINS="unknown desktop flag"
-expect_fail "desktop --bogus-flag" "$SHALEC_BIN" desktop --bogus-flag
+EXPECT_FAIL_CONTAINS="unknown subspace flag"
+expect_fail "subspace --bogus-flag" "$SHALEC_BIN" subspace --bogus-flag
 
 EXPECT_FAIL_CONTAINS="unknown monitor flag"
 expect_fail "monitor --bogus-flag" "$SHALEC_BIN" monitor --bogus-flag

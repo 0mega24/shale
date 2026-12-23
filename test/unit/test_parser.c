@@ -150,27 +150,17 @@ static void test_node_split_even(void) {
 }
 
 static void test_subspace_layout(void) {
-	char *argv[] = {"desktop", "-l", "monocle"};
+	char *argv[] = {"subspace", "-l", "monocle"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.subject == SUBJ_SUBSPACE);
-	CHECK(cmd.u.subspace.actions[0].kind == DACT_LAYOUT);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_LAYOUT);
 	CHECK(strcmp(cmd.u.subspace.actions[0].str, "monocle") == 0);
-}
-
-static void test_workspace_alias(void) {
-	char *argv[] = {"workspace", "-f", "web"};
-	struct ipc_command cmd;
-	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.subject == SUBJ_SUBSPACE);
-	CHECK(cmd.u.subspace.actions[0].kind == DACT_FOCUS);
-	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
-	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "web") == 0);
 }
 
 static void test_focus_uses_command_target(void) {
 	struct ipc_command cmd;
-	char *subspace[] = {"desktop", "eDP-1/3", "-f"};
+	char *subspace[] = {"subspace", "eDP-1/3", "-f"};
 	CHECK(parse(subspace, 3, &cmd));
 	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
 	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "eDP-1/3") == 0);
@@ -178,47 +168,47 @@ static void test_focus_uses_command_target(void) {
 	CHECK(parse(node, 3, &cmd));
 	CHECK(cmd.u.node.actions[0].sel.ref == cmd.u.node.target.ref);
 	CHECK(strcmp(cmd.u.node.actions[0].sel.name, "0x123") == 0);
-	char *override[] = {"desktop", "eDP-1/3", "-f", "eDP-1/2"};
+	char *override[] = {"subspace", "eDP-1/3", "-f", "eDP-1/2"};
 	CHECK(parse(override, 4, &cmd));
 	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "eDP-1/2") == 0);
 }
 
 static void test_subspace_monitor_qualified_swap(void) {
-	char *argv[] = {"desktop", "^2/2", "-s", "^1/3"};
+	char *argv[] = {"subspace", "^2/2", "-s", "^1/3"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 4, &cmd));
 	CHECK(cmd.subject == SUBJ_SUBSPACE);
 	CHECK(cmd.u.subspace.target.ref == SEL_NAME);
 	CHECK(strcmp(cmd.u.subspace.target.name, "^2/2") == 0);
-	CHECK(cmd.u.subspace.actions[0].kind == DACT_SWAP);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_SWAP);
 	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
 	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "^1/3") == 0);
 }
 
 static void test_subspace_layout_cycle(void) {
-	char *argv[] = {"desktop", "-l", "next"};
+	char *argv[] = {"subspace", "-l", "next"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.u.subspace.actions[0].kind == DACT_LAYOUT);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_LAYOUT);
 	CHECK(strcmp(cmd.u.subspace.actions[0].str, "next") == 0);
 
-	char *argv2[] = {"desktop", "-l", "prev"};
+	char *argv2[] = {"subspace", "-l", "prev"};
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 3, &cmd2));
 	CHECK(strcmp(cmd2.u.subspace.actions[0].str, "prev") == 0);
 }
 
 static void test_subspace_add_void(void) {
-	char *argv[] = {"desktop", "--add-void", "focused"};
+	char *argv[] = {"subspace", "--add-void", "focused"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.subject == SUBJ_SUBSPACE);
-	CHECK(cmd.u.subspace.actions[0].kind == DACT_ADD_VOID);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_ADD_VOID);
 	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_FOCUSED);
 }
 
 static void test_subspace_invalid_layout(void) {
-	char *argv[] = {"desktop", "-l", "bogus"};
+	char *argv[] = {"subspace", "-l", "bogus"};
 	struct ipc_command cmd;
 	CHECK(!parse(argv, 3, &cmd));
 }
@@ -288,20 +278,31 @@ static void test_monitor_transform_and_enabled(void) {
 	CHECK(!parse(nan_scale, 3, &nan_scale_cmd));
 }
 
-/* What stage 6 took out of the socket (docs/removed.md). */
+/* What is gone from the socket, and the names that it had before (docs/removed.md). */
 static void test_removed_options(void) {
 	static const struct {
 		const char *argv[5];
 		const char *error;
 	} rows[] = {
-	    {{"group", "-r", "laptop", "a:b:c"}, "unknown group flag '-r'"},
-	    {{"group", "--role", "laptop", "a:b:c"}, "unknown group flag '--role'"},
-	    {{"group", "--policy", "laptop", "park"}, "unknown group flag '--policy'"},
-	    {{"group", "--fallback", "laptop", "tv"}, "unknown group flag '--fallback'"},
-	    {{"group", "-g", "1", "laptop:1"}, "unknown group flag '-g'"},
-	    {{"group", "--group", "1", "laptop:1"}, "unknown group flag '--group'"},
-	    {{"group", "-m", "laptop", "next"}, "unknown group flag '-m'"},
-	    {{"group", "--move", "laptop", "next"}, "unknown group flag '--move'"},
+	    {{"desktop", "-f", "1"}, "unknown subject 'desktop'"},
+	    {{"group", "-a", "1"}, "unknown subject 'group'"},
+	    {{"workspace", "-f", "1"}, "unknown workspace flag '-f'"},
+	    {{"node", "-d", "1"}, "unknown node flag '-d'"},
+	    {{"node", "--to-desktop", "1"}, "unknown node flag '--to-desktop'"},
+	    {{"query", "-D"}, "unknown query flag '-D'"},
+	    {{"query", "--desktops"}, "unknown query flag '--desktops'"},
+	    {{"query", "-G"}, "unknown query flag '-G'"},
+	    {{"query", "--groups"}, "unknown query flag '--groups'"},
+	    {{"query", "-N", "-d", "1"}, "unknown query flag '-d'"},
+	    {{"config", "-d", "1", "window_gap"}, "unexpected trailing arguments to config"},
+	    {{"workspace", "-r", "laptop", "a:b:c"}, "unknown workspace flag '-r'"},
+	    {{"workspace", "--role", "laptop", "a:b:c"}, "unknown workspace flag '--role'"},
+	    {{"workspace", "--policy", "laptop", "park"}, "unknown workspace flag '--policy'"},
+	    {{"workspace", "--fallback", "laptop", "tv"}, "unknown workspace flag '--fallback'"},
+	    {{"workspace", "-g", "1", "laptop:1"}, "unknown workspace flag '-g'"},
+	    {{"workspace", "--group", "1", "laptop:1"}, "unknown workspace flag '--group'"},
+	    {{"workspace", "-m", "laptop", "next"}, "unknown workspace flag '-m'"},
+	    {{"workspace", "--move", "laptop", "next"}, "unknown workspace flag '--move'"},
 	    {{"monitor", "-a", "web"}, "unknown monitor flag '-a'"},
 	    {{"monitor", "--add-desktops", "web"}, "unknown monitor flag '--add-desktops'"},
 	    {{"monitor", "-d", "web"}, "unknown monitor flag '-d'"},
@@ -310,14 +311,14 @@ static void test_removed_options(void) {
 	    {{"monitor", "--reorder-desktops", "web"}, "unknown monitor flag '--reorder-desktops'"},
 	    {{"monitor", "-s", "next"}, "unknown monitor flag '-s'"},
 	    {{"monitor", "--swap", "next"}, "unknown monitor flag '--swap'"},
-	    {{"desktop", "-m", "next"}, "unknown desktop flag '-m'"},
-	    {{"desktop", "--to-monitor", "next"}, "unknown desktop flag '--to-monitor'"},
-	    {{"desktop", "-n", "web"}, "unknown desktop flag '-n'"},
-	    {{"desktop", "--rename", "web"}, "unknown desktop flag '--rename'"},
-	    {{"desktop", "-r"}, "unknown desktop flag '-r'"},
-	    {{"desktop", "--remove"}, "unknown desktop flag '--remove'"},
-	    {{"desktop", "-R"}, "unknown desktop flag '-R'"},
-	    {{"desktop", "--reset"}, "unknown desktop flag '--reset'"},
+	    {{"subspace", "-m", "next"}, "unknown subspace flag '-m'"},
+	    {{"subspace", "--to-monitor", "next"}, "unknown subspace flag '--to-monitor'"},
+	    {{"subspace", "-n", "web"}, "unknown subspace flag '-n'"},
+	    {{"subspace", "--rename", "web"}, "unknown subspace flag '--rename'"},
+	    {{"subspace", "-r"}, "unknown subspace flag '-r'"},
+	    {{"subspace", "--remove"}, "unknown subspace flag '--remove'"},
+	    {{"subspace", "-R"}, "unknown subspace flag '-R'"},
+	    {{"subspace", "--reset"}, "unknown subspace flag '--reset'"},
 	    {{"query", "-R"}, "unknown query flag '-R'"},
 	    {{"query", "--roles"}, "unknown query flag '--roles'"},
 	    {{"config", "-r", "laptop", "window_gap"}, "unexpected trailing arguments to config"},
@@ -339,7 +340,7 @@ static void test_removed_options(void) {
 }
 
 static void test_workspace_activate(void) {
-	char *argv[] = {"group", "-a", "1"};
+	char *argv[] = {"workspace", "-a", "1"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.subject == SUBJ_WORKSPACE);
@@ -348,7 +349,7 @@ static void test_workspace_activate(void) {
 }
 
 static void test_workspace_unknown_flag(void) {
-	char *argv[] = {"group", "--bogus"};
+	char *argv[] = {"workspace", "--bogus"};
 	struct ipc_command cmd;
 	CHECK(!parse(argv, 2, &cmd));
 }
@@ -378,12 +379,12 @@ static void test_query_windows(void) {
 }
 
 static void test_rule_add(void) {
-	char *argv[] = {"rule", "-a", "Firefox", "desktop=web", "state=tiled"};
+	char *argv[] = {"rule", "-a", "Firefox", "workspace=web", "state=tiled"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 5, &cmd));
 	CHECK(cmd.u.rule.verb == RULE_ADD);
 	CHECK(strcmp(cmd.u.rule.pattern, "Firefox") == 0);
-	CHECK(strcmp(cmd.u.rule.options_raw, "desktop=web state=tiled") == 0);
+	CHECK(strcmp(cmd.u.rule.options_raw, "workspace=web state=tiled") == 0);
 }
 
 static void test_rule_remove_all(void) {
@@ -417,7 +418,7 @@ static void test_config_scoped(void) {
 	CHECK(strcmp(cmd.u.config.key, "window_gap") == 0);
 	CHECK(strcmp(cmd.u.config.value, "10") == 0);
 
-	char *argv2[] = {"config", "-d", "focused", "window_gap", "11"};
+	char *argv2[] = {"config", "-w", "focused", "window_gap", "11"};
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 5, &cmd2));
 	CHECK(cmd2.u.config.has_scope);
@@ -553,11 +554,11 @@ static void test_overview_verbs(void) {
 	CHECK(parse(close, 2, &cmd));
 	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
 
-	char *options[] = {"overview",	      "open",	   "--mode",   "switch",    "--filter",
-			   "current-desktop", "--reverse", "--action", "node -f {}"};
+	char *options[] = {"overview",		"open",	     "--mode",	 "switch",    "--filter",
+			   "current-workspace", "--reverse", "--action", "node -f {}"};
 	CHECK(parse(options, 9, &cmd));
 	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
-	CHECK(strcmp(cmd.u.overview.filter, "current-desktop") == 0);
+	CHECK(strcmp(cmd.u.overview.filter, "current-workspace") == 0);
 	CHECK(cmd.u.overview.reverse);
 	CHECK(strcmp(cmd.u.overview.action, "node -f {}") == 0);
 
@@ -585,7 +586,7 @@ static void test_malformed_inputs(void) {
 		CHECK(!parse(argv, 1, &cmd));
 	}
 	{
-		char *argv[] = {"node", "-d"};
+		char *argv[] = {"node", "-w"};
 		CHECK(!parse(argv, 2, &cmd));
 	}
 	{
@@ -679,7 +680,7 @@ static void test_input_limits(void) {
 	    {{"monitor", "-n", "@"}, 3, 63, NULL},
 	    {{"monitor", "--mode", "@"}, 3, 63, NULL},
 	    {{"rule", "-a", "p", "@", "x"}, 5, 509, NULL},
-	    {{"group", "-a", "@"}, 3, 63, NULL},
+	    {{"workspace", "-a", "@"}, 3, 63, NULL},
 	    {{"rule", "-a", "@"}, 3, 255, NULL},
 	    {{"rule", "-a", "p", "@"}, 4, 511, NULL},
 	    {{"rule", "-r", "@"}, 3, 15, NULL},
@@ -766,7 +767,6 @@ int main(void) {
 	test_node_presel_dir_and_insert_receptacle_flags();
 	test_node_split_even();
 	test_subspace_layout();
-	test_workspace_alias();
 	test_subspace_monitor_qualified_swap();
 	test_subspace_layout_cycle();
 	test_subspace_add_void();

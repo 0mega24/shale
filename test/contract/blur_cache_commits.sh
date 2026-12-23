@@ -56,7 +56,7 @@ SHALE_HEADLESS_APP_ID=blur-probe SHALE_HEADLESS_BENCHMARK=1 SHALE_HEADLESS_BENCH
 WIN_PID=$!
 exec 4>"$WIN_FIFO"
 wait_for_mapped_client "$XDG_RUNTIME_DIR/win.log" || fail "blurred window never mapped"
-wait_until "a window on the focused desktop should count one blur node" 5 blur_counts_are 1 1
+wait_until "a window on the focused subspace should count one blur node" 5 blur_counts_are 1 1
 
 settled() {
 	settled_frames=$(perf_field frames)
@@ -170,16 +170,16 @@ exec 3>&-
 kill "$LAYER_PID" 2>/dev/null
 LAYER_PID=""
 
-# A blur node under a hidden desktop is not visible and must not count (bd shale-9nc.9).
-"$SHALEC_BIN" desktop -f blur-b || fail "desktop -f blur-b failed"
-wait_until "a window on a hidden desktop counts as visible blur" 5 blur_counts_are 0 0
-# A rule maps this window straight onto the hidden desktop.
-"$SHALEC_BIN" rule -a blur-away blur=on desktop=blur-a || fail "rule -a blur-away failed"
+# A blur node under a hidden subspace is not visible and must not count (bd shale-9nc.9).
+"$SHALEC_BIN" subspace -f blur-b || fail "subspace -f blur-b failed"
+wait_until "a window on a hidden subspace counts as visible blur" 5 blur_counts_are 0 0
+# A rule maps this window straight onto the hidden subspace.
+"$SHALEC_BIN" rule -a blur-away blur=on workspace=blur-a || fail "rule -a blur-away failed"
 SHALE_HEADLESS_APP_ID=blur-away "$HEADLESS_CLIENT_BIN" >"$XDG_RUNTIME_DIR/away.log" 2>&1 &
 AWAY_PID=$!
-wait_for_mapped_client "$XDG_RUNTIME_DIR/away.log" || fail "window for the hidden desktop never mapped"
+wait_for_mapped_client "$XDG_RUNTIME_DIR/away.log" || fail "window for the hidden subspace never mapped"
 blur_counts_are 0 0 ||
-	fail "a window mapped on a hidden desktop counts as visible blur: active=$(perf_blur_active)"
+	fail "a window mapped on a hidden subspace counts as visible blur: active=$(perf_blur_active)"
 kill "$WIN_PID" "$AWAY_PID" "$BELOW_PID" 2>/dev/null
 WIN_PID=""
 BELOW_PID=""

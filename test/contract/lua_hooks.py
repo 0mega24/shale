@@ -75,8 +75,8 @@ TIMERS = [
     ('slow ones, never three in a row', 'for i = 1, 6 do shale.after(10 * i, function() while i % 3 > 0 do end log(i) end) end',
      [3, 6]),
     ('64 at once', 'for i = 1, 63 do shale.after(10, function() log(1) end) end', [1] * 63),
-    ('a hook', 'shale.after(10, function() shale.run("desktop", "-l", "monocle") '
-     'shale.after(10, function() shale.run("desktop", "-l", "tiled") end) end)', ['monocle', 'tiled']),
+    ('a hook', 'shale.after(10, function() shale.run("subspace", "-l", "monocle") '
+     'shale.after(10, function() shale.run("subspace", "-l", "tiled") end) end)', ['monocle', 'tiled']),
 ]
 
 
@@ -180,7 +180,7 @@ def main():
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
         told = set()
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
-                     lambda: session.ipc('desktop', '-l', 'monocle'), lambda: session.ipc('desktop', '-f', '2'),
+                     lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
                      lambda: session.ipc('overview', 'close')):
@@ -241,9 +241,9 @@ def main():
         client('open', 'second')
         client('open', 'third')
         hooks.save('on("window", function(new) log(new.app_id) while true do end end)')
-        session.ipc('desktop', '-l', 'monocle')
+        session.ipc('subspace', '-l', 'monocle')
         assert len(hooks.lines()) == 1 and len(hooks.errors()) == 1
-        session.ipc('desktop', '-l', 'tiled')
+        session.ipc('subspace', '-l', 'tiled')
         client('close', 'third')
         client('close', 'second')
 

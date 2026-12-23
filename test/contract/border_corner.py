@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
                 ('a window opens under it', reopen, content),
                 ('reload drops the rule', lambda: reload(''), border),
                 ('IPC adds border=off', lambda: ipc('rule', '-a', '*', 'border=off'), content),
-                ('monocle', lambda: ipc('desktop', '-l', 'monocle'), content),
+                ('monocle', lambda: ipc('subspace', '-l', 'monocle'), content),
                 ('IPC drops the rule', lambda: ipc('rule', '-r', 'all'), border),
                 ('the focused window floats', floats, border)):
             change()

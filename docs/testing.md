@@ -114,7 +114,7 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `parts_monitor`, `parts_ipc`, `parts_groups`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
+- `parts_monitor`, `parts_ipc`, `parts_workspaces`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
 - `multimonitor`, `three_monitor`;
 - `floating_close`, `exit_check`;
 - `commands`: what shale promises a script. A row is commands with their answer, the tree afterwards as a picture

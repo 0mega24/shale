@@ -12,7 +12,7 @@ WINDOW, BLACK = '808080', '000000'
 CONFIG = '''config{["overview.animation"] = "default", ["overview.dim_color"] = "#000000FF", ["animation.profile"] = "bright"}
 profile("bright", {close = {tracks = {"opacity"}, duration_ms = 60, opacity_to = 2}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"})
-rule("hidden", {desktop = "two"})
+rule("hidden", {workspace = "two"})
 '''
 
 
@@ -22,7 +22,7 @@ def main():
             stage.until(lambda: stage.look('HEADLESS-1', 0, 0, 16, 16) == color, what)
         stage.move(1900, 600)
         stage.ipc('monitor', 'HEADLESS-1', '-f')
-        stage.open('hidden')  # its card fades: a window of a shown desktop only moves
+        stage.open('hidden')  # its card fades: a window of a shown subspace only moves
         client = stage.open('a')
         corner(WINDOW, 'the window')
         stage.ipc('overview', 'open')

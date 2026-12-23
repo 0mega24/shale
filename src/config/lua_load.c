@@ -17,7 +17,7 @@ static const char *default_init_lua = "bind(\"super+Return\", \"foot\")\n"
 				      "bind(\"super+k\", \"shalec node -f north\")\n"
 				      "bind(\"super+l\", \"shalec node -f east\")\n"
 				      "for i = 1, 9 do\n"
-				      "  bind(\"super+\" .. i, \"shalec desktop -f \" .. i)\n"
+				      "  bind(\"super+\" .. i, \"shalec subspace -f \" .. i)\n"
 				      "end\n";
 
 /* Callers fill obj on the C stack and link a copy as the last step: a Lua error that a pcall

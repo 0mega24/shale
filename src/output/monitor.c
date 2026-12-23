@@ -642,7 +642,7 @@ static void redraw(struct shale_server *server, struct shale_subspace *d) {
 bool shale_subspace_swap(struct shale_server *server, struct shale_subspace *a,
 			 struct shale_subspace *b, char *err, size_t errlen) {
 	if (a == NULL || b == NULL || a->monitor == NULL || b->monitor == NULL) {
-		snprintf(err, errlen, "no such desktop");
+		snprintf(err, errlen, "no such subspace");
 		return false;
 	}
 	if (a == b) {

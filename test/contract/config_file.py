@@ -52,7 +52,7 @@ config("presel_feedback_mode", "over") --> config: invalid value 'over' for pres
 config("blur.tiled_backdrop", "wallpaper exact") --> config: invalid value 'wallpaper exact' for blur.tiled_backdrop, not one of: wallpaper exact
 config("blur.enabled", "maybe") --> config: invalid value 'maybe' for blur.enabled
 config("overview.mode", "") --> config: invalid value '' for overview.mode, not one of: expose switch
-config("overview.filter", "current") --> config: invalid value 'current' for overview.filter, not one of: all-desktops current-desktop current-app
+config("overview.filter", "current") --> config: invalid value 'current' for overview.filter, not one of: all-workspaces current-workspace current-app
 config("pointer_modifier", "mod2") --> config: invalid value 'mod2' for pointer_modifier, not one of: super hyper mod4 alt mod1 ctrl control shift mod3 mod5
 config("pointer_action1", "resize") --> config: invalid value 'resize' for pointer_action1, not one of: move resize_side resize_corner focus none
 config("pointer_action2", "moves") --> config: invalid value 'moves' for pointer_action2, not one of: move resize_side resize_corner focus none
@@ -73,13 +73,13 @@ input("A: B Touchpad", {scroll_speed = 101}) --> input('A: B Touchpad', ...): 10
 input("", {natural_scroll = true}) --> input(): the device name is empty
 rule("x") --> bad argument #2 to 'rule' (table expected, got no value)
 rule("x", {title={}}) --> rule('x', ...): option 'title' has an unsupported value type ==> x{}
-rule("x", {no_such=1, sticky=true}) --> rule('x', ...): no option 'no_such' ==> x{sticky=true}
+rule("x", {desktop="2", sticky=true}) --> rule('x', ...): no option 'desktop' ==> x{sticky=true}
 rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state, not one of: tiled floating fullscreen scratch ==> x{}
 rule("x", {layer="top"}) --> rule('x', ...): invalid value 'top' for layer, not one of: below normal above ==> x{}
 rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky ==> x{}
 rule("x", {opacity="half"}) --> rule('x', ...): invalid value 'half' for opacity ==> x{}
 rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2.14748e+09 ==> x{}
-rule("x", {desktop="two words"}) --> rule('x', ...): option 'desktop' has a space in its value ==> x{}
+rule("x", {workspace="two words"}) --> rule('x', ...): option 'workspace' has a space in its value ==> x{}
 rule("x", {size="800"}) --> rule('x', ...): invalid value '800' for size ==> x{}
 rule("x", {size="800x"}) --> rule('x', ...): invalid value '800x' for size ==> x{}
 rule("x", {size="0x600"}) --> rule('x', ...): invalid value '0x600' for size ==> x{}
@@ -211,7 +211,7 @@ error("boom") ;; local _, e = pcall(d, t) pcall(require, "bad") f() error(e) -->
 # A text of n fill characters: with this many the line loads, with one more it is an error.
 LIMITS = [
     ('bind("super+q", s)', 'a', 255), ('bind(s .. "a", "true")', '~', 254), ('rule(s, {state="floating"})', 'a', 255),
-    ('rule("x", {desktop=s})', 'a', 503), ('config("scratchpad.default", s)', 'a', 255),
+    ('rule("x", {workspace=s})', 'a', 501), ('config("scratchpad.default", s)', 'a', 255),
     ('config{["scratchpad.default"] = s}', 'a', 255), ('config("animation.layer." .. s, "x")', 'a', 111),
     ('config_for("A:B:" .. s, "border_width", 1)', 'a', 251), ('config_for("A:B:C", "animation.layer." .. s, "x")', 'a', 39),
     ('profile(s, {})', 'a', 63), ('profile("p", {open={curve=s .. "linear"}})', ' ', 121),
@@ -273,8 +273,8 @@ monitor("@", {scale=2, transform="90"}) workspace("w", {"D:E:F"}) input("Pad: B"
 bind("super+a", long)
 bind("super+b", "new", {repeat_delay_ms="x"})
 rule("foot", {state="tiled", opacity="half"})
-rule("mpv", {desktop=long})
-rule("vlc", {desktop=long}) rule("*", {opacity=0.2})
+rule("mpv", {workspace=long})
+rule("vlc", {workspace=long}) rule("*", {opacity=0.2})
 config{border_width="x", window_gap=3, ["keyboard.layout"]="nosuchlayout"}
 config_for("@", "border_width", "x")
 monitor("@", {scale=99, transform="180"})
@@ -332,7 +332,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
         '$ wm --bind super+h -- mine', '$ wm --bind Super+J;x -- mine',
         ('bind("super+NotAKey", "true")', "init.lua:1: bind('super+NotAKey'): unknown keysym 'NotAKey'",
          'h=mine Super+J;x=mine Return=foot shift+q=shalec node -k k=shalec node -f north l=shalec node -f east ' +
-         ' '.join(f'{i}=shalec desktop -f {i}' for i in range(1, 10)))]),
+         ' '.join(f'{i}=shalec subspace -f {i}' for i in range(1, 10)))]),
     ('a module that fails', [
         ({'init': '''local s = require("raises") assert(require("raises") == s) require("inner")
 require("missing")
@@ -354,7 +354,7 @@ if not pcall(require, "optional") then bind("super+3", "true") end''',
         *[({'init': 'require("outer")', 'inner': 'this is not lua', 'outer': 'require("inner") error("boom")'},
             "outer.lua:1: error loading module 'inner' from file 'inner.lua':  inner.lua:1: '=' expected near 'is' && "
             "init.lua:1: outer.lua:1: boom", '1 2 foot{opacity=0.5} a{corner=1}')] * 3,
-        *[({'init': 'require("outer")', 'inner': 'rule("foot", {desktop=("x"):rep(600)})',
+        *[({'init': 'require("outer")', 'inner': 'rule("foot", {workspace=("x"):rep(600)})',
             'outer': 'rule("a", {corner=1}) require("inner")\nerror("boom")'},
             'inner.lua:1: rule options are longer than 511 bytes && init.lua:1: outer.lua:2: boom', '2 foot{opacity=0.5} a{corner=1}')] * 3]),
     ('an optional module', [
@@ -431,7 +431,7 @@ bind("super+{n}", ("x"):rep(600))
 bind("super+{n}", "true", {{repeat_delay_ms={m}}})
 bind("super+{n}", "true", {{repeat_delay_ms="x"}})
 rule("r{n}", {{corner={m}}})
-rule("r{n}", {{desktop=("x"):rep(600)}})
+rule("r{n}", {{workspace=("x"):rep(600)}})
 rule("r{n}", {{opacity={{}}}})
 config("window_gap", {n} + {m})
 config("border_width", {n} + {m})
@@ -497,7 +497,7 @@ class Config(Session):
         state, parts = self.dump(), []
         before = self.empty['config']['global']
         parts += [f'{key}={value}' for key, value in state['config']['global'].items() if value != before.get(key)]
-        for scope in ('monitors', 'desktops'):
+        for scope in ('monitors', 'workspaces'):
             parts += [f'{name}:{key}={value}' for name, keys in state['config'][scope].items() for key, value in keys.items()]
         binds = {b['combo']: b for b in state['bindings']}
         if all(binds.get(combo) == bind for combo, bind in self.builtin.items()):
@@ -509,8 +509,8 @@ class Config(Session):
                 parts.append(combo.replace('super+', '') + ('' if command == 'true' else f'={command}') +
                              ''.join(f'/{v}' for k, v in bind.items() if k not in ('combo', 'command')))
         parts += [f'{r["pattern"]}{{{r["options"]}}}' for r in state['rules']]
-        workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-G')]
-        order = self.ipc('query', '-D').splitlines()
+        workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-W')]
+        order = self.ipc('query', '--subspaces').splitlines()
         workspaces.sort(key=lambda w: order.index(w[0]) if w[0] in order else len(order))
         if {name for name, _ in workspaces} != {*'1234567890'}:
             parts += [name + '[' + ''.join({'live': '+', 'parked': '-', 'unopened': '?'}[s] for s in states) + ']'

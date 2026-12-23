@@ -16,16 +16,16 @@ rule("a", {opacity = 0.4, corner = 9, border = "off", layer = "above"})
 rule("b", {blur = "on", opacity = 0.7})
 rule("starts-hidden", {state = "scratch", border = "off", layer = "above", marked = true})
 '''
-# a and b are side by side on the shown desktop, c is on a hidden one.
+# a and b are side by side on the shown subspace, c is on a hidden one.
 MOVES = [
     ('swap', ['node', 'a', '-s', 'b']),
-    ('swap with a hidden desktop', ['node', 'a', '-s', 'c']),
+    ('swap with a hidden subspace', ['node', 'a', '-s', 'c']),
     ('rotate the windows forward', ['node', 'a', '-C', 'forward']),
     ('rotate the windows back', ['node', 'a', '-C', 'backward']),
     ('drop on the middle', ['node', 'a', '-D', 'b', 'center']),
     ('drop on an edge', ['node', 'a', '-D', 'b', 'east']),
-    ('swap the desktops', ['desktop', 'shown', '-s', 'hidden']),
-    ('to another desktop', ['node', 'a', '-d', 'hidden']),
+    ('swap the subspaces', ['subspace', 'shown', '-s', 'hidden']),
+    ('to another subspace', ['node', 'a', '-w', 'hidden']),
     ('float', ['node', 'a', '-t', 'floating']),
     ('back to a tile', ['node', 'a', '-t', 'tiled']),
 ]
@@ -57,7 +57,7 @@ with DesktopSession(CONFIG, input_first=False) as session:
     for app in 'abc':
         session.start([os.environ['HEADLESS_CLIENT_BIN']], app, extra={'SHALE_HEADLESS_APP_ID': app})
         wait_until(lambda app=app: app in windows(), desc=app)
-    run(['node', 'c', '-d', 'hidden'])
+    run(['node', 'c', '-w', 'hidden'])
     run(['node', 'a', '-g', 'marked=on'])
     run(['node', 'b', '-g', 'locked=on'])
     want = traits()

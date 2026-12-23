@@ -153,7 +153,7 @@ try:
     check(p.returncode != 0, 'nothing west of the west monitor must be an error')
 
     # Back east (swap), then east again crosses onto the empty east monitor,
-    # the same result as dropping on an empty desktop with the pointer.
+    # the same result as dropping on an empty subspace with the pointer.
     shalec('node', windows()['B']['id'], '-v', 'east')
     wait_for(lambda: rect('B')['x'] > rect('A')['x'], 'B to swap back east')
     shalec('node', windows()['B']['id'], '-v', 'east')
@@ -269,7 +269,7 @@ try:
             if way == '--chord':
                 press('space')
             check(p.returncode == 0 and monitor('B') != west_monitor, f'{way} east to a monitor with a {state} window')
-            shalec('node', windows()['B']['id'], '-d', shalec('query', '-D', '-m', west_monitor).stdout.split()[0])
+            shalec('node', windows()['B']['id'], '-w', shalec('query', '--subspaces', '-m', west_monitor).stdout.split()[0])
 finally:
     for proc in clients:
         proc.kill()

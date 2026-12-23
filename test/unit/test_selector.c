@@ -366,7 +366,7 @@ static void test_commands_without_monitor(void) {
 		int argc;
 		enum ipc_status status;
 	} cases[] = {
-	    {{"desktop", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
+	    {{"subspace", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "last"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "next"}, 3, IPC_EXEC_ERROR},
 	    {{"node", "-f", "prev"}, 3, IPC_EXEC_ERROR},

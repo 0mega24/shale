@@ -150,29 +150,29 @@ def swaps(rounds):
 
 
 def fades():
-    """A click while the last desktop fades out goes to the window of the new one (shale-1p4), also when X still
+    """A click while the last subspace fades out goes to the window of the new one (shale-1p4), also when X still
     has the old order (shale-8l6a)."""
     clients, good = {}, True
-    for name, desktop in (('P', 'one'), ('Q', 'two')):
-        ipc('desktop', '-f', desktop)
+    for name, subspace in (('P', 'one'), ('Q', 'two')):
+        ipc('subspace', '-f', subspace)
         clients[name] = spawn(name)
     place('Q', 200, 200, 300, 200)  # over P, also while it fades
     session.input(f'move 300 300 {WIDTH} {HEIGHT}')
     ipc('config', 'animation.profile', 'stands')
-    for name, desktop, stopped in (('P', 'one', 0), ('Q', 'two', 0), ('P', 'one', .3), ('Q', 'two', .3)):
+    for name, subspace, stopped in (('P', 'one', 0), ('Q', 'two', 0), ('P', 'one', .3), ('Q', 'two', .3)):
         if stopped:
             stop_x(stopped)
-        ipc('desktop', '-f', desktop)
+        ipc('subspace', '-f', subspace)
         time.sleep(.1)  # X gets the new order
         got = still_click(clients)
         if got != [name]:
-            print(f'FAIL: fade to desktop {desktop}, X stopped for {stopped} s: the click went to {got}, not to {name}', file=sys.stderr)
+            print(f'FAIL: fade to subspace {subspace}, X stopped for {stopped} s: the click went to {got}, not to {name}', file=sys.stderr)
             good = False
     # X answers too late: after HOLD the click goes out all the same. X then has it and the new order on two sockets.
     # Nothing says which one it reads first, so both windows are right.
     with x_stands() as server:
         before = sent_clicks()
-        ipc('desktop', '-f', 'one')
+        ipc('subspace', '-f', 'one')
 
         def too_late():
             wait_until(lambda: sent_clicks() > before, HANG, f'the click to go out after {HOLD} s, while X stands')
@@ -180,7 +180,7 @@ def fades():
         still_click(clients, too_late)
     ipc('config', 'animation.profile', 'still')
     close(clients)
-    ipc('desktop', '-f', 'one')
+    ipc('subspace', '-f', 'one')
     return good
 
 
@@ -193,7 +193,7 @@ def slides():
     session.input(f'move 300 300 {WIDTH} {HEIGHT}', settle=.3)
     stop_x(.3)
     ipc('node', nodes['Q'], '-v', -600, 0)
-    ipc('node', nodes['P'], '-d', 'two')
+    ipc('node', nodes['P'], '-w', 'two')
     time.sleep(.6)
     try:
         good = still_click(clients) == ['Q'] and 'press 98 98 0' in logs['Q'].read_text()
@@ -207,20 +207,20 @@ def slides():
 
 
 def undrawn():
-    """A window that opened on a hidden desktop has not drawn its tile yet when it is shown. It gets a click there
+    """A window that opened on a hidden subspace has not drawn its tile yet when it is shown. It gets a click there
     all the same (shale-89ym)."""
-    ipc('rule', '-a', 'XStep', 'desktop=two')
+    ipc('rule', '-a', 'XStep', 'workspace=two')
     clients = {'P': spawn('P')}
     ipc('rule', '-r', 'all')
     stop_x(.3)
-    ipc('desktop', '-f', 'two')
+    ipc('subspace', '-f', 'two')
     try:
         good = click('a window that has not drawn', 'P', 900, 300)
     except AssertionError:
         print('FAIL: a click in a window that has not drawn there yet goes to no window', file=sys.stderr)
         good = False
     close(clients)
-    ipc('desktop', '-f', 'one')
+    ipc('subspace', '-f', 'one')
     return good
 
 
@@ -409,8 +409,8 @@ def click(what, name, x, y):
 def step(rng):
     name = rng.choice(list(nodes))
     node = ('node', nodes[name])
-    # hidden=off also shows a window of a hidden desktop, with an old buffer: not for this test.
-    shown = windows()[name]['desktop']['name'] == session.ipc('query', '-d', 'focused', '-D').strip()
+    # hidden=off also shows a window of a hidden subspace, with an old buffer: not for this test.
+    shown = windows()[name]['subspace']['name'] == session.ipc('query', '-w', 'focused', '--subspaces').strip()
     return rng.choice((
         (*node, '-f'), (*node, '-f'),
         (*node, '-v', rng.randrange(-200, 200), rng.randrange(-150, 150)),
@@ -418,8 +418,8 @@ def step(rng):
         (*node, '-l', rng.choice(('below', 'normal', 'above'))),
         (*node, '-t', rng.choice(('floating', 'floating', 'tiled', 'fullscreen'))),
         (*node, '-g', 'hidden') if shown else (*node, '-f'),
-        (*node, '-d', rng.choice(('one', 'two'))),
-        ('desktop', '-f', rng.choice(('one', 'one', 'two'))),
+        (*node, '-w', rng.choice(('one', 'two'))),
+        ('subspace', '-f', rng.choice(('one', 'one', 'two'))),
     ))
 
 

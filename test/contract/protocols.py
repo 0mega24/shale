@@ -83,7 +83,7 @@ ROWS = [
     ('ext_idle_notifier and idle_inhibit: only while the window is on the screen', 'bind s wl_seat; '
      'bind m ext_idle_notifier_v1; bind i zwp_idle_inhibit_manager_v1; i.create_inhibitor x a; '
      'm.get_idle_notification n 1 s; m.get_input_idle_notification all 1 s; expect all.idled; none n.idled; '
-     'ipc desktop -f other; expect n.idled; ipc desktop -f home; expect n.resumed; x.destroy; expect n.idled; key 30; '
+     'ipc subspace -f other; expect n.idled; ipc subspace -f home; expect n.resumed; x.destroy; expect n.idled; key 30; '
      'expect n.resumed'),
     ('zwlr_output_power', 'bind o wl_output; bind m zwlr_output_power_manager_v1; m.get_output_power p o; '
      'expect p.mode 1; p.set_mode 0; expect p.mode 0; p.set_mode 1; expect p.mode 1'),
@@ -205,7 +205,7 @@ WINDOWS = [
     ('maximized before it opens', f'{NEW}; b.top.set_maximized; show b; is b state tiled; none b.top.*1,*'),
     ('maximized before it opens, and floating by a rule', NEW.replace('b', 'float') + '; '
      'float.top.set_maximized; show float; is float state floating; expect float.top.configure * * 4'),
-    ('minimize', 'a.top.set_minimized; is a visible False; ipc desktop -f other; ipc desktop -f home; '
+    ('minimize', 'a.top.set_minimized; is a visible False; ipc subspace -f other; ipc subspace -f home; '
      'is a visible False; node a -f; is a visible True'),
     ('a taskbar maximizes a tile, which has its space again under its fullscreen (shale-4lg3)', f'{TOPLEVEL}; window b; '
      'node a -f; keep b; $t.set_maximized; moved b; a.top.set_fullscreen null; $t.unset_maximized; back b; '
@@ -230,10 +230,10 @@ WINDOWS = [
     ('a dialog floats once it is modal', f'{DIALOG}; is a state tiled; d.unset_modal; is a state tiled; d.set_modal; '
      'is a state floating; d.unset_modal; d.destroy'),
     # activation
-    ('a token with a click', f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('t') + '; ipc desktop -f other; '
-     'x.activate $token a; is a focused True; ipc desktop -f other; x.activate $token a; is a focused False'),
+    ('a token with a click', f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('t') + '; ipc subspace -f other; '
+     'x.activate $token a; is a focused True; ipc subspace -f other; x.activate $token a; is a focused False'),
     ('a token without one', 'bind x xdg_activation_v1; x.get_activation_token t; t.commit; expect t.done $token; '
-     'ipc desktop -f other; x.activate $token a; is a focused False; flags a urgent; node a -f; flags a'),
+     'ipc subspace -f other; x.activate $token a; is a focused False; flags a urgent; node a -f; flags a'),
     ('a token without one, of the window that has the focus', 'bind x xdg_activation_v1; x.get_activation_token t; '
      't.commit; expect t.done $token; x.activate $token a; flags a'),
     ('a token for a new window under a fullscreen one (shale-059y)', f'bind x xdg_activation_v1; {PRESS}; '
@@ -279,17 +279,17 @@ WINDOWS = [
      'refused config -m HEADLESS-1 underscan.left junk; box a 0 0 1280 720'),
     ('a pseudo-tiled window keeps its floating size in its tile', 'node a -t pseudo_tiled; box a 320 144 640 432; '
      'node a -t tiled; box a 0 0 1280 720; node a -t floating; node a -z right -240 0; box a 320 144 400 432; '
-     'node a -t pseudo_tiled; box a 440 144 400 432; ipc desktop -l monocle; box a 440 144 400 432; ipc desktop -l tiled; '
+     'node a -t pseudo_tiled; box a 440 144 400 432; ipc subspace -l monocle; box a 440 144 400 432; ipc subspace -l tiled; '
      'window b; box a 120 144 400 432; box b 640 0 640 720'),
     ('underscan moves a floating window only for as long as it lasts', 'node a -t floating; box a 320 144 640 432; '
      'underscan 400 0 0 0; box a 400 144 640 432; underscan 0 0 0 0; box a 320 144 640 432'),
     # who has the keyboard
-    ('an empty cell beside the window', 'ipc desktop --add-void focused; ipc node -f biggest.~window; '
-     'ipc desktop -f spare; is a focused False; ipc desktop -f home; is a focused True; ipc monitor -f next; '
-     'ipc desktop -f home; is a focused True'),
+    ('an empty cell beside the window', 'ipc subspace --add-void focused; ipc node -f biggest.~window; '
+     'ipc subspace -f spare; is a focused False; ipc subspace -f home; is a focused True; ipc monitor -f next; '
+     'ipc subspace -f home; is a focused True'),
     ('a picker has the keyboard until it lets it go, then the window that a taskbar asked for', f'{TOPLEVEL}; '
      's.get_keyboard k; bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit; expect k.enter * bar *; '
-     'node a -d HEADLESS-1/other; $t.activate s; none k.leave; none k.enter; bar.xdg.set_keyboard_interactivity 0; bar.commit; '
+     'node a -w HEADLESS-1/other; $t.activate s; none k.leave; none k.enter; bar.xdg.set_keyboard_interactivity 0; bar.commit; '
      'expect k.enter * a *; is a visible True; is a focused True'),
     ('a client does not close', 'ipc node -c; expect a.top.close; is a visible True'),
 ]
@@ -433,7 +433,7 @@ def main():
                 failed.append(what)
                 print(f'RED {what}: {step}: {type(error).__name__} {error}'[:900], file=sys.stderr)
             stage.outputs = []
-            stage.ipc('desktop', '-f', 'home')
+            stage.ipc('subspace', '-f', 'home')
             wire.close()
             stage.wait(lambda: not stage.windows(), f'{what}: the windows of a dead client to go')
         assert not failed, f'{len(failed)} rows are red'

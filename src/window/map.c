@@ -293,7 +293,7 @@ static struct shale_subspace *map_subspace(struct shale_toplevel *toplevel) {
 	const struct shale_monitor *m = map_monitor(toplevel);
 	struct shale_subspace *dest = m != NULL ? m->subspace : NULL;
 	char subspace[128];
-	if (shale_rule_match_option(toplevel->server, toplevel, "desktop", subspace,
+	if (shale_rule_match_option(toplevel->server, toplevel, "workspace", subspace,
 				    sizeof(subspace))) {
 		struct shale_subspace *rule_dest = rule_subspace(toplevel->server, subspace);
 		if (rule_dest != NULL) {

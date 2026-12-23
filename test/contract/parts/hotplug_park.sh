@@ -1,7 +1,7 @@
 # shale-bf9.24: when a focused monitor is unplugged and its workspace is only for that one, the focus
 # goes to a live monitor. The parked window loses it and is hidden; a new one opens on the live monitor.
 side_parked() {
-	"$SHALEC_BIN" query -G | grep -q '"name":"side".*"status":"parked"'
+	"$SHALEC_BIN" query -W | grep -q '"name":"side".*"status":"parked"'
 }
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
@@ -56,7 +56,7 @@ assert w["ParkB"]["visible"], w["ParkB"]
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: third SIGHUP failed"
 	wait_until "hotplug_park: side never parked beside a blank screen" 5 side_parked
 	EXPECT_FAIL_CONTAINS='monitor has no output'
-	expect_fail "hotplug_park: a parked workspace" "$SHALEC_BIN" desktop -f side
+	expect_fail "hotplug_park: a parked workspace" "$SHALEC_BIN" subspace -f side
 	out=$("$SHALEC_BIN" query -M -m focused)
 	[ "$out" = HEADLESS-2 ] || fail "hotplug_park: the focus went from the blank screen to '$out'"
 	workspaces 'workspace("base", {"any"})'

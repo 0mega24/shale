@@ -155,7 +155,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `capture` | At once, also over IPC, for a recording that runs too |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
-| `rule()` state, desktop, flags and the other options | Next window |
+| `rule()` state, workspace, flags and the other options | Next window |
 | `workspace()` | At once ([see below](#workspaces-and-screens)) |
 | `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up |
 | `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
@@ -380,10 +380,10 @@ plugin("terminal", {program = "ghostty"})
 Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
 `src`, `options` and `enable`.
 
-- `smart_gaps`: no gap around a window that is alone on its desktop. It uses `on`.
+- `smart_gaps`: no gap around a window that is alone on its subspace. It uses `on`.
 - `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
   25 minutes. A new window waits on the workspace `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
-  a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `desktop` (`"later"`, the name of that workspace) and
+  a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `workspace` (`"later"`, the name of that workspace) and
   `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
   brings the windows back.
 
@@ -409,7 +409,7 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 - **`any`** is each screen. When it stands first, the workspace has no place until somebody opens it. It then opens on the
   focused screen and stays there.
 - **An unplug** changes no list. The sections of the screen go to the next one of their list, and home when the screen is
-  back. A section without a next one waits, and `desktop -f` refuses it.
+  back. A section without a next one waits, and `subspace -f` refuses it.
 - **Side by side:** only sections of the same workspace share a screen. An empty one takes no space.
 - **A screen that no line names** is blank until somebody opens a workspace there. The first window takes a hidden
   workspace without windows. When only such screens are connected, each list acts as if it ends with `any`, so a laptop at a
@@ -481,7 +481,7 @@ monitor("DEL:U2720Q:ABC123", {
 workspace("1", {"desk"}, each("external", "desk"))
 workspace("2", {"desk", "any"})
 
-rule("firefox:*:*", {desktop = "2", follow = true})
+rule("firefox:*:*", {workspace = "2", follow = true})
 bind("super+Return", common.terminal)
 autostart({"waybar", "swaybg -i ~/wallpaper.png"})
 idle({
@@ -547,7 +547,7 @@ Ranges are still applied by the consumer through clamping.
 | `pointer_action3` | enum | `resize_corner` | Modifier + button 3, the same words |
 | `pointer_move_preview_color` | color | `#5CC4C4` | Tiled drag/drop preview color |
 | `pointer_move_preview_fill_alpha` | number | `0.35` | Occupied-target preview alpha, clamped to 0–1 |
-| `pointer_move_preview_empty_fill_alpha` | number | `0.14` | Empty-desktop preview alpha, clamped to 0–1 |
+| `pointer_move_preview_empty_fill_alpha` | number | `0.14` | Empty-subspace preview alpha, clamped to 0–1 |
 | `pointer_move_preview_empty_scale` | number | `0.72` | Empty target size, clamped to 0.1–1 |
 | `pointer_move_preview_fade_duration_ms` | integer ms | `100` | Initial preview fade, clamped to 0–500 |
 | `pointer_move_preview_duration_ms` | integer ms | `120` | Preview geometry transition, clamped to 0–500 |
@@ -615,7 +615,7 @@ and animation selection can be for a monitor or a workspace.
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `overview.mode` | enum | `expose` | Global per-monitor mosaic, or centered `switch` filmstrip |
-| `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
+| `overview.filter` | enum | `all-workspaces` | `all-workspaces`, `current-workspace`, or `current-app` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
@@ -623,8 +623,8 @@ and animation selection can be for a monitor or a workspace.
 | `overview.action` | IPC template | `node -f {}` | Action dispatched after selection; must contain `{}` |
 | `overview.outer_gap` | integer px | `32` | Monitor-edge inset |
 | `overview.inner_gap` | integer px | `20` | Gap between previews |
-| `overview.section_gap` | integer px | `32` | Gap between desktop sections |
-| `overview.section_label_height` | integer px | `0` | Reserved section-label space |
+| `overview.subspace_gap` | integer px | `32` | Gap between the subspaces |
+| `overview.subspace_label_height` | integer px | `0` | Space for the label of a subspace |
 | `overview.min_preview_short_edge` | integer px | `48` | Preferred readability floor; falls back to 1px to keep every window visible |
 | `overview.max_preview_scale` | number | `1.0` | Maximum preview scale; positive values cap upscaling |
 | `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
@@ -663,19 +663,19 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 
 | Option | Values | Effect |
 | --- | --- | --- |
-| `desktop` | selector | Initial desktop |
+| `workspace` | selector | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
 | `monitor` | selector | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
-| `sticky` | boolean | The window floats, and is on each desktop that its output shows |
+| `sticky` | boolean | The window floats, and is on each subspace that its output shows |
 | `hidden`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `locked` | boolean | The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
 | `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
 | `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center` |
 | `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the screen, has the focus, or is fullscreen on the screen. `off`: not even when the window asks for it. A locked session is never held |
-| `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden desktop; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
+| `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden subspace; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |

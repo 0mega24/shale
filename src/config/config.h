@@ -16,7 +16,7 @@ struct shale_config_kv {
 #define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
 
 struct shale_config_entry {
-	char key[128];
+	char key[130]; /* "workspace:", a name, ":" and 55 bytes */
 	char value[256];
 	bool from_lua;
 	struct wl_list link;
@@ -54,8 +54,8 @@ struct shale_config_errors {
 /* Reads one config value for a check that runs before the value is stored. */
 typedef const char *(*shale_setting_get)(void *ctx, const char *key);
 
-/* "device:NAME:KEY" with the longest name and key. The store takes keys up to 127 bytes. */
-#define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 136)
+/* "workspace:NAME:KEY" with the longest name and key. The store takes keys up to 129 bytes. */
+#define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 138)
 
 struct shale_config_device {
 	const char *name;

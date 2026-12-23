@@ -9,10 +9,10 @@
 
 /* "workspace:<name>:<key>" or "monitor:<id>:<key>". The name points into the text. */
 static bool split_scoped_key(const char *full_key, int *name_len, const char **subkey) {
-	if (strncmp(full_key, "desktop:", 8) != 0 && strncmp(full_key, "monitor:", 8) != 0) {
+	if (strncmp(full_key, "workspace:", 10) != 0 && strncmp(full_key, "monitor:", 8) != 0) {
 		return false;
 	}
-	const char *colon = strchr(full_key + 8, ':');
+	const char *colon = strchr(strchr(full_key, ':') + 1, ':');
 	if (colon == NULL) {
 		return false;
 	}
@@ -83,12 +83,12 @@ static void append_config_part(struct strbuf *sb, struct shale_server *server) {
 		}
 		free(entries.data);
 	}
-	sb_append(sb, "},\"desktops\":{");
+	sb_append(sb, "},\"workspaces\":{");
 
 	bool subspace_first = true;
 	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
-		char scope[sizeof(workspace->name) + 8];
-		snprintf(scope, sizeof(scope), "desktop:%s", workspace->name);
+		char scope[sizeof(workspace->name) + 10];
+		snprintf(scope, sizeof(scope), "workspace:%s", workspace->name);
 		struct strbuf entries = collect_scoped_entries(server, scope);
 		if (entries.len > 0) {
 			if (!subspace_first) {
@@ -166,7 +166,7 @@ static void append_monitors_part(struct strbuf *sb, struct shale_server *server)
 		first = false;
 		sb_append(sb, "{\"name\":");
 		json_escape_append(sb, m->name);
-		sb_append(sb, ",\"desktops\":[");
+		sb_append(sb, ",\"subspaces\":[");
 		bool dfirst = true;
 		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			if (!dfirst) {
@@ -194,7 +194,7 @@ void ipc_json_append_config_errors(struct strbuf *sb, const struct shale_config_
 char *shale_wm_dump_state(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
-	sb_append(&sb, "{\"version\":3,\"type\":\"state\",\"tree\":");
+	sb_append(&sb, "{\"version\":4,\"type\":\"state\",\"tree\":");
 	struct shale_subspace *focused = shale_focused_subspace(server);
 	char *tree_json = ipc_json_tree(server, focused != NULL ? focused->root : NULL);
 	sb_append(&sb, tree_json);

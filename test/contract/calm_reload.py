@@ -96,7 +96,7 @@ def main():
                                lambda: session.ipc('config', '-m', SCREEN, 'window_gap') == '8'),
             'a scale': (ipc('monitor', '--scale', '2'), lambda: screen()['scale'] == 2),
             'a name': (ipc('monitor', '-n', 'mine'), lambda: screen()['name'] == 'mine'),
-            'a workspace': (ipc('desktop', '-f', 'side'), lambda: session.ipc('query', '-D', '-d', 'focused').strip() == 'side'),
+            'a workspace': (ipc('subspace', '-f', 'side'), lambda: session.ipc('query', '--subspaces', '-w', 'focused').strip() == 'side'),
             'a bind': (ipc('wm', '--bind', 'super+t', '--', 'mine'), lambda: binds()['super+t'] == 'mine'),
             'no bind': (ipc('wm', '--unbind', 'super+g'), lambda: 'super+g' not in binds()),
             'no rule': (ipc('rule', '-r', 'all'), lambda: 'calm-rule' not in session.ipc('rule', '-l')),
@@ -134,7 +134,7 @@ def main():
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['5', '6'], values
         assert (screen()['scale'], screen()['name']) == (1.25, 'new'), screen()
-        assert session.ipc('query', '-D').split() == ['side', 'other']
+        assert session.ipc('query', '--subspaces').split() == ['side', 'other']
         assert binds()['super+t'] == '/bin/sh -c file'
         assert 'state=tiled' in session.ipc('rule', '-l')
         # A dropped line goes to the default, but not over the value of a command.
@@ -142,7 +142,7 @@ def main():
         save(border=None, scoped=None, taken=None, rule=None, workspaces=None)
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['9', '0'], values
-        assert session.ipc('query', '-D').split() == list('1234567890')
+        assert session.ipc('query', '--subspaces').split() == list('1234567890')
         assert 'super+t' not in binds() and 'calm-rule' not in session.ipc('rule', '-l')
 
         send.close()

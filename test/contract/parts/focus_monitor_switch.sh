@@ -60,10 +60,10 @@ fms_switch "$fms_side" SwitchA
 # shale-lg0: the focused workspace is swapped with a hidden one, or its line gives it a monitor that
 # does not show it: its window loses the keyboard.
 fms_switch "$fms_base" SwitchA
-"$SHALEC_BIN" desktop base -s other || fail "focus_monitor_switch: desktop -s failed"
-fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -s, hidden: $fms_out"
-"$SHALEC_BIN" desktop other -s base || fail "focus_monitor_switch: desktop -s failed"
-fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: desktop -s, shown: $fms_out"
+"$SHALEC_BIN" subspace base -s other || fail "focus_monitor_switch: subspace -s failed"
+fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: subspace -s, hidden: $fms_out"
+"$SHALEC_BIN" subspace other -s base || fail "focus_monitor_switch: subspace -s failed"
+fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: subspace -s, shown: $fms_out"
 fms_lines HEADLESS-2
 fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: a new line, hidden: $fms_out"
 

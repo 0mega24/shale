@@ -113,10 +113,10 @@ struct ipc_node_command {
 };
 
 enum ipc_subspace_action_kind {
-	DACT_FOCUS,
-	DACT_SWAP,
-	DACT_LAYOUT,
-	DACT_ADD_VOID,
+	SACT_FOCUS,
+	SACT_SWAP,
+	SACT_LAYOUT,
+	SACT_ADD_VOID,
 };
 
 struct ipc_subspace_action {
@@ -176,8 +176,8 @@ struct ipc_query_command {
 	bool nodes, subspaces, monitors, tree, history, stack, windows, effects, perf, blur;
 	bool workspaces, devices;
 	bool json;
-	bool has_m_sel, has_d_sel, has_n_sel;
-	struct ipc_selector m_sel, d_sel, n_sel;
+	bool has_m_sel, has_w_sel, has_n_sel;
+	struct ipc_selector m_sel, w_sel, n_sel;
 };
 
 enum ipc_rule_verb {

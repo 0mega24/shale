@@ -175,8 +175,8 @@ try:
     p = shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-1', ok=False)
     check(p.returncode != 0, 'an output cannot mirror itself')
 
-    # shale-ib0: unplug the source while it shows a desktop of its mirror. The mirror takes that
-    # desktop back and the source shows its own again, with a window that was never on it: that
+    # shale-ib0: unplug the source while it shows a subspace of its mirror. The mirror takes that
+    # subspace back and the source shows its own again, with a window that was never on it: that
     # window must not enter the source any more.
     shalec('config', 'animation.profile', 'none')
     primary = monitors()['HEADLESS-1']['name']
@@ -188,13 +188,13 @@ try:
 
     lines = 'workspace("own", {"HEADLESS-2", "any"}) workspace("guest", {"HEADLESS-1", "any"})\n'
     reload(lines + 'workspace("other", {"HEADLESS-2"})')
-    shalec('node', json.loads(shalec('query', '--windows').stdout)[0]['id'], '-d', 'guest')
-    shalec('desktop', '-f', 'other')
+    shalec('node', json.loads(shalec('query', '--windows').stdout)[0]['id'], '-w', 'guest')
+    shalec('subspace', '-f', 'other')
     window = json.loads(shalec('query', '--windows').stdout)[0]
     check(window['monitor']['name'] == primary, f'the window is not on the source: {window}')
-    shalec('node', window['id'], '-d', 'own')
+    shalec('node', window['id'], '-w', 'own')
     shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-2')
-    shalec('desktop', '-f', 'guest')
+    shalec('subspace', '-f', 'guest')
     reload(lines)
     server.send_signal(signal.SIGHUP)
     wait_for(lambda: 'HEADLESS-2' not in shalec('query', '-M', '--json', ok=False).stdout, 'the source to go')
@@ -202,7 +202,7 @@ try:
     check(server.poll() is None, 'shale stays up when the source of a mirror goes')
 
     # shale-abk6.27: its name finds a screen that has become a mirror or is off, and it comes back with
-    # the name, the desktops and the windows.
+    # the name, the subspaces and the windows.
     side = 'unknown:unknown:HEADLESS-2'
     server.send_signal(signal.SIGUSR2)
     wait_for(lambda: 'HEADLESS-2' in monitors(), 'the second screen to come back')
@@ -216,7 +216,7 @@ try:
                f'workspace("one", {{{screens}}}) workspace("two", {{{screens}}})')
         for name in ('file', 'given'):
             shalec('monitor', 'HEADLESS-2', '-n', name)
-            shalec('node', window, '-d', name + '/two')
+            shalec('node', window, '-w', name + '/two')
             for away, back in ((('--pos', '100,50'), ('--pos', f'{width},0')),
                                (('--enabled', 'false'), ('--enabled', 'true'))):
                 shalec('monitor', name, *away)
@@ -225,8 +225,8 @@ try:
                 if p.returncode != 0:
                     shalec('monitor', 'HEADLESS-2', *back)
                 on = next(w for w in json.loads(shalec('query', '--windows').stdout) if w['id'] == window)
-                got = (p.stdout + p.stderr, monitors()['HEADLESS-2']['name'], on['monitor']['name'], on['desktop']['name'],
-                       shalec('query', '-D', '-m', 'HEADLESS-2').stdout.split())
+                got = (p.stdout + p.stderr, monitors()['HEADLESS-2']['name'], on['monitor']['name'], on['subspace']['name'],
+                       shalec('query', '--subspaces', '-m', 'HEADLESS-2').stdout.split())
                 check(got == ('', name, name, 'two', ['one', 'two']), f'{screens}, {away}: {name} came back as {got}')
     # A reload names it too: a mirror that stays one, then a screen that it turns on.
     for away, line, name in ((('--pos', '100,50'), '', 'file2'), (('--enabled', 'false'), ', enabled = true', 'file')):

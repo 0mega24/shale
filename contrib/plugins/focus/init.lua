@@ -2,7 +2,7 @@
 -- workspace `later`, which the config declares: `workspace("later", {"any"})`. At the end, or with a second call, all of
 -- them come back.
 return function(options)
-    local later = options.desktop or "later"
+    local later = options.workspace or "later"
     local dim = "dim_inactive.default"
     local stop -- ends the timer; nil while there is no focus time
 
@@ -20,17 +20,17 @@ return function(options)
         if not waiting then
             return
         end
-        local before = shale.run("config", "-d", later, dim)
+        local before = shale.run("config", "-w", later, dim)
         if before ~= "" and before ~= shale.run("config", dim) then -- else no focus time ran
             shale.run("config", dim, before)
-            shale.run("config", "-d", later, dim, "")
+            shale.run("config", "-w", later, dim, "")
         end
         if shale.get("focus").section == waiting then
-            shale.run("desktop", "-f", "prev")
+            shale.run("subspace", "-f", "prev")
         end
         for id, window in pairs(shale.get("window")) do
             if window.section == waiting then
-                shale.run("node", id, "-d", "focused")
+                shale.run("node", id, "-w", "focused")
             end
         end
     end
@@ -50,7 +50,7 @@ return function(options)
         local minutes = assert(tonumber(args[1] or options.minutes or 25), "focus takes a number of minutes")
         stop = shale.after(minutes * 60000, finish)
         -- The workspace keeps the old value, also through a reload.
-        shale.run("config", "-d", later, dim, shale.run("config", dim))
+        shale.run("config", "-w", later, dim, shale.run("config", dim))
         shale.run("config", dim, options.dim or 0.5)
         return "focus for " .. minutes .. " minutes"
     end)
@@ -58,7 +58,7 @@ return function(options)
     on("window", function(new, old)
         -- A dialog floats and stays.
         if stop and new and not old and new.visible and new.mode == "tiled" and new.section ~= find_later() then
-            shale.run("node", new.id, "-d", later)
+            shale.run("node", new.id, "-w", later)
         end
     end)
 

@@ -260,7 +260,7 @@ def appears(stage, x):
         x('open', 'x', 'fixed')
 
     for what, hide, show in (
-            ('it comes to the desktop', lambda: stage.node('x', '-d', 'away'), lambda: stage.node('x', '-d', 'home')),
+            ('it comes to the subspace', lambda: stage.node('x', '-w', 'away'), lambda: stage.node('x', '-w', 'home')),
             ('it opens', close, lambda: x('open', 'x', 'fixed')),
             ('it gets the rule and opens', lambda: (close(), stage.ipc('rule', '-r', 'all')), rule_and_open)):
         hide()

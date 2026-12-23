@@ -64,39 +64,39 @@ expect_fail "query -m <bogus identity selector> -N" "$SHALEC_BIN" query -m "nope
 mm_lines='workspace("left", {"HEADLESS-1"}) workspace("move", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2", "any"})'
 workspaces "$mm_lines"
 "$SHALEC_BIN" monitor -f "$first_identity" || fail "monitor -f of the first monitor failed"
-"$SHALEC_BIN" desktop -f left || fail "desktop -f left before node tests failed"
-# A swap exchanges the windows. The desktops stay on their monitors.
-"$SHALEC_BIN" desktop -s right || fail "desktop -s right failed"
-out=$("$SHALEC_BIN" query -D)
+"$SHALEC_BIN" subspace -f left || fail "subspace -f left before node tests failed"
+# A swap exchanges the windows. The subspaces stay on their monitors.
+"$SHALEC_BIN" subspace -s right || fail "subspace -s right failed"
+out=$("$SHALEC_BIN" query --subspaces)
 [ "$out" = "left
 move
-right" ] || fail "query -D after cross-monitor desktop swap expected left/move/right, got '$out'"
-"$SHALEC_BIN" desktop left -s right || fail "desktop -s restore failed"
-"$SHALEC_BIN" desktop -f left || fail "desktop -f left after the swaps failed"
-out=$("$SHALEC_BIN" query -D)
+right" ] || fail "query --subspaces after cross-monitor subspace swap expected left/move/right, got '$out'"
+"$SHALEC_BIN" subspace left -s right || fail "subspace -s restore failed"
+"$SHALEC_BIN" subspace -f left || fail "subspace -f left after the swaps failed"
+out=$("$SHALEC_BIN" query --subspaces)
 [ "$out" = "left
 move
-right" ] || fail "query -D after cross-monitor desktop swap restore expected left/move/right, got '$out'"
+right" ] || fail "query --subspaces after cross-monitor subspace swap restore expected left/move/right, got '$out'"
 # The same by the number of the monitor, as the bind in docs/ipc.md.
-"$SHALEC_BIN" desktop '^2/right' -s '^1/left' || fail "desktop ^2/right -s ^1/left failed"
-"$SHALEC_BIN" desktop '^1/left' -s '^2/right' || fail "desktop ^1/left -s ^2/right failed"
-"$SHALEC_BIN" desktop -f left || fail "desktop -f left after the swap by number failed"
-out=$("$SHALEC_BIN" query -m focused -D)
+"$SHALEC_BIN" subspace '^2/right' -s '^1/left' || fail "subspace ^2/right -s ^1/left failed"
+"$SHALEC_BIN" subspace '^1/left' -s '^2/right' || fail "subspace ^1/left -s ^2/right failed"
+"$SHALEC_BIN" subspace -f left || fail "subspace -f left after the swap by number failed"
+out=$("$SHALEC_BIN" query -m focused --subspaces)
 [ "$out" = "left
-move" ] || fail "query -m focused -D expected left/move, got '$out'"
-out=$("$SHALEC_BIN" query -m next -D)
-[ "$out" = "right" ] || fail "query -m next -D expected right, got '$out'"
-out=$("$SHALEC_BIN" query -d right -D)
-[ "$out" = "right" ] || fail "query -d right -D expected right, got '$out'"
+move" ] || fail "query -m focused --subspaces expected left/move, got '$out'"
+out=$("$SHALEC_BIN" query -m next --subspaces)
+[ "$out" = "right" ] || fail "query -m next --subspaces expected right, got '$out'"
+out=$("$SHALEC_BIN" query -w right --subspaces)
+[ "$out" = "right" ] || fail "query -w right --subspaces expected right, got '$out'"
 out=$("$SHALEC_BIN" query -m focused -M)
 left_mon="$out"
 left_mon_count=$(printf '%s\n' "$left_mon" | grep -c .)
 [ "$left_mon_count" -eq 1 ] || fail "query -m focused -M expected one monitor, got '$left_mon'"
-out=$("$SHALEC_BIN" query -d right -M)
+out=$("$SHALEC_BIN" query -w right -M)
 right_mon="$out"
 right_mon_count=$(printf '%s\n' "$right_mon" | grep -c .)
-[ "$right_mon_count" -eq 1 ] || fail "query -d right -M expected one monitor, got '$right_mon'"
-[ "$left_mon" != "$right_mon" ] || fail "query -d right -M should resolve the other monitor, got '$right_mon'"
+[ "$right_mon_count" -eq 1 ] || fail "query -w right -M expected one monitor, got '$right_mon'"
+[ "$left_mon" != "$right_mon" ] || fail "query -w right -M should resolve the other monitor, got '$right_mon'"
 
 SHALE_HEADLESS_APP_ID=MonFollow "$SHALEC_BIN" rule -a MonFollow monitor=next follow=on \
 	|| fail "rule -a MonFollow monitor=next follow=on failed"
@@ -151,32 +151,32 @@ SHALE_HEADLESS_APP_ID=PreselKeep "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
 wait_until "PreselKeep never reached the tree" 5 tree_has PreselKeep
-"$SHALEC_BIN" node -p east || fail "node -p east before desktop rule route failed"
+"$SHALEC_BIN" node -p east || fail "node -p east before subspace rule route failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"client":null'*) ;;
-	*) fail "left desktop should have a presel placeholder before routed map, got '$out'" ;;
+	*) fail "left subspace should have a presel placeholder before routed map, got '$out'" ;;
 esac
 
-"$SHALEC_BIN" rule -a PreselRoute desktop=right || fail "rule -a PreselRoute desktop=right failed"
+"$SHALEC_BIN" rule -a PreselRoute workspace=right || fail "rule -a PreselRoute workspace=right failed"
 SHALE_HEADLESS_APP_ID=PreselRoute "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 CLIENT_PID2=$!
 wait_for_mapped_client "$CLIENT_LOG2"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
-	*'"app_id":"PreselRoute"'*) fail "desktop=right rule should keep PreselRoute off source monitor, got '$out'" ;;
+	*'"app_id":"PreselRoute"'*) fail "workspace=right rule should keep PreselRoute off source monitor, got '$out'" ;;
 	*) ;;
 esac
 case "$out" in
 	*'"client":null'*) ;;
-	*) fail "source presel placeholder should survive desktop=right routed map, got '$out'" ;;
+	*) fail "source presel placeholder should survive workspace=right routed map, got '$out'" ;;
 esac
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next after presel route failed"
-wait_until "PreselRoute never reached the right desktop" 5 tree_has '"app_id":"PreselRoute"'
+wait_until "PreselRoute never reached the right subspace" 5 tree_has '"app_id":"PreselRoute"'
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"app_id":"PreselRoute"'*) ;;
-	*) fail "desktop=right rule should place PreselRoute on right desktop, got '$out'" ;;
+	*) fail "workspace=right rule should place PreselRoute on right subspace, got '$out'" ;;
 esac
 kill "$CLIENT_PID" 2>/dev/null
 kill "$CLIENT_PID2" 2>/dev/null
@@ -280,24 +280,24 @@ w = next(w for w in json.load(sys.stdin) if w["id"] == sys.argv[1])
 sys.exit(not (w["visible"] and str(w["focused"]) == sys.argv[2]))
 ' "$nid" "$1"
 }
-"$SHALEC_BIN" node "$nid" -d move || fail "node -d move before the reload failed"
-"$SHALEC_BIN" desktop -f move || fail "desktop -f move before the reload failed"
+"$SHALEC_BIN" node "$nid" -w move || fail "node -w move before the reload failed"
+"$SHALEC_BIN" subspace -f move || fail "subspace -f move before the reload failed"
 workspaces "$mm_lines"
-[ "$("$SHALEC_BIN" query -D -d focused)" = move ] && nid_shows True ||
-	fail "a reload changed the desktop that the monitor shows"
+[ "$("$SHALEC_BIN" query --subspaces -w focused)" = move ] && nid_shows True ||
+	fail "a reload changed the subspace that the monitor shows"
 for focused in True False; do
 	[ "$focused" = True ] && state=tiled || state=floating
-	"$SHALEC_BIN" node "$nid" -t "$state" || fail "node -t $state before the shown desktop goes failed"
-	"$SHALEC_BIN" desktop -f move || fail "desktop -f move before the shown desktop goes failed"
+	"$SHALEC_BIN" node "$nid" -t "$state" || fail "node -t $state before the shown subspace goes failed"
+	"$SHALEC_BIN" subspace -f move || fail "subspace -f move before the shown subspace goes failed"
 	workspaces "$mm_lines"' workspace("gone", {"HEADLESS-1"})'
-	"$SHALEC_BIN" desktop -f gone || fail "desktop -f gone failed"
+	"$SHALEC_BIN" subspace -f gone || fail "subspace -f gone failed"
 	[ "$focused" = True ] || "$SHALEC_BIN" monitor -f next || fail "monitor -f next failed"
 	workspaces "$mm_lines"
-	nid_shows "$focused" || fail "a reload without the shown desktop: move is not shown ($state, focused: $focused)"
+	nid_shows "$focused" || fail "a reload without the shown subspace: move is not shown ($state, focused: $focused)"
 done
 "$SHALEC_BIN" node "$nid" -t tiled || fail "node -t tiled after the reloads failed"
-"$SHALEC_BIN" node "$nid" -d left || fail "node -d left after the reloads failed"
-"$SHALEC_BIN" desktop -f left || fail "desktop -f left after the reloads failed"
+"$SHALEC_BIN" node "$nid" -w left || fail "node -w left after the reloads failed"
+"$SHALEC_BIN" subspace -f left || fail "subspace -f left after the reloads failed"
 
 "$SHALEC_BIN" monitor "$second_identity" --pos 222,111 \
 	|| fail "targeted monitor position failed"
@@ -336,7 +336,7 @@ SHALE_PID=""
 [ -z "${BUNDLED:-}" ] || finish multimonitor
 
 # shale-y9w.3.1: a dock gives its monitors other connectors after a replug. Two monitors of one model
-# leave and swap connectors; each takes back its desktop, window and focus. The line of S1 names only that one.
+# leave and swap connectors; each takes back its subspace, window and focus. The line of S1 names only that one.
 FAKE_EDID="$XDG_RUNTIME_DIR/edid"
 plugged_are() { # each SERIAL@CONNECTOR with an output; a parked monitor has none
 	"$SHALEC_BIN" query -M --json | python3 -c '
@@ -379,8 +379,8 @@ for back in "DP-4 S1" "DP-3 S2"; do
 	serial=${back#* }
 	"$SHALEC_BIN" monitor -f "${back% *}" || fail "monitor -f ${back% *} after the replug failed"
 	wait_until "the window of $serial has no focus on ${back% *} after the replug" 3 keyboard_on "Dock$serial"
-	out=$("$SHALEC_BIN" query -D -d focused)
-	[ "$out" = "work-$serial" ] || fail "${back% *} shows desktop '$out' after the replug, not work-$serial"
+	out=$("$SHALEC_BIN" query --subspaces -w focused)
+	[ "$out" = "work-$serial" ] || fail "${back% *} shows subspace '$out' after the replug, not work-$serial"
 done
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

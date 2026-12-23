@@ -36,7 +36,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	kill -HUP "$SHALE_PID" || fail "last_output: first SIGHUP failed"
 	wait_until "last_output: first unplug" 5 lo_enabled_is 1
 	wait_until "last_output: focus after the first unplug" 3 focus_valid
-	"$SHALEC_BIN" desktop -f 2 || fail "last_output: desktop -f failed"
+	"$SHALEC_BIN" subspace -f 2 || fail "last_output: subspace -f failed"
 	kill -HUP "$SHALE_PID" || fail "last_output: last SIGHUP failed"
 	wait_until "last_output: last unplug" 5 lo_enabled_is 0
 	wait_until "last_output: focus after the last unplug" 3 focus_valid
@@ -85,7 +85,7 @@ print([m["name"] for m in json.load(sys.stdin) if m["connector"] == "HEADLESS-2"
 	wait_until "last_output: window stranded on the placeholder" 5 lo_on Stranded HEADLESS-1
 	wait_until "last_output: Stranded has no focus on HEADLESS-1" 3 keyboard_on Stranded
 
-	# The placeholder's own output comes back and takes its desktop home (#95).
+	# The placeholder's own output comes back and takes its subspace home (#95).
 	kill -USR2 "$SHALE_PID" || fail "last_output: SIGUSR2 for HEADLESS-2 failed"
 	wait_until "last_output: window not home on HEADLESS-2" 5 lo_on Stranded HEADLESS-2
 	wait_until "last_output: focus after the return" 3 focus_valid

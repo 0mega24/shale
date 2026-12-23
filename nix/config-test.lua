@@ -1,7 +1,7 @@
 -- Written by Nix (programs.shale).
 rule("firefox:*:*", {
-  ["desktop"] = "2",
-  ["follow"] = false
+  ["follow"] = false,
+  ["workspace"] = "2"
 })
 rule("mpv", {
   ["blur_xray"] = "auto",
@@ -57,13 +57,13 @@ bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
   ["repeats"] = false
 })
-bind("super+scroll_up", "shalec desktop -f prev")
+bind("super+scroll_up", "shalec subspace -f prev")
 bind("super+w", (function()
 shale.run("node", "-f", "west")
 end))
 gesture("pinch:2:in", "shalec overview open")
 gesture("swipe:3:left", (function()
-shale.run("desktop", "-f", "next")
+shale.run("subspace", "-f", "next")
 end))
 on("window", (function(new, old)
 if not old then shale.spawn('true') end

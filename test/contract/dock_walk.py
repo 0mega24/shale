@@ -89,7 +89,7 @@ class Walk:
         wait_until(lambda: self.ipc('config', 'scratchpad.default').strip() == f'm{self.mark}', 5, 'the reload')
 
     def shared(self, state='tiled'):
-        """Windows in this state on the focused desktop, when it is on a screen."""
+        """Windows in this state on the focused subspace, when it is on a screen."""
         windows = [w for w in self.query('--windows') if w['visible'] and w['state'] == state]
         return [w for w in windows if self.on and w['monitor']['name'] == self.focused()]
 
@@ -124,7 +124,7 @@ class Walk:
             self.ipc('node', w['id'], '-t', to)
 
     def send(self):
-        """The desktop it goes to is its home from now on."""
+        """The subspace it goes to is its home from now on."""
         there = [w for w in self.query('--windows') if self.on and w['monitor']['name'] == self.focused() and
                  not w['visible'] and w['state'] == 'tiled']
         if there and (here := self.shared()):
@@ -140,14 +140,14 @@ class Walk:
             self.ipc('node', w['id'], '-p', self.random.choice(('west', 'east', 'north', 'south')))
 
     def new(self):
-        """Its home is the desktop it opens on."""
+        """Its home is the subspace it opens on."""
         app = f'N{len(self.home)}'
         if self.on and len(self.home) < 9:
             n = next(n for n, m in self.live().items() if m['name'] == self.focused())
             self.home[app] = (n, self.shown)
             self.open(app)
-            at = {w['app_id']: w['desktop']['id'] for w in self.query('--windows')}
-            for other in at:  # the desktop of another screen can be here too
+            at = {w['app_id']: w['subspace']['id'] for w in self.query('--windows')}
+            for other in at:  # the subspace of another screen can be here too
                 if other != app and at[other] == at[app]:
                     self.home[app] = self.home[other]
 
@@ -178,15 +178,15 @@ class Walk:
     def check(self):
         live, want = self.live(), [str(n + 1) for n in range(self.count)]
         for n, monitor in live.items():
-            ring = self.ipc('query', '-D', '-m', monitor['name']).split()
+            ring = self.ipc('query', '--subspaces', '-m', monitor['name']).split()
             own = ring if len(self.on) == 3 else ring[:len(want)]
             assert own == want, f'ring of {NAMES[n - 1]}: {ring}'
         self.check_windows(None)
         if live:
-            number = self.random.choice(sorted({desktop for _, desktop in HOME.values()}))
+            number = self.random.choice(sorted({subspace for _, subspace in HOME.values()}))
             if self.dock:
                 self.steps.append(f'super+{number}')
-                self.ipc('group', '-a', number)
+                self.ipc('workspace', '-a', number)
                 self.shown = number
                 self.check_windows(number)
 
@@ -194,11 +194,11 @@ class Walk:
         windows, live = {w['app_id']: w for w in self.query('--windows')}, self.live()
         assert windows.keys() == self.home.keys(), f'windows {sorted(windows)}'
         names = [m['name'] for m in live.values()]
-        for app, (n, desktop) in self.home.items():
+        for app, (n, subspace) in self.home.items():
             w = windows[app]
-            where = f'{app} is on {w["monitor"]["name"]}/{w["desktop"]["name"]}, visible {w["visible"]}'
+            where = f'{app} is on {w["monitor"]["name"]}/{w["subspace"]["name"]}, visible {w["visible"]}'
             if n in live:
-                assert (w['monitor']['name'], w['desktop']['name']) == (live[n]['name'], desktop), where
+                assert (w['monitor']['name'], w['subspace']['name']) == (live[n]['name'], subspace), where
             if w['visible'] and w['monitor']['name'] in names:
                 x, y, width, height = (w['rectangle'][k] for k in ('x', 'y', 'width', 'height'))
                 screen = next(m['rectangle'] for m in live.values() if m['name'] == w['monitor']['name'])
@@ -208,7 +208,7 @@ class Walk:
             # A laptop that parks hides its windows, also the ones that merged into it.
             hidden = self.parked and w['monitor']['name'] not in names
             if shown is not None and not hidden:
-                assert w['visible'] == (desktop == shown), f'{where}, want desktop {shown}'
+                assert w['visible'] == (subspace == shown), f'{where}, want subspace {shown}'
         focused = [w for w in windows.values() if w['focused']]
         assert len(focused) <= 1 and all(w['visible'] for w in focused), f'focus {focused}'
         if live:
@@ -249,8 +249,8 @@ class Walk:
     def run(self):
         self.plug()
         self.plug()
-        for app, (n, desktop) in HOME.items():
-            self.ipc('desktop', '-f', f'{self.live()[n]["name"]}/{desktop}')
+        for app, (n, subspace) in HOME.items():
+            self.ipc('subspace', '-f', f'{self.live()[n]["name"]}/{subspace}')
             self.open(app)
             if app.startswith('F'):
                 self.ipc('node', '-t', 'floating')

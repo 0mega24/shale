@@ -98,7 +98,7 @@ programs.shale = {
   };
   monitors."DEL:U2720Q:ABC123".name = "desk";
   scopes.desk.window_gap = 12;
-  rules = [ { pattern = "firefox:*:*"; desktop = "2"; } ];
+  rules = [ { pattern = "firefox:*:*"; workspace = "2"; } ];
   binds."super+Return" = "ghostty";
   autostart = [ "waybar" ];
   idle = [ { timeout_ms = 300000; action = "dim"; } ];

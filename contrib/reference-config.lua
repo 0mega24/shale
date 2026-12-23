@@ -36,7 +36,7 @@ config({
     ["pointer_move_preview_color"] = "#5CC4C4",
     -- integer ms: Preview geometry transition, clamped to 0–500
     ["pointer_move_preview_duration_ms"] = 120,
-    -- number: Empty-desktop preview alpha, clamped to 0–1
+    -- number: Empty-subspace preview alpha, clamped to 0–1
     ["pointer_move_preview_empty_fill_alpha"] = 0.14,
     -- number: Empty target size, clamped to 0.1–1
     ["pointer_move_preview_empty_scale"] = 0.72,
@@ -216,8 +216,8 @@ config({
     ["overview.blur"] = false,
     -- color: Backdrop spanning all connected monitors
     ["overview.dim_color"] = "#000000A0",
-    -- enum: `all-desktops`, `current-desktop`, or `current-app`
-    ["overview.filter"] = "all-desktops",
+    -- enum: `all-workspaces`, `current-workspace`, or `current-app`
+    ["overview.filter"] = "all-workspaces",
     -- boolean: Hover changes the stable selection
     ["overview.focus_follows_mouse"] = true,
     -- integer px: Gap between previews
@@ -230,14 +230,14 @@ config({
     ["overview.mode"] = "expose",
     -- integer px: Monitor-edge inset
     ["overview.outer_gap"] = 32,
-    -- integer px: Gap between desktop sections
-    ["overview.section_gap"] = 32,
-    -- integer px: Reserved section-label space
-    ["overview.section_label_height"] = 0,
     -- color: Selected-card outline
     ["overview.selection_color"] = "#5CC4C4FF",
     -- integer px: Selected-card outline width, clamped to 1–32
     ["overview.selection_width"] = 4,
+    -- integer px: Gap between the subspaces
+    ["overview.subspace_gap"] = 32,
+    -- integer px: Space for the label of a subspace
+    ["overview.subspace_label_height"] = 0,
     -- keysym: Release-to-commit key in switch mode
     ["overview.switch_release_key"] = "Super_L",
 
