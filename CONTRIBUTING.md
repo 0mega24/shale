@@ -13,7 +13,8 @@ problem in private, as [SECURITY.md](SECURITY.md) says.
 
 ## Pull requests
 
-- One topic, small, with the template filled in. A refactor or a reformat does not go with a change of behavior.
+- One large piece of work, with the template filled in, and one commit for each real change. A small fix that you find on
+  the way is a commit of its own in it. A commit that refactors or reformats changes no behavior.
 - `make check` passes. A bug fix has a test that fails without it.
 - A change of the IPC or the config changes its page and tests too.
 - The [review](docs/review.md) says what a reviewer looks for.

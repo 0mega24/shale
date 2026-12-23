@@ -65,7 +65,7 @@ result) and a severity. No failure case, no finding. No style taste.
 | low | Naming, comment, small cleanup | Optional; list in the pull request if skipped |
 
 One review pass per pull request. A second pass only when a critical fix changed the design.
-Problems outside the task go into new issues, not into the pull request.
+A small problem outside the task is fixed in the same pull request, in its own commit. A larger one gets an issue.
 
 ## Merge
 
@@ -73,7 +73,7 @@ The maintainer merges when all of these hold:
 
 - CI on the pull request is green.
 - The review has no open critical or high finding.
-- The pull request holds no file outside the task, and the acceptance criteria hold.
+- The acceptance criteria hold, and what is outside the task has its own commits.
 
 After the merge: delete the topic branch or worktree, and close the task with the pull request
 number.
