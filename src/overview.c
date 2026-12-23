@@ -1244,17 +1244,21 @@ static bool reconcile_cards(struct shale_server *server) {
 			}
 		}
 	}
+	struct wl_list gone;
+	wl_list_init(&gone);
 	wl_list_for_each_safe(card, tmp, &server->overview.cards, link) {
-		if (card->seen) {
-			continue;
+		if (!card->seen) {
+			wl_list_remove(&card->link);
+			wl_list_insert(&gone, &card->link);
 		}
+	}
+	wl_list_for_each_safe(card, tmp, &gone, link) {
 		if (server->overview.selected == card) {
 			server->overview.selected = NULL;
 		}
-		wl_list_remove(&card->link);
 		card_free(server, card);
 	}
-	if (ctx.failed || card_count(server) == 0 || !build_layout(server, monitor, true)) {
+	if (ctx.failed || !build_layout(server, monitor, true)) {
 		return false;
 	}
 	wl_list_for_each(card, &server->overview.cards, link) {
