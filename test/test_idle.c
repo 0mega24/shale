@@ -140,6 +140,14 @@ int main(void) {
 	shale_idle_notify_activity(&server);
 	CHECK(!output.idle_power_off);
 
+	/* Off by idle and then disabled: input does not switch it on, and nothing black is left. */
+	stage(&server, "off");
+	CHECK(output.idle_power_off && !output.wlr_output->enabled);
+	shale_output_forget_power(&output);
+	CHECK(output.power_overlay == NULL);
+	shale_idle_notify_activity(&server);
+	CHECK(!output.wlr_output->enabled);
+
 	shale_idle_finish(&server);
 	shale_config_finish(&server);
 	wl_list_remove(&output.link);
