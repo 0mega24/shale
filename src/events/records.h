@@ -51,7 +51,7 @@ struct shale_window_record {
 	uint32_t section; /* 0 = scratch */
 	uint32_t screen;  /* 0 = scratch, or its section is parked */
 	uint32_t node;	  /* what a command takes, until stage 6; 0 = scratch */
-	const char *title, *app_id;
+	const char *title, *app_id, *identifier;
 	enum shale_window_record_mode mode;
 	bool fullscreen, maximized;
 	bool visible; /* also while the animation of its hide runs */

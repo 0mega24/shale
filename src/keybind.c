@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <wlr/types/wlr_keyboard.h>
 
+#include "ipc/strbuf.h"
 #include "shale.h"
 
 struct modname_entry {
@@ -434,27 +435,24 @@ void shale_binding_chord_text(const struct shale_binding *b, int index, char tex
 }
 
 char *shale_bindings_list(struct shale_server *server) {
-	size_t cap = 4096;
-	char *buf = shale_xmalloc(cap);
-	buf[0] = '\0';
-
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
-		char line[sizeof(b->combo) + SHALE_BINDING_COMMAND_SIZE + 8];
 		char command[SHALE_BINDING_COMMAND_SIZE];
 		shale_binding_command_text(b, command);
-		snprintf(line, sizeof(line), "%s -- %s\n", b->combo, command);
-
-		size_t needed = strlen(buf) + strlen(line) + 1;
-		if (needed > cap) {
-			while (needed > cap) {
-				cap *= 2;
-			}
-			buf = shale_xrealloc(buf, cap);
+		if (b->link.prev != &server->hkd.bindings) {
+			sb_append(&sb, ",");
 		}
-		strncat(buf, line, cap - strlen(buf) - 1);
+		sb_append(&sb, "{\"keys\":");
+		json_escape_append(&sb, b->combo);
+		sb_append(&sb, ",\"command\":");
+		json_escape_append(&sb, command);
+		sb_append(&sb, "}");
 	}
-	return buf;
+	sb_append(&sb, "]");
+	return sb.data;
 }
 
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,

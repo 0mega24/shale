@@ -423,7 +423,7 @@ Escape in a table and a session lock end a held repeat.
 | `--repeat-delay` | `MS` | with `--bind`: the binding's repeat delay; `0` disables its repeat |
 | `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
 | `--unbind` | `COMBO` | remove a binding |
-| `--binds` | | list all active bindings, one per line: `COMBO -- CMD...` |
+| `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them |
 
 > Unlike `bspc wm -r`, shale's compositor process *is* the display server
 > — there's no separate X server keeping client connections alive across a

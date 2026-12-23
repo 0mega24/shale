@@ -499,7 +499,7 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 		return false;
 	}
 	if (strcmp(key, "monitor.primary") == 0) {
-		shale_primary_monitor_refresh(server);
+		shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	}
 	if (strncmp(key, "mirror.", 7) == 0) {
 		shale_mirror_reconcile(server);

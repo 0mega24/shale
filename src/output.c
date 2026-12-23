@@ -842,7 +842,6 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_server *server = output->server;
 	free(output);
 	shale_mirror_overlap_reconcile(server);
-	shale_primary_monitor_refresh(server);
 	shale_session_lock_maybe_acknowledge(server);
 	shale_output_management_update(server);
 }
@@ -955,7 +954,6 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 				output->monitor->identity);
 	}
 	shale_mirror_reconcile(server);
-	shale_primary_monitor_refresh(server);
 	/* A default-profile output may never call the reconfiguration path.
 	 * Publish it immediately so newly bound output managers see heads. */
 	shale_output_management_update(server);

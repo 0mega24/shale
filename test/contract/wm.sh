@@ -14,7 +14,7 @@ esac
 
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in
-	*"super+space -- shalec easymotion"*) ;;
+	*'{"keys":"super+space","command":"shalec easymotion'*) ;;
 	*) fail "default wm --binds should contain super+space easymotion binding, got '$out'" ;;
 esac
 
@@ -40,7 +40,7 @@ case "$out" in
 	*) ;;
 esac
 case "$out" in
-	*"super+space -- shalec easymotion"*) ;;
+	*'{"keys":"super+space","command":"shalec easymotion'*) ;;
 	*) fail "wm -r expected default super+space easymotion binding to be restored, got '$out'" ;;
 esac
 out=$("$SHALEC_BIN" rule -l)
@@ -55,7 +55,7 @@ esac
 "$SHALEC_BIN" wm --bind "@space" -- sh -c 'echo release' || fail "wm --bind release failed"
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in
-	*"super+q"*) ;;
+	'['*'{"keys":"super+q","command":"sh -c echo hi"}'*']') ;;
 	*) fail "wm --binds expected to contain 'super+q', got '$out'" ;;
 esac
 case "$out" in

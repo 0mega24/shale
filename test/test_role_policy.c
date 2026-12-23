@@ -346,6 +346,7 @@ static void run_place(const struct place_row *row) {
 	struct shale_monitor *start = m[row->start], *home = m[row->home];
 	struct shale_monitor *host = start == home ? m[0] : m[3 - row->start - row->home];
 	s.mon = host;
+	shale_config_set(&s, "monitor.primary", host->name);
 	t.scene_tree = wlr_scene_tree_create(&s.scene->tree);
 	shale_tree_add_floating_toplevel_on_desktop(
 	    &s, &t, start->desk, (struct wlr_box){start->rectangle.x + 50, 0, 100, 100}, false);
@@ -398,6 +399,7 @@ static void run_reclaim_with_guests(void) {
 	add_window(&s, &t[0], m[1]);
 	add_window(&s, &t[1], m[2]);
 	s.mon = m[1];
+	shale_config_set(&s, "monitor.primary", m[1]->name);
 	shale_monitor_unbind_output(&s, m[2]);
 	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[1]);
 	shale_monitor_unbind_output(&s, m[1]);

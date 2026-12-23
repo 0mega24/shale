@@ -22,7 +22,7 @@ KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'x': 45, 'm': 50}
 
 
 def next_keys(*keys):
-    """A command as `wm --binds` prints it: a string of the config runs in a shell."""
+    """A command as in `wm --binds`: a string of the config runs in a shell."""
     return [{'key': key, 'command': command and f'/bin/sh -c {command}'} for key, command in keys]
 
 
@@ -117,6 +117,13 @@ def main():
         becomes('idle', 'dim')
         press(session, 'x')
         becomes('idle', None)
+
+        # The screen sleeps, and stays the primary: a bar does not move to another one.
+        init.write_text(good + 'config("idle.power_fade_duration_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
+        session.signal(signal.SIGUSR1)
+        session.wait(lambda: not session.query('-M', '--json')[0]['enabled'], 'the screen to be off')
+        stream.catch_up()
+        assert [s['primary'] for s in stream.screens.values()] == [True], stream.screens
 
 
 main()

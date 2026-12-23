@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
 #include <wlr/types/wlr_output.h>
 
 #include "events/records.h"
@@ -46,6 +47,7 @@ static uint32_t live_screen(const struct shale_monitor *m) {
 
 static void collect_screens(struct shale_server *server, const struct shale_records *was,
 			    struct shale_records *now) {
+	const struct shale_monitor *primary = shale_primary_monitor(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		struct shale_screen_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
@@ -53,7 +55,7 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 		r->name = m->name;
 		r->role = m->role;
 		r->connected = shale_monitor_live(m);
-		r->primary = m->id == server->primary_monitor_id;
+		r->primary = m == primary;
 		if (m->output != NULL) {
 			r->box = m->rectangle;
 			r->area = shale_monitor_content_rect(m);
@@ -133,6 +135,10 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->head.id = toplevel->id;
 	r->title = text(shale_toplevel_title(toplevel));
 	r->app_id = text(shale_toplevel_app_id(toplevel));
+	if (toplevel->ext_foreign_handle != NULL) {
+		r->identifier = toplevel->ext_foreign_handle->identifier;
+	}
+	r->identifier = text(r->identifier);
 	r->maximized = toplevel->maximized;
 	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
 	if (n == NULL) {
@@ -231,6 +237,7 @@ static const struct shale_record_field section_fields[] = {
 static const struct shale_record_field window_fields[] = {
     FIELD(window, title, TEXT),
     FIELD(window, app_id, TEXT),
+    FIELD(window, identifier, TEXT),
     FIELD(window, section, ID),
     FIELD(window, screen, ID),
     FIELD(window, node, ID),
