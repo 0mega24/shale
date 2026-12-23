@@ -2147,7 +2147,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		      ((toplevel->node->flags & NODE_FLAG_HIDDEN) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
 	if (allow_focus && !unseen &&
-	    (owner == NULL || owner->monitor == NULL || shale_desktop_shown(owner))) {
+	    (owner == NULL || owner->monitor == NULL || shale_desktop_shown(owner)) &&
+	    !shale_layer_defer_activation(toplevel)) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending) {
