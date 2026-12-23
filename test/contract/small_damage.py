@@ -82,5 +82,6 @@ with Session(RULES) as session:
     left, right = min(i//3 % width for i in inside), max(i//3 % width for i in inside)
     if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
         wrong.append(f'a window in a tile that grew is from {left} to {right} on a screen of {width}')
+    client('close', 'w0')
     client.kill()
     assert not wrong, '\n'.join(wrong)
