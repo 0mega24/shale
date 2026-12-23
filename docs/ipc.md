@@ -106,7 +106,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
-| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. |
+| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent (0.0-1.0) |

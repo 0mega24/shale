@@ -260,6 +260,10 @@ WINDOWS = [
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '
      'box a 0 0 1280 720; refused config -m HEADLESS-1 underscan.left -5; '
      'refused config -m HEADLESS-1 underscan.left junk; box a 0 0 1280 720'),
+    ('a pseudo-tiled window keeps its floating size in its tile', 'node a -t pseudo_tiled; box a 320 144 640 432; '
+     'node a -t tiled; box a 0 0 1280 720; node a -t floating; node a -z right -240 0; box a 320 144 400 432; '
+     'node a -t pseudo_tiled; box a 440 144 400 432; ipc desktop -l monocle; box a 440 144 400 432; ipc desktop -l tiled; '
+     'window b; box a 120 144 400 432; box b 640 0 640 720'),
     ('underscan moves a floating window only for as long as it lasts', 'node a -t floating; box a 320 144 640 432; '
      'underscan 400 0 0 0; box a 400 144 640 432; underscan 0 0 0 0; box a 320 144 640 432'),
     # who has the keyboard

@@ -1313,6 +1313,8 @@ void shale_placement_tell(struct shale_toplevel *toplevel);
 /* After it: the window takes the box that core gives it there. */
 void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
+/* A pseudo-tiled window has its own size, in the middle of its cell. */
+struct wlr_box shale_placement_fit(struct shale_toplevel *toplevel, struct wlr_box cell);
 void shale_placement_move_screen(struct shale_server *server, struct shale_monitor *m,
 				 struct wlr_box rect);
 void shale_placement_disconnect(struct shale_server *server, struct shale_monitor *m);
