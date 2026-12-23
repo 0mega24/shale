@@ -15,11 +15,8 @@
 #define CALL_LIMIT_MS 100
 
 /* Only one piece of Lua runs at a time: the compositor is single-threaded, and a call starts no
- * other one. */
-static struct {
-	struct shale_lua_limit limit;
-	struct timespec end;
-} running;
+ * other one. A plugin has its own limit inside that of the load. */
+static struct shale_lua_running running;
 
 static void limit_hook(lua_State *L, lua_Debug *ar) {
 	(void)ar;
@@ -48,6 +45,17 @@ void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit) {
 		running.end.tv_sec++;
 		running.end.tv_nsec -= 1000000000L;
 	}
+	lua_sethook(L, limit_hook, LUA_MASKCOUNT, LIMIT_HOOK_COUNT);
+}
+
+struct shale_lua_running shale_lua_push_limit(lua_State *L, struct shale_lua_limit limit) {
+	struct shale_lua_running outer = running;
+	shale_lua_start_limit(L, limit);
+	return outer;
+}
+
+void shale_lua_pop_limit(lua_State *L, const struct shale_lua_running *outer) {
+	running = *outer;
 	lua_sethook(L, limit_hook, LUA_MASKCOUNT, LIMIT_HOOK_COUNT);
 }
 

@@ -7,6 +7,7 @@ Files here are installed or tested by the Meson build.
 - `wayland-sessions/`: display-manager session entry (`shale.desktop.in`).
 - `xdg-desktop-portal/`: portal selection file for Shale.
 - `systemd/`: the user target that Shale starts with a session.
+- `plugins/`: example plugins for `plugin()`. A test runs them; they are not installed.
 - `reference-config.lua`: reference Lua configuration. Meson generates it from
   the source; `meson test reference_drift` fails when it is out of date.
 

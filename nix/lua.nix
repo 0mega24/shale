@@ -27,6 +27,14 @@ let
 
   init = lib.concatStrings [
     "-- Written by Nix (programs.shale).\n"
+    # First, so that the rest of the file has the last word.
+    (each (
+      name: p:
+      call "plugin" [
+        name
+        p.options
+      ]
+    ) plugins)
     (lib.optionalString (config != { }) (call "config" [ config ]))
     (each (
       name: p:
@@ -111,6 +119,7 @@ let
     (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
   ];
+  plugins = lib.filterAttrs (_: p: p.enable) cfg.plugins;
   files = {
     inherit init;
   }
@@ -121,5 +130,9 @@ pkgs.runCommand "shale-config" { } ''
   ${each (name: file: ''
     cp ${if lib.types.path.check file then file else pkgs.writeText "${name}.lua" file} $out/${name}.lua
   '') files}
+  ${each (name: p: ''
+    mkdir -p $out/plugins
+    cp -r ${p.src} $out/plugins/${name}
+  '') plugins}
   ${lib.getExe shale} --check-config $out
 ''

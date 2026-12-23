@@ -1,4 +1,7 @@
 -- Written by Nix (programs.shale).
+plugin("smart_gaps", {
+  ["gap"] = 12
+})
 config({
   ["animation.layer.lattice-*"] = "none",
   ["blur.enabled"] = true,

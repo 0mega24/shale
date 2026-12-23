@@ -337,6 +337,7 @@ static const struct lua_api {
 } lua_apis[] = {
     {"bind", shale_lua_call_bind, shale_lua_keep_bind},
     {"on", shale_lua_call_on, NULL},
+    {"plugin", shale_lua_call_plugin, NULL},
     {"rule", shale_lua_call_rule, NULL},
     {"config", l_config, NULL},
     {"config_for", l_config_for, NULL},

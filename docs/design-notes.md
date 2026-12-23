@@ -41,6 +41,10 @@ Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
 rather than installed.
 
+plugin() is require() with a time limit and a module number of its own: the items of a load carry the number
+of the module that set them, so after an error exactly those of the plugin go. The limit of 500 ms is inside the
+one of the load: without it, a loop in a plugin would cost the whole config.
+
 ## Monitor Profile Store
 
 The pending monitor-profile store (identity format: docs/ipc.md §11). Every
