@@ -68,5 +68,15 @@ with Session(RULES) as session:
         if 'blur' not in case and boxes != ((8, 16), (0, 0)) or boxes[1] != (0, 0):
             wrong.append(f'{case}: the cursor changes {boxes[0]} pixels of the screen, and {boxes[1]} stay')
         client('close', window)
+    # Each window has its own count, so that a drawing one can be found.
+    for window in 'xy':
+        client('open', window)
+    drawn()
+    count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+    client('draw', 'y')
+    now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+    x, y = sorted(count, key=int)
+    if (now[x] - count[x], now[y] - count[y]) != (0, 1):
+        wrong.append(f'one commit of y: {count}, then {now}')
     client.kill()
     assert not wrong, '\n'.join(wrong)
