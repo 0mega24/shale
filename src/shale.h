@@ -1334,6 +1334,10 @@ void shale_output_identity_string(const struct wlr_output *output, char *out, si
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
+/* Puts the desktop on its monitor, and new windows go there. The keyboard stays where it is, for a
+ * caller that gives it to a window. False: the monitor has no screen. */
+bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d);
+/* The same, and the last window of the desktop gets the keyboard. */
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
 struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,

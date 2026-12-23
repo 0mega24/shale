@@ -222,6 +222,31 @@ with session:
         session.wait(lambda: keys_after(start)[-1:] == want[-1:])
         check(keys_after(start) == want, f'a binding with the focus on {before}: S got {keys_after(start)}, not {want}')
     session.ipc('wm', '--unbind', 'F9')
+    # S had the focus last on its screen. When C there gets it from the other screen, S gets no keyboard
+    # in between (shale-abk6.19).
+    keys()
+    box, home = windows()['C']['rectangle'], windows()['C']['desktop']['name']
+    session.ipc('monitor', east, '-a', 'void', 'other', 'menu')
+
+    def click_on_c():
+        move(box['x'] + box['width'] // 2, box['y'] + box['height'] // 2)
+        session.input('button 1')
+        session.input('button 0')
+    for what, shown, act in (('a click', home, click_on_c), ('node -f', home, lambda: focus('C')),
+                             ('node -f to a hidden desktop', 'void', lambda: focus('C'))):
+        focus('S')
+        session.ipc('desktop', '-f', f'{east}/{shown}')
+        focus('A')
+        session.wait(lambda: re.findall(r'wl_keyboard#\d+\.(enter|leave)', debug.read_text())[-1:] == ['leave'])
+        start = len(debug.read_text())
+        act()
+        focus('S')
+        for key in ('key 65 1', 'key 65 0'):  # F7: S has heard all when it comes
+            session.input(key)
+        session.wait(lambda: keys_after(start)[-1:] == ['65, 0'])
+        got = re.findall(r'wl_keyboard#\d+\.enter', debug.read_text()[start:])
+        check(len(got) == 1, f'{what} on the other screen: S got the keyboard {len(got) - 1} times in between')
+    keys('focus_follows_pointer')
     # The same for a binding on the release: its press goes to no window, with ~ both go to it. S has the focus.
     prefix = ['modifiers 64', 'key 17 1', 'key 17 0', 'modifiers 0']  # super+w
     down, up, both = 'key 18 1', 'key 18 0', ['18, 1', '18, 0']  # e
@@ -253,7 +278,6 @@ with session:
     # A desktop with nothing or with D comes on screen while the last one, with C or with a window
     # that has a popup, still fades out: the fading windows take no input (shale-1p4).
     home, profile = windows()['C']['desktop']['name'], session.ipc('config', 'animation.profile').strip()
-    session.ipc('monitor', east, '-a', 'void', 'other', 'menu')
     session.ipc('desktop', '-f', 'other')
     client_d = spawn('D')
     session.ipc('desktop', '-f', 'menu')

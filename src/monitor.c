@@ -1314,7 +1314,7 @@ static void clear_keyboard_focus(struct shale_server *server) {
 	shale_scratchpad_blur(server, surface, NULL);
 }
 
-bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
+bool shale_desktop_show(struct shale_server *server, struct shale_desktop *d) {
 	/* With no screen nobody sees the desktop: the focus stays where it is. */
 	if (d == NULL || !shale_monitor_live(d->monitor)) {
 		return false;
@@ -1322,13 +1322,9 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
 	struct shale_monitor *m = d->monitor;
+	server->mon = m;
 	if (m->desk == d) {
-		bool changed_monitor = server->mon != m;
-		server->mon = m;
 		shale_events_mark(server, SHALE_EVENTS_FOCUS);
-		if (changed_monitor) {
-			focus_desktop_window(server, d);
-		}
 		return true;
 	}
 	if (m->desk != NULL) {
@@ -1339,12 +1335,19 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	shale_events_mark(server, SHALE_EVENTS_SECTIONS);
 	set_desktop_visible(server, d, true);
 	shale_protocols_update_idle(server);
-	server->mon = m;
 	shale_tree_relayout_monitor(server, m);
-	/* Set the active desktop first: focusing a client also activates its
-	 * desktop, and must take the unchanged-desktop path above. */
-	focus_desktop_window(server, d);
 	shale_pointer_rebase(server);
+	return true;
+}
+
+bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
+	bool focused = d != NULL && server->mon == d->monitor && d->monitor->desk == d;
+	if (!shale_desktop_show(server, d)) {
+		return false;
+	}
+	if (!focused) {
+		focus_desktop_window(server, d);
+	}
 	return true;
 }
 

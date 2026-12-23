@@ -489,9 +489,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
-	if (owner != NULL) {
-		shale_desktop_focus(server, owner);
-	}
+	shale_desktop_show(server, owner);
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct wlr_surface *prev_root = NULL;
