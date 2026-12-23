@@ -683,6 +683,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `corner` | non-negative px | Corner-radius override |
 | `blur` | boolean | Blur override |
 | `blur_xray` | boolean, `auto` for a layer surface | Optimized blur override |
+| `blur_strength` | 0–10 | Blur strength of a layer surface, up to the strongest `blur.strength`. A lower one is blurred again on each change below or in it, also with xray |
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |

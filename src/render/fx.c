@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <scenefx/types/linked_node.h>
 #include <scenefx/types/wlr_scene.h>
@@ -53,13 +54,12 @@ static float configured_strength(struct shale_server *server, struct shale_subsp
 	return strength < 0.0 ? 1.0f : (float)clamp_double(strength / 10.0, 0.0, 1.0);
 }
 
-/* The global kernel already carries server->blur_kernel_strength, so a node
- * only needs the remainder.  Any node strength below 1.0 makes SceneFX
+/* What is left of a strength for a node: the global kernel already carries
+ * server->blur_kernel_strength.  Any node strength below 1.0 makes SceneFX
  * re-blur its backdrop every frame (and widen damage by the full kernel)
  * instead of reusing the cached blur, so the common uniform case must land
  * on exactly 1.0. */
-float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace) {
-	float wanted = configured_strength(server, subspace);
+static float node_strength(struct shale_server *server, float wanted) {
 	float kernel = server->blur_kernel_strength;
 	/* A zero kernel has no passes, so SceneFX skips the blur regardless;
 	 * 1.0 also keeps an unconfigured scene on the cached path. */
@@ -67,6 +67,10 @@ float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subs
 		return 1.0f;
 	}
 	return (float)clamp_double(wanted / kernel, 0.0, 1.0);
+}
+
+float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace) {
+	return node_strength(server, configured_strength(server, subspace));
 }
 
 static float strongest_configured_strength(struct shale_server *server) {
@@ -150,6 +154,19 @@ static bool layer_blur_xray(struct shale_layer_surface *surface) {
 		return xray;
 	}
 	return shale_config_get_bool(surface->server, "blur.xray", false);
+}
+
+static float layer_blur_strength(struct shale_layer_surface *surface) {
+	char text[32];
+	if (shale_rule_match_layer_option(surface->server, surface->layer_surface->namespace,
+					  "blur_strength", text, sizeof(text))) {
+		char *end;
+		double strength = strtod(text, &end);
+		if (end != text && *end == '\0' && strength >= 0.0) {
+			return node_strength(surface->server, (float)(strength / 10.0));
+		}
+	}
+	return shale_fx_blur_node_strength(surface->server, NULL);
 }
 
 static bool layer_blur_ignore_transparent(struct shale_layer_surface *surface) {
@@ -759,8 +776,7 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 	wlr_scene_blur_set_size(surface->blur, width, height);
 	wlr_scene_blur_set_corner_radius(surface->blur, 0);
 	wlr_scene_blur_set_should_only_blur_bottom_layer(surface->blur, layer_blur_xray(surface));
-	wlr_scene_blur_set_strength(surface->blur,
-				    shale_fx_blur_node_strength(surface->server, NULL));
+	wlr_scene_blur_set_strength(surface->blur, layer_blur_strength(surface));
 	wlr_scene_blur_set_alpha(surface->blur, 1.0f);
 	struct wlr_scene_buffer *mask = NULL;
 	if (layer_blur_ignore_transparent(surface)) {

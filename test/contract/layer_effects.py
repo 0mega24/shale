@@ -30,6 +30,13 @@ with Session('config("blur.enabled", true)\nconfig("blur.xray", false)\n') as se
         got = [node['bottom_layer_only'] for node in nodes]
         if got != [want] * (want is not None):
             wrong.append(f'{" ".join(command)}: {nodes}')
+    # A layer has its own strength, not above that of the kernel; what is no strength leaves the global one.
+    for text, want in (('3', 0.3), ('0', 0.0), ('12', 1.0), ('soft', 1.0), ('-1', 1.0)):
+        session.ipc('rule', '-r', 'all')
+        session.ipc('rule', '-a', NAME, 'blur=true', f'blur_strength={text}')
+        nodes = [node for node in json.loads(session.ipc('query', '--blur'))['nodes'] if node['kind'] == 'layer']
+        if [node['strength'] for node in nodes] != [want]:
+            wrong.append(f'blur_strength={text}: {nodes}')
     bar.kill()
     bar.wait()
     assert not wrong, '\n' + '\n'.join(wrong)
