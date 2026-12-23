@@ -44,6 +44,7 @@ struct shale_isize {
 	int height;
 };
 
+struct wlr_backend_output_state;
 struct wlr_session;
 struct shale_protocols;
 struct shale_toplevel;
@@ -967,6 +968,9 @@ struct shale_output {
 	bool power_off_pending;
 	bool power_black_committed;
 	bool idle_power_off;
+
+	/* The mode that a dark output gets when it wakes. Without a width there is none. */
+	int wake_width, wake_height, wake_refresh_mhz;
 };
 
 struct shale_output_config {
@@ -1169,6 +1173,13 @@ void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
+void shale_output_forget_power(struct shale_output *output);
+bool shale_output_in_use(const struct shale_output *output);
+bool shale_output_commit_states(struct shale_server *server,
+				struct wlr_backend_output_state *states, size_t count,
+				bool test_only);
+struct shale_output *shale_output_from_wlr(struct shale_server *server,
+					   const struct wlr_output *wlr_output);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen);
