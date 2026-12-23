@@ -37,6 +37,22 @@ static void release_frame(struct shale_output *source) {
 	}
 }
 
+/* A source composes its frames: in direct scanout the frame is the buffer of a client, without the
+ * place and crop. */
+static void set_source(struct shale_output *output, struct shale_output *source) {
+	struct shale_output *old = output->mirror_source;
+	output->mirror_source = source;
+	if (source != NULL) {
+		wlr_output_lock_attach_render(source->wlr_output, true);
+	}
+	if (old != NULL) {
+		wlr_output_lock_attach_render(old->wlr_output, false);
+		if (!has_mirrors(output->server, old)) {
+			release_frame(old);
+		}
+	}
+}
+
 static void schedule_mirror(struct shale_output *output) {
 	output->mirror_stale = true;
 	wlr_output_schedule_frame(output->wlr_output);
@@ -84,10 +100,7 @@ void shale_mirror_output_finish(struct shale_output *output) {
 			shale_output_unmirror(server, other);
 		}
 	}
-	if (output->mirror_source != NULL) {
-		wlr_output_lock_attach_render(output->mirror_source->wlr_output, false);
-		output->mirror_source = NULL;
-	}
+	set_source(output, NULL);
 	wl_list_remove(&output->mirror_commit.link);
 	release_frame(output);
 }
@@ -118,10 +131,8 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 	if (output->mirror_source == source) {
 		return true;
 	}
-	output->mirror_source = source;
+	set_source(output, source);
 	output->mirror_region = false;
-	/* In direct scanout the frame is the buffer of a client, without the place and crop. */
-	wlr_output_lock_attach_render(source->wlr_output, true);
 	/* Layout removal alone leaves a live scene output behind. Surfaces
 	 * can pick it for frame pacing even though mirror frames never send
 	 * scene frame callbacks, starving their next commits. */
@@ -148,15 +159,10 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 	if (output == NULL || output->mirror_source == NULL) {
 		return;
 	}
-	struct shale_output *source = output->mirror_source;
 	bool region = output->mirror_region;
-	output->mirror_source = NULL;
+	set_source(output, NULL);
 	output->mirror_region = false;
 	output->mirror_showing = false;
-	wlr_output_lock_attach_render(source->wlr_output, false);
-	if (!has_mirrors(server, source)) {
-		release_frame(source);
-	}
 	if (output->wlr_output->enabled) {
 		wlr_output_create_global(output->wlr_output, server->wl_display);
 		bool was_unbound = output->monitor == NULL;
