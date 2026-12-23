@@ -1840,6 +1840,7 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n);
 struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf);
 
 void shale_scratchpad_init(struct shale_server *server);
+struct wlr_box shale_scratchpad_box(struct shale_server *server);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);

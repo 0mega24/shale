@@ -72,7 +72,7 @@ void shale_scratchpad_init(struct shale_server *server) {
 	server->scratchpad.last_shown = NULL;
 }
 
-static struct wlr_box scratchpad_box(struct shale_server *server) {
+struct wlr_box shale_scratchpad_box(struct shale_server *server) {
 	struct shale_desktop *d = shale_focused_desktop(server);
 	struct wlr_box box = shale_desktop_layout_rect(d);
 	double width_ratio =
@@ -86,7 +86,7 @@ static struct wlr_box scratchpad_box(struct shale_server *server) {
 
 static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
 			   bool focused) {
-	struct wlr_box box = scratchpad_box(server);
+	struct wlr_box box = shale_scratchpad_box(server);
 	toplevel->scratchpad_box = box;
 	shale_events_mark_window(toplevel);
 	struct wlr_box content = box_inset(box, shale_toplevel_border_width(toplevel));
