@@ -208,7 +208,11 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Analysis (reports, not gates)
-.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu
+.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu bench
+# LOWPRIO=0, or other work on the machine changes the numbers more than it must.
+bench: build-release ## CPU per frame, and wakeups in an idle minute (LOWPRIO=0; docs/performance.md)
+	$(DEV) scripts/bench.py $(B)-release
+
 # Report only: nothing compares these counts to a limit.
 size: ## Line counts per area into docs/size.md (never gates)
 	@count() { printf '| %s | %s | %s |\n' "$$1" "$$(git ls-files -- "$${@:2}" | wc -l)" \
