@@ -41,7 +41,6 @@ bytes  payload   (present only when length > 0)
   human-readable error, no trailing newline.
 - `status = 2` — the grammar parsed but execution failed (bad selector, no
   matching node, etc). Payload is a one-line human-readable error.
-
 - A malformed frame closes the connection without a status: a cut length, a length over 1 MiB, a payload whose last byte
   is not `\0`, or invalid UTF-8.
 - `status = 1` also comes for more than 64 arguments, an unknown subject or flag, and an argument or a list that is too
@@ -82,7 +81,7 @@ For `node`, `desktop` and `monitor`, as in bspwm.
 | `0x<ID>` | a desktop by its id (a window's `desktop.id` in `query --windows`) on any monitor; reaches a guest desktop that shares its name after an unplug |
 | `<MONITOR>/<NAME>` | a desktop name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
-| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden.!scratch` or `focused.~tiled` |
+| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden` or `focused.~tiled` |
 
 Each part after a dot is one more filter: `next.local.leaf.!hidden` is the next leaf on this desktop that is not hidden.
 Without a word before it, a filter is for the focused one: `~floating` is the focused node, if it does not float.
@@ -191,7 +190,7 @@ focused or removed.
 | `-m`, `--move` | `ROLE MONITOR_SEL` | explicitly reclaim a parked/collapsed/moved role's desktops onto a live monitor |
 
 A role is a name for a screen, by identity. A group is a set of `role:desktop` pairs that one command shows together. A
-member that does not exist is made, and one whose screen is not there is skipped. When the screen of a role leaves:
+desktop that does not exist yet is made, and a role whose screen is not there is skipped. When the screen of a role leaves:
 
 | Policy | The desktops of the role |
 |---|---|
@@ -417,7 +416,8 @@ Without a window, `root` is `null`. A split has `"type": "container"` with `spli
 
 ### `query -M --json`
 
-An array of these, one for each enabled monitor:
+An array of these. A disabled output is not in it. A monitor that lost its output and keeps its windows is, with
+`"enabled": false`:
 
 ```json
 {
