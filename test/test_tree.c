@@ -1794,6 +1794,16 @@ static void test_unplug_onto_empty_monitor_shows_visible_desktop(void) {
 	char err[64];
 	CHECK(shale_desktop_move_to_monitor(&server, b_second, c, err, sizeof(err)));
 	CHECK(b_second->home[0] == '\0' && !b_second->home_visible);
+
+	/* A swap with a desktop of another monitor is such a move too. */
+	server.mon = a;
+	shale_monitor_unbind_output(&server, c);
+	CHECK(b_second->monitor == a && b_second->home[0] != '\0');
+	struct shale_output out_d = {0};
+	struct shale_monitor *d =
+	    shale_monitor_bind_output(&server, &out_d, "D", (struct wlr_box){300, 0, 300, 200});
+	CHECK(shale_desktop_swap(&server, b_second, d->desk, err, sizeof(err)));
+	CHECK(b_second->monitor == d && b_second->home[0] == '\0' && !b_second->home_visible);
 	free(a_only);
 	teardown_server(&server);
 }
