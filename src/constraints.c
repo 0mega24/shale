@@ -22,25 +22,31 @@ struct shale_constraints {
 static bool allowed(struct shale_server *s) {
 	return s->cursor && !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
+/* The place that the client asked for, for the time after its lock. */
+static void apply_hint(struct shale_server *s, const struct wlr_pointer_constraint_v1 *constraint) {
+	if (!allowed(s) || constraint->type != WLR_POINTER_CONSTRAINT_V1_LOCKED ||
+	    !constraint->current.cursor_hint.enabled || !constraint->surface->mapped ||
+	    s->seat->pointer_state.focused_surface != constraint->surface) {
+		return;
+	}
+	double x = constraint->current.cursor_hint.x;
+	double y = constraint->current.cursor_hint.y;
+	if (pixman_region32_contains_point(&constraint->surface->input_region, (int)x, (int)y,
+					   NULL)) {
+		wlr_cursor_warp_closest(s->cursor, NULL,
+					s->cursor->x - s->seat->pointer_state.sx + x,
+					s->cursor->y - s->seat->pointer_state.sy + y);
+		wlr_seat_pointer_notify_motion(s->seat, shale_now_msec(), x, y);
+	}
+}
 static void deactivate(struct shale_constraints *c, bool hint) {
 	if (!c->active) {
 		return;
 	}
 	struct wlr_pointer_constraint_v1 *constraint = c->active->constraint;
 	c->active = NULL; /* One-shot deactivation can synchronously free the entry. */
-	struct shale_server *s = c->server;
-	if (hint && allowed(s) && constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
-	    constraint->current.cursor_hint.enabled &&
-	    s->seat->pointer_state.focused_surface == constraint->surface) {
-		double x = constraint->current.cursor_hint.x;
-		double y = constraint->current.cursor_hint.y;
-		if (pixman_region32_contains_point(&constraint->surface->input_region, (int)x,
-						   (int)y, NULL)) {
-			wlr_cursor_warp_closest(s->cursor, NULL,
-						s->cursor->x - s->seat->pointer_state.sx + x,
-						s->cursor->y - s->seat->pointer_state.sy + y);
-			wlr_seat_pointer_notify_motion(s->seat, shale_now_msec(), x, y);
-		}
+	if (hint) {
+		apply_hint(c->server, constraint);
 	}
 	wlr_pointer_constraint_v1_send_deactivated(constraint);
 }
@@ -96,6 +102,9 @@ static void entry_destroy(struct constraint_entry *entry) {
 static void destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct constraint_entry *entry = wl_container_of(listener, entry, destroy);
+	if (entry->owner->active == entry) {
+		apply_hint(entry->owner->server, entry->constraint);
+	}
 	entry_destroy(entry);
 }
 static void region_check(void *data) {

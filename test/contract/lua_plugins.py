@@ -202,7 +202,7 @@ def focus():
         before, loads = ended(), stream.session['config']['loads']
         assert session.ipc('lua', 'focus', '0.005') == 'focus for 0.005 minutes'
         wait_for_end(before)
-        assert state() == (home, 'work', 0.1), state()
+        session.wait(lambda: state() == (home, 'work', 0.1), lambda: f'the end: {state()}')
         session.ipc('config', 'dim_inactive.default', '0.3')
         edit()
         session.wait(lambda: stream.session['config']['loads'] > loads, 'the reload')

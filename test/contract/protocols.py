@@ -179,6 +179,11 @@ MISUSES = [
 ]
 
 
+DRAW = 'b.attach {0} 0 0; b.damage 0 0 9999 9999; b.commit'
+CHILD = 'b.top.set_parent a.top'
+# The child chooses its size again, and floats in the middle at that size
+FLOATS = 'expect b.top.configure 0 0 *; buffer n 80 60; ' + DRAW.format('n') + '; box b 600 330 80 60; is b state floating; is b focused True'
+
 WINDOWS = [
     # fullscreen
     ('fullscreen, asked twice', 'a.top.set_fullscreen null; a.top.set_fullscreen null; is a state fullscreen; '
@@ -209,6 +214,18 @@ WINDOWS = [
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
     ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '
      'node a -g locked=off; $t.close; expect a.top.close'),
+    # a child floats. GTK gives a parent of another process just after the first frame, or later
+    ('a child', f'{NEW}; {CHILD}; show b 80 60; box b 600 330 80 60; is b state floating; is b focused True'),
+    ('a parent just after the first frame', f'{NEW}; show b 80 60; {CHILD}; {FLOATS}'),
+    ('a parent after the child has the size of its tile', f'{NEW}; show b 80 60; expect b.top.configure 640 720 *; '
+     f'buffer t 200 100; {DRAW.format("t")}; {CHILD}; {FLOATS}'),
+    ('a parent after the child filled its tile', f'{NEW}; show b 640 720; {CHILD}; {FLOATS}'),
+    ('a parent after a key: the child stays in its tile', f'{NEW}; show b; b.frame f; b.commit; expect f.done *; key 30; {CHILD}; sync; '
+     'is b state tiled; box b 640 0 640 720'),
+    ('a parent after a command: the child stays in its tile', f'{NEW}; show b; node b -r 0.3; {CHILD}; sync; is b state tiled; '
+     'box b 384 0 896 720'),
+    ('a child that grows over the screen', f'{NEW}; {CHILD}; show b 80 60; buffer n 1500 900; {DRAW.format("n")}; box b 0 0 1280 720; '
+     'is b state floating'),
     # dialogs
     ('a dialog floats once it is modal', f'{DIALOG}; is a state tiled; d.unset_modal; is a state tiled; d.set_modal; '
      'is a state floating; d.unset_modal; d.destroy'),
@@ -315,10 +332,6 @@ class Table(Stage):
         for at in ((-9, 20), (box['width'] + 1, 20), (20, -9), (20, box['height'] + 1)):
             assert self.look('HEADLESS-1', *self.at(name, *at), 8, 8) != color, f'the shadow of {name} at {at}'
 
-    def box(self, name, *want):
-        self.until(lambda: list(self.windows()[name]['rectangle'].values()) == [*map(int, want)],
-                   lambda: f'{name} at {want}, not {self.windows()[name]["rectangle"]}')
-
     def size(self, name, *want):
         box = self.windows()[name]['rectangle']
         assert [box['width'], box['height']] == [*map(int, want)], f'{name} has {box}'
@@ -371,9 +384,6 @@ class Table(Stage):
             wire(f'{name}.{i}.set_transform', '0')
         wire(f'{name}.0.set_scale', scale)
 
-    def is_(self, name, key, want):
-        self.until(lambda: str(self.windows()[name][key]) == want, lambda: f'{name} to be {key} {want}: {self.windows()[name]}')
-
     def keep(self, name):
         self.kept = self.windows()[name]
 
@@ -382,10 +392,6 @@ class Table(Stage):
 
     def moved(self, name):
         assert self.windows()[name]['rectangle'] != self.kept['rectangle'], self.kept
-
-    def flags(self, name, *want):
-        got = self.query('-T', '-n', self.windows()[name]['id'])['root']['flags']
-        assert got == list(want), f'{name} has the flags {got}, not {want}'
 
     def on(self, name, output):
         """The window is on the screen of this wl_output of the client."""

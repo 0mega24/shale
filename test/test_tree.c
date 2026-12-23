@@ -1366,6 +1366,7 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *left = server.mon->desk->root;
+	left->accepts_next_client = false; /* it stands for a window */
 	CHECK(shale_tree_split_leaf_even(&server, DIR_EAST, left, 2));
 	struct shale_node *right = shale_second_extrema(server.mon->desk->root);
 	CHECK(right != NULL && right != left);
@@ -2009,6 +2010,7 @@ static void test_presel_live_retile(void) {
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *outer = server.mon->desk->root;
 	struct shale_node *b = shale_brother_tree(a);
+	a->accepts_next_client = b->accepts_next_client = false; /* they stand for windows */
 	int a_width_before = a->rectangle.width;
 	int b_width_before = b->rectangle.width;
 

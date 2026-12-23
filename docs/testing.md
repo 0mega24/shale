@@ -48,7 +48,7 @@ meson test -C build --suite shale:unit --print-errorlogs
 ```
 
 The current unit targets in `test/meson.build` are `parser`, `selector`, `tree`,
-`animation`, `overview_layout`, `bindings`, `child` and `lua_config`. They link the
+`animation`, `overview_layout`, `bindings`, `child` and `lua_config` (animation profiles only). They link the
 shared Shale library; most do not require a renderer/session. Declaration/grammar
 checks do not prove physical key dispatch, surface rendering or reload atomicity
 for every invalid input.
@@ -114,9 +114,13 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `contract_tree`, `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
+- `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_floating_close`, `exit_check_contract`;
+- `commands`: what shale promises a script. A row is commands with their answer, the tree afterwards as a picture
+  (`a|(b/c)`), the focus, the place and flags of a window, and the error of a mistake. Names stand for ids;
+- `config_lines`, `config_files`, `config_random` (`test/contract/config_file.py`): what shale promises about `init.lua`.
+  A row is the files, the exact errors and a picture of all that the config changed. `RANDOM_SEED` gives other files;
 - `protocols`: what shale promises a client, one row for each protocol, plus windows, popups and open animations.
   `test/support/wire.py` is the client: it reads the XML of the protocols, so a row is a list of requests and events.
   A protocol error that the row does not name fails it, and at its end each row destroys all its objects;
@@ -225,7 +229,6 @@ A 32-core dev machine, `make test`. Unit: 30 tests, 5.0 s wall, 8.7 s summed. Co
 | contract - shale:x11_popup_lifecycle | 10.5 |
 | contract - shale:x11_overlay_input_render | 10.4 |
 | contract - shale:x11_tool_input_render | 7.1 |
-| contract - shale:contract_tree | 5.0 |
 | contract - shale:contract_events | 3.9 |
 | contract - shale:wayland_content-crop | 3.7 |
 | contract - shale:exit_check_contract | 3.6 |

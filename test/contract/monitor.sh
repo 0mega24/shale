@@ -1,19 +1,4 @@
-# monitor subject: focus, workspaces, swap, rename, scale and pos for the
-# current monitor, with cross-monitor behavior covered separately.
-
-"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat failed"
-out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":3,"type":"tree","root":null}' ] ||
-	fail "query -T on empty focused desktop chat expected empty-tree wrapper, got '$out'"
-two=$("$SHALEC_BIN" query -D)
-# A swap exchanges the windows. The desktops stay where they are.
-"$SHALEC_BIN" desktop phase3 -s chat || fail "desktop phase3 -s chat failed"
-out=$("$SHALEC_BIN" query -D)
-[ "$out" = "$two" ] || fail "query -D after desktop -s chat expected '$two', got '$out'"
-"$SHALEC_BIN" desktop phase3 -s chat || fail "desktop -s restore failed"
-"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
-
-"$SHALEC_BIN" monitor -f focused || fail "monitor -f focused failed"
+# monitor subject: workspaces, rename, scale and pos for the current monitor. The commands table has the focus and the swap.
 
 "$SHALEC_BIN" monitor -n eDP-1 || fail "monitor -n eDP-1 before bspwm desktop ring failed"
 # A line takes the name that a command gave.

@@ -527,6 +527,15 @@ static bool cmd_constrain(int argc, char **argv) {
 	return true;
 }
 
+/* Where the pointer is to be after the lock. */
+static bool cmd_hint(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	zwp_locked_pointer_v1_set_cursor_position_hint(
+	    must(locked), wl_fixed_from_double(atof(argv[2])), wl_fixed_from_double(atof(argv[3])));
+	wl_surface_commit(w->surface);
+	return true;
+}
+
 static bool cmd_free(UNUSED int argc, UNUSED char **argv) {
 	if (locked != NULL) {
 		zwp_locked_pointer_v1_destroy(locked);
@@ -713,6 +722,7 @@ const struct command input_commands[] = {
     {"drop-source", 1, cmd_drop_source},
     {"lock-pointer", 2, cmd_constrain},
     {"confine", 2, cmd_constrain},
+    {"hint", 4, cmd_hint},
     {"free", 1, cmd_free},
     {"pointer", 5, cmd_pointer},
     {"pointer-by", 3, cmd_pointer},

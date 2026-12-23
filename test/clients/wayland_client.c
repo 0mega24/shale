@@ -6,7 +6,7 @@
  * shadow: its buffer is 20 pixels larger on each side; gtk: the same, and it draws in a subsurface,
  * as Firefox does. Says mapped NAME.
  * - open NAME child|modal PARENT: a dialog of the window PARENT.
- * - parent NAME PARENT: the window becomes a dialog of PARENT.
+ * - parent NAME [PARENT]: the window becomes a dialog of PARENT, or of none.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
@@ -340,8 +340,8 @@ static bool cmd_open(int argc, char **argv) {
 	return window_map(w, argv[1]);
 }
 
-static bool cmd_parent(UNUSED int argc, char **argv) {
-	xdg_toplevel_set_parent(find_toplevel(argv[1]), find_toplevel(argv[2]));
+static bool cmd_parent(int argc, char **argv) {
+	xdg_toplevel_set_parent(find_toplevel(argv[1]), argc > 2 ? find_toplevel(argv[2]) : NULL);
 	return true;
 }
 
@@ -947,7 +947,7 @@ static const struct command commands[] = {
     {"thaw", 2, cmd_freeze},	 {"draw", 2, cmd_draw},		{"blink", 2, cmd_draw},
     {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock},	{"capture", 2, cmd_capture},
     {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
-    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 3, cmd_parent},
+    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
 };
 

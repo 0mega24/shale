@@ -556,6 +556,8 @@ class Walk:
                      for port in self.rng.sample(PORTS, self.rng.randint(0, 3))]
             if not lists or self.rng.random() < 0.2:
                 lists.append(self.rng.choice([('any',), ('each',), ('each', PORTS[0])]))
+            if os.environ['BUNDLED']:  # no fake_edid.so, so no screen has one of these ports
+                lists = [screens if screens[0] == 'each' or 'any' in screens else (*screens, 'any') for screens in lists]
             lines.append((name, lists))
         text = workspaces(lines)
         (self.session.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\n' + CONFIG + text)

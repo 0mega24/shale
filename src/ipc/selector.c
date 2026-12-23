@@ -112,12 +112,13 @@ struct interval {
 	int end;
 };
 
+/* 0 when they overlap. Two that only touch, as tiles without a gap do, have 1. */
 static int interval_gap(struct interval a, struct interval b) {
-	if (a.end < b.start) {
-		return b.start - a.end;
+	if (a.end <= b.start) {
+		return b.start - a.end + 1;
 	}
-	if (b.end < a.start) {
-		return a.start - b.end;
+	if (b.end <= a.start) {
+		return a.start - b.end + 1;
 	}
 	return 0;
 }

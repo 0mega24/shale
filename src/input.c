@@ -21,7 +21,7 @@
 
 void shale_input_note_user_action(struct shale_server *s) {
 	s->last_user_action_msec = shale_now_msec();
-	s->has_user_action = true;
+	s->user_actions++;
 }
 
 void shale_input_activity(struct shale_server *s, struct wlr_seat *seat) {

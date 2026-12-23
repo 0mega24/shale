@@ -239,7 +239,7 @@ config error that names the line and skips the item; no value is cut. The
 | `rule` options, joined as `key=value key=value ...` | 511 |
 | `autostart` command | 511 |
 | `config` key, `config_for` scope | 127 |
-| `config_for` key | 58 |
+| `config_for` key | 55 |
 | `input` device and option, together | 113 |
 | `monitor` identity and `name`, a screen in `workspace`, animation `curve` | 127 |
 | `monitor` `mode` | 63 |
