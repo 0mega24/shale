@@ -956,7 +956,6 @@ static struct shale_monitor *monitor_showing(struct shale_server *server,
 }
 
 void shale_refocus(struct shale_server *server) {
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);
 	struct shale_monitor *m = monitor_showing(server, server->focused_toplevel);
 	if (m != NULL) {

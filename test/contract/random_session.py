@@ -152,11 +152,14 @@ class Walk:
         focus = None
         for w in self.listed():
             windows[w['app_id']] = (w['id'], w['title'], w['state'], w['layer'], w['visible'], w['rectangle'],
-                                    w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
+                                    w['desktop']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
             focus = w['app_id'] if w['focused'] else focus
         scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
         focused = self.session.query('-M', '-m', 'focused', '--json')[0]
-        return screens, windows, scratch, focus, focused['id'] if focused['id'] in live else None
+        focused = (focused['id'], self.session.ipc('query', '-D', '-d', 'focused').strip()) if focused['id'] in live else None
+        sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
+                    for m in monitors if m['enabled']}
+        return screens, sections, windows, scratch, focus, focused
 
     def stream_says(self):
         self.stream.catch_up()
@@ -166,12 +169,21 @@ class Walk:
         screens = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
                    for s in self.stream.screens.values() if s['connected']}
         windows = {w['app_id']: (ref(w['node']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
-                                 w['visible'], w['box'], ref(w['screen']))
+                                 w['visible'], w['box'],
+                                 self.stream.sections[str(w['section'])]['name'], ref(w['screen']))
                    for w in self.stream.windows.values() if w['mode'] != 'scratch'}
         scratch = sorted(w['app_id'] for w in self.stream.windows.values() if w['mode'] == 'scratch')
         focus = self.stream.focus
         window = self.stream.windows[str(focus['window'])]['app_id'] if focus['window'] else None
-        return screens, windows, scratch, window, ref(focus['screen'])
+        sections = {}
+        for s in sorted(self.stream.sections.values(), key=lambda s: s['order']):
+            assert str(s['workspace']) in self.stream.workspaces, s
+            if s['screen']:
+                sections.setdefault(s['screen'], []).append(s['name'])
+        shown = [s['screen'] for s in self.stream.sections.values() if s['shown']]
+        assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
+        focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
+        return screens, sections, windows, scratch, window, focused
 
     def on_screen(self, window):
         return any(m['id'] == window['monitor']['id'] for m in self.screens())

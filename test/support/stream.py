@@ -3,7 +3,7 @@ import json
 import select
 import socket
 
-KINDS = ('screens', 'windows')
+KINDS = ('screens', 'workspaces', 'sections', 'windows')
 
 
 class Stream:
@@ -39,7 +39,8 @@ class Stream:
         message = self.read()
         if message['type'] == 'full':
             assert self.windows is None, 'a second full state'
-            self.screens, self.windows, self.focus = message['screens'], message['windows'], message['focus']
+            for key in (*KINDS, 'focus'):
+                setattr(self, key, message[key])
         else:
             assert message['type'] == 'patch' and message['revision'] > self.revision, message
             assert any(message.get(key) for key in (*KINDS, 'focus')), 'an empty patch'
