@@ -15,6 +15,8 @@
  * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
  * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the monitor, or with
  * height 0 over all of it; again: another keyboard mode.
+ * - layer NAME LAYER HEIGHT bar: 32 rows are opaque and keep the windows away, the next 32 are a
+ * glass, and the rest is transparent.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
@@ -164,7 +166,8 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 	    stride, height + 2 * margin,
 	    w->no_alpha ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
 	for (int i = 0; w->no_alpha && i < stride * (height + 2 * margin); i++) {
-		pixels[i] = 0x808080;
+		int row = i / stride;
+		pixels[i] = !w->bar ? 0x808080 : row < 32 ? 0xff808080 : row < 64 ? 0x40202020 : 0;
 	}
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
@@ -445,7 +448,8 @@ static bool cmd_layer(int argc, char **argv) {
 				  ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
 				  (height > 0 ? 0 : ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM));
 		zwlr_layer_surface_v1_set_size(w->layer, 0, height);
-		zwlr_layer_surface_v1_set_exclusive_zone(w->layer, (int32_t)height);
+		w->bar = w->no_alpha = argc > 4 && strcmp(argv[4], "bar") == 0;
+		zwlr_layer_surface_v1_set_exclusive_zone(w->layer, w->bar ? 32 : (int32_t)height);
 	}
 	const char *keyboard = argc > 4 ? argv[4] : "none";
 	zwlr_layer_surface_v1_set_keyboard_interactivity(

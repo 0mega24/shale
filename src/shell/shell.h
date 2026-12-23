@@ -88,7 +88,7 @@ struct shale_layer_surface {
 
 	/* blur_xray = "auto": xray while only the background lies under the
 	 * surface's bounds, live blur once another client's content does. */
-	bool blur_xray_auto;
+	bool blur_xray_auto, blur_xray;
 
 	struct shale_animation_state anim;
 	char animation_profile_override[64];

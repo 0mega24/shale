@@ -709,9 +709,12 @@ rule("firefox:*:*Private Browsing*", {capture = false})
 
 Such a window looks normal on the monitor, in the Overview and on a mirror. In each picture of a monitor
 (wlr-screencopy, ext-image-copy-capture) it is black, and so are its popups and X11 menus,
-the popup of an input method, what is dragged out of it, its last picture while it fades out, and the live
-blur of it in other windows. A capture of the window alone gets no picture, and one that runs ends when the
-window gets the rule. A mirror is black as a whole in a recording while its source shows such a window.
+the popup of an input method, what is dragged out of it, and its last picture while it fades out.
+A capture of the window alone gets no picture, and one that runs ends when the window gets the rule.
+A mirror is black as a whole in a recording while its source shows such a window.
+
+A bar or a window with a live blur can be so close that its glass would show the private window. While a picture is
+taken, that glass has the blurred background instead, in the picture and also on the monitor.
 
 - A dialog is a window of its own and needs a rule that matches it too.
 - A title counts from the moment the program sets it, which can be after its first picture. The class has no such gap.

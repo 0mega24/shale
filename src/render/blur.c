@@ -308,7 +308,8 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 	wlr_scene_node_set_position(&surface->blur->node, 0, 0);
 	wlr_scene_blur_set_size(surface->blur, width, height);
 	wlr_scene_blur_set_corner_radius(surface->blur, 0);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(surface->blur, layer_blur_xray(surface));
+	surface->blur_xray = layer_blur_xray(surface);
+	wlr_scene_blur_set_should_only_blur_bottom_layer(surface->blur, surface->blur_xray);
 	wlr_scene_blur_set_strength(surface->blur, layer_blur_strength(surface));
 	wlr_scene_blur_set_alpha(surface->blur, 1.0f);
 	struct wlr_scene_buffer *mask = NULL;

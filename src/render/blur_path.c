@@ -390,6 +390,18 @@ static void enable_cache(struct shale_output *output, bool used) {
 	}
 }
 
+/* In a picture for a client a blur shows the background in place of a private window. */
+static enum shale_blur_path without_private(struct shale_output *output,
+					    struct wlr_scene_blur *blur, enum shale_blur_path path,
+					    struct shale_blur_stats *stats) {
+	if (!shale_blur_path_is_live(path) || output->optimized_blur == NULL ||
+	    !shale_private_in_reach(output->server, blur)) {
+		return path;
+	}
+	stats->blocker = NULL;
+	return SHALE_BLUR_PATH_XRAY;
+}
+
 void shale_fx_blur_prepare_output(struct shale_output *output) {
 	if (!output->monitor) {
 		return;
@@ -418,7 +430,8 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		if (xray) {
 			top->blur_stats.blocker = NULL;
 		}
-		top->blur_automatic_cache = path == SHALE_BLUR_PATH_CACHED;
+		path = without_private(output, top->blur, path, &top->blur_stats);
+		top->blur_automatic_cache = !xray && !shale_blur_path_is_live(path);
 		wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur,
 								 xray || top->blur_automatic_cache);
 		cache_used |= top->blur->should_only_blur_bottom_layer;
@@ -449,14 +462,13 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		enum shale_blur_path path;
 		if (layer->blur_xray_auto) {
 			path = layer_backdrop_path(layer, output, &box, &layer->blur_stats);
-			wlr_scene_blur_set_should_only_blur_bottom_layer(
-			    layer->blur, path == SHALE_BLUR_PATH_XRAY);
 		} else {
 			layer->blur_stats.blocker = NULL;
-			path = layer->blur->should_only_blur_bottom_layer
-				   ? SHALE_BLUR_PATH_XRAY
-				   : SHALE_BLUR_PATH_LIVE_LAYER;
+			path = layer->blur_xray ? SHALE_BLUR_PATH_XRAY : SHALE_BLUR_PATH_LIVE_LAYER;
 		}
+		path = without_private(output, layer->blur, path, &layer->blur_stats);
+		wlr_scene_blur_set_should_only_blur_bottom_layer(layer->blur,
+								 path == SHALE_BLUR_PATH_XRAY);
 		cache_used |= layer->blur->should_only_blur_bottom_layer;
 		if (path == SHALE_BLUR_PATH_XRAY && layer->blur->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;

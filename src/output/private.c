@@ -5,6 +5,7 @@
  * gives them a copy of that buffer with the private pixels painted over. Only what changed is
  * copied. If that fails they get no buffer. A capture of the window alone has no source: see
  * shale_toplevel_capture_create. */
+#include <math.h>
 #include <scenefx/types/fx/blur_data.h>
 #include <wlr/render/pass.h>
 #include <wlr/render/swapchain.h>
@@ -110,14 +111,26 @@ void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, boo
 
 struct private_pixels {
 	pixman_region32_t region; /* in the layout */
-	int blur;		  /* how far a blur carries a pixel */
+	int blur;		  /* how far a blur carries a pixel; 0: look at no blur */
+	const struct wlr_scene_node *end;
 };
 
-/* From the bottom to the top, as the renderer goes: a blur spreads what is below it. */
-static void collect_pixels(struct wlr_scene_node *node, bool is_private,
+/* How far a blur on this output carries a pixel, in the layout. */
+static int blur_reach(const struct shale_output *output) {
+	const struct blur_data *data = shale_fx_blur_kernel(output->server);
+	return (int)ceil(blur_data_calc_size((struct blur_data *)data) /
+			 fmin(1, output->wlr_output->scale));
+}
+
+/* From the bottom to the top, as the renderer goes: a blur spreads what is below it. True: this was
+ * the end. */
+static bool collect_pixels(struct wlr_scene_node *node, bool is_private,
 			   struct private_pixels *pixels) {
+	if (node == pixels->end) {
+		return true;
+	}
 	if (!node->enabled) {
-		return;
+		return false;
 	}
 	const pixman_region32_t *visible = &node->WLR_PRIVATE.visible;
 	if (node->type == WLR_SCENE_NODE_TREE) {
@@ -126,11 +139,13 @@ static void collect_pixels(struct wlr_scene_node *node, bool is_private,
 			     wlr_addon_find(&node->addons, &mark_impl, &mark_impl) != NULL;
 		struct wlr_scene_node *child;
 		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-			collect_pixels(child, is_private, pixels);
+			if (collect_pixels(child, is_private, pixels)) {
+				return true;
+			}
 		}
 	} else if (node->type == WLR_SCENE_NODE_BUFFER && is_private) {
 		pixman_region32_union(&pixels->region, &pixels->region, visible);
-	} else if (node->type == WLR_SCENE_NODE_BLUR &&
+	} else if (node->type == WLR_SCENE_NODE_BLUR && pixels->blur > 0 &&
 		   !wlr_scene_blur_from_node(node)->should_only_blur_bottom_layer &&
 		   pixman_region32_not_empty(&pixels->region)) {
 		pixman_region32_t spread;
@@ -139,6 +154,75 @@ static void collect_pixels(struct wlr_scene_node *node, bool is_private,
 		pixman_region32_intersect(&spread, &spread, visible);
 		pixman_region32_union(&pixels->region, &pixels->region, &spread);
 		pixman_region32_fini(&spread);
+	}
+	return false;
+}
+
+/* Each client that takes a picture holds this lock until it has it, or until its recording ends. A
+ * mirror holds one too, and gets the frame of the monitor. The zoom holds one, and reads nothing.
+ */
+static bool takes_picture(const struct shale_output *output) {
+	int others = output->zoom > 1 ? 1 : 0;
+	const struct shale_output *mirror;
+	wl_list_for_each(mirror, &output->server->outputs, link) {
+		others += mirror->mirror_source == output ? 1 : 0;
+	}
+	return output->wlr_output->attach_render_locks > others;
+}
+
+/* wlroots does not tell when the last client lets go. */
+#define CHECK_PICTURES_MS 100
+
+static int check_pictures(void *data) {
+	struct shale_server *server = data;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (takes_picture(output)) {
+			wl_event_source_timer_update(server->private_timer, CHECK_PICTURES_MS);
+			return 0;
+		}
+	}
+	shale_output_schedule_all_frames(server); /* the next frame has each blur as it was */
+	return 0;
+}
+
+bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *blur) {
+	if (!server->private_rules) {
+		return false;
+	}
+	bool reaches = false;
+	const pixman_region32_t *visible = &blur->node.WLR_PRIVATE.visible;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->monitor == NULL || !takes_picture(output)) {
+			continue;
+		}
+		/* Without the blurs below it: each that a private pixel reaches changes too. */
+		struct private_pixels pixels = {.end = &blur->node};
+		pixman_region32_init(&pixels.region);
+		collect_pixels(&server->scene->tree.node, false, &pixels);
+		wlr_region_expand(&pixels.region, &pixels.region, blur_reach(output));
+		pixman_region32_intersect(&pixels.region, &pixels.region, visible);
+		const struct wlr_box *box = &output->monitor->rectangle;
+		pixman_region32_intersect_rect(&pixels.region, &pixels.region, box->x, box->y,
+					       (unsigned)box->width, (unsigned)box->height);
+		reaches = reaches || pixman_region32_not_empty(&pixels.region);
+		pixman_region32_fini(&pixels.region);
+	}
+	if (reaches) {
+		if (server->private_timer == NULL) {
+			server->private_timer = wl_event_loop_add_timer(
+			    wl_display_get_event_loop(server->wl_display), check_pictures, server);
+		}
+		wl_event_source_timer_update(server->private_timer, CHECK_PICTURES_MS);
+	}
+	return reaches;
+}
+
+void shale_private_finish(struct shale_server *server) {
+	if (server->private_timer != NULL) {
+		wl_event_source_remove(server->private_timer);
+		server->private_timer = NULL;
 	}
 }
 
@@ -160,8 +244,7 @@ static void find_pixels(struct shale_output *output, struct wlr_buffer *buffer,
 	if (so == NULL) {
 		return;
 	}
-	struct private_pixels pixels = {
-	    .blur = blur_data_calc_size(&server->scene->WLR_PRIVATE.blur_data)};
+	struct private_pixels pixels = {.blur = blur_reach(output)};
 	pixman_region32_init(&pixels.region);
 	collect_pixels(&server->scene->tree.node, false, &pixels);
 	pixman_region32_translate(&pixels.region, -so->x, -so->y);
@@ -262,10 +345,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	pixman_region32_t region;
 	find_pixels(output, frame, &region);
 	output->private_shown = pixman_region32_not_empty(&region);
-	/* Each client that takes a picture holds this lock, and so does a mirror of this monitor.
-	 * The zoom holds one too, and reads nothing. */
-	if (output->private_shown &&
-	    output->wlr_output->attach_render_locks > (output->zoom > 1 ? 1 : 0)) {
+	if (output->private_shown && takes_picture(output)) {
 		output->private_state = *event->state;
 		add_changes(output, event->state, &region);
 		if (paint_picture(output, frame, &region)) {
