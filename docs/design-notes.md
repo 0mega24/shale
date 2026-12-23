@@ -271,7 +271,7 @@ The cached picture is right when nothing but the background is below the window.
 decides that for each window:
 
 - A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
-  edge is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
+  edge, or while it moves across them, is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
   and with `"exact"`, the next rule holds.
 - Any other window, floating and scratchpad too, takes the cache when no node between the background and the
   window is within reach.

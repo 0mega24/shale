@@ -118,7 +118,7 @@
    "key": "blur.tiled_backdrop",
    "type": "string",
    "default": "wallpaper",
-   "help": "`wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path"
+   "help": "`wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path"
   },
   {
    "key": "blur.xray",
