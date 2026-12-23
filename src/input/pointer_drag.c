@@ -97,11 +97,20 @@ static int edge_position(int axis, const struct shale_model *model, shale_id nod
 	return axis == 0 ? box.x + box.width : box.y + box.height;
 }
 
+static shale_id window_monitor(const struct shale_server *server, shale_id window) {
+	return server->model.now.windows[shale_id_row(window)].monitor;
+}
+
 static void process_tiled_resize(struct shale_server *server) {
 	const struct shale_tiled_resize *resize = &server->tiled_resize;
 	const struct shale_window *window = shale_window_find(&server->model, resize->window);
 	if (window == NULL || window->mode == SHALE_WINDOW_FLOATING || window->fullscreen != 0) {
 		return; /* it left the tree during the resize */
+	}
+	if (window_monitor(server, resize->window) != resize->monitor) {
+		/* An unplug put the pointer somewhere else too. */
+		server->tiled_resize = (struct shale_tiled_resize){0};
+		return;
 	}
 	for (int i = 0; i < 2; i++) {
 		shale_id edge = resize->splits[i] != 0
@@ -205,7 +214,8 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges) {
 		     {WLR_EDGE_RIGHT, 0, SHALE_EAST},
 		     {WLR_EDGE_TOP, 1, SHALE_NORTH},
 		     {WLR_EDGE_BOTTOM, 1, SHALE_SOUTH}};
-	struct shale_tiled_resize resize = {.window = toplevel->id};
+	struct shale_tiled_resize resize = {.window = toplevel->id,
+					    .monitor = window_monitor(server, toplevel->id)};
 	for (size_t i = 0; i < sizeof(sides) / sizeof(sides[0]); i++) {
 		shale_id id =
 		    edges & sides[i].edge

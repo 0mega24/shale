@@ -21,6 +21,7 @@ struct shale_tiled_resize {
 	shale_id splits[2]; /* 0 = none */
 	enum shale_direction sides[2];
 	double offsets[2]; /* from the pointer to the edge */
+	shale_id monitor;
 };
 
 enum shale_chord_flag {

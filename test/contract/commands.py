@@ -288,6 +288,9 @@ MONITORS = [
      'ipc monitor HEADLESS-1 --pos 0,0; middle p HEADLESS-1'),
     ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu x; focus -; '
      f'ipc monitor HEADLESS-2 --enabled false; focus a; tell x close m; focus a; ipc monitor HEADLESS-2 --enabled true; focus a; {HERE}'),
+    ('a monitor leaves while the pointer moves an edge on it', 'ipc subspace -f side; open a; node --split east 3; open b; open c; to b 400 100; '
+     'hand modifiers 64; press 273; pointer_by -100 0; settle; tree a|b|c@0.33,0.25,0.41; ipc monitor HEADLESS-2 --enabled false; pointer_by 50 0; '
+     'release 273; hand modifiers 0; ipc monitor HEADLESS-2 --enabled true; ipc subspace -f side; settle; tree a|b|c@0.33,0.25,0.41; node b -E; tree a|b|c'),
 ]
 
 # `home` is on both monitors, and `side` can show on the second one instead.
