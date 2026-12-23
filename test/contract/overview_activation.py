@@ -163,12 +163,14 @@ try:
     press('Return')
     expect('B', m1, {m1: 'b', m2: 'd'}, 'expose Tab+Return')
 
-    # Escape restores focus and every shown subspace after moving the selection.
-    open_overview('--mode', 'expose')
-    press('Tab')
-    press('Escape')
-    settle()
-    expect('B', m1, {m1: 'b', m2: 'd'}, 'expose Escape')
+    # Escape and a click beside the cards leave: the focus and every shown subspace are as before.
+    for leave, *args in ((press, 'Escape'), (click, 5, 5)):
+        open_overview('--mode', 'expose')
+        press('Tab')
+        leave(*args)
+        settle()
+        check(shalec('overview', 'search', '', ok=False).returncode != 0, f'{args}: the overview is still open')
+        expect('B', m1, {m1: 'b', m2: 'd'}, f'expose, then {args}')
 
     # Enter from an empty subspace activates the selected card on another subspace.
     shalec('subspace', '-f', 'c')

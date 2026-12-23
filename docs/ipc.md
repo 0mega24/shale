@@ -364,7 +364,7 @@ shalec overview search TEXT
 A window that is hidden or minimized has a card too, and to take it shows it again. The windows of the scratchpad have
 none. The Overview also opens without a window, and stays when the last one closes.
 
-A click takes a window, and a middle click closes it. The keys:
+A click takes a window, a middle click closes it, and a click beside the cards leaves the Overview. The keys:
 
 | Key | What it does |
 |---|---|
