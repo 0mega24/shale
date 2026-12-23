@@ -38,6 +38,10 @@ static struct wlr_backend *first_backend;
 static struct wlr_tablet_tool pen = {
     .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
 
+/* The shims are for shale alone. A command that it starts takes the /bin/sh of the host, and that
+ * can have an older libc than the shims need. */
+__attribute__((constructor)) static void keep_from_children(void) { unsetenv("LD_PRELOAD"); }
+
 static void touch(const char *what, int id, double x, double y) {
 	if (strcmp(what, "down") == 0) {
 		struct wlr_touch_down_event e = {.touch = &panel, .touch_id = id, .x = x, .y = y};
