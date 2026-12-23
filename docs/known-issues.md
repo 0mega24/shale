@@ -19,11 +19,19 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
   (`wake_xwm` in `src/xwayland.c`). Remove that when wlroots reads the queue itself.
+- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts). While no cursor shows on its plane,
+  wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
+  a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip
+  (`drm_atomic_helper_wait_for_flip_done`), and the compositor hears of the flip at the same moment. If it commits before
+  the worker runs, the commit is refused. shale tries again after 1 ms and logs one INFO line. This is read from the
+  sources of wlroots 0.20.3 and Linux 7.3, and not proved on the laptop.
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button
   over an empty place. A pen drags as the pointer, and the program hears that the pen is up: Qt 6 ends its drag then,
-  GTK 4 does not.
+  GTK 4 does not. An X11 window of GTK 4 takes no text from a Wayland program: wlroots offers it as `UTF8_STRING` and
+  `TEXT` (`xwm_mime_type_to_atom` in `xwayland/selection/selection.c`), and GTK 4 wants `text/plain;charset=utf-8`.
+  Under mutter, which sends the names as they are, the drop arrives.
 
 ## Programs
 

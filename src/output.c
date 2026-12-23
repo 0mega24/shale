@@ -879,12 +879,12 @@ void shale_output_retry_frame(struct shale_output *output) {
 	/* A rejected commit needs an explicit retry to keep the frame loop
 	 * alive, but an immediate one spins when the failure persists (e.g.
 	 * DRM master lost after a VT switch). Back off 16ms .. 1s and log
-	 * only at powers of two. */
+	 * only at powers of two. The first retry comes at once and is no error: the kernel can be
+	 * busy for a moment after a flip (docs/known-issues.md). */
 	uint32_t n = ++output->commit_failures;
-	if ((n & (n - 1)) == 0) {
-		shale_log_error("output %s: commit failed %u time%s, retrying "
-				"(render_locks=%d)",
-				output->wlr_output->name, n, n == 1 ? "" : "s",
+	if (n > 1 && (n & (n - 1)) == 0) {
+		shale_log_error("output %s: commit failed %u times, retrying (render_locks=%d)",
+				output->wlr_output->name, n,
 				output->wlr_output->attach_render_locks);
 	}
 	if (output->server->session != NULL && !output->server->session->active) {
@@ -894,8 +894,7 @@ void shale_output_retry_frame(struct shale_output *output) {
 		output->retry_timer = wl_event_loop_add_timer(
 		    wl_display_get_event_loop(output->server->wl_display), retry_timer_cb, output);
 	}
-	int shift = n < 7 ? (int)n - 1 : 6;
-	int delay = 16 << shift;
+	int delay = n <= 1 ? 1 : 16 << (n < 8 ? n - 2 : 6);
 	if (output->retry_timer != NULL) {
 		output->retry_waits = true;
 		wl_event_source_timer_update(output->retry_timer, delay > 1000 ? 1000 : delay);

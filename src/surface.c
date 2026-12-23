@@ -709,8 +709,13 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 }
 
 void shale_layer_animation_apply(struct shale_layer_surface *surface) {
+	if (!surface->anim.active) {
+		return;
+	}
 	bool any_active = false;
 	layer_animation_apply_one(surface, now_msec(), &any_active);
+	shale_popups_sync(surface->server);
+	shale_input_method_update_popups(surface->server);
 }
 
 /* Retained close snapshots animate independently of client-owned surfaces. */
