@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim: no frame reaches the screen whose name is in the file $FAIL_COMMIT, as when the
- * GPU refuses the commit, and each frame has new damage. An empty file: every screen works. */
+ * GPU refuses the commit, and each frame has new damage. With "once" after the name it is one
+ * frame. An empty file: every screen works. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <wlr/types/wlr_output.h>
 
@@ -14,14 +16,17 @@ bool wlr_output_commit_state(struct wlr_output *output, const struct wlr_output_
 	*(void **)&commit = dlsym(RTLD_NEXT, "wlr_output_commit_state");
 	const char *path = getenv("FAIL_COMMIT");
 	FILE *f = path != NULL ? fopen(path, "r") : NULL;
-	char name[32] = "";
+	char name[32] = "", once[8] = "";
 	if (f != NULL) {
-		if (fscanf(f, "%31s", name) != 1) {
+		if (fscanf(f, "%31s %7s", name, once) < 1) {
 			name[0] = '\0';
 		}
 		fclose(f);
 	}
 	if ((state->committed & WLR_OUTPUT_STATE_BUFFER) && strcmp(output->name, name) == 0) {
+		if (once[0] != '\0') {
+			(void)truncate(path, 0);
+		}
 		wlr_output_schedule_frame(output); /* what damage in this frame does */
 		return false;
 	}

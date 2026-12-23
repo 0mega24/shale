@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A screen refuses each frame, and each frame has new damage: shale still answers, waits longer between
-the tries, and draws again when the screen takes a frame."""
+the tries, and draws again when the screen takes a frame. One refused frame is no error: a GPU can be busy."""
 import os
 import sys
 from pathlib import Path
@@ -13,6 +13,11 @@ refused.write_text('')
 with Session(WLR_HEADLESS_OUTPUTS='1', FAIL_COMMIT=str(refused), LD_PRELOAD=os.environ['FAIL_COMMIT_SO']) as session:
     client = session.client()
     client('open', 'a')
+    refused.write_text('HEADLESS-1 once')
+    client('draw', 'a')
+    session.wait(lambda: client.take('frame a'), 'the frame after a refused one')
+    log = session.tail()
+    assert 'recovered after 1 failure' in log and 'commit failed' not in log, log
     refused.write_text('HEADLESS-1')
     client('draw', 'a')
 

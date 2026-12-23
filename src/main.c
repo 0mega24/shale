@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <errno.h>
 #include <getopt.h>
 #include <signal.h>
 #include <stdio.h>
@@ -150,7 +151,10 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, 
 	enum shale_log_level level;
 	switch (importance) {
 	case WLR_ERROR:
-		level = SHALE_LOG_ERROR;
+		/* The retry tells whether a busy screen is an error (shale_output_retry_frame). */
+		level = errno == EBUSY && strstr(fmt, "Atomic commit failed") != NULL
+			    ? SHALE_LOG_DEBUG
+			    : SHALE_LOG_ERROR;
 		break;
 	case WLR_INFO:
 		level = SHALE_LOG_INFO;
