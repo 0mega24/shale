@@ -18,28 +18,16 @@ struct shale_overview_buffer {
 	struct wlr_box clip;
 };
 
-/* wlroots writes new content of a shm client into the texture that is there, unless somebody else
- * holds the buffer: then each frame gets a new texture. A card shows the content of now, so its
- * hold does not count, as that of the window itself. */
-static void share_texture(struct wlr_scene_buffer *copy, bool share) {
-	struct wlr_client_buffer *client =
-	    copy->buffer != NULL ? wlr_client_buffer_get(copy->buffer) : NULL;
-	/* wlroots takes back a mark from a single-pixel buffer that it never marked. */
-	if (client != NULL && !copy->WLR_PRIVATE.is_single_pixel_buffer) {
-		client->WLR_PRIVATE.n_ignore_locks += share ? 1 : -1;
-	}
-}
-
 static void set_content(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source) {
-	share_texture(copy, false);
+	shale_scene_buffer_share_texture(copy, false);
 	shale_scene_buffer_copy_buffer(copy, source);
-	share_texture(copy, true);
+	shale_scene_buffer_share_texture(copy, true);
 }
 
 static void card_buffers_clear(struct shale_overview_card *card) {
 	struct shale_overview_buffer *buffer, *tmp;
 	wl_list_for_each_safe(buffer, tmp, &card->buffers, link) {
-		share_texture(buffer->scene_buffer, false);
+		shale_scene_buffer_share_texture(buffer->scene_buffer, false);
 		wl_list_remove(&buffer->link);
 		free(buffer);
 	}

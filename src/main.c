@@ -636,15 +636,7 @@ int main(int argc, char *argv[]) {
 	shale_input_finish(&server);
 	shale_output_finish(&server);
 	wlr_backend_destroy(server.backend);
-	/* Pinned SceneFX omits this listener from its scene destructor. Detach
-	 * before freeing the scene so display teardown cannot call freed
-	 * memory. */
-	if (server.scene->color_manager_v1) {
-		wl_list_remove(&server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
-		server.scene->color_manager_v1 = NULL;
-	}
-	shale_scene_close_snapshots_finish(&server);
-	wlr_scene_node_destroy(&server.scene->tree.node);
+	shale_scene_finish(&server);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	shale_seat_finish(&server);
 	wlr_cursor_destroy(server.cursor);

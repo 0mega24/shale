@@ -7,6 +7,7 @@
 
 #include "base/geometry.h"
 
+struct blur_data;
 struct fx_corner_radii;
 struct shale_subspace;
 struct shale_feedback;
@@ -204,6 +205,8 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 						    int legacy_duration_ms);
 
 /* blur.c */
+/* What the scene blurs with now. */
+struct blur_data *shale_fx_blur_kernel(struct shale_server *server);
 void shale_fx_blur_configure(struct shale_server *server);
 float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
@@ -227,6 +230,9 @@ void shale_context_init(struct shale_server *server);
 void shale_context_finish(struct shale_server *server);
 void shale_context_keep(struct wlr_output *output);
 
+/* scene.c */
+void shale_scene_finish(struct shale_server *server);
+
 /* scene_effects.c */
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
@@ -235,6 +241,8 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 					struct fx_corner_radii corners);
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
+/* share: the hold of this copy on its buffer does not count. */
+void shale_scene_buffer_share_texture(struct wlr_scene_buffer *copy, bool share);
 void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
 
 /* syncobj.c */

@@ -88,6 +88,7 @@ shale_lib_sources = files(
   'render/blur.c',
   'render/blur_path.c',
   'render/context.c',
+  'render/scene.c',
   'render/scene_effects.c',
   'render/syncobj.c',
   'render/tree_effects.c',
