@@ -549,12 +549,18 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	shale_effects_apply_all(server);
 }
 
-void shale_config_clear_lua_owned(struct shale_server *server) {
+bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[256], size_t count) {
+	bool cleared = false;
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
-		if (!e->from_lua) {
+		size_t i = 0;
+		while (i < count && strcmp(keep[i], e->key) != 0) {
+			i++;
+		}
+		if (!e->from_lua || i < count) {
 			continue;
 		}
+		cleared = true;
 		/* A key init.lua no longer sets returns to its built-in default (shale-43k.2). */
 		const char *value = shale_config_default(e->key);
 		if (value != NULL) {
@@ -564,6 +570,7 @@ void shale_config_clear_lua_owned(struct shale_server *server) {
 			entry_destroy(server, e);
 		}
 	}
+	return cleared;
 }
 
 const char *shale_config_get_for_role(struct shale_server *server, const char *role_name,
