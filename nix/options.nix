@@ -81,6 +81,18 @@ let
     repeat_interval_ms = optional count "Time between two repeats.";
   };
 
+  hook = fields {
+    on = mkOption {
+      type = types.str;
+      example = "window";
+      description = "What changes: `screen`, `workspace`, `section`, `window`, `focus` or `session`.";
+    };
+    lua = mkOption {
+      type = types.lines;
+      description = "Body of a Lua function that gets `new` and `old`.";
+    };
+  };
+
   rule = fields (
     {
       pattern = mkOption {
@@ -216,6 +228,12 @@ in
     binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
       "super+Return" = "ghostty";
     } "`bind()`: a shell command or a Lua function for each key.";
+    hooks = list hook [
+      {
+        on = "session";
+        lua = ''if new.locked and not old.locked then shale.spawn("playerctl pause") end'';
+      }
+    ] "`on()`: Lua functions that shale calls after a change.";
     autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
     idle = list idle [
       {

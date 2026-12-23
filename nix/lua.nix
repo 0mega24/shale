@@ -9,6 +9,7 @@ let
   toLua = lib.generators.toLua { };
   # Drops what is not set, also in the tables below.
   clean = lib.filterAttrsRecursive (_: v: v != null && v != { });
+  function = args: body: lib.mkLuaInline "function(${args})\n${lib.removeSuffix "\n" body}\nend";
   call = name: args: "${name}(${lib.concatMapStringsSep ", " toLua args})\n";
   each = f: set: lib.concatStrings (lib.mapAttrsToList f set);
 
@@ -87,7 +88,7 @@ let
           if (b.command == null) == (b.lua == null) then
             throw "programs.shale.binds.\"${keys}\" needs a command or lua, and not both"
           else if b.lua != null then
-            lib.mkLuaInline "function()\n${lib.removeSuffix "\n" b.lua}\nend"
+            function "" b.lua
           else
             b.command;
       in
@@ -99,6 +100,13 @@ let
         ++ lib.optional (repeat != { }) repeat
       )
     ) cfg.binds)
+    (lib.concatMapStrings (
+      h:
+      call "on" [
+        h.on
+        (function "new, old" h.lua)
+      ]
+    ) cfg.hooks)
     (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
     (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
