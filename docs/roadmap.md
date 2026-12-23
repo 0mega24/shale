@@ -41,18 +41,13 @@ Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost w
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
-### 2026-12-22: a click in the wrong X11 window is fixed in stage 0 (owner, shale-89ym)
+### 2026-12-22: an X11 click waits for X (owner, shale-89ym, shale-8l6a)
 
-When two X11 windows swap places, or a restack or workspace switch puts another one on top, a click
-in that moment can reach the wrong window or none. X picks the window by its own positions, and
-shale sends the moves and the click over two sockets, so X can handle the click between two moves.
-Wayland windows are not affected. It is rare: seen once in CI and once on a dev machine, and more
-often when X is slow.
-
-Fix: shale holds the press until X has done the earlier moves. This reverses "leave it" in
-shale-8l6a, whose reason was that a hung X would freeze shale: shale does not block, it goes on with
-the pointer, the frames and all other windows. When the pointer leaves the window while X hangs, the
-press goes out as it does today. No machine switches to a new build before this is merged.
+After a layout change a click could reach the wrong X11 window or none, because X takes moves and
+clicks from two sockets. Shale now holds the press until X has done the moves (#280, how it works:
+[architecture](architecture.md)). This reverses "leave it" in shale-8l6a, whose reason was that a hung
+X would freeze shale: shale does not block, and a press waits 2 s at most. A click straight after a
+swap takes about 1 ms longer.
 
 ### 2026-12-22: rebuild in stages (owner)
 
