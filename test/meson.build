@@ -549,6 +549,7 @@ test('session_packaging', find_program('session_packaging.py'), suite: 'contract
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path(),
         'BUNDLED=' + (bundled ? '1' : '')],
   depends: [shale_exe, shalec_exe, session_environment_probe])
+test('shale_doctor', python3, args: [files('shale_doctor.py', '../contrib/shale-doctor')], suite: 'unit', timeout: 30)
 test('session_log_default', find_program('session_log_default.sh'), suite: 'unit', timeout: 30,
   env: ['SHALE_SESSION_LAUNCHER=' + meson.project_source_root() / 'contrib/shale-session'])
 

@@ -131,7 +131,7 @@ docs-check: ## Doc links, code and docs name the same things, no removed name (U
 	$(DEV) bash scripts/check-removed.sh $(USERS)
 
 shell-check: ## bash -n on every shell script
-	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
+	git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
 .PHONY: test test-unit test-core test-contract test-release test-render sanitize sanitize-contract

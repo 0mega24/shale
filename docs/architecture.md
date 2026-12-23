@@ -449,7 +449,8 @@ select the render suite.
 | `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
 | `scripts/sync-wayland-catalogue.py` | Write the features.md protocol table from the wayland-protocols.md inventory. |
 
-`contrib/shale-session`, `contrib/wayland-sessions/shale.desktop.in` and
+`contrib/shale-session`, `contrib/shale-doctor`,
+`contrib/wayland-sessions/shale.desktop.in` and
 `contrib/systemd/shale-session.target` are the installed session files.
 `contrib/xdg-desktop-portal/` holds the portal routes. `contrib/reference-config.lua` is the
 generated reference configuration. See the
