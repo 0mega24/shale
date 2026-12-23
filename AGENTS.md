@@ -26,9 +26,9 @@ make check        # merge gate, also the pre-push hook
 make check-full   # plus contracts, analyzer and sanitizers
 ```
 
-One suite: `meson test -C build --suite shale:unit`. With `no DRM FD available`, set
-`WLR_RENDERER_FORCE_SOFTWARE=1`. Agents never start a real session (`make run-release`) and never
-test input against a live one: run headless or nested.
+One suite: `make test-unit`. A bare `meson test` logs your secrets (`docs/testing.md`). With
+`no DRM FD available`, set `WLR_RENDERER_FORCE_SOFTWARE=1`. Agents never start a real session
+(`make run-release`) and never test input against a live one: run headless or nested.
 
 ## Rules
 

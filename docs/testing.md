@@ -23,6 +23,10 @@ A test that cannot run exits 77 and meson reports SKIP with a printed reason.
 `wayland_legacy-drm` prints `SKIP: no usable DRM render node` in that case.
 Run one test with `meson test -C build shale:<name> --print-errorlogs`.
 
+Meson writes its whole environment to `meson-logs/testlog.txt` and `testlog.json`. The `make`
+targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_SECRET` or `_KEY`;
+a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
+
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
 manual (benchmarks and TTY tools run by hand: `phase2_*`,
 `perf_*`, `performance_*`, `memory_baseline.sh`, `baseline_sample.sh`,
