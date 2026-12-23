@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "shale.h"
 
+#include <wlr/render/egl.h>
+
 /* Each check logs the first broken rule and returns false. The prev/next agreement checks
  * also stop a cycle, so the walks always end. */
 
@@ -139,6 +141,10 @@ static bool check_floating(struct shale_server *server) {
 }
 
 bool shale_model_check(struct shale_server *server) {
+	if (server->perf.frames_rendered > 0 && eglGetCurrentContext() == EGL_NO_CONTEXT) {
+		shale_log_error("model: the context of the renderer is not current");
+		return false;
+	}
 	if (!check_monitors(server)) {
 		return false;
 	}

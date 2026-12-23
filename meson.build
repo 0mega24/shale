@@ -91,6 +91,7 @@ luajit         = dependency('luajit')
 yyjson         = dependency('yyjson', version: '>=0.12', fallback: ['yyjson', 'yyjson_dep'], include_type: 'system',
                   default_options: ['default_library=static'])
 pixman         = dependency('pixman-1')
+egl            = dependency('egl')
 glesv2         = dependency('glesv2')
 xcb_dep        = dependency('xcb')
 

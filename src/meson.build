@@ -114,6 +114,7 @@ shale_deps = [
   luajit,
   yyjson,
   pixman,
+  egl,
   glesv2,
   xcb_dep,
 ]
