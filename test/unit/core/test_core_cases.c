@@ -20,12 +20,34 @@ struct test_case {
 	const char *name, *layout, *steps, *expected;
 };
 
-/* Screens of 1000x600 and 500x400, side by side. Sections as in the two real configs. */
+/* Screens of 1000x600 and 500x400, side by side. */
 static const struct shale_display DISPLAYS[] = {
-    {"laptop", "eDP-1", {-1000, 0, 1000, 600}, {-1000, 0, 1000, 600}},
-    {"primary", "DP-1", {0, 0, 1000, 600}, {0, 0, 1000, 600}},
-    {"secondary", "DP-2", {1000, 0, 1000, 600}, {1000, 0, 1000, 600}},
-    {"reference", "DP-3", {2000, 0, 500, 400}, {2000, 0, 500, 400}},
+    {"laptop", "eDP-1", {-1000, 0, 1000, 600}, {-1000, 0, 1000, 600}, false},
+    {"primary", "DP-1", {0, 0, 1000, 600}, {0, 0, 1000, 600}, true},
+    {"secondary", "DP-2", {1000, 0, 1000, 600}, {1000, 0, 1000, 600}, true},
+    {"reference", "DP-3", {2000, 0, 500, 400}, {2000, 0, 500, 400}, true},
+    {"tv", "HDMI-1", {-2000, 0, 1000, 600}, {-2000, 0, 1000, 600}, true},
+};
+
+/* "desktop" and "laptop" are as the two real configs. The others are what a reload can bring. */
+static const struct {
+	const char *name, *lines;
+} CONFIGS[] = {
+    {"one", "1:primary 2:primary"},
+    {"first", "1:primary"},
+    {"second", "2:primary"},
+    {"any", "1:any 2:any 3:any"},
+    {"desktop", "1:primary 2:primary 3:primary "
+		"4:primary 4.b:secondary,primary 4.c:reference,primary "
+		"5:primary 5.b:secondary,primary 5.c:reference,primary "
+		"6:secondary,primary 7:reference,primary 8:reference,primary 9:reference,primary "
+		"0:primary 0.b:secondary,primary 0.c:reference,primary"},
+    {"turned", "4.b:secondary,primary 4:primary"},
+    {"no-4b", "1:primary 4:primary 4.c:reference,primary"},
+    {"4-any", "4:primary 4.b:any"},
+    {"laptop", "1:laptop 1.x:each,laptop 2:laptop 2.x:each,laptop 2.t:tv,laptop"},
+    {"no-each", "1:laptop 2:laptop"},
+    {"only-each", "1:primary 1.x:each"},
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
@@ -52,6 +74,11 @@ static const struct test_case CASES[] = {
     {"a full section floats the next window", "small", "open a; open b; open c; open d; open e",
      "primary 1: a 0,0 100x100, b 100,0 100x100, c 100,100 100x100, d 0,100 100x100, "
      "*e 50,40 100x120"},
+
+    {"without room each window keeps a pixel", "small",
+     "open a; preselect a east 1; open b; preselect b east 1; open c; preselect c east 1; open d; "
+     "preselect d east 1; open e",
+     "primary 1: a 0,0 120x200, b 120,0 77x200, c 197,0 1x200, d 198,0 1x200, *e 199,0 1x200"},
 
     /* resize, rotate, flip, balance, equalize */
     {"resize to the east", "one", "open a; open b; resize a east 20",
@@ -277,6 +304,63 @@ static const struct test_case CASES[] = {
      "show 6; open a; sticky a; show 4; unplug secondary",
      "primary 4: a 250,120 500x360; reference 4"},
 
+    /* each: sections for external screens */
+    {"a new external screen gets its sections", "laptop",
+     "open a; plug primary; screen primary; open b",
+     "laptop 1: a -1000,0 1000x600; primary 1: *b 0,0 1000x600"},
+    {"they fold onto the laptop", "laptop",
+     "open a; plug primary; open b 1/primary; unplug primary",
+     "laptop 1: *a -1000,0 500x600, b -500,0 500x600"},
+    {"a screen with its own line gets only that one", "laptop", "plug tv", "laptop 1; tv 2"},
+    {"a screen without a line is blank", "one", "plug secondary", "primary 1; secondary -"},
+    {"the laptop panel is not external", "one", "plug laptop; plug secondary; reload only-each",
+     "primary 1; laptop -; secondary 1"},
+
+    /* any */
+    {"any opens where you are", "any", "open a; plug secondary; screen secondary; show 2; open b",
+     "primary 1: a 0,0 1000x600; secondary 2: *b 1000,0 1000x600"},
+    {"and stays there", "any",
+     "open a; plug secondary; screen secondary; show 2; open b; focus a; show 2",
+     "primary 1: a 0,0 1000x600; secondary 2: *b 1000,0 1000x600"},
+    {"a window opens on a blank screen", "any", "plug secondary; screen secondary; open a",
+     "primary 1; secondary 2: *a 1000,0 1000x600"},
+    {"a window goes to a workspace that is not open", "any", "open a; send a 2",
+     "primary 1; hidden a"},
+    {"an unplug takes it to another screen", "any",
+     "plug secondary; screen secondary; show 2; open a; unplug secondary; show 2",
+     "primary 2: *a 0,0 1000x600"},
+    {"and it returns, also after it was shown there", "any",
+     "plug secondary; screen secondary; show 2; open a; unplug secondary; show 2; plug secondary",
+     "primary 1; secondary 2: *a 1000,0 1000x600"},
+    {"a window opens in it while all screens are away", "any",
+     "unplug primary; open a; send a 2; plug primary; show 2", "primary 2: *a 0,0 1000x600"},
+
+    /* reload */
+    {"the same config moves nothing", "desktop",
+     "show 4; open a; open b 4/secondary; open c; resize a east 100; reload desktop",
+     "primary 4: a 0,0 600x600, *c 600,0 400x600; secondary 4: b 1000,0 1000x600; reference 4"},
+    {"also not while a screen is away", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; reload desktop; plug secondary",
+     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
+    {"a dropped section gives its windows to the first one", "desktop",
+     "show 4; open a; open b 4/secondary; reload no-4b",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary -; reference 4"},
+    {"and each cell then has the same share", "desktop",
+     "show 4; open a; open b; open c 4/secondary; reload no-4b",
+     "primary 4: a 0,0 334x600, *b 334,0 333x600, c 667,0 333x600; secondary -; reference 4"},
+    {"a dropped workspace gives them to the one before it, which then shows", "desktop",
+     "show 3; open a; reload one", "primary 2: *a 0,0 1000x600; secondary -; reference -"},
+    {"or to the first one", "one", "open a; show 2; open b; show 1; reload second",
+     "primary 2: *a 500,0 500x600, b 0,0 500x600"},
+    {"sections share a screen in the order of the lines", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; reload turned",
+     "primary 4: *a 500,0 500x600, b 0,0 500x600; reference -"},
+    {"a line that turns to any stays where it is", "desktop",
+     "show 4; open a; open b 4/secondary; reload 4-any",
+     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference -"},
+    {"sections of each can go", "laptop", "open a; plug primary; open b 1/primary; reload no-each",
+     "laptop 1: *a -1000,0 500x600, b -500,0 500x600; primary -"},
+
     /* unplug and replug */
     {"a section moves whole and shares the screen", "desktop",
      "show 4; open a; open b 4/secondary; open c 4/secondary; unplug secondary",
@@ -320,7 +404,7 @@ static shale_id workspace_named(const struct shale_model *model, const char *nam
 	return 0;
 }
 
-/* "4/secondary": the section of workspace 4 that prefers secondary. */
+/* "4/secondary": the section of workspace 4 that prefers secondary, or has it as its own screen. */
 static shale_id section_named(const struct shale_model *model, const char *path) {
 	const char *slash = strchr(path, '/');
 	if (slash == NULL) {
@@ -329,9 +413,11 @@ static shale_id section_named(const struct shale_model *model, const char *path)
 	shale_for_each(struct shale_section, section, &model->sections) {
 		const struct shale_workspace *workspace =
 		    shale_workspace_find(model, section->workspace);
+		const struct shale_screen *own = shale_screen_find(model, section->own_screen);
+		const char *best = own != NULL ? own->name : section->preferences[0];
 		if (workspace != NULL &&
 		    strncmp(workspace->name, path, (size_t)(slash - path)) == 0 &&
-		    strcmp(section->preferences[0], slash + 1) == 0) {
+		    strcmp(best, slash + 1) == 0) {
 			return section->id;
 		}
 	}
@@ -365,15 +451,58 @@ static bool plug(struct shale_model *model, struct shale_display display, const 
 	return id != 0 && shale_screen_set_name(model, id, name);
 }
 
-static void add_section(struct shale_model *model, shale_id workspace, const char *first,
-			const char *second) {
-	const char *preferences[] = {first, second};
-	shale_section_add(model, workspace, preferences, second == NULL ? 1 : 2);
+/* "4.b:secondary,primary" is a line with the key "4.b" for workspace 4. */
+static bool configure(struct shale_model *model, const char *name) {
+	enum { LINES_MAX = 32 };
+	char text[512], workspaces[LINES_MAX][8];
+	struct shale_section_rule rules[LINES_MAX] = {0};
+	uint32_t count = 0;
+	for (size_t i = 0; i < sizeof(CONFIGS) / sizeof(CONFIGS[0]); i++) {
+		if (strcmp(CONFIGS[i].name, name) == 0) {
+			snprintf(text, sizeof(text), "%s", CONFIGS[i].lines);
+			name = NULL;
+			break;
+		}
+	}
+	if (name != NULL) {
+		fprintf(stderr, "no config %s\n", name);
+		exit(1);
+	}
+	char *rest = NULL;
+	for (char *line = strtok_r(text, " ", &rest); line != NULL;
+	     line = strtok_r(NULL, " ", &rest)) {
+		char *names = strchr(line, ':');
+		struct shale_section_rule *rule = &rules[count];
+		*names++ = '\0';
+		snprintf(workspaces[count], sizeof(workspaces[0]), "%.*s", (int)strcspn(line, "."),
+			 line);
+		rule->key = line;
+		rule->workspace = workspaces[count++];
+		int used = 0;
+		char *more = NULL;
+		for (char *word = strtok_r(names, ",", &more); word != NULL;
+		     word = strtok_r(NULL, ",", &more)) {
+			if (strcmp(word, "each") == 0) {
+				rule->each_external = true;
+			} else {
+				rule->preferences[used++] = word;
+			}
+		}
+	}
+	return shale_model_configure(model, rules, count);
 }
 
 static void setup(struct shale_model *model, const char *layout) {
 	shale_model_init(model);
-	if (strcmp(layout, "desktop") != 0) {
+	if (strcmp(layout, "desktop") == 0) {
+		plug(model, display_for("primary"), "primary");
+		plug(model, display_for("secondary"), "secondary");
+		plug(model, display_for("reference"), "reference");
+		configure(model, layout);
+	} else if (strcmp(layout, "laptop") == 0) {
+		plug(model, display_for("laptop"), "laptop");
+		configure(model, layout);
+	} else {
 		struct shale_display display = display_for("primary");
 		if (strcmp(layout, "small") == 0) {
 			display.area = display.box = (struct shale_box){0, 0, 200, 200};
@@ -381,25 +510,7 @@ static void setup(struct shale_model *model, const char *layout) {
 			display.area = (struct shale_box){0, 30, 1000, 570};
 		}
 		plug(model, display, "primary");
-		add_section(model, shale_workspace_add(model, "1"), "primary", NULL);
-		add_section(model, shale_workspace_add(model, "2"), "primary", NULL);
-	} else {
-		plug(model, display_for("primary"), "primary");
-		plug(model, display_for("secondary"), "secondary");
-		plug(model, display_for("reference"), "reference");
-		for (const char *name = "1234567890"; *name != '\0'; name++) {
-			shale_id id = shale_workspace_add(model, (char[]){*name, '\0'});
-			bool all = strchr("450", *name) != NULL;
-			if (all || strchr("123", *name) != NULL) {
-				add_section(model, id, "primary", NULL);
-			}
-			if (all || *name == '6') {
-				add_section(model, id, "secondary", "primary");
-			}
-			if (all || strchr("789", *name) != NULL) {
-				add_section(model, id, "reference", "primary");
-			}
-		}
+		configure(model, strcmp(layout, "any") == 0 ? "any" : "one");
 	}
 	shale_workspace_show(model, workspace_named(model, "1"));
 }
@@ -565,6 +676,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 		}
 		return shale_window_set_box(model, window, box);
 	}
+	if (strcmp(verb, "reload") == 0) {
+		return configure(model, words[1]);
+	}
 	if (strcmp(verb, "unplug") == 0) {
 		return shale_screen_disconnect(model, screen_named(model, words[1]));
 	}
@@ -577,7 +691,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "twin") == 0) {
 		struct shale_display display = {
-		    "twin", words[1], {3000, 0, 1000, 600}, {3000, 0, 1000, 600}};
+		    "twin", words[1], {3000, 0, 1000, 600}, {3000, 0, 1000, 600}, true};
 		return plug(model, display, words[2]);
 	}
 	fprintf(stderr, "unknown step: %s\n", verb);
@@ -709,16 +823,32 @@ static bool check_limits(void) {
 	memset(text, 'x', sizeof(text));
 	text[SHALE_IDENTITY_SIZE] = '\0';
 	shale_model_init(&model);
-	struct shale_display display = {text, "DP-1", {0, 0, 100, 100}, {0, 0, 100, 100}};
+	struct shale_display display = {text, "DP-1", {0, 0, 100, 100}, {0, 0, 100, 100}, true};
 	bool passed = shale_screen_connect(&model, display) == 0;
 	display.identity = text + 1;
 	passed = passed && shale_screen_connect(&model, display) != 0;
 	display.identity = text + 2;
 	shale_id screen = shale_screen_connect(&model, display);
 	passed = passed && screen != 0 && !shale_screen_set_name(&model, screen, NULL);
-	passed = passed && shale_workspace_add(&model, text + SHALE_IDENTITY_SIZE - 64) == 0;
-	passed = passed && shale_workspace_add(&model, text + SHALE_IDENTITY_SIZE - 63) != 0;
-	passed = passed && shale_workspace_add(&model, text + SHALE_IDENTITY_SIZE - 63) == 0;
+	passed = passed && !shale_screen_set_name(&model, screen, "any");
+
+	const char *longest = text + SHALE_IDENTITY_SIZE - 63, *longer = longest - 1;
+	const struct shale_section_rule good = {longest, longest, {longest}, false};
+	const struct shale_section_rule wrong[][2] = {
+	    {good, {longer, "1", {"a"}, false}}, {good, {"1", longer, {"a"}, false}},
+	    {good, {"1", "1", {longer}, false}}, {good, {"1", "1", {NULL}, false}},
+	    {good, {NULL, "1", {"a"}, false}},	 {good, good},
+	};
+	passed = passed && shale_model_configure(&model, &good, 1);
+	passed = passed && !shale_model_configure(&model, &good, 0);
+	for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+		passed = passed && !shale_model_configure(&model, wrong[i], 2);
+	}
+	int sections = 0;
+	shale_for_each(struct shale_section, section, &model.sections) {
+		sections++;
+	}
+	passed = passed && sections == 1;
 
 	shale_id first = *(shale_id *)shale_table_add(&model.nodes);
 	for (int i = 1; i < SHALE_ROWS_MAX; i++) {

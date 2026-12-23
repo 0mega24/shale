@@ -40,6 +40,7 @@ void shale_model_finish(struct shale_model *model) {
 		free(tables[i]->rows);
 		free(tables[i]->generations);
 	}
+	free(model->rules);
 	shale_arrangement_finish(&model->now);
 	*model = (struct shale_model){0};
 }

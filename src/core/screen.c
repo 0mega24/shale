@@ -34,6 +34,7 @@ shale_id shale_screen_connect(struct shale_model *model, struct shale_display di
 		return 0;
 	}
 	struct shale_screen *found = NULL;
+	bool changed = false;
 	shale_id twin = 0;
 	shale_for_each(struct shale_screen, screen, &model->screens) {
 		if (strcmp(screen->identity, identity) != 0) {
@@ -46,6 +47,7 @@ shale_id shale_screen_connect(struct shale_model *model, struct shale_display di
 	}
 	if (found == NULL) {
 		found = add_screen(model, display, twin);
+		changed = true;
 	}
 	if (found == NULL) {
 		return 0;
@@ -55,7 +57,13 @@ shale_id shale_screen_connect(struct shale_model *model, struct shale_display di
 	found->box = display.box;
 	found->area = display.area;
 	found->connected = true;
-	shale_model_update(model);
+	changed = changed || found->external != display.external;
+	found->external = display.external;
+	if (changed) {
+		shale_rules_apply(model);
+	} else {
+		shale_model_update(model);
+	}
 	return id;
 }
 
@@ -72,7 +80,8 @@ bool shale_screen_disconnect(struct shale_model *model, shale_id id) {
 bool shale_screen_set_name(struct shale_model *model, shale_id id, const char *name) {
 	struct shale_screen *screen = shale_screen_find(model, id);
 	char copy[SHALE_NAME_SIZE];
-	if (screen == NULL || !shale_text_copy(copy, sizeof(copy), name)) {
+	if (screen == NULL || !shale_text_copy(copy, sizeof(copy), name) ||
+	    strcmp(copy, "any") == 0) {
 		return false;
 	}
 	shale_for_each(struct shale_screen, other, &model->screens) {
@@ -81,7 +90,7 @@ bool shale_screen_set_name(struct shale_model *model, shale_id id, const char *n
 		}
 	}
 	memcpy(screen->name, copy, sizeof(copy));
-	shale_model_update(model);
+	shale_rules_apply(model); /* a line can name it now */
 	return true;
 }
 
@@ -109,6 +118,19 @@ bool shale_screen_focus(struct shale_model *model, shale_id id) {
 	shale_model_update(model);
 	shale_model_store_focus(model);
 	return true;
+}
+
+shale_id shale_screen_find_newest(const struct shale_model *model) {
+	const struct shale_screen *newest = shale_screen_find(model, model->now.focus_screen);
+	if (newest != NULL) {
+		return newest->id;
+	}
+	shale_for_each(struct shale_screen, screen, &model->screens) {
+		if (newest == NULL || screen->focused > newest->focused) {
+			newest = screen;
+		}
+	}
+	return newest != NULL ? newest->id : 0;
 }
 
 /* The gap between two screens in a direction; negative when `to` is not on that side. */
