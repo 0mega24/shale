@@ -56,6 +56,7 @@ struct ipc_selector {
 	bool local;
 	struct ipc_filter filters[IPC_MAX_FILTERS];
 	int filter_count;
+	int parents; /* so many steps up from what the rest finds */
 };
 
 enum ipc_node_action_kind {
@@ -275,7 +276,10 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 bool ipc_parse_id(const char *text, int base, uint32_t *id);
 /* A window, an empty cell, a preselected space or a split, which is in a subspace. */
 struct shale_part ipc_find_part(struct shale_server *server, shale_id id);
-/* Never a split. The id is 0 when nothing matches. */
+/* Also a split, when the selector has a .parent. The id is 0 when nothing matches. */
+struct shale_part ipc_selector_resolve_part(struct shale_server *server,
+					    const struct ipc_selector *sel);
+/* The same, and never a split. */
 struct shale_part ipc_selector_resolve_node(struct shale_server *server,
 					    const struct ipc_selector *sel);
 struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,

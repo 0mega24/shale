@@ -427,6 +427,9 @@ struct shale_part shale_core_subspace_find_root(const struct shale_model *model,
 /* The first (0) or the second (1) side of a split. */
 struct shale_part shale_part_find_side(const struct shale_model *model, struct shale_part split,
 				       int side);
+/* The split that it is in, or none. A preselected space and its cell are in a split of their own.
+ */
+struct shale_part shale_part_find_parent(const struct shale_model *model, struct shale_part part);
 shale_id shale_part_find_subspace(const struct shale_model *model, struct shale_part part);
 /* The box of its cell, or that of the window. */
 struct shale_box shale_part_box(const struct shale_model *model, struct shale_part part);
@@ -461,12 +464,12 @@ shale_id shale_core_node_find_split(const struct shale_model *model, shale_id ce
 				    enum shale_direction side);
 /* A positive delta moves it right or down. It stops at the minimum size of both sides. */
 bool shale_core_node_move_split(struct shale_model *model, shale_id split, int delta);
-/* Of the split that shows beside the node. A preselected space that takes room counts as one. */
+/* A split, or the one that a window or a cell is in. A preselected space that takes room makes one.
+ */
 bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
 
-/* For all splits from this node down. The root of a subspace changes the whole subspace. */
 bool shale_core_node_rotate(struct shale_model *model, shale_id id, int degrees);
-/* A leaf turns the split that it is in. */
+/* The same split and all splits below it. */
 bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis);
 bool shale_core_node_equalize(struct shale_model *model, shale_id id);
 bool shale_core_node_balance(struct shale_model *model, shale_id id);

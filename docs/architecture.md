@@ -164,7 +164,7 @@ their windows have the right box before they show.
 Queries, selectors and commands name one by its id. A window has the id of the window, not that of its cell, so it keeps
 it on each move. The others have the id of their node. A preselected space is no cell in core: the space and the split
 that it makes have ids of their own, made from the cell that keeps the space. The top two bits of an id tell its kind, so
-two parts never have the same one.
+two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
 
 **Place of a window out of the tree.** A window that floats or goes fullscreen keeps its cell in core and returns into it.
 It is no part there, so no query, selector, focus or rotation finds one. The cell of a fullscreen window has its

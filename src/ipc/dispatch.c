@@ -125,20 +125,14 @@ static const char *presel_refusal(struct shale_part part) {
 	return NULL;
 }
 
-/* A selector finds only windows and empty cells. Here the id of a split counts too. */
-static struct shale_part part_or_split(struct shale_server *server, struct shale_part target,
-				       const struct ipc_selector *sel) {
-	uint32_t id;
-	if (target.id != 0 || sel->ref != SEL_NAME || !ipc_parse_id(sel->name, 0, &id)) {
-		return target;
-	}
-	struct shale_part part = ipc_find_part(server, id);
-	return part.kind == SHALE_PART_SPLIT ? part : target;
+static bool acts_on_split(enum ipc_node_action_kind kind) {
+	return kind == NACT_RATIO || kind == NACT_FLIP || kind == NACT_EQUALIZE ||
+	       kind == NACT_BALANCE;
 }
 
 static struct ipc_response run_node_actions(struct shale_server *server,
 					    const struct ipc_node_command *cmd, bool *moved_any) {
-	struct shale_part target = ipc_selector_resolve_node(server, &cmd->target);
+	struct shale_part target = ipc_selector_resolve_part(server, &cmd->target);
 	const char *refusal;
 
 	for (int i = 0; i < cmd->action_count; i++) {
@@ -147,6 +141,9 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 		}
 		struct shale_toplevel *window = shale_placement_window(server, target.window);
 		const struct ipc_node_action *act = &cmd->actions[i];
+		if (target.kind == SHALE_PART_SPLIT && !acts_on_split(act->kind)) {
+			return resp_err("only -r, -F, -E and -B act on a split");
+		}
 		switch (act->kind) {
 		case NACT_FOCUS: {
 			struct shale_part part = ipc_selector_resolve_node(server, &act->sel);
@@ -466,19 +463,18 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 		case NACT_FLIP:
 		case NACT_EQUALIZE:
 		case NACT_BALANCE: {
-			struct shale_part tree = part_or_split(server, target, &cmd->target);
-			if (tree.id == 0) {
+			if (target.id == 0) {
 				return resp_err("no matching node");
 			}
 			if (act->kind == NACT_EQUALIZE) {
-				shale_core_node_equalize(&server->model, tree.id);
+				shale_core_node_equalize(&server->model, target.id);
 			} else if (act->kind == NACT_BALANCE) {
-				shale_core_node_balance(&server->model, tree.id);
+				shale_core_node_balance(&server->model, target.id);
 			} else {
-				shale_core_node_flip(&server->model, tree.id,
+				shale_core_node_flip(&server->model, target.id,
 						     (enum shale_axis)act->ivalue);
 			}
-			shale_tree_relayout_part(server, tree);
+			shale_tree_relayout_part(server, target);
 			break;
 		}
 		case NACT_CIRCULATE: {
@@ -908,7 +904,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 	struct shale_part scope_node =
 	    shale_core_subspace_find_root(&server->model, d != NULL ? d->id : 0);
 	if (cmd->has_n_sel) {
-		scope_node = ipc_selector_resolve_node(server, &cmd->n_sel);
+		scope_node = ipc_selector_resolve_part(server, &cmd->n_sel);
 		const struct shale_subspace *node_d = shale_part_subspace(server, scope_node);
 		if (scope_node.id == 0 || (scope_d != NULL && node_d != scope_d) ||
 		    (scope_m != NULL && node_d->monitor != scope_m)) {
@@ -920,6 +916,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_tree(server, scope_node));
 	}
 	if (cmd->nodes) {
+		if (cmd->has_n_sel && scope_node.kind == SHALE_PART_SPLIT) {
+			return resp_err(
+			    "a split has no id: name it from a window, as in 12.parent");
+		}
 		size_t cap = 256;
 		char *buf = shale_xcalloc(1, cap);
 		if (cmd->has_n_sel) {

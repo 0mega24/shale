@@ -251,7 +251,7 @@ static struct shale_part find_neighbour(struct shale_server *server, bool forwar
 	return before.id != 0 ? before : last;
 }
 
-struct shale_part ipc_selector_resolve_node(struct shale_server *server,
+struct shale_part ipc_selector_resolve_part(struct shale_server *server,
 					    const struct ipc_selector *sel) {
 	struct shale_part candidates[MAX_CANDIDATES];
 	int count = gather_candidates(server, candidates, MAX_CANDIDATES);
@@ -291,7 +291,19 @@ struct shale_part ipc_selector_resolve_node(struct shale_server *server,
 	}
 	bool matches =
 	    result.id != 0 && result.kind != SHALE_PART_SPLIT && part_matches(server, result, sel);
-	return matches ? result : (struct shale_part){0};
+	if (!matches) {
+		return (struct shale_part){0};
+	}
+	for (int i = 0; i < sel->parents; i++) {
+		result = shale_part_find_parent(&server->model, result);
+	}
+	return result;
+}
+
+struct shale_part ipc_selector_resolve_node(struct shale_server *server,
+					    const struct ipc_selector *sel) {
+	struct shale_part part = ipc_selector_resolve_part(server, sel);
+	return part.kind != SHALE_PART_SPLIT ? part : (struct shale_part){0};
 }
 
 /* Round the monitors, without server->nowhere. */
@@ -321,6 +333,9 @@ static struct shale_subspace *next_subspace(struct shale_server *server, struct 
 
 struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
 							 const struct ipc_selector *sel) {
+	if (sel->parents > 0) {
+		return NULL; /* only a node has one */
+	}
 	struct shale_monitor *m = shale_focused_monitor(server);
 	switch (sel->ref) {
 	case SEL_FOCUSED:
@@ -431,6 +446,9 @@ struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *se
 
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel) {
+	if (sel->parents > 0) {
+		return NULL; /* only a node has one */
+	}
 	switch (sel->ref) {
 	case SEL_FOCUSED:
 		return shale_focused_monitor(server);
@@ -463,7 +481,7 @@ static bool output_matches_name(struct shale_output *output, const char *name) {
 
 struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 						 const struct ipc_selector *sel) {
-	if (sel->ref == SEL_NAME) {
+	if (sel->ref == SEL_NAME && sel->parents == 0) {
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
 			if (output_matches_name(output, sel->name)) {

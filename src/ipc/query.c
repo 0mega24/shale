@@ -21,7 +21,10 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	}
 	struct shale_toplevel *window = shale_placement_window(server, part.window);
 	struct wlr_box box = shale_part_rect(server, part);
-	sb_appendf(sb, "{\"id\":\"0x%x\",", part.id);
+	sb_append(sb, "{");
+	if (part.kind != SHALE_PART_SPLIT) {
+		sb_appendf(sb, "\"id\":\"0x%x\",", part.id);
+	}
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},", box.x,
 		   box.y, box.width, box.height);
 	/* A split and an empty cell show as a normal tiled window. */

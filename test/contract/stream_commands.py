@@ -40,12 +40,13 @@ def check_answers(session, client):
     for _ in range(10):
         assert stream.do('rule', '-a', 'x' * 250, 'state=floating')['ok']
     assert stream.do('rule', '-l')['output'].count('x' * 250) == 10
-    # A split has an id of its own, which both sockets take, and only a command for a split does.
+    # A split has no id: a window of it names it, on both sockets.
     tree = session.query('-T')['root']
-    split = tree['id']
+    split = f"{ids['a']}.parent"
+    assert 'id' not in tree
     assert {tree['first_child']['id'], tree['second_child']['id']} == {hex(id) for id in ids.values()}, tree
     assert session.ipc('node', split, '-E') == '' and stream.do('node', split, '-E')['ok']
-    assert int(split, 16) not in ids.values() and stream.do('node', split, '-f')['ok'] is False
+    assert stream.do('node', split, '-f')['ok'] is False
     # Each kind of place for a window takes the id of the window.
     assert stream.do('node', '-f', str(ids['a']))['ok'] and stream.focus['window'] == ids['a']
     assert stream.do('node', str(ids['b']), '-f')['ok'] and stream.focus['window'] == ids['b']

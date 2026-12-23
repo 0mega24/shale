@@ -82,12 +82,16 @@ For `node`, `subspace` and `monitor`, as in bspwm.
 | `<MONITOR>/<NAME>` | a subspace name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
 | `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden` or `focused.~tiled` |
+| `.parent` | node selectors only: one step up, to the split that the node is in. It comes last, and each more goes one split higher: `focused.parent.parent` |
 
 Each part after a dot is one more filter: `next.local.leaf.!hidden` is the next leaf on this subspace that is not hidden.
 Without a word before it, a filter is for the focused one: `~floating` is the focused node, if it does not float.
 
 The filters are `floating`, `tiled`, `hidden`, `urgent`, `leaf`, `window`, `sticky`, `locked` and `marked`. A window of the
 scratchpad is in no tree, so no node selector finds it.
+
+A split has no id: a window of it names it, as in `node 12.parent -F horizontal`. Only `-r`, `-F`, `-E`, `-B` and `query -T -n`
+take one. On a window or an empty cell these four flags mean the split that it is in.
 
 A monitor also has its connector (`HDMI-A-1`) and its identity, `<MAKE>:<MODEL>:<SERIAL>`, as selectors. The identity stays
 the same on another port. A monitor without a usable EDID is `unknown:unknown:<connector>`, and one without a serial
@@ -109,13 +113,13 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
-| `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent (0.0-1.0) |
+| `-r`, `--ratio` | `RATIO` | set the ratio of a split (0.0-1.0) |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole); a floating node moves `move_step` pixels |
 | `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary (`DX`, `DY`: pixels, -1000000 to 1000000). A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
-| `-F`, `--flip` | `horizontal\|vertical` | mirror the children of a split: the one whose id is given, or the parent of a window |
-| `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
-| `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
+| `-F`, `--flip` | `horizontal\|vertical` | mirror the children of a split, and of all splits below it |
+| `-E`, `--equalize` | | set the ratio of a split, and of all splits below it, to 0.5. `.parent` up to the top split takes the whole subspace |
+| `-B`, `--balance` | | give each leaf below a split the same room |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
@@ -124,8 +128,8 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
 A window has one id from the moment that it opens until it closes: `query` and the [event stream](stream.md) give the same,
-one in hex and one in decimal, and `node` takes both. A split, an empty cell and a preselected space have an id too, in
-`query -T`.
+one in hex and one in decimal, and `node` takes both. An empty cell and a preselected space have an id too, in
+`query -T`; a split has none.
 
 A direction starts at the focused window and uses what is on the monitor. A window that overlaps the focused one on the
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
@@ -416,7 +420,7 @@ Each answer has `version` and `type` at its root.
 ```
 
 Without a window, `root` is `null`. A split has `"type": "container"` with `split_type`, `split_ratio`, `first_child` and
-`second_child` in place of `client`.
+`second_child` in place of `client`, and no `id`.
 
 ### `query --effects`
 

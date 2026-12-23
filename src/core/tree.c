@@ -105,10 +105,7 @@ struct shale_part shale_part_find(const struct shale_model *model, shale_id id) 
 	if ((id & SHALE_KIND_MASK) == SHALE_KIND_SPACE) {
 		return space_part(node);
 	}
-	bool split = node->child[0] != 0 ? shale_core_node_shows(model, node->child[0]) &&
-					       shale_core_node_shows(model, node->child[1])
-					 : (id & SHALE_KIND_MASK) == SHALE_KIND_SPACE_SPLIT;
-	if (split) {
+	if (node->child[0] != 0 || (id & SHALE_KIND_MASK) == SHALE_KIND_SPACE_SPLIT) {
 		return (struct shale_part){id, node->id, 0, SHALE_PART_SPLIT};
 	}
 	return shale_core_node_is_empty(node) ? cell_part(node) : (struct shale_part){0};
@@ -690,21 +687,40 @@ bool shale_core_node_move_split(struct shale_model *model, shale_id id, int delt
 	return true;
 }
 
-bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ratio) {
-	id = shale_part_node(model, id);
-	struct shale_core_node *node = shale_core_node_find(model, id);
+/* The node when it is a split or has a preselected space, else the split above it. A window that
+ * floats has none. */
+static struct shale_core_node *split_for(const struct shale_model *model, shale_id id) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window != NULL && !shale_window_has_space(window)) {
+		return NULL;
+	}
+	struct shale_core_node *node = shale_core_node_find(model, shale_part_node(model, id));
 	int index = 0;
-	if (node == NULL || !(ratio >= 0 && ratio <= 1)) {
+	bool is_split = node != NULL && (node->child[0] != 0 || shows_space(model, node));
+	return node == NULL || is_split ? node : shale_core_node_split_above(model, node, &index);
+}
+
+struct shale_part shale_part_find_parent(const struct shale_model *model, struct shale_part part) {
+	const struct shale_core_node *split = split_for(model, part.id);
+	int index = 0;
+	if (split != NULL && part.kind == SHALE_PART_SPLIT) {
+		split = shale_core_node_split_above(model, split, &index);
+	}
+	if (split == NULL) {
+		return (struct shale_part){0};
+	}
+	shale_id id = split->child[0] != 0
+			  ? split->id
+			  : (split->id & ~SHALE_KIND_MASK) | SHALE_KIND_SPACE_SPLIT;
+	return (struct shale_part){id, split->id, 0, SHALE_PART_SPLIT};
+}
+
+bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ratio) {
+	struct shale_core_node *split = split_for(model, id);
+	if (split == NULL || !(ratio >= 0 && ratio <= 1)) {
 		return false;
 	}
-	struct shale_core_node *split = shale_core_node_split_above(model, node, &index);
-	if (node->preselected) {
-		node->preselect_ratio = ratio;
-	} else if (split != NULL) {
-		split->ratio = ratio;
-	} else {
-		return false;
-	}
+	*(split->child[0] != 0 ? &split->ratio : &split->preselect_ratio) = ratio;
 	shale_model_update(model);
 	return true;
 }
@@ -772,23 +788,11 @@ static void flip_node(struct shale_model *model, shale_id id, bool stacked) {
 }
 
 bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis) {
-	const struct shale_core_node *node =
-	    shale_core_node_find(model, shale_part_node(model, id));
-	if (node == NULL) {
+	const struct shale_core_node *split = split_for(model, id);
+	if (split == NULL) {
 		return false;
 	}
-	if (node->child[0] == 0 && !shows_space(model, node)) {
-		const struct shale_core_node *split = node;
-		shale_id other = 0;
-		while (split->parent != 0 && !shale_core_node_shows(model, other)) {
-			shale_id below = split->id;
-			split = shale_core_node_find(model, split->parent);
-			other = split->child[split->child[0] == below];
-		}
-		node = shale_core_node_shows(model, other) ? split : node;
-	}
-	id = node->id;
-	flip_node(model, id, axis == SHALE_HORIZONTAL);
+	flip_node(model, split->id, axis == SHALE_HORIZONTAL);
 	shale_model_update(model);
 	return true;
 }
@@ -796,6 +800,9 @@ bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axi
 static void set_ratios(struct shale_model *model, shale_id id, bool balance) {
 	struct shale_core_node *node = shale_core_node_find(model, id);
 	if (node == NULL || node->child[0] == 0) {
+		if (node != NULL && shows_space(model, node)) {
+			node->preselect_ratio = 0.5;
+		}
 		return;
 	}
 	int first = model->now.nodes[shale_id_row(node->child[0])].cells;
@@ -809,22 +816,20 @@ static void set_ratios(struct shale_model *model, shale_id id, bool balance) {
 	set_ratios(model, node->child[1], balance);
 }
 
-bool shale_core_node_equalize(struct shale_model *model, shale_id id) {
-	id = shale_part_node(model, id);
-	if (shale_core_node_find(model, id) == NULL) {
+static bool set_ratios_of(struct shale_model *model, shale_id id, bool balance) {
+	const struct shale_core_node *split = split_for(model, id);
+	if (split == NULL) {
 		return false;
 	}
-	set_ratios(model, id, false);
+	set_ratios(model, split->id, balance);
 	shale_model_update(model);
 	return true;
 }
 
+bool shale_core_node_equalize(struct shale_model *model, shale_id id) {
+	return set_ratios_of(model, id, false);
+}
+
 bool shale_core_node_balance(struct shale_model *model, shale_id id) {
-	id = shale_part_node(model, id);
-	if (shale_core_node_find(model, id) == NULL) {
-		return false;
-	}
-	set_ratios(model, id, true);
-	shale_model_update(model);
-	return true;
+	return set_ratios_of(model, id, true);
 }

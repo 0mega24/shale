@@ -115,6 +115,14 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 
 	for (int i = start; i < nseg; i++) {
 		const char *seg = segs[i];
+		if (strcmp(seg, "parent") == 0) {
+			sel->parents++;
+			continue;
+		}
+		if (sel->parents > 0) {
+			snprintf(err, errlen, "'.parent' comes last in a selector, not '.%s'", seg);
+			return false;
+		}
 		if (strcmp(seg, "local") == 0) {
 			sel->local = true;
 			continue;

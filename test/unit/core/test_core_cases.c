@@ -238,6 +238,20 @@ static const struct test_case CASES[] = {
     {"a flip of a window turns the split that it is in", "one",
      "open a; open b; open c; flip-at c horizontal",
      "primary 1: a 0,0 500x600, b 500,300 500x300, *c 500,0 500x300"},
+    {"a flip of the split above that one", "one", "open a; open b; open c; flip-at c^^ vertical",
+     "primary 1: a 500,0 500x600, b 0,0 500x300, *c 0,300 500x300"},
+    {"the ratio of a split is its own", "one",
+     "open a; open b; open c; ratio c^ 0.4; ratio c^^ 0.3",
+     "primary 1: a 0,0 300x600, b 300,0 700x240, *c 300,240 700x360"},
+    {"balance and equalize from a window change the split above it", "one",
+     "open a; open b; open c; ratio a 0.9; ratio c 0.9; equalize c; balance a",
+     "primary 1: a 0,0 333x600, b 333,0 667x300, *c 333,300 667x300"},
+    {"a preselected space is in a split with its window", "one",
+     "open a; open b; preselect b south 0.3; ratio b^ 0.6; ratio b^^ 0.2; open c",
+     "primary 1: a 0,0 200x600, b 200,0 800x360, *c 200,360 800x240"},
+    {"a window that floats is in no split", "one",
+     "open a; open b; float a; refused equalize a; tile a",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"or its own space", "one", "open a; preselect a north 0.3; flip-at a horizontal; parts a|+a",
      "primary 1: *a 0,0 1000x420"},
 
@@ -996,7 +1010,16 @@ static shale_id find_empty(const struct shale_model *model, shale_id id, int *nu
 }
 
 /* A window, an empty cell as "e1", or the preselected space of one of them as "+a". */
+/* "+a" is the space that a preselected, "e1" the first empty cell, and "a^" the split above a. */
 static shale_id part_named(const struct world *world, shale_id root, const char *name) {
+	size_t length = strlen(name);
+	if (length > 1 && name[length - 1] == '^') {
+		char below[16];
+		snprintf(below, sizeof(below), "%.*s", (int)length - 1, name);
+		struct shale_part part =
+		    shale_part_find(&world->model, part_named(world, root, below));
+		return shale_part_find_parent(&world->model, part).id;
+	}
 	if (name[0] == '+') {
 		shale_id owner = part_named(world, root, name + 1);
 		const struct shale_window *window = shale_window_find(&world->model, owner);
@@ -1205,7 +1228,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		    (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "ratio") == 0) {
-		return shale_core_node_set_ratio(model, cell != 0 ? cell : empty,
+		return shale_core_node_set_ratio(model, part_named(world, root, words[1]),
 						 strtod(words[2], NULL));
 	}
 	if (strcmp(verb, "choose") == 0) {
@@ -1257,10 +1280,12 @@ static bool run_words(struct world *world, char words[5][16]) {
 					    words[1][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 	}
 	if (strcmp(verb, "balance") == 0) {
-		return shale_core_node_balance(model, root);
+		return shale_core_node_balance(
+		    model, words[1][0] != 0 ? part_named(world, root, words[1]) : root);
 	}
 	if (strcmp(verb, "equalize") == 0) {
-		return shale_core_node_equalize(model, root);
+		return shale_core_node_equalize(
+		    model, words[1][0] != 0 ? part_named(world, root, words[1]) : root);
 	}
 	if (strcmp(verb, "circulate") == 0) {
 		return shale_core_subspace_rotate_windows(model, focused, words[1][0] == 'f');

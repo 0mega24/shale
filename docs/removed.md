@@ -64,6 +64,15 @@ unknown option, and the rest of its rule still counts.
 Use instead: `position = "50%,50%"`, where another rule gives the window a position.
 Names: `center=on` `center = true`
 
+## 2026-12-23 A second id for a window, and the id of a split
+
+Last commit with them: f3ab039a.
+Lost: `node` of a window in the event stream, and `id` of a split in `query -T`. A window has one id, the same on both
+sockets ([selectors](ipc.md#4-selectors)).
+Use instead: `id` of the window. For a split `.parent` of a window in it: `node 0x1c -F horizontal` is now
+`node focused.parent -F horizontal`.
+Names: `core_window`
+
 ## 2026-12-23 The words desktop, group, screen and section
 
 Last commit with them: 1577ec67.
