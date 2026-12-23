@@ -221,7 +221,9 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 		if (node->preselected) {
 			bool stacked = shale_direction_is_stacked(node->preselect_direction);
 			bool first = shale_direction_is_first(node->preselect_direction);
-			const int cells[2] = {!first, first};
+			/* Each part keeps a pixel; when there is only one, the window has it. */
+			bool room = shale_box_extent(box, stacked) > 1;
+			const int cells[2] = {room || !first, room || first};
 			shale_box_split(box,
 					(struct split){stacked, node->preselect_ratio,
 						       tiling_minimum(tiling, stacked)},
