@@ -68,6 +68,7 @@ class Walk:
         self.recorder = None
         self.recorded = []
         self.stream = Stream(session)
+        self.route = random.Random(SEED)  # its own, so that the steps of a seed stay the same
         session.watch(self.stream.socket, self.stream.catch_up)
 
     # --- what shale says
@@ -101,10 +102,24 @@ class Walk:
         """Any monitor, also one that waits for its screen."""
         return self.rng.choice(self.session.query('-M', '--json'))['name']
 
+    def ipc(self, *args):
+        """Over the old socket, or over the stream, where a window goes by its own id."""
+        self.stream.catch_up()
+        ids = {hex(w['node']): str(w['id']) for w in self.stream.windows.values() if w['node']}
+        by_stream = self.route.random() < 0.5
+        if not by_stream or args[0] == 'node' and args[1] not in ids:  # the stream does not have it yet
+            self.session.ipc(*args)
+            return
+        if args[0] == 'node':
+            args = [ids.get(arg, arg) for arg in args]
+        done = self.stream.do(*args)
+        if not done['ok']:
+            raise Failed(f"{args}: {done['error']}")
+
     def try_ipc(self, *args):
         """A refusal is an answer too: the rules after the step hold in both cases."""
         try:
-            self.session.ipc(*args)
+            self.ipc(*args)
         except Failed:
             return False
         return True
@@ -221,7 +236,7 @@ class Walk:
             return False
         window = self.rng.choice(list(self.windows.values()))
         if not window.in_scratchpad and self.rng.random() < 0.5:
-            self.session.ipc('node', self.ids()[window.name], '-c')
+            self.ipc('node', self.ids()[window.name], '-c')
             self.session.wait(lambda: window.client.take(f'closed {window.name}'), 'the client to close')
         else:
             window.client('close', window.name)
@@ -256,7 +271,7 @@ class Walk:
         if not self.shown():
             return False
         window, node = self.pick()
-        self.session.ipc('node', node, '-g', 'hidden')
+        self.ipc('node', node, '-g', 'hidden')
         window.flags ^= {'hidden'}
         return window.name
 
@@ -268,7 +283,7 @@ class Walk:
         if window.in_scratchpad:
             self.promote(window)
         elif self.focus_window(window):
-            self.session.ipc('scratchpad', 'demote', window.name)
+            self.ipc('scratchpad', 'demote', window.name)
             window.in_scratchpad = True
         return window.name
 

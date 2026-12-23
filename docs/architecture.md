@@ -73,7 +73,9 @@ through the scratchpad.
   sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
 - Each record has the revision of the turn that changed it last. A patch is all records that are newer than
   what the client has, plus the ids that it knows and that are gone. There is no queue: `stream.c` keeps at
-  most one unsent message and the list of known ids for each client. `messages.c` writes the JSON.
+  most one unsent message, one answer to a command and the list of known ids for each client. A command runs at
+  once, and its answer gets the revision when the turn ends. Until the answer is out, shale does not read from
+  that client. `messages.c` writes the JSON.
 - With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
   that nobody marked. The log names the record and the field.
 - A new field needs a line in the struct, a line in its field table, and a mark where it changes.

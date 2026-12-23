@@ -7,6 +7,9 @@
 
 #include "events/records.h"
 
+struct yyjson_val;
+struct yyjson_mut_doc;
+
 struct marked_window {
 	uint32_t id;
 	struct shale_toplevel *toplevel; /* NULL = destroyed since */
@@ -38,10 +41,13 @@ char *shale_error_message(const char *message, size_t *length);
 char *shale_full_message(const struct shale_events *events, size_t *length);
 char *shale_patch_message(const struct shale_events *events, uint64_t since,
 			  const struct shale_known_ids *known, size_t *length);
+/* The answer to a command. Its revision is known at the end of the turn, and the second one frees
+ * the first. */
+struct yyjson_mut_doc *shale_done_message(struct yyjson_val *id, bool ok, const char *text);
+char *shale_done_line(struct yyjson_mut_doc *done, uint64_t revision, size_t *length);
 void shale_known_ids_update(const struct shale_events *events, struct shale_known_ids *known);
 void shale_known_ids_finish(struct shale_known_ids *known);
 
-struct yyjson_mut_doc;
 /* Any bytes as valid UTF-8, cut at SHALE_PROTOCOL_STRING_MAX. */
 struct yyjson_mut_val *shale_text_value(struct yyjson_mut_doc *doc, const char *text);
 struct yyjson_mut_val *shale_idle_value(struct yyjson_mut_doc *doc, struct shale_server *server);

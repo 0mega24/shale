@@ -190,7 +190,8 @@ static struct shale_node *find_split(struct shale_node *n, uint32_t id) {
 static struct shale_node *node_or_split(struct shale_server *server, struct shale_node *target,
 					const struct ipc_selector *sel) {
 	uint32_t id;
-	if (target != NULL || sel->ref != SEL_NAME || !ipc_parse_id(sel->name, 0, &id)) {
+	if (target != NULL || sel->ref != SEL_NAME || server->ipc.window_ids ||
+	    !ipc_parse_id(sel->name, 0, &id)) {
 		return target;
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -1752,8 +1753,8 @@ static struct ipc_response exec_subscribe(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
-			     struct shale_ipc_connection *conn) {
+static struct ipc_response exec_subject(struct shale_server *server, const struct ipc_command *cmd,
+					struct shale_ipc_connection *conn) {
 	switch (cmd->subject) {
 	case SUBJ_NODE:
 		return exec_node(server, &cmd->u.node);
@@ -1781,4 +1782,17 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 		return exec_subscribe(server, &cmd->u.subscribe, conn);
 	}
 	return resp_err("unknown subject");
+}
+
+struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
+			     struct shale_ipc_connection *conn) {
+	bool outer = server->ipc.window_ids; /* a command can run another one */
+	server->ipc.window_ids = cmd->window_ids;
+	struct ipc_response response = exec_subject(server, cmd, conn);
+	server->ipc.window_ids = outer;
+	if (server->ipc.check_model && !shale_model_check(server)) {
+		shale_log_error("model: broken after a command");
+		abort();
+	}
+	return response;
 }

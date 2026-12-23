@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""What one step changes in the event stream: exactly these fields of these objects. A `box`, an `area` and a
-`node` are left out, because the random walk compares them with the queries."""
+"""What one step changes in the event stream: exactly these fields of these objects. A command goes over the
+stream too, and its answer comes when the client has the whole change. A `box`, an `area` and a `node` are left
+out, because the random walk compares them with the queries."""
 import signal
 import sys
 from pathlib import Path
@@ -12,7 +13,7 @@ from stream import Stream  # noqa: E402
 CONFIG = '''monitor("unknown:unknown:HEADLESS-1", {desktop = {"one", "two"}})
 monitor("unknown:unknown:HEADLESS-2", {desktop = {"three"}, scale = 1.25})
 '''
-# A step is a command for shale or for the client, or a signal. {a} is the node of window a. In a change, the
+# A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
 # screens are left and right, and a window and a section go by their name. The workspaces do not change here.
 OPENS = {'title': '', 'mode': 'tiled', 'fullscreen': False, 'maximized': False, 'layer': 'normal', 'flags': [],
          'visible': True, 'screen': 'left', 'section': 'one'}
@@ -65,10 +66,8 @@ ROWS = [
 LEFT_OUT = ('box', 'area', 'node', 'id')
 
 
-def state(session, stream):
+def state(stream):
     """The objects of the stream by name, without what the table leaves out."""
-    session.query('--windows')  # its answer comes after the patches of the step
-    stream.catch_up()
     screens = {s['id']: {'HEADLESS-1': 'left', 'HEADLESS-2': 'right'}[s['connector']] for s in stream.screens.values()}
     sections = {s['id']: s['name'] for s in stream.sections.values()}
     objects = {w['app_id']: w for w in stream.windows.values()}
@@ -97,17 +96,21 @@ def main():
         client = session.client()
         stream = Stream(session)
         stream.apply()
-        was = state(session, stream)
+        was = state(stream)
         for step, want in ROWS:
-            nodes = {w['app_id']: w['id'] for w in session.query('--windows')}
-            program, *words = step.format(**nodes).split()
-            if program == 'client':
-                client(*words)
-            elif program == 'signal':  # it takes the last screen away
-                session.signal(signal.Signals[words[0]])
+            ids = {w['app_id']: w['id'] for w in stream.windows.values()}
+            program, *words = step.format(**ids).split()
+            if program not in ('client', 'signal'):
+                done = stream.do(program, *words)
+                assert done['ok'], (step, done)
             else:
-                session.ipc(program, *words)
-            now = state(session, stream)
+                if program == 'client':
+                    client(*words)
+                else:  # it takes the last screen away
+                    session.signal(signal.Signals[words[0]])
+                session.query('--windows')  # its answer comes after the patches of the step
+                stream.catch_up()
+            now = state(stream)
             assert change(was, now) == want, f'{step}: {change(was, now)}, not {want}'
             was = now
 

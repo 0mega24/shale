@@ -16,6 +16,7 @@ class Stream:
         hello = self.read()
         assert hello['type'] == 'hello' and hello['protocol'] == 1 and hello['version'], hello
         self.windows = None
+        self.asked = 0
         if watch:
             self.send(b'{"type":"watch"}\n')
 
@@ -36,8 +37,11 @@ class Stream:
         return json.loads(line.decode())  # decode() refuses invalid UTF-8
 
     def apply(self):
-        """Reads one message and changes the state."""
+        """Reads one message and changes the state. An answer to a command changes nothing."""
         message = self.read()
+        if message['type'] == 'done':
+            assert self.revision <= message['revision'], (self.revision, message)
+            return message
         if message['type'] == 'full':
             assert self.windows is None, 'a second full state'
             for key in (*KINDS, *SINGLES):
@@ -55,6 +59,15 @@ class Stream:
                 setattr(self, key, message.get(key, getattr(self, key)))
         assert all(value['id'] == int(key) for kind in KINDS for key, value in getattr(self, kind).items())
         self.revision = message['revision']
+        return message
+
+    def do(self, *args):
+        """The answer to a command. When it is here, this client has what the command changed."""
+        self.asked += 1
+        self.send(json.dumps({'type': 'do', 'id': self.asked, 'args': args}).encode() + b'\n')
+        while (message := self.apply())['type'] != 'done':
+            pass
+        assert message['id'] == self.asked, (self.asked, message)
         return message
 
     def until(self, condition):

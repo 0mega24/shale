@@ -272,10 +272,6 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			conn->busy = true;
 			resp = ipc_exec(conn->server, &cmd, conn);
 			conn->busy = false;
-			if (conn->server->ipc.check_model && !shale_model_check(conn->server)) {
-				shale_log_error("model: broken after IPC command '%s'", argv[0]);
-				abort();
-			}
 		}
 		if (conn->dead) {
 			free(resp.payload);

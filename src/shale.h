@@ -510,6 +510,7 @@ struct shale_ipc {
 	char socket_path[256];
 	struct wl_list connections; /* shale_ipc_connection.link */
 	bool check_model; /* SHALE_CHECK_MODEL=1: abort on a broken model after each command */
+	bool window_ids;  /* of the command that runs */
 };
 
 enum shale_chord_flag {
