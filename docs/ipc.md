@@ -399,7 +399,9 @@ bind("super+w:l", "shalec node -f east")
 Before the second chord is entered, a one-shot chain expires after
 `bindings.chain_timeout_ms` (1000 ms by default). Locked tables do not expire;
 press Escape to leave them. Prefix a chord with `@` to match key release or
-`~` to replay the event to the focused client. Bindings fire once by default;
+`~` to replay the event to the focused client. Without `~` the client gets
+neither the press nor the release of the key, also with `@`. A release matches
+with the modifiers that are down at that moment. Bindings fire once by default;
 set `bindings.repeat_delay_ms` to a positive value to opt into compositor-side
 repeat globally.
 

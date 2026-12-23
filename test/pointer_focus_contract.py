@@ -205,6 +205,9 @@ with session:
     # S gets no part of a bound key, also when the binding gives it the focus (shale-bfq7).
     debug, node = session.path/'S.log', windows()['S']['id']
     session.ipc('wm', '--bind', 'F9', '--', session.env['SHALEC_BIN'], 'node', node, '-f')
+
+    def keys_after(start):
+        return re.findall(r'wl_keyboard#\d+\.(?:enter|key)\(.*?(\d+, \d|array\[\d+\])\)', debug.read_text()[start:])
     for before, want in (('S', []), ('A', ['array[0]'])):
         focus(before)
         last = 'enter' if before == 'S' else 'leave'  # S can write it late
@@ -216,11 +219,34 @@ with session:
             session.input(key)
         want = want + ['65, 1', '65, 0']
 
-        def got():
-            return re.findall(r'wl_keyboard#\d+\.(?:enter|key)\(.*?(\d+, \d|array\[\d+\])\)', debug.read_text()[start:])
-        session.wait(lambda: got()[-1:] == want[-1:])
-        check(got() == want, f'a binding with the focus on {before}: S got {got()}, not {want}')
+        session.wait(lambda: keys_after(start)[-1:] == want[-1:])
+        check(keys_after(start) == want, f'a binding with the focus on {before}: S got {keys_after(start)}, not {want}')
     session.ipc('wm', '--unbind', 'F9')
+    # The same for a binding on the release: its press goes to no window, with ~ both go to it. S has the focus.
+    prefix = ['modifiers 64', 'key 17 1', 'key 17 0', 'modifiers 0']  # super+w
+    down, up, both = 'key 18 1', 'key 18 0', ['18, 1', '18, 0']  # e
+    rows = (('@super+e', ['modifiers 64', down, up, 'modifiers 0'], [], True),
+            ('@super+e', ['modifiers 64', down, 'modifiers 0', up], [], False),  # super goes up first
+            ('~@super+e', ['modifiers 64', down, up, 'modifiers 0'], both, True),
+            ('super+w;@e', [*prefix, down, up], [], True),
+            ('super+w;~@e', [*prefix, down, up], both, True),
+            ('super+w:@e', [*prefix, down, up, down, up, 'key 1 1', 'key 1 0'], [], True),  # Escape ends the table
+            ('@e', [down, 'focus', up], ['array[0]'], True))
+    for number, (combo, events, want, fires) in enumerate(rows):
+        session.ipc('wm', '--bind', combo, '--', 'touch', session.path/f'fired-{number}')
+        focus('A' if 'focus' in events else 'S')
+        last = 'leave' if 'focus' in events else 'enter'
+        session.wait(lambda: re.findall(r'wl_keyboard#\d+\.(enter|leave)', debug.read_text())[-1:] == [last])
+        start = len(debug.read_text())
+        for event in (*events, 'key 65 1', 'key 65 0'):
+            focus('S') if event == 'focus' else session.input(event)
+        want = [*want, '65, 1', '65, 0']
+        session.wait(lambda: keys_after(start)[-1:] == want[-1:])
+        check(keys_after(start) == want, f'{combo} with {events}: S got {keys_after(start)}, not {want}')
+        if fires:
+            session.wait((session.path/f'fired-{number}').exists)
+        session.ipc('wm', '--unbind', combo)
+    check(not (session.path/'fired-1').exists(), '@super+e fired without super')
     close('S', slow)
     wallpaper.terminate()
 
