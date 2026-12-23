@@ -78,7 +78,7 @@ static shale_id shown_workspace(const struct shale_model *model,
 	return shown;
 }
 
-static int count_tiled(const struct shale_model *model, struct shale_arrangement *result,
+static int count_cells(const struct shale_model *model, struct shale_arrangement *result,
 		       shale_id id) {
 	const struct shale_node *node = shale_node_find(model, id);
 	if (node == NULL) {
@@ -87,51 +87,51 @@ static int count_tiled(const struct shale_model *model, struct shale_arrangement
 	int count = 0;
 	if (node->window != 0) {
 		count = shale_window_has_space(shale_window_find(model, node->window));
+	} else if (shale_node_is_empty(node)) {
+		count = 1;
 	} else {
-		count = count_tiled(model, result, node->child[0]) +
-			count_tiled(model, result, node->child[1]);
+		count = count_cells(model, result, node->child[0]) +
+			count_cells(model, result, node->child[1]);
 	}
-	result->nodes[shale_id_row(id)].tiled = count;
+	result->nodes[shale_id_row(id)].cells = count;
 	return count;
 }
 
-static int tiled_in(const struct shale_arrangement *result, const struct shale_section *section) {
-	return section->root != 0 ? result->nodes[shale_id_row(section->root)].tiled : 0;
-}
-
-/* 3. The sections of one workspace share the screen along its longer side. An empty one takes no
- * space. */
-static struct shale_box share_screen(const struct shale_model *model,
-				     const struct shale_arrangement *result,
-				     const struct shale_section *section) {
-	shale_id screen = result->sections[shale_id_row(section->id)].screen;
-	if (screen == 0) {
-		return PARKED_AREA;
+/* 3. The sections of one workspace share the screen along its longer side. One without a tiled
+ * window takes no space while another one has some. */
+static void share_screen(const struct shale_model *model, struct shale_arrangement *result,
+			 const struct shale_section *section, const bool *used) {
+	struct shale_section_place *place = &result->sections[shale_id_row(section->id)];
+	place->takes_space = true;
+	place->area = PARKED_AREA;
+	if (place->screen == 0) {
+		return;
 	}
-	struct shale_box area = shale_screen_find(model, screen)->area;
+	place->area = shale_screen_find(model, place->screen)->area;
 	int index = 0, count = 0;
 	shale_for_each(struct shale_section, other, &model->sections) {
 		if (other == section) {
 			index = count;
 		}
-		count += other->workspace == section->workspace && tiled_in(result, other) > 0 &&
-			 result->sections[shale_id_row(other->id)].screen == screen;
+		uint32_t row = shale_id_row(other->id);
+		count += used[row] && other->workspace == section->workspace &&
+			 result->sections[row].screen == place->screen;
 	}
-	if (count == 0 || tiled_in(result, section) == 0) {
-		return area;
+	place->takes_space = count == 0 || used[shale_id_row(section->id)];
+	if (count == 0 || !place->takes_space) {
+		return;
 	}
-	bool stacked = area.height > area.width;
-	long extent = shale_box_extent(area, stacked);
+	bool stacked = place->area.height > place->area.width;
+	long extent = shale_box_extent(place->area, stacked);
 	int from = (int)(extent * index / count);
 	int to = (int)(extent * (index + 1) / count);
 	if (stacked) {
-		area.y += from;
-		area.height = to - from;
+		place->area.y += from;
+		place->area.height = to - from;
 	} else {
-		area.x += from;
-		area.width = to - from;
+		place->area.x += from;
+		place->area.width = to - from;
 	}
-	return area;
 }
 
 int shale_section_min_size(const struct shale_model *model, struct shale_box area, bool stacked) {
@@ -179,7 +179,7 @@ static int tiling_minimum(const struct tiling *tiling, bool stacked) {
 static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box box) {
 	const struct shale_node *node = shale_node_find(tiling->model, id);
 	struct shale_node_place *place = &tiling->result->nodes[shale_id_row(id)];
-	if (place->tiled == 0) {
+	if (place->cells == 0) {
 		return;
 	}
 	place->box = box;
@@ -198,10 +198,13 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 		tiling->result->windows[shale_id_row(node->window)].box = box;
 		return;
 	}
+	if (shale_node_is_empty(node)) {
+		return;
+	}
 	const struct shale_node_place *nodes = tiling->result->nodes;
 	parts[0] = parts[1] = box;
-	if (nodes[shale_id_row(node->child[0])].tiled > 0 &&
-	    nodes[shale_id_row(node->child[1])].tiled > 0) {
+	if (nodes[shale_id_row(node->child[0])].cells > 0 &&
+	    nodes[shale_id_row(node->child[1])].cells > 0) {
 		shale_box_split(box,
 				(struct split){node->stacked, node->ratio,
 					       tiling_minimum(tiling, node->stacked)},
@@ -400,9 +403,15 @@ static void place_scratch(const struct shale_model *model, struct shale_arrangem
 
 void shale_arrangement_resolve(const struct shale_model *model, struct shale_arrangement *result) {
 	clear_arrangement(model, result);
+	bool *used = shale_xcalloc(model->sections.count, sizeof(*used));
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (shale_window_has_space(window)) {
+			used[shale_id_row(window->section)] = true;
+		}
+	}
 	shale_for_each(struct shale_section, section, &model->sections) {
 		place_section(model, section, &result->sections[shale_id_row(section->id)]);
-		count_tiled(model, result, section->root);
+		count_cells(model, result, section->root);
 	}
 	shale_for_each(struct shale_screen, screen, &model->screens) {
 		if (screen->connected) {
@@ -415,7 +424,7 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		place->visible =
 		    place->screen != 0 &&
 		    result->screens[shale_id_row(place->screen)].workspace == section->workspace;
-		place->area = share_screen(model, result, section);
+		share_screen(model, result, section, used);
 		if (section->layout == SHALE_LAYOUT_MONOCLE) {
 			place->monocle = monocle_window(model, section->id);
 		}
@@ -431,6 +440,7 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			place_window(model, window, result);
 		}
 	}
+	free(used);
 	place_covers(model, result);
 	place_focus(model, result);
 	place_scratch(model, result);

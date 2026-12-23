@@ -20,7 +20,7 @@ enum { STEPS_PER_SEED = 2000, WINDOWS_MAX = 60, SCREENS_MAX = 8 };
 static unsigned seed;
 static int step;
 static uint64_t random_state;
-static long round_trips, shared_screens, parked_windows;
+static long round_trips, shared_screens, parked_windows, empty_cells;
 
 static _Noreturn void fail(const char *rule, int line) {
 	printf("FAIL line %d: %s\n  seed %u, step %d: test_core_random %d %u\n", line, rule, seed,
@@ -64,16 +64,22 @@ static bool overlap(struct shale_box a, struct shale_box b) {
 	       b.y < a.y + a.height;
 }
 
-/* Returns the number of cells below the node. */
+/* Returns the number of cells in or below the node. */
 static int check_tree(const struct shale_model *model, const struct shale_node *node,
 		      shale_id section) {
 	CHECK(node != NULL);
 	if (node->window != 0) {
 		const struct shale_window *window = shale_window_find(model, node->window);
 		CHECK(window != NULL && window->node == node->id && window->section == section);
-		CHECK(node->child[0] == 0 && node->child[1] == 0);
+		CHECK(node->child[0] == 0 && node->child[1] == 0 && !node->waits);
 		return 1;
 	}
+	if (node->child[0] == 0) {
+		CHECK(node->child[1] == 0 && !node->preselected);
+		empty_cells++;
+		return 1;
+	}
+	CHECK(!node->waits);
 	CHECK(node->ratio >= 0 && node->ratio <= 1 && !node->preselected);
 	int cells = 0;
 	for (int i = 0; i < 2; i++) {
@@ -130,6 +136,7 @@ static void check_windows(const struct shale_model *model) {
 /* A window that floated from the start has no cell, so cells and windows can differ in number. */
 static void check_sections(const struct shale_model *model) {
 	int cells = 0, windows_with_cell = 0, nodes = 0;
+	long empty_before = empty_cells;
 	shale_for_each(struct shale_section, section, &model->sections) {
 		bool can_show = false;
 		for (int i = 0; i < section->preference_count; i++) {
@@ -153,7 +160,7 @@ static void check_sections(const struct shale_model *model) {
 	shale_for_each(struct shale_node, node, &model->nodes) {
 		nodes--;
 	}
-	CHECK(cells == windows_with_cell);
+	CHECK(cells == windows_with_cell + empty_cells - empty_before);
 	CHECK(nodes == 0);
 }
 
@@ -347,6 +354,31 @@ static enum shale_window_mode random_mode(void) {
 	return below(2) ? SHALE_WINDOW_TILED : (enum shale_window_mode)below(4);
 }
 
+static void change_cell(struct shale_model *model) {
+	shale_id node = pick(&model->nodes);
+	shale_id section = pick(&model->sections);
+	switch (below(6)) {
+	case 0:
+		shale_section_insert_empty_cell(model, section, 0, below(2) == 0);
+		break;
+	case 1:
+		shale_section_insert_empty_cell(model, section, node, below(2) == 0);
+		break;
+	case 2:
+		shale_node_split_even(model, node, (enum shale_direction)below(4), below(5));
+		break;
+	case 3:
+		shale_node_set_waiting(model, node, below(2) == 0);
+		break;
+	case 4:
+		shale_node_swap(model, pick(&model->nodes), node);
+		break;
+	default:
+		shale_node_remove_empty(model, node);
+		break;
+	}
+}
+
 static void change_section(struct shale_model *model, shale_id window) {
 	const struct shale_section *section =
 	    shale_section_find(model, shale_window_find(model, window)->section);
@@ -422,7 +454,7 @@ static void change_window(struct shale_model *model, shale_id window) {
 /* Returns the change that the step makes to the number of windows. */
 static int random_step(struct shale_model *model) {
 	shale_id window = pick(&model->windows);
-	int action = below(16);
+	int action = below(18);
 	if (window == 0 || (action < 4 && window_count(model) < WINDOWS_MAX)) {
 		shale_id section = below(4) ? 0 : pick(&model->sections);
 		CHECK(shale_window_open(model, section, random_mode()) != 0);
@@ -451,6 +483,8 @@ static int random_step(struct shale_model *model) {
 		change_section(model, window);
 	} else if (action < 15) {
 		toggle_screen(model, pick(&model->screens));
+	} else if (action < 17) {
+		change_cell(model);
 	} else {
 		check_round_trip(model);
 	}
@@ -536,7 +570,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	printf("ok: %ld steps, %ld unplug and replug round trips, %ld shared screens, %ld parked "
-	       "windows\n",
-	       done, round_trips, shared_screens, parked_windows);
+	       "windows, %ld empty cells\n",
+	       done, round_trips, shared_screens, parked_windows, empty_cells);
 	return 0;
 }
