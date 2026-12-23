@@ -106,9 +106,28 @@ static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds)
 	return have;
 }
 
+/* wlroots writes new content of a shm client into the texture that is there, unless somebody else
+ * holds the buffer: then each frame gets a new texture. A card shows the content of now, so its
+ * hold does not count, as that of the window itself. */
+static void share_texture(struct wlr_scene_buffer *copy, bool share) {
+	struct wlr_client_buffer *client =
+	    copy->buffer != NULL ? wlr_client_buffer_get(copy->buffer) : NULL;
+	/* wlroots takes back a mark from a single-pixel buffer that it never marked. */
+	if (client != NULL && !copy->WLR_PRIVATE.is_single_pixel_buffer) {
+		client->WLR_PRIVATE.n_ignore_locks += share ? 1 : -1;
+	}
+}
+
+static void set_content(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source) {
+	share_texture(copy, false);
+	shale_scene_buffer_copy_buffer(copy, source);
+	share_texture(copy, true);
+}
+
 static void card_buffers_clear(struct shale_overview_card *card) {
 	struct shale_overview_buffer *buffer, *tmp;
 	wl_list_for_each_safe(buffer, tmp, &card->buffers, link) {
+		share_texture(buffer->scene_buffer, false);
 		wl_list_remove(&buffer->link);
 		free(buffer);
 	}
@@ -270,7 +289,7 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 	wlr_scene_buffer_set_primaries(copy, source->primaries);
 	wlr_scene_buffer_set_source_box(copy, &source->src_box);
 	wlr_scene_buffer_set_transform(copy, source->transform);
-	shale_scene_buffer_copy_buffer(copy, source);
+	set_content(copy, source);
 	wlr_scene_buffer_set_corner_radii(copy, source->corners);
 	record->scene_buffer = copy;
 	record->x = x;
@@ -336,6 +355,59 @@ static void capture_node(struct shale_overview_card *card, struct wlr_scene_node
 	wl_list_for_each(child, &tree->children, link) {
 		capture_node(card, child, x, y, false);
 	}
+}
+
+/* New content in the scene buffers that the card has. False: the window has another form now. */
+static bool refresh_node(struct shale_server *server, struct shale_overview_card *card,
+			 struct wlr_scene_node *node, struct shale_ipoint parent,
+			 struct wl_list **next) {
+	struct shale_ipoint pos = {parent.x + node->x, parent.y + node->y};
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			if (child->enabled && !refresh_node(server, card, child, pos, next)) {
+				return false;
+			}
+		}
+		return true;
+	}
+	if (node->type != WLR_SCENE_NODE_BUFFER) {
+		return true;
+	}
+	struct wlr_scene_buffer *source = wlr_scene_buffer_from_node(node);
+	if (source->buffer == NULL) {
+		return true;
+	}
+	if (*next == &card->buffers) {
+		return false;
+	}
+	struct shale_overview_buffer *record = wl_container_of(*next, record, link);
+	struct wlr_scene_buffer *copy = record->scene_buffer;
+	int w = source->dst_width > 0 ? source->dst_width : source->buffer->width;
+	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
+	if (record->x + card->min_x != pos.x || record->y + card->min_y != pos.y ||
+	    record->width != w || record->height != h || copy->transform != source->transform ||
+	    copy->filter_mode != source->filter_mode ||
+	    copy->transfer_function != source->transfer_function ||
+	    copy->primaries != source->primaries ||
+	    !wlr_fbox_equal(&copy->src_box, &source->src_box) ||
+	    !fx_corner_radii_eq(record->corners, source->corners)) {
+		return false;
+	}
+	server->perf.card_textures += copy->buffer != source->buffer;
+	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
+	set_content(copy, source);
+	*next = record->link.next;
+	return true;
+}
+
+static bool refresh_card(struct shale_server *server, struct shale_overview_card *card,
+			 struct shale_toplevel *toplevel) {
+	struct wl_list *next = card->buffers.next;
+	card->dirty = !refresh_node(server, card, &toplevel->scene_tree->node,
+				    (struct shale_ipoint){0, 0}, &next) ||
+		      next != &card->buffers;
+	return !card->dirty;
 }
 
 static bool capture_card(struct shale_overview_card *card, struct shale_toplevel *toplevel) {
@@ -1692,9 +1764,7 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		}
 		server->overview.layout_animating = false;
 	}
-	/* Source commits only set dirty. Reconciliation here coalesces any
-	 * number of commits into one retained-buffer replacement per output
-	 * frame. */
+	/* A commit of a window only sets dirty, so a card takes its content once in a frame. */
 	wl_list_for_each(card, &server->overview.cards, link) {
 		if (!card->dirty) {
 			continue;
@@ -1702,6 +1772,10 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		struct shale_node *node = shale_tree_find_node(server, card->node_id);
 		if (node != NULL && node->client != NULL && node->client->scene_tree != NULL) {
 			struct wlr_box old = card->source;
+			if (refresh_card(server, card, node->client)) {
+				continue;
+			}
+			server->perf.card_rebuilds++;
 			if (capture_card(card, node->client)) {
 				apply_card_box(server, card, card->current, 1.0);
 				if (old.width != card->source.width ||

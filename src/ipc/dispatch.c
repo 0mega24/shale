@@ -1410,12 +1410,14 @@ static struct ipc_response exec_query(struct shale_server *server,
 			 "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
 			 "\"frames_rendered\":%llu,\"damage_px\":%llu,"
 			 "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
+			 "\"card_rebuilds\":%llu,\"card_textures\":%llu,"
 			 "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
 			 "\"blur_renderer\":\"upstream-scenefx\"}",
 			 uptime_s, (unsigned long long)server->perf.frames, fps,
 			 (unsigned long long)server->perf.frames_rendered,
 			 (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,
-			 blur.active, blur.cached);
+			 (unsigned long long)server->perf.card_rebuilds,
+			 (unsigned long long)server->perf.card_textures, blur.active, blur.cached);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");
