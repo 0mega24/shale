@@ -330,6 +330,26 @@ class Walk:
         window.flags ^= {'hidden'}
         return window.name
 
+    def stick(self):
+        """A sticky window is on each desktop of its screen, and also there when that screen goes and comes back."""
+        if not self.shown():
+            return False
+        window, node = self.pick()
+        self.ipc('node', node, '-g', 'sticky=on')
+        window.flags |= {'sticky'}
+        monitor = next(w for w in self.listed() if w['id'] == node)['monitor']
+        monitor = monitor and monitor['name']  # none for a workspace that nobody opened so far
+        for name in self.session.ipc('query', '-D', '-m', monitor).split() if monitor else ():
+            if self.try_ipc('desktop', f'{monitor}/{name}', '-f'):
+                self.check()
+                w = next(w for w in self.listed() if w['id'] == node)
+                hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
+                assert hidden or w['visible'] and w['desktop']['name'] == name, f'{name} is shown without the sticky {w}'
+        replugged = self.replug()
+        self.ipc('node', node, '-g', 'sticky=off')
+        window.flags -= {'sticky'}
+        return window.name, replugged
+
     def command(self):
         """A Lua function hides a window or shows it again, at once or later."""
         if not self.shown():  # the stream can have no state yet
@@ -601,9 +621,10 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.command: 2, Walk.scratchpad: 2,
-                Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1,
-                Walk.replug: 3, Walk.lines: 2, Walk.group: 2, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
+STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
+                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2,
+                Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.group: 2, Walk.reload: 1,
+                Walk.lock: 1, Walk.record: 3}
 
 
 def main():

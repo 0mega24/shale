@@ -41,7 +41,7 @@ print(*sorted(w["app_id"] + "@" + w["desktop"]["name"] + w["monitor"]["name"][-2
 	CLIENT_PID=$!
 	rd_client A HEADLESS-1/2 "$CLIENT_LOG2"
 	CLIENT_PID2=$!
-	"$SHALEC_BIN" node -g sticky=on || fail "reload_desktops: sticky failed"
+	"$SHALEC_BIN" node -g marked=on || fail "reload_desktops: marked failed"
 	rd_client F HEADLESS-1/3 "$CLIENT_LOG3"
 	CLIENT_PID3=$!
 	"$SHALEC_BIN" node -t floating || fail "reload_desktops: float failed"
@@ -75,8 +75,8 @@ print(*sorted(w["app_id"] + "@" + w["desktop"]["name"] + w["monitor"]["name"][-2
 import json, sys
 print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
 	rd_reload 'workspace("1", {"HEADLESS-1"}) workspace("3", {"HEADLESS-1"}) '"$rd_side"
-	"$SHALEC_BIN" query -T -n "$A" | grep -q '"flags":\["sticky"\]' ||
-		fail "reload_desktops: A is not sticky any more"
+	"$SHALEC_BIN" query -T -n "$A" | grep -q '"flags":\["marked"\]' ||
+		fail "reload_desktops: A is not marked any more"
 	"$SHALEC_BIN" query --windows | grep -c '"app_id":"[AFS]"' >/dev/null || fail "reload_desktops: a window is lost"
 	"$SHALEC_BIN" node "$A" -d HEADLESS-1/1 || fail "reload_desktops: move A to 1 failed"
 	rd_is "a dropped workspace" "3: 1 3 / s1 s2 / A@1-1 F@3-1+* S@s2-2+"

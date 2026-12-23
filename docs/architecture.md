@@ -208,6 +208,9 @@ user or the client chose it, and core gets it before the next change of a screen
 its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
 and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.
 
+A sticky window belongs to one section in core. While its screen shows another one, its floating entry is on that desktop
+(`visits`), so each part of the shell sees it there, and core keeps the old section until the window stops being sticky.
+
 **Last output.** When the last output goes away, each desktop stays on the monitor that it is on, with every
 window. The next output decides as each other one.
 

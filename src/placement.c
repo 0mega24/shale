@@ -268,6 +268,11 @@ static void tell_box(struct shale_server *server, struct shale_toplevel *topleve
 	}
 }
 
+/* It pauses while the window is fullscreen. */
+static bool is_sticky(const struct shale_toplevel *toplevel) {
+	return (toplevel->flags & NODE_FLAG_STICKY) && toplevel->state == NODE_FLOATING;
+}
+
 static void tell_window(struct shale_server *server, struct shale_toplevel *toplevel,
 			const struct shale_desktop *d, void *data) {
 	(void)data;
@@ -276,6 +281,8 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 		      (toplevel->state == NODE_FULLSCREEN && !toplevel->fullscreen_from_tiled);
 	enum shale_window_mode mode = floats ? SHALE_WINDOW_FLOATING : SHALE_WINDOW_TILED;
 	bool hidden = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	bool sticky = entry != NULL && is_sticky(toplevel);
 	const struct shale_window *window = shale_window_find(model, toplevel->core_window);
 	if (window == NULL) {
 		toplevel->core_window =
@@ -283,14 +290,19 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 								    .mode = mode,
 								    .hidden = hidden,
 								    .leaves_focus = true});
+		shale_window_set_sticky(model, toplevel->core_window, sticky);
 		tell_box(server, toplevel, d);
 		return;
 	}
-	if (window->section != d->section) {
-		shale_window_move_to_section(model, window->id, d->section);
-	}
 	if (window->mode != mode) {
 		shale_window_set_mode(model, window->id, mode);
+	}
+	shale_window_set_sticky(model, window->id, sticky);
+	if (entry != NULL && !sticky) {
+		entry->visits = 0;
+	}
+	if (window->section != d->section && !(sticky && entry->visits == d->section)) {
+		shale_window_move_to_section(model, window->id, d->section);
 	}
 	shale_window_set_hidden(model, window->id, hidden);
 	tell_box(server, toplevel, d);
@@ -376,7 +388,8 @@ static void find_heir(struct shale_server *server, struct shale_toplevel *toplev
 	struct heir *heir = data;
 	const struct shale_window *window =
 	    shale_window_find(&server->model, toplevel->core_window);
-	if (d == heir->dropped && window != NULL) {
+	bool visits = toplevel->floating_entry != NULL && toplevel->floating_entry->visits != 0;
+	if (d == heir->dropped && window != NULL && !visits) {
 		heir->desktop = desktop_of(server, window->section);
 	}
 }
@@ -488,6 +501,44 @@ struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
 	return (struct wlr_box){box.x, box.y, box.width, box.height};
 }
 
+/* The section that its screen shows. Side by side with a guest, the one from the same home. */
+static struct shale_desktop *shown_instead_of(struct shale_server *server,
+					      const struct shale_desktop *own) {
+	for (struct shale_desktop *d = own->monitor->desk_head; d != NULL; d = d->next) {
+		if (d->home == own->home && place_of(server, d)->visible) {
+			return d;
+		}
+	}
+	return own->monitor->desk;
+}
+
+/* A sticky window is in the section that its screen shows. */
+static void place_sticky(struct shale_server *server, struct shale_toplevel *toplevel,
+			 const struct shale_desktop *d, void *data) {
+	(void)data;
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	const struct shale_window *window =
+	    shale_window_find(&server->model, toplevel->core_window);
+	if (entry == NULL || window == NULL || !window->sticky) {
+		return;
+	}
+	struct shale_desktop *dest = desktop_of(server, window->section);
+	entry->visits = 0;
+	if (dest != NULL && !place_of(server, dest)->visible && shale_monitor_live(dest->monitor) &&
+	    dest->monitor->desk != NULL) {
+		dest = shown_instead_of(server, dest);
+		entry->visits = dest->section;
+	}
+	if (dest == NULL || dest == d) {
+		return;
+	}
+	entry->desktop = dest;
+	shale_events_mark_window(toplevel);
+	shale_tree_drop_places(server);
+	shale_toplevel_set_visible(toplevel, shale_node_drawn(dest, toplevel->node));
+	shale_scene_restack(server);
+}
+
 /* The window takes the box that core gives it. */
 static void place_box(struct shale_server *server, struct shale_toplevel *toplevel,
 		      const struct shale_desktop *d, void *data) {
@@ -544,7 +595,8 @@ void shale_placement_place(struct shale_toplevel *toplevel) {
 	shale_placement_tell(toplevel);
 	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	if (d != NULL) {
-		place_box(toplevel->server, toplevel, d, NULL);
+		place_sticky(toplevel->server, toplevel, d, NULL);
+		place_box(toplevel->server, toplevel, shale_toplevel_desktop(toplevel), NULL);
 	}
 }
 
@@ -658,6 +710,7 @@ static void show_desktops(struct shale_server *server) {
 		m->shares = false;
 		choose_desk(server, m);
 	}
+	for_each_window(server, place_sticky, NULL); /* first: it does not fade out and in */
 	struct shale_desktop *d;
 	wl_list_for_each(d, &server->sections, line) {
 		d->beside = d->monitor->desk != d && place_of(server, d)->visible;

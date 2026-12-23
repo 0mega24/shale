@@ -298,6 +298,7 @@ struct shale_floating_entry {
 	struct wl_list link;
 
 	struct wlr_box placed; /* what core said last. Another box is from the user or the client */
+	shale_id visits;       /* the shown section that a sticky window of a hidden one is in */
 };
 
 struct shale_floating {

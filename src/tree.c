@@ -981,6 +981,7 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 		return false;
 	}
 	shale_events_mark_window(toplevel);
+	toplevel->flags &= ~(unsigned int)NODE_FLAG_STICKY; /* only a floating window is */
 
 	struct shale_node *place = n->place;
 	if (place != NULL && shale_node_owning_desktop(server, place) == desktop) {
@@ -1055,7 +1056,8 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		shale_placement_place(toplevel);
 		shale_effects_apply_toplevel(toplevel);
 		if (toplevel->scene_tree != NULL) {
-			shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, n));
+			shale_toplevel_set_enabled(toplevel,
+						   shale_node_drawn(floating->desktop, n));
 		}
 		shale_scene_restack(server);
 		shale_pointer_rebase(server);
@@ -1512,6 +1514,9 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 		shale_toplevel_apply_outer_box(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 		shale_effects_apply_toplevel(toplevel);
+		if (toplevel->flags & NODE_FLAG_STICKY) {
+			shale_placement_tell(toplevel); /* it stays on this desktop for now */
+		}
 		shale_scene_restack(server);
 		return;
 	}
@@ -1538,6 +1543,9 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	shale_effects_apply_toplevel(toplevel);
+	if (toplevel->flags & NODE_FLAG_STICKY) {
+		shale_placement_place(toplevel); /* its screen can show another desktop now */
+	}
 	shale_scene_restack(server);
 }
 
@@ -1565,6 +1573,21 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	if (toplevel->node == NULL) {
 		return;
+	}
+	if (bit == NODE_FLAG_STICKY && changed) {
+		bool restore =
+		    value && toplevel->state == NODE_FULLSCREEN && toplevel->fullscreen_from_tiled;
+		if (restore) {
+			shale_tree_set_fullscreen(toplevel->server, toplevel, false);
+		}
+		if (value && toplevel->state != NODE_FULLSCREEN) {
+			shale_tree_float_toplevel(toplevel->server, toplevel);
+			toplevel->flags |= bit; /* its place in the tree took it */
+		}
+		if (restore) {
+			shale_tree_set_fullscreen(toplevel->server, toplevel, true);
+		}
+		shale_placement_place(toplevel);
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
 		struct shale_desktop *d = shale_toplevel_desktop(toplevel);
