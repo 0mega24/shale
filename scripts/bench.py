@@ -2,14 +2,17 @@
 """What shale costs at rest and in each frame, in about a minute. `make bench` runs it on the release
 build; docs/performance.md explains the numbers. A report, not a gate.
 
-bench.py BUILD_DIR [BUILD_DIR]; two builds draw in turns, so other work on the machine hits both"""
+bench.py BUILD_DIR [BUILD_DIR]; two builds draw in turns, so other work on the machine hits both
+bench.py --effects BUILD_DIR: what each effect costs the GPU"""
 import contextlib
 import itertools
 import json
 import os
+import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,15 +25,34 @@ DRAWS = 40  # in a turn
 WINDOWS_PER_DESKTOP = 5
 CONFIG = 'config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n'
 
+PLAIN = {'border_width': 0}
+OPACITY = {**PLAIN, 'opacity.default': .9}
+OWNER = {'border_width': 2, 'corner.radius': 12, 'opacity.default': .9, 'blur.enabled': True}
+EFFECTS = {
+    'nothing': PLAIN,
+    'border': {'border_width': 2},
+    'corners': {**PLAIN, 'corner.radius': 12},
+    'shadow': {**PLAIN, 'shadow.enabled': True},
+    'dim': {**PLAIN, 'dim_inactive.default': .3},
+    'opacity': OPACITY,
+    'opacity, cached blur': {**OPACITY, 'blur.enabled': True, 'blur.xray': True},
+    'opacity, live blur': {**OPACITY, 'blur.enabled': True},
+    'all': {**OWNER, 'shadow.enabled': True, 'dim_inactive.default': .3},
+    'usual profile': OWNER,
+}
+FRAMES = {'draw': 'all', 'blink': '8x16 pixels'}
+EFFECT_SECONDS = 40
+EFFECT_DRAWS = 20  # in a turn
+
 
 class Scene(Session):
     """Windows on all outputs in turn, five to a desktop; the first desktop of each output is shown."""
 
-    def __init__(self, outputs, windows):
+    def __init__(self, outputs, windows, config=CONFIG, **env):
         places = [(i % outputs + 1, i // outputs // WINDOWS_PER_DESKTOP + 1) for i in range(windows)]
         rules = ''.join(f'rule("w{i}", {{desktop = "o{output}d{desktop}", blur = true}})\n'
                         for i, (output, desktop) in enumerate(places))
-        super().__init__(CONFIG + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0')
+        super().__init__(config + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0', **env)
         self.outputs, self.windows, self.places = outputs, windows, places
 
     def fill(self):
@@ -46,12 +68,12 @@ class Scene(Session):
         while frames != (frames := self.query('--perf')['frames']):  # until nothing draws
             time.sleep(.5)
 
-    def draw(self, times):
+    def draw(self, times, verb='draw', names=None):
         """New content in one window of each output, at the pace of the frame callbacks."""
-        names = [f'w{i}' for i in range(self.outputs)]
+        names = names or [f'w{i}' for i in range(self.outputs)]
         for _ in range(times):
             for name in names:
-                self.drawer('draw', name)
+                self.drawer(verb, name)
             for name in names:
                 self.wait(lambda name=name: self.drawer.take(f'frame {name}'), f'a frame of {name}')
 
@@ -63,6 +85,37 @@ class Scene(Session):
             status = (task/'status').read_text()
             wakeups += int(status.split('\nvoluntary_ctxt_switches:')[1].split()[0])
         return cpu[self.server.pid], sum(cpu.values()), wakeups
+
+
+class EffectScene(Scene):
+    """Five tiled windows and a floating one over them. The floating one draws; it has no focus, so it is dimmed."""
+
+    def __init__(self, effects, mode, shim):
+        config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in effects.items())
+        config += 'config("xwayland.enabled", false)\nrule("top", {state = "floating", blur = true})\n'
+        super().__init__(1, WINDOWS_PER_DESKTOP, config, LD_PRELOAD=str(shim))
+        self.passes = self.path/'gpu_time'
+        self.env['GPU_TIME_FILE'] = str(self.passes)
+        self.mode = mode
+
+    def fill(self):
+        self.ipc('monitor', 'HEADLESS-1', '--mode', self.mode)
+        super().fill()
+        self.drawer('open', 'top')
+        self.ipc('node', next(w['id'] for w in self.query('--windows') if w['app_id'] == 'w0'), '-f')
+
+    def turn(self, name, verb):
+        """Of the median frame: GPU ms and pixels drawn. Of the mean frame: pixels damaged and main thread ms."""
+        self.draw(6, verb, [name])  # the buffers of the screen still have the damage of the turn before
+        perf, cpu, seen = self.query('--perf'), self.cost()[0], len(self.passes.read_text().splitlines())
+        self.draw(EFFECT_DRAWS, verb, [name])
+        cpu, after = self.cost()[0] - cpu, self.query('--perf')
+        drawn = after['frames_rendered'] - perf['frames_rendered']
+        passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:]]
+        assert len(passes) == drawn, f'{len(passes)} render passes in {drawn} frames'
+        gpu, pixels = zip(*(p for p in passes if p[0] > 0))
+        return (statistics.median(gpu) / 1e6, statistics.median(pixels),
+                (after['damage_px'] - perf['damage_px']) / drawn, cpu / drawn)
 
 
 def next_pid():
@@ -126,6 +179,35 @@ def churn():
               f'{before[1]} open files before, {after[1]} after')
 
 
+def effects(build):
+    """All scenes draw in turns, and the fastest turn counts. The small screen shows whether the GPU time follows the area."""
+    use(build)
+    big, small, shim = '2560x1440@144', '1280x720@144', build/'test/libgpu_time.so'
+    scenes = {(name, big): EffectScene(config, big, shim) for name, config in EFFECTS.items()}
+    scenes['usual profile', small] = EffectScene(OWNER, small, shim)
+    rows = [(*scene, 'top') for scene in scenes] + [('usual profile', big, 'w0')]
+    cells = {(row, verb): [] for row in rows for verb in FRAMES}
+    with contextlib.ExitStack() as stack:
+        def start(scene):
+            stack.enter_context(scene)
+            scene.fill()
+            stack.callback(scene.drawer.kill)
+        with ThreadPoolExecutor() as pool:
+            list(pool.map(start, scenes.values()))
+        end = time.monotonic() + EFFECT_SECONDS
+        for ((name, mode, window), verb), turns in itertools.cycle(cells.items()):
+            if len(turns) >= 2 and time.monotonic() > end:
+                break
+            turns.append(scenes[name, mode].turn(window, verb))
+    print('| Effect | Screen | Changed | GPU, ms per frame | Pixels damaged | Pixels drawn | Main thread, ms per frame |\n'
+          '|---|---|---|---|---|---|---|')
+    for ((name, mode, window), verb), turns in cells.items():
+        gpu, pixels, damaged, cpu = (min(column) for column in zip(*turns))
+        where = 'a tile' if window == 'w0' else 'the floating window'
+        print(f'| {name} | {mode.split("@")[0]} | {FRAMES[verb]} of {where} | {gpu:.3f} | {damaged:.0f} | {pixels:.0f} | {cpu:.3f} |')
+    print(f'\n{len(turns)} turns of {EFFECT_DRAWS} frames')
+
+
 def use(build):
     os.environ |= {'SHALE_BIN': str(build/'src/shale'), 'WAYLAND_CLIENT_BIN': str(build/'test/wayland_test_client')}
 
@@ -133,6 +215,9 @@ def use(build):
 def main():
     if sys.argv[1] == '--idle':
         print(json.dumps(idle()))
+        return
+    if sys.argv[1] == '--effects':
+        effects(Path(sys.argv[2]).resolve())
         return
     builds = [Path(build).resolve() for build in sys.argv[1:]]
     rests = []

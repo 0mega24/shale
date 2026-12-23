@@ -26,6 +26,39 @@ Every scene draws in 12 turns, and its fastest turn counts.
 
 **Not measured:** key press to updated bar. The bar is lattice, which is another repo.
 
+## What each effect costs the GPU
+
+```sh
+make bench LOWPRIO=0 ARGS=--effects
+```
+
+About a minute, on the release build. Five tiled windows lie under a floating one, on a screen of 2560x1440. One
+window draws, all of it or 8x16 pixels, and the table has a row for each effect, for all of them, and for the usual
+profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind a window that is not opaque, so
+compare the blur rows with the opacity row.
+
+| Column | What it is |
+|---|---|
+| GPU, ms per frame | `GL_EXT_disjoint_timer_query` around the render pass of SceneFX, the median frame of a turn. The upload of the new content is not in it |
+| Pixels damaged | `damage_px` of `query --perf`: what shale asks for |
+| Pixels drawn | The area of all that the pass draws, with each step of the blur. A pixel counts each time |
+| Main thread, ms per frame | As above, but with the work of the timer. For the cost of shale itself take `make bench` |
+
+The timer is `test/gpu_time.c`, which the script preloads. It is not installed, and the script stops when the driver
+has no such timer or when a frame has not exactly one render pass.
+
+**Is the number right?**
+
+- Run it twice: the GPU times must agree within 10 %, and the pixels must be the same.
+- The usual profile is also there on 1280x720. Its GPU time must fall with the pixels drawn.
+- A GPU with little work lowers its clock, which makes each frame slower. Fix the clock for the run
+  (`nvidia-smi -lgc MHZ`, back with `nvidia-smi -rgc`, both as root), and do not run other work on that GPU.
+
+With the software renderer the times are those of the CPU: good for a test of the script, not for a result.
+
+**A row that costs nothing extra** can be right: new content does not draw the border or the shadow again, because
+they lie outside of it.
+
 ## Compare two builds
 
 Give both build folders to one run. They draw in turns, so other work on the machine hits both. Give the
