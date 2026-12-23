@@ -1863,6 +1863,17 @@ void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
+/* A number of px, or a part of the room there is. */
+struct shale_length {
+	int value;
+	bool percent;
+};
+bool shale_size_parse(const char *text, struct shale_length size[2]);
+bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
+/* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */
+struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
+				struct wlr_box bounds);
+bool shale_toplevel_has_fixed_size(struct shale_toplevel *toplevel);
 struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
@@ -1901,7 +1912,7 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n);
 struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf);
 
 void shale_scratchpad_init(struct shale_server *server);
-struct wlr_box shale_scratchpad_box(struct shale_server *server);
+struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);

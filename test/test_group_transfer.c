@@ -34,6 +34,7 @@ static void setup_server(struct shale_server *server) {
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	wl_list_init(&server->outputs);
+	wl_list_init(&server->rules.rules);
 	shale_scratchpad_init(server);
 	shale_monitor_init_single(server);
 	server->scene = wlr_scene_create();

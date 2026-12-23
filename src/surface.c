@@ -1868,7 +1868,7 @@ static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
 	return false;
 }
 
-static bool toplevel_has_fixed_size(struct shale_toplevel *toplevel) {
+bool shale_toplevel_has_fixed_size(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface && toplevel->xwayland_surface->size_hints) {
 		xcb_size_hints_t *h = toplevel->xwayland_surface->size_hints;
 		return h->min_width > 0 && h->min_height > 0 && h->min_width == h->max_width &&
@@ -1926,7 +1926,8 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 		box.width += bw * 2;
 		box.height += bw * 2;
 	}
-	return center_box_in_desktop(box, d);
+	return shale_rule_place(toplevel, center_box_in_desktop(box, d),
+				shale_desktop_layout_rect(d));
 }
 
 static struct shale_monitor *rule_monitor(struct shale_server *server, const char *value) {
@@ -2056,6 +2057,15 @@ static struct shale_desktop *map_desktop(struct shale_toplevel *toplevel) {
 	return dest;
 }
 
+/* A window that shows late that it is a dialog drew at the size of a tile: it chooses its own, and
+ * the box follows. Not if a rule has the size. */
+static void ask_dialog_size(struct shale_toplevel *toplevel) {
+	struct shale_length size[2];
+	if (!shale_rule_get_size(toplevel, size)) {
+		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
+	}
+}
+
 /* The first configure has the size of the place that the window will get, so its first frame fits.
  * A dialog, and a window that shale places by its own size, chooses. */
 static void toplevel_configure_first(struct shale_toplevel *toplevel) {
@@ -2066,10 +2076,10 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 	bool border = true;
 	rule_bool(server, toplevel, "border", &border);
 	if (d != NULL && shale_rule_match_state(server, toplevel, "scratch")) {
-		box =
-		    box_inset(shale_scratchpad_box(server), shale_toplevel_border_width(toplevel));
+		box = box_inset(shale_scratchpad_box(toplevel),
+				shale_toplevel_border_width(toplevel));
 	} else if (d == NULL || toplevel_is_transient(toplevel) ||
-		   toplevel_has_fixed_size(toplevel)) {
+		   shale_toplevel_has_fixed_size(toplevel)) {
 		/* box stays empty */
 	} else if (xdg->requested.fullscreen ||
 		   shale_rule_match_state(server, toplevel, "fullscreen")) {
@@ -2104,7 +2114,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
 	struct shale_desktop *dest = map_desktop(toplevel);
 	bool floating = shale_rule_match_state(toplevel->server, toplevel, "floating");
-	bool transient = toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel);
+	bool transient = toplevel_is_transient(toplevel) || shale_toplevel_has_fixed_size(toplevel);
 	bool allow_focus = true;
 	bool follow = false;
 	rule_bool(toplevel->server, toplevel, "follow", &follow);
@@ -2118,9 +2128,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 								box, false)) {
 			toplevel->node->skip_open_animation = true;
 			if (had_tile && toplevel->xdg_toplevel != NULL) {
-				/* It knows only now that it is a dialog: it chooses its size again.
-				 */
-				wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
+				ask_dialog_size(toplevel);
 			}
 		} else {
 			shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
@@ -2388,8 +2396,7 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 		    fit_box_to_bounds(top->opened.box, shale_desktop_layout_rect(d));
 		shale_tree_float_toplevel(server, top);
 		shale_toplevel_apply_outer_box_immediate(top, box);
-		/* It drew at the size of the tile: it chooses its own, and the box follows. */
-		wlr_xdg_toplevel_set_size(top->xdg_toplevel, 0, 0);
+		ask_dialog_size(top);
 		shale_border_update(top, shale_toplevel_is_focused(server, top));
 	}
 	shale_foreign_toplevel_update(top);

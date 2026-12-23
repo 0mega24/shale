@@ -20,6 +20,7 @@ enum config_type {
 	CONFIG_CURVE,	    /* an animation curve, or empty */
 	CONFIG_BOOL_AUTO,   /* a boolean or "auto" */
 	CONFIG_CHOICE,	    /* one word of its row in choices[] */
+	CONFIG_SIZE,	    /* WIDTHxHEIGHT, each in px or % */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -209,6 +210,7 @@ static const struct rule_option {
     {"border", CONFIG_BOOL},
     {"capture", CONFIG_BOOL},
     {"center", CONFIG_BOOL},
+    {"size", CONFIG_SIZE},
     {"opacity", CONFIG_DOUBLE},
     {"corner", CONFIG_INT},
     {"blur", CONFIG_BOOL},
@@ -306,6 +308,8 @@ static bool value_fits(enum config_type type, const char *value) {
 		struct shale_curve curve;
 		return value[0] == '\0' || shale_curve_parse(value, &curve);
 	}
+	case CONFIG_SIZE:
+		return shale_size_parse(value, (struct shale_length[2]){0});
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
 	case CONFIG_CURSOR_SIZE: {

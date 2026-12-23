@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <errno.h>
 #include <scenefx/types/wlr_scene.h>
+#include <stdlib.h>
 
 #include "geometry.h"
 #include "shale.h"
+
+#define MAX_LENGTH 1000000 /* px, as for node --move */
 
 static double clamp_ratio(double ratio, double fallback) {
 	if (ratio <= 0.0 || ratio > 1.0) {
@@ -48,6 +52,53 @@ static struct wlr_box floating_bounds(struct shale_server *server,
 	return shale_desktop_layout_rect(shale_focused_desktop(server));
 }
 
+static bool parse_length(const char **text, struct shale_length *length) {
+	char *end;
+	errno = 0;
+	long value = strtol(*text, &end, 10);
+	if (end == *text || errno != 0 || value < -MAX_LENGTH || value > MAX_LENGTH) {
+		return false;
+	}
+	length->value = (int)value;
+	length->percent = *end == '%';
+	*text = end + (length->percent ? 1 : 0);
+	return !length->percent || (value >= 0 && value <= 100);
+}
+
+static bool parse_pair(const char *text, char separator, struct shale_length pair[2]) {
+	if (!parse_length(&text, &pair[0]) || *text != separator) {
+		return false;
+	}
+	text++;
+	return parse_length(&text, &pair[1]) && *text == '\0';
+}
+
+bool shale_size_parse(const char *text, struct shale_length size[2]) {
+	return parse_pair(text, 'x', size) && size[0].value > 0 && size[1].value > 0;
+}
+
+static int resolve_size(struct shale_length length, int room) {
+	return length.percent ? (int)((long)room * length.value / 100) : length.value;
+}
+
+bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]) {
+	char value[32];
+	return !shale_toplevel_has_fixed_size(toplevel) &&
+	       shale_rule_match_option(toplevel->server, toplevel, "size", value, sizeof(value)) &&
+	       shale_size_parse(value, size);
+}
+
+struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
+				struct wlr_box bounds) {
+	struct shale_length size[2];
+	if (toplevel != NULL && shale_rule_get_size(toplevel, size)) {
+		box.width = resolve_size(size[0], bounds.width);
+		box.height = resolve_size(size[1], bounds.height);
+		box = fit_box_to_bounds(box_center_in(box, bounds), bounds);
+	}
+	return box;
+}
+
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d) {
 	struct wlr_box bounds = floating_bounds(server, toplevel);
@@ -60,7 +111,8 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 	    shale_config_get_double_for_desktop(server, d, "floating.height_ratio", 0.6), 0.6);
 	struct wlr_box box = {.width = (int)((double)bounds.width * width_ratio),
 			      .height = (int)((double)bounds.height * height_ratio)};
-	return fit_box_to_bounds(box_center_in(box, bounds), bounds);
+	return shale_rule_place(toplevel, fit_box_to_bounds(box_center_in(box, bounds), bounds),
+				bounds);
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {

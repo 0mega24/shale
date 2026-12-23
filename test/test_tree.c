@@ -2631,6 +2631,7 @@ static void test_floating_workspace_transfer(void) {
 	server.mon->session_suspended = true; /* live without an output */
 	server.scene = wlr_scene_create();
 	wl_list_init(&server.outputs);
+	wl_list_init(&server.rules.rules);
 	shale_tree_insert_receptacle(&server);
 	struct shale_desktop *src = server.mon->desk;
 	struct shale_toplevel top = {.server = &server, .node = src->root};

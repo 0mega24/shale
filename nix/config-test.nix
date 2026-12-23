@@ -88,6 +88,7 @@ let
       {
         pattern = "mpv";
         state = "floating";
+        size = "640x50%";
         blur_xray = "auto";
       }
     ];
@@ -152,6 +153,14 @@ let
         {
           pattern = "a";
           layer = "top";
+        }
+      ];
+    };
+    "a size of one number" = refused {
+      rules = [
+        {
+          pattern = "a";
+          size = "640";
         }
       ];
     };

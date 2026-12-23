@@ -2,8 +2,9 @@
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it, and
  * wayland_input.c has the commands and events of the input devices.
  *
- * - open NAME [fixed|shadow]: a window with this app_id; fixed: of one size, so it floats; shadow:
- * its buffer is 20 pixels larger on each side. Says mapped NAME.
+ * - open NAME [fixed|shadow|dialog PARENT]: a window with this app_id; fixed: of one size, so it
+ * floats; shadow: its buffer is 20 pixels larger on each side. Says mapped NAME.
+ * - parent NAME PARENT: the window becomes a dialog of PARENT.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
@@ -275,6 +276,11 @@ static bool window_map(struct window *w, const char *name) {
 	return true;
 }
 
+static struct xdg_toplevel *find_toplevel(const char *name) {
+	struct window *w = must(find_window(name));
+	return must(w->toplevel);
+}
+
 static bool cmd_open(int argc, char **argv) {
 	struct window *w = find_window(argv[1]);
 	if (w == NULL) {
@@ -286,11 +292,18 @@ static bool cmd_open(int argc, char **argv) {
 	xdg_toplevel_set_app_id(w->toplevel, w->name); /* an unmap takes it away */
 	if (argc > 2 && strcmp(argv[2], "shadow") == 0) {
 		w->margin = 20;
+	} else if (argc > 3) {
+		xdg_toplevel_set_parent(w->toplevel, find_toplevel(argv[3]));
 	} else if (argc > 2) {
 		xdg_toplevel_set_min_size(w->toplevel, 200, 150);
 		xdg_toplevel_set_max_size(w->toplevel, 200, 150);
 	}
 	return window_map(w, argv[1]);
+}
+
+static bool cmd_parent(UNUSED int argc, char **argv) {
+	xdg_toplevel_set_parent(find_toplevel(argv[1]), find_toplevel(argv[2]));
+	return true;
 }
 
 /* --- popups and layer surfaces */
@@ -860,6 +873,7 @@ static const struct command commands[] = {
     {"lock", 1, cmd_lock},   {"unlock", 1, cmd_unlock}, {"capture", 2, cmd_capture},
     {"look", 6, cmd_look},   {"watch", 6, cmd_look},	{"list", 1, cmd_list},
     {"flip", 3, cmd_flip},   {"title", 3, cmd_title},
+    {"parent", 3, cmd_parent},
 };
 
 static bool run_command(int argc, char **argv) {

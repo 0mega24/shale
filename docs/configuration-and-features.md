@@ -590,6 +590,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
