@@ -51,6 +51,8 @@ NODE = [
      'refused no_matching_node_to_swallow node a -n c.parent; refused no_matching_node_to_focus node -f c.parent; '
      'refused a_split_has_no_id query -N -n c.parent; refused comes_last node c.parent.leaf -E; refused no_such_subspace subspace -f home.parent; '
      'refused no_such_monitor monitor -f HEADLESS-1.parent; node a -t floating; refused no_matching_node node a.parent -E; tree b/c'),
+    ('a window in no split', f'{AB}; node b -t floating; ' + '; '.join(
+        f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
     ('an empty cell', 'open a; node -i; tree a|.; says a query -N -n newest.window; open b; tree a|b'),
     ('--split', 'open a; node --split east 3; tree a|0.33|(.|.); open b; tree a|0.33|(b|.); node b --split south 2; tree a|0.33|((b/.)|.)'),

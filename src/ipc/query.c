@@ -535,12 +535,7 @@ char *ipc_json_blur(struct shale_server *server) {
 		}
 		sb_append(&sb, first ? "{" : ",{");
 		first = false;
-		sb_append(&sb, "\"kind\":\"window\",\"id\":");
-		if (top->subspace) {
-			sb_appendf(&sb, "\"0x%x\"", top->id);
-		} else {
-			sb_append(&sb, "null");
-		}
+		sb_appendf(&sb, "\"kind\":\"window\",\"id\":\"0x%x\"", top->id);
 		const char *app_id = shale_toplevel_app_id(top);
 		sb_append(&sb, ",\"app_id\":");
 		json_escape_append(&sb, app_id ? app_id : "");

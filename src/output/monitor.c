@@ -334,11 +334,11 @@ void shale_subspace_set_visible(struct shale_server *server, struct shale_subspa
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel->subspace != d || entry->toplevel == NULL) {
-			continue;
+		if (entry->toplevel->subspace == d) {
+			shale_toplevel_set_visible(
+			    entry->toplevel,
+			    visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
 		}
-		shale_toplevel_set_visible(entry->toplevel,
-					   visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
 	}
 }
 

@@ -342,7 +342,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			break;
 		case NACT_RATIO:
 			if (!shale_core_node_set_ratio(&server->model, target.id, act->d1)) {
-				return resp_err("node has no parent to set a ratio on");
+				return resp_err("node is in no split");
 			}
 			shale_tree_relayout_part(server, target);
 			break;
@@ -466,13 +466,15 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			if (target.id == 0) {
 				return resp_err("no matching node");
 			}
-			if (act->kind == NACT_EQUALIZE) {
-				shale_core_node_equalize(&server->model, target.id);
-			} else if (act->kind == NACT_BALANCE) {
-				shale_core_node_balance(&server->model, target.id);
-			} else {
-				shale_core_node_flip(&server->model, target.id,
-						     (enum shale_axis)act->ivalue);
+			struct shale_model *model = &server->model;
+			bool in_split = act->kind == NACT_EQUALIZE
+					    ? shale_core_node_equalize(model, target.id)
+					: act->kind == NACT_BALANCE
+					    ? shale_core_node_balance(model, target.id)
+					    : shale_core_node_flip(model, target.id,
+								   (enum shale_axis)act->ivalue);
+			if (!in_split) {
+				return resp_err("node is in no split");
 			}
 			shale_tree_relayout_part(server, target);
 			break;
@@ -1085,7 +1087,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		struct shale_toplevel *toplevel;
 		wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 			struct wlr_surface *surface = shale_toplevel_surface(toplevel);
-			if (surface != NULL) {
+			if (surface != NULL && is_managed(toplevel)) {
 				sb_appendf(&sb, "%s\"%u\":{\"commits\":%u}", comma, toplevel->id,
 					   surface->current.seq);
 				comma = ",";

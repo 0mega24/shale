@@ -91,7 +91,8 @@ The filters are `floating`, `tiled`, `hidden`, `urgent`, `leaf`, `window`, `stic
 scratchpad is in no tree, so no node selector finds it.
 
 A split has no id: a window of it names it, as in `node 12.parent -F horizontal`. Only `-r`, `-F`, `-E`, `-B` and `query -T -n`
-take one. On a window or an empty cell these four flags mean the split that it is in.
+take one. On a window or an empty cell these four flags mean the split that it is in, and
+one in no split gives `node is in no split`.
 
 A monitor also has its connector (`HDMI-A-1`) and its identity, `<MAKE>:<MODEL>:<SERIAL>`, as selectors. The identity stays
 the same on another port. A monitor without a usable EDID is `unknown:unknown:<connector>`, and one without a serial

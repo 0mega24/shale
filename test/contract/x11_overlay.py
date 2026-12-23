@@ -45,6 +45,11 @@ with DesktopSession(input_first=False, config='' if os.environ.get('SHALE_OVERLA
         # The override-redirect overlay of the other mode is not a listed window.
         wait(lambda: any(w['focused'] for w in json.loads(
             subprocess.check_output([env['SHALEC_BIN'], 'query', '--windows'], env=env, text=True))))
+    # --perf counts each window once, and an X11 menu or overlay is none.
+    def query(flag, **options):
+        return json.loads(subprocess.check_output([env['SHALEC_BIN'], 'query', flag], env=env, text=True), **options)
+    counted = [id for id, _ in dict(query('--perf', object_pairs_hook=list))['windows']]
+    assert counted == [str(int(w['id'], 16)) for w in query('--windows')], counted
     command('key 30 1')
     command('key 30 0')
     wait(lambda: 'keyboard verified' in overlay_log.read_text())
