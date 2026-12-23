@@ -200,12 +200,6 @@ void shale_session_lock_restack(struct shale_server *server) {
 	}
 	wlr_scene_node_raise_to_top(&shale_fx_layer(server, SHALE_FX_LOCK)->node);
 	wlr_scene_node_raise_to_top(&server->session_lock_tree->node);
-	struct shale_session_lock_surface *surface;
-	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
-		if (surface->scene_tree != NULL) {
-			wlr_scene_node_raise_to_top(&surface->scene_tree->node);
-		}
-	}
 }
 
 static void configure_lock_surface(struct shale_session_lock_surface *surface) {
