@@ -9,6 +9,13 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The selector `newest` of a desktop and of a monitor
+
+Lost: nothing. It gave the focused one, never the newest. `node` keeps it, where it gives the newest window.
+Use instead: `last`, a name, or no selector for the focused one.
+Config change: a command with it fails with `no such desktop` or `no such monitor`.
+Names: `desktop -f newest` `desktop newest` `monitor -f newest` `monitor newest`
+
 ## 2026-12-23 Overview: letters and Space as keys of the mode `expose`
 
 Last commit with them: 357e153.

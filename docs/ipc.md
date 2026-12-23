@@ -72,7 +72,7 @@ For `node`, `desktop` and `monitor`, as in bspwm.
 |---|---|
 | `focused` | the focused node/desktop/monitor (default if omitted) |
 | `last` | the previously focused one. A desktop or monitor without a screen does not count, and the desktops of one group count as one. Without an earlier one the command fails, as for a name that does not exist |
-| `newest` | most recently created |
+| `newest` | most recently created (node selectors only) |
 | `biggest` | largest by area (node selectors only) |
 | `next` / `prev` | adjacent in the natural ring order |
 | `west` / `east` / `north` / `south` | directional, node selectors only |
