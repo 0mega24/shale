@@ -61,11 +61,11 @@ fails.
 | --- | --- |
 | `make build` | Debug build. |
 | `make run` / `make run-release` | Build, then start shale (`ARGS="--timeout 60"`, `ARGS=--pixman`). |
-| `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. |
+| `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. `test-release` runs both on the release build. |
 | `make quick` | No-compile checks: format, comment blocks, docs gates, shell syntax, spelling. |
 | `make lint` | clang-tidy without the analyzer, plus the Nix and workflow linters. |
 | `make check` | The merge gate: `quick`, then `lint` and the unit suite in parallel. |
-| `make check-full` | `check`, plus the contracts, `analyze` (Clang static analyzer) and `sanitize`. |
+| `make check-full` | `check`, plus the contracts, `test-release`, `analyze` (Clang static analyzer) and `sanitize`. |
 | `make fix` | Format and apply automatic lint fixes. |
 | `make hooks` | Set `core.hooksPath` to `.githooks`. |
 | `make clean` | Remove all build directories (host and Nix sets). |
@@ -134,23 +134,32 @@ nixpkgs pin in `flake.lock`. `nix flake check` passed on 2026-12-09 with nixpkgs
 `make check` and blocks the push when it fails. To skip it for one push, set
 `SHALE_SKIP_PREPUSH=1`.
 
-## SceneFX dependency
+## wlroots and SceneFX
 
-Shale uses unmodified upstream SceneFX. Meson prefers an installed
-`scenefx-0.5` with `wlr_scene_blur_set_ignore_alpha_threshold`; older snapshots
-also report 0.5.0, so the public API is checked before selecting the library.
-When no compatible installed library is available, Meson downloads the exact
-upstream commit in `subprojects/scenefx.wrap` (b96cb6c923b8bf721ad11fa2136fe070d9adc2dd,
-latest main verified 2026-10-18). The fallback applies no local patches.
-The dependency uses wlroots 0.20. To install SceneFX independently, build that
-commit with Meson and install it into a prefix on `PKG_CONFIG_PATH`; Shale
-then uses the external pkg-config dependency rather than its fallback source.
-A system package meeting this API floor may be newer than the fallback.
+| Build | wlroots | SceneFX |
+| --- | --- | --- |
+| `make build` | installed 0.20, else the wrap | installed one with `wlr_scene_blur_set_ignore_alpha_threshold`, else the wrap; always the wrap when wlroots is from the wrap |
+| `make build-release` | the wrap, in the binary | the wrap, in the binary |
+| Nix package | nixpkgs, with the patch | the revision of the wrap |
 
-`make run-release` builds and launches Shale; no special rotation launcher or LD_LIBRARY_PATH override is
-needed. Screen rotation's blur correction is part of upstream SceneFX. Touch
-coordinates are mapped by Shale to the associated display's current transform,
-position and logical size.
+A release build links both statically, so an update of the system libraries does not change an
+installed shale. Its first build compiles wlroots and takes longer. Install it with
+`meson install --skip-subprojects`, which leaves out the libraries and headers of the wraps.
+
+wlroots has one patch, `nix/wlroots-viewport-buffer-scale.patch` (the reason is in the
+[decision record](roadmap.md#decision-record)). Nix applies it to the nixpkgs source, and
+`scripts/patch-wlroots.sh` to the source of the wrap at each configure. When a new pin has the fix,
+both fail: then delete the patch, the script and their callers. An installed wlroots does not have it,
+so a debug build outside Nix closes a client with an odd buffer size.
+
+SceneFX is unmodified. It replaces `wlr_scene.c` of wlroots and has copies of some helpers, under the
+same names. In one binary the order of the archives would decide which one is used, and a mix corrupts
+memory. `scripts/separate-wlroots.sh` therefore takes `wlr_scene.c` out of the wlroots archive and
+renames the other shared names in it. The unit test `bundled_symbols` fails when a binary has the scene
+code of wlroots.
+
+Tests that replace a wlroots function with an `LD_PRELOAD` shim cannot run on a release build. Two
+contracts skip that part there.
 
 ## Logging
 

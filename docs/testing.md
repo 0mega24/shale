@@ -12,8 +12,9 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Unit | `make test-unit` | none | 5 s | yes |
 | Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
+| Unit and contract on the release build, which has wlroots and SceneFX in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
-| Everything above, plus contract, analyzer, sanitizers | `make check-full` | as contract | about 3 min | no |
+| Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
 | Contracts and the seeded hotplug stress run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays) on the sanitizer build; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |

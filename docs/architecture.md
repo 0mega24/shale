@@ -440,6 +440,8 @@ select the render suite.
 
 | Script | Purpose |
 |---|---|
+| `scripts/separate-wlroots.sh` | Remove the names from the bundled wlroots that SceneFX defines too. |
+| `scripts/patch-wlroots.sh` | Apply the one wlroots patch to the source of the wrap. |
 | `scripts/check-removed.sh` | Fail when a name from `docs/removed.md` is still in the tree. |
 | `scripts/check-docs.py` | Check that relative links in the docs resolve. |
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |

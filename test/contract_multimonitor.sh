@@ -355,6 +355,9 @@ esac
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
+# The dock part needs the shim: a bundled build stops here.
+[ -z "${BUNDLED:-}" ] || finish contract_multimonitor
+
 # shale-y9w.3.1: a dock gives its monitors other connectors after a replug. Two monitors of one model
 # leave and swap connectors; each takes back its desktop, window and focus. S1 has a role (park).
 FAKE_EDID="$XDG_RUNTIME_DIR/edid"

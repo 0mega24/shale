@@ -130,8 +130,18 @@
 
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          # The package's build inputs, so the shell and the package cannot drift.
-          inputsFrom = [ (shaleFor pkgs) ];
+          # The package's build inputs, so the shell and the package cannot drift. Those of wlroots
+          # are for the release build, which compiles it from the wrap.
+          inputsFrom = [
+            (shaleFor pkgs)
+            (wlrootsFor pkgs)
+          ];
+          # mkShell drops what inputsFrom names, so the debug build needs wlroots here again. wlroots
+          # declares hwdata for the build machine only, where its pkg-config file is not found.
+          buildInputs = [
+            (wlrootsFor pkgs)
+            pkgs.hwdata
+          ];
 
           strictDeps = true;
           hardeningDisable = [ "fortify" ];
