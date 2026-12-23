@@ -475,6 +475,10 @@ static uint32_t now_msec(void) {
 
 /* Eased t of the frame at now; done once the raw progress reaches the end. */
 static double anim_eased(const struct shale_animation_state *anim, uint32_t now, bool *done) {
+	if (anim->swipe != NULL) {
+		*done = false;
+		return shale_swipe_progress(anim->swipe, now);
+	}
 	double raw_t = shale_animation_progress(anim, now);
 	*done = raw_t >= 1.0;
 	return shale_curve_eval(anim->curve, raw_t);
@@ -527,9 +531,8 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY)) {
 		return target;
 	}
-	double eased = shale_curve_eval(toplevel->anim.curve,
-					shale_animation_progress(&toplevel->anim, now_msec()));
-	return anim_opacity_at(&toplevel->anim, eased);
+	bool done;
+	return anim_opacity_at(&toplevel->anim, anim_eased(&toplevel->anim, now_msec(), &done));
 }
 
 /* Where a window waits while it takes its new size: it moves first along an axis on which it grows,
@@ -622,8 +625,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	if (done) {
 		shale_toplevel_finish_animation(toplevel);
 		shale_pointer_rebase_if_due(toplevel->server);
-	} else {
-		*any_active = true;
+	} else if (anim->swipe == NULL || shale_swipe_settles(anim->swipe, now)) {
+		*any_active = true; /* fingers that rest need no frame */
 	}
 }
 

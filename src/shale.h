@@ -170,11 +170,25 @@ struct shale_animation_state {
 	uint32_t duration_ms;
 	struct shale_curve curve;
 
+	/* It takes the progress of this swipe, not that of the clock and the curve. It has no end
+	 * of its own: who started it takes the swipe away. Borrowed. */
+	const struct shale_swipe *swipe;
+
 	double opacity_from, opacity_to;
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
 	void *on_complete_data;
+};
+
+/* Fingers that move something. All zero but the distance at its start, and `open`. */
+struct shale_swipe {
+	double distance;		     /* what the fingers go from 0 to 1 */
+	bool open;			     /* there is something to go to */
+	bool goes;			     /* since the release: to 1, else back to 0 */
+	double moved, speed;		     /* the speed is progress in a ms */
+	uint32_t time;			     /* of the last movement */
+	struct shale_animation_state settle; /* from the release on */
 };
 
 enum shale_anim_kind {
@@ -1577,6 +1591,12 @@ double shale_animation_progress(const struct shale_animation_state *anim, uint32
 /* An active state that starts now; the caller sets the from/to values of its tracks. */
 struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t duration_ms,
 						   struct shale_curve curve);
+void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time);
+/* The fingers let go: `goes` says where to, and it settles there. */
+void shale_swipe_release(struct shale_swipe *swipe, uint32_t time);
+/* From 0 to 1, and a little more where it gives. */
+double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now);
+bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
 void shale_animation_kick(struct shale_server *server);
 /* Applies the current layer animation frame now, so input matches it from map on. */

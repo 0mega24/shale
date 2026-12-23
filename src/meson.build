@@ -35,6 +35,7 @@ shale_lib_sources = files(
   'output.c',
   'output_management.c',
   'surface.c',
+  'swipe.c',
   'scene_effects.c',
   'input.c',
   'input_devices.c',
