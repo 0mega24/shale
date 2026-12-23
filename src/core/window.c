@@ -16,9 +16,9 @@ static void enter_subspace(struct shale_model *model, struct shale_window *windo
 	window->subspace = subspace;
 }
 
-/* It counts as focused before the calculation, because monocle shows the newest one. */
+/* After shale_model_store_focus. It counts as focused before the calculation, because monocle shows
+ * the newest one. */
 static void take_focus(struct shale_model *model, struct shale_window *window) {
-	shale_model_store_focus(model);
 	window->focused = ++model->clock;
 	if (shale_window_is_tiled(window)) {
 		shale_core_subspace_find(model, window->subspace)->cell = window->node;
@@ -31,6 +31,15 @@ static void take_focus(struct shale_model *model, struct shale_window *window) {
 
 static bool is_visible(const struct shale_model *model, const struct shale_window *window) {
 	return window != NULL && place_of(model, window->id)->visible;
+}
+
+/* The window with the focus goes: a dialog gives it to its parent. */
+static void pass_focus(struct shale_model *model, const struct shale_window *window) {
+	if (model->focus == window->id) {
+		bool to_parent = is_visible(model, shale_window_find(model, window->parent));
+		model->focus = to_parent ? window->parent : 0;
+		model->focus_covered = false;
+	}
 }
 
 static shale_id subspace_for(struct shale_model *model, const struct shale_opening *opening) {
@@ -54,6 +63,7 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return 0;
 	}
+	shale_model_store_focus(model);
 	struct shale_window *window = shale_table_add(&model->windows);
 	if (window == NULL) {
 		return 0;
@@ -94,14 +104,8 @@ bool shale_window_close(struct shale_model *model, shale_id id) {
 	if (focused) {
 		shale_model_store_focus(model);
 	}
+	pass_focus(model, window);
 	shale_id parent = window->parent;
-	if (model->focus == id) {
-		model->focus = 0;
-	}
-	if (focused && is_visible(model, shale_window_find(model, parent))) {
-		model->focus = parent;
-		model->focus_covered = false;
-	}
 	shale_for_each(struct shale_window, child, &model->windows) {
 		if (child->parent == id) {
 			child->parent = parent;
@@ -122,6 +126,7 @@ bool shale_window_focus(struct shale_model *model, shale_id id) {
 	if (window == NULL || place_of(model, id)->monitor == 0) {
 		return false;
 	}
+	shale_model_store_focus(model);
 	if (window->hidden) {
 		window->hidden = false;
 		shale_model_update(model);
@@ -145,6 +150,19 @@ bool shale_window_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
+const struct shale_window *shale_window_find_before(const struct shale_model *model,
+						    uint64_t clock) {
+	const struct shale_window *newest = NULL;
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (window->mode != SHALE_WINDOW_SCRATCH && window->focused != 0 &&
+		    (clock == 0 || window->focused < clock) &&
+		    (newest == NULL || window->focused > newest->focused)) {
+			newest = window;
+		}
+	}
+	return newest;
+}
+
 bool shale_window_set_parent(struct shale_model *model, shale_id id, shale_id parent) {
 	struct shale_window *window = shale_window_find(model, id);
 	const struct shale_window *other = shale_window_find(model, parent);
@@ -164,8 +182,8 @@ bool shale_window_set_hidden(struct shale_model *model, shale_id id, bool hidden
 	}
 	shale_model_store_focus(model);
 	window->hidden = hidden;
-	if (hidden && model->focus == id) {
-		model->focus = 0;
+	if (hidden) {
+		pass_focus(model, window);
 	}
 	shale_model_update(model);
 	shale_model_store_focus(model);
@@ -174,10 +192,14 @@ bool shale_window_set_hidden(struct shale_model *model, shale_id id, bool hidden
 
 bool shale_window_hide_scratch(struct shale_model *model, shale_id id) {
 	const struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || window->mode != SHALE_WINDOW_SCRATCH || model->now.focus != id) {
+	if (window == NULL || window->mode != SHALE_WINDOW_SCRATCH) {
 		return false;
 	}
 	shale_model_store_focus(model);
+	/* While no monitor is here it does not show, but it can have the focus. */
+	if (!shale_window_is_in_family(model, shale_window_find(model, model->focus), id)) {
+		return false;
+	}
 	model->focus = 0;
 	shale_model_update(model);
 	shale_model_store_focus(model);
@@ -315,6 +337,7 @@ static bool leave_scratch(struct shale_model *model, struct shale_window *window
 	if (shale_core_subspace_find(model, model->now.focus_subspace) == NULL) {
 		return false;
 	}
+	shale_model_store_focus(model);
 	enter_subspace(model, window, model->now.focus_subspace);
 	window->mode = mode;
 	if (mode != SHALE_WINDOW_FLOATING && !shale_core_node_insert(model, window, true)) {

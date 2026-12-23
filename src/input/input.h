@@ -177,14 +177,15 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *server,
 						   double *sx, double *sy);
 
 /* focus.c */
-void shale_subspace_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
-/* Moves focus off a window that is leaving view to the most recently focused
- * visible window on the focused workspace, or clears keyboard focus. */
-void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
-/* Most recent window of the history on the subspace that can take focus. */
-struct shale_toplevel *shale_focus_history(struct shale_server *server,
-					   struct shale_subspace *subspace,
-					   struct shale_toplevel *leaving, bool tiled_only);
+/* Core decides which window has the focus. After each change that can move it, one of these takes
+ * that over: the focused monitor and its subspace, and then the keyboard. */
+void shale_refocus(struct shale_server *server);
+/* After a window moved: the focused monitor stays, also when the focused window left it. */
+void shale_refocus_monitor(struct shale_server *server);
+/* Only the monitor and the subspace. */
+void shale_focus_sync(struct shale_server *server);
+/* Only the keyboard. A layer surface that shares it loses it. */
+void shale_focus_give(struct shale_server *server);
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
 /* False: its monitor is disconnected, and shale_focus_toplevel leaves the focus where it is. */
@@ -193,7 +194,8 @@ bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel);
  * request is done when it lets go. A choice of shale itself never shows a hidden window, and
  * shale_focus_toplevel leaves the focus where it is. */
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
-void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
+/* The request for one window. False: it does not get the keyboard now. */
+bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, uint32_t id);
 struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
 

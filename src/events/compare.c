@@ -284,6 +284,16 @@ void shale_events_mark_window(struct shale_toplevel *toplevel) {
 	want_end_turn(events);
 }
 
+void shale_events_mark_windows(struct shale_server *server) {
+	struct shale_toplevel *toplevel;
+	if (server->events == NULL) {
+		return;
+	}
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		shale_events_mark_window(toplevel);
+	}
+}
+
 void shale_events_forget_window(struct shale_toplevel *toplevel) {
 	struct shale_events *events = toplevel->server->events;
 	for (size_t i = 0; toplevel->events_marked && events != NULL && i < events->window_count;

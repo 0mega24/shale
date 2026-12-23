@@ -14,10 +14,6 @@ bool shale_table_has_room(const struct shale_table *table, uint32_t rows);
 /* False when the text is empty or too long; then nothing is copied. */
 bool shale_text_copy(char *target, size_t size, const char *text);
 
-/* A command that can move the focus calls this first and last. It stores the focus that the user
- * sees, so that later steps start from it. A plug or an unplug does not: the old focus returns. */
-void shale_model_store_focus(struct shale_model *model);
-
 /* Makes the subspaces that the config lines give for the monitors so far, and drops the others. */
 void shale_rules_apply(struct shale_model *model);
 
@@ -28,11 +24,18 @@ shale_id shale_core_monitor_find_newest(const struct shale_model *model);
 bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
 			       shale_id ancestor);
 
+/* It is sticky, and seen on another workspace than its own. */
+bool shale_window_is_guest(const struct shale_window *window,
+			   const struct shale_arrangement *arrangement);
+
 /* A line names the monitor, or gives it a subspace with "each". */
 bool shale_core_monitor_is_listed(const struct shale_model *model, shale_id id);
 
 /* The workspace becomes the newest one on each monitor that has a subspace of it. */
 void shale_workspace_touch(struct shale_model *model, shale_id workspace);
+
+/* The user is on this visible subspace now, for shale_core_subspace_find_last. */
+void shale_core_subspace_touch(struct shale_model *model, shale_id id);
 
 /* The monitor showed the workspace at that time, or later. */
 void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id workspace,

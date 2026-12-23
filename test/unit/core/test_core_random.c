@@ -127,7 +127,10 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(!has_cell_mode || window->node != 0);
 		CHECK(!window->sticky || window->mode == SHALE_WINDOW_FLOATING);
 		CHECK(!scratch || (window->node == 0 && window->fullscreen == 0));
-		CHECK(!scratch || place->visible == (model->now.focus == window->id));
+		CHECK(!scratch ||
+		      place->visible == is_dialog_of(model,
+						     shale_window_find(model, model->now.focus),
+						     window->id));
 		CHECK(!window->sticky || window->fullscreen != 0 ||
 		      place->visible == (place->monitor != 0 && !window->hidden));
 		CHECK(!window->hidden || !place->visible || scratch);
@@ -270,9 +273,9 @@ static void check_focus(const struct shale_model *model) {
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &now->windows[shale_id_row(window->id)];
-		/* A sticky window of another workspace waits for the user. */
+		/* The windows beside an empty subspace that the user went to wait for the user. */
 		CHECK(!place->visible || place->monitor != now->focus_monitor ||
-		      (window->sticky && !now->subspaces[shale_id_row(window->subspace)].visible));
+		      (model->focus_empty && window->subspace != now->focus_subspace));
 	}
 }
 
@@ -599,7 +602,7 @@ static void change_subspace(struct shale_model *model, shale_id window) {
 	if (subspace == NULL) {
 		return;
 	}
-	switch (below(8)) {
+	switch (below(9)) {
 	case 6:
 	case 7:
 		shale_core_subspace_set_layout(model, subspace->id,
@@ -620,6 +623,9 @@ static void change_subspace(struct shale_model *model, shale_id window) {
 		break;
 	case 4:
 		shale_core_subspace_rotate_windows(model, subspace->id, below(2) == 0);
+		break;
+	case 5:
+		shale_core_subspace_focus(model, pick(&model->subspaces));
 		break;
 	default:
 		shale_core_subspace_swap(model, subspace->id, pick(&model->subspaces));

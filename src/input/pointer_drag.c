@@ -25,7 +25,7 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 		shale_cursor_set_xcursor(server, "default");
 	}
 	if (grabbed) {
-		shale_refocus_monitor(server); /* another monitor can have the focus now */
+		shale_refocus(server); /* another monitor can have the focus now */
 	}
 }
 

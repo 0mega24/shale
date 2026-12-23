@@ -329,9 +329,6 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				new_val = act->ivalue == 1;
 			}
 			shale_tree_set_flag(target->client, bit, new_val);
-			if (bit == NODE_FLAG_HIDDEN && new_val && target->client != NULL) {
-				shale_focus_fallback(server, target->client);
-			}
 			break;
 		}
 		case NACT_LAYER: {
@@ -608,6 +605,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 	struct ipc_response answer = run_node_actions(server, cmd, &moved_any);
 	if (moved_any) {
 		shale_refocus_monitor(server);
+	} else {
+		shale_refocus(server);
 	}
 	return answer;
 }

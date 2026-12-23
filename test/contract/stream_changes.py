@@ -45,11 +45,13 @@ ROWS = [
     ('node {b} -t pseudo_tiled', {'b': {'mode': 'pseudo_tiled', 'fullscreen': False}}),
     ('node {b} -l above', {'b': {'layer': 'above'}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
-    # A sticky window floats, and comes along to each subspace of its monitor. It does not take the focus there.
+    # A sticky window floats, and comes along to each subspace of its monitor. It has the focus there
+    # while no other window can.
     ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'subspace': 'two'},
-                        'focus': {'window': None, 'subspace': 'two'}}),
-    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),  # it stays, and belongs to this subspace
+                        'focus': {'subspace': 'two'}}),
+    # It stays, belongs to this subspace, and is in front of all the others.
+    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),
     ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
                         'focus': {'window': 'a', 'subspace': 'one'}}),
     ('node {b} -t floating', {'b': {'fullscreen': False, 'visible': True, 'subspace': 'one'}}),
@@ -62,9 +64,10 @@ ROWS = [
     ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),  # not on another monitor
     ('subspace one -f', {'focus': {'window': 'a', 'monitor': 'left', 'subspace': 'one'}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled', 'flags': ['marked']}}),
-    ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),
+    ('node {b} -t fullscreen', {'b': {'fullscreen': True}, 'focus': {'window': 'b'}}),
     ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
     ('node {b} -t tiled', {'b': {'mode': 'tiled', 'fullscreen': False, 'flags': ['marked']}}),
+    ('node {a} -f', {'focus': {'window': 'a'}}),
     ('node {b} -f', {'focus': {'window': 'b'}}),
     ('node {b} -g hidden=on', {'b': {'flags': ['hidden', 'marked'], 'visible': False}, 'focus': {'window': 'a'}}),
     ('node {b} -g hidden=off', {'b': {'flags': ['marked'], 'visible': True}}),
@@ -99,6 +102,14 @@ ROWS = [
     ('rule -a e capture=off', {}),
     ('client open e', {'e': {'app_id': 'e', **OPENS, 'subspace': 'two', 'private': True}, 'focus': {'window': 'e'}}),
     ('client close a', {'a': None}),
+    ('scratchpad toggle', {'b': {'visible': True}, 'focus': {'window': 'b'}}),
+    # No monitor is there, so no window is visible.
+    ('signal SIGHUP', {'left': {'connected': False, 'on': False, 'primary': False}, 'one': {'monitor': None},
+                       'two': {'monitor': None, 'shown': False}, 'b': {'visible': False},
+                       'e': {'monitor': None, 'visible': False}, 'focus': {'window': None, 'monitor': None, 'subspace': None}}),
+    ('signal SIGUSR2', {'left': {'connected': True, 'on': True, 'primary': True}, 'one': {'monitor': 'left'},
+                        'two': {'monitor': 'left', 'shown': True}, 'b': {'visible': True},
+                        'e': {'monitor': 'left', 'visible': True}, 'focus': {'window': 'b', 'monitor': 'left', 'subspace': 'two'}}),
 ]
 # The windows of the left monitor after a step, the front one first.
 STACKS = [

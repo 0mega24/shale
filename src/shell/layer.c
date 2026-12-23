@@ -177,9 +177,6 @@ void shale_layer_effects_reapply_all(struct shale_server *server) {
 }
 
 void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	if (server->restore_focus == toplevel) {
-		server->restore_focus = NULL;
-	}
 	if (server->pending_activation == toplevel) {
 		server->pending_activation = NULL;
 	}
@@ -225,13 +222,15 @@ static void focus_layer(struct shale_layer_surface *entry) {
 	}
 	struct wlr_surface *prev = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel) {
-		s->restore_focus = s->focused_toplevel;
 		shale_toplevel_set_activated(s->focused_toplevel, false);
 		shale_border_update(s->focused_toplevel, false);
 	}
 	shale_keyboard_enter(s, entry->layer_surface->surface);
 	s->focused_toplevel = NULL;
 	shale_scratchpad_blur(s, prev, entry->layer_surface->surface);
+}
+bool shale_layer_has_keyboard(struct shale_server *server) {
+	return layer_for_surface(server, server->seat->keyboard_state.focused_surface) != NULL;
 }
 bool shale_layer_focus_exclusive(struct shale_server *s) {
 	struct shale_layer_surface *entry = exclusive(s);
@@ -260,12 +259,7 @@ bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
 	return true;
 }
 
-void shale_layer_forget_focus(struct shale_server *server) {
-	server->pending_activation = NULL;
-	if (!server->session_locked) { /* behind the lock the next choice replaces it */
-		server->restore_focus = NULL;
-	}
-}
+void shale_layer_forget_focus(struct shale_server *server) { server->pending_activation = NULL; }
 
 bool shale_layer_focus_surface(struct shale_server *s, struct wlr_surface *surface) {
 	struct shale_layer_surface *entry = layer_for_surface(s, surface);
@@ -453,12 +447,6 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	shale_layer_focus_exclusive(surface->server);
 }
 
-/* A subspace switch can still be animating the old windows out, so they are
- * enabled and not HIDDEN yet; check the owning subspace is actually shown. */
-static bool toplevel_on_shown_subspace(struct shale_toplevel *top) {
-	return shale_subspace_shown(shale_toplevel_subspace(top));
-}
-
 static void restore_layer_focus(struct shale_layer_surface *surface) {
 	struct shale_server *server = surface->server;
 	if (shale_layer_focus_exclusive(server)) {
@@ -470,24 +458,9 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 		return;
 	}
 	struct shale_toplevel *pending = server->pending_activation;
-	struct shale_toplevel *restore = server->restore_focus;
 	shale_layer_forget_focus(server);
-	if (pending != NULL && shale_toplevel_activate_visible(pending)) {
-		return;
-	}
-
-	if (restore == NULL || restore->node == NULL || restore->scene_tree == NULL ||
-	    !restore->scene_tree->node.enabled || (restore->flags & NODE_FLAG_HIDDEN) ||
-	    !toplevel_on_shown_subspace(restore)) {
-		struct shale_subspace *d = shale_focused_subspace(server);
-		restore = d != NULL ? shale_subspace_focus_target(server, d) : NULL;
-	}
-	if (restore != NULL) {
-		shale_focus_toplevel(restore, shale_toplevel_surface(restore));
-	} else {
-		shale_keyboard_enter(server, NULL);
-		server->focused_toplevel = NULL;
-		shale_scratchpad_hide_others(server, NULL);
+	if (pending == NULL || !shale_toplevel_activate_visible(pending)) {
+		shale_focus_give(server);
 	}
 }
 

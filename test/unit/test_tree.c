@@ -111,8 +111,8 @@ static void setup_anim_server(struct shale_server *server, int w, int h) {
 }
 
 static void teardown_anim_server(struct shale_server *server) {
+	teardown_server(server); /* first: it checks what is drawn */
 	wlr_scene_node_destroy(&server->scene->tree.node);
-	teardown_server(server);
 }
 
 /* A tiled window on d. It is on the stack of the test, which ends before the server. */
@@ -879,29 +879,7 @@ static void test_subsurface_content_transform(void) {
 	teardown_server(&server);
 }
 
-static void test_floating_window_keeps_history_entry(void) {
-	struct shale_server server;
-	setup_anim_server(&server, 200, 100);
-	struct shale_toplevel a, b;
-	add_tiled(&server, &a, server.mon->subspace);
-	add_tiled(&server, &b, server.mon->subspace);
-	shale_history_add(&server, a.node);
-	shale_history_add(&server, b.node);
-
-	CHECK(shale_tree_float_toplevel(&server, &b));
-	CHECK(shale_history_last_node(&server, a.node) == b.node);
-	struct shale_server other; /* shale-1h2: each server has its own history */
-	setup_server(&other, 200, 100);
-	CHECK(shale_history_last_node(&other, NULL) == NULL);
-	teardown_server(&other);
-
-	shale_history_remove(&server, a.node);
-	shale_history_remove(&server, b.node);
-	shale_tree_remove_floating_toplevel(&server, &b);
-	teardown_anim_server(&server);
-}
-
-static void test_remove_floating_toplevel_purges_history(void) {
+static void test_remove_toplevels_empties_subspace(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 300, 100);
 	struct shale_subspace *d = server.mon->subspace;
@@ -909,26 +887,23 @@ static void test_remove_floating_toplevel_purges_history(void) {
 	add_tiled(&server, &a, d);
 	add_floating(&server, &b, d);
 	add_tiled(&server, &c, d);
-	shale_history_add(&server, a.node);
-	shale_history_add(&server, b.node);
-	shale_history_add(&server, c.node);
 
-	CHECK(shale_history_last_node(&server, c.node) == b.node);
 	shale_tree_remove_floating_toplevel(&server, &b);
 	CHECK(b.node == NULL);
-	CHECK(shale_history_last_node(&server, c.node) == a.node);
-	/* Removal does not refocus through the seat. */
-	shale_placement_show(&server, shale_placement_find(&server, "other"));
+	shale_placement_focus_subspace(&server, shale_placement_find(&server, "other"));
 	shale_tree_remove_toplevel(&server, &c);
 	CHECK(d->focus == a.node && d->root == a.node);
 	shale_tree_remove_toplevel(&server, &a);
 	CHECK(d->root == NULL && d->focus == NULL);
-	CHECK(shale_history_last_node(&server, NULL) == NULL);
 	teardown_anim_server(&server);
 }
 
+static struct shale_toplevel *focused_window(struct shale_server *server) {
+	return shale_placement_window(server, server->model.now.focus);
+}
+
 /* shale-7s4: a subspace switch returns focus to the subspace's last focused window. */
-static void test_subspace_focus_target_skips_closed_and_moved_window(void) {
+static void test_subspace_switch_skips_closed_and_moved_window(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 1200, 600);
 	struct shale_subspace *d = server.mon->subspace;
@@ -938,45 +913,46 @@ static void test_subspace_focus_target_skips_closed_and_moved_window(void) {
 	add_tiled(&server, &b, d);
 	add_tiled(&server, &c, d);
 
-	shale_subspace_note_focus(&server, &c);
-	shale_placement_show(&server, other);
+	shale_placement_focus_window(&a);
+	shale_placement_focus_window(&b);
+	shale_placement_focus_window(&c);
+	shale_placement_focus_subspace(&server, other);
+	CHECK(focused_window(&server) == NULL);
 	shale_tree_remove_toplevel(&server, &c);
-	CHECK(shale_subspace_focus_target(&server, d) == &b);
+	shale_placement_focus_subspace(&server, d);
+	CHECK(focused_window(&server) == &b);
 
 	CHECK(shale_tree_move_toplevel_to_subspace(&server, &b, other));
-	CHECK(shale_subspace_focus_target(&server, d) == &a);
-	CHECK(shale_subspace_focus_target(&server, other) == &b);
-	shale_history_remove(&server, a.node);
-	shale_history_remove(&server, b.node);
+	CHECK(focused_window(&server) == &a);
+	shale_placement_focus_subspace(&server, other);
+	CHECK(focused_window(&server) == &b);
 	teardown_anim_server(&server);
 }
 
-static void test_subspace_focus_target_prefers_last_focused_floating(void) {
+static void test_subspace_switch_prefers_last_focused_floating(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 300, 100);
 	struct shale_subspace *d = server.mon->subspace;
+	struct shale_subspace *other = shale_placement_find(&server, "other");
 	struct shale_toplevel f, g, a;
 	add_floating(&server, &f, d);
 	add_floating(&server, &g, d);
-	CHECK(shale_subspace_focus_target(&server, d) == &g);
-
 	add_tiled(&server, &a, d);
-	shale_subspace_note_focus(&server, &a);
-	shale_subspace_note_focus(&server, &f);
-	CHECK(shale_subspace_focus_target(&server, d) == &f);
-	g.state = NODE_FULLSCREEN; /* it is in front of f */
-	CHECK(shale_subspace_focus_target(&server, d) == &g);
-	g.state = NODE_FLOATING;
-	shale_subspace_note_focus(&server, &a);
-	CHECK(shale_subspace_focus_target(&server, d) == &a);
-
-	shale_subspace_note_focus(&server, &f);
+	shale_placement_focus_window(&g);
+	shale_placement_focus_window(&a);
+	shale_placement_focus_window(&f);
+	shale_placement_focus_subspace(&server, other);
+	shale_placement_focus_subspace(&server, d);
+	CHECK(focused_window(&server) == &f);
+	shale_tree_set_fullscreen(&server, &g, true); /* it is in front of f */
+	CHECK(focused_window(&server) == &g);
+	shale_tree_set_fullscreen(&server, &g, false);
+	shale_placement_focus_window(&a);
+	shale_placement_focus_window(&f);
 	shale_tree_remove_floating_toplevel(&server, &f);
-	struct shale_toplevel *next = shale_subspace_focus_target(&server, d);
-	CHECK(next == &g || next == &a);
+	CHECK(focused_window(&server) == &a);
 	shale_tree_remove_floating_toplevel(&server, &g);
-	CHECK(shale_subspace_focus_target(&server, d) == &a);
-	shale_history_remove(&server, a.node);
+	CHECK(focused_window(&server) == &a);
 	teardown_anim_server(&server);
 }
 
@@ -1174,10 +1150,10 @@ static void test_monitor_rect_independence(void) {
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *a_leaf = a->subspace->root;
 
-	server.mon = b;
+	shale_monitor_focus(&server, b);
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *b_leaf = bd->root;
-	server.mon = a;
+	shale_monitor_focus(&server, a);
 
 	shale_tree_relayout_monitor(&server, a);
 	shale_tree_relayout_monitor(&server, b);
@@ -1364,15 +1340,15 @@ static void test_unplug_focused_monitor_merges_subspaces(void) {
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	struct shale_subspace *a_subspace = a->subspace;
 
-	server.mon = a;
+	shale_monitor_focus(&server, a);
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *a_leaf = a_subspace->root;
-	server.mon = b;
+	shale_monitor_focus(&server, b);
 	shale_tree_insert_receptacle(&server);
 	struct shale_subspace *b_subspace = b->subspace;
 	struct shale_node *b_leaf = b_subspace->root;
 
-	server.mon = b;
+	shale_monitor_focus(&server, b);
 	shale_monitor_unbind_output(&server, b);
 	CHECK(shale_model_check(&server));
 
@@ -1403,15 +1379,15 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	struct shale_subspace *a_subspace = a->subspace;
 
-	server.mon = a;
+	shale_monitor_focus(&server, a);
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *a_leaf = a_subspace->root;
-	server.mon = b;
+	shale_monitor_focus(&server, b);
 	shale_tree_insert_receptacle(&server);
 	struct shale_subspace *b_subspace = b->subspace;
 	struct shale_node *b_leaf = b_subspace->root;
 
-	server.mon = a;
+	shale_monitor_focus(&server, a);
 	shale_monitor_unbind_output(&server, b);
 	CHECK(shale_model_check(&server));
 
@@ -1451,7 +1427,7 @@ static void test_floating_toplevel_monitor_uses_geometry(void) {
 
 static void test_floating_move_changes_subspace_at_monitor_center(void) {
 	struct shale_server server;
-	setup_server(&server, 300, 200);
+	setup_anim_server(&server, 300, 200);
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -1459,26 +1435,17 @@ static void test_floating_move_changes_subspace_at_monitor_center(void) {
 	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
-	struct shale_node node = {
-	    .rectangle = {350, 40, 100, 100},
-	};
-	struct shale_toplevel toplevel = {
-	    .server = &server,
-	    .node = &node,
-	    .state = NODE_FLOATING,
-	};
-	struct shale_floating_entry entry = {
-	    .toplevel = &toplevel,
-	    .subspace = a->subspace,
-	};
-	toplevel.floating_entry = &entry;
-	server.focused_toplevel = &toplevel;
-	server.mon = a;
+	struct shale_toplevel window;
+	add_floating(&server, &window, a->subspace);
+	shale_placement_focus_window(&window);
+	CHECK(server.mon == a);
 
-	shale_floating_update_subspace(&toplevel);
-	CHECK(entry.subspace == b->subspace);
+	window.node->rectangle = (struct wlr_box){350, 40, 100, 100};
+	shale_floating_update_subspace(&window);
+	CHECK(window.floating_entry->subspace == b->subspace);
 	CHECK(server.mon == b);
-	teardown_server(&server);
+	shale_tree_remove_floating_toplevel(&server, &window);
+	teardown_anim_server(&server);
 }
 
 static void test_unplug_monitor_migrates_floating_toplevel(void) {
@@ -1583,7 +1550,7 @@ static void test_replug_moves_floating_window(void) {
 	struct floating_window f;
 	add_floating_window(&server, &f, b->subspace, (struct wlr_box){360, 40, 100, 100});
 
-	server.mon = a;
+	shale_monitor_focus(&server, a);
 	shale_monitor_unbind_output(&server, b);
 	CHECK(shale_model_check(&server));
 	CHECK(box_inside(f.node.rectangle, a->rectangle));
@@ -1659,15 +1626,15 @@ static void test_presel_space_is_taken(void) {
 
 		/* On a subspace that is not shown, the feedback is not shown either. */
 		struct shale_subspace *other = shale_placement_find(&server, "other");
-		shale_placement_show(&server, other);
+		shale_placement_focus_subspace(&server, other);
 		shale_tree_preselect(&server, a, &side, &ratio);
 		CHECK(a->presel->feedback.fill == NULL);
-		shale_placement_show(&server, d);
+		shale_placement_focus_subspace(&server, d);
 		CHECK(a->presel->feedback.fill->node.enabled);
-		shale_placement_show(&server, other);
+		shale_placement_focus_subspace(&server, other);
 		CHECK(!a->presel->feedback.fill->node.enabled &&
 		      !a->presel->feedback.edge[0]->node.enabled);
-		shale_placement_show(&server, d);
+		shale_placement_focus_subspace(&server, d);
 
 		struct shale_node *space = a->presel->space;
 		if (way == 0) {
@@ -1726,6 +1693,7 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	shale_tree_preselect(&server, n, &side, NULL);
 	REQUIRE(n->presel != NULL && n->presel->space != NULL);
 	CHECK(shale_tree_move_toplevel_to_subspace(&server, &top, dest));
+	shale_refocus_monitor(&server);
 	CHECK(shale_model_check(&server));
 	CHECK(top.node == n && n->presel == NULL);
 	CHECK(from->root == NULL && dest->root == n);
@@ -1745,6 +1713,7 @@ static void test_hidden_tiled_move_stays_hidden(void) {
 	struct shale_node *n = add_tiled(&server, &top, from)->node;
 	top.flags |= NODE_FLAG_HIDDEN;
 	CHECK(shale_tree_move_toplevel_to_subspace(&server, &top, dest));
+	shale_refocus_monitor(&server);
 	CHECK(shale_model_check(&server));
 	CHECK(dest->root == n);
 	CHECK(!top.scene_tree->node.enabled);
@@ -1767,8 +1736,8 @@ static void test_new_scratchpad_starts_hidden(void) {
 	CHECK(!top.anim.active);
 	shale_scratchpad_remove(&top);
 	shale_rule_remove_all(&server);
-	wlr_scene_node_destroy(&server.scene->tree.node);
 	teardown_server(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
 /* Blur fills the box inside the drawn border, so a window with no border gets the whole box. */
@@ -1806,11 +1775,11 @@ static int blur_box_width(struct blur_box_fixture *f) {
 
 static void blur_box_teardown(struct blur_box_fixture *f) {
 	shale_rule_remove_all(&f->server);
-	wlr_scene_node_destroy(&f->server.scene->tree.node);
 	if (f->server.mon->subspace->root == &f->node) {
 		f->server.mon->subspace->root = NULL;
 	}
 	teardown_server(&f->server);
+	wlr_scene_node_destroy(&f->server.scene->tree.node);
 }
 
 static void test_blur_box_no_border_on_undecorated_x11(void) {
@@ -1937,13 +1906,13 @@ static void test_subspace_reshow_keeps_window_state(void) {
 	shale_border_update(&f.top, false);
 	CHECK(!any_border_enabled(&f.top));
 
-	shale_placement_show(&f.server, home);
+	shale_placement_focus_subspace(&f.server, home);
 	CHECK(!f.top.anim.active);
 
 	shale_config_set(&f.server, "animation.profile", "none");
-	shale_placement_show(&f.server, shale_placement_find(&f.server, "other"));
+	shale_placement_focus_subspace(&f.server, shale_placement_find(&f.server, "other"));
 	CHECK(!f.top.scene_tree->node.enabled);
-	shale_placement_show(&f.server, home);
+	shale_placement_focus_subspace(&f.server, home);
 	CHECK(f.top.scene_tree->node.enabled);
 	CHECK(!any_border_enabled(&f.top));
 	blur_box_teardown(&f);
@@ -2029,6 +1998,7 @@ static void test_floating_workspace_transfer(void) {
 	struct wlr_box box = node->rectangle;
 	struct shale_subspace *dest = shale_placement_find(&server, "other");
 	CHECK(shale_tree_move_toplevel_to_subspace(&server, &top, dest));
+	shale_refocus_monitor(&server);
 	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->subspace == dest);
 	CHECK(top.node == node && top.state == NODE_FLOATING);
@@ -2043,6 +2013,7 @@ static void test_floating_workspace_transfer(void) {
 	struct shale_monitor *other =
 	    shale_monitor_bind_output(&server, &output2, "B", (struct wlr_box){400, 0, 200, 150});
 	CHECK(shale_tree_move_toplevel_to_subspace(&server, &top, other->subspace));
+	shale_refocus_monitor(&server);
 	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->subspace == other->subspace);
 	CHECK(top.state == NODE_FLOATING && other->subspace->root == NULL);
@@ -2070,6 +2041,7 @@ static void test_floating_workspace_transfer(void) {
 		CHECK(wlr_box_equal(&node->rectangle, &on_other));
 	}
 	shale_tree_remove_floating_toplevel(&server, &top);
+	shale_refocus_monitor(&server);
 	teardown_anim_server(&server);
 }
 
@@ -2143,10 +2115,9 @@ int main(void) {
 	test_edge_drop_animates_to_the_new_side();
 	test_tiled_move_preview_fades_and_moves_independently();
 	test_empty_subspace_preview_is_centered_and_scaled();
-	test_floating_window_keeps_history_entry();
-	test_remove_floating_toplevel_purges_history();
-	test_subspace_focus_target_skips_closed_and_moved_window();
-	test_subspace_focus_target_prefers_last_focused_floating();
+	test_remove_toplevels_empties_subspace();
+	test_subspace_switch_skips_closed_and_moved_window();
+	test_subspace_switch_prefers_last_focused_floating();
 	test_monocle_borderless_suppresses_corner_radius();
 	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();

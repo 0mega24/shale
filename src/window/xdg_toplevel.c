@@ -139,6 +139,7 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 		const struct shale_toplevel *parent = tree != NULL ? tree->node.data : NULL;
 		top->parent.id = parent != NULL ? parent->id : 0;
 	}
+	shale_placement_tell_parent(top);
 	if (top->xdg_toplevel->parent != NULL && top->node != NULL && top->state == NODE_TILED &&
 	    !wlr_box_empty(&top->opened.box) &&
 	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&

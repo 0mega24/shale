@@ -105,7 +105,7 @@ static void run(const struct row *row, int first, bool stranger) {
 		m[i] = plug(&s, &out[i], i);
 		add_window(&s, &t[i], m[i]);
 	}
-	s.mon = m[first];
+	shale_monitor_focus(&s, m[first]);
 	CHECK(shale_model_check(&s));
 
 	int order[2] = {first, 1 - first};
@@ -176,7 +176,7 @@ static void run_beside(enum then then) {
 	add_window(&s, &t[1], m[1]);
 	add_window(&s, &t[2], m[1]);
 	struct shale_node *root = side1->root;
-	s.mon = m[0];
+	shale_monitor_focus(&s, m[0]);
 
 	shale_monitor_unbind_output(&s, out[1].monitor);
 	CHECK(shale_model_check(&s));
@@ -219,27 +219,53 @@ static const struct place_row {
 	struct wlr_box
 	    changed; /* what the client or the user makes of the box on A; empty: nothing */
 	struct wlr_box after;
-	bool swap; /* start is parked, and a swap brings the subspace of the window */
+	enum {
+		STAYS,
+		SWAPS,	/* start is parked, and a swap brings the subspace of the window */
+		STICKS, /* it is sticky, so it is in the subspace that A shows, which is at home */
+		PARKS,	/* A goes too, while only C is there, which the workspace does not list */
+	} way;
 } places[] = {
-    {"nothing changed", 1, 1, {100, 50, 100, 100}, {0}, {100, 50, 100, 100}, false},
+    {"nothing changed", 1, 1, {100, 50, 100, 100}, {0}, {100, 50, 100, 100}, STAYS},
     {"the client took another size",
      1,
      1,
      {100, 50, 100, 100},
      {135, 79, 96, 92}, /* the same centre as its box on A, 133,75 100x100 */
      {102, 54, 96, 92},
-     false},
-    {"it hangs over the edge", 1, 1, {-20, 50, 100, 100}, {0}, {-20, 50, 100, 100}, false},
-    {"the user moved it", 1, 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {7, 6, 100, 100}, false},
+     STAYS},
+    {"the client of a sticky window took another size",
+     1,
+     1,
+     {100, 50, 100, 100},
+     {135, 79, 96, 92},
+     {102, 54, 96, 92},
+     STICKS},
+    {"the client took another size, and then no monitor of the workspace is left",
+     1,
+     1,
+     {100, 50, 100, 100},
+     {135, 79, 96, 92},
+     {102, 54, 96, 92},
+     PARKS},
+    {"the user moved it, and then no monitor of the workspace is left",
+     1,
+     1,
+     {100, 50, 100, 100},
+     {10, 10, 100, 100},
+     {7, 6, 100, 100},
+     PARKS},
+    {"it hangs over the edge", 1, 1, {-20, 50, 100, 100}, {0}, {-20, 50, 100, 100}, STAYS},
+    {"the user moved it", 1, 1, {100, 50, 100, 100}, {10, 10, 100, 100}, {7, 6, 100, 100}, STAYS},
     {"the user moved it to a third monitor",
      1,
      2,
      {60, 0, 100, 100},
      {0},
      {60, 0, 100, 100},
-     false},
-    {"a third monitor, the same share", 2, 0, {0}, {0}, {100, 0, 100, 100}, false},
-    {"swapped to its subspace, the same share", 2, 1, {0}, {0}, {75, 0, 100, 100}, true},
+     STAYS},
+    {"a third monitor, the same share", 2, 0, {0}, {0}, {100, 0, 100, 100}, STAYS},
+    {"swapped to its subspace, the same share", 2, 1, {0}, {0}, {75, 0, 100, 100}, SWAPS},
 };
 
 static void run_place(const struct place_row *row) {
@@ -248,13 +274,15 @@ static void run_place(const struct place_row *row) {
 	struct shale_toplevel t = {.server = &s};
 	struct shale_monitor *m[3];
 	setup_server(&s);
-	set_lines(&s, row->swap ? "1 A,any; 2 B,any; 3 C" : "1 A,any; 2 B,any; 3 C,any");
+	set_lines(&s, row->way == SWAPS	  ? "1 A,any; 2 B,any; 3 C"
+		      : row->way == PARKS ? "1 A; 2 B,A; 3 C"
+					  : "1 A,any; 2 B,any; 3 C,any");
 	for (int i = 0; i < 3; i++) {
 		m[i] = i < 2 || row->start != row->home ? plug(&s, &out[i], i) : NULL;
 	}
 	struct shale_monitor *start = m[row->start], *home = m[row->home];
 	struct shale_monitor *host = start == home ? m[0] : m[3 - row->start - row->home];
-	s.mon = host;
+	shale_monitor_focus(&s, host);
 	shale_config_set(&s, "monitor.primary", host->name);
 	t.scene_tree = wlr_scene_tree_create(&s.scene->tree);
 	shale_tree_add_floating_toplevel_on_subspace(
@@ -263,7 +291,7 @@ static void run_place(const struct place_row *row) {
 		CHECK(!"the window is missing");
 		return;
 	}
-	if (row->swap) {
+	if (row->way == SWAPS) {
 		char err[64];
 		shale_monitor_unbind_output(&s, start);
 		CHECK(shale_subspace_swap(&s, start->subspace, home->subspace, err, sizeof(err)));
@@ -278,10 +306,15 @@ static void run_place(const struct place_row *row) {
 		*box = row->before;
 		box->x += home->rectangle.x;
 	}
+	t.flags = row->way == STICKS ? NODE_FLAG_STICKY : 0;
 	shale_monitor_unbind_output(&s, home);
 	CHECK(shale_toplevel_monitor(&s, &t) == host);
 	if (!wlr_box_empty(&row->changed)) {
 		*box = row->changed;
+	}
+	if (row->way == PARKS) {
+		plug(&s, &out[2], 2);
+		shale_monitor_unbind_output(&s, m[0]);
 	}
 	struct shale_monitor *back = plug(&s, &out[row->home], row->home);
 	CHECK(shale_toplevel_monitor(&s, &t) == back);
@@ -367,20 +400,20 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 		m[i] = plug_edid(&s, &out[i], &wlr[i], i);
 	}
 	for (int i = 0; i < 3; i++) {
-		shale_placement_show(&s, m[i]->subspace_head);
+		shale_placement_focus_subspace(&s, m[i]->subspace_head);
 		add_window(&s, &t[i][0], m[i]);
 	}
 	for (int i = 0; i < 3; i++) {
 		shown[i] = m[i]->subspace_head->next;
-		shale_placement_show(&s, shown[i]);
+		shale_placement_focus_subspace(&s, shown[i]);
 		add_window(&s, &t[i][1], m[i]);
 	}
 	bool named = shared && r->serials && row->parks;
 	if (named) {
 		snprintf(m[2]->name, sizeof(m[2]->name), "mine");
 	}
-	s.mon = m[1];
-	s.focused_toplevel = &t[1][1];
+	shale_monitor_focus(&s, m[1]);
+	shale_placement_focus_window(&t[1][1]);
 
 	for (int i = 1; i < 2 + r->both; i++) {
 		shale_monitor_unbind_output(&s, out[i].monitor);
@@ -417,9 +450,6 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 		if (r->serials) {
 			CHECK(m[i]->subspace == shown[i] && shown[i]->focus == t[i][1].node);
 		}
-	}
-	if (r->serials) {
-		CHECK(s.mon == m[1]); /* the monitor of the focused window */
 	}
 	teardown_server(&s);
 }

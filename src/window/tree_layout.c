@@ -286,6 +286,26 @@ static bool transient_child_of(struct shale_toplevel *child, struct shale_toplev
 	return false;
 }
 
+struct shale_toplevel *shale_toplevel_parent(const struct shale_toplevel *toplevel) {
+	if (toplevel->xwayland_surface != NULL) {
+		const struct wlr_xwayland_surface *parent = toplevel->xwayland_surface->parent;
+		return parent != NULL ? parent->data : NULL;
+	}
+	/* A portal takes the parent away right before the unmap: the last one counts until a press
+	 * or key. */
+	if (toplevel->xdg_toplevel != NULL &&
+	    (toplevel->xdg_toplevel->parent != NULL ||
+	     toplevel->parent.lost == toplevel->server->user_actions)) {
+		struct shale_toplevel *top;
+		wl_list_for_each(top, &toplevel->server->capture_toplevels, capture_link) {
+			if (top->id == toplevel->parent.id) {
+				return top;
+			}
+		}
+	}
+	return NULL;
+}
+
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
 	if (toplevel == NULL) {
 		return false;
@@ -405,6 +425,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	}
 	shale_tree_sync(server);
 	if (m == NULL || m->subspace == NULL) {
+		shale_scratchpad_place(server); /* a blank monitor can have one */
 		return;
 	}
 	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
@@ -416,6 +437,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 			update_borders(server, d);
 		}
 	}
+	shale_scratchpad_place(server);
 	shale_scene_restack(server);
 }
 

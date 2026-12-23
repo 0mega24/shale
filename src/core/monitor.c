@@ -115,14 +115,15 @@ bool shale_core_monitor_focus(struct shale_model *model, shale_id id) {
 	if (monitor == NULL || !monitor->connected) {
 		return false;
 	}
-	if (model->now.focus_monitor == id) {
-		return true;
+	const struct shale_window *focus = shale_window_find(model, model->now.focus);
+	shale_model_store_focus(model);
+	/* The window with the focus keeps it, but a scratch window goes. */
+	if (model->now.focus_monitor != id || (focus != NULL && focus->subspace == 0)) {
+		model->focus = 0;
+		monitor->focused = ++model->clock;
+		shale_model_update(model);
+		shale_model_store_focus(model);
 	}
-	shale_model_store_focus(model);
-	model->focus = 0;
-	monitor->focused = ++model->clock;
-	shale_model_update(model);
-	shale_model_store_focus(model);
 	return true;
 }
 

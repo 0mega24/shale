@@ -224,19 +224,16 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 	return sb.data;
 }
 
-static void append_history_entry(struct shale_node *n, void *data) {
-	struct strbuf *sb = data;
-	if (sb->len > 1) {
-		sb_append(sb, ",");
-	}
-	sb_appendf(sb, "\"0x%x\"", n->id);
-}
-
 char *ipc_json_history(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "[");
-	shale_history_for_each(server, append_history_entry, &sb);
+	const struct shale_window *window = NULL;
+	while ((window = shale_window_find_before(&server->model,
+						  window != NULL ? window->focused : 0)) != NULL) {
+		sb_appendf(&sb, "%s\"0x%x\"", sb.len > 1 ? "," : "",
+			   shale_placement_window(server, window->id)->node->id);
+	}
 	sb_append(&sb, "]");
 	return sb.data;
 }

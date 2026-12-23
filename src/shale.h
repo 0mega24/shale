@@ -172,6 +172,7 @@ struct shale_server {
 	uint32_t window_count;
 	struct shale_subspace_line *lines;
 	size_t line_count;
+	bool all_away; /* no monitor was on at the last placement */
 	uint32_t next_line_key;
 	uint32_t next_node_id;
 	uint32_t next_subspace_id;
@@ -201,8 +202,7 @@ struct shale_server {
 	struct wl_list monitor_profiles;
 	struct wl_list autostart_commands;
 	struct shale_lua_pending
-	    *lua_applied;	       /* the items of init.lua that the last load applied */
-	struct shale_history *history; /* windows by last focus, newest first */
+	    *lua_applied; /* the items of init.lua that the last load applied */
 
 	struct shale_idle_state idle;
 
@@ -242,10 +242,9 @@ struct shale_server {
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
 
-	/* While layers or the session lock have the keyboard: the window that had it before them,
-	 * and the last one that was asked for. The last layer that lets go gives it to the second,
-	 * else to the first. */
-	struct shale_toplevel *restore_focus, *pending_activation;
+	/* The last window that was asked for while an exclusive layer has the keyboard. It gets it
+	 * when that lets go. */
+	struct shale_toplevel *pending_activation;
 
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;

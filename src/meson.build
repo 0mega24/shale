@@ -7,7 +7,7 @@ foreach protocol : [['fifo-v1', 'fifo/fifo-v1.xml'], ['commit-timing-v1', 'commi
     input: wl_protocol_dir / 'staging' / protocol[1], output: protocol[0] + '-server-protocol.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 endforeach
-# wlroots public headers require these generated headers, including in system builds.
+#wlroots public headers require these generated headers, including in system builds.
 wlroots_generated = []
 foreach protocol : [
   ['wlr-layer-shell-unstable-v1', meson.project_source_root() / 'protocol/wlr-layer-shell-unstable-v1.xml'],
@@ -19,7 +19,7 @@ foreach protocol : [
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
 endforeach
 
-# No wlroots, SceneFX, wayland or Lua here: these two libraries get no dependencies.
+#No wlroots, SceneFX, wayland or Lua here : these two libraries get no dependencies.
 shale_base = static_library('shale_base', files('base/child.c', 'base/log.c', 'base/session_environment.c'),
   include_directories: include_directories('.'))
 subdir('core')
@@ -109,7 +109,6 @@ shale_lib_sources = files(
   'shell/session_lock.c',
   'shell/workspace_protocol.c',
   'window/content.c',
-  'window/history.c',
   'window/map.c',
   'window/model_check.c',
   'window/placement.c',

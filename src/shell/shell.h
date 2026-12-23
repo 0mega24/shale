@@ -130,6 +130,7 @@ void shale_layer_effects_reapply_all(struct shale_server *server);
 /* Sends `closed` to every layer surface on `output`. */
 void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);
 bool shale_layer_focus_exclusive(struct shale_server *server);
+bool shale_layer_has_keyboard(struct shale_server *server);
 bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
 /* The user asked for another subspace or monitor: when the exclusive layer lets go, a window of
  * that one gets the focus. */
