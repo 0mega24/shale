@@ -1,47 +1,45 @@
-# shale: entry file for contributors and coding agents
+# shale
 
-Shale is a tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5 (C, Meson, Lua config).
-`shale` owns windows, input, scene and IPC. `shalec` is its client. The shell is another repo.
+A tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5 (C, Meson, Lua config). `shale` owns windows, input, scene
+and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo.
 
-## Where to go
+## Map
 
-| Task | Read |
+| Path | What |
 |---|---|
-| What is next, and why | `docs/roadmap.md`, then `bd ready` or GitHub Issues |
-| Change code | `docs/STYLE_GUIDE.md`, `docs/architecture.md` |
-| Change IPC or config | `docs/ipc.md`, `docs/stream.md`, `docs/configuration-and-features.md` |
-| Build, run, test | `docs/building.md`, `docs/testing.md`, `make help` |
-| Review or merge | `docs/review.md` |
-| A tool misbehaves | `docs/known-issues.md` |
+| `src/` | compositor; `src/core/` is the window model and includes only itself, `log.h` and libc |
+| `shalec/` | command line client |
+| `protocol/` | protocol XML |
+| `test/` | unit tests; `contract/` runs a real shale headless |
+| `nix/` | package, NixOS and home modules, login test |
+| `contrib/` | session files and Lua plugins |
+| `subprojects/` | pinned dependencies, wraps only |
 
-`src/` compositor, `shalec/` client, `protocol/` XML, `test/` tests, `scripts/` checks and tools,
-`contrib/` session files, `subprojects/` pinned dependencies (wraps only).
+| Topic | Page |
+|---|---|
+| Structure of the code | `docs/architecture.md` |
+| Commands, event stream, config | `docs/ipc.md`, `docs/stream.md`, `docs/configuration-and-features.md` |
+| Build and test | `docs/building.md`, `docs/testing.md`, `make help` |
+| Plan and decisions | `docs/roadmap.md` |
+| What was removed, and what replaces it | `docs/removed.md` |
+| Known limits | `docs/known-issues.md` |
 
 ## Commands
 
 ```sh
-make build        # debug build (make enters nix develop when needed)
+make build        # debug build
+make test-unit    # unit suite only
 make test         # unit and headless contracts
-make check        # merge gate, also the pre-push hook
-make check-full   # plus contracts, analyzer and sanitizers
+make check        # the pre-push hook runs it too
+make check-full   # plus contracts, release build, analyzer and sanitizers
 ```
 
-One suite: `make test-unit`. A bare `meson test` logs your secrets (`docs/testing.md`). With
-`no DRM FD available`, set `WLR_RENDERER_FORCE_SOFTWARE=1`. Agents never start a real session
-(`make run-release`) and never test input against a live one: run headless or nested.
+## Good to know
 
-## Rules
-
-- One folder has one job. One fact has one home. Each step ends at a check.
-- One topic is one branch and one pull request, open for a day at most. A refactor changes no
-  behavior and edits no contract test. Commits: CONTRIBUTING.md.
-- Delete what nobody uses: git keeps it. A removal takes everything with it: code, options, tests,
-  docs, dependencies.
-- A fix is caught by a test. Prefer a row in a table or a random step to a new file. No unit test
-  per function.
-- Change a contract (IPC, config) together with its doc and tests.
-- wlroots and SceneFX stay upstream, except for a patch that the decision record names. No forks,
-  no full-damage workarounds. Pins are tags or commits.
-- A claim about speed has a number before and after, from the same machine.
-- Optional behavior is off by default.
-- A new dependency needs the maintainer's yes.
+- Make enters `nix develop` by itself.
+- A bare `meson test` writes your environment, secrets included, into `meson-logs/`. Use the make targets.
+- `no DRM FD available`: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
+- The maintainer works in a live shale session. Run and test headless or nested, never `make run-release` on a TTY.
+- wlroots and SceneFX are upstream at a pinned tag or commit. The one patch is
+  `nix/wlroots-viewport-buffer-scale.patch`; `make check-deps` says when it can go.
+- Optional features are off by default. Each setting exists in Lua and in the Nix options.
