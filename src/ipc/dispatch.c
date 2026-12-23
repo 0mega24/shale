@@ -1437,6 +1437,17 @@ static struct ipc_response exec_query(struct shale_server *server,
 			json_escape_append(&sb, output->wlr_output->name);
 			sb_appendf(&sb, ":{\"frames_rendered\":%u}", output->frames_rendered);
 		}
+		sb_append(&sb, "},\"windows\":{");
+		const char *comma = "";
+		struct shale_toplevel *toplevel;
+		wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+			struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+			if (surface != NULL) {
+				sb_appendf(&sb, "%s\"%u\":{\"commits\":%u}", comma, toplevel->id,
+					   surface->current.seq);
+				comma = ",";
+			}
+		}
 		sb_append(&sb, "}}");
 		return resp_ok(sb.data);
 	}
