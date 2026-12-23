@@ -752,17 +752,12 @@ static void clamp_box(struct wlr_box *box, struct wlr_box bounds) {
 	box->y = clamp_axis(box->y, box->height, bounds.y, bounds.y + bounds.height);
 }
 
-static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
+/* Gives the window the boxes that its node has now. */
+static void place_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_monitor *dest) {
 	struct shale_node *n = toplevel->node;
-	struct wlr_box dest_box = dest->rectangle;
-	/* The boxes that leaving fullscreen or maximize returns to move too. */
-	clamp_box(&n->saved_geometry, dest_box);
-	clamp_box(&toplevel->maximize_restore_box, dest_box);
 	if (n->state == NODE_FULLSCREEN) {
 		n->rectangle = shale_monitor_content_rect(dest);
-	} else {
-		clamp_box(&n->rectangle, dest_box);
 	}
 	/* A maximized window takes the new monitor's size, not only a place on it. */
 	if (toplevel->maximized) {
@@ -776,9 +771,25 @@ static void clamp_floating_toplevel(struct shale_server *server, struct shale_to
 	}
 }
 
+static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
+				    struct shale_monitor *dest) {
+	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
+	floating_boxes(toplevel, boxes);
+	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
+		clamp_box(boxes[i], dest->rectangle);
+	}
+	place_floating_toplevel(server, toplevel, dest);
+}
+
 static struct wlr_box box_on(const struct wlr_box *box, const struct shale_monitor *m) {
 	return (struct wlr_box){box->x - m->rectangle.x, box->y - m->rectangle.y, box->width,
 				box->height};
+}
+
+/* The same centre: a client that takes another size, as a terminal at another scale, keeps it. */
+static bool same_place(const struct wlr_box *a, const struct wlr_box *b) {
+	return abs((2 * a->x + a->width) - (2 * b->x + b->width)) <= 2 &&
+	       abs((2 * a->y + a->height) - (2 * b->y + b->height)) <= 2;
 }
 
 /* Its monitor went away: the window waits on dest, and keeps its place for the return. */
@@ -786,16 +797,12 @@ static void lodge_floating(struct shale_server *server, struct shale_floating_en
 			   const struct shale_monitor *removed, struct shale_monitor *dest) {
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
 	floating_boxes(entry->toplevel, boxes);
-	bool first = entry->home[0] == '\0'; /* else removed was not its home either */
-	if (first) {
+	/* A guest that nobody moved keeps its first home. */
+	struct wlr_box place = box_on(boxes[0], removed);
+	if (entry->home[0] == '\0' || !same_place(&place, &entry->guest_boxes[0])) {
 		snprintf(entry->home, sizeof(entry->home), "%s", removed->identity);
-	}
-	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-		struct wlr_box place = box_on(boxes[i], removed);
-		if (first) {
-			entry->home_boxes[i] = place;
-		} else if (!wlr_box_equal(&place, &entry->guest_boxes[i])) {
-			entry->home_boxes[i] = (struct wlr_box){0}; /* the user moved it */
+		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
+			entry->home_boxes[i] = box_on(boxes[i], removed);
 		}
 	}
 	clamp_floating_toplevel(server, entry->toplevel, dest);
@@ -810,16 +817,20 @@ static void unlodge_floating(struct shale_server *server, struct shale_floating_
 	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
 	floating_boxes(entry->toplevel, boxes);
 	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-		struct wlr_box place = box_on(boxes[i], from);
-		struct wlr_box home = entry->home_boxes[i];
-		if (!wlr_box_empty(&home) && wlr_box_equal(&place, &entry->guest_boxes[i])) {
-			home.x += m->rectangle.x;
-			home.y += m->rectangle.y;
-			*boxes[i] = home;
+		struct wlr_box *box = boxes[i], place = box_on(box, from);
+		const struct wlr_box *home = &entry->home_boxes[i], *guest = &entry->guest_boxes[i];
+		if (same_place(&place, guest)) {
+			box->x = m->rectangle.x + home->x + (home->width - box->width) / 2;
+			box->y = m->rectangle.y + home->y + (home->height - box->height) / 2;
+		}
+		/* Its monitor can be smaller now. */
+		if (!wlr_box_contains_point(&m->rectangle, box->x + box->width / 2.0,
+					    box->y + box->height / 2.0)) {
+			clamp_box(box, m->rectangle);
 		}
 	}
 	entry->home[0] = '\0';
-	clamp_floating_toplevel(server, entry->toplevel, m);
+	place_floating_toplevel(server, entry->toplevel, m);
 }
 
 static void migrate_floating_toplevels(struct shale_server *server,
