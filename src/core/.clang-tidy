@@ -1,0 +1,4 @@
+# Every id has one type by design (docs/architecture.md, The core library), so each command that
+# takes two of them would fail this check.
+InheritParentConfig: true
+Checks: '-bugprone-easily-swappable-parameters'

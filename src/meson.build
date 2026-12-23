@@ -21,6 +21,10 @@ foreach protocol : [
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
 endforeach
 
+# No wlroots, SceneFX, wayland or Lua here: these two libraries get no dependencies.
+shale_base = static_library('shale_base', files('log.c'))
+subdir('core')
+
 shale_lib_sources = files(
   'animation.c',
   'animation_profile.c',
@@ -50,7 +54,6 @@ shale_lib_sources = files(
   'history.c',
   'scratchpad.c',
   'layer.c',
-  'log.c',
   'session_lock.c',
   'config.c',
   'config_lua.c',
@@ -105,6 +108,7 @@ shale_lib = static_library(
   'shale_lib',
   shale_lib_sources,
   dependencies: shale_deps,
+  link_with: shale_base,
 )
 
 shale_lib_dep = declare_dependency(
