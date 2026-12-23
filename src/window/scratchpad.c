@@ -21,6 +21,10 @@ struct shale_scratchpad_pending {
 
 static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel);
 
+static bool entry_visible(struct shale_scratchpad_entry *entry) {
+	return entry->toplevel->scene_tree->node.enabled && !shale_toplevel_hiding(entry->toplevel);
+}
+
 static void purge_stale_pending(struct shale_server *server) {
 	struct shale_scratchpad_pending *p, *tmp;
 	wl_list_for_each_safe(p, tmp, &server->scratchpad.pending, link) {
@@ -92,7 +96,6 @@ struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 static void position_entry(struct shale_toplevel *toplevel, bool focused) {
 	struct wlr_box box = shale_scratchpad_box(toplevel);
 	toplevel->scratchpad_box = box;
-	toplevel->scratchpad_entry->monitor = toplevel->server->mon;
 	shale_events_mark_window(toplevel);
 	toplevel->applied_border_width = shale_toplevel_border_width(toplevel);
 	struct wlr_box content = box_inset(box, toplevel->applied_border_width);
@@ -214,28 +217,6 @@ static struct shale_scratchpad_entry *find_for_profile(struct shale_server *serv
 	return NULL;
 }
 
-void shale_scratchpad_follow_focus(struct shale_server *server) {
-	const struct shale_arrangement *now = &server->model.now;
-	if (now->focus_monitor == 0) {
-		return; /* no monitor is here: all stays as it is */
-	}
-	const struct shale_toplevel *focus = shale_placement_window(server, now->focus);
-	struct shale_scratchpad_entry *entry;
-	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		struct shale_toplevel *toplevel = entry->toplevel;
-		if (!now->windows[shale_id_row(toplevel->core_window)].visible) {
-			if (toplevel->scene_tree->node.enabled) {
-				hide_family(server, toplevel);
-			}
-			continue;
-		}
-		entry->focus = focus->id;
-		if (entry->monitor != server->mon) { /* the one that it was on is away */
-			position_entry(toplevel, true);
-		}
-	}
-}
-
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface) {
 	if (prev_surface == NULL) {
@@ -281,6 +262,41 @@ static void show_entry(struct shale_server *server, struct shale_toplevel *tople
 	show_dialogs(server, toplevel, shale_focused_subspace(server));
 }
 
+void shale_scratchpad_place(struct shale_server *server) {
+	if (server->model.now.focus_monitor == 0) {
+		return; /* no monitor is here: they stay as they are */
+	}
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		struct wlr_box box = shale_scratchpad_box(entry->toplevel);
+		if (entry_visible(entry) &&
+		    !wlr_box_equal(&box, &entry->toplevel->scratchpad_box)) {
+			position_entry(entry->toplevel, true);
+		}
+	}
+}
+
+void shale_scratchpad_update(struct shale_server *server) {
+	if (server->model.now.focus_monitor == 0) {
+		return; /* no monitor is here: they stay as they are */
+	}
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (!shale_placement_is_visible(toplevel)) {
+			if (entry_visible(entry)) {
+				hide_family(server, toplevel);
+			}
+		} else {
+			entry->focus = shale_placement_window(server, server->model.now.focus)->id;
+			if (!entry_visible(entry)) {
+				show_entry(server, toplevel);
+			}
+		}
+	}
+	shale_scratchpad_place(server);
+}
+
 static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
 	if (server->session_locked) {
 		return;
@@ -289,7 +305,7 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	show_entry(server, toplevel);
 	/* It shows at once, also when the keyboard has to wait for a layer surface. */
 	shale_placement_focus_window(focus);
-	shale_scratchpad_follow_focus(server);
+	shale_scratchpad_update(server);
 	shale_toplevel_show_for_focus(focus);
 	shale_focus_toplevel(focus, shale_toplevel_surface(focus));
 	shale_scene_restack(server);
@@ -428,15 +444,14 @@ void shale_scratchpad_hide_focused(struct shale_server *server) {
 	}
 }
 
-static bool entry_visible(struct shale_scratchpad_entry *entry) {
-	return entry->toplevel->scene_tree->node.enabled && !shale_toplevel_hiding(entry->toplevel);
-}
-
 bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog) {
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &dialog->server->scratchpad.entries, link) {
 		if (!entry_visible(entry) && shale_toplevel_in_family_of(dialog, entry->toplevel)) {
 			hide_dialog(dialog, entry->toplevel);
+			/* Alone on its workspace the dialog had the focus already. */
+			shale_window_hide_scratch(&dialog->server->model,
+						  entry->toplevel->core_window);
 			return true;
 		}
 	}

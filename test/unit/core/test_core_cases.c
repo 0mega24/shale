@@ -492,8 +492,16 @@ static const struct test_case CASES[] = {
     /* sticky */
     {"a sticky window shows on each workspace", "one", "open a; sticky a; show 2; open b",
      "primary 2: a 250,120 500x360, *b 0,0 1000x600"},
-    {"it takes no focus on another workspace", "one", "open a; sticky a; show 2",
-     "primary 2: a 250,120 500x360"},
+    {"alone on another workspace it has the focus", "one", "open a; sticky a; show 2",
+     "primary 2: *a 250,120 500x360"},
+    {"a window there comes first", "one", "show 2; open b; show 1; open a; sticky a; show 2",
+     "primary 2: *b 0,0 1000x600, a 250,120 500x360"},
+    {"after the last one there it has the focus", "one",
+     "show 2; open b; show 1; open a; sticky a; show 2; close b", "primary 2: *a 250,120 500x360"},
+    {"it does not count as used there", "one", "open a; open b; sticky a; focus b; show 2; show 1",
+     "primary 1: a 250,120 500x360, *b 0,0 1000x600"},
+    {"the next window still opens there", "one", "open a; sticky a; show 2; open b; show 1",
+     "primary 1: *a 250,120 500x360; hidden b"},
     {"the user can focus it there, and windows still open there", "one",
      "open a; sticky a; show 2; focus a; open b; show 1; show 2",
      "primary 2: a 250,120 500x360, *b 0,0 1000x600"},
@@ -506,7 +514,7 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"it follows its subspace on an unplug", "desktop",
      "show 6; open a; sticky a; show 4; unplug secondary",
-     "primary 4: a 250,120 500x360; reference 4"},
+     "primary 4: *a 250,120 500x360; reference 4"},
 
     /* any */
     {"any opens where you are", "any", "open a; plug secondary; monitor secondary; show 2; open b",

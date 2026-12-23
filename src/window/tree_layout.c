@@ -425,6 +425,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	}
 	shale_tree_sync(server);
 	if (m == NULL || m->subspace == NULL) {
+		shale_scratchpad_place(server); /* a blank monitor can have one */
 		return;
 	}
 	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
@@ -436,6 +437,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 			update_borders(server, d);
 		}
 	}
+	shale_scratchpad_place(server);
 	shale_scene_restack(server);
 }
 

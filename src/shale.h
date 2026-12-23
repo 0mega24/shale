@@ -172,6 +172,7 @@ struct shale_server {
 	uint32_t window_count;
 	struct shale_subspace_line *lines;
 	size_t line_count;
+	bool all_away; /* no monitor was on at the last placement */
 	uint32_t next_line_key;
 	uint32_t next_node_id;
 	uint32_t next_subspace_id;

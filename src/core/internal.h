@@ -24,6 +24,10 @@ shale_id shale_core_monitor_find_newest(const struct shale_model *model);
 bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
 			       shale_id ancestor);
 
+/* It is sticky, and seen on another workspace than its own. */
+bool shale_window_is_guest(const struct shale_window *window,
+			   const struct shale_arrangement *arrangement);
+
 /* A line names the monitor, or gives it a subspace with "each". */
 bool shale_core_monitor_is_listed(const struct shale_model *model, shale_id id);
 

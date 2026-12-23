@@ -155,11 +155,10 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_keyboard_enter(server, NULL);
 		struct wlr_xwayland_surface *x11_parent = toplevel->xwayland_surface->parent;
 		struct shale_toplevel *parent = x11_parent != NULL ? x11_parent->data : NULL;
-		bool hidden = parent != NULL && parent->node != NULL &&
-			      (parent->flags & NODE_FLAG_HIDDEN); /* nobody asked for it */
-		if (parent != NULL && !hidden) {
-			shale_toplevel_activate_visible(parent);
-		} else {
+		/* A close brings no window to the screen that the user cannot see. */
+		bool visible = parent != NULL &&
+			       (parent->core_window == 0 || shale_placement_is_visible(parent));
+		if (!visible || !shale_toplevel_activate_visible(parent)) {
 			shale_refocus(server);
 		}
 	}

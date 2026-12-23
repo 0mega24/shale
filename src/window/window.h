@@ -147,7 +147,6 @@ struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
 	uint32_t focus; /* the window of its family that had the keyboard last; 0 = none */
-	const struct shale_monitor *monitor; /* that its box is for */
 	struct wl_list link;
 };
 
@@ -455,6 +454,8 @@ void shale_placement_tell_parent(struct shale_toplevel *toplevel);
 /* A new window, or one that leaves its subspace, is in the scratchpad now. */
 void shale_placement_make_scratch(struct shale_toplevel *toplevel);
 bool shale_placement_is_scratch(const struct shale_toplevel *toplevel);
+/* Core shows it on a monitor. Another window can cover it. */
+bool shale_placement_is_visible(const struct shale_toplevel *toplevel);
 bool shale_placement_check(struct shale_server *server);
 
 /* popup.c */
@@ -490,8 +491,10 @@ void shale_scratchpad_hide_all(struct shale_server *server, const char *profile)
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
-/* After each change of the focus: the scratchpad window that core shows stays, the others go. */
-void shale_scratchpad_follow_focus(struct shale_server *server);
+/* After each change of the focus: a scratchpad window is drawn exactly while core shows it. */
+void shale_scratchpad_update(struct shale_server *server);
+/* After each change of the layout: one that is drawn is where it belongs on the focused monitor. */
+void shale_scratchpad_place(struct shale_server *server);
 /* For a new window: hides a dialog of a scratchpad window that is hidden. False for another one. */
 bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog);
 /* Shows the scratchpad window that this dialog was hidden with, and its dialogs. No new focus. */
@@ -652,9 +655,9 @@ void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible)
 /* Draws feedback in box, on top, and shows it when d is on the monitor. */
 void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 			 struct shale_feedback *feedback, struct wlr_box box);
-/* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
 /* The window that it is a dialog of, or NULL. */
 struct shale_toplevel *shale_toplevel_parent(const struct shale_toplevel *toplevel);
+/* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
 bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top);
 
 /* window_state.c */

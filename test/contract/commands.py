@@ -180,7 +180,13 @@ SCRATCHPAD = [
      'ipc scratchpad toggle a; ipc scratchpad close; heard a closed a; ipc scratchpad close b; heard b closed b'),
     ('to the tree and back', 'ipc rule -a a state=scratch; scratch a; says - query -N; '
      f'{HIDDEN}; ipc scratchpad toggle; ipc scratchpad promote; tree a; flags a; '
-     'ipc scratchpad demote; tree -; ipc scratchpad toggle A; ipc scratchpad move; tree a; ipc scratchpad move; tree -')]
+     'ipc scratchpad demote; tree -; ipc scratchpad toggle A; ipc scratchpad move; tree a; ipc scratchpad move; tree -'),
+    ('a dialog gives the focus to its hidden window', 'open a; open p; ipc scratchpad demote S; tell p open d child p; unseen p; '
+     'node d -g hidden=off; node d -f; focus d; tell p close d; middle p HEADLESS-1; ipc scratchpad toggle S; unseen p; focus a'),
+    ('a dialog of a hidden window waits with it', 'open p; ipc scratchpad demote S; tell p open d child p; node d -g marked=on; unseen p; '
+     'unseen d; focus -; ipc scratchpad toggle S; middle p HEADLESS-1; ipc scratchpad toggle S; focus -'),
+    ('a modal dialog goes there without its window', 'open a; open p; tell p open d modal p; focus d; ipc scratchpad demote S; unseen d; focus p; '
+     'node a -f; node p -f; focus p; unseen d; ipc scratchpad toggle S; middle d HEADLESS-1; ipc scratchpad toggle S; focus p')]
 
 # A key, its default and another value
 KEYS = """border_width 0 7 bindings.chain_timeout_ms 1000 250 bindings.repeat_delay_ms 0 300 bindings.repeat_interval_ms 40 50
@@ -231,8 +237,25 @@ MONITORS = [
      f'is a focused True; {HERE}'),
     ('a monitor gets the focus while a window is resized', f'{AB}; to b 100 100; hand modifiers 64; press 273; ipc monitor -f HEADLESS-2; '
      f'focus b; release 273; hand modifiers 0; focus -; {THERE}'),
+    # An X11 menu has the keyboard while its window is on the screen, and is no window for a query.
+    ('a menu, and its window goes to a hidden workspace', 'open a; x11 x; tell x open m menu x; focus -; node a -g marked=on; focus -; '
+     f'node x -w far; focus a; tell x close m; focus a; says home query --subspaces -w focused; {HERE}'),
+    ('a menu, and its window goes to the scratchpad', 'open a; x11 x; ipc scratchpad demote S; ipc scratchpad toggle S; tell x open m menu x; '
+     'ipc scratchpad toggle S; focus a; tell x close m; focus a'),
+    ('a sticky window has the focus where nothing else is', 'open a; node a -g sticky=on; ipc subspace -f far; focus a; open b; focus b; '
+     'node b -w home; focus a; ipc subspace -f home; focus b'),
+    # `far` goes to that monitor and stays there.
     ('a scratchpad window on a monitor without a workspace', 'ipc rule -a p state=scratch; scratch p; ipc monitor -f HEADLESS-3; '
      'ipc scratchpad toggle p; ipc scratchpad promote p; focus p; box p 2560 0 1280 720'),
+    # HEADLESS-2 comes back on the right of all.
+    ('the monitor of a scratchpad window goes', 'open a; ipc monitor -f HEADLESS-2; open p; ipc scratchpad demote S; ipc scratchpad toggle S; '
+     'middle p HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; middle p HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; '
+     'middle p HEADLESS-1'),
+    ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad demote S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --pos 5000,0; '
+     'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
+     'ipc monitor HEADLESS-1 --pos 0,0; middle p HEADLESS-1'),
+    ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu x; focus -; '
+     f'ipc monitor HEADLESS-2 --enabled false; focus a; tell x close m; focus a; ipc monitor HEADLESS-2 --enabled true; focus a; {HERE}'),
 ]
 
 # `home` is on both monitors, and `side` can show on the second one instead.
@@ -316,6 +339,30 @@ class Commands(Stage):
     def scratch(self, name):
         """Opens a window that goes to the scratchpad, where no query finds it."""
         self.start(name)('open', name)
+
+    def x11(self, name):
+        self.x11_display()
+        self.start(name, program='X11_TEST_CLIENT_BIN')('open', name)
+        self.wait(lambda: name in self.windows(), f'the window {name}')
+
+    def tell(self, name, *words):
+        self.named[name](*words)
+        self.settle()
+
+    def record(self, name):
+        stream = Stream(self)
+        stream.apply()
+        stream.close()
+        return next(w for w in stream.windows.values() if w['app_id'] == name)
+
+    def unseen(self, name):
+        self.wait(lambda: not self.record(name)['visible'], f'{name} to hide')
+
+    def middle(self, name, monitor):
+        """A scratchpad window shows in the middle of this monitor."""
+        window, area = self.record(name), next(m['rectangle'] for m in self.query('-M', '--json') if m['connector'] == monitor)
+        middles = [(box['x'] + box['width'] // 2, box['y'] + box['height'] // 2) for box in (window['box'], area)]
+        assert window['visible'] and middles[0] == middles[1], f'{name} is at {window["box"]}, on {area}'
 
     def gone(self, *names):
         self.wait(lambda: not set(names) & set(self.windows()), f'{names} to go')

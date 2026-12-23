@@ -131,9 +131,9 @@ A floating window can lie across outputs or partly outside of them. It belongs t
 output goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
 unless it was moved.
 
-A `sticky` window floats, and is on each subspace that its output shows. It takes the focus on another subspace only from
-the user. While it is fullscreen it stays on its subspace. `sticky=off` leaves it on the subspace where it is, and a state
-with a tile ends sticky.
+A `sticky` window floats, and is on each subspace that its output shows. On another subspace it has the focus when the user
+gives it, or when no other window is there. While it is fullscreen it stays on its subspace. `sticky=off` leaves it on the
+subspace where it is, and a state with a tile ends sticky.
 
 A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`subspace --add-void`) stays empty until it is
 focused or removed.

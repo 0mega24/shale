@@ -24,6 +24,7 @@ void shale_events_finish(struct shale_server *server);
  * turn of the event loop ends. With SHALE_CHECK_MODEL=1 a change that nobody marked aborts. */
 void shale_events_mark(struct shale_server *server, unsigned int kinds);
 void shale_events_mark_window(struct shale_toplevel *toplevel);	  /* NULL: no window */
+void shale_events_mark_windows(struct shale_server *server);	  /* all of them */
 void shale_events_forget_window(struct shale_toplevel *toplevel); /* before its memory is freed */
 
 /* stream.c */

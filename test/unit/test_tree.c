@@ -111,8 +111,8 @@ static void setup_anim_server(struct shale_server *server, int w, int h) {
 }
 
 static void teardown_anim_server(struct shale_server *server) {
+	teardown_server(server); /* first: it checks what is drawn */
 	wlr_scene_node_destroy(&server->scene->tree.node);
-	teardown_server(server);
 }
 
 /* A tiled window on d. It is on the stack of the test, which ends before the server. */
@@ -1736,8 +1736,8 @@ static void test_new_scratchpad_starts_hidden(void) {
 	CHECK(!top.anim.active);
 	shale_scratchpad_remove(&top);
 	shale_rule_remove_all(&server);
-	wlr_scene_node_destroy(&server.scene->tree.node);
 	teardown_server(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
 /* Blur fills the box inside the drawn border, so a window with no border gets the whole box. */
@@ -1775,11 +1775,11 @@ static int blur_box_width(struct blur_box_fixture *f) {
 
 static void blur_box_teardown(struct blur_box_fixture *f) {
 	shale_rule_remove_all(&f->server);
-	wlr_scene_node_destroy(&f->server.scene->tree.node);
 	if (f->server.mon->subspace->root == &f->node) {
 		f->server.mon->subspace->root = NULL;
 	}
 	teardown_server(&f->server);
+	wlr_scene_node_destroy(&f->server.scene->tree.node);
 }
 
 static void test_blur_box_no_border_on_undecorated_x11(void) {

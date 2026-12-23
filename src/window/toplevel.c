@@ -172,8 +172,9 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 }
 
 bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel) {
-	return toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled &&
-	       !toplevel->slide.comes_in;
+	/* The scene stays as it was while no monitor is there. */
+	return toplevel->server->model.now.focus_monitor != 0 && toplevel->scene_tree != NULL &&
+	       toplevel->scene_tree->node.enabled && !toplevel->slide.comes_in;
 }
 
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {

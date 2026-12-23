@@ -442,16 +442,22 @@ static const struct shale_core_monitor *newest_monitor(const struct shale_model 
 	return newest;
 }
 
-/* The newest window of the workspace that the monitor shows, or of one subspace of it, not below a
- * fullscreen one. A sticky window of another workspace is only a guest there. */
+bool shale_window_is_guest(const struct shale_window *window,
+			   const struct shale_arrangement *arrangement) {
+	return window->subspace != 0 &&
+	       !arrangement->subspaces[shale_id_row(window->subspace)].visible;
+}
+
+/* The newest window of the workspace that the monitor shows, or of one subspace of it, or of the
+ * guests there. Not below a fullscreen one. */
 static const struct shale_window *newest_window(const struct shale_model *model,
 						const struct shale_arrangement *result,
-						shale_id monitor, shale_id subspace) {
+						shale_id monitor, shale_id subspace, bool guests) {
 	const struct shale_window *newest = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
 		if (place->visible && !place->covered && place->monitor == monitor &&
-		    result->subspaces[shale_id_row(window->subspace)].visible &&
+		    shale_window_is_guest(window, result) == guests &&
 		    (subspace == 0 || window->subspace == subspace) &&
 		    (newest == NULL || is_newer(model, window, newest))) {
 			newest = window;
@@ -495,11 +501,11 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	}
 	const struct shale_window *newest = NULL;
 	if (last != NULL) {
-		newest = newest_window(model, result, result->focus_monitor, last->id);
+		newest = newest_window(model, result, result->focus_monitor, last->id, false);
 	}
 	bool stays_empty = last != NULL && model->focus_empty && shown->cover == 0;
 	if (newest == NULL && !stays_empty) {
-		newest = newest_window(model, result, result->focus_monitor, 0);
+		newest = newest_window(model, result, result->focus_monitor, 0, false);
 	}
 	if (result->focus == 0 && newest != NULL) {
 		result->focus = newest->id;
@@ -515,6 +521,12 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	} else {
 		result->focus_subspace = shale_core_subspace_find_for(
 		    model, result, shown->workspace, result->focus_monitor);
+	}
+	/* Nothing else is there. The next window still opens on the subspace above. */
+	if (result->focus == 0 &&
+	    newest_window(model, result, result->focus_monitor, 0, false) == NULL) {
+		newest = newest_window(model, result, result->focus_monitor, 0, true);
+		result->focus = newest != NULL ? newest->id : 0;
 	}
 }
 

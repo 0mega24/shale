@@ -93,12 +93,18 @@ void shale_model_store_focus(struct shale_model *model) {
 	}
 	monitor->focused = ++model->clock;
 	shale_core_subspace_touch(model, model->now.focus_subspace);
-	model->focus_covered = model->focus_covered && model->focus == model->now.focus;
-	model->focus = model->now.focus;
+	struct shale_window *window = shale_window_find(model, model->now.focus);
+	/* The user did not choose it, so it is not the last used one of its own workspace. */
+	if (window != NULL && model->focus != window->id &&
+	    shale_window_is_guest(window, &model->now)) {
+		window = NULL;
+	}
+	shale_id focus = window != NULL ? window->id : 0;
+	model->focus_covered = model->focus_covered && model->focus == focus;
+	model->focus = focus;
 	model->focus_empty = model->focus_empty && model->focus == 0 &&
 			     model->focus_subspace == model->now.focus_subspace;
 	model->focus_subspace = model->now.focus_subspace;
-	struct shale_window *window = shale_window_find(model, model->focus);
 	if (window != NULL) {
 		window->focused = ++model->clock;
 	}

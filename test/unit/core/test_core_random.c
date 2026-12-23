@@ -273,11 +273,9 @@ static void check_focus(const struct shale_model *model) {
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place = &now->windows[shale_id_row(window->id)];
-		/* A sticky window of another workspace waits for the user, and so do the windows
-		 * beside an empty subspace that the user went to. */
+		/* The windows beside an empty subspace that the user went to wait for the user. */
 		CHECK(!place->visible || place->monitor != now->focus_monitor ||
-		      (model->focus_empty && window->subspace != now->focus_subspace) ||
-		      (window->sticky && !now->subspaces[shale_id_row(window->subspace)].visible));
+		      (model->focus_empty && window->subspace != now->focus_subspace));
 	}
 }
 

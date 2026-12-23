@@ -396,6 +396,11 @@ bool shale_placement_is_scratch(const struct shale_toplevel *toplevel) {
 	return window != NULL && window->mode == SHALE_WINDOW_SCRATCH;
 }
 
+bool shale_placement_is_visible(const struct shale_toplevel *toplevel) {
+	return toplevel->core_window != 0 &&
+	       toplevel->server->model.now.windows[shale_id_row(toplevel->core_window)].visible;
+}
+
 void shale_placement_make_scratch(struct shale_toplevel *toplevel) {
 	if (toplevel->core_window == 0) {
 		open_window(toplevel, (struct shale_opening){.mode = SHALE_WINDOW_SCRATCH});
@@ -578,6 +583,14 @@ static const struct shale_core_subspace_place *place_of(const struct shale_serve
 
 static bool all_away(const struct shale_server *server) {
 	return server->model.now.focus_monitor == 0;
+}
+
+/* No window is visible for the stream then. */
+static void mark_all_away(struct shale_server *server) {
+	if (all_away(server) != server->all_away) {
+		server->all_away = all_away(server);
+		shale_events_mark_windows(server);
+	}
 }
 
 static struct shale_monitor *monitor_for(struct shale_server *server,
@@ -855,6 +868,7 @@ static void apply(struct shale_server *server) {
 			for_each_window(server, mark_window, d);
 		}
 	}
+	mark_all_away(server);
 	show_subspaces(server);
 	for_each_window(server, place_box, NULL);
 	struct shale_monitor *m;

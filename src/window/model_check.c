@@ -145,6 +145,41 @@ static bool check_focus(struct shale_server *server) {
 	return true;
 }
 
+static bool is_drawn(struct shale_toplevel *toplevel) {
+	return shale_toplevel_is_visible(toplevel) && !shale_toplevel_hiding(toplevel);
+}
+
+/* The window that has the focus in core is on its monitor for the user to see, and a scratchpad
+ * window is drawn exactly while core shows it. */
+static bool check_drawn(struct shale_server *server) {
+	if (server->model.now.focus_monitor == 0 || server->session_locked) {
+		return true;
+	}
+	struct shale_toplevel *focus = shale_placement_window(server, server->model.now.focus);
+	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
+		const struct wlr_box *box =
+		    focus->node != NULL ? &focus->node->rectangle : &focus->scratchpad_box;
+		struct wlr_box part;
+		if (!is_drawn(focus) ||
+		    !wlr_box_intersection(&part, box, &server->mon->rectangle)) {
+			shale_log_error("model: window %u has the focus and is not %s", focus->id,
+					is_drawn(focus) ? "on its monitor" : "drawn");
+			return false;
+		}
+	}
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		uint32_t row = shale_id_row(entry->toplevel->core_window);
+		if (is_drawn(entry->toplevel) != server->model.now.windows[row].visible) {
+			shale_log_error("model: scratchpad window %u is %sdrawn, against core",
+					entry->toplevel->id,
+					is_drawn(entry->toplevel) ? "" : "not ");
+			return false;
+		}
+	}
+	return true;
+}
+
 bool shale_model_check(struct shale_server *server) {
 	if (server->perf.frames_rendered > 0 && eglGetCurrentContext() == EGL_NO_CONTEXT) {
 		shale_log_error("model: the context of the renderer is not current");
@@ -163,5 +198,6 @@ bool shale_model_check(struct shale_server *server) {
 			}
 		}
 	}
-	return check_floating(server) && check_focus(server) && shale_placement_check(server);
+	return check_floating(server) && check_focus(server) && check_drawn(server) &&
+	       shale_placement_check(server);
 }

@@ -111,7 +111,9 @@ static struct shale_toplevel *front_dialog(struct shale_toplevel *toplevel) {
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
 			    !shale_toplevel_surface(child)->mapped ||
-			    !shale_toplevel_has_monitor(child) || toplevel_hidden(child)) {
+			    !shale_toplevel_has_monitor(child) || toplevel_hidden(child) ||
+			    (child->scratchpad_entry != NULL &&
+			     !shale_placement_is_visible(child))) {
 				continue;
 			}
 			struct wlr_xdg_dialog_v1 *dialog =
@@ -165,7 +167,9 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }
 
-bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+/* Core counts a window that it named itself as used only when the user chose it. */
+static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface,
+			   bool chosen) {
 	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
 	    toplevel_hidden(toplevel)) {
 		return false;
@@ -185,7 +189,9 @@ bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		toplevel = front;
 		surface = shale_toplevel_surface(front);
 	}
-	shale_placement_focus_window(toplevel);
+	if (chosen || toplevel->core_window != server->model.now.focus) {
+		shale_placement_focus_window(toplevel);
+	}
 	take_keyboard(toplevel, surface);
 	/* Successful user focus acknowledges attention, including a repeat
 	 * focus request for the already focused surface. Denied focus above
@@ -198,9 +204,13 @@ bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
 	}
 	shale_pointer_follow(server, false);
-	shale_scratchpad_follow_focus(server);
+	shale_scratchpad_update(server);
 	shale_scene_restack(server);
 	return true;
+}
+
+bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	return focus_toplevel(toplevel, surface, true);
 }
 
 /* The focused monitor and its current subspace are the ones of core. While all monitors are away
@@ -236,13 +246,12 @@ static void drop_keyboard(struct shale_server *server) {
 		shale_border_update(previous, false);
 		shale_effects_apply_toplevel(previous);
 	}
-	shale_scratchpad_follow_focus(server);
 }
 
-void shale_focus_give(struct shale_server *server) {
+static void give_keyboard(struct shale_server *server) {
 	struct shale_toplevel *held = server->focused_toplevel;
 	struct shale_toplevel *next = shale_placement_window(server, server->model.now.focus);
-	if (server->seat == NULL || server->session_locked) {
+	if (server->session_locked) {
 		return;
 	}
 	/* An open Overview or a grabbed window keeps the keyboard until there is a window for it.
@@ -251,23 +260,38 @@ void shale_focus_give(struct shale_server *server) {
 	if (next == NULL && busy && shale_monitor_showing(server, held) != NULL) {
 		return;
 	}
-	if (next == NULL || !shale_focus_toplevel(next, shale_toplevel_surface(next))) {
+	if (next == NULL || !focus_toplevel(next, shale_toplevel_surface(next), false)) {
 		drop_keyboard(server);
 	}
+}
+
+void shale_focus_give(struct shale_server *server) {
+	if (server->seat != NULL) {
+		give_keyboard(server);
+	}
+	shale_scratchpad_update(server); /* also one that waits for the keyboard shows */
+}
+
+/* A menu of X11 is no window of core: it has the keyboard while the user can see its owner. */
+static bool menu_stays(const struct shale_toplevel *menu) {
+	const struct shale_toplevel *owner = menu;
+	for (unsigned depth = 0; depth < 64 && owner != NULL && owner->core_window == 0; depth++) {
+		owner = shale_toplevel_parent(owner);
+	}
+	return owner == NULL || owner->core_window == 0 || shale_placement_is_visible(owner);
 }
 
 void shale_refocus(struct shale_server *server) {
 	shale_pointer_follow(server, false);
 	shale_focus_sync(server);
-	if (server->seat == NULL) {
-		return;
-	}
 	struct shale_toplevel *held = server->focused_toplevel;
-	/* A layer surface that has the keyboard keeps it, and so does a menu of X11. */
-	bool stays = held != NULL ? held->core_window == server->model.now.focus ||
-					(held->node == NULL && held->scratchpad_entry == NULL)
-				  : shale_layer_has_keyboard(server);
-	if (!stays) {
+	/* A layer surface that has the keyboard keeps it. */
+	bool stays = held == NULL ? server->seat != NULL && shale_layer_has_keyboard(server)
+		     : held->core_window != 0 ? held->core_window == server->model.now.focus
+					      : menu_stays(held);
+	if (stays) {
+		shale_scratchpad_update(server);
+	} else {
 		shale_focus_give(server);
 	}
 }
