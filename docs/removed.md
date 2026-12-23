@@ -1,5 +1,7 @@
 # Removed features
 
+Commits named here from before 2026-12-23 are in the branch `archive/main-before-squash`.
+
 One entry for each feature that left, newest first. The reason is in the
 [decision record](roadmap.md#decision-record). `scripts/check-removed.sh` (in `make quick`) fails
 when a name from a `Names` line is still in the tree. Use names that are specific to the feature. A word that
