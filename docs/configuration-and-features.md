@@ -167,6 +167,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `focus_follows_pointer`, `pointer_*`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
 | `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
+| `zoom.max` | At once: a screen with a higher level goes down to it |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run |
@@ -429,6 +430,7 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 | `pos` | `{x, y}` | Integer layout coordinates |
 | `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
+| `vrr` | string | Variable refresh rate: `off` (default), `on`, or `fullscreen`, only while a fullscreen window is on the screen. A screen without support gets a line in the log and no error. See `--vrr` in [the IPC page](ipc.md) |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
 | `name` | string | Stable logical output name |
@@ -513,6 +515,7 @@ Ranges are still applied by the consumer through clamping.
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
 | `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
+| `zoom.max` | number | `1` | The largest level of the zoom, 1 to 8; with 1 there is none |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
 | `underscan.right` | integer px | `0` | Right output inset |
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
@@ -711,6 +714,25 @@ window gets the rule. A mirror is black as a whole in a recording while its sour
   option is skipped, so run `shale --check-config` after an edit.
 - The title and the app ID stay in the window list. A window of the event stream says `private`, so that a bar can leave
   its title out of the picture.
+
+## Zoom
+
+A screen can show a part of itself larger. It is off until `zoom.max` is more than 1:
+
+```lua
+config("zoom.max", 8)
+bind("super+scroll_up", "shalec monitor --zoom +")
+bind("super+scroll_down", "shalec monitor --zoom -")
+bind("super+z", "shalec monitor --zoom off")
+```
+
+- What is under the pointer stays there, and the view moves when the pointer comes near its edge. The command takes the
+  focused screen, or the one that you name. Other screens do not change.
+- The cursor is part of the picture. Clicks and touches reach what the picture shows. A pen moves the pointer over the
+  whole screen, so on a pen display the tip is not at the pointer while the screen is larger.
+- A window keeps its size and does not know of it, so text gets larger and not sharper.
+- A screenshot, a recording and a mirror show the larger picture. A [private window](#private-windows) stays black in it.
+- The lock turns it off, and so does a screen that is disabled or becomes a mirror.
 
 ## CRT underscan
 

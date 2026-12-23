@@ -41,6 +41,10 @@ Two more rows record a screen of 3840x2160 with ext-image-copy-capture, one of t
 rule `capture = false`. Shale then copies what changed in each frame, with that window black: the difference of the two
 rows is the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
 
+The [zoom](configuration-and-features.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
+that moves. A frame then has a second pass, which fills the screen with the crop. Compare the first with
+the row of `nothing`. The second has no such row: without the zoom a moving pointer needs no frame of its own.
+
 | Column | What it is |
 |---|---|
 | GPU, ms per frame | `GL_EXT_disjoint_timer_query` around the render pass of SceneFX, the median frame of a turn. The upload of the new content is not in it |
@@ -49,7 +53,7 @@ rows is the cost of that copy. The recorder reads the picture into memory in bot
 | Main thread, ms per frame | As above, but with the work of the timer. For the cost of shale itself take `make bench` |
 
 The timer is `test/gpu_time.c`, which the script preloads. It is not installed, and the script stops when the driver
-has no such timer or when a frame has not exactly one render pass (two with the copy for a recorder).
+has no such timer or when a frame has not exactly one render pass (two with the copy for a recorder or with the zoom).
 
 **Is the number right?**
 
@@ -108,6 +112,15 @@ An 8x16 change of the floating window:
 2.5 GHz and half the memory clock, instead of P0 and 2.86 GHz). So 8x16 pixels under live blur cost 0.5 to 1.1 ms, and
 nothing finer can be said. The small screen took longer than the big one, 1.5 and 2.1 ms, with a third of the pixels: that
 row does not show that the time follows the area. For small changes, count the pixels.
+
+The [zoom](configuration-and-features.md#zoom), two runs of its own. Level 2 and level 8 cost the same:
+
+| Zoom | What changes | GPU, ms per frame |
+|---|---|---|
+| off | the whole floating window | 0.012 |
+| off | 8x16 pixels of it | 0.004 |
+| 2 or 8 | the whole floating window | 0.047 |
+| 2 or 8 | the pointer moves | 0.035 |
 
 ## Compare two builds
 

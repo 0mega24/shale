@@ -68,6 +68,7 @@ let
     monitors."DEL:U2720Q:ABC123" = {
       name = "desk";
       scale = 1.5;
+      vrr = "fullscreen";
       pos = [
         0
         (-1440)
@@ -223,6 +224,7 @@ let
         }
       ];
     };
+    "a refresh rate that shale does not know" = refused { monitors.a.vrr = "yes"; };
     "a fraction of a pixel in an animation" = refused { profiles.a.open.offset_dx = 0.5; };
     "an unknown setting of a scope" = refused { scopes.desk.no_such = 1; };
   };

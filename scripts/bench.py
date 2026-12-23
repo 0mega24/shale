@@ -7,6 +7,7 @@ bench.py --effects BUILD_DIR: what each effect costs the GPU"""
 import contextlib
 import itertools
 import json
+import math
 import os
 import statistics
 import subprocess
@@ -40,7 +41,8 @@ EFFECTS = {
     'all': {**OWNER, 'shadow.enabled': True, 'dim_inactive.default': .3},
     'usual profile': OWNER,
 }
-FRAMES = {'draw': 'all', 'blink': '8x16 pixels'}
+FRAMES = {'draw': 'all of ', 'blink': '8x16 pixels of ', 'move': 'the place of the pointer'}
+ZOOMS = (2, 8)
 EFFECT_SECONDS = 40
 EFFECT_DRAWS = 20  # in a turn
 
@@ -90,15 +92,15 @@ class Scene(Session):
 class EffectScene(Scene):
     """Five tiled windows and a floating one over them. The floating one draws; it has no focus, so it is dimmed."""
 
-    def __init__(self, effects, mode, shim, recorded=False, private=False):
+    def __init__(self, effects, mode, shim, recorded=False, private=False, zoom=1):
         config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in effects.items())
         config += 'config("xwayland.enabled", false)\nrule("top", {state = "floating", blur = true})\n'
         config += 'rule("w1", {capture = false})\n' if private else ''
         super().__init__(1, WINDOWS_PER_DESKTOP, config, LD_PRELOAD=str(shim))
         self.passes = self.path/'gpu_time'
         self.env['GPU_TIME_FILE'] = str(self.passes)
-        self.mode, self.recorded = mode, recorded
-        self.passes_per_frame = 2 if private else 1  # shale copies the frame for the recorder
+        self.mode, self.recorded, self.zoom, self.steps = mode, recorded, zoom, 0
+        self.passes_per_frame = 2 if private or zoom > 1 else 1  # a copy for the recorder, or the larger picture
 
     def fill(self):
         self.ipc('monitor', 'HEADLESS-1', '--mode', self.mode)
@@ -107,6 +109,24 @@ class EffectScene(Scene):
         self.ipc('node', next(w['id'] for w in self.query('--windows') if w['app_id'] == 'w0'), '-f')
         if self.recorded:
             self.client()('watch', 'HEADLESS-1', '0', '0', '1', '1')
+        if self.zoom > 1:
+            self.ipc('config', 'zoom.max', str(self.zoom))
+            self.ipc('monitor', 'HEADLESS-1', '--zoom', str(self.zoom))
+
+    def move(self, times):
+        """The pointer goes in a circle, one step in each frame. No frame callback tells of it."""
+        for _ in range(times):
+            self.steps += 1
+            angle = self.steps / 40 * 2 * math.pi
+            self.drawer('pointer', *(str(round(500 + 300 * turn(angle))) for turn in (math.cos, math.sin)), '1000', '1000')
+            self.drawer('sync')
+            time.sleep(2 / 144)
+
+    def change(self, times, name, verb):
+        if verb == 'move':
+            self.move(times)
+        else:
+            self.draw(times, verb, [name])
 
     def count(self):
         """Shale's counters and the number of passes. A recorder can ask for one more frame between the two."""
@@ -119,9 +139,9 @@ class EffectScene(Scene):
 
     def turn(self, name, verb):
         """Of the median frame: GPU ms and pixels drawn. Of the mean frame: pixels damaged and main thread ms."""
-        self.draw(6, verb, [name])  # the buffers of the screen still have the damage of the turn before
+        self.change(6, name, verb)  # the buffers of the screen still have the damage of the turn before
         (perf, seen), cpu = self.count(), self.cost()[0]
-        self.draw(EFFECT_DRAWS, verb, [name])
+        self.change(EFFECT_DRAWS, name, verb)
         cpu, (after, end) = self.cost()[0] - cpu, self.count()
         drawn = after['frames_rendered'] - perf['frames_rendered']
         passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:end]]
@@ -201,8 +221,10 @@ def effects(build):
     scenes['usual profile', small] = EffectScene(OWNER, small, shim)
     scenes['nothing, recorded', huge] = EffectScene(PLAIN, huge, shim, recorded=True)
     scenes['nothing, recorded, a window has capture=false', huge] = EffectScene(PLAIN, huge, shim, recorded=True, private=True)
-    rows = [(*scene, 'top') for scene in scenes] + [('usual profile', big, 'w0')]
-    cells = {(row, verb): [] for row in rows for verb in FRAMES}
+    cells = {((*scene, 'top'), verb): [] for scene in scenes for verb in ('draw', 'blink')}
+    cells |= {(('usual profile', big, 'w0'), verb): [] for verb in ('draw', 'blink')}
+    scenes |= {(f'nothing, zoom {level}', big): EffectScene(PLAIN, big, shim, zoom=level) for level in ZOOMS}
+    cells |= {((f'nothing, zoom {level}', big, 'top'), verb): [] for level in ZOOMS for verb in ('draw', 'move')}
     with contextlib.ExitStack() as stack:
         def start(scene):
             stack.enter_context(scene)
@@ -219,8 +241,8 @@ def effects(build):
           '|---|---|---|---|---|---|---|')
     for ((name, mode, window), verb), turns in cells.items():
         gpu, pixels, damaged, cpu = (min(column) for column in zip(*turns))
-        where = 'a tile' if window == 'w0' else 'the floating window'
-        print(f'| {name} | {mode.split("@")[0]} | {FRAMES[verb]} of {where} | {gpu:.3f} | {damaged:.0f} | {pixels:.0f} | {cpu:.3f} |')
+        where = '' if verb == 'move' else 'a tile' if window == 'w0' else 'the floating window'
+        print(f'| {name} | {mode.split("@")[0]} | {FRAMES[verb]}{where} | {gpu:.3f} | {damaged:.0f} | {pixels:.0f} | {cpu:.3f} |')
     print(f'\n{len(turns)} turns of {EFFECT_DRAWS} frames')
 
 

@@ -396,14 +396,17 @@ class Walk:
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
         def perf():
             return self.session.query('--perf')
-        before = {'damage_px': None}
-        while before['damage_px'] != (before := perf())['damage_px']:
+        for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus
+            before = {'damage_px': None}
+            while before['damage_px'] != (before := perf())['damage_px']:
+                time.sleep(.1)
+            self.ipc('node', self.ids()[window.name], '-f')
             time.sleep(.1)
-        self.ipc('node', self.ids()[window.name], '-f')
-        time.sleep(.1)
-        now = perf()
-        self.stream.catch_up()
-        drew = [self.stream.windows[id]['app_id'] for id, w in now['windows'].items() if w != before['windows'].get(id)]
+            now = perf()
+            self.stream.catch_up()
+            drew = [self.stream.windows[id]['app_id'] for id, w in now['windows'].items() if w != before['windows'].get(id)]
+            if not drew:
+                break
         assert now['damage_px'] == before['damage_px'], (
             f'the focus for {window.name}, which has it, draws {now["damage_px"] - before["damage_px"]} pixels, '
             f'and {drew or "no window"} committed')

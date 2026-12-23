@@ -9,6 +9,7 @@
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
 #include <wlr/render/allocator.h>
+#include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -276,6 +277,10 @@ static bool commit_enabled(struct shale_output *output, bool enabled, bool with_
 			 &(struct shale_output_config){.width = output->wake_width,
 						       .height = output->wake_height,
 						       .refresh_mhz = output->wake_refresh_mhz});
+		if (output->wlr_output->adaptive_sync_supported && shale_vrr_is_active(output)) {
+			/* The mode could fail with it. The next frame gets it back. */
+			wlr_output_state_set_adaptive_sync_enabled(&state, false);
+		}
 	}
 	bool ok = wlr_output_commit_state(output->wlr_output, &state);
 	wlr_output_state_finish(&state);
@@ -479,6 +484,7 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 		}
 	}
 	if (!enabled) {
+		shale_zoom_off(output);
 		if (output->monitor != NULL) {
 			struct shale_monitor *monitor = output->monitor;
 			snprintf(output->name, sizeof(output->name), "%s", monitor->name);
@@ -548,6 +554,24 @@ static void keep_mode(struct shale_output *output, const struct wlr_output_state
 	}
 }
 
+/* A mode is worth more than a variable refresh rate. The next frame tries to get that again. */
+static bool test_states(struct shale_server *server, struct wlr_backend_output_state *states,
+			size_t count) {
+	if (wlr_backend_test(server->backend, states, count)) {
+		return true;
+	}
+	bool changed = false;
+	for (size_t i = 0; i < count; i++) {
+		const struct shale_output *output = shale_output_from_wlr(server, states[i].output);
+		if (output != NULL && output->wlr_output->adaptive_sync_supported &&
+		    shale_vrr_is_active(output)) {
+			wlr_output_state_set_adaptive_sync_enabled(&states[i].base, false);
+			changed = true;
+		}
+	}
+	return changed && wlr_backend_test(server->backend, states, count);
+}
+
 /* wlroots takes a scale and a transform for a dark output, but a mode only together with the power.
  * So the test has both, and the mode waits until the output wakes. */
 bool shale_output_commit_states(struct shale_server *server,
@@ -563,7 +587,7 @@ bool shale_output_commit_states(struct shale_server *server,
 			wlr_output_state_set_enabled(state, true);
 		}
 	}
-	if (server->backend == NULL || !wlr_backend_test(server->backend, states, count)) {
+	if (server->backend == NULL || !test_states(server, states, count)) {
 		return false;
 	}
 	if (test_only) {
@@ -572,14 +596,15 @@ bool shale_output_commit_states(struct shale_server *server,
 	for (size_t i = 0; i < count; i++) {
 		struct wlr_output_state *state = &states[i].base;
 		struct shale_output *output = shale_output_from_wlr(server, states[i].output);
+		if (output != NULL && (state->committed & WLR_OUTPUT_STATE_MODE) != 0) {
+			output->vrr_refused = false;
+		}
 		if (!stays_dark(output, state)) {
 			continue;
 		}
 		if ((state->committed & WLR_OUTPUT_STATE_MODE) != 0) {
 			keep_mode(output, state);
 		}
-		/* shortcut: adaptive sync is dropped here, keep it too when shale has a setting for
-		 * it. */
 		state->committed &= ~(uint32_t)(WLR_OUTPUT_STATE_ENABLED | WLR_OUTPUT_STATE_MODE |
 						WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED);
 	}
@@ -680,6 +705,11 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			}
 		}
 	}
+	for (size_t i = 0; i < count; i++) {
+		if (configs[i].has_vrr) {
+			shale_vrr_set(outputs[i], configs[i].vrr);
+		}
+	}
 	shale_mirror_overlap_reconcile(server);
 	return true;
 }
@@ -758,7 +788,11 @@ static bool wants_tearing(struct shale_output *output) {
 	return false;
 }
 static bool commit_scene(struct shale_output *output) {
-	if (!wants_tearing(output) || !wlr_backend_is_drm(output->wlr_output->backend)) {
+	if (output->zoom > 1) {
+		return shale_zoom_commit(output);
+	}
+	bool tears = wants_tearing(output) && wlr_backend_is_drm(output->wlr_output->backend);
+	if (!tears && !shale_vrr_update(output)) {
 		return wlr_scene_output_commit(output->scene_output, NULL);
 	}
 	if (!wlr_scene_output_needs_frame(output->scene_output)) {
@@ -768,14 +802,14 @@ static bool commit_scene(struct shale_output *output) {
 	wlr_output_state_init(&state);
 	bool ok = wlr_scene_output_build_state(output->scene_output, &state, NULL);
 	if (ok) {
-		state.tearing_page_flip = true;
-		if (!wlr_output_test_state(output->wlr_output, &state)) {
+		state.tearing_page_flip = tears;
+		if (tears && !wlr_output_test_state(output->wlr_output, &state)) {
 			state.tearing_page_flip = false;
 		}
-		ok = wlr_output_commit_state(output->wlr_output, &state);
+		ok = shale_vrr_commit(output, &state);
 		if (!ok && state.tearing_page_flip) {
 			state.tearing_page_flip = false;
-			ok = wlr_output_commit_state(output->wlr_output, &state);
+			ok = shale_vrr_commit(output, &state);
 		}
 	}
 	wlr_output_state_finish(&state);
@@ -866,6 +900,30 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	shale_output_retry_frame(output);
 }
 
+void shale_output_redraw(struct shale_output *output) {
+	struct shale_server *server = output->server;
+	struct wlr_box box;
+	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
+	struct wlr_scene_rect *rect = wlr_scene_rect_create(&server->scene->tree, box.width,
+							    box.height, (float[4]){0, 0, 0, 0});
+	if (rect != NULL) {
+		wlr_scene_node_set_position(&rect->node, box.x, box.y);
+		wlr_scene_node_destroy(&rect->node);
+	}
+}
+
+bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
+				  int width, int height) {
+	if (*chain != NULL && (*chain)->width == width && (*chain)->height == height) {
+		return true;
+	}
+	wlr_swapchain_destroy(*chain);
+	*chain = output->swapchain != NULL ? wlr_swapchain_create(output->allocator, width, height,
+								  &output->swapchain->format)
+					   : NULL;
+	return *chain != NULL;
+}
+
 static int retry_timer_cb(void *data) {
 	struct shale_output *output = data;
 	output->retry_waits = false;
@@ -950,6 +1008,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	shale_session_lock_output_finish(output);
 	shale_mirror_output_finish(output);
 	shale_private_output_finish(output);
+	wlr_swapchain_destroy(output->zoom_swapchain);
 	if (output->retry_timer != NULL) {
 		wl_event_source_remove(output->retry_timer);
 	}
@@ -1047,6 +1106,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_output *output = shale_xcalloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
+	output->zoom = 1;
 
 	output->frame.notify = output_frame;
 	wl_signal_add(&wlr_output->events.frame, &output->frame);

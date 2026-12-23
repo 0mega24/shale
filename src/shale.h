@@ -948,6 +948,12 @@ struct shale_layer_surface {
 	struct wl_listener destroy;
 };
 
+enum shale_vrr {
+	SHALE_VRR_OFF,
+	SHALE_VRR_ON,
+	SHALE_VRR_FULLSCREEN, /* while a fullscreen window is on the screen */
+};
+
 struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
@@ -998,6 +1004,15 @@ struct shale_output {
 	pixman_region32_t private_region;    /* what is black in the last picture */
 	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
+
+	/* How much larger the screen shows a part of itself, 1 for not, and the top left corner of
+	 * that part in its logical pixels. The swapchain has the picture before that. */
+	double zoom;
+
+	struct shale_dpoint zoom_corner;
+	struct wlr_swapchain *zoom_swapchain;
+	bool zoom_frame; /* the commit that runs has the large picture */
+
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener needs_frame;
@@ -1017,6 +1032,10 @@ struct shale_output {
 
 	/* The mode that a dark output gets when it wakes. Without a width there is none. */
 	int wake_width, wake_height, wake_refresh_mhz;
+
+	enum shale_vrr vrr; /* the setting */
+	bool vrr_wanted;    /* at the last frame */
+	bool vrr_refused;   /* no new try until the setting, the mode or vrr_wanted changes */
 };
 
 struct shale_output_config {
@@ -1026,6 +1045,8 @@ struct shale_output_config {
 	double scale;
 	bool has_transform;
 	enum wl_output_transform transform;
+	bool has_vrr;
+	enum shale_vrr vrr;
 	bool has_enabled;
 	bool enabled;
 	bool has_position;
@@ -1262,6 +1283,22 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 					  const struct ipc_selector *sel);
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
 const char *shale_output_transform_name(enum wl_output_transform transform);
+
+/* src/vrr.c */
+struct shale_vrr_state {
+	bool supported, active;
+	uint8_t setting; /* enum shale_vrr: a part of a stream record can have no padding */
+};
+_Static_assert(sizeof(struct shale_vrr_state) == 3, "padding");
+/* All zero for NULL. */
+struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output);
+bool shale_vrr_is_active(const struct shale_output *output);
+/* The next frame changes the rate. */
+bool shale_vrr_update(struct shale_output *output);
+/* The commit of a frame, with the change. When the screen refuses that, without it. */
+bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *state);
+void shale_vrr_set(struct shale_output *output, enum shale_vrr setting);
+
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
 void shale_fx_blur_configure(struct shale_server *server);
@@ -1358,6 +1395,20 @@ struct shale_desktop *shale_placement_last_desktop(struct shale_server *server);
 struct shale_monitor *shale_placement_focused(struct shale_server *server);
 bool shale_placement_check(struct shale_server *server);
 
+/* Both say what is wrong, or NULL. */
+const char *shale_zoom_set(struct shale_output *output, double level);
+const char *shale_zoom_step(struct shale_output *output, int steps);
+void shale_zoom_off(struct shale_output *output);
+void shale_zoom_configure(struct shale_server *server);
+/* The pointer moved: the view goes along. */
+void shale_zoom_follow(struct shale_server *server);
+/* From a place on the glass to the one that shows there, both in the logical pixels of the screen.
+ */
+struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
+/* From the pixels of the scene to those of the frame that is committed now. */
+void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
+bool shale_zoom_commit(struct shale_output *output);
+
 void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
@@ -1376,6 +1427,11 @@ void shale_mirror_overlap_reconcile(struct shale_server *server);
 /* Reschedules a frame after a rejected commit, backing off up to 1s so a
  * lost DRM master or a rejected state cannot spin the compositor. */
 void shale_output_retry_frame(struct shale_output *output);
+/* Draws the whole screen again, for its viewers too. */
+void shale_output_redraw(struct shale_output *output);
+/* A swapchain of this size with buffers like those of the screen. */
+bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
+				  int width, int height);
 void shale_output_commit_succeeded(struct shale_output *output);
 /* Sends `closed` to every layer surface on `output`. */
 void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);
@@ -1476,6 +1532,7 @@ enum shale_monitor_profile_field {
 	MON_PROFILE_MODE,
 	MON_PROFILE_SCALE,
 	MON_PROFILE_TRANSFORM,
+	MON_PROFILE_VRR,
 	MON_PROFILE_ENABLED,
 	MON_PROFILE_NAME,
 	MON_PROFILE_CONFIG,
@@ -1486,6 +1543,7 @@ struct shale_monitor_profile_value {
 	int width, height, refresh_mhz;
 	double scale;
 	enum wl_output_transform transform;
+	enum shale_vrr vrr;
 	bool enabled;
 	char str[128];
 	char key[128];

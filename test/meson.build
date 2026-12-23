@@ -468,10 +468,13 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_VRR_SO': shared_library('fake_vrr', 'fake_vrr.c', dependencies: [wlroots, wayland_server]),
                         'SCREEN_MEMORY_SO': shared_library('screen_memory', 'screen_memory.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_INPUT_SO': shared_library('fake_input', 'fake_input.c', 'fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
+      contract_tests += {'name': 'vrr', 'prog': 'contract/vrr.py', 'bins': ['WAYLAND_CLIENT_BIN', 'FAKE_VRR_SO'],
+                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endif
     contract_tests += {'name': 'stream_commands', 'prog': 'contract/stream_commands.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
@@ -492,10 +495,11 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'appears', 'moves', 'shapes', 'zoom', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
+    contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}

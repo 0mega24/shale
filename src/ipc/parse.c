@@ -633,6 +633,14 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			act->kind = MACT_TRANSFORM;
 			act->transform = transform;
 			i++;
+		} else if (strcmp(a, "--vrr") == 0) {
+			i++;
+			if (i >= argc || !ipc_value_of(ipc_vrr_settings, argv[i], &act->vrr)) {
+				snprintf(err, errlen, "--vrr requires off, on or fullscreen");
+				return false;
+			}
+			act->kind = MACT_VRR;
+			i++;
 		} else if (strcmp(a, "--enabled") == 0) {
 			i++;
 			if (i >= argc ||
@@ -655,6 +663,25 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			act->kind = MACT_MIRROR;
 			act->enabled = strcmp(argv[i], "off") != 0;
 			if (act->enabled && !parse_selector(argv[i], &act->sel, err, errlen)) {
+				return false;
+			}
+			i++;
+		} else if (strcmp(a, "--zoom") == 0) {
+			static const char usage[] = "--zoom requires +, -, off or a number from 1";
+			if (!take_arg(argc, &i, usage, err, errlen)) {
+				return false;
+			}
+			act->kind = MACT_ZOOM;
+			char *end = NULL;
+			if ((argv[i][0] == '+' || argv[i][0] == '-') && argv[i][1] == '\0') {
+				act->x = argv[i][0] == '+' ? 1 : -1;
+				i++;
+				out->action_count++;
+				continue;
+			}
+			act->scale = strcmp(argv[i], "off") == 0 ? 1 : strtod(argv[i], &end);
+			if (end != NULL && (end == argv[i] || *end != '\0' || !(act->scale >= 1))) {
+				snprintf(err, errlen, "%s, got '%s'", usage, argv[i]);
 				return false;
 			}
 			i++;

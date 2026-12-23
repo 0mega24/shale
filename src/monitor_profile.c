@@ -94,7 +94,7 @@ bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *
 				      const struct shale_monitor_profile_value *b) {
 	return a->field == b->field && a->x == b->x && a->y == b->y && a->width == b->width &&
 	       a->height == b->height && a->refresh_mhz == b->refresh_mhz && a->scale == b->scale &&
-	       a->transform == b->transform && a->enabled == b->enabled &&
+	       a->transform == b->transform && a->vrr == b->vrr && a->enabled == b->enabled &&
 	       strcmp(a->str, b->str) == 0 && strcmp(a->key, b->key) == 0 &&
 	       strcmp(a->value, b->value) == 0;
 }
@@ -120,6 +120,10 @@ bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value
 	case MON_PROFILE_TRANSFORM:
 		config->has_transform = true;
 		config->transform = v->transform;
+		return true;
+	case MON_PROFILE_VRR:
+		config->has_vrr = true;
+		config->vrr = v->vrr;
 		return true;
 	case MON_PROFILE_ENABLED:
 		config->has_enabled = true;
@@ -169,6 +173,10 @@ bool shale_monitor_profile_start_config(struct shale_output *output,
 		config->has_transform = wlr_output->transform == v->transform;
 		config->transform = WL_OUTPUT_TRANSFORM_NORMAL;
 		return config->has_transform;
+	case MON_PROFILE_VRR:
+		config->has_vrr = output->vrr == v->vrr;
+		config->vrr = SHALE_VRR_OFF;
+		return config->has_vrr;
 	case MON_PROFILE_ENABLED:
 		config->has_enabled = !v->enabled && !wlr_output->enabled;
 		config->enabled = true;
@@ -202,7 +210,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	}
 	if (apply_output_state &&
 	    (config.has_position || config.has_mode || config.has_scale || config.has_transform ||
-	     config.has_enabled) &&
+	     config.has_vrr || config.has_enabled) &&
 	    !shale_output_configure(server, output, &config, err, errlen)) {
 		return false;
 	}
@@ -233,6 +241,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 		case MON_PROFILE_MODE:
 		case MON_PROFILE_SCALE:
 		case MON_PROFILE_TRANSFORM:
+		case MON_PROFILE_VRR:
 		case MON_PROFILE_ENABLED:
 			break;
 		}

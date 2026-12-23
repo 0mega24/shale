@@ -818,6 +818,16 @@
    "type": "bool",
    "default": "true",
    "help": "Start/stop Xwayland; global-only"
+  },
+  {
+   "key": "zoom.max",
+   "type": "double",
+   "default": "1",
+   "help": "The largest level of the zoom, 1 to 8; with 1 there is none",
+   "range": [
+    1.0,
+    8.0
+   ]
   }
  ],
  "rules": [

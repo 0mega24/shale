@@ -56,6 +56,7 @@ static const struct default_kv defaults[] = {
     {"render.allow_tearing", "false", CONFIG_BOOL},
     {"cursor.theme", "", CONFIG_STRING},
     {"cursor.size", "24", CONFIG_CURSOR_SIZE},
+    {"zoom.max", "1", CONFIG_DOUBLE},
     {"underscan.top", "0", CONFIG_INT},
     {"underscan.right", "0", CONFIG_INT},
     {"underscan.bottom", "0", CONFIG_INT},
@@ -162,11 +163,17 @@ static const struct number_range {
 	const char *key;
 	double min, max;
 } ranges[] = {
-    {"keyboard.repeat_rate", 0, 1000},	{"keyboard.repeat_delay_ms", 0, 60000},
-    {"input.accel_speed", -1, 1},	{"input.scroll_speed", 0, 100},
-    {"border_width", 0, 10000},		{"window_gap", 0, 10000},
-    {"window_gap_inner", 0, 10000},	{"shadow.offset_x", -10000, 10000},
-    {"shadow.offset_y", -10000, 10000}, {"preview.max_fps", 1, 1000},
+    {"keyboard.repeat_rate", 0, 1000},
+    {"keyboard.repeat_delay_ms", 0, 60000},
+    {"input.accel_speed", -1, 1},
+    {"input.scroll_speed", 0, 100},
+    {"border_width", 0, 10000},
+    {"window_gap", 0, 10000},
+    {"window_gap_inner", 0, 10000},
+    {"shadow.offset_x", -10000, 10000},
+    {"shadow.offset_y", -10000, 10000},
+    {"preview.max_fps", 1, 1000},
+    {"zoom.max", 1, 8},
 };
 
 /* The words of the settings and rule options that take one of a few, also for the Nix enums. */
@@ -598,6 +605,9 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	}
 	if (key == NULL || strncmp(key, "underscan.", 10) == 0) {
 		shale_layer_configure_all(server);
+	}
+	if (key == NULL || strcmp(key, "zoom.max") == 0) {
+		shale_zoom_configure(server);
 	}
 	shale_tree_relayout(server);
 	shale_effects_apply_all(server);

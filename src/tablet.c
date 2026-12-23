@@ -176,6 +176,9 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	}
 	wlr_cursor_map_input_to_output(s->cursor, &t->tablet->wlr_tablet->base, mapped);
 	wlr_cursor_warp_absolute(s->cursor, &t->tablet->wlr_tablet->base, x, y);
+	/* shortcut: a pen display needs shale_zoom_point here, but nothing tells it from a tablet
+	 * without a screen. A setting when somebody has one. */
+	shale_zoom_follow(s);
 	if (shale_cursor_mode_motion(s, time)) {
 		return NULL;
 	}
