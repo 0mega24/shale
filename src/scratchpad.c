@@ -166,7 +166,8 @@ static struct shale_scratchpad_entry *find_for_profile(struct shale_server *serv
 	return NULL;
 }
 
-static void hide_all_except(struct shale_server *server, struct shale_toplevel *except) {
+/* A scratchpad window shows only while it has the keyboard or waits for it. */
+void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except) {
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (entry->toplevel != except && entry->toplevel->scene_tree->node.enabled) {
@@ -198,7 +199,7 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 }
 
 static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
-	hide_all_except(server, toplevel);
+	shale_scratchpad_hide_others(server, toplevel);
 	/* Resolve the target before the show animation captures its box. */
 	position_entry(server, toplevel, true);
 	shale_toplevel_set_visible(toplevel, true);

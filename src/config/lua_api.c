@@ -367,6 +367,7 @@ static const struct lua_api {
 	keep_fn keep;
 } lua_apis[] = {
     {"bind", shale_lua_call_bind, shale_lua_keep_bind},
+    {"gesture", shale_lua_call_gesture, shale_lua_keep_bind},
     {"on", shale_lua_call_on, NULL},
     {"plugin", shale_lua_call_plugin, NULL},
     {"rule", shale_lua_call_rule, NULL},

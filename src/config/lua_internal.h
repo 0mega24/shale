@@ -268,6 +268,7 @@ void shale_lua_register_api(lua_State *L);
 /* lua_bind.c */
 void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);
 int shale_lua_call_bind(lua_State *L);
+int shale_lua_call_gesture(lua_State *L);
 void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern);
 void shale_lua_keep_rules(struct shale_lua_pending *pending);
 const struct lua_pending_bind *shale_lua_find_bind(const struct shale_lua_pending *set,
