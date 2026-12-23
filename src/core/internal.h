@@ -81,6 +81,11 @@ static inline bool shale_window_is_tiled(const struct shale_window *window) {
 bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool opens);
 bool shale_node_insert_beside(struct shale_model *model, struct shale_window *window,
 			      shale_id target, enum shale_direction side);
+/* The cell is open and has room for a new cell beside it. */
+bool shale_node_takes_neighbor(const struct shale_model *model, const struct shale_section *section,
+			       shale_id cell);
+bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *window,
+			       shale_id cell);
 bool shale_node_can_insert_beside(const struct shale_model *model,
 				  const struct shale_window *window,
 				  const struct shale_window *target, enum shale_direction side);

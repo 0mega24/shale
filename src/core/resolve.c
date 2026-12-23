@@ -217,7 +217,7 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	}
 	place->box = box;
 	struct shale_box parts[2];
-	if (node->window != 0) {
+	if (node->child[0] == 0) {
 		if (node->preselected) {
 			bool stacked = shale_direction_is_stacked(node->preselect_direction);
 			bool first = shale_direction_is_first(node->preselect_direction);
@@ -229,10 +229,9 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 			place->preselection = parts[first ? 0 : 1];
 			box = parts[first ? 1 : 0];
 		}
-		tiling->result->windows[shale_id_row(node->window)].box = box;
-		return;
-	}
-	if (shale_node_is_empty(node)) {
+		if (node->window != 0) {
+			tiling->result->windows[shale_id_row(node->window)].box = box;
+		}
 		return;
 	}
 	const struct shale_node_place *nodes = tiling->result->nodes;

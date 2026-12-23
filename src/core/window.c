@@ -377,6 +377,23 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 	return true;
 }
 
+bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell) {
+	struct shale_window *window = shale_window_find(model, id);
+	const struct shale_section *section = shale_node_find_section(model, cell);
+	if (window == NULL || section == NULL || !shale_window_is_tiled(window) ||
+	    window->node == cell || !shale_node_takes_neighbor(model, section, cell) ||
+	    !shale_table_has_room(&model->nodes, 2)) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	enter_section(model, window, section->id);
+	shale_model_update(model); /* its old cell is gone, which can change the longer side */
+	shale_node_insert_next_to(model, window, cell);
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	return true;
+}
+
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction) {
 	const struct shale_window *window = shale_window_find(model, id);
@@ -491,29 +508,4 @@ bool shale_section_rotate_windows(struct shale_model *model, shale_id id, bool f
 	bool moved = rotate_cells(model, section->root, forward, &last);
 	shale_model_update(model); /* a preselection can end without a move */
 	return moved;
-}
-
-bool shale_window_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
-			    double ratio) {
-	const struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || !shale_window_is_tiled(window) || !(ratio >= 0 && ratio <= 1)) {
-		return false;
-	}
-	struct shale_node *node = shale_node_find(model, window->node);
-	node->preselected = true;
-	node->preselect_direction = side;
-	node->preselect_ratio = ratio;
-	shale_model_update(model);
-	return true;
-}
-
-bool shale_window_cancel_preselect(struct shale_model *model, shale_id id) {
-	const struct shale_window *window = shale_window_find(model, id);
-	struct shale_node *node = window != NULL ? shale_node_find(model, window->node) : NULL;
-	if (node == NULL || !node->preselected) {
-		return false;
-	}
-	node->preselected = false;
-	shale_model_update(model);
-	return true;
 }
