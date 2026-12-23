@@ -225,6 +225,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				if (!shale_toplevel_has_screen(n->client)) {
 					return resp_err("monitor has no output");
 				}
+				shale_toplevel_show_for_focus(n->client);
 				shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
 			} else if (shale_is_leaf(n)) {
 				struct shale_desktop *d = shale_node_owning_desktop(server, n);

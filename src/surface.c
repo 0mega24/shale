@@ -1916,7 +1916,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    top->scene_tree->node.enabled && (!d || !d->monitor || d->monitor->desk == d)) {
 		return true;
 	}
-	shale_toplevel_set_minimized(top, false);
+	shale_toplevel_show_for_focus(top);
 	if (d && d->monitor) {
 		if (d->monitor->desk != d) {
 			shale_desktop_focus(s, d);
@@ -2031,17 +2031,18 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_desktop_focus(toplevel->server, owner);
 		allow_focus = true;
 	}
-	/* Under a fullscreen window nobody sees it: it waits there, also when a launcher gave it an
-	 * activation token. */
-	bool covered =
-	    toplevel->node != NULL && shale_toplevel_covered_by(toplevel->server, toplevel) != NULL;
-	if (allow_focus && !covered &&
+	/* Under a fullscreen window, or with a hidden rule, nobody sees it: it waits there, also
+	 * when a launcher gave it an activation token. */
+	bool unseen = toplevel->node != NULL &&
+		      ((toplevel->node->flags & NODE_FLAG_HIDDEN) ||
+		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
+	if (allow_focus && !unseen &&
 	    (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending) {
 		toplevel->activation_pending = false;
-		if (covered || !shale_toplevel_activate_visible(toplevel)) {
+		if (unseen || !shale_toplevel_activate_visible(toplevel)) {
 			toplevel->activation_urgent = true;
 		}
 	}

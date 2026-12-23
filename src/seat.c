@@ -434,8 +434,30 @@ bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {
 	return m == NULL || shale_monitor_live(m);
 }
 
+static bool toplevel_hidden(struct shale_toplevel *toplevel) {
+	return toplevel->node != NULL && (toplevel->node->flags & NODE_FLAG_HIDDEN);
+}
+
+void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	struct shale_desktop *desktop = shale_toplevel_desktop(toplevel);
+	if (!toplevel_hidden(toplevel) || desktop == NULL ||
+	    !shale_monitor_live(desktop->monitor) || server->session_locked ||
+	    shale_layer_focus_exclusive(server)) {
+		return;
+	}
+	shale_toplevel_set_minimized(toplevel, false);
+	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
+	struct shale_event e = {.type = EVENT_NODE_FLAG,
+				.monitor_id = desktop->monitor->id,
+				.desktop_id = desktop->id,
+				.node_id = toplevel->node->id,
+				.str_val = "hidden"};
+	shale_ipc_emit(server, &e);
+}
+
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
-	if (toplevel == NULL || !shale_toplevel_has_screen(toplevel)) {
+	if (toplevel == NULL || !shale_toplevel_has_screen(toplevel) || toplevel_hidden(toplevel)) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -460,7 +482,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
 			    !shale_toplevel_surface(child)->mapped ||
-			    !shale_toplevel_has_screen(child)) {
+			    !shale_toplevel_has_screen(child) || toplevel_hidden(child)) {
 				continue;
 			}
 			struct wlr_xdg_dialog_v1 *dialog =
