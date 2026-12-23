@@ -156,6 +156,13 @@ class Stage(Session):
         self.hand.events.remove(line)
         return line.removeprefix(start)
 
+    def still(self):
+        """No monitor draws any more."""
+        before, end = None, time.monotonic() + HANG
+        while before != (before := self.query('--perf')['monitors']):
+            assert time.monotonic() < end, f'a monitor draws for {HANG} s'
+            time.sleep(.2)
+
     def in_buffer(self, monitor, x, y, w, h):
         """An area of the layout in the memory of the monitor."""
         found = next(m for m in self.query('-M', '--json') if m['connector'] == monitor)

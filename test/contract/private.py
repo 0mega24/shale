@@ -62,12 +62,6 @@ class Monitors(Stage):
         got = self.pictures(monitor, *area)
         assert set(got.values()) == {picture}, f'{what}: {area} of the picture is {got}, not {picture}'
 
-    def still(self):
-        """No monitor draws any more."""
-        before = None
-        while before != (before := self.query('--perf')['monitors']):
-            time.sleep(.2)
-
     def box(self, name, dx=0, dy=0, w=20, h=20):
         x, y = self.at(name, dx, dy)
         return x, y, w, h

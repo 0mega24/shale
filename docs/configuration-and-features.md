@@ -170,6 +170,8 @@ goes to its default in the same way. A line that is the same as before does noth
 | `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
 | `zoom.max` | At once: a monitor with a higher level goes down to it |
+| `zoom.duration_ms`, `zoom.curve` | Next new level; a move that runs goes on with its old values |
+| `zoom.follow`, `zoom.smoothing` | At once |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run |
@@ -518,6 +520,10 @@ Ranges are still applied by the consumer through clamping.
 | --- | --- | --- | --- |
 | `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
 | `zoom.max` | number | `1` | The largest level of the zoom, 1 to 8; with 1 there is none |
+| `zoom.duration_ms` | integer ms | `0` | How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once |
+| `zoom.curve` | curve | `ease-out` | How the zoom goes to a new level, with the values of `animation.curve` |
+| `zoom.follow` | `edge`, `center` | `edge` | What the zoom shows: it moves when the pointer is near its edge, or keeps the pointer in the middle |
+| `zoom.smoothing` | integer ms | `0` | How long the zoom takes to come after the pointer, 0 to 10000; `0`: it moves with it |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
 | `underscan.right` | integer px | `0` | Right output inset |
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
@@ -727,11 +733,22 @@ bind("super+z", "shalec monitor --zoom off")
 
 - What is under the pointer stays there, and the view moves when the pointer comes near its edge. The command takes the
   focused monitor, or the one that you name. Other monitors do not change.
+- By default each change is there at once. These lines make it smooth:
+
+  ```lua
+  config("zoom.duration_ms", 200)   -- to a new level
+  config("zoom.smoothing", 300)     -- the view glides after the pointer
+  config("zoom.follow", "center")   -- and keeps it in the middle
+  ```
+
+  A held key or a wheel goes on without a stop: each new level starts from where the picture is, with its speed. For a
+  slow, calm picture take 1500 for both. The view is never so late that the pointer leaves it, so a fast pointer pulls it.
 - The cursor is part of the picture. Clicks and touches reach what the picture shows. A pen moves the pointer over the
   whole monitor, so on a pen display the tip is not at the pointer while the monitor is larger.
 - A window keeps its size and does not know of it, so text gets larger and not sharper.
 - A screenshot, a recording and a mirror show the larger picture. A [private window](#private-windows) stays black in it.
-- The lock turns it off, and so does a monitor that is disabled or becomes a mirror.
+- A capture of a window does not have the zoom. To record without it, capture the window.
+- The lock turns it off at once, and so does a monitor that is disabled or becomes a mirror.
 
 ## CRT underscan
 

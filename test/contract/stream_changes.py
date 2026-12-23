@@ -77,6 +77,8 @@ ROWS = [
     ('config zoom.max 4', {}),
     ('monitor far --zoom 2.5', {'right': {'zoom': 2.5}}),
     ('monitor far --zoom +', {'right': {'zoom': 3.0}}),
+    ('config zoom.duration_ms 300', {}),  # one change for the whole move
+    ('monitor far --zoom 4', {'right': {'zoom': 4.0}}),
     ('config zoom.max 1', {'right': {'zoom': 1.0}}),
     # The left one is the primary when the config names none.
     ('monitor HEADLESS-1 --pos 0,0', {}),

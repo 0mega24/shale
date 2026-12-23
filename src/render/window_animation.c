@@ -476,6 +476,9 @@ bool shale_animation_tick(struct shale_server *server) {
 	if (shale_workspace_swipe_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
+	if (shale_zoom_tick(server, ctx.now)) {
+		ctx.any_active = true;
+	}
 	if (shale_overview_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}

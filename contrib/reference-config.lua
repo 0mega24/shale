@@ -288,6 +288,14 @@ config({
     ["xwayland.enabled"] = true,
 
     -- zoom
+    -- curve: How the zoom goes to a new level, with the values of `animation.curve`
+    ["zoom.curve"] = "ease-out",
+    -- integer ms: How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once
+    ["zoom.duration_ms"] = 0,
+    -- `edge`, `center`: What the zoom shows: it moves when the pointer is near its edge, or keeps the pointer in the middle
+    ["zoom.follow"] = "edge",
     -- number: The largest level of the zoom, 1 to 8; with 1 there is none
     ["zoom.max"] = 1,
+    -- integer ms: How long the zoom takes to come after the pointer, 0 to 10000; `0`: it moves with it
+    ["zoom.smoothing"] = 0,
 })

@@ -37,7 +37,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: Exposé and window switcher with live previews.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in.
-- Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer.
+- Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Wayland protocols: including session lock, screencopy,
   image-copy capture, DMA-BUF export, security context, xdg-activation, foreign toplevel,
   ext-workspace, tablet, pointer constraints, input methods, DRM lease, tearing control,

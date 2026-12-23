@@ -11,6 +11,18 @@ struct ipc_selector;
 struct wlr_backend_output_state;
 struct wlr_drm_lease_request_v1;
 
+/* A value that goes to another one in a time. */
+struct shale_ramp {
+	double from, to;
+	uint32_t start_ms, duration_ms;
+	struct shale_curve curve;
+};
+
+/* A value that something pulls. */
+struct shale_spring {
+	double at, speed; /* in a ms */
+};
+
 /* It stays when its output leaves, with its id and its settings. */
 struct shale_monitor {
 	struct shale_server *server;
@@ -97,13 +109,13 @@ struct shale_output {
 	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 
-	/* How much larger the monitor shows a part of itself, 1 for not, and the top left corner of
-	 * that part in its logical pixels. The swapchain has the picture before that. */
-	double zoom;
-
-	struct shale_dpoint zoom_corner;
-	struct wlr_swapchain *zoom_swapchain;
-	bool zoom_frame; /* the commit that runs has the large picture */
+	double zoom, zoom_to;	     /* how much larger a part shows now, 1 for not; the goal */
+	struct shale_ramp zoom_ramp; /* of the logarithm of the level: each step looks the same */
+	struct shale_spring zoom_x, zoom_y; /* top left corner of the part, in logical pixels */
+	bool zoom_moves;
+	uint32_t zoom_ms;		      /* of the last step */
+	struct wlr_swapchain *zoom_swapchain; /* the picture before it is larger */
+	bool zoom_frame;		      /* the commit that runs has the large picture */
 
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -414,6 +426,15 @@ bool shale_vrr_update(struct shale_output *output);
 bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *state);
 void shale_vrr_set(struct shale_output *output, enum shale_vrr setting);
 
+/* zoom_motion.c */
+bool shale_ramp_runs(const struct shale_ramp *ramp, uint32_t now);
+double shale_ramp_at(const struct shale_ramp *ramp, uint32_t now);
+/* Goes to another value from where it is now, with the speed that it has. */
+void shale_ramp_turn(struct shale_ramp *ramp, double to, uint32_t now, uint32_t duration_ms,
+		     struct shale_curve curve);
+/* Critically damped: from rest it does 95 % of the way in settle_ms, and does not swing. */
+void shale_spring_step(struct shale_spring *spring, double to, double settle_ms, double ms);
+
 /* zoom.c */
 /* Both say what is wrong, or NULL. */
 const char *shale_zoom_set(struct shale_output *output, double level);
@@ -422,6 +443,8 @@ void shale_zoom_off(struct shale_output *output);
 void shale_zoom_configure(struct shale_server *server);
 /* The pointer moved: the view goes along. */
 void shale_zoom_follow(struct shale_server *server);
+/* The next step of the level and the view; true while one of them moves. */
+bool shale_zoom_tick(struct shale_server *server, uint32_t now);
 /* From a place on the glass to the one that shows there, both in the logical pixels of the monitor.
  */
 struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);

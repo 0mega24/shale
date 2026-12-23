@@ -802,6 +802,32 @@
    "help": "Start/stop Xwayland; global-only"
   },
   {
+   "key": "zoom.curve",
+   "type": "curve",
+   "default": "ease-out",
+   "help": "How the zoom goes to a new level, with the values of `animation.curve`"
+  },
+  {
+   "key": "zoom.duration_ms",
+   "type": "int",
+   "default": "0",
+   "help": "How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once",
+   "range": [
+    0.0,
+    10000.0
+   ]
+  },
+  {
+   "key": "zoom.follow",
+   "type": "choice",
+   "default": "edge",
+   "help": "What the zoom shows: it moves when the pointer is near its edge, or keeps the pointer in the middle",
+   "choices": [
+    "edge",
+    "center"
+   ]
+  },
+  {
    "key": "zoom.max",
    "type": "double",
    "default": "1",
@@ -809,6 +835,16 @@
    "range": [
     1.0,
     8.0
+   ]
+  },
+  {
+   "key": "zoom.smoothing",
+   "type": "int",
+   "default": "0",
+   "help": "How long the zoom takes to come after the pointer, 0 to 10000; `0`: it moves with it",
+   "range": [
+    0.0,
+    10000.0
    ]
   }
  ],

@@ -58,6 +58,10 @@ static const struct default_kv defaults[] = {
     {"cursor.theme", "", CONFIG_STRING},
     {"cursor.size", "24", CONFIG_CURSOR_SIZE},
     {"zoom.max", "1", CONFIG_DOUBLE},
+    {"zoom.duration_ms", "0", CONFIG_INT},
+    {"zoom.curve", "ease-out", CONFIG_CURVE},
+    {"zoom.follow", "edge", CONFIG_CHOICE},
+    {"zoom.smoothing", "0", CONFIG_INT},
     {"underscan.top", "0", CONFIG_INT},
     {"underscan.right", "0", CONFIG_INT},
     {"underscan.bottom", "0", CONFIG_INT},
@@ -171,6 +175,8 @@ static const struct number_range {
     {"shadow.offset_y", -10000, 10000},
     {"preview.max_fps", 1, 1000},
     {"zoom.max", 1, 8},
+    {"zoom.duration_ms", 0, 10000},
+    {"zoom.smoothing", 0, 10000},
 };
 
 /* The words of the settings and rule options that take one of a few, also for the Nix enums. */
@@ -179,6 +185,7 @@ static const struct choice {
 	const char *words;
 } choices[] = {
     {"input.accel_profile", "adaptive flat"},
+    {"zoom.follow", "edge center"},
     {"input.scroll_method", "none two_finger edge on_button_down"},
     {"input.click_method", "none button_areas clickfinger"},
     {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */
@@ -603,7 +610,7 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	if (key == NULL || strncmp(key, "underscan.", 10) == 0) {
 		shale_layer_configure_all(server);
 	}
-	if (key == NULL || strcmp(key, "zoom.max") == 0) {
+	if (key == NULL || strncmp(key, "zoom.", 5) == 0) {
 		shale_zoom_configure(server);
 	}
 	shale_tree_relayout(server);

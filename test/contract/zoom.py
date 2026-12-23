@@ -2,19 +2,22 @@
 """The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
 and the lock ends it (shale-t26a.16)."""
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
-BLACK, GREY = '000000', '808080'
+BLACK, GREY, WHITE = '000000', '808080', 'ffffff'
 MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
 SHAPES = ((1, 'normal'), (1.5, 'normal'), (1, '90'), (1.5, '270'), (1.25, '180'))
 
 
 class Glass(Stage):
-    def zoom(self, level, monitor=MONITOR):
+    def zoom(self, level, monitor=MONITOR, **options):
+        for name, value in options.items():
+            self.ipc('config', f'zoom.{name}', str(value))
         self.ipc('monitor', monitor, '--zoom', str(level))
 
     def tap(self, x, y, monitor=MONITOR):
@@ -34,6 +37,30 @@ class Glass(Stage):
         downs = [event.split() for event in self.named[name].events if event.startswith('down')]
         self.forget()
         return (float(downs[-1][-2]), float(downs[-1][-1])) if downs else None
+
+
+    def level(self):
+        """How much larger the picture is now, by a finger 400 pixels from the pointer at 10, 10 in the window a."""
+        x, y = self.at('a', 10, 10)
+        self.tap(x + 400, y)
+        return 400 / (self.reached('a')[0] - 10)
+
+    def sleeps(self):
+        """No frame and no timer: a move that never ends draws nothing, and wakes shale each 4 ms."""
+        def woken():
+            return int(Path(f'/proc/{self.server.pid}/status').read_text().split('\nvoluntary_ctxt_switches:')[1].split()[0])
+
+        def quiet():
+            before = woken()
+            time.sleep(.3)  # the time in which nothing is to happen
+            return woken() - before < 20
+        self.still()
+        self.until(quiet, 'shale to sleep')
+
+    def corner(self):
+        """Where the view of a fullscreen a starts now."""
+        self.tap(0, 0)
+        return self.reached('a')
 
 
 def near(got, want):
@@ -142,8 +169,135 @@ def ends(stage):
     assert near(stage.reached('a'), (640, 0)), 'after the monitor was off'
 
 
+def captures(stage):
+    """A picture of the monitor and a mirror have the zoom, a picture of the window has not."""
+    stage.do('node a -t floating; rest; a: blink a')
+    x, y = stage.at('a', 60, 60)
+    stage.move(x, y)
+    stage.zoom(4)
+    mark = stage.in_buffer(MONITOR, x - 78, y - 78, 28, 60)  # 8x16 pixels at 40, 40 of the window
+    recorder = stage.client()
+    recorder('watch', OTHER, *map(str, mark))  # before it is a mirror, which is no monitor for a client
+    stage.ipc('monitor', OTHER, '--mirror', MONITOR)
+    stage.until(lambda: stage.look(MONITOR, *mark) == WHITE, 'the zoom in a picture of the monitor')
+    stage.wait(lambda: recorder.take(f'watch {OTHER} {WHITE}'), lambda: f'the zoom in the mirror, not {recorder.events}')
+    recorder.kill()
+    assert stage.look('a', 40, 40, 8, 16) == WHITE and stage.look('a', 50, 40, 30, 60) == GREY, 'the picture of the window'
+    stage.ipc('monitor', OTHER, '--mirror', 'off')
+    stage.zoom('off')
+    stage.do('a: blink a')
+
+
+def moves(stage):
+    """In the middle of a move a finger reaches what the picture shows, and a new target starts from there."""
+    x, y = stage.at('a', 0, 0)
+    stage.do(f'node a -v {320 - x} {160 - y}; rest')  # so far from the edge the pointer moves no view
+    x, y = stage.at('a', 10, 10)
+    stage.move(x, y)
+    stage.zoom(2)
+    stage.zoom(8, duration_ms=4000, curve='linear')
+    seen = set()
+    while seen != {BLACK, GREY}:  # next to the left edge of the window, which is there at level 4
+        before = stage.level()
+        assert before < 7.9, f'at level {before} only {seen} was seen in the middle'
+        color = stage.look(MONITOR, *stage.in_buffer(MONITOR, x - 41, y, 2, 2))
+        after = stage.level()
+        assert before <= after + .1, f'from level {before} to {after}'
+        if before > 4.3 or after < 3.7:
+            want = GREY if before > 4 else BLACK
+            assert color == want, f'between level {before} and {after}: {color}, not {want}'
+            seen.add(color)
+    # This curve alone needs 6 seconds for the first half level: a held key goes on with the speed that it has. The row has
+    # its own move: the one above is near its end when a look took long
+    stage.zoom(2, duration_ms=0)
+    stage.zoom(8, duration_ms=4000, curve='linear')
+    looks, start = [], time.monotonic()
+
+    def look():
+        looks.append((round(time.monotonic() - start, 2), round(stage.level(), 2)))
+        return looks[-1][1]
+    stage.until(lambda: look() > 2.5, lambda: f'the first move, by second and level {looks[:40]}')
+    before, turn = looks[-1][1], time.monotonic()
+    stage.zoom(7.9, duration_ms=10000, curve='cubic-bezier(0.9,0,1,0.1)')
+    stage.until(lambda: look() > before + .5, lambda: f'the speed of the move before {before}, by second and level {looks[:40]}')
+    assert time.monotonic() - turn < 4, f'it stopped at the new target, and started again: {looks}'
+    before = stage.level()
+    stage.zoom(2)
+    got = stage.level()
+    assert 3 < got < before + 2, f'a new target: from level {before} to {got}'
+    stage.zoom('+')
+    stage.zoom('+')
+    stage.zoom('+', duration_ms=0)
+    assert abs(stage.level() - 3.5) < .1, 'three steps from the target 2, and without a duration it is there at once'
+    # The picture is never smaller than the monitor: not when a new target comes near the end of the way out, where the
+    # speed goes on for a while, and not with a curve that goes past its end
+    def never_below_1(what):
+        start = time.monotonic()
+        while time.monotonic() - start < 2:
+            assert (got := stage.level()) > .99, f'{what}: level {got}'
+        stage.zoom('off', duration_ms=0)
+    # And never larger than zoom.max, when the new target is behind it
+    stage.zoom(2, duration_ms=0)
+    stage.zoom(8, duration_ms=3000, curve='linear')
+    stage.until(lambda: stage.level() > 6.5, 'the end of the way in')
+    stage.zoom(6, duration_ms=10000)
+    start = time.monotonic()
+    while time.monotonic() - start < 2:
+        assert (got := stage.level()) < 8.3, f'a new target near the end of the way in: level {got}'
+    stage.zoom(8, duration_ms=0)
+    stage.zoom('off', duration_ms=3000, curve='linear')
+    stage.until(lambda: stage.level() < 1.5, 'the end of the way out')
+    stage.zoom(2, duration_ms=10000)
+    never_below_1('a new target near the end of the way out')
+    stage.zoom(2)
+    stage.zoom('off', duration_ms=2500, curve='cubic-bezier(0,3,1,3)')
+    never_below_1('a curve that goes past its end')
+    # What ends it does so at once
+    stage.zoom(8, duration_ms=10000)
+    locker = stage.client()
+    locker('lock')
+    stage.wait(lambda: locker.take('locked'), 'the lock')
+    locker('unlock')
+    locker.kill()
+    assert abs(stage.level() - 1) < .1, 'after the lock in the middle of a move'
+    stage.zoom(8, duration_ms=300)
+    stage.until(lambda: abs(stage.level() - 8) < .3, 'the end of a move')
+    stage.zoom('off')
+    stage.until(lambda: abs(stage.level() - 1) < .01, 'the way back')
+    stage.sleeps()
+    stage.ipc('config', 'zoom.duration_ms', '0')
+
+
+def follows(stage):
+    """The view goes after the pointer: late, never so late that the pointer leaves it, and it arrives."""
+    stage.move(0, 0)
+    stage.zoom(4, duration_ms=0, smoothing=10000)
+    stage.move(900, 360)  # the edge of the view is to be 64 and 36 from it, and is never closer than 16 and 9
+    stage.until(lambda: stage.corner()[0] > 1, 'the next frame')
+    last = (595, 188)
+    for _ in range(5):
+        got = stage.corner()
+        assert last[0] <= got[0] < 643 and last[1] <= got[1] < 215, f'the view is at {got}, after {last}'
+        last = got
+    stage.ipc('config', 'zoom.smoothing', '0')
+    assert near(stage.corner(), (644, 216)), 'without the smoothing it is there at once'
+    stage.ipc('config', 'zoom.follow', 'center')
+    assert near(stage.corner(), (740, 270)), 'the pointer in the middle'
+    for pointer, corner in (((890, 350), (730, 260)), ((20, 700), (0, 540))):
+        stage.move(*pointer)
+        assert near(stage.corner(), corner), f'the pointer at {pointer}, in the middle: {corner}'
+    stage.ipc('config', 'zoom.smoothing', '300')
+    stage.move(900, 360)
+    stage.until(lambda: near(stage.corner(), (740, 270)), 'the view to arrive')
+    stage.sleeps()
+    stage.zoom('off', smoothing=0, follow='edge')
+
+
 with Glass('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:
     shapes(stage)
     if FAKES:
+        captures(stage)
+        moves(stage)
         view(stage)
+        follows(stage)
         ends(stage)

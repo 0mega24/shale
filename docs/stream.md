@@ -101,7 +101,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `box`, `area` | the whole monitor, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |
-| `zoom` | how much larger the monitor shows a part of itself, `1.0` for not. The boxes do not change with it |
+| `zoom` | how much larger the monitor shows a part of itself, `1.0` for not. While it moves, the level that it goes to. The boxes do not change with it |
 
 | Workspace | |
 |---|---|
