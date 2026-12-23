@@ -33,6 +33,7 @@ shale_lib_sources = files(
   'private.c',
   'fx.c',
   'output.c',
+  'context.c',
   'output_management.c',
   'surface.c',
   'scene_effects.c',

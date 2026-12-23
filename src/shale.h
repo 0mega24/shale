@@ -674,12 +674,22 @@ struct shale_perf_stats {
 	 * came with another texture. Most frames need neither. */
 	uint64_t card_rebuilds, card_textures;
 
+	/* How often shale gave the context of the renderer back after its uploads. */
+	uint64_t context_returns;
+
 	uint64_t commit_ns_total;
 	uint64_t commit_ns_max;
 	uint64_t window_start_ns;
 	uint64_t window_frames;
 	uint64_t window_commit_ns_total;
 	uint64_t window_commit_ns_max;
+};
+
+/* Pixels that clients gave the renderer since it last let go of its context (context.c). */
+struct shale_uploads {
+	struct wl_listener new_surface;
+	struct wl_event_source *idle;
+	size_t bytes;
 };
 
 /* A press that waits until X has done the last move or restack. */
@@ -914,6 +924,7 @@ struct shale_server {
 	struct wl_list children;
 
 	struct shale_perf_stats perf;
+	struct shale_uploads uploads;
 };
 
 struct shale_layer_surface {
@@ -2290,6 +2301,9 @@ bool shale_syncobj_output_allowed(struct shale_server *server, struct wlr_output
 bool shale_syncobj_init(struct shale_server *server);
 void shale_syncobj_finish(struct shale_server *server);
 void shale_syncobj_track_scene(struct shale_server *server);
+void shale_context_init(struct shale_server *server);
+void shale_context_finish(struct shale_server *server);
+void shale_context_keep(struct wlr_output *output);
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);

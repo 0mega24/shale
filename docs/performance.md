@@ -129,3 +129,20 @@ The same main on an RTX 5060, headless, load 1.7:
 
 One minute at rest: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
 500 windows opened and closed: 79508 KiB before and after, 71 open files before and after.
+
+## The EGL context and the upload of shm windows
+
+An RTX 5060, 30 hidden windows of 0.4 megapixels on average that draw 880 times a second
+for the open Overview, two runs. The context goes back to none after each upload (wlroots alone), or only once so
+many bytes were uploaded:
+
+| The context goes back | Thousand cycles of the main thread per window frame | Memory after 4800 uploads that no screen shows |
+|---|---|---|
+| after each upload | 4421, 4504 | 150, 150 MB |
+| at the end of each turn | 3647, 3844 | 214, 222 MB |
+| once in 16 MB | 2267, 2380 | 222, 206 MB |
+| once in 64 MB | 1762, 1668 | 286, 278 MB |
+| never | 1418, 1425 | 3 GB at 2400, where the test stops |
+
+Shale takes 16 MB (`src/context.c`). `glFlush` frees nothing. `glFinish` once in 16 MB is as fast (2214, 2337) and
+needs 178 MB, but it would wait for all other work of a busy GPU too. Mesa's software renderer shows no difference.

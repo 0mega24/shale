@@ -97,5 +97,16 @@ with Session(RULES) as session:
     x, y = sorted(count, key=int)
     if (now[x] - count[x], now[y] - count[y]) != (0, 1):
         wrong.append(f'one commit of y: {count}, then {now}')
+    # NVIDIA frees its copies of the pixels only when the context goes back: once in 16 MB, which is 5 of these windows.
+    for window in 'xy':
+        client('close', window)
+    client('open', 'w0')
+    for verb, least, most in (('draw', 2, 3), ('blink', 0, 0)):
+        before = session.query('--perf')['context_returns']
+        for _ in range(10):
+            change(verb, 'w0')
+        returns = session.query('--perf')['context_returns'] - before
+        if not least <= returns <= most:
+            wrong.append(f'10 x {verb}: the context went back {returns} times, not {least} to {most}')
     client.kill()
     assert not wrong, '\n'.join(wrong)

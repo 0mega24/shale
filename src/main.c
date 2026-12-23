@@ -490,6 +490,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	server.compositor = wlr_compositor_create(server.wl_display, 5, server.renderer);
+	shale_context_init(&server);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
 	wlr_viewporter_create(server.wl_display);
@@ -651,6 +652,7 @@ int main(int argc, char *argv[]) {
 	shale_seat_finish(&server);
 	wlr_cursor_destroy(server.cursor);
 	wlr_allocator_destroy(server.allocator);
+	shale_context_finish(&server);
 	wlr_renderer_destroy(server.renderer);
 	/* Remaining wlroots global listeners must be removed before display
 	 * destroy. */

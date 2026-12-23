@@ -9,8 +9,6 @@
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
 #include <wlr/render/allocator.h>
-#include <wlr/render/egl.h>
-#include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -759,26 +757,6 @@ static bool wants_tearing(struct shale_output *output) {
 	}
 	return false;
 }
-/* The renderer gives back the context that was current before each upload. If there was none,
- * NVIDIA finishes the whole copy before it lets go: 0.6 ms for each frame of a shm window. So its
- * context stays current. Only a render pass shows it, and this one draws nothing. A GPU that comes
- * or goes takes the context away, so each drawn frame looks. */
-static void keep_context(struct wlr_output *output) {
-	if (eglGetCurrentContext() != EGL_NO_CONTEXT || output->swapchain == NULL) {
-		return;
-	}
-	struct wlr_buffer *buffer = wlr_swapchain_acquire(output->swapchain);
-	struct wlr_render_pass *pass =
-	    buffer != NULL ? wlr_renderer_begin_buffer_pass(output->renderer, buffer, NULL) : NULL;
-	if (pass != NULL) {
-		EGLDisplay display = eglGetCurrentDisplay();
-		EGLContext context = eglGetCurrentContext();
-		wlr_render_pass_submit(pass);
-		eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context);
-	}
-	wlr_buffer_unlock(buffer);
-}
-
 static bool commit_scene(struct shale_output *output) {
 	if (!wants_tearing(output) || !wlr_backend_is_drm(output->wlr_output->backend)) {
 		return wlr_scene_output_commit(output->scene_output, NULL);
@@ -854,7 +832,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
-		keep_context(output->wlr_output);
+		shale_context_keep(output->wlr_output);
 		output->frames_rendered++;
 		output->server->perf.frames_rendered++;
 		output->server->perf.damage_px += damage_px;
