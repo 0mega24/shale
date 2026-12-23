@@ -101,6 +101,22 @@ static void remove_module(const char *name) {
 	unlink(path);
 }
 
+/* A monitor of the test, not of the heap, that the server knows. */
+static void know_monitor(struct shale_server *server, struct shale_monitor *m) {
+	if (m->identity[0] == '\0') {
+		snprintf(m->identity, sizeof(m->identity), "%.80s:%.80s:%.80s", m->make, m->model,
+			 m->serial);
+	}
+	wl_list_insert(&server->known_monitors, &m->known);
+	m->next = server->mon_head;
+	server->mon_head = m;
+}
+
+static void forget_monitors(struct shale_server *server) {
+	wl_list_init(&server->known_monitors);
+	server->mon_head = NULL;
+}
+
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->children);
@@ -110,6 +126,7 @@ static void setup_server(struct shale_server *server) {
 	wl_list_init(&server->ipc.connections);
 	server->wl_display = wl_display_create();
 	shale_config_init(server);
+	shale_placement_init(server);
 	shale_anim_profile_store_init(server);
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
@@ -121,6 +138,7 @@ static void setup_server(struct shale_server *server) {
 }
 
 static void teardown_server(struct shale_server *server) {
+	shale_placement_finish(server);
 	/* autostart() spawns real children; reap them so their watch records are freed. */
 	while (waitpid(-1, NULL, 0) > 0) {
 	}
@@ -582,12 +600,6 @@ static void test_long_monitor_identity_matches_itself(void) {
 		m->output = NULL;
 		CHECK(shale_monitor_matches_name(m, identity));
 
-		for (struct shale_desktop *d = m->desk_head, *next; d != NULL; d = next) {
-			next = d->next;
-			free(d);
-		}
-		free(m);
-		server.mon_head = NULL;
 		teardown_server(&server);
 	}
 }
@@ -611,17 +623,13 @@ static void test_docs_example_loads_with_monitor_absent(void) {
 	struct shale_output output = {
 	    .server = &server, .wlr_output = &wlr_output, .monitor = &monitor};
 	monitor.output = &output;
-	server.mon_head = &monitor;
+	know_monitor(&server, &monitor);
 	shale_monitor_profile_apply_logical(&server, &output);
 	CHECK(strcmp(monitor.name, "desk") == 0);
 	const char *gap = shale_config_get_for_monitor(&server, &monitor, "window_gap");
 	CHECK(gap != NULL && strcmp(gap, "12") == 0);
 
-	for (struct shale_desktop *d = monitor.desk_head, *next; d != NULL; d = next) {
-		next = d->next;
-		free(d);
-	}
-	server.mon_head = NULL;
+	forget_monitors(&server);
 	teardown_server(&server);
 }
 
@@ -633,7 +641,7 @@ static void test_docs_example_loads_with_monitor_present(void) {
 	snprintf(monitor.make, sizeof(monitor.make), "DEL");
 	snprintf(monitor.model, sizeof(monitor.model), "U2720Q");
 	snprintf(monitor.serial, sizeof(monitor.serial), "ABC123");
-	server.mon_head = &monitor;
+	know_monitor(&server, &monitor);
 	write_docs_example();
 
 	/* Startup, not reload: a rejected user file would fall back to the built-in defaults. */
@@ -646,7 +654,7 @@ static void test_docs_example_loads_with_monitor_present(void) {
 	CHECK(list != NULL && strstr(list, "super+Return") != NULL);
 	free(list);
 
-	server.mon_head = NULL;
+	forget_monitors(&server);
 	teardown_server(&server);
 }
 
@@ -1007,7 +1015,7 @@ static void test_live_items_stay(void) {
 	snprintf(monitor.make, sizeof(monitor.make), "A");
 	snprintf(monitor.model, sizeof(monitor.model), "B");
 	snprintf(monitor.serial, sizeof(monitor.serial), "C");
-	server.mon_head = &monitor;
+	know_monitor(&server, &monitor);
 	write_init_lua(
 	    "bind(\"super+a\", \"live\", {repeat_delay_ms=70})\n"
 	    "bind(\"super+b\", \"live\", {repeat_delay_ms=80})\n"
@@ -1083,7 +1091,7 @@ static void test_live_items_stay(void) {
 	      def.close.duration_ms == 73 && def.close.curve.kind == SHALE_CURVE_LINEAR);
 	CHECK(server.idle.entry_count == 2 && server.idle.entries[0].timeout_ms == 1000);
 
-	server.mon_head = NULL;
+	forget_monitors(&server);
 	teardown_server(&server);
 }
 
@@ -1105,8 +1113,8 @@ static void test_reload_moves_and_drops_roles(void) {
 	struct shale_monitor m[2] = {
 	    {.id = 1, .output = &output, .make = "A", .model = "B", .serial = "C"},
 	    {.id = 2, .output = &output, .make = "D", .model = "E", .serial = "F"}};
-	m[0].next = &m[1];
-	server.mon_head = &m[0];
+	know_monitor(&server, &m[1]);
+	know_monitor(&server, &m[0]);
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		write_init_lua(rows[i].text);
 		CHECK(shale_lua_reload(&server));
@@ -1118,7 +1126,7 @@ static void test_reload_moves_and_drops_roles(void) {
 			}
 		}
 	}
-	server.mon_head = NULL;
+	forget_monitors(&server);
 	teardown_server(&server);
 }
 
@@ -1678,12 +1686,12 @@ static void connect_monitor(struct shale_server *server, struct fake_monitor *fa
 	};
 	fake->output.monitor = &fake->monitor;
 	wl_list_insert(&server->outputs, &fake->output.link);
-	server->mon_head = &fake->monitor;
+	know_monitor(server, &fake->monitor);
 }
 
 static void disconnect_monitor(struct shale_server *server, struct fake_monitor *fake) {
 	wl_list_remove(&fake->output.link);
-	server->mon_head = NULL;
+	forget_monitors(server);
 }
 
 /* The file gives the monitor a new name (the longest), and a line still uses the old one. */

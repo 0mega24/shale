@@ -446,8 +446,9 @@ static void append_role(struct shale_monitor_role *role, void *data) {
 
 	const char *name = shale_monitor_role_get_name(role);
 	uint32_t live_monitor_id = 0;
-	const char *status = role_status_for(
-	    ctx->server, name, shale_monitor_role_is_collapsed(role), &live_monitor_id);
+	const char *status =
+	    role_status_for(ctx->server, name, shale_monitor_role_is_collapsed(ctx->server, role),
+			    &live_monitor_id);
 
 	sb_append(ctx->sb, "{\"version\":2,\"type\":\"role\",\"name\":");
 	json_escape_append(ctx->sb, name);
@@ -504,7 +505,8 @@ static void append_group_member(struct shale_group_member_ref member, void *data
 	if (role != NULL) {
 		uint32_t live_monitor_id = 0;
 		status = role_status_for(ctx->server, role_name,
-					 shale_monitor_role_is_collapsed(role), &live_monitor_id);
+					 shale_monitor_role_is_collapsed(ctx->server, role),
+					 &live_monitor_id);
 	}
 	json_escape_append(ctx->sb, status);
 	sb_append(ctx->sb, "}");
@@ -677,7 +679,6 @@ char *ipc_json_event(const struct shale_event *e) {
 		break;
 	case EVENT_ROLE_PARK:
 	case EVENT_ROLE_COLLAPSE:
-	case EVENT_ROLE_MOVE_TO_FALLBACK:
 	case EVENT_ROLE_RESTORE:
 		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"role\":", e->monitor_id);
 		json_escape_append(&sb, e->str_val);

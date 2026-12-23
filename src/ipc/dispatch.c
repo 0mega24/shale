@@ -304,9 +304,6 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (dest_m == NULL) {
 				return resp_err("no such monitor");
 			}
-			if (dest_m->desk == NULL) {
-				return resp_err("monitor has no desktop");
-			}
 			if (target == NULL) {
 				return resp_err("no matching node");
 			}
@@ -319,6 +316,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;
+			}
+			shale_placement_open_blank(server, dest_m);
+			if (dest_m->desk == NULL) {
+				return resp_err("monitor has no desktop");
 			}
 			if (!shale_tree_move_toplevel_to_desktop(server, tl, dest_m->desk)) {
 				return resp_err("node has no desktop to transfer from");
@@ -359,9 +360,6 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("node reinsert requires two tiled nodes");
 			}
 			shale_tree_detach_toplevel(server, tl);
-			if (src != dest) {
-				target->home = (struct shale_node_home){0}; /* the user moved it */
-			}
 			dest->focus = other;
 			shale_tree_reattach_toplevel_on_desktop(server, tl, dest);
 			shale_refocus_hidden(server);
@@ -668,6 +666,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			break;
 		}
 		case NACT_INSERT_RECEPTACLE:
+			if (shale_focused_desktop(server) == NULL) {
+				return resp_err("no such desktop");
+			}
 			shale_tree_insert_receptacle(server);
 			break;
 		case NACT_SPLIT:
@@ -687,7 +688,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 
 static struct ipc_response exec_desktop(struct shale_server *server,
 					const struct ipc_desktop_command *cmd) {
-	if (shale_focused_desktop(server) == NULL) {
+	if (server->mon == NULL) {
 		return resp_err("no desktop: no monitor is connected");
 	}
 	struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &cmd->target);
@@ -766,7 +767,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 		}
 		case DACT_RENAME:
 			snprintf(target->name, sizeof(target->name), "%s", act->str);
-			shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
+			shale_placement_update(server);
 			break;
 		case DACT_REMOVE: {
 			char err[256];
@@ -1042,6 +1043,7 @@ static struct ipc_response exec_group(struct shale_server *server,
 			    server,
 			    (struct shale_identity_name){act->identity_or_policy, act->role_name},
 			    policy, fallback, false);
+			shale_placement_update(server);
 			break;
 		}
 		case GACT_ROLE_POLICY: {
@@ -1058,12 +1060,14 @@ static struct ipc_response exec_group(struct shale_server *server,
 			}
 			shale_monitor_role_set_policy(server, act->role_name, policy,
 						      act->fallback_role);
+			shale_placement_update(server);
 			break;
 		}
 		case GACT_DEFINE_GROUP:
 			shale_workspace_group_declare(server, act->group_name, act->member_roles,
 						      act->member_count, act->member_desktops,
 						      false);
+			shale_placement_update(server);
 			break;
 		case GACT_ACTIVATE: {
 			struct shale_workspace_group *group =

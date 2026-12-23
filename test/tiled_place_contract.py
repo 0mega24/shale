@@ -183,7 +183,7 @@ try:
         check(f'B {state}, preselection taken', (rects['B'], rects['D'][0] < rects['C'][0], area(rects.values())),
               (before['B'], True, SCREEN))
 
-    # The role of the monitor parks or collapses: the place is gone, the window goes in as a new one.
+    # The monitor of its desktop goes and comes back: the tree stays, and the window returns to its place.
     for output in ('HEADLESS-2', 'HEADLESS-3'):
         ipc('monitor', output, '-a', 'on ' + output)
         for state in ('fullscreen', 'floating'):
@@ -194,7 +194,8 @@ try:
             wait_until(lambda: windows()['B']['visible'] or ipc('desktop', '-f', 'on ' + output), 5, output)
             node('B', '-t', 'tiled')
             rects = layout()
-            check(f'B {state}, {output} was away', (rects['B'] == before['B'], area(rects.values())), (False, SCREEN))
+            before, rects = ({app: (x - at['A'][0], *rest) for app, (x, *rest) in at.items()} for at in (before, rects))
+            check(f'B {state}, {output} was away', rects, before)  # the monitor can be at another place
 
     # C floats, so B has only a place beside it: commands on B go to the split that shows, A | B.
     for app, args, want in (('B', ('-r', '0.3'), (0, 384)), ('B', ('-z', 'left', '-128', '0'), (0, 384)),

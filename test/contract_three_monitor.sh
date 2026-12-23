@@ -63,9 +63,6 @@ if w:
 rc_is() { # rc_is APP "visible monitor-name"
 	[ "$(rc_state "$1")" = "$2" ]
 }
-rc_role_live() {
-	"$SHALEC_BIN" query -R --json | grep -q '"name":"rcside".*"status":"live"'
-}
 rc_ident() { # rc_ident INDEX: identity of the monitor at that index
 	"$SHALEC_BIN" query -M --json | RC_I="$1" python3 -c '
 import json, os, sys
@@ -87,7 +84,7 @@ SHALE_HEADLESS_APP_ID=RcSide "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 CLIENT_PID2=$!
 wait_for_mapped_client "$CLIENT_LOG2"
 
-for rc_policy in park collapse move_to_fallback; do
+for rc_policy in park collapse move_to_fallback; do # the last one acts as collapse
 	"$SHALEC_BIN" group --policy rcside "$rc_policy" --fallback rcside rcmain ||
 		fail "role cycles: policy $rc_policy failed"
 	for rc_n in 1 2 3; do
@@ -107,17 +104,7 @@ for rc_policy in park collapse move_to_fallback; do
 				fail "$rc_tag: focus moved to the parked monitor"
 		fi
 		kill -USR2 "$SHALE_PID" || fail "$rc_tag: SIGUSR2 failed"
-		if [ "$rc_policy" = move_to_fallback ]; then
-			# Only a reclaim sends the desktops back.
-			wait_until "$rc_tag: role live again" 5 rc_role_live
-			rc_is RcSide "0 $rc_first" || fail "$rc_tag: desktop returned without a reclaim"
-			"$SHALEC_BIN" group -m rcside "$(rc_ident 2)" || fail "$rc_tag: reclaim failed"
-		fi
-		# The reclaimed desktops join the ring behind the new monitor's own desktop, so a
-		# window of a permanent move is on the monitor but not shown.
-		rc_want="1 $rc_side"
-		[ "$rc_policy" = move_to_fallback ] && rc_want="0 $rc_side"
-		wait_until "$rc_tag: window back on the side monitor" 5 rc_is RcSide "$rc_want"
+		wait_until "$rc_tag: window back on the side monitor" 5 rc_is RcSide "1 $rc_side"
 		wait_until "$rc_tag: focus after the return" 3 focus_valid
 	done
 done

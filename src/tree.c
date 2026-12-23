@@ -226,7 +226,6 @@ int shale_balance_tree(struct shale_node *n) {
 
 static void place_window_of(struct shale_node *to, const struct shale_node *from) {
 	to->client = from->client;
-	to->home = from->home;
 	to->state = from->state;
 	to->layer = from->layer;
 	to->flags = from->flags;
@@ -475,11 +474,6 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 	}
 
 	n->parent = NULL;
-	/* The tagged root of a collapsed desktop dissolves: its sibling carries the tag on. A
-	 * window has its own tag, or it opened here. */
-	if (p->home.role[0] != '\0' && b->home.role[0] == '\0' && !shale_is_leaf(b)) {
-		b->home = p->home;
-	}
 	shale_presel_free(server, p);
 	end_resize(server, p);
 	free(p);
@@ -542,12 +536,12 @@ static void drop_place(struct shale_server *server, struct shale_node *n) {
 	}
 }
 
-void shale_tree_drop_places(struct shale_server *server, struct shale_monitor *m) {
+void shale_tree_drop_places(struct shale_server *server) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_node *n = entry->toplevel->node;
 		if (n != NULL && n->place != NULL &&
-		    (entry->desktop == NULL || (m != NULL && entry->desktop->monitor == m) ||
+		    (entry->desktop == NULL ||
 		     shale_node_owning_desktop(server, n->place) != entry->desktop)) {
 			drop_place(server, n);
 		}
@@ -575,19 +569,6 @@ void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop 
 	d->root = c;
 	if (d->focus == NULL) {
 		d->focus = shale_first_extrema(r);
-	}
-}
-
-/* Cut the subtree r out of d, leaving r parentless. */
-void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
-			     struct shale_node *r) {
-	bool focus_inside = false;
-	for (struct shale_node *n = d->focus; n != NULL; n = n->parent) {
-		focus_inside |= n == r;
-	}
-	shale_unlink_from_tree(server, d, r);
-	if (focus_inside) {
-		d->focus = shale_first_extrema(d->root);
 	}
 }
 
@@ -769,7 +750,8 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 }
 
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	shale_tree_insert_toplevel_on_desktop(server, toplevel, shale_focused_desktop(server));
+	shale_tree_insert_toplevel_on_desktop(server, toplevel,
+					      shale_placement_open_blank(server, server->mon));
 }
 
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -1051,14 +1033,12 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	if (src == dest) {
 		return true;
 	}
-	/* A window moved off a collapsed desktop stays where the user puts it. */
-	memset(&n->home, 0, sizeof(n->home));
 	shale_events_mark_window(toplevel);
 
 	if (floating != NULL) {
 		floating->desktop = dest;
 		floating->home[0] = '\0'; /* the same for the monitor it came from */
-		shale_tree_drop_places(server, NULL);
+		shale_tree_drop_places(server);
 		struct wlr_box src_box = shale_desktop_layout_rect(src);
 		struct wlr_box dest_box = shale_desktop_layout_rect(dest);
 		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
@@ -1137,6 +1117,9 @@ double shale_tree_leaf_area(struct shale_node *n) {
 
 void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir) {
 	struct shale_desktop *d = shale_focused_desktop(server);
+	if (d == NULL) {
+		return;
+	}
 	/* A window must not rotate into a receptacle: its preselection still frees that leaf. */
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
@@ -1204,9 +1187,6 @@ static bool take_presel_space(struct shale_server *server, struct shale_toplevel
 		shale_presel_free(server, owner);
 		return true;
 	}
-	if (shale_node_owning_desktop(server, window->node) != d) {
-		memset(&window->node->home, 0, sizeof(window->node->home)); /* the user moved it */
-	}
 	shale_tree_detach_toplevel(server, window);
 	d->focus = space;
 	return shale_tree_reattach_toplevel_on_desktop(server, window, d);
@@ -1224,10 +1204,6 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 	swap_windows(a, b);
 	struct shale_toplevel *ta = b->client;
 	struct shale_toplevel *tb = a->client;
-	if (desktop_a != desktop_b) {
-		memset(&a->home, 0, sizeof(a->home)); /* the user moved them */
-		memset(&b->home, 0, sizeof(b->home));
-	}
 	/* A swap across a shown and a hidden desktop moves the drawn state with the client. */
 	bool rebase = false;
 	struct shale_toplevel *moved[] = {tb, ta};
@@ -1299,9 +1275,6 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 		return false;
 	}
 
-	if (src != dest) {
-		memset(&moving->home, 0, sizeof(moving->home));
-	}
 	shale_presel_free(server, target);
 	shale_unlink_from_tree(server, src, moving);
 	moving->parent = NULL;
@@ -1450,6 +1423,14 @@ struct shale_node *shale_tree_drop_target_toward(struct shale_server *server,
 	struct shale_node *neighbor = tiled_leaf_toward(d, n, n->rectangle, dir, true);
 	if (neighbor != NULL) {
 		return neighbor;
+	}
+	/* The other desktops on this screen come before the next screen. */
+	for (struct shale_desktop *other = d->monitor->desk_head; other != NULL;
+	     other = other->next) {
+		neighbor = tiled_leaf_toward(other, n, n->rectangle, dir, true);
+		if (other != d && shale_desktop_shown(other) && neighbor != NULL) {
+			return neighbor;
+		}
 	}
 	struct shale_monitor *m = shale_monitor_in_direction(server, d->monitor, dir);
 	if (m == NULL || m->desk == NULL || m->desk == d) {

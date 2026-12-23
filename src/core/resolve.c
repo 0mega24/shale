@@ -110,8 +110,8 @@ static void place_sections(const struct shale_model *model, struct shale_arrange
 	}
 }
 
-/* 2. Each screen shows the newest workspace that has a section on it. When none was opened there, it
- * is the first one that is at home, and a guest only without such a one. */
+/* 2. Each screen shows the newest workspace that has a section on it. When none was opened there,
+ * it is the first one that is at home, and a guest only without such a one. */
 static shale_id shown_workspace(const struct shale_model *model,
 				const struct shale_arrangement *result, shale_id screen) {
 	shale_id shown = 0;
@@ -124,9 +124,8 @@ static shale_id shown_workspace(const struct shale_model *model,
 		if (place->screen != screen) {
 			continue;
 		}
-		if (newest == 0 &&
-		    (shown == 0 || place->preference < preference ||
-		     (place->preference == preference && section->order < first))) {
+		if (newest == 0 && (shown == 0 || place->preference < preference ||
+				    (place->preference == preference && section->order < first))) {
 			shown = section->workspace;
 			first = section->order;
 			preference = place->preference;

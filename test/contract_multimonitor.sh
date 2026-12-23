@@ -79,12 +79,14 @@ out=$("$SHALEC_BIN" query -T)
 "$SHALEC_BIN" desktop -m prev || fail "desktop -m prev (move back) failed"
 "$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after desktop move-back failed"
 "$SHALEC_BIN" desktop -f left || fail "desktop -f left before node tests failed"
+# A swap exchanges the windows. The desktops stay on their monitors.
 "$SHALEC_BIN" desktop -s right || fail "desktop -s right failed"
 out=$("$SHALEC_BIN" query -D)
-[ "$out" = "right
+[ "$out" = "left
 move
-left" ] || fail "query -D after cross-monitor desktop swap expected right/move/left, got '$out'"
-"$SHALEC_BIN" desktop -s left || fail "desktop -s left restore failed"
+right" ] || fail "query -D after cross-monitor desktop swap expected left/move/right, got '$out'"
+"$SHALEC_BIN" desktop left -s right || fail "desktop -s restore failed"
+"$SHALEC_BIN" desktop -f left || fail "desktop -f left after the swaps failed"
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "left
 move

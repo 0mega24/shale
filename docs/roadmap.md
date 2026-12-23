@@ -41,6 +41,14 @@ Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost w
 
 Each scope or gate change has a dated entry here. How shale works is in the [architecture](architecture.md).
 
+### 2026-12-23: core decides which desktop is on which screen (owner, shale-h52t.4)
+
+A list of screens for each desktop replaces the hand over, the merge and the return. The desktops of a monitor
+that is away are guests beside those of the other one, each with its own tree, so nothing has to be taken
+apart when it returns. This replaces the two entries of 2026-12-08 (shale-y9w.7) and 2026-12-13 (shale-y9w.17).
+Also new: `desktop -f` shows the whole workspace on all its screens, `desktop -s` swaps the windows and not the
+names, an unlisted screen is blank, and `move_to_fallback` is `collapse` until it leaves.
+
 ### 2026-12-22: an X11 click waits for X (owner, shale-89ym, shale-8l6a)
 
 After a layout change a click could reach the wrong X11 window or none, because X takes moves and

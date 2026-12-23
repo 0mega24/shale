@@ -112,9 +112,6 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 	case EVENT_ROLE_COLLAPSE:
 		snprintf(out, outlen, "role_collapse 0x%x %s", e->monitor_id, e->str_val);
 		break;
-	case EVENT_ROLE_MOVE_TO_FALLBACK:
-		snprintf(out, outlen, "role_move_to_fallback 0x%x %s", e->monitor_id, e->str_val);
-		break;
 	case EVENT_ROLE_RESTORE:
 		snprintf(out, outlen, "role_restore 0x%x %s", e->monitor_id, e->str_val);
 		break;

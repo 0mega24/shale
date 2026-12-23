@@ -1236,7 +1236,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		apply_card_box(server, card, card->current, card->source_visible ? 1.0 : 0.0);
 	}
 	select_card(server, initial);
-	if (strcmp(mode, "workspaces") == 0 || strcmp(mode, "activities") == 0) {
+	if (monitor->desk != NULL &&
+	    (strcmp(mode, "workspaces") == 0 || strcmp(mode, "activities") == 0)) {
 		select_workspace(server, workspace_by_id(server, monitor->desk->id));
 	}
 	if (strcmp(mode, "switch") == 0) {
