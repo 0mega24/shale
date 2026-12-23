@@ -2626,6 +2626,7 @@ static void test_borderless_x11_effects(void) {
 static void test_floating_workspace_transfer(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
+	shale_anim_profile_store_init(&server);
 	server.mon->session_suspended = true; /* live without an output */
 	server.scene = wlr_scene_create();
 	wl_list_init(&server.outputs);
@@ -2663,7 +2664,28 @@ static void test_floating_workspace_transfer(void) {
 	CHECK(node->rectangle.x >= 400 && node->rectangle.x + node->rectangle.width <= 600);
 	CHECK(node->rectangle.y >= 0 && node->rectangle.y + node->rectangle.height <= 150);
 	CHECK(top.scene_tree->node.enabled);
+
+	/* Fullscreen or maximized, it moves as it is, and so does the place it returns to. */
+	for (int maximized = 0; maximized <= 1; maximized++) {
+		CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, src));
+		struct wlr_box at_home = {250, 180, 120, 90}, on_other = {480, 60, 120, 90};
+		shale_toplevel_apply_outer_box_immediate(&top, at_home);
+		if (maximized) {
+			shale_toplevel_set_maximized(&top, true);
+		} else {
+			shale_tree_set_fullscreen(&server, &top, true);
+		}
+		struct shale_desktop *path[] = {other->desk, src, other->desk};
+		for (int i = 0; i < 3; i++) {
+			CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, path[i]));
+			CHECK(wlr_box_equal(&node->rectangle, &path[i]->monitor->rectangle));
+		}
+		shale_toplevel_set_maximized(&top, false);
+		shale_tree_set_fullscreen(&server, &top, false);
+		CHECK(wlr_box_equal(&node->rectangle, &on_other));
+	}
 	shale_tree_remove_floating_toplevel(&server, &top);
+	shale_anim_profile_store_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	teardown_server(&server);
 }

@@ -141,7 +141,7 @@ static void collect_sections(struct shale_server *server, const struct shale_rec
 			r->order = order++;
 			r->name = d->name;
 			r->layout = d->layout;
-			r->shown = d == m->desk && r->screen != 0;
+			r->shown = shale_desktop_shown(d) && r->screen != 0;
 		}
 	}
 }

@@ -3,7 +3,7 @@
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
 screen or on none, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
-get the focus. A scene in which nothing changes draws no frame, also in the overview, under the labels, with
+get the focus. A scene in which nothing changes draws no frame, also in the overview, under the move hints, with
 a mirror and while it is locked.
 
 random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
@@ -326,6 +326,17 @@ class Walk:
         self.focus_window(window)
         return window.name
 
+    def check_refocus(self, window):
+        """The window has the focus already, and the order of the windows is right: nothing to draw."""
+        def drawn():
+            return self.session.query('--perf')['damage_px']
+        before = None
+        while before != (before := drawn()):
+            time.sleep(.1)
+        self.ipc('node', self.ids()[window.name], '-f')
+        time.sleep(.1)
+        assert drawn() == before, f'the focus for {window.name}, which has it, draws {drawn() - before} pixels'
+
     def focus_window(self, window):
         """A window on a screen gets the focus, and is shown when it was hidden. One of a missing screen
         does not (shale-abk6.7), and none does while the session is locked. Only this shows a window:
@@ -487,6 +498,7 @@ class Walk:
                 self.promote(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
+            self.check_refocus(window)
         self.check_rest('a desktop')
         source, mirror, _ = (m['name'] for m in self.screens())  # a release build has names of its own
         for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
@@ -495,9 +507,9 @@ class Walk:
             self.session.ipc(*begin)
             self.check_rest(scene)
             self.session.ipc(*end)
-        if self.shown() and self.try_ipc('easymotion'):
-            self.check_rest('the labels')
-        self.lock()  # ends the labels
+        if self.shown() and self.try_ipc('node', 'focused', '--chord'):
+            self.check_rest('the move hints')
+        self.lock()  # ends the move
         self.check_rest('a lock')
         self.lock()
 

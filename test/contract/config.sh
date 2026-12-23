@@ -23,40 +23,12 @@ out=$("$SHALEC_BIN" config bindings.repeat_delay_ms)
 out=$("$SHALEC_BIN" config bindings.repeat_interval_ms)
 [ "$out" = "40" ] || fail "config bindings.repeat_interval_ms default expected '40', got '$out'"
 "$SHALEC_BIN" config bindings.repeat_interval_ms 50 || fail "config bindings.repeat_interval_ms 50 failed"
-out=$("$SHALEC_BIN" config easymotion.keys)
-[ "$out" = "abcdefghijklmnopqrstuvwxyz" ] || fail "config easymotion.keys default expected alphabet, got '$out'"
-"$SHALEC_BIN" config easymotion.keys "asdfjkl;" || fail "config easymotion.keys set failed"
-out=$("$SHALEC_BIN" config easymotion.font)
-[ "$out" = "Sans Bold" ] || fail "config easymotion.font default expected 'Sans Bold', got '$out'"
-"$SHALEC_BIN" config easymotion.font "monospace" || fail "config easymotion.font set failed"
-out=$("$SHALEC_BIN" config easymotion.font_file)
-[ "$out" = "" ] || fail "config easymotion.font_file default expected empty, got '$out'"
-FONT_FILE=$(command -v fc-match >/dev/null 2>&1 && fc-match -f '%{file}' 2>/dev/null || true)
-if [ -n "$FONT_FILE" ] && [ -f "$FONT_FILE" ]; then
-	"$SHALEC_BIN" config easymotion.font_file "$FONT_FILE" \
-		|| fail "config easymotion.font_file set to a real font failed"
-	out=$("$SHALEC_BIN" config easymotion.font_file)
-	[ "$out" = "$FONT_FILE" ] || fail "config easymotion.font_file readback expected '$FONT_FILE', got '$out'"
-	"$SHALEC_BIN" easymotion >/dev/null 2>&1
-	"$SHALEC_BIN" query -M >/dev/null \
-		|| fail "server unresponsive after 'shalec easymotion' with a real easymotion.font_file"
-else
-	echo "skipping easymotion.font_file real-font check: fc-match unavailable" >&2
-fi
-"$SHALEC_BIN" config easymotion.font_file "/nonexistent/does-not-exist.ttf" \
-	|| fail "config easymotion.font_file set to a bogus path failed"
-"$SHALEC_BIN" easymotion >/dev/null 2>&1
-"$SHALEC_BIN" query -M >/dev/null \
-	|| fail "server unresponsive after 'shalec easymotion' with a bogus easymotion.font_file"
-out=$("$SHALEC_BIN" config easymotion.font_size)
-[ "$out" = "16" ] || fail "config easymotion.font_size default expected '16', got '$out'"
-"$SHALEC_BIN" config easymotion.font_size 22 || fail "config easymotion.font_size set failed"
-out=$("$SHALEC_BIN" config easymotion.background_color)
-[ "$out" = "#0A0D0FE0" ] || fail "config easymotion.background_color default expected '#0A0D0FE0', got '$out'"
-"$SHALEC_BIN" config easymotion.background_color "#202020CC" || fail "config easymotion.background_color set failed"
-out=$("$SHALEC_BIN" config easymotion.text_color)
-[ "$out" = "#FFFFFFFF" ] || fail "config easymotion.text_color default expected '#FFFFFFFF', got '$out'"
-"$SHALEC_BIN" config easymotion.text_color "#FFCC00FF" || fail "config easymotion.text_color set failed"
+"$SHALEC_BIN" config scratchpad.default "term" || fail "config scratchpad.default set failed"
+out=$("$SHALEC_BIN" config scratchpad.default)
+[ "$out" = "term" ] || fail "config scratchpad.default after set expected 'term', got '$out'"
+"$SHALEC_BIN" config idle.dim_color "#202020CC" || fail "config idle.dim_color set failed"
+out=$("$SHALEC_BIN" config idle.dim_color)
+[ "$out" = "#202020CC" ] || fail "config idle.dim_color after set expected '#202020CC', got '$out'"
 out=$("$SHALEC_BIN" config layout.min_window_width)
 [ "$out" = "80" ] || fail "config layout.min_window_width default expected '80', got '$out'"
 "$SHALEC_BIN" config layout.min_window_width 120 || fail "config layout.min_window_width 120 failed"
@@ -79,12 +51,8 @@ out=$("$SHALEC_BIN" config xwayland.enabled)
 [ "$out" = "false" ] || fail "config xwayland.enabled after set expected 'false', got '$out'"
 "$SHALEC_BIN" config bindings.repeat_delay_ms 0 || fail "config bindings.repeat_delay_ms restore failed"
 "$SHALEC_BIN" config bindings.repeat_interval_ms 40 || fail "config bindings.repeat_interval_ms restore failed"
-"$SHALEC_BIN" config easymotion.keys "abcdefghijklmnopqrstuvwxyz" || fail "config easymotion.keys restore failed"
-"$SHALEC_BIN" config easymotion.font "Sans Bold" || fail "config easymotion.font restore failed"
-"$SHALEC_BIN" config easymotion.font_file "" || fail "config easymotion.font_file restore failed"
-"$SHALEC_BIN" config easymotion.font_size 16 || fail "config easymotion.font_size restore failed"
-"$SHALEC_BIN" config easymotion.background_color "#0A0D0FE0" || fail "config easymotion.background_color restore failed"
-"$SHALEC_BIN" config easymotion.text_color "#FFFFFFFF" || fail "config easymotion.text_color restore failed"
+"$SHALEC_BIN" config idle.dim_color "#00000090" || fail "config idle.dim_color restore failed"
+"$SHALEC_BIN" config scratchpad.default "" || fail "config scratchpad.default restore failed"
 "$SHALEC_BIN" config layout.min_window_width 80 || fail "config layout.min_window_width restore failed"
 "$SHALEC_BIN" config layout.min_window_height 60 || fail "config layout.min_window_height restore failed"
 "$SHALEC_BIN" config layout.min_window_width_ratio 0.10 || fail "config layout.min_window_width_ratio restore failed"

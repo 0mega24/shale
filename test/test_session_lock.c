@@ -71,7 +71,6 @@ int main(void) {
 	wl_list_init(&server.ipc.connections);
 	shale_config_init(&server);
 	shale_bindings_init(&server);
-	shale_easymotion_init(&server);
 	shale_overview_init(&server);
 	shale_input_init(&server);
 	server.session_lock_manager = wlr_session_lock_manager_v1_create(server.wl_display);
@@ -157,7 +156,6 @@ int main(void) {
 	struct shale_toplevel ordinary = {.server = &server};
 	shale_focus_toplevel(&ordinary, NULL);
 	CHECK(server.focused_toplevel == NULL);
-	CHECK(!shale_easymotion_begin(&server, NULL, err, sizeof(err)));
 	CHECK(!shale_overview_open_with_options(&server, NULL, err, sizeof(err)));
 
 	/* Lock hit-testing must not interpret cover nodes as desktop clients.
@@ -172,7 +170,6 @@ int main(void) {
 	CHECK(server.session_locked);
 	CHECK(outputs[0].lock_cover->node.enabled);
 	CHECK(!shale_overview_open_with_options(&server, NULL, err, sizeof(err)));
-	CHECK(!shale_easymotion_begin(&server, NULL, err, sizeof(err)));
 	key.state = WL_KEYBOARD_KEY_STATE_RELEASED;
 	wlr_keyboard_notify_key(&keyboard, &key);
 	key.state = WL_KEYBOARD_KEY_STATE_PRESSED;
@@ -239,7 +236,6 @@ int main(void) {
 	wlr_keyboard_finish(&keyboard);
 	shale_input_finish(&server);
 	shale_session_lock_finish(&server);
-	shale_easymotion_finish(&server);
 	shale_overview_finish(&server);
 	shale_bindings_finish(&server);
 	wl_client_destroy(client);

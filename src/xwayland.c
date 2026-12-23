@@ -403,8 +403,8 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 		family = root == other;
 	}
 	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
-	bool visible = owner && owner->monitor && owner->monitor->desk == owner &&
-		       toplevel->scene_tree && toplevel->scene_tree->node.enabled;
+	bool visible = shale_desktop_shown(owner) && toplevel->scene_tree &&
+		       toplevel->scene_tree->node.enabled;
 	if (family && visible && shale_toplevel_activate_visible(toplevel)) {
 		return;
 	}
@@ -768,6 +768,10 @@ static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t 
 		return false;
 	}
 	server->xwm_read = xcb_total_read(wlr_xwayland_get_xwm_connection(xwayland));
+	if (server->wake_read < server->x11_change && map->event >= server->x11_change) {
+		/* X keeps the pointer where the window was before the move. */
+		server->pointer_rebase_due = true;
+	}
 	server->wake_read = map->event;
 	if (server->wake_read == server->x11_hold.wake) {
 		shale_xwayland_end_hold(server);
