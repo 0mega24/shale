@@ -1012,7 +1012,14 @@ static void prepare(void) {
 	check(wl_display_flush(display));
 }
 
-static void receive(void) { check(wl_display_dispatch(display)); }
+/* wl_display_dispatch would wait for an event of ours, also when the socket had only one for the
+ * queue of EGL: the release of a buffer that a monitor shows comes alone. */
+static void receive(void) {
+	if (wl_display_prepare_read(display) == 0) {
+		check(wl_display_read_events(display));
+	}
+	check(wl_display_dispatch_pending(display));
+}
 
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
