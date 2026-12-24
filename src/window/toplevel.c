@@ -190,7 +190,7 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
 	shale_events_mark_window(toplevel);
 	if (entering) {
-		/* Undo the partial fade of a hide: SceneFX skips a disabled window. */
+		/* Undo the partial fade of a hide: the scene skips a disabled window. */
 		shale_effects_apply_toplevel(toplevel);
 		shale_pointer_rebase(toplevel->server); /* it can be below a pointer that rests */
 	}

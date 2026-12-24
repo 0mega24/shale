@@ -7,7 +7,6 @@
 #include <unistd.h>
 #include <wlr/render/gles2.h>
 #include <wlr/render/pixman.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
@@ -15,6 +14,7 @@
 #include "input/input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
+#include "render/fx/scene.h"
 
 static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){true, payload}; }
 
@@ -52,8 +52,8 @@ static bool is_managed(const struct shale_toplevel *toplevel) {
 struct blur_tally {
 	int active;
 
-	/* Sampling SceneFX's preblurred background cache instead of
-	 * re-blurring the live framebuffer every damaged frame. */
+	/* Showing the blur of the background instead of one of its
+	 * own. */
 	int cached;
 };
 
@@ -63,7 +63,8 @@ static void tally_blur(struct wlr_scene_blur *blur, struct blur_tally *t) {
 		return;
 	}
 	t->active++;
-	if (blur->should_only_blur_bottom_layer && blur->strength >= 1.0f) {
+	const struct fx_rect *fx = fx_rect_get(blur);
+	if (fx->background_only && fx->strength >= 1.0f) {
 		t->cached++;
 	}
 }
@@ -928,7 +929,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
 			   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
 			   "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
-			   "\"blur_renderer\":\"upstream-scenefx\",",
+			   "\"blur_renderer\":\"shale\",",
 			   uptime_s, (unsigned long long)server->perf.frames, fps,
 			   (unsigned long long)server->perf.frames_rendered,
 			   (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,

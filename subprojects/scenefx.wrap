@@ -1,8 +1,0 @@
-[wrap-git]
-url = https://github.com/wlrfx/scenefx.git
-# Latest upstream main verified 2026-10-18. Pin for reproducible builds.
-revision = b96cb6c923b8bf721ad11fa2136fe070d9adc2dd
-depth = 1
-
-[provide]
-dependency_names = scenefx-0.5

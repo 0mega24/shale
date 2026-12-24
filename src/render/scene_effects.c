@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* Shale-owned effects; no extensions to SceneFX structs or renderer code. */
+/* The crop, the opacity and the corners of a window buffer, over what its client sets. */
 #include <math.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/util/transform.h>
+#include "render/fx/scene.h"
 #include "shale.h"
 
 /* What the scene helper of wlroots takes from a surface at each commit. */
@@ -129,6 +130,11 @@ static void before_commit(struct wl_listener *listener, void *data) {
 	pixman_region32_copy(&buffer->opaque_region, &form->opaque);
 }
 
+static void crop_region(pixman_region32_t *region, const struct wlr_box *crop) {
+	pixman_region32_intersect_rect(region, region, crop->x, crop->y, crop->width, crop->height);
+	pixman_region32_translate(region, -crop->x, -crop->y);
+}
+
 static void after_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct buffer_effects *effects = wl_container_of(listener, effects, after_commit);
@@ -142,9 +148,18 @@ static void after_commit(struct wl_listener *listener, void *data) {
 		buffer->src_box = shown->source;
 		buffer->opacity = shown->opacity;
 		pixman_region32_copy(&buffer->opaque_region, &shown->opaque);
+		pixman_region32_t opaque;
+		pixman_region32_init(&opaque);
+		pixman_region32_copy(&opaque, &effects->form.opaque);
+		if (effects->cropped) {
+			crop_region(&opaque, &effects->crop);
+		}
+		fx_buffer_set_opaque(buffer, &opaque);
+		pixman_region32_fini(&opaque);
 		return;
 	}
 	effects->cropped = false;
+	fx_buffer_set_opaque(effects->buffer, &effects->form.opaque);
 	if (effects->hidden) {
 		wlr_scene_node_set_enabled(&effects->buffer->node, true);
 		effects->hidden = false;
@@ -214,7 +229,7 @@ void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer) {
 	wlr_scene_buffer_set_dest_size(buffer, effects->original_box.width,
 				       effects->original_box.height);
 	wlr_scene_buffer_set_source_box(buffer, &effects->source);
-	wlr_scene_buffer_set_opaque_region(buffer, &effects->opaque);
+	fx_buffer_set_opaque(buffer, &effects->opaque);
 	wlr_scene_buffer_set_corner_radii(buffer, effects->corners);
 	effects->cropped = false;
 }
@@ -253,7 +268,7 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	effects->source = buffer->src_box;
 	effects->corners = corners;
 	effects->crop = crop;
-	pixman_region32_copy(&effects->opaque, &buffer->opaque_region);
+	pixman_region32_copy(&effects->opaque, fx_buffer_opaque(buffer));
 	struct wlr_fbox source = buffer->src_box;
 	if (wlr_fbox_empty(&source)) {
 		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
@@ -273,10 +288,9 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	}
 	pixman_region32_t opaque;
 	pixman_region32_init(&opaque);
-	pixman_region32_intersect_rect(&opaque, &effects->opaque, crop.x, crop.y, crop.width,
-				       crop.height);
-	pixman_region32_translate(&opaque, -crop.x, -crop.y);
-	wlr_scene_buffer_set_opaque_region(buffer, &opaque);
+	pixman_region32_copy(&opaque, &effects->opaque);
+	crop_region(&opaque, &crop);
+	fx_buffer_set_opaque(buffer, &opaque);
 	pixman_region32_fini(&opaque);
 	/* Upstream rounds buffers, not arbitrary shared boundaries. Only round
 	 * a corner when the buffer contains the complete window corner; partial

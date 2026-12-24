@@ -24,7 +24,7 @@ struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel) {
 	return shale_toplevel_current_animated_box(toplevel, shale_toplevel_rest_box(toplevel));
 }
 
-/* Keep effect siblings in explicit bottom-to-top SceneFX order. */
+/* Keep effect siblings in explicit bottom-to-top order. */
 static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	struct wlr_scene_node *anchor = NULL;
 	if (toplevel->blur != NULL) {
@@ -47,7 +47,7 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 		}
 		anchor = &toplevel->content_tree->node;
 	}
-	/* Above the content: SceneFX rounds buffers 0.25 px further out than rects, so content on
+	/* Above the content: draw.c rounds buffers 0.25 px further out than rects, so content on
 	 * top would eat into the inside of the border arc. */
 	for (int i = 0; i < 4; i++) {
 		struct wlr_scene_node *nodes[] = {

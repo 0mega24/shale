@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/xwayland.h>
 #include <xcb/xproto.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 /* X takes moves and restacks from the socket of the xwm, and the pointer from the Wayland socket.
  * So after a change X is behind until the next wake event has come back. */

@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_linux_drm_syncobj_v1.h>
+#include "render/fx/scene.h"
 #include "shale.h"
 
 struct sync_surface {
@@ -42,6 +43,7 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 	    .wait_timeline = source->WLR_PRIVATE.wait_timeline,
 	    .wait_point = source->WLR_PRIVATE.wait_point};
 	wlr_scene_buffer_set_buffer_with_options(copy, source->buffer, &options);
+	fx_buffer_set_opaque(copy, fx_buffer_opaque(copy));
 }
 static void wait_destroy(struct sync_wait *wait) {
 	if (wait->initialized) {
@@ -153,7 +155,7 @@ bool shale_syncobj_output_allowed(struct shale_server *s, struct wlr_output *out
 	       (output->backend->features.timeline && wlr_backend_get_drm_fd(output->backend) >= 0);
 }
 bool shale_syncobj_init(struct shale_server *s) {
-	/* SceneFX needs backend-created output timelines as well as renderer
+	/* The scene needs backend-created output timelines as well as renderer
 	 * timelines. Nested/headless outputs without a DRM FD don't provide it.
 	 */
 	if (!s->backend || !s->renderer || !s->backend->features.timeline ||

@@ -1,0 +1,700 @@
+// SPDX-License-Identifier: BSD-2-Clause AND MIT
+/* The shaders, and what goes into them. The formulas of the corners, the shadow and the blur are
+ * those of SceneFX (LICENSE). All positions are pixels of the screen: gl_FragCoord is not used,
+ * because NVIDIA gives it 16 bits in a shader that asks for less than highp anywhere. */
+#include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <wlr/render/gles2.h>
+#include <wlr/render/pass.h>
+#include <wlr/util/region.h>
+#include <wlr/util/transform.h>
+
+#include "base/geometry.h"
+#include "render/fx/fx.h"
+#include "shale.h"
+
+static const char vertex_source[] =
+    "attribute vec2 at;\n"
+    "uniform vec4 target;\n" /* x, y, width, height */
+    "varying highp vec2 varying_at;\n"
+    "void main() {\n"
+    "	varying_at = at;\n"
+    "	gl_Position = vec4((at - target.xy) / target.zw * 2.0 - 1.0, 0.0, 1.0);\n"
+    "}\n";
+
+static const char common_source[] =
+    "precision highp float;\n"
+    "varying highp vec2 varying_at;\n"
+    "vec2 pixel() { return floor(varying_at) + 0.5; }\n"
+    /* How far a point lies outside of a box with round corners, near an edge of it: from 0 to 1
+     * is the soft edge. Boxes are left, top, right, bottom; radii are clockwise. */
+    "float beyond(vec2 at, vec4 box, vec4 radii, float inset) {\n"
+    "	vec2 edge = min(at - box.xy, box.zw - at);\n"
+    "	if (min(edge.x, edge.y) < 0.499) return 1.0;\n"
+    "	bool left = at.x * 2.0 < box.x + box.z, top = at.y * 2.0 < box.y + box.w;\n"
+    "	float radius = top ? (left ? radii.x : radii.y) : (left ? radii.w : radii.z);\n"
+    "	if (radius <= 0.0) return 0.0;\n"
+    "	return length(max(radius + inset - edge, 0.0)) - radius;\n"
+    "}\n"
+    "float inside(float far) { return 1.0 - smoothstep(0.0, 1.0, far); }\n"
+    /* framed is the alpha of a border that will lie over the rest of this pixel. It lets through
+     * less of what is below it, so with this much more both have their share in the end. */
+    "uniform float framed;\n"
+    "float share(float cover) { return cover / max(1.0 - framed * (1.0 - cover), 0.001); }\n"
+    "uniform vec4 color, box, radii, hole, hole_radii;\n";
+
+static const char rect_source[] =
+    "void main() {\n"
+    "	float cover = inside(beyond(pixel(), box, radii, 0.5));\n"
+    "	cover *= 1.0 - inside(beyond(pixel(), hole, hole_radii, 0.5));\n"
+    "	gl_FragColor = color * cover;\n"
+    "}\n";
+
+/* https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/ */
+static const char shadow_source[] =
+    "uniform float sigma, radius;\n"
+    "float gaussian(float x, float s) {\n"
+    "	return exp(-(x * x) / (2.0 * s * s)) / (sqrt(2.0 * 3.141592653589793) * s);\n"
+    "}\n"
+    "vec2 erf(vec2 x) {\n"
+    "	vec2 s = sign(x), a = abs(x);\n"
+    "	x = 1.0 + (0.278393 + (0.230389 + 0.078108 * (a * a)) * a) * a;\n"
+    "	x *= x;\n"
+    "	return s - s / (x * x);\n"
+    "}\n"
+    "float row(float x, float y, float s, float extent, vec2 size) {\n"
+    "	float delta = min(size.y - radius - abs(y), 0.0);\n"
+    "	float curved = size.x - radius + sqrt(max(0.0, radius * radius - delta * delta));\n"
+    "	vec2 edges = clamp(x + vec2(-curved, curved), -extent, extent);\n"
+    "	vec2 integral = 0.5 + 0.5 * erf(edges * (sqrt(0.5) / s));\n"
+    "	return integral.y - integral.x;\n"
+    "}\n"
+    "float shadow(vec2 lower, vec2 upper, vec2 at, float s) {\n"
+    "	vec2 size = (upper - lower) * 0.5;\n"
+    "	at -= (lower + upper) * 0.5;\n"
+    "	float extent = s * 2.0, low = at.y - size.y, high = at.y + size.y;\n"
+    "	float start = clamp(-extent, low, high), end = clamp(extent, low, high);\n"
+    "	float part = (end - start) / 4.0, y = start + part * 0.5, sum = 0.0;\n"
+    "	for (int i = 0; i < 4; i++) {\n"
+    "		sum += row(at.x, at.y - y, s, extent, size) * gaussian(y, s) * part;\n"
+    "		y += part;\n"
+    "	}\n"
+    "	return sum / (0.954644 * 0.963166);\n" /* what the ends that are left out had */
+    "}\n"
+    "void main() {\n"
+    "	float cover = shadow(box.xy + sigma, box.zw - sigma, pixel(), sigma * 0.5);\n"
+    "	float far = beyond(pixel(), hole, hole_radii, framed > 0.0 ? 0.5 : 0.75);\n"
+    "	cover *= share(1.0 - inside(far));\n"
+    /* Only this color is not multiplied by its alpha yet. */
+    "	gl_FragColor = vec4(color.rgb, 1.0) * color.a * cover;\n"
+    "}\n";
+
+/* A picture in a box with round corners. from_x and from_y give the place in the texture for a
+ * pixel. area: where the picture has pixels; beside it the last one goes on. */
+static const char picture_source[] =
+    "#ifdef EXTERNAL\n"
+    "uniform samplerExternalOES picture;\n"
+    "#else\n"
+    "uniform sampler2D picture;\n"
+    "#endif\n"
+    "#ifdef MASK_EXTERNAL\n"
+    "uniform samplerExternalOES mask;\n"
+    "#else\n"
+    "uniform sampler2D mask;\n"
+    "#endif\n"
+    "uniform vec3 from_x, from_y, mask_x, mask_y;\n"
+    "uniform vec4 area;\n"
+    "uniform float alpha, solid;\n"
+    "void main() {\n"
+    "	vec2 at = pixel();\n"
+    "#ifdef MASK\n"
+    "	vec3 on = vec3(at, 1.0);\n"
+    "	if (texture2D(mask, vec2(dot(mask_x, on), dot(mask_y, on))).a <= 0.0) discard;\n"
+    "#endif\n"
+    "	float cover = share(inside(beyond(at, box, radii, framed > 0.0 ? 0.5 : 0.25)));\n"
+    "	vec3 from = vec3(clamp(at, area.xy + 0.5, area.zw - 0.5), 1.0);\n"
+    "	vec4 found = texture2D(picture, vec2(dot(from_x, from), dot(from_y, from)));\n"
+    "	found.a = max(found.a, solid);\n"
+    "	gl_FragColor = found * alpha * cover;\n"
+    "}\n";
+
+/* The blur goes down to a half, a quarter ... of the screen and up again: the dual filter of
+ * Marius Bjørge (Bandwidth-Efficient Rendering, ARM, SIGGRAPH 2015). */
+static const char blur_common_source[] =
+    "uniform sampler2D picture;\n"
+    "uniform vec4 area;\n" /* of the texture: x, y, width, height */
+    "uniform float radius;\n"
+    "vec4 look(vec2 at) {\n"
+    "	return texture2D(picture, clamp(at - area.xy, vec2(0.5), area.zw - 0.5) / area.zw);\n"
+    "}\n";
+
+static const char down_source[] =
+    "void main() {\n"
+    "	vec2 at = pixel() * 2.0, off = vec2(radius, -radius);\n"
+    "	gl_FragColor = (look(at) * 4.0 + look(at + off.xx) + look(at + off.yy) +\n"
+    "		look(at + off.xy) + look(at + off.yx)) / 8.0;\n"
+    "}\n";
+
+static const char up_source[] =
+    "vec4 up() {\n"
+    "	vec2 at = pixel() * 0.5;\n"
+    "	vec3 off = vec3(radius * 0.5, -radius * 0.5, 0.0);\n"
+    "	return (look(at + off.xz) + look(at + off.yz) + look(at + off.zx) +\n"
+    "		look(at + off.zy) + 2.0 * (look(at + off.xx * 0.5) + look(at + off.yy * 0.5) +\n"
+    "		look(at + off.xy * 0.5) + look(at + off.yx * 0.5))) / 12.0;\n"
+    "}\n"
+    "#ifdef LAST\n"
+    "uniform vec4 tint;\n" /* brightness, contrast, saturation, noise */
+    /* An even grain from -0.5 to 0.5, out of rests of the prime 1997: a cube of x moves each column
+     * to another place, and a square mixes it. All numbers are whole and below 2^24, where highp is
+     * exact, on monitors up to 8192 pixels. With the factor 64 near pixels are least alike. */
+    "float rest(float v) { return v - 1997.0 * floor(v * (1.0 / 1997.0)); }\n"
+    "float grain() {\n"
+    "	vec2 at = floor(varying_at) - vec2(4096.0, 0.0);\n"
+    "	float v = rest(rest(at.x * at.x) * at.x) + rest(at.y * 64.0);\n"
+    "	return fract(v * v * (1.0 / 1997.0)) - 0.5;\n"
+    "}\n"
+    "void main() {\n"
+    "	vec3 seen = up().rgb;\n"
+    "	seen = mix(vec3(dot(seen, vec3(0.3086, 0.6094, 0.0820))), seen, tint.z);\n"
+    "	seen = (seen - 0.5) * tint.y + 0.5 + tint.x - 1.0;\n"
+    "	seen += grain() * tint.w;\n"
+    "	gl_FragColor = vec4(seen, 1.0);\n"
+    "}\n"
+    "#else\n"
+    "void main() { gl_FragColor = up(); }\n"
+    "#endif\n";
+static const char copy_source[] = "void main() { gl_FragColor = vec4(look(pixel()).rgb, 1.0); }\n";
+
+struct program {
+	GLuint id;
+	GLint at, target, color, box, radii, hole, hole_radii, sigma, radius, picture, mask;
+	GLint from_x, from_y, mask_x, mask_y, area, alpha, solid, framed, tint;
+};
+enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, PICTURES };
+static struct {
+	struct program rect, shadow, picture[PICTURES], down, up, last, copy;
+} programs;
+
+/* --- programs */
+static GLuint compile(GLenum type, const char *const parts[], GLsizei count) {
+	GLuint shader = glCreateShader(type);
+	glShaderSource(shader, count, parts, NULL);
+	glCompileShader(shader);
+	GLint ok = GL_FALSE;
+	glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+	if (ok == GL_FALSE) {
+		char text[512] = "";
+		glGetShaderInfoLog(shader, sizeof(text), NULL, text);
+		shale_log_error("a shader does not compile: %s", text);
+		glDeleteShader(shader);
+		return 0;
+	}
+	return shader;
+}
+
+static bool link_program(struct program *program, const char *defines, const char *first,
+			 const char *second) {
+	*program = (struct program){0};
+	const char *vertex_parts[] = {vertex_source};
+	const char *parts[] = {defines, common_source, first, second};
+	GLuint vertex = compile(GL_VERTEX_SHADER, vertex_parts, 1);
+	GLuint fragment = compile(GL_FRAGMENT_SHADER, parts, 4);
+	GLint ok = GL_FALSE;
+	GLuint id = glCreateProgram();
+	if (vertex != 0 && fragment != 0) {
+		glAttachShader(id, vertex);
+		glAttachShader(id, fragment);
+		glLinkProgram(id);
+		glGetProgramiv(id, GL_LINK_STATUS, &ok);
+	}
+	glDeleteShader(vertex);
+	glDeleteShader(fragment);
+	if (ok == GL_FALSE) {
+		shale_log_error("a shader does not link");
+		glDeleteProgram(id);
+		return false;
+	}
+	program->id = id;
+	program->at = glGetAttribLocation(id, "at");
+	const struct {
+		GLint *place;
+		const char *name;
+	} uniforms[] = {
+	    {&program->target, "target"},   {&program->color, "color"},
+	    {&program->box, "box"},	    {&program->radii, "radii"},
+	    {&program->hole, "hole"},	    {&program->hole_radii, "hole_radii"},
+	    {&program->sigma, "sigma"},	    {&program->radius, "radius"},
+	    {&program->picture, "picture"}, {&program->mask, "mask"},
+	    {&program->from_x, "from_x"},   {&program->from_y, "from_y"},
+	    {&program->mask_x, "mask_x"},   {&program->mask_y, "mask_y"},
+	    {&program->area, "area"},	    {&program->alpha, "alpha"},
+	    {&program->solid, "solid"},	    {&program->framed, "framed"},
+	    {&program->tint, "tint"},
+	};
+	for (size_t i = 0; i < sizeof(uniforms) / sizeof(uniforms[0]); i++) {
+		*uniforms[i].place = glGetUniformLocation(id, uniforms[i].name);
+	}
+	return true;
+}
+
+bool fx_draw_init(void) {
+	bool ok = link_program(&programs.rect, "", rect_source, "") &&
+		  link_program(&programs.shadow, "", shadow_source, "") &&
+		  link_program(&programs.picture[PLAIN], "", picture_source, "") &&
+		  link_program(&programs.picture[MASKED], "#define MASK\n", picture_source, "") &&
+		  link_program(&programs.down, "", blur_common_source, down_source) &&
+		  link_program(&programs.up, "", blur_common_source, up_source) &&
+		  link_program(&programs.last, "#define LAST\n", blur_common_source, up_source) &&
+		  link_program(&programs.copy, "", blur_common_source, copy_source);
+	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+	if (ok && extensions != NULL && strstr(extensions, "GL_OES_EGL_image_external") != NULL) {
+#define USE_EXTERNAL "#extension GL_OES_EGL_image_external : require\n"
+		ok = link_program(&programs.picture[EXTERNAL], USE_EXTERNAL "#define EXTERNAL\n",
+				  picture_source, "") &&
+		     link_program(&programs.picture[MASKED_EXTERNAL],
+				  USE_EXTERNAL "#define MASK\n#define MASK_EXTERNAL\n",
+				  picture_source, "");
+	}
+	return ok;
+}
+
+/* --- regions */
+#define MAX_RECTS 64
+
+static void draw_region(const struct program *program, const pixman_region32_t *region) {
+	int count;
+	const pixman_box32_t *rects = pixman_region32_rectangles(region, &count);
+	GLfloat at[MAX_RECTS * 6][2];
+	glEnableVertexAttribArray((GLuint)program->at);
+	glVertexAttribPointer((GLuint)program->at, 2, GL_FLOAT, GL_FALSE, 0, at);
+	for (int i = 0, n = 0; i < count; i++) {
+		const GLfloat x1 = (GLfloat)rects[i].x1, y1 = (GLfloat)rects[i].y1;
+		const GLfloat x2 = (GLfloat)rects[i].x2, y2 = (GLfloat)rects[i].y2;
+		const GLfloat quad[6][2] = {{x1, y1}, {x2, y1}, {x1, y2},
+					    {x2, y1}, {x2, y2}, {x1, y2}};
+		memcpy(at[n], quad, sizeof(quad));
+		n += 6;
+		if (n == MAX_RECTS * 6 || i == count - 1) {
+			glDrawArrays(GL_TRIANGLES, 0, n);
+			n = 0;
+		}
+	}
+	glDisableVertexAttribArray((GLuint)program->at);
+}
+
+static void clip_to(pixman_region32_t *region, struct wlr_box box) {
+	pixman_region32_intersect_rect(region, region, box.x, box.y,
+				       (unsigned)positive_or_zero(box.width),
+				       (unsigned)positive_or_zero(box.height));
+}
+
+static void take(pixman_region32_t *region, int x1, int y1, int x2, int y2) {
+	if (x2 > x1 && y2 > y1) {
+		pixman_region32_t part;
+		pixman_region32_init_rect(&part, x1, y1, (unsigned)(x2 - x1), (unsigned)(y2 - y1));
+		pixman_region32_subtract(region, region, &part);
+		pixman_region32_fini(&part);
+	}
+}
+
+/* Takes away all of the shape but the squares of its corners. */
+static void take_middle(pixman_region32_t *region, const struct fx_shape *shape) {
+	const struct wlr_box *box = &shape->box;
+	int size[4];
+	for (int i = 0; i < 4; i++) {
+		size[i] = shape->radii[i] > 0 ? (int)ceilf(shape->radii[i]) + 1 : 0;
+	}
+	int right = box->x + box->width, bottom = box->y + box->height;
+	int top_size = max_int(size[0], size[1]), bottom_size = max_int(size[2], size[3]);
+	take(region, box->x, box->y + top_size, right, bottom - bottom_size);
+	take(region, box->x + size[0], box->y, right - size[1], box->y + top_size);
+	take(region, box->x + size[3], bottom - bottom_size, right - size[2], bottom);
+}
+
+/* The squares alone. */
+static void corners_of(pixman_region32_t *out, const pixman_region32_t *clip,
+		       const struct fx_shape *shape) {
+	pixman_region32_copy(out, clip);
+	clip_to(out, shape->box);
+	take_middle(out, shape);
+}
+
+void fx_expand(pixman_region32_t *region, int distance) {
+	if (distance > 0 && pixman_region32_not_empty(region)) {
+		wlr_region_expand(region, region, distance);
+	}
+}
+
+/* --- to the screen */
+static void set_box(GLint place, const struct wlr_box *box) {
+	glUniform4f(place, (GLfloat)box->x, (GLfloat)box->y, (GLfloat)(box->x + box->width),
+		    (GLfloat)(box->y + box->height));
+}
+
+static void use(const struct program *program, struct wlr_box target) {
+	glUseProgram(program->id);
+	glUniform4f(program->target, (GLfloat)target.x, (GLfloat)target.y, (GLfloat)target.width,
+		    (GLfloat)target.height);
+}
+
+static struct wlr_box screen_of(const struct fx_pass *pass) {
+	return (struct wlr_box){0, 0, pass->buffer->width, pass->buffer->height};
+}
+
+static void set_shape(const struct program *program, const struct fx_shape *shape) {
+	set_box(program->box, &shape->box);
+	glUniform4fv(program->radii, 1, shape->radii);
+}
+
+static void draw_box(struct fx_pass *pass, const struct fx_rect *fx,
+		     const pixman_region32_t *clip) {
+	const struct fx_view *view = &pass->output->view;
+	struct fx_shape shape = fx_rect_shape(view, fx), hole = {0};
+	pixman_region32_t region;
+	pixman_region32_init(&region);
+	pixman_region32_copy(&region, clip);
+	clip_to(&region, shape.box);
+	if (fx_rect_hole(view, fx, &hole)) {
+		take_middle(&region, &hole);
+	}
+	bool shadow = fx->kind == FX_SHADOW && fx->sigma > 0;
+	const struct program *program = shadow ? &programs.shadow : &programs.rect;
+	use(program, screen_of(pass));
+	set_shape(program, &shape);
+	set_box(program->hole, &hole.box);
+	glUniform4fv(program->hole_radii, 1, hole.radii);
+	glUniform1f(program->framed, hole.framed);
+	glUniform4fv(program->color, 1, fx->color);
+	glUniform1f(program->sigma, fx->sigma);
+	glUniform1f(program->radius, shape.radii[0]);
+	glEnable(GL_BLEND);
+	draw_region(program, &region);
+	pixman_region32_fini(&region);
+}
+
+/* For a pixel of the screen, the place in a texture that lies on a box of it. */
+struct from {
+	float x[3], y[3];
+};
+
+/* size: of the texture. */
+static struct from from_box(struct wlr_box to, struct wlr_fbox src, struct wlr_fbox size,
+			    enum wl_output_transform transform) {
+	static const float turns[8][4] = {
+	    [WL_OUTPUT_TRANSFORM_NORMAL] = {1, 0, 0, 1},
+	    [WL_OUTPUT_TRANSFORM_90] = {0, 1, -1, 0},
+	    [WL_OUTPUT_TRANSFORM_180] = {-1, 0, 0, -1},
+	    [WL_OUTPUT_TRANSFORM_270] = {0, -1, 1, 0},
+	    [WL_OUTPUT_TRANSFORM_FLIPPED] = {-1, 0, 0, 1},
+	    [WL_OUTPUT_TRANSFORM_FLIPPED_90] = {0, 1, 1, 0},
+	    [WL_OUTPUT_TRANSFORM_FLIPPED_180] = {1, 0, 0, -1},
+	    [WL_OUTPUT_TRANSFORM_FLIPPED_270] = {0, -1, -1, 0},
+	};
+	if ((transform & WL_OUTPUT_TRANSFORM_90) != 0) {
+		transform = wlr_output_transform_invert(transform);
+	}
+	const float *turn = turns[transform];
+	const float start[2] = {(float)(src.x / size.width), (float)(src.y / size.height)};
+	const float part[2] = {(float)(src.width / size.width), (float)(src.height / size.height)};
+	const float mid_x = (float)to.x + (float)to.width / 2;
+	const float mid_y = (float)to.y + (float)to.height / 2;
+	struct from from;
+	float *rows[2] = {from.x, from.y};
+	for (int i = 0; i < 2; i++, turn += 2) {
+		float *row = rows[i];
+		row[0] = part[i] * turn[0] / (float)to.width;
+		row[1] = part[i] * turn[1] / (float)to.height;
+		row[2] = start[i] + part[i] / 2 - row[0] * mid_x - row[1] * mid_y;
+	}
+	return from;
+}
+
+static struct wlr_fbox size_of(const struct wlr_texture *texture) {
+	return (struct wlr_fbox){.width = texture->width, .height = texture->height};
+}
+
+void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
+		    const struct wlr_render_texture_options *options) {
+	struct fx_shape shape = fx_buffer_shape(&pass->output->view, fx);
+	struct wlr_box to = options->dst_box;
+	pixman_region32_t edges, middle;
+	pixman_region32_init(&edges);
+	pixman_region32_init(&middle);
+	corners_of(&edges, options->clip, &shape);
+	/* All else in the box goes to wlroots, which waits for the client and draws it. */
+	pixman_region32_copy(&middle, options->clip);
+	clip_to(&middle, shape.box);
+	pixman_region32_subtract(&middle, &middle, &edges);
+	pixman_region32_t strip;
+	pixman_region32_init(&strip);
+	pixman_region32_copy(&strip, &middle);
+	clip_to(&middle, to);
+	pixman_region32_subtract(&strip, &strip, &middle);
+	pixman_region32_union(&edges, &edges, &strip);
+	pixman_region32_fini(&strip);
+	struct wlr_render_texture_options inner = *options;
+	inner.clip = &middle;
+	float alpha = options->alpha != NULL ? *options->alpha : 1;
+	if (fx->all_opaque && alpha == 1) {
+		inner.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
+	}
+	wlr_render_pass_add_texture(pass->inner, &inner);
+
+	struct wlr_gles2_texture_attribs texture;
+	wlr_gles2_texture_get_attribs(options->texture, &texture);
+	bool external = texture.target == GL_TEXTURE_EXTERNAL_OES;
+	const struct program *program = &programs.picture[external ? EXTERNAL : PLAIN];
+	if (pixman_region32_not_empty(&edges) && program->id != 0) {
+		use(program, screen_of(pass));
+		set_shape(program, &shape);
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(texture.target, texture.tex);
+		GLint filter =
+		    options->filter_mode == WLR_SCALE_FILTER_NEAREST ? GL_NEAREST : GL_LINEAR;
+		glTexParameteri(texture.target, GL_TEXTURE_MIN_FILTER, filter);
+		glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, filter);
+		struct wlr_fbox src;
+		wlr_render_texture_options_get_src_box(options, &src);
+		struct from from = from_box(to, src, size_of(options->texture), options->transform);
+		glUniform1i(program->picture, 0);
+		glUniform3fv(program->from_x, 1, from.x);
+		glUniform3fv(program->from_y, 1, from.y);
+		set_box(program->area, &to);
+		glUniform1f(program->alpha, alpha);
+		glUniform1f(program->solid, texture.has_alpha && !fx->all_opaque ? 0 : 1);
+		glUniform1f(program->framed, shape.framed);
+		glEnable(GL_BLEND);
+		draw_region(program, &edges);
+		glBindTexture(texture.target, 0);
+	}
+	pixman_region32_fini(&edges);
+	pixman_region32_fini(&middle);
+}
+
+/* The scene loads a picture of ours only when it draws it, which is after the blur below it. Such a
+ * texture is loaded here for this frame, and the caller destroys it. */
+static struct wlr_texture *mask_texture(struct fx_pass *pass, const struct fx_rect *fx,
+					struct wlr_texture **loaded) {
+	const struct wlr_scene_buffer *buffer = fx->mask;
+	if (buffer == NULL) {
+		return NULL;
+	}
+	struct wlr_client_buffer *client =
+	    buffer->buffer != NULL ? wlr_client_buffer_get(buffer->buffer) : NULL;
+	struct wlr_texture *texture =
+	    client != NULL ? client->texture : buffer->WLR_PRIVATE.texture;
+	if (texture == NULL && client == NULL && buffer->buffer != NULL) {
+		texture = *loaded = wlr_texture_from_buffer(pass->renderer->inner, buffer->buffer);
+	}
+	return texture != NULL && wlr_texture_is_gles2(texture) ? texture : NULL;
+}
+
+static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
+			 const pixman_region32_t *clip) {
+	struct fx_kept *kept = fx_kept_draw(pass, fx);
+	if (kept == NULL) {
+		return;
+	}
+	struct wlr_texture *loaded = NULL;
+	struct wlr_texture *mask = mask_texture(pass, fx, &loaded);
+	if (mask != NULL && fx->mask->WLR_PRIVATE.wait_timeline != NULL) {
+		/* Draws nothing, but waits until the client is done with it. */
+		pixman_region32_t nothing;
+		pixman_region32_init(&nothing);
+		wlr_render_pass_add_texture(
+		    pass->inner, &(struct wlr_render_texture_options){
+				     .texture = mask,
+				     .clip = &nothing,
+				     .wait_timeline = fx->mask->WLR_PRIVATE.wait_timeline,
+				     .wait_point = fx->mask->WLR_PRIVATE.wait_point,
+				 });
+		pixman_region32_fini(&nothing);
+	}
+	fx_pass_bind(pass);
+	struct fx_shape shape = fx_blur_shape(&pass->output->view, fx);
+	const struct program *program = &programs.picture[PLAIN];
+	struct wlr_gles2_texture_attribs mask_attribs = {0};
+	if (mask != NULL) {
+		wlr_gles2_texture_get_attribs(mask, &mask_attribs);
+		bool external = mask_attribs.target == GL_TEXTURE_EXTERNAL_OES;
+		program = &programs.picture[external ? MASKED_EXTERNAL : MASKED];
+		if (program->id == 0) {
+			wlr_texture_destroy(loaded);
+			return;
+		}
+	}
+	use(program, screen_of(pass));
+	set_shape(program, &shape);
+	if (mask != NULL) {
+		struct wlr_fbox src = fx->mask->src_box;
+		if (wlr_fbox_empty(&src)) {
+			src = size_of(mask);
+		}
+		enum wl_output_transform turn = wlr_output_transform_compose(
+		    wlr_output_transform_invert(fx->mask->transform), pass->output->view.transform);
+		struct from from =
+		    from_box(fx_rect_shape(&pass->output->view, fx).box, src, size_of(mask), turn);
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(mask_attribs.target, mask_attribs.tex);
+		/* Nobody has drawn it yet, perhaps: without these it reads as opaque. */
+		glTexParameteri(mask_attribs.target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(mask_attribs.target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(mask_attribs.target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glUniform1i(program->mask, 1);
+		glUniform3fv(program->mask_x, 1, from.x);
+		glUniform3fv(program->mask_y, 1, from.y);
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, kept->blurred.texture);
+	struct wlr_fbox all = {0, 0, kept->box.width, kept->box.height};
+	struct from from = from_box(kept->box, all, all, WL_OUTPUT_TRANSFORM_NORMAL);
+	glUniform1i(program->picture, 0);
+	glUniform3fv(program->from_x, 1, from.x);
+	glUniform3fv(program->from_y, 1, from.y);
+	set_box(program->area, &kept->box);
+	glUniform1f(program->alpha, fx->alpha);
+	glUniform1f(program->solid, 0);
+	glUniform1f(program->framed, shape.framed);
+	pixman_region32_t region, corners;
+	pixman_region32_init(&region);
+	pixman_region32_init(&corners);
+	pixman_region32_copy(&region, clip);
+	clip_to(&region, shape.box);
+	clip_to(&region, kept->box);
+	if (fx->alpha == 1) {
+		corners_of(&corners, &region, &shape);
+		pixman_region32_subtract(&region, &region, &corners);
+		glDisable(GL_BLEND);
+		draw_region(program, &region);
+		pixman_region32_copy(&region, &corners);
+	}
+	glEnable(GL_BLEND);
+	draw_region(program, &region);
+	pixman_region32_fini(&corners);
+	pixman_region32_fini(&region);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	if (mask != NULL) {
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(mask_attribs.target, 0);
+		glActiveTexture(GL_TEXTURE0);
+	}
+	wlr_texture_destroy(loaded);
+}
+
+void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region32_t *clip) {
+	switch (fx->kind) {
+	case FX_BOX:
+	case FX_SHADOW:
+		draw_box(pass, fx, clip);
+		break;
+	case FX_BLUR:
+		draw_blurred(pass, fx, clip);
+		break;
+	case FX_BACKGROUND:
+		if (fx_kept_draw(pass, fx) != NULL) {
+			fx_pass_bind(pass);
+		}
+		break;
+	}
+}
+
+/* --- the blur */
+static void draw_step(const struct program *program, GLuint source, struct wlr_box source_box,
+		      const struct fx_texture *target, struct wlr_box target_box, float radius,
+		      const pixman_region32_t *region) {
+	glBindFramebuffer(GL_FRAMEBUFFER, target->framebuffer);
+	glViewport(0, 0, target->width, target->height);
+	use(program, target_box);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, source);
+	GLint filter = program == &programs.copy ? GL_NEAREST : GL_LINEAR;
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+	glUniform1i(program->picture, 0);
+	glUniform4f(program->area, (GLfloat)source_box.x, (GLfloat)source_box.y,
+		    (GLfloat)source_box.width, (GLfloat)source_box.height);
+	glUniform1f(program->radius, radius);
+	draw_region(program, region);
+}
+
+void fx_draw_copy(const struct fx_blur_job *job) {
+	glDisable(GL_BLEND);
+	draw_step(&programs.copy, job->source, job->source_box, job->target, job->target_box, 0,
+		  job->region);
+	glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+/* How far one step looks beside a pixel, in pixels of its source. */
+static int down_reach(float radius) { return (int)ceilf(radius); }
+static int up_reach(float radius) { return (int)ceilf(radius / 2 + 0.25f); }
+
+int fx_blur_reach(const struct blur_data *kernel) {
+	int reach = 0;
+	for (int i = 0; i < kernel->num_passes; i++) {
+		reach = (reach + 1) / 2 + up_reach(kernel->radius);
+	}
+	for (int i = 0; i < kernel->num_passes; i++) {
+		reach = reach * 2 + down_reach(kernel->radius) + 1;
+	}
+	return reach;
+}
+
+bool fx_draw_blur(const struct fx_blur_job *job) {
+	const struct blur_data *kernel = &job->kernel;
+	int passes = kernel->num_passes;
+	struct wlr_box boxes[FX_MAX_PASSES];
+	pixman_region32_t up[FX_MAX_PASSES + 1], down;
+	int width = job->width, height = job->height;
+	for (int i = 0; i < passes; i++) {
+		width = (width + 1) / 2;
+		height = (height + 1) / 2;
+		boxes[i] = (struct wlr_box){0, 0, width, height};
+		if (!fx_texture_resize(&job->levels[i], width, height)) {
+			return false;
+		}
+	}
+	/* up[i]: what the way up needs of level i; 0 is the screen. */
+	pixman_region32_init(&up[0]);
+	pixman_region32_copy(&up[0], job->region);
+	for (int i = 1; i <= passes; i++) {
+		pixman_region32_init(&up[i]);
+		wlr_region_scale(&up[i], &up[i - 1], 0.5f);
+		fx_expand(&up[i], up_reach(kernel->radius));
+		clip_to(&up[i], boxes[i - 1]);
+	}
+	glDisable(GL_BLEND);
+	for (int level = 1; level <= passes; level++) {
+		/* What the levels below it need of this one. */
+		pixman_region32_init(&down);
+		pixman_region32_copy(&down, &up[passes]);
+		for (int i = passes; i > level; i--) {
+			wlr_region_scale(&down, &down, 2);
+			fx_expand(&down, down_reach(kernel->radius));
+		}
+		clip_to(&down, boxes[level - 1]);
+		bool first = level == 1;
+		draw_step(&programs.down, first ? job->source : job->levels[level - 2].texture,
+			  first ? job->source_box : boxes[level - 2], &job->levels[level - 1],
+			  boxes[level - 1], kernel->radius, &down);
+		pixman_region32_fini(&down);
+	}
+	for (int level = passes; level > 1; level--) {
+		draw_step(&programs.up, job->levels[level - 1].texture, boxes[level - 1],
+			  &job->levels[level - 2], boxes[level - 2], kernel->radius,
+			  &up[level - 1]);
+	}
+	glUseProgram(programs.last.id);
+	glUniform4f(programs.last.tint, kernel->brightness, kernel->contrast, kernel->saturation,
+		    kernel->noise);
+	draw_step(&programs.last, job->levels[0].texture, boxes[0], job->target, job->target_box,
+		  kernel->radius, job->region);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	for (int i = 0; i <= passes; i++) {
+		pixman_region32_fini(&up[i]);
+	}
+	return true;
+}

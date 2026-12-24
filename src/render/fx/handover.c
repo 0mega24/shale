@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: BSD-2-Clause
+/* How the scene of wlroots hands our parts to our render pass. All that relies on how wlroots
+ * works inside, and not on what it promises, is in this file:
+ *
+ * 1. A rectangle. The scene copies its color into wlr_render_rect_options and changes nothing. So
+ *    a color with MARK, which no color has, carries the number of the rectangle.
+ * 2. A window buffer. The scene gives the opacity as a pointer into its wlr_scene_buffer, so the
+ *    pointer says which node it is, also when two nodes show the same texture.
+ * 3. Two private fields of wlr_scene_buffer, for a window with round corners, after each commit.
+ *    buffer_is_opaque: true makes the scene ignore the opaque region, and then nothing is drawn
+ *    under a corner. is_single_pixel_buffer: true makes it draw a rectangle, not the buffer.
+ * 4. wlr_scene_node.visible, private: what an opaque window hides is not in it. A blur takes in
+ *    what is hidden beside it, so these parts are added for one frame and taken away after it. The
+ *    scene leaves out what is black and opaque, so that has another color in such a frame.
+ *
+ * Private too: the texture and the size of a buffer that the scene has let go, what a client waits
+ * for, and which outputs show a buffer (nodes.c, draw.c, frame.c).
+ *
+ * fx_handover_check() tries 1 and 2 before the first frame. When they do not hold, the log says it
+ * once and the windows are drawn without these parts. test/unit/test_fx.c checks all four. */
+#include <drm_fourcc.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wlr/interfaces/wlr_buffer.h>
+#include <wlr/types/wlr_output.h>
+
+#include "render/fx/fx.h"
+#include "shale.h"
+
+#define MARK 4096.0f
+#define SERIALS (1u << 20) /* a float holds each of them */
+
+bool fx_handover_holds = true;
+static bool checked;
+static struct wl_array slots; /* struct fx_rect *; NULL: free */
+
+/* --- 1. rectangles */
+static struct fx_rect **slot_at(size_t i) { return (struct fx_rect **)slots.data + i; }
+
+static size_t slot_count(void) { return slots.size / sizeof(struct fx_rect *); }
+
+void fx_rect_register(struct fx_rect *fx) {
+	static uint32_t serial;
+	size_t i = 0;
+	while (i < slot_count() && *slot_at(i) != NULL) {
+		i++;
+	}
+	if (i == slot_count() && wl_array_add(&slots, sizeof(struct fx_rect *)) == NULL) {
+		abort();
+	}
+	*slot_at(i) = fx;
+	fx->slot = (uint32_t)i;
+	serial = (serial + 997) % SERIALS; /* a new rectangle in an old slot is another one */
+	fx->serial = serial;
+}
+
+void fx_rect_unregister(struct fx_rect *fx) { *slot_at(fx->slot) = NULL; }
+
+static bool is_plain(const struct fx_rect *fx) {
+	return fx->kind == FX_BOX && fx_corner_radii_eq(fx->corners, (struct fx_corner_radii){0}) &&
+	       wlr_box_empty(&fx->hole.area);
+}
+
+void fx_rect_hand_over(struct fx_rect *fx) {
+	bool square = is_plain(fx) ||
+		      (!fx_handover_holds && fx->kind == FX_BOX && wlr_box_empty(&fx->hole.area));
+	if (square) {
+		wlr_scene_rect_set_color(fx->rect, fx->color);
+		return;
+	}
+	float alpha = fx->kind == FX_BLUR ? fx->alpha : fx->color[3];
+	if (alpha <= 0 || !fx_handover_holds) {
+		wlr_scene_rect_set_color(fx->rect, (float[4]){0, 0, 0, 0});
+		return;
+	}
+	fx->serial = (fx->serial + 1) % SERIALS;
+	/* Neither opaque nor invisible for the scene. */
+	wlr_scene_rect_set_color(fx->rect,
+				 (float[4]){MARK, (float)fx->slot, (float)fx->serial, 0.5f});
+}
+
+bool fx_color_is_ours(const struct wlr_render_color *color) { return color->r == MARK; }
+
+struct fx_rect *fx_rect_from_color(const struct wlr_render_color *color) {
+	if (color->r != MARK) {
+		return NULL;
+	}
+	size_t i = (size_t)color->g;
+	struct fx_rect *fx = i < slot_count() ? *slot_at(i) : NULL;
+	return fx != NULL && (float)fx->serial == color->b ? fx : NULL;
+}
+
+/* --- 2. and 3. window buffers */
+struct fx_buffer *fx_buffer_from_alpha(const float *alpha) {
+	struct fx_buffer *fx;
+	if (alpha != NULL && fx_handover_holds) {
+		wl_list_for_each(fx, &fx_buffers, link) {
+			if (&fx->buffer->opacity == alpha) {
+				return fx;
+			}
+		}
+	}
+	return NULL;
+}
+
+static void subtract(pixman_region32_t *region, int x, int y, int size) {
+	pixman_region32_t corner;
+	pixman_region32_init_rect(&corner, x, y, (unsigned)size, (unsigned)size);
+	pixman_region32_subtract(region, region, &corner);
+	pixman_region32_fini(&corner);
+}
+
+void fx_buffer_cut_corners(struct fx_buffer *fx, const pixman_region32_t *opaque) {
+	struct wlr_scene_buffer *buffer = fx->buffer;
+	int width, height;
+	fx_node_size(&buffer->node, &width, &height);
+	if (buffer->WLR_PRIVATE.buffer_is_opaque) {
+		pixman_region32_fini(&fx->opaque);
+		pixman_region32_init_rect(&fx->opaque, 0, 0, (unsigned)width, (unsigned)height);
+	} else if (opaque != NULL || !fx->cut) {
+		pixman_region32_copy(&fx->opaque, opaque != NULL ? opaque : &buffer->opaque_region);
+	}
+	pixman_box32_t all = {.x2 = width, .y2 = height};
+	fx->all_opaque = pixman_region32_contains_rectangle(&fx->opaque, &all) == PIXMAN_REGION_IN;
+	const struct fx_corner_radii *r = &fx->corners;
+	bool was_cut = fx->cut;
+	fx->cut = !fx_corner_radii_eq(*r, (struct fx_corner_radii){0}) && fx_handover_holds;
+	pixman_region32_t rest;
+	pixman_region32_init(&rest);
+	pixman_region32_copy(&rest, &fx->opaque);
+	if (fx->cut) {
+		subtract(&rest, 0, 0, r->top_left);
+		subtract(&rest, width - r->top_right, 0, r->top_right);
+		subtract(&rest, width - r->bottom_right, height - r->bottom_right, r->bottom_right);
+		subtract(&rest, 0, height - r->bottom_left, r->bottom_left);
+		/* wlroots would draw a buffer of one pixel as a rectangle of its own. */
+		buffer->WLR_PRIVATE.is_single_pixel_buffer = false;
+		if (!was_cut && buffer->WLR_PRIVATE.buffer_is_opaque &&
+		    pixman_region32_equal(&rest, &buffer->opaque_region)) {
+			/* Else the setter would not see that the scene has to look again. */
+			pixman_region32_clear(&buffer->opaque_region);
+		}
+		buffer->WLR_PRIVATE.buffer_is_opaque = false;
+	}
+	wlr_scene_buffer_set_opaque_region(buffer, &rest);
+	pixman_region32_fini(&rest);
+}
+
+/* --- 4. hidden parts */
+struct shown_node {
+	struct wlr_scene_node *node;
+	pixman_region32_t visible; /* before */
+	bool black;
+};
+static struct wl_array shown = {0};
+
+/* The scene does not draw what is black and opaque, because the background is black. With other
+ * things drawn below it, it has to: with this it is as good as black. */
+static bool set_almost_black(struct wlr_scene_node *node, bool almost) {
+	if (node->type == WLR_SCENE_NODE_RECT) {
+		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
+		const float *c = rect->color, black = almost ? 0 : 1e-6f;
+		if (c[0] == black && c[1] == 0 && c[2] == 0 && c[3] == 1) {
+			rect->color[0] = almost ? 1e-6f : 0;
+			return true;
+		}
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+		uint32_t *c = buffer->WLR_PRIVATE.single_pixel_buffer_color;
+		if (buffer->WLR_PRIVATE.is_single_pixel_buffer && c[0] == (almost ? 0 : 1) &&
+		    c[1] == 0 && c[2] == 0 && c[3] == UINT32_MAX) {
+			c[0] = almost ? 1 : 0;
+			return true;
+		}
+	}
+	return false;
+}
+
+void fx_show_hidden(struct wlr_scene_node *node, const pixman_region32_t *region) {
+	pixman_region32_t *visible = &node->WLR_PRIVATE.visible;
+	struct shown_node *entry = wl_array_add(&shown, sizeof(*entry));
+	if (entry != NULL) {
+		entry->node = node;
+		pixman_region32_init(&entry->visible);
+		pixman_region32_copy(&entry->visible, visible);
+		pixman_region32_union(visible, visible, region);
+		entry->black = false;
+	}
+}
+
+void fx_show_black(struct wlr_scene_node *node) {
+	struct shown_node *entry = NULL;
+	if (set_almost_black(node, true)) {
+		entry = wl_array_add(&shown, sizeof(*entry));
+	}
+	if (entry != NULL) {
+		entry->node = node;
+		entry->black = true;
+		pixman_region32_init(&entry->visible);
+		pixman_region32_copy(&entry->visible, &node->WLR_PRIVATE.visible);
+	}
+}
+
+void fx_hide_again(void) {
+	/* Backwards: a node can be in it twice. */
+	for (size_t i = shown.size / sizeof(struct shown_node); i-- > 0;) {
+		struct shown_node *entry = (struct shown_node *)shown.data + i;
+		pixman_region32_copy(&entry->node->WLR_PRIVATE.visible, &entry->visible);
+		pixman_region32_fini(&entry->visible);
+		if (entry->black) {
+			set_almost_black(entry->node, false);
+		}
+	}
+	shown.size = 0;
+}
+
+void fx_node_opaque(struct wlr_scene_node *node, int x, int y, pixman_region32_t *opaque) {
+	int width, height;
+	fx_node_size(node, &width, &height);
+	pixman_region32_clear(opaque);
+	bool all = false;
+	if (node->type == WLR_SCENE_NODE_RECT) {
+		all = wlr_scene_rect_from_node(node)->color[3] == 1;
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		const struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+		if (fx_buffer_is_empty(buffer) || buffer->opacity != 1) {
+			return;
+		}
+		all = buffer->WLR_PRIVATE.buffer_is_opaque;
+		pixman_region32_intersect_rect(opaque, &buffer->opaque_region, 0, 0,
+					       (unsigned)width, (unsigned)height);
+	}
+	if (all) {
+		pixman_region32_union_rect(opaque, opaque, 0, 0, (unsigned)width, (unsigned)height);
+	}
+	pixman_region32_translate(opaque, x, y);
+}
+
+/* --- the check */
+struct check_pass {
+	struct wlr_render_pass base;
+	const struct fx_rect *rect;
+	const struct wlr_scene_buffer *buffer;
+	struct wlr_box place;
+	bool rect_arrived, buffer_arrived;
+};
+static struct check_pass *checking;
+
+static bool check_submit(struct wlr_render_pass *pass) {
+	(void)pass;
+	return true;
+}
+
+static void check_texture(struct wlr_render_pass *pass,
+			  const struct wlr_render_texture_options *options) {
+	struct check_pass *check = wl_container_of(pass, check, base);
+	check->buffer_arrived |= options->alpha == &check->buffer->opacity;
+}
+
+static void check_rect(struct wlr_render_pass *pass,
+		       const struct wlr_render_rect_options *options) {
+	struct check_pass *check = wl_container_of(pass, check, base);
+	check->rect_arrived |= fx_rect_from_color(&options->color) == check->rect &&
+			       options->box.width == check->place.width &&
+			       options->box.height == check->place.height;
+}
+
+static const struct wlr_render_pass_impl check_impl = {
+    .submit = check_submit,
+    .add_texture = check_texture,
+    .add_rect = check_rect,
+};
+
+struct wlr_render_pass *fx_handover_pass(void) { return checking != NULL ? &checking->base : NULL; }
+
+struct check_buffer {
+	struct wlr_buffer base;
+	uint32_t pixels[4];
+};
+
+static void check_buffer_destroy(struct wlr_buffer *base) {
+	struct check_buffer *buffer = wl_container_of(base, buffer, base);
+	wlr_buffer_finish(base);
+	free(buffer);
+}
+
+static bool check_buffer_access(struct wlr_buffer *base, uint32_t flags, void **data,
+				uint32_t *format, size_t *stride) {
+	struct check_buffer *buffer = wl_container_of(base, buffer, base);
+	*data = buffer->pixels;
+	*format = DRM_FORMAT_ARGB8888;
+	*stride = 2 * sizeof(uint32_t);
+	return (flags & WLR_BUFFER_DATA_PTR_ACCESS_WRITE) == 0;
+}
+
+static void check_buffer_access_end(struct wlr_buffer *base) { (void)base; }
+
+static const struct wlr_buffer_impl check_buffer_impl = {
+    .destroy = check_buffer_destroy,
+    .begin_data_ptr_access = check_buffer_access,
+    .end_data_ptr_access = check_buffer_access_end,
+};
+
+void fx_handover_forget_check(void) { checked = false; }
+
+/* A scene of its own, with one part of each kind, goes to a pass that only looks. */
+void fx_handover_check(struct wlr_scene_output *output) {
+	if (checked) {
+		return;
+	}
+	checked = true;
+	struct wlr_scene *scene = wlr_scene_create();
+	struct check_buffer *buffer = shale_xcalloc(1, sizeof(*buffer));
+	wlr_buffer_init(&buffer->base, &check_buffer_impl, 2, 2);
+	struct wlr_scene_rect *rect =
+	    wlr_scene_rect_create(&scene->tree, 16, 16, (float[4]){0, 0, 0, 1});
+	wlr_scene_rect_set_corner_radius(rect, 4);
+	struct wlr_scene_buffer *node = wlr_scene_buffer_create(&scene->tree, &buffer->base);
+	struct wlr_scene_output *view = wlr_scene_output_create(scene, output->output);
+	struct check_pass check = {.rect = fx_rect_get(rect), .buffer = node};
+	const struct fx_view scale = {.scale = output->output->scale};
+	check.place = fx_view_box(&scale, (struct wlr_box){0, 0, 16, 16});
+	if (output->output->transform % 2 != 0) {
+		check.place = (struct wlr_box){0, 0, check.place.height, check.place.width};
+	}
+	wlr_render_pass_init(&check.base, &check_impl);
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	checking = &check;
+	bool built = wlr_scene_output_build_state(view, &state, NULL);
+	checking = NULL;
+	wlr_output_state_finish(&state);
+	wlr_scene_node_destroy(&scene->tree.node);
+	wlr_buffer_drop(&buffer->base);
+	if (!built) {
+		checked = false; /* the output cannot show anything now: look at the next frame */
+		return;
+	}
+	if (check.rect_arrived && check.buffer_arrived) {
+		return;
+	}
+	shale_log_error("this wlroots does not hand over %s: windows have no round corners, "
+			"borders, shadows and blur",
+			!check.rect_arrived ? "rectangles" : "buffers");
+	fx_handover_holds = false;
+	for (size_t i = 0; i < slot_count(); i++) {
+		if (*slot_at(i) != NULL) {
+			fx_rect_hand_over(*slot_at(i));
+		}
+	}
+	struct fx_buffer *fx;
+	wl_list_for_each(fx, &fx_buffers, link) {
+		fx_buffer_cut_corners(fx, NULL);
+	}
+}

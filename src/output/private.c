@@ -6,7 +6,6 @@
  * copied. If that fails they get no buffer. A capture of the window alone has no source: see
  * shale_toplevel_capture_create. */
 #include <math.h>
-#include <scenefx/types/fx/blur_data.h>
 #include <wlr/render/pass.h>
 #include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_renderer.h>
@@ -16,6 +15,7 @@
 #include <wlr/xwayland.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 /* --- which windows */
 /* A value that is no boolean hides the window too: a mistake must not show it. */
@@ -110,21 +110,28 @@ void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, boo
 }
 
 struct private_pixels {
-	pixman_region32_t region; /* in the layout */
-	int blur;		  /* how far a blur carries a pixel; 0: look at no blur */
+	pixman_region32_t region; /* what the output shows of them, in the layout */
+	pixman_region32_t below; /* what a live blur can take in: also what lies hidden beside it */
+	int blur;		 /* how far a blur carries a pixel; 0: look at no blur */
 	const struct wlr_scene_node *end;
 };
 
 /* How far a blur on this output carries a pixel, in the layout. */
 static int blur_reach(const struct shale_output *output) {
-	const struct blur_data *data = shale_fx_blur_kernel(output->server);
-	return (int)ceil(blur_data_calc_size((struct blur_data *)data) /
-			 fmin(1, output->wlr_output->scale));
+	/* A border can cut the content one pixel larger than its box. */
+	int reach = fx_blur_reach(shale_fx_blur_kernel(output->server)) + 1;
+	return (int)ceil(reach / fmin(1, output->wlr_output->scale));
+}
+
+static bool is_live_blur(struct wlr_scene_node *node) {
+	const struct fx_rect *fx =
+	    node->type == WLR_SCENE_NODE_RECT ? fx_rect_get(wlr_scene_rect_from_node(node)) : NULL;
+	return fx != NULL && fx->kind == FX_BLUR && !fx->background_only;
 }
 
 /* From the bottom to the top, as the renderer goes: a blur spreads what is below it. True: this was
  * the end. */
-static bool collect_pixels(struct wlr_scene_node *node, bool is_private,
+static bool collect_pixels(struct wlr_scene_node *node, int x, int y, bool is_private,
 			   struct private_pixels *pixels) {
 	if (node == pixels->end) {
 		return true;
@@ -133,36 +140,61 @@ static bool collect_pixels(struct wlr_scene_node *node, bool is_private,
 		return false;
 	}
 	const pixman_region32_t *visible = &node->WLR_PRIVATE.visible;
+	x += node->x;
+	y += node->y;
 	if (node->type == WLR_SCENE_NODE_TREE) {
 		struct shale_toplevel *toplevel = node->data;
 		is_private = is_private || (toplevel != NULL && toplevel->is_private) ||
 			     wlr_addon_find(&node->addons, &mark_impl, &mark_impl) != NULL;
 		struct wlr_scene_node *child;
 		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-			if (collect_pixels(child, is_private, pixels)) {
+			if (collect_pixels(child, x, y, is_private, pixels)) {
 				return true;
 			}
 		}
-	} else if (node->type == WLR_SCENE_NODE_BUFFER && is_private) {
+		return false;
+	}
+	int width, height;
+	fx_node_size(node, &width, &height);
+	if (node->type == WLR_SCENE_NODE_BUFFER && is_private) {
 		pixman_region32_union(&pixels->region, &pixels->region, visible);
-	} else if (node->type == WLR_SCENE_NODE_BLUR && pixels->blur > 0 &&
-		   !wlr_scene_blur_from_node(node)->should_only_blur_bottom_layer &&
-		   pixman_region32_not_empty(&pixels->region)) {
-		pixman_region32_t spread;
-		pixman_region32_init(&spread);
-		wlr_region_expand(&spread, &pixels->region, pixels->blur);
-		pixman_region32_intersect(&spread, &spread, visible);
-		pixman_region32_union(&pixels->region, &pixels->region, &spread);
-		pixman_region32_fini(&spread);
+		pixman_region32_union_rect(&pixels->below, &pixels->below, x, y, (unsigned)width,
+					   (unsigned)height);
+	} else if (pixman_region32_not_empty(&pixels->below)) {
+		pixman_region32_t part;
+		pixman_region32_init(&part);
+		if (!is_live_blur(node)) {
+			fx_node_opaque(node, x, y, &part);
+			pixman_region32_subtract(&pixels->below, &pixels->below, &part);
+		} else if (pixels->blur > 0) {
+			wlr_region_expand(&part, &pixels->below, pixels->blur);
+			pixman_region32_intersect_rect(&part, &part, x, y, (unsigned)width,
+						       (unsigned)height);
+			pixman_region32_union(&pixels->below, &pixels->below, &part);
+			pixman_region32_intersect(&part, &part, visible);
+			pixman_region32_union(&pixels->region, &pixels->region, &part);
+		}
+		pixman_region32_fini(&part);
 	}
 	return false;
 }
 
+static void init_pixels(struct private_pixels *pixels) {
+	pixman_region32_init(&pixels->region);
+	pixman_region32_init(&pixels->below);
+}
+
+static void finish_pixels(struct private_pixels *pixels) {
+	pixman_region32_fini(&pixels->region);
+	pixman_region32_fini(&pixels->below);
+}
+
 /* Each client that takes a picture holds this lock until it has it, or until its recording ends. A
- * mirror holds one too, and gets the frame of the monitor. The zoom holds one, and reads nothing.
- */
+ * mirror holds one too, and gets the frame of the monitor. The zoom and cut corners hold one, and
+ * read nothing. */
 static bool takes_picture(const struct shale_output *output) {
 	int others = output->zoom > 1 ? 1 : 0;
+	others += fx_scene_output_holds_lock(output->scene_output) ? 1 : 0;
 	const struct shale_output *mirror;
 	wl_list_for_each(mirror, &output->server->outputs, link) {
 		others += mirror->mirror_source == output ? 1 : 0;
@@ -191,7 +223,8 @@ bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *
 		return false;
 	}
 	bool reaches = false;
-	const pixman_region32_t *visible = &blur->node.WLR_PRIVATE.visible;
+	int x, y;
+	wlr_scene_node_coords(&blur->node, &x, &y);
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->monitor == NULL || !takes_picture(output)) {
@@ -199,15 +232,17 @@ bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *
 		}
 		/* Without the blurs below it: each that a private pixel reaches changes too. */
 		struct private_pixels pixels = {.end = &blur->node};
-		pixman_region32_init(&pixels.region);
-		collect_pixels(&server->scene->tree.node, false, &pixels);
-		wlr_region_expand(&pixels.region, &pixels.region, blur_reach(output));
-		pixman_region32_intersect(&pixels.region, &pixels.region, visible);
+		init_pixels(&pixels);
+		collect_pixels(&server->scene->tree.node, 0, 0, false, &pixels);
+		wlr_region_expand(&pixels.below, &pixels.below, blur_reach(output));
+		/* All of the blur: another one can look at what a window hides of it. */
+		pixman_region32_intersect_rect(&pixels.below, &pixels.below, x, y,
+					       (unsigned)blur->width, (unsigned)blur->height);
 		const struct wlr_box *box = &output->monitor->rectangle;
-		pixman_region32_intersect_rect(&pixels.region, &pixels.region, box->x, box->y,
+		pixman_region32_intersect_rect(&pixels.below, &pixels.below, box->x, box->y,
 					       (unsigned)box->width, (unsigned)box->height);
-		reaches = reaches || pixman_region32_not_empty(&pixels.region);
-		pixman_region32_fini(&pixels.region);
+		reaches = reaches || pixman_region32_not_empty(&pixels.below);
+		finish_pixels(&pixels);
 	}
 	if (reaches) {
 		if (server->private_timer == NULL) {
@@ -245,8 +280,8 @@ static void find_pixels(struct shale_output *output, struct wlr_buffer *buffer,
 		return;
 	}
 	struct private_pixels pixels = {.blur = blur_reach(output)};
-	pixman_region32_init(&pixels.region);
-	collect_pixels(&server->scene->tree.node, false, &pixels);
+	init_pixels(&pixels);
+	collect_pixels(&server->scene->tree.node, 0, 0, false, &pixels);
 	pixman_region32_translate(&pixels.region, -so->x, -so->y);
 	wlr_region_scale(&pixels.region, &pixels.region, wo->scale);
 	int width, height;
@@ -256,7 +291,7 @@ static void find_pixels(struct shale_output *output, struct wlr_buffer *buffer,
 	shale_zoom_region(output, &pixels.region);
 	pixman_region32_intersect_rect(region, &pixels.region, 0, 0, (unsigned)buffer->width,
 				       (unsigned)buffer->height);
-	pixman_region32_fini(&pixels.region);
+	finish_pixels(&pixels);
 }
 
 /* --- the picture for the clients */

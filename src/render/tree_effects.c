@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <math.h>
-#include <scenefx/types/fx/clipped_region.h>
-#include <scenefx/types/wlr_scene.h>
 #include <stdio.h>
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/xwayland.h>
 
 #include "base/geometry.h"
+#include "render/fx/scene.h"
 #include "shale.h"
 
 static double clamp_opacity(double opacity) {
@@ -167,7 +166,7 @@ void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct wlr_sce
 	    (int)lround(shale_config_get_int_for_subspace(server, d, "shadow.offset_y", 0) * scale);
 	float color[4];
 	shale_config_get_color_for_subspace(server, d, "shadow.color", color);
-	if (sigma > 0) { /* SceneFX multiplies this one itself */
+	if (sigma > 0) { /* the shader multiplies this one itself */
 		color[3] *= (float)opacity;
 	} else {
 		scene_rect_color_apply_opacity(color, opacity);
@@ -195,7 +194,6 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box
 		toplevel->shadow =
 		    wlr_scene_shadow_create(toplevel->scene_tree, 1, 1, 0, 1.0f, shadow_color);
 		toplevel->shadow->node.data = toplevel;
-		/* SceneFX excludes shadow nodes from hit-testing. */
 		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 	}
 	bool shadow_enabled = shale_toplevel_effective_shadow(toplevel);
@@ -213,12 +211,13 @@ static void border_nodes_create(struct shale_toplevel *toplevel, const float col
 			toplevel->border[i] =
 			    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, color);
 			toplevel->border[i]->node.data = toplevel;
-			toplevel->border[i]->accepts_input = false;
+			fx_rect_ignore_input(toplevel->border[i]);
 			toplevel->border_corner[i] =
 			    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, color);
 			toplevel->border_corner[i]->node.data = toplevel;
-			toplevel->border_corner[i]->accepts_input = false;
+			fx_rect_ignore_input(toplevel->border_corner[i]);
 		}
+		fx_tree_set_frame(toplevel->scene_tree, toplevel->border[0]);
 	}
 }
 
@@ -242,7 +241,7 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r
 		toplevel->dim_overlay =
 		    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, transparent);
 		toplevel->dim_overlay->node.data = toplevel;
-		toplevel->dim_overlay->accepts_input = false;
+		fx_rect_ignore_input(toplevel->dim_overlay);
 	}
 	float dim_color[4];
 	shale_toplevel_dim_color(toplevel, focused, urgent, dim_color);
@@ -253,65 +252,21 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r
 	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
-/* Each corner rect rounds its outer arc and clips the inner arc so the border stays bw wide. */
-static void corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
-			 struct clipped_region clips[4]) {
-	radii[0] = corner_radii_new(radius, 0, 0, 0);
-	radii[1] = corner_radii_new(0, radius, 0, 0);
-	radii[2] = corner_radii_new(0, 0, radius, 0);
-	radii[3] = corner_radii_new(0, 0, 0, radius);
-	for (int i = 0; i < 4; i++) {
-		clips[i] = clipped_region_get_default();
-	}
-	int inner_radius = positive_or_zero(radius - bw);
-	if (inner_radius > 0) {
-		clips[0] = (struct clipped_region){
-		    .area = {bw, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(inner_radius, 0, 0, 0),
-		};
-		clips[1] = (struct clipped_region){
-		    .area = {0, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, inner_radius, 0, 0),
-		};
-		clips[2] = (struct clipped_region){
-		    .area = {0, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, inner_radius, 0),
-		};
-		clips[3] = (struct clipped_region){
-		    .area = {bw, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, 0, inner_radius),
-		};
-	}
-}
-
+/* The first rectangle is the whole border, with a hole for the content. */
+/* shortcut: the seven others stay empty, they go when all callers have one rectangle. */
 void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      struct wlr_box box, int bw, int radius, const float color[4]) {
-	/* The edges leave the corners free. */
-	int side = radius > 0 ? radius : bw;
-	int right = box.x + box.width, bottom = box.y + box.height;
-	int inner_width = positive_or_one(box.width - radius * 2);
-	int inner_height = positive_or_one(box.height - side * 2);
-	const struct wlr_box edge_boxes[4] = {
-	    {box.x + radius, box.y, inner_width, bw},
-	    {box.x + radius, bottom - bw, inner_width, bw},
-	    {box.x, box.y + side, bw, inner_height},
-	    {right - bw, box.y + side, bw, inner_height},
-	};
-	struct fx_corner_radii radii[4];
-	struct clipped_region clips[4];
-	corner_clips(radius, bw, radii, clips);
-	const int corner_x[4] = {box.x, right - radius, right - radius, box.x};
-	const int corner_y[4] = {box.y, box.y, bottom - radius, bottom - radius};
-	for (int i = 0; i < 4; i++) {
-		wlr_scene_rect_set_color(edges[i], color);
-		wlr_scene_node_set_position(&edges[i]->node, edge_boxes[i].x, edge_boxes[i].y);
-		wlr_scene_rect_set_size(edges[i], edge_boxes[i].width, edge_boxes[i].height);
-		wlr_scene_rect_set_color(corners[i], color);
-		wlr_scene_rect_set_size(corners[i], radius, radius);
-		wlr_scene_rect_set_corner_radii(corners[i], radii[i]);
-		wlr_scene_rect_set_clipped_region(corners[i], clips[i]);
-		wlr_scene_node_set_position(&corners[i]->node, corner_x[i], corner_y[i]);
-	}
+	(void)corners;
+	wlr_scene_node_set_position(&edges[0]->node, box.x, box.y);
+	wlr_scene_rect_set_size(edges[0], box.width, box.height);
+	wlr_scene_rect_set_corner_radii(edges[0], corner_radii_all(radius));
+	wlr_scene_rect_set_clipped_region(
+	    edges[0], (struct clipped_region){
+			  .area = {bw, bw, positive_or_zero(box.width - 2 * bw),
+				   positive_or_zero(box.height - 2 * bw)},
+			  .corners = corner_radii_all(positive_or_zero(radius - bw)),
+		      });
+	wlr_scene_rect_set_color(edges[0], color);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
@@ -359,12 +314,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	}
 	shale_border_rects_apply(toplevel->border, toplevel->border_corner, op);
 	if (hide) {
-		for (int i = 0; i < 4; i++) {
-			wlr_scene_rect_set_color(toplevel->border[i], color);
-			wlr_scene_rect_set_color(toplevel->border_corner[i], color);
-			wlr_scene_rect_set_clipped_region(toplevel->border_corner[i],
-							  clipped_region_get_default());
-		}
+		wlr_scene_rect_set_color(toplevel->border[0], color);
 		return;
 	}
 

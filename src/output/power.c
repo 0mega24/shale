@@ -125,7 +125,7 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 			commit_power(output, enabled);
 			return;
 		}
-		output->power_overlay->accepts_input = false;
+		fx_rect_ignore_input(output->power_overlay);
 	}
 	output->power_off_pending = !enabled;
 	output->power_black_committed = false;

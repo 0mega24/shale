@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <scenefx/types/fx/clipped_region.h>
-#include <scenefx/types/wlr_scene.h>
 #include <stdlib.h>
 #include <wlr/xwayland.h>
 
 #include "base/geometry.h"
 #include "shale.h"
+#include "render/fx/scene.h"
 
 struct wlr_box shale_layout_cell(struct shale_server *server, struct shale_subspace *d,
 				 struct wlr_box area, struct wlr_box box) {
@@ -96,12 +95,12 @@ static void draw_feedback(struct shale_server *server, struct shale_subspace *d,
 	if (feedback->fill == NULL) {
 		struct wlr_scene_tree *layer = shale_fx_layer(server, SHALE_FX_UI);
 		feedback->fill = wlr_scene_rect_create(layer, 0, 0, fill_color);
-		feedback->fill->accepts_input = false;
+		fx_rect_ignore_input(feedback->fill);
 		for (int i = 0; i < 4; i++) {
 			feedback->edge[i] = wlr_scene_rect_create(layer, 0, 0, outline_color);
-			feedback->edge[i]->accepts_input = false;
+			fx_rect_ignore_input(feedback->edge[i]);
 			feedback->corner[i] = wlr_scene_rect_create(layer, 0, 0, outline_color);
-			feedback->corner[i]->accepts_input = false;
+			fx_rect_ignore_input(feedback->corner[i]);
 		}
 	}
 	wlr_scene_rect_set_color(feedback->fill, fill_color);

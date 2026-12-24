@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <limits.h>
 #include <math.h>
-#include <scenefx/types/fx/clipped_region.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
 
 #include "base/geometry.h"
 #include "overview_cards.h"
+#include "render/fx/scene.h"
 
 struct shale_overview_buffer {
 	struct wl_list link;
@@ -82,7 +82,7 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 	int w = source->dst_width > 0 ? source->dst_width : source->buffer->width;
 	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, w, h);
-	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
+	fx_buffer_set_opaque(copy, fx_buffer_opaque(source));
 	/* Not the live opacity: a hide animation leaves it at 0. The card has its own. */
 	wlr_scene_buffer_set_opacity(copy, 1.0f);
 	wlr_scene_buffer_set_filter_mode(copy, source->filter_mode);
@@ -91,7 +91,7 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 	wlr_scene_buffer_set_source_box(copy, &source->src_box);
 	wlr_scene_buffer_set_transform(copy, source->transform);
 	set_content(copy, source, NULL);
-	wlr_scene_buffer_set_corner_radii(copy, source->corners);
+	wlr_scene_buffer_set_corner_radii(copy, fx_buffer_corners(source));
 	record->scene_buffer = copy;
 	record->x = x;
 	record->y = y;
@@ -100,7 +100,7 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 	record->source = source->src_box;
 	record->buffer_width = source->buffer->width;
 	record->buffer_height = source->buffer->height;
-	record->corners = source->corners;
+	record->corners = fx_buffer_corners(source);
 	/* Without the invisible margins of the client: the captured buffer is cropped already. */
 	wl_list_insert(card->buffers.prev, &record->link);
 	if (!card->have_bounds) {
@@ -183,11 +183,11 @@ static bool refresh_node(struct shale_server *server, struct shale_overview_card
 	    !wlr_fbox_equal(&record->source, &source->src_box) ||
 	    record->buffer_width != source->buffer->width ||
 	    record->buffer_height != source->buffer->height ||
-	    !fx_corner_radii_eq(record->corners, source->corners)) {
+	    !fx_corner_radii_eq(record->corners, fx_buffer_corners(source))) {
 		return false;
 	}
 	server->perf.card_textures += copy->buffer != source->buffer;
-	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
+	fx_buffer_set_opaque(copy, fx_buffer_opaque(source));
 	bool part = card->drawn == source && !card->all_drawn;
 	set_content(copy, source, part ? &card->damage : NULL);
 	*next = record->link.next;
@@ -434,7 +434,7 @@ static void place_content(struct shale_overview_card *card, struct wlr_box box,
 			    buffer->scene_buffer,
 			    &(struct wlr_box){visible.x - box.x - x, visible.y - box.y - y,
 					      visible.width, visible.height},
-			    buffer->scene_buffer->corners);
+			    fx_buffer_corners(buffer->scene_buffer));
 		}
 	}
 	wlr_scene_node_set_position(&card->preview->node, box.x, box.y);

@@ -4,12 +4,12 @@
 #include <strings.h>
 #include <unistd.h>
 #include <wlr/types/wlr_compositor.h>
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/util/log.h>
 
 #include "base/geometry.h"
 #include "shale.h"
+#include "render/fx/scene.h"
 
 struct shale_scratchpad_pending {
 	char profile[64];

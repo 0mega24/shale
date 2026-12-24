@@ -4,9 +4,9 @@
 #include <wayland-server-core.h>
 #include <wlr/backend/headless.h>
 #include <wlr/types/wlr_output_layout.h>
-#include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 static int failures;
 #define CHECK(cond)                                                                                \

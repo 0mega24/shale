@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <errno.h>
 #include <getopt.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
-#include <scenefx/types/wlr_scene.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +38,7 @@
 #include <wlr/version.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 static int handle_sigchld(int signal_number, void *data) {
 	(void)signal_number;

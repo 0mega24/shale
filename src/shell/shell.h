@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_layer_shell_v1.h>
 
 #include "input/input.h"
+#include "render/fx/scene.h"
 
 struct shale_overview_options {
 	const char *mode;

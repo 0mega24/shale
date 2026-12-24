@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_color_management_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 bool shale_fx_scene_init(struct shale_server *server) {
 	if (server == NULL || server->scene == NULL) {
@@ -43,11 +43,11 @@ void shale_fx_raise_shell(struct shale_server *server, bool above_modal) {
 bool shale_scene_init(struct shale_server *server) {
 	server->scene = wlr_scene_create();
 	if (server->scene == NULL || !shale_fx_scene_init(server)) {
-		shale_log_error("failed to create SceneFX scene layers");
+		shale_log_error("failed to create the layers of the scene");
 		return false;
 	}
 	server->scene->restack_xwayland_surfaces = false; /* shale_xwayland_restack does it */
-	/* SceneFX currently renders its default SDR gamma-2.2/sRGB-primary
+	/* The GLES2 renderer only draws the default SDR gamma-2.2/sRGB-primary
 	 * space. Do not advertise HDR, ICC or transformations it cannot
 	 * perform. */
 	const enum wp_color_manager_v1_render_intent color_intents[] = {
@@ -83,7 +83,7 @@ bool shale_scene_init(struct shale_server *server) {
 }
 
 void shale_scene_finish(struct shale_server *server) {
-	/* Pinned SceneFX omits this listener from its scene destructor. Detach
+	/* Pinned wlroots omits this listener from its scene destructor. Detach
 	 * before freeing the scene so display teardown cannot call freed
 	 * memory. */
 	if (server->scene->color_manager_v1) {

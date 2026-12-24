@@ -236,6 +236,31 @@ def neighbours(stage, x):
             colors = set(stage.pictures(LEFT, *area).values())
             assert colors == {BLACK if black else plain}, f'glass {what}, xray {xray}: {colors}, and {plain} away from it'
             assert not FAKES or stage.shown(LEFT, *area) != BLACK, f'glass {what} on the monitor'
+    # A solid window over it hides it from the monitor, but not from the blur of the glass between them
+    o = stage.open('o', fixed=True)
+    stage.do(f'node o -v {stage.at("x")[0] - stage.at("o")[0]} {stage.at("x")[1] - stage.at("o")[1]}')
+    for up in (0, stage.windows()['x']['box']['height'] // 2):  # all of it, and the half that is next to the glass
+        stage.do(f'node o -v 0 {-up}; node x -f; node c -f; node o -f')
+        for scale in (1, 1.5):
+            stage.ipc('monitor', LEFT, '--scale', scale)
+            area = stage.in_buffer(LEFT, *stage.box('x', 202, 60, 4, 4))
+            stage.ipc('rule', '-r', 'all')
+            stage.ipc('rule', '-a', 'c', 'opacity=0.5', 'blur=on', 'blur_xray=off')
+            assert set(stage.pictures(LEFT, *area).values()) != {plain}, f'{up} px free, scale {scale}: the glass shows nothing of x'
+            stage.ipc('rule', '-a', 'x', 'capture=off')
+            got = set(stage.pictures(LEFT, *area).values())
+            assert got == {plain}, f'x under a solid window, {up} px of it free, scale {scale}: the glass next to it is {got}, not {plain}'
+        stage.ipc('monitor', LEFT, '--scale', '1')
+    stage.do(f'node o -v 0 {up}; node x -f; node o -f; node c -f')
+    recorder = stage.client()
+    recorder('watch', LEFT, '0', '0', '4', '4')
+    stage.wait(lambda: any('watch' in event for event in recorder.events), 'the recording')
+    c('draw', 'c')
+    stage.still()
+    blur, = (node for node in stage.query('--blur')['nodes'] if node.get('app_id') == 'c')
+    assert blur['live'], f'a solid window between them ends the reach: {blur}'
+    recorder.kill()
+    o('close', 'o')
     # On two monitors, and only one is recorded: the glass has one way for both, or they would draw without an end
     stage.ipc('rule', '-r', 'all')
     stage.ipc('rule', '-a', 'c', 'opacity=0.5', 'blur=on', 'blur_xray=off')

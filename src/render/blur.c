@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <math.h>
-#include <scenefx/types/linked_node.h>
-#include <scenefx/types/wlr_scene.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 
 #include "base/geometry.h"
+#include "render/fx/scene.h"
 #include "shale.h"
 
 struct blur_mask_search {
@@ -54,13 +53,12 @@ static float configured_strength(struct shale_server *server, struct shale_subsp
 }
 
 /* What is left of a strength for a node: the global kernel already carries
- * server->blur_kernel_strength.  Any node strength below 1.0 makes SceneFX
- * re-blur its backdrop every frame (and widen damage by the full kernel)
- * instead of reusing the cached blur, so the common uniform case must land
- * on exactly 1.0. */
+ * server->blur_kernel_strength.  A node with less than 1.0 cannot show the
+ * blur of the background and keeps one of its own, so the common uniform case
+ * must land on exactly 1.0. */
 static float node_strength(struct shale_server *server, float wanted) {
 	float kernel = server->blur_kernel_strength;
-	/* A zero kernel has no passes, so SceneFX skips the blur regardless;
+	/* A zero kernel has no passes, so no blur is drawn regardless;
 	 * 1.0 also keeps an unconfigured scene on the cached path. */
 	if (kernel <= 0.0f || wanted >= kernel) {
 		return 1.0f;
@@ -87,7 +85,7 @@ static float strongest_configured_strength(struct shale_server *server) {
 
 static float lerp_float(float a, float b, float f) { return a * (1.0f - f) + b * f; }
 
-/* Mirrors SceneFX's blur_data_apply_strength() so a folded kernel renders
+/* Mirrors fx_blur_strength() so a folded kernel renders
  * exactly what a per-node strength would have, including the fractional
  * radius that the integer blur.radius setting cannot express. */
 static struct blur_data fold_blur_strength(struct blur_data base, float strength) {
@@ -107,27 +105,6 @@ static struct blur_data fold_blur_strength(struct blur_data base, float strength
 	out.noise = lerp_float(0.0f, base.noise, f);
 	out.saturation = lerp_float(1.0f, base.saturation, f);
 	return out;
-}
-
-/* SceneFX 0.5's public setter dereferences a NULL replacement source while
- * disconnecting the old link.  Unlink it directly, then toggle the node so
- * the changed mask state is damaged before rendering resumes. */
-static void clear_transparency_mask(struct wlr_scene_blur *blur) {
-	if (wlr_scene_blur_get_transparency_mask_source(blur) == NULL) {
-		return;
-	}
-	wlr_scene_node_set_enabled(&blur->node, false);
-	linked_node_destroy(&blur->transparency_mask_source);
-}
-
-static void set_transparency_mask(struct wlr_scene_blur *blur, struct wlr_scene_buffer *mask) {
-	if (wlr_scene_blur_get_transparency_mask_source(blur) == mask) {
-		return;
-	}
-	clear_transparency_mask(blur);
-	if (mask != NULL) {
-		wlr_scene_blur_set_transparency_mask_source(blur, mask);
-	}
 }
 
 static bool layer_blur_enabled(struct shale_layer_surface *surface) {
@@ -178,7 +155,8 @@ static bool layer_blur_ignore_transparent(struct shale_layer_surface *surface) {
 }
 
 struct blur_data *shale_fx_blur_kernel(struct shale_server *server) {
-	return &server->scene->WLR_PRIVATE.blur_data;
+	(void)server;
+	return fx_blur_kernel();
 }
 
 void shale_fx_blur_configure(struct shale_server *server) {
@@ -200,21 +178,13 @@ void shale_fx_blur_configure(struct shale_server *server) {
 	server->blur_kernel_strength = strongest_configured_strength(server);
 	struct blur_data k = fold_blur_strength(base, server->blur_kernel_strength);
 
-	struct blur_data *cur = shale_fx_blur_kernel(server);
+	const struct blur_data *cur = fx_blur_kernel();
 	if (cur->num_passes == k.num_passes && cur->radius == k.radius && cur->noise == k.noise &&
 	    cur->brightness == k.brightness && cur->contrast == k.contrast &&
 	    cur->saturation == k.saturation) {
 		return;
 	}
-	/* The public setter only takes an integer radius and skips the cache
-	 * invalidation when nothing it can see changed.  Force a visible change
-	 * first so every optimized blur is marked dirty, then store the exact
-	 * fractional radius before the next frame reads it. */
-	int whole_radius = (int)k.radius;
-	wlr_scene_set_blur_radius(server->scene, whole_radius + 1);
-	wlr_scene_set_blur_data(server->scene, k.num_passes, whole_radius, k.noise, k.brightness,
-				k.contrast, k.saturation);
-	cur->radius = k.radius;
+	fx_blur_set_kernel(k);
 }
 
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel) {
@@ -237,7 +207,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 	bool enabled =
 	    shale_toplevel_effective_blur(toplevel) && toplevel->scene_tree->node.enabled;
 	if (!enabled) {
-		clear_transparency_mask(toplevel->blur);
+		wlr_scene_blur_set_transparency_mask_source(toplevel->blur, NULL);
 		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
 		return;
 	}
@@ -270,14 +240,14 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 	if (shale_toplevel_effective_blur_ignore_transparent(toplevel)) {
 		mask = surface_buffer(toplevel->content_tree, shale_toplevel_surface(toplevel));
 	}
-	set_transparency_mask(toplevel->blur, mask);
+	wlr_scene_blur_set_transparency_mask_source(toplevel->blur, mask);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
 }
 
 void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_toplevel *toplevel,
 				  struct wlr_scene_buffer *content, double scale, double opacity) {
 	bool enabled = shale_toplevel_effective_blur(toplevel);
-	set_transparency_mask(
+	wlr_scene_blur_set_transparency_mask_source(
 	    blur,
 	    enabled && shale_toplevel_effective_blur_ignore_transparent(toplevel) ? content : NULL);
 	float strength =
@@ -311,7 +281,7 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 		return;
 	}
 	if (!enabled) {
-		clear_transparency_mask(surface->blur);
+		wlr_scene_blur_set_transparency_mask_source(surface->blur, NULL);
 		wlr_scene_node_set_enabled(&surface->blur->node, false);
 		return;
 	}
@@ -333,14 +303,7 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 		mask = surface_buffer(surface->scene_layer_surface->tree,
 				      surface->layer_surface->surface);
 	}
-	struct wlr_scene_buffer *old_mask =
-	    wlr_scene_blur_get_transparency_mask_source(surface->blur);
-	if (old_mask != mask) {
-		clear_transparency_mask(surface->blur);
-		if (mask != NULL) {
-			wlr_scene_blur_set_transparency_mask_source(surface->blur, mask);
-		}
-	}
+	wlr_scene_blur_set_transparency_mask_source(surface->blur, mask);
 	wlr_scene_node_lower_to_bottom(&surface->blur->node);
 	wlr_scene_node_set_enabled(&surface->blur->node, true);
 }

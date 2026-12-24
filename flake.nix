@@ -22,24 +22,6 @@
           patches = (old.patches or [ ]) ++ [ ./nix/wlroots-viewport-buffer-scale.patch ];
         });
 
-      # SceneFX at the revision pinned in subprojects/scenefx.wrap. The nixpkgs 0.5 tag is
-      # older than the API floor.
-      scenefxFor =
-        pkgs:
-        (pkgs.scenefx.override { wlroots_0_20 = wlrootsFor pkgs; }).overrideAttrs {
-          version = "0.5.0-b96cb6c";
-          src = pkgs.fetchFromGitHub {
-            owner = "wlrfx";
-            repo = "scenefx";
-            rev = "b96cb6c923b8bf721ad11fa2136fe070d9adc2dd";
-            hash = "sha256-dmBb+d2YEFWAb0j28YHfBdioY1q2nB4WoaaLu3FhXjE=";
-          };
-        };
-
-      # meson.build probes SceneFX with pkg-config --cflags only. The SceneFX header includes
-      # wlroots and libdrm headers that this probe does not see, so expose them to the compiler.
-      cflagsFor = pkgs: "-I${wlrootsFor pkgs}/include/wlroots-0.20 -I${pkgs.libdrm.dev}/include/libdrm";
-
       shaleFor =
         pkgs:
         pkgs.stdenv.mkDerivation {
@@ -77,10 +59,7 @@
             wlr-protocols
             yyjson
             (wlrootsFor pkgs)
-            (scenefxFor pkgs)
           ];
-
-          env.NIX_CFLAGS_COMPILE = cflagsFor pkgs;
 
           # Tests run in checks.unit.
           doCheck = false;
@@ -88,7 +67,7 @@
           passthru.providedSessions = [ "shale" ];
 
           meta = {
-            description = "BSP tiling Wayland compositor on wlroots and SceneFX";
+            description = "BSP tiling Wayland compositor on wlroots";
             license = pkgs.lib.licenses.bsd2;
             mainProgram = "shale";
             platforms = pkgs.lib.platforms.linux;
@@ -151,7 +130,6 @@
 
           strictDeps = true;
           hardeningDisable = [ "fortify" ];
-          env.NIX_CFLAGS_COMPILE = cflagsFor pkgs;
           depsBuildBuild = [ pkgs.pkg-config ]; # inputsFrom leaves these out
 
           packages = with pkgs; [

@@ -29,8 +29,8 @@ add_project_arguments('-DSHALE_VERSION="@0@"'.format(meson.project_version()),
 add_project_arguments(shale_strict_warning_args, language: 'c')
 
 # --- external dependencies ---
-# A build from the wraps links wlroots and SceneFX into the binary, so an install does not change when
-# the system updates them. make build-release forces it with force_fallback_for. The features are
+# A build from the wraps links wlroots into the binary, so an install does not change when
+# the system updates it. make build-release forces it with force_fallback_for. The features are
 # named: with auto, a missing library drops the DRM backend without an error.
 wlroots_version = ['>=0.20.0', '<0.21.0']
 wlroots        = dependency('wlroots-0.20', version: wlroots_version,
@@ -43,42 +43,8 @@ bundled = wlroots.type_name() == 'internal'
 if bundled
   run_command('scripts/patch-wlroots.sh', check: true)
 endif
-# SceneFX snapshots share version 0.5.0. Probe the required upstream API
-# before resolving a dependency: rejecting it afterwards would prevent the
-# fallback subproject from registering its dependency override.
-pkg_config = find_program('pkg-config')
-scenefx_flags = run_command(pkg_config, '--cflags', '--libs', 'scenefx-0.5', check: false)
-scenefx_current = false
-# An installed SceneFX brings the installed wlroots, so it does not go with a bundled one.
-if scenefx_flags.returncode() == 0 and not bundled
-  scenefx_current = cc.has_function('wlr_scene_blur_set_ignore_alpha_threshold',
-    prefix: '#include <scenefx/types/wlr_scene.h>',
-    args: ['-DWLR_USE_UNSTABLE'] + scenefx_flags.stdout().strip().split())
-endif
-if scenefx_current
-  scenefx = dependency('scenefx-0.5', version: '>=0.5.0', method: 'pkg-config')
-else
-  message('Using pinned, unpatched upstream SceneFX fallback')
-  scenefx_proj = subproject('scenefx',
-    default_options: ['default_library=' + (bundled ? 'static' : 'shared'), 'werror=false', 'examples=false'])
-  scenefx = scenefx_proj.get_variable('scenefx')
-  if bundled
-    # A copy: the library target of SceneFX would bring the wlroots archive that it was built with.
-    scenefx_archive = custom_target('scenefx-copy', output: 'libscenefx-copy.a',
-      input: scenefx_proj.get_variable('lib_scenefx'), command: ['cp', '@INPUT@', '@OUTPUT@'])
-    wlroots_archive = custom_target('wlroots-separate', output: 'libwlroots-separate.a',
-      input: [scenefx_archive, subproject('wlroots').get_variable('lib_wlr')],
-      command: [find_program('scripts/separate-wlroots.sh'), '@INPUT@', '@OUTPUT@'])
-    # Everything of the two dependencies but their archives.
-    flags_only = {'compile_args': true, 'includes': true, 'link_args': true, 'sources': true}
-    wlroots = declare_dependency(link_with: wlroots_archive,
-      dependencies: wlroots.partial_dependency(kwargs: flags_only))
-    scenefx = declare_dependency(link_with: scenefx_archive,
-      dependencies: scenefx.partial_dependency(kwargs: flags_only))
-  endif
-endif
 # Upstream headers are not -Wpedantic clean; keep strict warnings for Shale only.
-scenefx = scenefx.as_system('system')
+wlroots = wlroots.as_system('system')
 wayland_server = dependency('wayland-server', version: '>=1.23')
 wayland_protos = dependency('wayland-protocols', version: '>=1.49',
                   fallback: ['wayland-protocols', 'wayland_protocols'])
@@ -93,6 +59,7 @@ yyjson         = dependency('yyjson', version: '>=0.12', fallback: ['yyjson', 'y
 pixman         = dependency('pixman-1')
 egl            = dependency('egl')
 glesv2         = dependency('glesv2')
+libdrm         = dependency('libdrm').partial_dependency(compile_args: true, includes: true) # drm_fourcc.h
 xcb_dep        = dependency('xcb')
 
 # --- generated protocol headers ---
