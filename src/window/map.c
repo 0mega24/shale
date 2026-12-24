@@ -394,6 +394,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		toplevel->opened.tile = toplevel->box;
 		toplevel->opened.msec = shale_now_msec();
 	}
+	toplevel->server->resizes.opens = true;
 	shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
 	if ((transient || !floating) &&
 	    shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
@@ -457,6 +458,7 @@ static void toplevel_reset_animation_state(struct shale_toplevel *toplevel) {
 
 void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 	shale_foreign_toplevel_destroy(toplevel);
+	shale_resize_forget(toplevel);
 	toplevel_reset_animation_state(toplevel);
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);

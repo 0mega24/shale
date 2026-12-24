@@ -410,6 +410,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 			: NULL;
 	}
 	server->session_locked = true;
+	shale_resizes_end(server);
 	shale_drm_lease_lock(server);
 	server->session_lock_acknowledged = false;
 	/* The monitors too: each window is suspended. */

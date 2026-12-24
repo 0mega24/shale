@@ -225,6 +225,17 @@ struct shale_toplevel {
 		bool cells;	/* at rest it filled less than its box, as a terminal */
 	} rounded;
 
+	/* A new size that is not on the monitor yet, see resize.c. */
+	struct shale_resize {
+		bool waits;    /* `box` is new, and the picture stands where it was */
+		bool is_new;   /* since this turn */
+		bool answers;  /* the others wait for its client, which still has to draw */
+		bool answered; /* its client has drawn the size, or the commit is held */
+		bool keeps;    /* the old picture stays to the end of the animation */
+		bool late;     /* its client was not in time, and has not answered since then */
+		uint32_t serial;
+	} resize;
+
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
@@ -289,6 +300,10 @@ enum shale_activation { SHALE_ACTIVATION_OFF, SHALE_ACTIVATION_URGENT, SHALE_ACT
 /* Call after the window moved or changed its size. In an animation the lookup waits for the end. */
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel);
 bool shale_toplevel_scale_animating(const struct shale_toplevel *toplevel);
+struct wlr_box shale_toplevel_content_geometry(struct shale_toplevel *toplevel,
+					       struct wlr_surface *surface);
+/* Whether the client still has to draw at the size that it was told. */
+bool shale_toplevel_awaits_size(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 /* Whether the window will have the point, but still moves or its client has not drawn its size. */
 bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
 /* Whether an animation moves the window and its content covers the point at the end. */
@@ -655,6 +670,30 @@ bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplev
 /* From a color of the config to one for a scene rect, which is premultiplied. Once for a color. */
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double subspace_effective_opacity(struct shale_server *server, shale_id d);
+
+/* resize.c */
+struct shale_resizes {
+	struct wl_list held; /* held_commit.link */
+	struct wl_event_source *idle, *limit;
+	bool runs;  /* the limit */
+	bool opens; /* a window opened in this turn */
+};
+
+void shale_resizes_init(struct shale_server *server);
+void shale_resizes_finish(struct shale_server *server);
+/* The end of the turn: what waits for no client starts. */
+void shale_resizes_settle(struct shale_server *server);
+/* All that waits starts now, and no commit is held any more. */
+void shale_resizes_end(struct shale_server *server);
+/* Before the box changes. False: the picture goes with the box at once, as under the pointer. */
+bool shale_resize_wait(struct shale_toplevel *toplevel);
+void shale_resize_asked(struct shale_toplevel *toplevel); /* after the client was asked */
+/* Lets go of its commits, but not while it waits. */
+void shale_resize_release(struct shale_toplevel *toplevel);
+void shale_resize_cancel(struct shale_toplevel *toplevel);
+void shale_resize_forget(struct shale_toplevel *toplevel); /* it unmaps */
+/* A client commits this surface of the window. */
+void shale_resize_handle_commit(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 
 /* tree_floating.c */
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box);

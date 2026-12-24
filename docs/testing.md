@@ -64,6 +64,7 @@ Most files are tables. A row has a name, the steps, and what must be true after 
 | `input`, `keyboard_move`, `repeat`, `zoom`, `tilt` | What each client gets from a pointer, a keyboard, a touch panel, a pen, a touchpad and a drag |
 | `protocols` | Each Wayland protocol, request by request. A protocol error that the row does not name fails it |
 | `lock`, `private` | Nothing gets past the lock, and no picture shows a private window |
+| `resize_frames` | Each frame between two sizes: neighbours change together, no content is stretched, and no client hangs |
 | `scroll_layout`, `canvas`, `overview_*`, `border_*`, `blur_cache`, `hdr` | The pixels and the places of each feature |
 | `xwayland`, `x11_*` | X11 windows, and an X server that hangs or ends |
 | `gpu_reset`, `failed_commit`, `cursor_plane`, `vrr` | What hardware does wrong, or does in its own way |

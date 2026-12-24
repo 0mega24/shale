@@ -91,11 +91,20 @@ static void setup_anim_server(struct shale_server *server, int w, int h) {
 	server->scene = wlr_scene_create();
 	CHECK(server->scene != NULL);
 	CHECK(shale_fx_scene_init(server));
+	server->wl_display = wl_display_create();
+	shale_resizes_init(server);
 }
 
 static void teardown_anim_server(struct shale_server *server) {
 	teardown_server(server); /* first: it checks what is drawn */
 	wlr_scene_node_destroy(&server->scene->tree.node);
+	shale_resizes_finish(server);
+	wl_display_destroy(server->wl_display);
+}
+
+/* Boxes that changed start to move. */
+static void end_turn(struct shale_server *server) {
+	wl_event_loop_dispatch_idle(wl_display_get_event_loop(server->wl_display));
 }
 
 /* A tiled window on d. It is on the stack of the test, which ends before the server. */
@@ -120,6 +129,7 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	a.anim = b.anim = (struct shale_animation_state){0};
 
 	shale_tree_swap(&server, shale_toplevel_part(&a), shale_toplevel_part(&b));
+	end_turn(&server);
 
 	CHECK(leaf(&server, shale_monitor_subspace(&server, server.mon), 1).id == a.id);
 	CHECK(wlr_box_equal(&a.box, &right));
@@ -187,6 +197,7 @@ static void test_edge_drop_animates_to_the_new_side(void) {
 
 	CHECK(shale_tree_can_move_toplevel_to_edge(&server, &moving, &a, SHALE_DROP_NORTH));
 	CHECK(shale_tree_drop_toplevel(&server, &moving, &a, SHALE_DROP_NORTH));
+	end_turn(&server);
 	CHECK(leaf(&server, shale_monitor_subspace(&server, server.mon), 0).id == moving.id);
 	CHECK(leaf(&server, shale_monitor_subspace(&server, server.mon), 1).id == a.id);
 	CHECK(moving.box.x == a.box.x && moving.box.y < a.box.y);
@@ -628,6 +639,7 @@ static void init_content_test_surface(struct wlr_surface *surface, int width, in
 	wl_list_init(&surface->current_outputs);
 	wlr_addon_set_init(&surface->addons);
 	wl_signal_init(&surface->events.commit);
+	wl_signal_init(&surface->events.client_commit);
 	wl_signal_init(&surface->events.destroy);
 	pixman_region32_init(&surface->opaque_region);
 	pixman_region32_init_rect(&surface->input_region, 0, 0, width, height);
@@ -700,6 +712,7 @@ static void test_subsurface_content_transform(void) {
 	};
 	wl_list_init(&server.layer_surfaces);
 	wl_list_init(&server.close_snapshots);
+	wl_list_init(&server.resizes.held);
 	wl_list_insert(&server.capture_toplevels, &top.capture_link);
 	shale_animation_tick(&server);
 	shale_effects_apply_toplevel(&top);
@@ -758,11 +771,11 @@ static void test_subsurface_content_transform(void) {
 	CHECK(cs->buffer->point_accepts_input(cs->buffer, &x, &y));
 	CHECK(x == 50 && y == 50);
 
-	/* A visual resize scales descendants around the same geometry origin.
-	 * Only a scale animation scales content; at rest it keeps its native size (shale-pnd).
-	 */
+	/* A window that comes or goes scales descendants around the same geometry origin.
+	 * All else keeps its native size (shale-pnd). */
 	top.anim.active = true;
 	top.anim.tracks = SHALE_ANIM_TRACK_SCALE;
+	top.anim.full = (struct shale_isize){100, 100};
 	top.box.width = 50;
 	top.box.height = 50;
 	top.anim.box_from = top.anim.box_to = top.box;

@@ -44,6 +44,8 @@ static void build_grid(struct shale_server *server) {
 	shale_scratchpad_init(server);
 	shale_placement_init(server);
 	server->scene = wlr_scene_create();
+	server->wl_display = wl_display_create();
+	shale_resizes_init(server);
 	shale_anim_profile_store_init(server);
 	set_lines(server, "main A,eDP-1,any; two B,desk-right,any");
 	static struct shale_output output;
@@ -80,6 +82,8 @@ static void teardown(struct shale_server *server) {
 	wlr_scene_node_destroy(&server->scene->tree.node);
 	shale_anim_profile_store_finish(server);
 	shale_config_finish(server);
+	shale_resizes_finish(server);
+	wl_display_destroy(server->wl_display);
 }
 
 static struct ipc_selector sel_ref(enum ipc_sel_ref ref) {

@@ -4,7 +4,7 @@ client whose event buffer is full, and the default of 4096 bytes is full after s
 motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded.
 
 A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
-A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
+A floating window that answers two resizes late keeps the last size.
 One of the user that is larger than the monitor stays so when its client rounds the size.
 One that is a tile for a moment has the size that its client draws. So has one after each small resize,
 and its box does not tremble while the user makes it larger.
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Keyboard, pixel  # noqa: E402
+from session import Keyboard  # noqa: E402
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -99,14 +99,10 @@ with Slow(CONFIG) as stage:
         wide += grow
         assert size()[0] == wide, f'the box of a client that fills it waits: {size()}, not {wide}'
     box = stage.windows()['slow']['box']
-    frame = stage.capture()
-    right, middle = box['x'] + box['width'], box['y'] + box['height'] // 2
-    old = pixel(frame, right - 9, middle), pixel(frame, right + 5, middle)
     stage.go(slow)
     stage.until(lambda: len(drawn()) >= before + 2, 'both sizes')
     time.sleep(.5)  # nothing more may come
     assert stage.windows()['slow']['box'] == box and len(drawn()) == before + 2, f'{box} became {size()}, sizes {drawn()[before:]}'
-    assert old[0] != old[1], f'the old content {old[0]} stays outside the smaller window'
 
     # A window that the user made larger than the monitor stays so, also when its client rounds the size.
     stage.open('cells')

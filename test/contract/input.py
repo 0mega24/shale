@@ -562,7 +562,7 @@ TOUCH = [
     # A window that has still to draw its size is in the middle of its box
     ('a tap beside the picture',
      'a: freeze a; node a -r .8; settle; finger down 7 a 5 50; finger up 7; stylus in a 5 50; stylus out a 5 50',
-     {'a': 'down 7 5 50; enter 498 50; up 7; pen-in; pen-motion 5 50; pen-out', 'b': 'leave'}),
+     {'a': 'enter 498 50; down 7 5 50; up 7; pen-in; pen-motion 5 50; pen-out', 'b': 'leave'}),
     ('a draws', 'a: thaw a; rest; to b 200 50', None),
     ('b too', 'b: freeze b; node a -r .2; settle; finger down 7 b 5 50; finger up 7',
      {'b': 'motion 5 50; press; release; leave'}),
@@ -1570,7 +1570,7 @@ def slides():
                 stage.do('node q -f; ipc config animation.profile none; node q -t tiled; rest; forget; move 100 60; node p -f; '
                          'heard q unfocus q; ipc config animation.profile slow; forget')
                 to = 'move %d %d' % place
-                stage.do(f'x stop; node q -t floating; {to}; x go' if late else f'node q -t floating; rest; forget; {to}')
+                stage.do(f'x stop; node q -t floating; {to}; x go' if late else f'node q -t floating; settle; forget; {to}')  # it draws no new size before the end
                 assert stage.focused() == name, f'{what}: the focus is on {stage.focused()}'
                 stage.do('heard q focus q; press; release' if name == 'q' else 'press; release')
                 x, y = stage.at(name, 0, 0)
@@ -1580,9 +1580,9 @@ def slides():
                 assert stage.focused() == name, f'{what}: the click gives the focus to {stage.focused()}'
             # The menu of a panel stays above a window that becomes fullscreen
             stage.do('move 2000 300; bar: layer bar overlay 32; bar: popup menu bar 292 8 100 60; '
-                     'node p -f; node q -f; heard q focus q; node q -t fullscreen; rest; forget; move 300 16; press; release')
+                     'node p -f; node q -f; heard q focus q; node q -t fullscreen; settle; forget; move 300 16; press; release')
             stage.expect(f'the menu of a panel, {program}', bar='enter menu 8 8; press menu; release menu')
-            stage.do('bar: close menu; bar: close bar; q: close q; move 100 60; forget')
+            stage.do('ipc config animation.profile none; bar: close menu; bar: close bar; q: close q; move 100 60; forget')
         # A bar that opens is at half its size. New content of it, or of its popup, moves no point before the next frame
         stage.do('move 2000 300; bar: layer half top 200; bar: popup tip half 100 100 100 60; heard bar mapped tip; forget')
         for name, place, at in (('half', '600 75', '560 50'), ('tip', '390 110', '40 20')):

@@ -131,6 +131,7 @@ shale_lib_sources = files(
   'window/model_check.c',
   'window/placement.c',
   'window/popup.c',
+  'window/resize.c',
   'window/rule.c',
   'window/scratchpad.c',
   'window/subspace.c',

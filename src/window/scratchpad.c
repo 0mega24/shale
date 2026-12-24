@@ -167,6 +167,7 @@ static void draw_entry(struct shale_toplevel *toplevel, bool focused) {
 	toplevel->has_outer_box = true;
 	if (!shale_toplevel_hiding(toplevel)) {
 		toplevel->anim.box_to = box; /* a running show must end at the new box */
+		toplevel->anim.full = (struct shale_isize){box.width, box.height};
 	}
 	shale_events_mark_window(toplevel);
 	toplevel->applied_border_width = shale_toplevel_border_width(toplevel);

@@ -121,6 +121,7 @@ struct shale_animation_state {
 
 	double opacity_from, opacity_to;
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
+	struct shale_isize full; /* the box of a window that comes or goes; else empty: no zoom */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
 	void *on_complete_data;
@@ -334,6 +335,12 @@ struct shale_whole_buffer {
 	struct wlr_fbox source;
 	struct fx_corner_radii corners;
 };
+/* Puts the buffer there with the clip of its corners. One that is cut stays so on the way, so that
+ * only what shows is drawn again. */
+void shale_scene_buffer_place(struct wlr_scene_buffer *buffer,
+			      const struct shale_whole_buffer *whole,
+			      const pixman_region32_t *opaque, const struct wlr_box *clip,
+			      const struct wlr_box *limits);
 /* False: no limit crops it. */
 bool shale_scene_buffer_get_whole(struct wlr_scene_buffer *buffer,
 				  struct shale_whole_buffer *whole);
@@ -438,6 +445,8 @@ void shale_border_turn_start(struct shale_server *server);
 /* window_animation.c */
 /* Each window is at the end of its animation now. */
 void shale_animation_finish(struct shale_server *server);
+/* The window is in its box at once, and a fade goes on. */
+void shale_toplevel_end_scale(struct shale_toplevel *toplevel);
 struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
 					    const struct shale_anim_kind_spec *spec);
 /* Starts a retained close snapshot before unmap tears down live content. */
@@ -462,12 +471,12 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
 void shale_animation_init(struct shale_server *server);
 bool shale_animation_tick(struct shale_server *server);
 /* Animates a retained buffer snapshot in parent-relative coordinates. The
- * snapshot self-destructs; zero tracks or duration is a no-op. */
-bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
-				      struct wlr_scene_node *source_root, struct wlr_box box_from,
-				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
-				      double opacity_to, uint32_t duration_ms,
-				      struct shale_curve curve);
+ * snapshot self-destructs. NULL: there is none, as with zero tracks or duration. */
+struct wlr_scene_tree *
+shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
+				 struct wlr_scene_node *source_root, struct wlr_box box_from,
+				 struct wlr_box box_to, uint32_t tracks, double opacity_from,
+				 double opacity_to, uint32_t duration_ms, struct shale_curve curve);
 void shale_scene_close_snapshots_finish(struct shale_server *server);
 void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
 void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box);

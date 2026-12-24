@@ -189,6 +189,7 @@ static void update_followed(struct shale_events *events) {
 }
 
 static void take_turn(struct shale_events *events) {
+	shale_resizes_settle(events->server); /* it can hide a window */
 	update_marked(events);
 	update_followed(events);
 	/* These are few, and any other change can move the focus, change a stack or change what a

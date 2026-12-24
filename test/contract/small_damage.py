@@ -90,6 +90,7 @@ with Session(RULES) as session:
     drawn()
     client('freeze', 'w0')
     client('close', 'w1')
+    time.sleep(.3)  # its new tile waits 150 ms for it
     change('draw', 'w0')
     width, height, pixels = session.capture()
     inside = [i for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
