@@ -9,40 +9,39 @@
 
 /* The first one after or before the shown ones. After the last one comes one that is not open yet,
  * and then none: the fingers do not go around, as they go one way. */
-static struct shale_subspace *find_target(struct shale_server *server, bool forward) {
-	struct shale_subspace *d = shale_monitor_subspace(server->mon);
+static shale_id find_target(struct shale_server *server, bool forward) {
+	shale_id d = shale_monitor_subspace(server->mon);
 	do {
 		d = shale_subspace_neighbour(server, d, forward);
-	} while (d != NULL && shale_subspace_shown(d));
+	} while (d != 0 && shale_subspace_shown(server, d));
 	return d;
 }
 
 /* shale shows all parts of a workspace at once, so also those on other monitors come in. */
-static bool comes_in(const struct shale_server *server, const struct shale_subspace *d,
-		     const struct shale_subspace *target) {
-	return target != NULL && shale_monitor_live(d->monitor) && !shale_subspace_shown(d) &&
+static bool comes_in(const struct shale_server *server, shale_id d, shale_id target) {
+	return target != 0 && shale_monitor_live(shale_subspace_monitor(server, d)) &&
+	       !shale_subspace_shown(server, d) &&
 	       shale_subspace_workspace(server, d) == shale_subspace_workspace(server, target);
 }
 
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-static bool leaves(struct shale_server *server, const struct shale_subspace *d,
-		   const struct shale_subspace *target) {
-	bool replaced = d->monitor->id == server->workspace_swipe.monitor;
-	shale_for_each_subspace(o, d->monitor) {
+static bool leaves(struct shale_server *server, shale_id d, shale_id target) {
+	bool replaced = shale_subspace_monitor(server, d)->id == server->workspace_swipe.monitor;
+	shale_for_each_subspace(o, server, shale_subspace_monitor(server, d)) {
 		replaced |= comes_in(server, o, target);
 	}
-	return replaced && shale_subspace_shown(d);
+	return replaced && shale_subspace_shown(server, d);
 }
 
 static bool is_drawn(struct shale_toplevel *top) {
-	return shale_toplevel_subspace(top) != NULL && shale_toplevel_drawn(top);
+	return shale_toplevel_subspace(top) != 0 && shale_toplevel_drawn(top);
 }
 
-static void slide_window(struct shale_toplevel *top, const struct shale_subspace *target,
-			 double progress) {
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
+static void slide_window(struct shale_toplevel *top, shale_id target, double progress) {
 	struct shale_server *server = top->server;
-	const struct shale_subspace *d = shale_toplevel_subspace(top);
-	bool stays = d == NULL || d->monitor == NULL ||
+	shale_id d = shale_toplevel_subspace(top);
+	bool stays = d == 0 || shale_subspace_monitor(server, d) == NULL ||
 		     (top->flags & (NODE_FLAG_STICKY | NODE_FLAG_HIDDEN)) != 0;
 	bool comes = !stays && comes_in(server, d, target);
 	if (comes != top->slide.comes_in) {
@@ -52,14 +51,14 @@ static void slide_window(struct shale_toplevel *top, const struct shale_subspace
 	top->slide.active = comes || (!stays && leaves(server, d, target));
 	double way = 0;
 	if (top->slide.active) {
-		way = (comes ? 1 - progress : -progress) * d->monitor->rectangle.width;
+		way = (comes ? 1 - progress : -progress) *
+		      shale_subspace_monitor(server, d)->rectangle.width;
 	}
 	shale_toplevel_set_slide(top, (int)lround(server->workspace_swipe.forward ? way : -way));
 }
 
 static void slide(struct shale_server *server, double progress) {
-	const struct shale_subspace *target =
-	    shale_subspace_find_by_id(server, server->workspace_swipe.target);
+	shale_id target = server->workspace_swipe.target;
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (top->scene_tree != NULL) {
@@ -73,7 +72,7 @@ static void end(struct shale_server *server, bool goes) {
 	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
 	swipe->active = false;
 	if (goes) {
-		shale_subspace_focus(server, shale_subspace_find_by_id(server, swipe->target));
+		shale_subspace_focus(server, swipe->target);
 	}
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
@@ -113,15 +112,15 @@ void shale_workspace_swipe_start(struct shale_server *server, bool forward) {
 	if (!shale_monitor_live(m)) {
 		return;
 	}
-	struct shale_subspace *target = find_target(server, forward);
+	shale_id target = find_target(server, forward);
 	*swipe = (struct shale_workspace_swipe){
 	    .active = true,
 	    .forward = forward,
 	    .cuts = wl_list_length(&server->outputs) > 1,
 	    .hides_covered = server->scene->WLR_PRIVATE.calculate_visibility,
 	    .monitor = m->id,
-	    .target = target != NULL ? target->id : 0,
-	    .fingers = {.distance = m->rectangle.width, .open = target != NULL},
+	    .target = target,
+	    .fingers = {.distance = m->rectangle.width, .open = target != 0},
 	};
 	/* A window that slides over the edge would hide what is below it on the next monitor too,
 	 * where shale_workspace_swipe_cut takes it away. */
@@ -189,9 +188,10 @@ void shale_workspace_swipe_cut(struct shale_server *server) {
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (top->slide.active && top->scene_tree != NULL &&
-		    shale_toplevel_subspace(top) != NULL) {
+		    shale_toplevel_subspace(top) != 0) {
 			cut(&top->scene_tree->node,
-			    &shale_toplevel_subspace(top)->monitor->rectangle);
+			    &shale_subspace_monitor(server, shale_toplevel_subspace(top))
+				 ->rectangle);
 		}
 	}
 }

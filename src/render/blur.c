@@ -15,7 +15,7 @@ struct blur_mask_search {
 };
 
 static struct wlr_box blur_outer_box(struct shale_toplevel *toplevel) {
-	return shale_toplevel_subspace(toplevel) != NULL ? toplevel->box : toplevel->scratchpad_box;
+	return shale_toplevel_subspace(toplevel) != 0 ? toplevel->box : toplevel->scratchpad_box;
 }
 
 static int blur_corner_radius(struct shale_toplevel *toplevel, int width, int height) {
@@ -46,7 +46,7 @@ static struct wlr_scene_buffer *surface_buffer(struct wlr_scene_tree *tree,
 	return search.buffer;
 }
 
-static float configured_strength(struct shale_server *server, struct shale_subspace *subspace) {
+static float configured_strength(struct shale_server *server, shale_id subspace) {
 	double strength =
 	    shale_config_get_double_for_subspace(server, subspace, "blur.strength", -1.0);
 	return strength < 0.0 ? 1.0f : (float)clamp_double(strength / 10.0, 0.0, 1.0);
@@ -66,14 +66,14 @@ static float node_strength(struct shale_server *server, float wanted) {
 	return (float)clamp_double(wanted / kernel, 0.0, 1.0);
 }
 
-float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace) {
+float shale_fx_blur_node_strength(struct shale_server *server, shale_id subspace) {
 	return node_strength(server, configured_strength(server, subspace));
 }
 
 static float strongest_configured_strength(struct shale_server *server) {
-	float strongest = configured_strength(server, NULL);
+	float strongest = configured_strength(server, 0);
 	shale_for_each_monitor(m, server) {
-		shale_for_each_subspace(d, m) {
+		shale_for_each_subspace(d, server, m) {
 			float s = configured_strength(server, d);
 			if (s > strongest) {
 				strongest = s;
@@ -143,7 +143,7 @@ static float layer_blur_strength(struct shale_layer_surface *surface) {
 			return node_strength(surface->server, (float)(strength / 10.0));
 		}
 	}
-	return shale_fx_blur_node_strength(surface->server, NULL);
+	return shale_fx_blur_node_strength(surface->server, 0);
 }
 
 static bool layer_blur_ignore_transparent(struct shale_layer_surface *surface) {
@@ -219,9 +219,9 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
 		return;
 	}
-	struct shale_subspace *subspace = shale_toplevel_subspace(toplevel) != NULL
-					      ? shale_toplevel_subspace(toplevel)
-					      : shale_focused_subspace(toplevel->server);
+	shale_id subspace = shale_toplevel_subspace(toplevel) != 0
+				? shale_toplevel_subspace(toplevel)
+				: shale_focused_subspace(toplevel->server);
 	float opacity = (float)clamp_double(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_blur_set_size(toplevel->blur, width, height);

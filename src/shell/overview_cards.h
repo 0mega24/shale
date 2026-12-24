@@ -49,7 +49,7 @@ struct shale_overview_panel {
 
 struct shale_overview_collect {
 	struct shale_server *server;
-	struct shale_subspace *subspace;
+	shale_id subspace;
 	const char *app_id;
 	bool keep_all; /* also what the search does not find */
 	bool failed;

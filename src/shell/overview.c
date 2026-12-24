@@ -419,8 +419,8 @@ static bool collect_cards(struct shale_server *server) {
 		if (!shale_overview_uses_monitor(monitor)) {
 			continue;
 		}
-		shale_for_each_subspace(subspace, monitor) {
-			if (only_shown && !shale_subspace_shown(subspace)) {
+		shale_for_each_subspace(subspace, server, monitor) {
+			if (only_shown && !shale_subspace_shown(server, subspace)) {
 				continue;
 			}
 			ctx.subspace = subspace;
@@ -518,7 +518,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		    wlr_scene_blur_create(server->overview.scene_tree, bounds.width, bounds.height);
 		if (server->overview.blur != NULL) {
 			wlr_scene_blur_set_strength(server->overview.blur,
-						    shale_fx_blur_node_strength(server, NULL));
+						    shale_fx_blur_node_strength(server, 0));
 			wlr_scene_blur_set_alpha(server->overview.blur, 0.0f);
 		}
 	}
@@ -688,7 +688,7 @@ bool shale_overview_is_open(const struct shale_server *server) {
 /* The card of a closed window stays until the next frame. */
 static bool has_window(struct shale_server *server, const struct shale_overview_card *card) {
 	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-	return toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL;
+	return toplevel != NULL && shale_toplevel_subspace(toplevel) != 0;
 }
 
 uint32_t shale_overview_get_selected(struct shale_server *server) {
@@ -802,7 +802,7 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 			continue;
 		}
 		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL &&
+		if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0 &&
 		    toplevel->scene_tree != NULL) {
 			struct wlr_box old = card->source;
 			if (shale_overview_card_refresh(server, card, toplevel)) {

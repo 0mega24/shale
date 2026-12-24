@@ -41,10 +41,7 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 static const char *text_or_empty(const char *s) { return s != NULL ? s : ""; }
 
 static uint32_t live_monitor(const struct shale_monitor *m) {
-	if (!shale_monitor_live(m)) {
-		return 0;
-	}
-	return m->id;
+	return m != NULL && shale_monitor_live(m) ? m->id : 0;
 }
 
 /* Space for count lists of all windows. The records borrow it until the next kind is compared. */
@@ -98,9 +95,6 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 	}
 	char *stack = stack_space(server, monitors + 1, &size);
 	shale_for_each_monitor(m, server) {
-		if (m == server->nowhere) {
-			continue;
-		}
 		struct shale_monitor_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
 		r->connector = m->connector;
@@ -133,18 +127,47 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 	}
 }
 
+/* 0: the first one. */
+static shale_id next_in_config(const struct shale_server *server, shale_id after) {
+	const struct shale_core_subspace *last = shale_core_subspace_find(&server->model, after);
+	const struct shale_core_subspace *next = NULL;
+	shale_for_each(struct shale_core_subspace, subspace, &server->model.subspaces) {
+		if ((last == NULL || subspace->order > last->order) &&
+		    (next == NULL || subspace->order < next->order)) {
+			next = subspace;
+		}
+	}
+	return next != NULL ? next->id : 0;
+}
+
 static void collect_workspaces(struct shale_server *server, const struct shale_records *was,
 			       struct shale_records *now) {
 	(void)was;
-	struct shale_subspace *d;
-	wl_list_for_each(d, &server->subspaces, line) {
+	/* As in the config: a workspace has its place from its first subspace. */
+	shale_id d = 0;
+	while ((d = next_in_config(server, d)) != 0) {
 		uint32_t id = shale_subspace_workspace(server, d);
 		size_t next = 0;
 		if (shale_records_find(now, id, &next) == NULL) {
 			struct shale_workspace_record *r = shale_records_add(now, id);
 			r->order = (uint32_t)now->count - 1;
-			r->name = d->name;
+			r->name = shale_subspace_name(server, d);
 		}
+	}
+}
+
+static void collect_subspaces_on(struct shale_server *server, const struct shale_monitor *m,
+				 struct shale_records *now) {
+	uint32_t order = 0;
+	shale_for_each_subspace(d, server, m) {
+		struct shale_subspace_record *r = shale_records_add(now, d);
+		r->workspace = shale_subspace_workspace(server, d);
+		r->monitor = live_monitor(m);
+		r->order = order++;
+		r->name = shale_subspace_name(server, d);
+		r->layout =
+		    shale_subspace_is_monocle(server, d) ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE;
+		r->shown = shale_subspace_shown(server, d) && r->monitor != 0;
 	}
 }
 
@@ -152,18 +175,9 @@ static void collect_subspaces(struct shale_server *server, const struct shale_re
 			      struct shale_records *now) {
 	(void)was;
 	shale_for_each_monitor(m, server) {
-		uint32_t order = 0;
-		shale_for_each_subspace(d, m) {
-			struct shale_subspace_record *r = shale_records_add(now, d->id);
-			r->workspace = shale_subspace_workspace(server, d);
-			r->monitor = live_monitor(m);
-			r->order = order++;
-			r->name = d->name;
-			r->layout = shale_subspace_is_monocle(server, d) ? SHALE_LAYOUT_MONOCLE
-									 : SHALE_LAYOUT_TREE;
-			r->shown = shale_subspace_shown(d) && r->monitor != 0;
-		}
+		collect_subspaces_on(server, m, now);
 	}
+	collect_subspaces_on(server, NULL, now);
 }
 
 static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplevel) {
@@ -181,8 +195,8 @@ static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplev
 }
 
 bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_window_record *r) {
-	const struct shale_subspace *d = shale_toplevel_subspace(toplevel);
-	if (d == NULL && toplevel->scratchpad_entry == NULL) {
+	shale_id d = shale_toplevel_subspace(toplevel);
+	if (d == 0 && toplevel->scratchpad_entry == NULL) {
 		return false; /* not mapped */
 	}
 	memset(r, 0, sizeof(*r)); /* records are compared as bytes, so no padding may differ */
@@ -198,12 +212,12 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->layer = toplevel->layer;
 	r->flags = toplevel->flags;
 	r->private = toplevel->is_private;
-	if (d == NULL) {
+	if (d == 0) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;
 		return true;
 	}
-	r->subspace = d->id;
+	r->subspace = d;
 	r->monitor = live_monitor(shale_toplevel_monitor(toplevel->server, toplevel));
 	r->mode = mode_of(toplevel);
 	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
@@ -230,13 +244,13 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	const struct shale_toplevel *toplevel = server->focused_toplevel;
 	/* An X11 menu can have the focus, and is no window. */
 	if (toplevel != NULL &&
-	    (shale_toplevel_subspace(toplevel) != NULL || toplevel->scratchpad_entry != NULL)) {
+	    (shale_toplevel_subspace(toplevel) != 0 || toplevel->scratchpad_entry != NULL)) {
 		r->window = toplevel->id;
 	}
 	r->monitor = live_monitor(server->mon);
-	const struct shale_subspace *d = shale_focused_subspace(server);
-	if (r->monitor != 0 && d != NULL) {
-		r->subspace = d->id;
+	shale_id d = shale_focused_subspace(server);
+	if (r->monitor != 0 && d != 0) {
+		r->subspace = d;
 	}
 }
 

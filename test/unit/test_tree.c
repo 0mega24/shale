@@ -55,7 +55,8 @@ static void setup_server(struct shale_server *server, int w, int h);
 static void teardown_server(struct shale_server *server);
 
 /* A leaf of the tree of d, in the order of the tree. */
-static struct shale_part leaf(struct shale_server *server, struct shale_subspace *d, int number) {
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
+static struct shale_part leaf(struct shale_server *server, shale_id d, int number) {
 	shale_for_each_part(part, server, d) {
 		if (number-- == 0) {
 			return part;
@@ -64,7 +65,7 @@ static struct shale_part leaf(struct shale_server *server, struct shale_subspace
 	return (struct shale_part){0};
 }
 
-static struct wlr_box leaf_box(struct shale_server *server, struct shale_subspace *d, int number) {
+static struct wlr_box leaf_box(struct shale_server *server, shale_id d, int number) {
 	return shale_part_rect(server, leaf(server, d, number));
 }
 
@@ -79,7 +80,7 @@ static struct shale_feedback *find_feedback(struct shale_server *server, shale_i
 }
 
 static void set_monocle(struct shale_server *server, bool monocle) {
-	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server->mon)->id,
+	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server->mon),
 				       monocle ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
 }
 
@@ -99,7 +100,7 @@ static void teardown_anim_server(struct shale_server *server) {
 
 /* A tiled window on d. It is on the stack of the test, which ends before the server. */
 static struct shale_toplevel *add_tiled(struct shale_server *server, struct shale_toplevel *top,
-					struct shale_subspace *d) {
+					shale_id d) {
 	*top = (struct shale_toplevel){.server = server};
 	top->scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_TILED_NORMAL));
 	top->content_tree = wlr_scene_tree_create(top->scene_tree);
@@ -847,7 +848,7 @@ static void test_scoped_config_drives_layout(void) {
 	setup_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_subspace *d = shale_monitor_subspace(server.mon);
+	shale_id d = shale_monitor_subspace(server.mon);
 	CHECK(leaf_box(&server, d, 0).x == 0);
 	CHECK(leaf_box(&server, d, 0).width == 200);
 
@@ -869,7 +870,7 @@ static void test_scoped_config_drives_layout(void) {
 static void test_floating_node_uses_own_subspace_config(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	struct shale_subspace *other = shale_placement_find(&server, "other");
+	shale_id other = shale_placement_find(&server, "other");
 	shale_config_set_for_subspace(&server, shale_monitor_subspace(server.mon),
 				      (struct shale_config_kv){"border_width", "3"}, false);
 	shale_config_set_for_subspace(&server, other, (struct shale_config_kv){"border_width", "9"},
@@ -889,7 +890,7 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
 	struct shale_monitor *m = server.mon;
-	struct shale_subspace *d = shale_monitor_subspace(m);
+	shale_id d = shale_monitor_subspace(m);
 	struct shale_config_kv ipc = {"window_gap", "7"};
 	struct shale_config_kv lua = {"window_gap_inner", "9"};
 
@@ -898,22 +899,23 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	CHECK(shale_config_set_for_subspace(&server, d, ipc, false));
 	CHECK(shale_config_set_for_subspace(&server, d, lua, true));
 	CHECK(!shale_config_set_for_monitor(&server, NULL, ipc, false));
-	CHECK(!shale_config_set_for_subspace(&server, NULL, lua, true));
+	CHECK(!shale_config_set_for_subspace(&server, 0, lua, true));
 
 	char key[SHALE_SCOPED_KEY_SIZE];
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(strcmp(shale_config_get(&server, key), "9") == 0);
-	snprintf(key, sizeof(key), "workspace:%s:window_gap", d->name);
+	snprintf(key, sizeof(key), "workspace:%s:window_gap", shale_subspace_name(&server, d));
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
 
 	CHECK(shale_config_clear_lua_owned(&server, NULL, 0));
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(shale_config_get(&server, key) == NULL);
-	snprintf(key, sizeof(key), "workspace:%s:window_gap_inner", d->name);
+	snprintf(key, sizeof(key), "workspace:%s:window_gap_inner",
+		 shale_subspace_name(&server, d));
 	CHECK(shale_config_get(&server, key) == NULL);
 	snprintf(key, sizeof(key), "monitor:%u:window_gap", m->id);
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
-	snprintf(key, sizeof(key), "workspace:%s:window_gap", d->name);
+	snprintf(key, sizeof(key), "workspace:%s:window_gap", shale_subspace_name(&server, d));
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
 	teardown_server(&server);
 }
@@ -922,7 +924,7 @@ static void test_scoped_config_setters_key_and_owner(void) {
 static void test_feedback_marks_free_spaces(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 400, 300);
-	struct shale_subspace *d = shale_monitor_subspace(server.mon);
+	shale_id d = shale_monitor_subspace(server.mon);
 	struct shale_toplevel owner, next;
 	add_tiled(&server, &owner, d);
 	struct wl_list *drawn = &shale_fx_layer(&server, SHALE_FX_UI)->children;
@@ -961,7 +963,7 @@ static void test_session_resume(void) {
 		const struct wlr_box boxes[2] = {{0, 0, 300, 200}, {300, 0, 300, 200}};
 		struct shale_output before[2], after[2];
 		struct shale_monitor *m[2];
-		struct shale_subspace *shown[2];
+		shale_id shown[2];
 		set_lines(&server, "1 eDP-1,any; 2 DP-2,any");
 		for (int i = 0; i < 2; i++) {
 			before[i] = (struct shale_output){.wlr_output = &wlr[i]};
@@ -984,23 +986,9 @@ static void test_session_resume(void) {
 		CHECK(shale_monitor_next(&server, NULL, true) == m[0] &&
 		      shale_monitor_next(&server, NULL, false) == m[count - 1]);
 		CHECK(shale_monitor_subspace(m[0]) == shown[0] &&
-		      shown[1]->monitor == m[count - 1]);
+		      shale_subspace_monitor(&server, shown[1]) == m[count - 1]);
 		teardown_server(&server);
 	}
-}
-
-/* shale-tzy.1.19: the model check passes a sound model and names a subspace on a wrong monitor. */
-static void test_model_check_rejects_wrong_monitor(void) {
-	struct shale_server server;
-	setup_server(&server, 300, 200);
-	struct shale_monitor *m = server.mon;
-	struct shale_subspace *second = shale_placement_find(&server, "other");
-	CHECK(shale_model_check(&server));
-
-	second->monitor = NULL;
-	CHECK(!shale_model_check(&server));
-	second->monitor = m;
-	teardown_server(&server);
 }
 
 static void test_new_scratchpad_starts_hidden(void) {
@@ -1162,7 +1150,7 @@ static bool any_border_enabled(struct shale_toplevel *t) {
 static void test_subspace_reshow_keeps_window_state(void) {
 	struct blur_box_fixture f;
 	blur_box_setup(&f);
-	struct shale_subspace *home = shale_monitor_subspace(f.server.mon);
+	shale_id home = shale_monitor_subspace(f.server.mon);
 	set_monocle(&f.server, true);
 	shale_placement_close_window(&f.top);
 	shale_tree_insert_toplevel_on_subspace(&f.server, &f.top, home);
@@ -1332,7 +1320,6 @@ int main(void) {
 	test_scratchpad_show_keeps_hidden_border();
 	test_feedback_marks_free_spaces();
 	test_session_resume();
-	test_model_check_rejects_wrong_monitor();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

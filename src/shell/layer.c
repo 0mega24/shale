@@ -366,8 +366,7 @@ void shale_layer_configure_all(struct shale_server *server) {
 		shale_monitor_set_usable(output->monitor, usable_area);
 		struct shale_floating_entry *entry;
 		wl_list_for_each(entry, &server->floating.entries, link) {
-			if (shale_toplevel_subspace(entry->toplevel) == NULL ||
-			    shale_toplevel_subspace(entry->toplevel)->monitor != output->monitor) {
+			if (shale_toplevel_monitor(server, entry->toplevel) != output->monitor) {
 				continue;
 			}
 			shale_placement_place(entry->toplevel);

@@ -45,7 +45,7 @@ static bool check_drawn(struct shale_server *server) {
 	struct shale_toplevel *focus = shale_placement_window(server, server->model.now.focus);
 	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
 		const struct wlr_box *box =
-		    shale_toplevel_subspace(focus) != NULL ? &focus->box : &focus->scratchpad_box;
+		    shale_toplevel_subspace(focus) != 0 ? &focus->box : &focus->scratchpad_box;
 		struct wlr_box part;
 		if (!is_drawn(focus) ||
 		    !wlr_box_intersection(&part, box, &server->mon->rectangle)) {
@@ -75,5 +75,5 @@ bool shale_model_check(struct shale_server *server) {
 	if (!check_monitors(server)) {
 		return false;
 	}
-	return check_focus(server) && check_drawn(server) && shale_placement_check(server);
+	return check_focus(server) && check_drawn(server);
 }
