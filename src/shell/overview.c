@@ -517,6 +517,12 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	if (!options_valid(&resolved, err, errlen)) {
 		return false;
 	}
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING &&
+	    (strcmp(server->overview.mode, mode) != 0 ||
+	     strcmp(server->overview.filter, filter) != 0 ||
+	     strcmp(server->overview.action, action) != 0)) {
+		shale_overview_destroy(server); /* another one comes in its place */
+	}
 	if (server->overview.active) {
 		if (server->overview.phase == SHALE_OVERVIEW_CLOSING) { /* as a new one */
 			server->overview.chosen_id = 0;
