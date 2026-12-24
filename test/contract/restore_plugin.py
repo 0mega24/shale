@@ -33,7 +33,7 @@ class Home:
         # Opens the windows that it is told, and writes down its words.
         self.program = self.path/'a program'
         self.program.write_text(f'''#!/bin/sh
-printf '%s|' "$@" >> '{self.starts}'; echo >> '{self.starts}'
+line=$(printf '%s|' "$@"); echo "$line" >> '{self.starts}' # in one piece: others write too
 for name in $1; do (echo "open $name"; exec sleep 40) | "$WAYLAND_CLIENT_BIN" > /dev/null & done
 wait
 ''')
@@ -264,7 +264,7 @@ def early(home):
         session.client()('open', 'later')
         wait_saved(session, home, 2, 'the end of the restore')
         assert home.started() == ['splash|'], home.started()
-    # A reload before and after the first start: no place is lost, and nothing starts again.
+    # A reload before and after the first start: no place is lost, and each program starts once.
     home.script('slow', 'sleep 3\n' + opens % ('slow', 40))
     for wait, started in (3, []), (1, ['slow|']):
         file('slow', 'auto', 'there')
@@ -278,10 +278,10 @@ def early(home):
             session.signal(signal.SIGUSR1)
             time.sleep(3.5)
             client('open', 'auto')
-            want = [('auto', 'two')] + [('slow', 'two')] * len(started) + [('there', 'two')]
+            want = [('auto', 'two'), ('slow', 'two'), ('there', 'two')]
             session.wait(lambda: time.sleep(.05) is None and session.query('-T') and places_of(session) == want,
                          lambda: f'{wait}: {places_of(session)}, not {want}')
-            assert len(home.saved()) == 3 and home.started() == started, (wait, home.saved(), home.started())
+            assert len(home.saved()) == 3 and home.started() == ['slow|'], (wait, home.saved(), home.started())
             assert session.config_errors() == [], session.config_errors()
 
 

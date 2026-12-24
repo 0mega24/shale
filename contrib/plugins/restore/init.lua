@@ -301,6 +301,7 @@ return function(options)
             return
         end
         local crashed = mark == "started\n"
+        local starts = not crashed and (not reload or mark == "waits\n") -- no program started before this reload
         if mark == "" then
             write("mark", "waits\n")
         end
@@ -311,7 +312,7 @@ return function(options)
         local line = "([^\t\n]+)\t([^\t\n]+)\t([^\t\n]*)\t([%a_]+)\t([%a ]*)\t(%-?%d+) (%-?%d+) (%d+) (%d+)\n"
         for name, workspace, monitor, mode, flags, x, y, width, height in saved:gmatch(line) do
             if not waiting[name] then
-                local command = not crashed and not reload and not skip[name] and (programs[name] or find_command(name)) or nil
+                local command = starts and not skip[name] and (programs[name] or find_command(name)) or nil
                 waiting[name] = { places = {}, start_at = wait, command = command }
                 order[#order + 1] = name
             end
@@ -321,7 +322,7 @@ return function(options)
                 x = tonumber(x), y = tonumber(y), width = tonumber(width), height = tonumber(height),
             }
         end
-        if reload then -- in the middle of a restore: it goes on without a start, and what is there has its place
+        if reload then -- in the middle of a restore: what is there has its place
             for _, window in pairs(shale.get("window")) do
                 local subspace = shale.get("subspace")[window.subspace]
                 take(window, subspace and subspace.name)

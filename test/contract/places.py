@@ -41,7 +41,9 @@ PLACES = [
     ('the monitor goes from which the pointer moves a tile', f'{GRAB_TILE}; ipc monitor HEADLESS-1 --enabled false; lies b home away; {DROP}; '
      'lies b side 0,0; focus b; ipc monitor HEADLESS-1 --enabled true; lies b side 0,0; lies a home 2560,0'),
     ('a client drags its window, and drops it', f'{GRAB_TAB}; release; lies tab side 1542,42; focus a; lies a home 0,0; is tab state floating'),
-    ('it cancels: a tile has its cell again', f'{GRAB_TAB}; tell a drop-source; lies tab home 640,0; release; tree a|tab; on side -'),
+    ('it cancels: a tile has its cell again, and floats where it would have before', f'{GRAB_TAB}; tell a drop-source; lies tab home 640,0; release; tree a|tab; on side -; '
+     'node tab -t floating; lies tab home 320,144; node tab -v 100 30; node tab -t tiled; to a 50 50; press; settle; tell a drag a tab; pointer_by 1500 0; '
+     'lies tab side 1542,42; tell a drop-source; lies tab home 640,0; release; node tab -t floating; lies tab home 420,174'),
     ('a floating window has its place again', 'open a pointer drag; tell a open tab; node tab -t floating; to a 50 50; press; settle; tell a drag a tab; '
      'pointer_by 1500 0; lies tab side 1542,42; tell a drop-source; lies tab home 320,144; release; on side -'),
     ('it cancels, and its monitor is away', f'{GRAB_TAB}; ipc monitor HEADLESS-1 --enabled false; lies tab side 262,42; tell a drop-source; '

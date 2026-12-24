@@ -402,6 +402,8 @@ bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky
 /* The box of a floating window, in the coordinates of the monitors. A pseudo-tiled one takes the
  * size. While its monitor is away it is the box there. */
 bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box);
+/* The box that it had when `was` was copied, or none. */
+bool shale_window_restore_box(struct shale_model *model, const struct shale_window *was);
 /* The client chose another size: the middle stays. Of a window that waits on another monitor this
  * is the size at home too. */
 bool shale_window_set_size(struct shale_model *model, shale_id id, int width, int height);
