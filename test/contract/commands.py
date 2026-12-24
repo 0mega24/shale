@@ -419,6 +419,15 @@ class Commands(Stage):
         stream.close()
         return next(w for w in stream.windows.values() if w['app_id'] == name)
 
+    def lies(self, name, subspace, at):
+        """Its subspace, and then the place on the screen, `hidden`, or `away` without a monitor. One of the scratchpad has no subspace."""
+        def got():
+            state = self.state()
+            window = next(w for w in state.windows.values() if w['app_id'] == name)
+            place = f'{window["box"]["x"]},{window["box"]["y"]}' if window['visible'] else 'hidden' if window['monitor'] else 'away'
+            return state.subspaces[str(window['subspace'])]['name'] if window['subspace'] else '-', place
+        self.until(lambda: got() == (subspace, at), lambda: f'{name} to be on {subspace} at {at}, not {got()}')
+
     def seen(self, want):
         """The scratchpad window that shows."""
         def got():
@@ -506,7 +515,9 @@ class Commands(Stage):
             raise RuntimeError(f'{step}: {type(error).__name__} {error}') from error
 
     def lists(self):
-        return self.ipc('rule', '-l'), self.ipc('wm', '--binds')
+        state = self.state()
+        return self.ipc('rule', '-l'), self.ipc('wm', '--binds'), {m['connector']: m['box'] for m in state.monitors.values()}, \
+            {d['name']: d['monitor'] for d in state.subspaces.values()}
 
     def clean(self, steps):
         """Whether shale is as at the start. A setting has no way back, and an empty leaf stays."""
