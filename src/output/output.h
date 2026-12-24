@@ -238,49 +238,33 @@ void shale_mirror_reconcile(struct shale_server *server);
 void shale_mirror_overlap_reconcile(struct shale_server *server);
 
 /* monitor.c */
+struct wlr_box shale_box_from_core(struct shale_box box);
 /* NULL: the monitor is away, or the console shows another session. */
 struct shale_output *shale_monitor_output(const struct shale_server *server, shale_id m);
 shale_id shale_focused_monitor(struct shale_server *server);
-shale_id shale_focused_subspace(struct shale_server *server);
 /* It is connected, or a subspace waits for it. */
 bool shale_monitor_has_place(const struct shale_server *server, shale_id m);
 /* The ones that have a place, from the top left one on. After 0 comes the first one, or the last
  * one on the way back. */
 shale_id shale_monitor_next(struct shale_server *server, shale_id after, bool forward);
-/* Those on m, or that wait for it: first its own ones, then the guests. 0: those that have no
- * monitor to go back to. */
-shale_id shale_subspace_next(const struct shale_server *server, shale_id m, shale_id after,
-			     bool forward);
 /* NOLINTBEGIN(bugprone-macro-parentheses): a declared name */
 #define shale_for_each_monitor(m, server)                                                          \
 	for (shale_id m = shale_monitor_next(server, 0, true); (m) != 0;                           \
 	     (m) = shale_monitor_next(server, m, true))
-#define shale_for_each_subspace(d, server, m)                                                      \
-	for (shale_id d = shale_subspace_next(server, m, 0, true); (d) != 0;                       \
-	     (d) = shale_subspace_next(server, m, d, true))
 /* NOLINTEND(bugprone-macro-parentheses) */
 shale_id shale_monitor_at(struct shale_server *server, double lx, double ly);
 void shale_monitor_press(struct shale_server *server, double lx, double ly);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box);
 shale_id shale_toplevel_monitor(struct shale_server *server, struct shale_toplevel *toplevel);
-/* A monitor shows it now, maybe beside another one. */
-bool shale_subspace_shown(const struct shale_server *server, shale_id d);
 /* Where a window goes that is sent to the monitor. 0: it is blank. */
 shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m);
-/* The next or the previous one of its monitor, or 0. After the last one, and after 0, comes
- * the first one that is not open yet. */
-shale_id shale_subspace_neighbour(struct shale_server *server, shale_id d, bool forward);
-/* The shown subspace at the point, or 0. */
-shale_id shale_subspace_at(struct shale_server *server, double lx, double ly);
-struct wlr_box shale_subspace_layout_rect(const struct shale_server *server, shale_id d);
 /* All of it. Empty for 0, and before it has a size. */
 struct wlr_box shale_monitor_box(const struct shale_server *server, shale_id m);
 /* The part that panels leave free. */
 struct wlr_box shale_monitor_free_rect(const struct shale_server *server, shale_id m);
 /* Without the edges that the display does not show. */
 struct wlr_box shale_monitor_content_rect(const struct shale_server *server, shale_id m);
-struct wlr_box shale_subspace_full_rect(const struct shale_server *server, shale_id d);
 /* An output came. It gets its old monitor back, which shows nothing until shale_monitor_place. */
 shale_id shale_monitor_attach_output(struct shale_server *server, struct shale_output *output,
 				     const char *name, struct wlr_box rect);
@@ -294,8 +278,6 @@ bool shale_monitor_live(const struct shale_server *server, shale_id m);
 /* The live monitor that shows t, or 0. */
 shale_id shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
 bool shale_monitor_focus(struct shale_server *server, shale_id m);
-/* The windows of a subspace, not its borders in the tree. */
-void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool visible);
 const char *shale_monitor_connector(const struct shale_server *server, shale_id m);
 const char *shale_monitor_identity(const struct shale_server *server, shale_id m);
 /* The first connected one of the list in monitor.primary, or 0. */
@@ -309,16 +291,6 @@ void shale_monitor_set_name(struct shale_server *server, shale_id m, const char 
 bool shale_monitor_matches_name(const struct shale_server *server, shale_id m, const char *name);
 shale_id shale_monitor_find(struct shale_server *server, const char *name);
 bool shale_string_is_monitor_identity(const char *s);
-/* Puts the subspace on its monitor, and new windows go there. The keyboard stays where it is, for a
- * caller that gives it to a window. False: the monitor is away. */
-bool shale_subspace_show(struct shale_server *server, shale_id d);
-/* The same, and the last window of the subspace gets the keyboard. */
-bool shale_subspace_focus(struct shale_server *server, shale_id d);
-bool shale_subspace_swap(struct shale_server *server, shale_id a, shale_id b, char *err,
-			 size_t errlen);
-/* Each monitor that has a subspace of the workspace shows it. The focus stays on its monitor.
- * False: there is no such workspace. */
-bool shale_workspace_show_all(struct shale_server *server, const char *name);
 
 /* monitor_profile.c */
 void shale_monitor_profile_store_init(struct shale_server *server);
