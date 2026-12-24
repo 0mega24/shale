@@ -442,6 +442,17 @@ static bool collect_cards(struct shale_server *server) {
 	return !ctx.failed;
 }
 
+static void select_focused(struct shale_server *server) {
+	struct shale_overview_card *initial = NULL, *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (initial == NULL || (server->focused_toplevel != NULL &&
+					card->window_id == server->focused_toplevel->id)) {
+			initial = card;
+		}
+	}
+	shale_overview_select_card(server, initial);
+}
+
 bool shale_overview_open_with_options(struct shale_server *server,
 				      const struct shale_overview_options *requested, char *err,
 				      size_t errlen) {
@@ -474,11 +485,13 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		if (server->overview.phase == SHALE_OVERVIEW_CLOSING) { /* as a new one */
 			server->overview.chosen_id = 0;
 			server->overview.phase = SHALE_OVERVIEW_OPENING;
-			shale_overview_set_search(server, "", err, errlen);
-			if (!server->overview.active) {
+			server->overview.search[0] = '\0';
+			if (!shale_overview_reconcile_cards(server)) {
+				shale_overview_destroy(server);
 				snprintf(err, errlen, "failed to build overview previews");
 				return false;
 			}
+			select_focused(server);
 			start_transition(server, SHALE_OVERVIEW_OPENING);
 		}
 		if (strcmp(server->overview.mode, "switch") == 0 && strcmp(mode, "switch") == 0) {
@@ -558,16 +571,9 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	server->overview.active = true;
 	server->overview.monitor_id = monitor;
 	shale_fx_raise_shell(server, true);
-	struct shale_overview_card *initial = NULL, *card;
-	wl_list_for_each(card, &server->overview.cards, link) {
-		if (initial == NULL || (server->focused_toplevel != NULL &&
-					card->window_id == server->focused_toplevel->id)) {
-			initial = card;
-		}
-	}
 	server->overview.phase = SHALE_OVERVIEW_OPENING;
 	place_all(server, 0.0, 0.0);
-	shale_overview_select_card(server, initial);
+	select_focused(server);
 	if (strcmp(mode, "switch") == 0) {
 		shale_overview_select_next(server, server->overview.reverse ? -1 : 1);
 		const char *release = shale_config_get(server, "overview.switch_release_key");

@@ -986,6 +986,13 @@ KEYBOARD = [
      {'s': 'key 65 1; key 65 0'}),
     ('a key that is held when the focus comes', 'hand: key 65 1; node b -f; hand: key 65 0',
      {'b': 'focus with a key; key 65 0', 's': 'key 65 1; unfocus'}),
+    # While the Overview fades out, for a minute here, the keys are for the window again, but not the rest of a key that it had
+    ('the Overview closes while a key is down', 'ipc config overview.animation minute; ipc overview open; hand: key 30 1; '
+     'ipc overview close; hand: key 30 0; key 48', {'b': 'leave; key 48 1; key 48 0'}),
+    ('Escape closes it', 'ipc overview open; key 1; key 48', {'b': 'key 48 1; key 48 0'}),
+    ('a bind runs, and opens it again', 'key 68; key 30; key 1; key 1; key 48', {'b': 'key 48 1; key 48 0'}),
+    ('the pointer comes back at the end', 'ipc overview open; ipc config overview.animation none; ipc overview close',
+     {'b': 'enter 640 360'}),
 ]
 
 
@@ -1026,7 +1033,9 @@ RELEASES = [
           ('super+w;ctrl+shift+e', CTRL_SHIFT_E, 1), ('super+w;@ctrl+shift+e', CTRL_SHIFT_E, 1),
           ('super+w:ctrl+shift+e', f'{CTRL_SHIFT_E}; {CTRL_SHIFT_E}; key 1', 2),
           ('super+w;shift_l', 'key 42', 1), ('super+w;@shift_l', 'key 42', 1))),
-    ('@e', 'node b -f; hand: key 18 1; node s -f; hand: key 18 0', 'unfocus; focus; ', 1)]
+    ('@e', 'node b -f; hand: key 18 1; node s -f; hand: key 18 0', 'unfocus; focus; ', 1),
+    ('@e', 'ipc overview open; key 18; ipc overview close; key 18', '', 1),  # only the one after the Overview
+    ('@e', 'ipc overview open; hand: key 18 1; ipc overview close; hand: key 18 0', '', 0)]
 
 
 def releases(stage):
@@ -1034,7 +1043,8 @@ def releases(stage):
     for number, (chord, steps, want, times) in enumerate(RELEASES):
         stage.ipc('wm', '--bind', chord, '--', 'sh', '-c', f'echo {number} >$BOUND')
         stage.do(f'node s -f; forget; {steps}; key 65')
-        stage.expect(f'{chord}, {steps}', s=f'{want}key 65 1; key 65 0', b='focus; unfocus' if 'b -f' in steps else '')
+        stage.expect(f'{chord}, {steps}', s=f'{want}key 65 1; key 65 0',
+                     b='focus; unfocus' if 'b -f' in steps else 'leave; enter 640 360' if 'overview' in steps else '')
         ran += [b'%d' % number] * times
         stage.wait(lambda: len(stage.bound) >= len(ran), f'the command of {chord}')
         assert stage.bound == ran, f'{chord}, {steps}: the commands {stage.bound} ran, not {ran}'
@@ -1078,7 +1088,9 @@ def launcher(stage):
 
 
 def keyboard():
-    with Stage(WORKSPACES) as stage:
+    slow = '{duration_ms = 60000, tracks = {"opacity"}}'
+    with Stage(WORKSPACES + f'profile("minute", {{open = {slow}, close = {slow}}})\n'
+               'bind("F10", function() shale.run("overview", "toggle") end)\n') as stage:
         three(stage, 'pointer', 'keyboard')
         for name in ('bar', 'card', 't', 'd', 'h'):
             stage.start(name, 'pointer', 'keyboard', *(['touch'] if name == 'card' else []))

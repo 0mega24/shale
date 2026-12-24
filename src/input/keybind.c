@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <assert.h>
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +9,8 @@
 #include <unistd.h>
 #include <wlr/types/wlr_keyboard.h>
 
+#include "events/mark.h"
+#include "ipc/server.h"
 #include "ipc/strbuf.h"
 #include "shale.h"
 
@@ -183,10 +186,58 @@ static bool press_of_release_chord(const struct shale_chord *c, uint32_t modifie
 	return true;
 }
 
-/* The last step of its callers: a Lua function can free the bind and end the chain. */
+/* The words after shalec when the command is that alone, with nothing in it for a shell. They lie
+ * in text. 0: it needs a process, as watch and the options of shalec itself do. */
+static int words_for_shale(const struct shale_binding *b, char text[SHALE_BINDING_COMMAND_SIZE],
+			   char *argv[IPC_MAX_ARGV]) {
+	int argc = 0;
+	bool shell = b->command_argc == 3 && strcmp(b->command_argv[0], "/bin/sh") == 0 &&
+		     strcmp(b->command_argv[1], "-c") == 0;
+	if (shell) {
+		snprintf(text, SHALE_BINDING_COMMAND_SIZE, "%s", b->command_argv[2]);
+		if (strpbrk(text, "\n\"'\\$`|&;<>()*?[]{}#") != NULL || !shale_is_text(text)) {
+			return 0;
+		}
+		char *rest;
+		for (char *word = strtok_r(text, " \t", &rest); word != NULL;
+		     word = strtok_r(NULL, " \t", &rest)) {
+			bool home = word[0] == '~' && !isalpha((unsigned char)word[1]);
+			if (home || argc > IPC_MAX_ARGV) {
+				return 0;
+			}
+			if (argc > 0) {
+				argv[argc - 1] = word;
+			} else if (strcmp(word, "shalec") != 0) {
+				return 0;
+			}
+			argc++;
+		}
+		argc--;
+	} else if (strcmp(b->command_argv[0], "shalec") == 0) {
+		for (; argc < b->command_argc - 1; argc++) {
+			argv[argc] = text + (ptrdiff_t)argc * 256;
+			memcpy(argv[argc], b->command_argv[argc + 1], 256);
+		}
+	}
+	return argc > 0 && argv[0][0] != '-' && strcmp(argv[0], "watch") != 0 ? argc : 0;
+}
+
+/* The last step of its callers: a Lua function or a command can free the bind and end the chain. */
 static void run_command(struct shale_server *server, struct shale_binding *b) {
 	if (b->lua_function != 0) {
 		shale_lua_run_bind(server, b);
+		return;
+	}
+	char text[SHALE_BINDING_COMMAND_SIZE], *words[IPC_MAX_ARGV];
+	int count = words_for_shale(b, text, words);
+	if (count > 0) {
+		char combo[sizeof(b->combo)];
+		memcpy(combo, b->combo, sizeof(combo));
+		struct ipc_response response = shale_ipc_run(server, count, words);
+		if (!response.ok) {
+			shale_log_error("bind('%s'): %s", combo, response.payload);
+		}
+		free(response.payload);
 		return;
 	}
 	pid_t pid = fork();

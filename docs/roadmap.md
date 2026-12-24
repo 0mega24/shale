@@ -56,7 +56,7 @@ Each wish has a line here, so that none is lost between plans.
 | An endless canvas, sideways and up and down | Done. Left: a real touchpad | shale-t26a.19 |
 | A row of columns over two monitors that share a workspace | In work | shale-t26a.20 |
 | HDR | Done, checked on an RTX 5060. Left: a look at a real HDR monitor | shale-t26a.14 |
-| Benchmarks against other compositors | In work, sway first | shale-y41.9.2 |
+| Benchmarks against other compositors | Done for sway and swayfx, on an RTX 5060 | shale-y41.9.2 |
 | A picture that slides or fades at a change of workspace by key | In work | shale-9nc.12 |
 | All tiles change in the same frame | Planned | shale-bf9.10 |
 | Remote desktop with Sunshine and Moonlight | Waits for the owner | shale-azbh |

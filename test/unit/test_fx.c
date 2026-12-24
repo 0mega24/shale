@@ -458,12 +458,9 @@ static void test_without(struct wlr_scene_output *output, struct wlr_scene *scen
 	CHECK(at(0, 0) == 0xff0000 && at(SIZE - 1, 0) != 0xff0000);
 
 	if (shaders_fail) {
-		struct fx_renderer *renderer = fx_renderer_from(real);
-		renderer->ready = false;
-		renderer->failed = true;
+		fx_draw_failed = true;
 		draw(output); /* the frame that finds it */
-		renderer->ready = true;
-		renderer->failed = false;
+		fx_draw_failed = false;
 	} else {
 		fx_handover_forget_check();
 		fx_handover_check(other);
@@ -496,6 +493,20 @@ static struct wlr_output *add_output(struct wlr_backend *backend, struct wlr_all
 	CHECK(wlr_output_commit_state(output, &state));
 	wlr_output_state_finish(&state);
 	return output;
+}
+
+static void test_shaders(struct wlr_output *output) {
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	struct wlr_render_pass *pass = wlr_output_begin_render_pass(output, &state, NULL);
+	CHECK(pass != NULL);
+	int made = 0;
+	while (fx_draw_make_next()) {
+		made++;
+	}
+	CHECK(made >= 10 && !fx_draw_failed);
+	CHECK(wlr_render_pass_submit(pass));
+	wlr_output_state_finish(&state);
 }
 
 /* Our pass clears what the scene draws, so both have to agree on that in each frame. */
@@ -582,6 +593,7 @@ int main(void) {
 	struct wlr_scene_output *changed =
 	    wlr_scene_output_create(scene, add_output(backend, allocator, &other));
 	CHECK(wlr_backend_start(backend));
+	test_shaders(output->output);
 	test_handover(output, scene);
 	test_scanout(output, scene);
 	test_gone(output, scene);

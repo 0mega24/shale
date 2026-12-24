@@ -97,6 +97,7 @@ class EffectScene(Scene):
         config += 'rule("w1", {capture = false})\n' if private else ''
         super().__init__(1, WINDOWS_PER_SUBSPACE, config, LD_PRELOAD=str(shim))
         self.passes = self.path/'gpu_time'
+        self.passes.touch()
         self.env['GPU_TIME_FILE'] = str(self.passes)
         self.mode, self.recorded, self.zoom, self.steps = mode, recorded, zoom, 0
         self.passes_per_frame = 3 if private else 2 if zoom > 1 else 1  # what is behind it and a copy for the recorder; the larger picture

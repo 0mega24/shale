@@ -26,7 +26,12 @@ struct window {
 	int margin;	    /* of the buffer around the window */
 	bool cursor;	    /* blink drew it */
 	bool no_alpha, bar; /* the pixels have a color and alpha 0 */
-	bool gpu, linear;   /* wayland_gpu.c draws it */
+	bool wall;
+	struct wl_buffer *pictures[2]; /* of play */
+	int plays, rate, missed;       /* plays: the frames that are left */
+	double played_at;	       /* ms */
+	bool blinks;
+	bool gpu, linear; /* wayland_gpu.c draws it */
 	struct wl_egl_window *egl_window;
 	void *egl_surface;
 	bool suspended;
