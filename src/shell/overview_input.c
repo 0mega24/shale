@@ -151,12 +151,10 @@ static bool use_key(struct shale_server *server, const struct shale_overview_key
 			change_search(server, "");
 			break;
 		}
-		server->overview.suppress_release = key->keysym;
 		shale_overview_close(server);
 		break;
 	case XKB_KEY_Return:
 	case XKB_KEY_KP_Enter:
-		server->overview.suppress_release = key->keysym;
 		commit_selected(server, false);
 		break;
 	case XKB_KEY_BackSpace:
@@ -195,26 +193,29 @@ static bool use_key(struct shale_server *server, const struct shale_overview_key
 }
 
 bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key) {
-	if (server->overview.active && shale_layer_takes_keyboard(server)) {
+	bool own = key->released && server->overview.suppress_release == key->keysym;
+	if (own) {
+		server->overview.suppress_release = XKB_KEY_NoSymbol;
+	}
+	/* From the moment that it closes the keys are for the windows, while the pictures fade. */
+	if (!shale_overview_is_open(server)) {
+		return own;
+	}
+	if (shale_layer_takes_keyboard(server)) {
 		return false; /* a launcher that opened above it */
 	}
-	if (!server->overview.active) {
-		if (key->released && server->overview.suppress_release == key->keysym) {
-			server->overview.suppress_release = XKB_KEY_NoSymbol;
-			return true;
-		}
-		return false;
-	}
-	bool closing = server->overview.phase == SHALE_OVERVIEW_CLOSING;
 	if (key->released) {
-		if (!closing && is_switching(server) &&
-		    key->keysym == server->overview.release_key) {
+		if (is_switching(server) && key->keysym == server->overview.release_key) {
 			commit_selected(server, false);
 			shale_overview_close(server); /* also with nothing to take */
 		}
 		return true;
 	}
-	return closing || use_key(server, key);
+	bool used = use_key(server, key);
+	if (used) {
+		server->overview.suppress_release = key->keysym;
+	}
+	return used;
 }
 
 static struct shale_overview_card *card_at(struct shale_server *server, bool at_rest) {

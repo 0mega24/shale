@@ -92,7 +92,6 @@ def run(text, errors, settings):
         after('f', 'no fullscreen', lambda windows, *_: not windows['foot2'][1])
         after('space', 'it floats', lambda windows, *_: windows['foot2'][0] == 'floating')
         after('t', 'it is tiled', lambda windows, *_: windows['foot2'][0] == 'tiled')
-        session.ipc('config', 'overview.animation', 'none')  # while it fades out it takes the next key
         after('o', 'the Overview', lambda *shown: shown[3])
         after('o', 'no Overview', lambda *shown: not shown[3])
         for i in '2345678901':

@@ -359,7 +359,8 @@ them. A launcher that takes all keys gets them. The keys of the Overview:
 | Another key with Super, Ctrl or Alt | Runs its bind, so the one that opened the Overview closes it with `toggle` |
 
 In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, and Space takes it. No window gets a key
-while the Overview is open.
+while the Overview is open. From the moment that it closes keys and binds work as without it, while the pictures still
+fade out: `toggle` opens it again. The pointer works when they are gone.
 
 The settings are the
 [`overview.*` keys](settings.md#scratchpad-bindings-session-and-idle).
