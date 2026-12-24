@@ -140,6 +140,8 @@ struct blur_data *fx_blur_kernel(void);
 void fx_blur_set_kernel(struct blur_data data);
 /* The memory of the kept blurs, in bytes. */
 size_t fx_blur_memory(void);
+/* How much of it the blurs of windows may take after a frame. */
+void fx_blur_set_limit(size_t bytes);
 /* Each kept blur of this output is drawn again with its next frame. */
 void fx_blur_forget(struct wlr_scene_output *output);
 

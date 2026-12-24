@@ -137,6 +137,7 @@ struct fx_kept {
 	struct fx_texture blurred, plain; /* plain: only the background has it, for weaker blurs */
 	pixman_region32_t valid, pending; /* on the screen */
 	struct blur_data kernel;
+	uint64_t drawn; /* when, in draws of kept blurs */
 	bool from_background, wants_plain, used;
 };
 

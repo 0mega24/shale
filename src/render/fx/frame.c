@@ -141,6 +141,38 @@ size_t fx_blur_memory(void) {
 	return pixels * 4;
 }
 
+/* For the blurs of windows. The background of an output is not in it: it is always needed. */
+static size_t limit = (size_t)128 << 20;
+
+void fx_blur_set_limit(size_t bytes) { limit = bytes; }
+
+/* The blur that was drawn longest ago goes first. It is made again when its window is drawn, so
+ * with too many of them the picture stays right and a frame costs more. */
+static void keep_below_limit(void) {
+	while (true) {
+		size_t pixels = 0;
+		struct fx_kept *oldest = NULL;
+		const struct fx_output *output;
+		wl_list_for_each(output, &outputs, link) {
+			struct fx_kept *kept;
+			wl_list_for_each(kept, &output->kept, link) {
+				if (kept->owner->kind != FX_BLUR || kept->blurred.texture == 0) {
+					continue;
+				}
+				pixels +=
+				    (size_t)kept->blurred.width * (size_t)kept->blurred.height;
+				if (oldest == NULL || kept->drawn < oldest->drawn) {
+					oldest = kept;
+				}
+			}
+		}
+		if (oldest == NULL || pixels * 4 <= limit) {
+			return;
+		}
+		kept_destroy(oldest);
+	}
+}
+
 /* --- the kernel */
 int blur_data_calc_size(const struct blur_data *data) {
 	return (int)((float)(1 << (data->num_passes + 1)) * data->radius);
@@ -722,6 +754,8 @@ struct fx_kept *fx_kept_draw(struct fx_pass *pass, const struct fx_rect *fx) {
 	if (kept == NULL) {
 		return NULL;
 	}
+	static uint64_t draws;
+	kept->drawn = ++draws;
 	if (pixman_region32_not_empty(&kept->pending)) {
 		struct fx_blur_job job = {
 		    .region = &kept->pending,
@@ -801,6 +835,7 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 	if (ok && background != NULL) {
 		fx_rect_get(background->owner->rect)->dirty = false;
 	}
+	keep_below_limit();
 	return ok;
 }
 

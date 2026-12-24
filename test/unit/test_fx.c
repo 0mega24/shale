@@ -272,6 +272,42 @@ static void test_gone(struct wlr_scene_output *output, struct wlr_scene *scene) 
 	wlr_scene_node_destroy(&ground->node);
 }
 
+/* With room for one blur of three the picture is the same as with all of them. */
+static void test_limit(struct wlr_scene_output *output, struct wlr_scene *scene) {
+	static uint32_t want[SIZE * SIZE];
+	struct wlr_scene_rect *ground = wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
+	struct wlr_scene_rect *mark = wlr_scene_rect_create(&scene->tree, SIZE / 2, SIZE, red);
+	for (int i = 0; i < 3; i++) {
+		struct wlr_scene_blur *blur = wlr_scene_blur_create(&scene->tree, WINDOW, WINDOW);
+		wlr_scene_node_set_position(&blur->node, i * WINDOW / 2, i * WINDOW / 2);
+	}
+	draw(output);
+	const size_t one = (size_t)WINDOW * WINDOW * 4, all = fx_blur_memory();
+	CHECK(all > 3 * one);
+	for (int i = 0; i < 4; i++) {
+		wlr_scene_node_set_position(&mark->node, i, 0);
+		fx_blur_set_limit(SIZE_MAX);
+		draw(output);
+		memcpy(want, frame, sizeof(want));
+		fx_blur_set_limit(3 * one); /* the rest never goes, so it does not count */
+		draw(output);
+		CHECK(fx_blur_memory() == all);
+		fx_blur_set_limit(one);
+		draw(output);
+		CHECK(fx_blur_memory() == all - 2 * one);
+		CHECK(memcmp(want, frame, sizeof(want)) == 0);
+		draw(output); /* now two of them are gone */
+		CHECK(memcmp(want, frame, sizeof(want)) == 0);
+	}
+	fx_blur_set_limit(SIZE_MAX);
+	wlr_scene_node_destroy(&mark->node);
+	wlr_scene_node_destroy(&ground->node);
+	struct wlr_scene_node *node, *next;
+	wl_list_for_each_safe(node, next, &scene->tree.children, link) {
+		wlr_scene_node_destroy(node);
+	}
+}
+
 static void test_without(struct wlr_scene_output *output, struct wlr_scene *scene,
 			 struct wlr_scene_output *other) {
 	wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
@@ -340,6 +376,7 @@ int main(void) {
 	test_handover(output, scene);
 	test_scanout(output, scene);
 	test_gone(output, scene);
+	test_limit(output, scene);
 	test_without(output, scene, changed);
 	wlr_scene_node_destroy(&scene->tree.node);
 	wlr_backend_destroy(backend);
