@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """The layout scroll: the windows of a subspace are columns in a row that is wider than its monitor (shale-t26a.17).
 
-scroll_layout.py commands|pointer|x11|private|side_by_side|edge left|edge right"""
+scroll_layout.py commands|pointer|x11|private|side_by_side|overview|swipe|menus|leaves|edge left|edge right"""
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import changed  # noqa: E402
+from session import changed, pixels_of  # noqa: E402
 from stage import Stage  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-CONFIG = '''config{["corner.radius"] = 0, ["layout.mode"] = "scroll"}
-profile("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
-    close = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"}, geometry = {tracks = {"scale"}, duration_ms = 1200}})
+CONFIG = '''config{["corner.radius"] = 0, ["layout.mode"] = "scroll", ["gestures.follow"] = true}
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})
 workspace("pair", {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"})
+profile("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
+    close = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"}, geometry = {tracks = {"scale"}, duration_ms = 1200}})
 '''
 # `row` has the windows from the left, each with its x and its width; one in brackets is out of view. The monitor is 1280 wide.
 COMMANDS = [
@@ -103,6 +104,46 @@ X11 = [
      'ipc subspace -f one; node a -f; move 1290 300; move 1270 300; press; release; gets p; move 1290 300; press; release; gets q'),
     ('a click that waits for X', f'{X_WIDE} move 1300 300; late .3; node a -s p; node p -f; node a -f; press; release; gets q'),
 ]
+# `small`: the cards of the windows on the small workspace, each with its x, its y and its width in thousandths of it.
+OVERVIEW = [
+    ('a small workspace shows the whole row', 'open a; open b; open c; row (a -640 640), b 0 640, c 640 640; ipc overview open; '
+     'small a 0 167 333, b 333 167 333, c 667 167 333; ipc overview close; row (a -640 640), b 0 640, c 640 640'),
+    ('also one that is not shown, and a new window there', 'open a; open b; open c; node a -r 1; ipc subspace -f two; open z; ipc overview open; '
+     'small a 0 250 500, b 500 250 250, c 750 250 250; node z -w one; small a 0 300 400, b 400 300 200, c 600 300 200, z 800 300 200; '
+     'node z -w two; small a 0 250 500, b 500 250 250, c 750 250 250; ipc overview close'),
+    ('a row that is not wider is as it is', 'open a; open b; node b -r 0.25; ipc overview open; small a 0 0 500, b 500 0 250; ipc overview close'),
+    ('a click on a column out of view', 'open a; open b; open c; ipc overview open; settle; still; click a; focus a; row a 0 640, b 640 640, (c 1280 640)'),
+]
+# `fingers`: so far to the left since the start, at that time in ms. `seam`: two columns meet at this place in the picture.
+FOUR = 'open a; open b; open c; open d; node a -f; row a 0 640, b 640 640, (c 1280 640), (d 1920 640); begin'
+SWIPE = [
+    ('the row follows the fingers and stops at a column', f'{FOUR}; fingers 300 300; fingers 500 900; seam 140; seam 780; grey 1264; '
+     'row a 0 640, b 640 640, (c 1280 640), (d 1920 640); focus a; fake swipe end 1200; focus c; row (a -640 640), b 0 640, c 640 640, (d 1280 640); seam 640'),
+    ('less than half of a column', f'{FOUR}; fingers 100 300; fingers 250 900; seam 390; fake swipe end 1200; focus a; '
+     'row a 0 640, b 640 640, (c 1280 640), (d 1920 640); seam 640'),
+    ('over two columns', f'{FOUR}; fingers 1000 900; seam 280; fake swipe end 1200; focus d; row (a -1280 640), (b -640 640), c 0 640, d 640 640'),
+    ('past the end of the row', f'{FOUR}; fingers 2000 900; fake swipe end 1200; focus d; row (a -1280 640), (b -640 640), c 0 640, d 640 640'),
+    ('short and fast', f'{FOUR}; fingers 40 20; fingers 90 40; fake swipe end 45; focus c; row (a -640 640), b 0 640, c 640 640, (d 1280 640)'),
+    ('fast, and then a rest', f'{FOUR}; fingers 40 20; fingers 90 40; fake swipe end 400; focus a; row a 0 640, b 640 640, (c 1280 640), (d 1920 640)'),
+    ('back', f'{FOUR}; node d -f; begin; fingers -500 900; seam 500; fake swipe end 1200; focus b; row (a -640 640), b 0 640, c 640 640, (d 1280 640)'),
+    ('forth and back over the start', f'{FOUR}; fingers 500 500; fingers -900 1500; fake swipe end 1800; focus a; row a 0 640, b 640 640, (c 1280 640), (d 1920 640)'),
+    ('at the end of the row the workspace moves', 'open a; open b; open c; begin; fingers 900 900; fake swipe end 1200; on two'),
+    ('also of a short one, on both sides', 'ipc subspace -f two; open z; begin; fingers -900 900; fake swipe end 1200; on one; begin; '
+     'fingers 900 900; fake swipe end 1200; on two'),
+    ('a fullscreen window is in front', f'{FOUR}; fake swipe end 10; node a -t fullscreen; begin; fingers 900 900; fake swipe end 1200; on two'),
+    ('a floating window stays', f'{FOUR}; fake swipe end 10; open f fixed; begin; fingers 500 900; seam 140; box f 534 279 212 162; '
+     'fake swipe end 1200; focus c; row (a -640 640), b 0 640, c 640 640, (d 1280 640)'),
+    ('a window opens and one closes', f'{FOUR}; fingers 500 900; open e; close d; fingers 510 1000; fake swipe end 1200; focus b; '
+     'row (a -640 640), e 0 640, b 640 640, (c 1280 640)'),
+    ('all windows close', f'{FOUR}; fingers 500 900; close a; close b; close c; close d; fingers 510 1000; fake swipe end 1200; on one'),
+    ('a hidden window stays hidden', 'open a; open b; open d; ipc rule -a c focus=off; open c; node c -D d south; node d -f; node b -f; node d -g hidden=on; node a -f; begin; '
+     'fingers 600 900; fake swipe end 1200; focus c; is_ d visible False'),
+    ('another layout', f'{FOUR}; fingers 500 900; ipc subspace -l tiled; fingers 510 1000; fake swipe end 1200; focus a; layout tiled; is_ d visible True'),
+    ('the overview', f'{FOUR}; fingers 500 900; ipc overview open; fake swipe end 1200; ipc overview close; focus a; '
+     'row a 0 640, b 640 640, (c 1280 640), (d 1920 640); seam 640'),
+    ('the row on the second monitor', 'ipc subspace -f side; open a; open b; open c; begin; fingers -500 900; fake swipe end 1200; focus a; '
+     'row a 1280 640, b 1920 640, (c 2560 640)'),
+]
 
 
 class Row(Stage):
@@ -177,6 +218,52 @@ class Row(Stage):
             boxes = [event.split() for event in self.named['x'].events if event.startswith('stack ')]
             return ', '.join(f'{name} {int(x) - self.border}' for _, name, x, *_ in sorted(boxes, key=lambda box: int(box[2])))
         self.until(lambda: places() == ' '.join(want), lambda: f'X to have {want}, not {places()}')
+
+    def small(self, *want):
+        def now():
+            state = self.state()
+            box = next(p['box'] for id, p in state.panels.items() if state.subspaces[id]['name'] == 'one')
+            cards = {state.windows[id]['app_id']: card['box'] for id, card in state.cards.items() if state.subspaces[str(state.windows[id]['subspace'])]['name'] == 'one'}
+            return {name: ((c['x'] - box['x']) / box['width'], (c['y'] - box['y']) / box['height'], c['width'] / box['width']) for name, c in cards.items()}
+        places = {name: [int(n) / 1000 for n in numbers] for name, *numbers in (part.split() for part in ' '.join(want).split(', '))}
+        self.until(lambda: now().keys() == places.keys() and all(abs(a - b) < .015 for name in places for a, b in zip(now()[name], places[name])),
+                   lambda: f'{places}, not {now()}')
+
+    def click(self, name):
+        """On the card of the window."""
+        state = self.state()
+        box = next(card['box'] for id, card in state.cards.items() if state.windows[id]['app_id'] == name)
+        self.do(f"move {box['x'] + box['width'] // 2} {box['y'] + box['height'] // 2}; press; release")
+
+    def begin(self):
+        self.far = 0
+        self.move(640, 710)
+        self.fake('swipe', 'begin', 3)
+
+    def fingers(self, far, ms):
+        by, self.far = int(far) - self.far, int(far)
+        self.fake('swipe', 'update', -by, 0, ms)
+
+    def seams(self):
+        """Where a column begins, but for the first."""
+        width, _, pixels = self.capture(LEFT)
+        line = pixels[width * 3 * 100:width * 3 * 101]
+        # The border, and 2 pixels that the client leaves free.
+        return [x + 8 for x in range(1, width) if line[x * 3] != 128 and line[x * 3 - 3] == 128]
+
+    def seam(self, x):
+        """The borders of two columns, and columns on both sides of it up to the edges."""
+        seams = lambda: self.seams()  # noqa: E731
+        self.until(lambda: int(x) in seams() and all((a - int(x)) % 640 == 0 for a in seams()), lambda: f'a seam at {x}, not at {seams()}')
+
+    def grey(self, x):
+        """A column that was out of view is here."""
+        self.until(lambda: self.look(LEFT, x, 100, 8, 8) == '808080', f'a column at {x}')
+
+    def on(self, name):
+        def now():
+            return self.state().subspaces[str(self.state().focus['subspace'])]['name']
+        self.until(lambda: now() == name, lambda: f'the workspace {name}, not {now()}')
 
     def gets(self, name):
         """The press, and no other window."""
@@ -290,6 +377,84 @@ def private(stage):
         stage.do('w: close menu; close p; close a; ipc rule -r all; ipc monitor -f HEADLESS-2; right: layer right background 0; ipc monitor -f HEADLESS-1')
 
 
+def overview(stage):
+    table(stage, OVERVIEW)
+    # On its way a column shows on no other monitor, also not one that hangs over the edge.
+    stage.do('ipc config animation.profile default; ipc config overview.animation slow; ipc config overview.dim_color #000000FF')
+    wrong = []
+    for mode in 'workspaces', 'rows':
+        stage.do('open a; open b; open c; node b -f; node b -r 0.7; node a -f; still; row a 0 640, b 640 896, (c 1536 640)')
+        for way in ('open', '--mode', mode), ('close',):
+            stage.ipc('overview', *way)
+            end, seen = time.monotonic() + 1.4, []
+            while time.monotonic() < end:
+                seen.append(pixels_of(stage.capture(RIGHT), '808080'))
+            if any(seen):
+                wrong.append(f'{mode}, {way[0]}: pixels of a window on the next monitor: {seen}')
+            stage.still()
+        stage.reset()
+    assert not wrong, '\n'.join(wrong)
+
+
+def swipe(stage):
+    table(stage, SWIPE)
+    # The row goes on from where the fingers let go, and nothing of it is on the next monitor.
+    stage.do(f'{FOUR}; ipc config animation.profile slow; fingers 500 900')
+    stage.seam(140)
+    seen = [pixels_of(stage.capture(RIGHT), '808080')]
+    stage.do('fake swipe end 1200')
+    places, end = [140], time.monotonic() + 1.5
+    while time.monotonic() < end:
+        places += [min(stage.seams()) % 640]
+        seen.append(pixels_of(stage.capture(RIGHT), '808080'))
+    stage.still()
+    places += [min(stage.seams()) % 640]
+    # On a busy machine few pictures fit into the way.
+    assert places == sorted(places, reverse=True) and places[-1] == 0 and len({*places}) > 2, f'the places of the row: {places}'
+    assert not any(seen), f'pixels of a column on the next monitor: {seen}'
+    stage.reset()
+
+
+def menus(stage):
+    """A menu goes with its column. While the row moves it ends at the edge of its monitor, and at rest it can lie over it."""
+    wrong = []
+    stage.do('open a; open b; open c; node b -r 0.7; node c -r 0.7; node a -f; w: popup menu c 100 80 80 60; w: popup low b 600 100 200 60; settle')
+    for what, steps in (('a key', 'node c -f'), ('back', 'node a -f'), ('the fingers', 'begin; fingers 700 900'), ('their release', 'fake swipe end 1200')):
+        stage.do('still; ipc config animation.profile slow')
+        start, seen = time.monotonic(), []
+        stage.do(steps)
+        while True:
+            seen.append(pixels_of(stage.capture(RIGHT), '808080'))
+            if time.monotonic() > start + 1.1:  # the way takes 1.2 s, so this picture can be of its end
+                break
+        stage.still()
+        rest = pixels_of(stage.capture(RIGHT), '808080')
+        # The menu of b lies over the edge while a has the focus. The first picture can be of the time before.
+        if any(seen[1:-1]) or bool(rest) != (what == 'back'):
+            wrong.append(f'{what}: pixels of a menu on the next monitor: {seen}, and at rest {rest}')
+    assert not wrong, '\n'.join(wrong)
+
+
+def leaves(stage):
+    """A column that is no column any more comes to its new place, and does not cross the next monitor for it."""
+    wrong = []
+    for steps in ('ipc subspace -l tiled', 'node b -r 1; ipc subspace -l tiled', 'ipc subspace -l monocle', 'ipc config layout.mode tiled',
+                  'node c -t floating', 'node c -t fullscreen', 'ipc subspace -l tiled; node c -v west'):
+        stage.do('open a; open b; open c; node b -r 0.7; node a -f; still; ipc config animation.profile slow')
+        stage.do(steps)
+        end, seen = time.monotonic() + 1.4, []
+        while time.monotonic() < end:
+            seen.append(pixels_of(stage.capture(RIGHT), '808080'))
+        if any(seen):
+            wrong.append(f'{steps}: pixels of a column on the next monitor: {seen}')
+        stage.do('ipc config animation.profile none; ipc config layout.mode scroll; ipc subspace -l scroll; close a; close b; close c')
+    # At rest a floating window can lie over the edge.
+    stage.do('open a; open b; node b -t floating; node b -v 500 0; node b -t tiled; open c; node a -f; still; ipc config animation.profile slow; node b -t floating; still')
+    assert pixels_of(stage.capture(RIGHT), '808080'), 'a floating window over the edge is still cut'
+    assert not wrong, '\n'.join(wrong)
+    stage.reset()
+
+
 def side_by_side(stage):
     """Two subspaces of one workspace on one monitor: each row ends where the other one begins."""
     stage.do('ipc config corner.radius 24; ipc config shadow.enabled true; ipc config shadow.blur_sigma 6; ipc subspace -f pair; open a; '
@@ -319,5 +484,5 @@ def side_by_side(stage):
 
 with Row(CONFIG) as stage:
     {'commands': lambda: table(stage, COMMANDS), 'pointer': lambda: table(stage, POINTER), 'x11': lambda: table(stage, X11),
-     'private': lambda: private(stage), 'side_by_side': lambda: side_by_side(stage),
+     'private': lambda: private(stage), 'side_by_side': lambda: side_by_side(stage), 'overview': lambda: overview(stage), 'swipe': lambda: swipe(stage), 'menus': lambda: menus(stage), 'leaves': lambda: leaves(stage),
      'edge': lambda: edges(stage, sys.argv[2])}[sys.argv[1]]()

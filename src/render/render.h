@@ -200,6 +200,8 @@ void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time);
 /* The fingers let go: `goes` says where to, and it settles there from now on.
  * `time` is that of the event: a device can have a clock of its own. */
 void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now);
+/* The progress at which it would come to rest by its speed, if the fingers let go now. */
+double shale_swipe_heading(const struct shale_swipe *swipe, uint32_t time);
 /* From 0 to 1, and a little more where it gives. */
 double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now);
 bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
@@ -211,6 +213,7 @@ struct shale_workspace_swipe {
 	bool cuts;    /* there are other monitors: a window ends at the edge of its own */
 	uint32_t monitor;
 	uint32_t target; /* a subspace; 0 = there is none, and the picture only gives a little */
+	uint32_t row;	 /* not 0: only the row of columns of this subspace moves */
 	struct shale_swipe fingers;
 };
 void shale_workspace_swipe_start(struct shale_server *server, bool forward);

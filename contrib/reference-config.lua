@@ -134,7 +134,7 @@ config({
     ["floating.width_ratio"] = 0.5,
 
     -- gestures
-    -- boolean: Three fingers to the side pull the next workspace in; see [gestures](ipc.md)
+    -- boolean: Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md)
     ["gestures.follow"] = false,
 
     -- idle

@@ -178,7 +178,8 @@ color, or a gradient that stands still, nothing of this runs.
 **Swipes that follow the fingers** (`src/render/swipe.c`, `src/render/workspace_swipe.c`). The fingers give a progress in place
 of the clock, and the release goes on with their speed. The windows of both workspaces get a distance to the side (`slide`)
 on top of their place, in the scene alone: a window that comes in is not visible for the stream, the focus or the input. The
-end is the same call as `subspace -f`. A node over the edge of its monitor is cut before each frame, only in a swipe.
+end is the same call as `subspace -f`. In a row of columns only its tiles get the distance. At the release that becomes the
+place where the usual animation of the row begins, so there the fingers need no clock of their own.
 
 ### X11 windows
 

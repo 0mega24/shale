@@ -345,7 +345,10 @@ static void card_update(struct shale_overview_card *card, shale_id subspace,
 	card->subspace_id = subspace;
 	card->monitor_id = shale_subspace_monitor(toplevel->server, subspace);
 	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
-	card->source_visible = toplevel->scene_tree->node.enabled;
+	/* A column that ends at the edge of its monitor would come from the next one. */
+	const struct wlr_box shown = shale_toplevel_shown_box(toplevel);
+	card->source_visible =
+	    toplevel->scene_tree->node.enabled && wlr_box_equal(&shown, &toplevel->box);
 	card->minimized = shale_toplevel_is_hidden(toplevel);
 }
 

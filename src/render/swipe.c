@@ -37,11 +37,19 @@ void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time) {
 	swipe->time = time;
 }
 
+/* Fingers that rested before they let go have none. */
+static double last_speed(const struct shale_swipe *swipe, uint32_t time) {
+	return time - swipe->time < SPEED_MS ? swipe->speed : 0;
+}
+
+double shale_swipe_heading(const struct shale_swipe *swipe, uint32_t time) {
+	return fingers_progress(swipe) + last_speed(swipe, time) * SETTLE_MS;
+}
+
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now) {
 	double from = fingers_progress(swipe);
-	/* Fingers that rested before they let go have no speed. */
-	double speed = time - swipe->time < SPEED_MS ? swipe->speed : 0;
+	double speed = last_speed(swipe, time);
 	swipe->goes = swipe->open && (fabs(speed) > FLICK ? speed > 0 : from > 0.5);
 	double left = (swipe->goes ? 1 : 0) - from;
 	/* The curve has the speed of the fingers at its start and rests at its end. With a slope of

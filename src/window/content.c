@@ -117,10 +117,11 @@ bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wl
 		return false; /* no monitor shows it */
 	}
 	if (row && !shale_toplevel_is_fullscreen(toplevel)) {
-		const struct wlr_box area = shale_subspace_layout_rect(server, d);
-		int left = max_int(limits->x, area.x + toplevel->slide.x);
-		int right =
-		    min_int(limits->x + limits->width, area.x + toplevel->slide.x + area.width);
+		struct wlr_box area = shale_subspace_layout_rect(server, d);
+		/* The fingers move the subspace, or only the row in it. */
+		area.x += server->workspace_swipe.row == 0 ? toplevel->slide.x : 0;
+		int left = max_int(limits->x, area.x);
+		int right = min_int(limits->x + limits->width, area.x + area.width);
 		limits->x = left;
 		limits->width = positive_or_zero(right - left);
 	}

@@ -206,7 +206,7 @@
    "key": "gestures.follow",
    "type": "bool",
    "default": "false",
-   "help": "Three fingers to the side pull the next workspace in; see [gestures](ipc.md)"
+   "help": "Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md)"
   },
   {
    "key": "idle.dim_color",

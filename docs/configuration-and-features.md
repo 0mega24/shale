@@ -58,7 +58,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.click_method` | enum | empty | Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none` |
 | `input.middle_emulation` | boolean | empty | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | The touchpad does nothing while you type |
-| `gestures.follow` | boolean | `false` | Three fingers to the side pull the next workspace in; see [gestures](ipc.md) |
+| `gestures.follow` | boolean | `false` | Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md) |
 | `input.tablet_output` | output name | empty | Map tablets to one output; empty uses the whole layout |
 | `cursor.theme` | XCursor theme | empty | Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default |
 | `cursor.size` | integer px | `24` | Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later |
@@ -462,6 +462,9 @@ workspace can have it alone: `config_for("web", "layout.mode", "scroll")`.
   left or right edge puts it between two columns.
 - `node -r 0.4` sets the width of a column, `node -r next` and `prev` step through `scroll.widths`, and a drag of an edge
   changes only the column at its left.
+- With `gestures.follow` three fingers to the side move the row, when a column at that side is not whole in view. The row stops
+  at a column, which gets the focus. Else they pull the next workspace in.
+- In the Overview a small workspace shows its whole row, scaled to fit.
 - `subspace -l scroll` and `subspace -l tiled` change the layout of one subspace. The windows of a column are tiled as ever, and
   no change of the layout loses a window or its place.
 

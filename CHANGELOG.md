@@ -39,7 +39,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   Drag a window to another workspace, search, and use the bar above it.
 - The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
   monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
-- `gestures.follow`: three fingers on a touchpad pull the next workspace in.
+- `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so

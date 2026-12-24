@@ -280,6 +280,9 @@ previous workspace of the monitor in, one to one:
 - The parts of the workspace on other monitors come in at the same time. Sticky windows and scratchpads stay.
 - The focus, the bars and the event stream change once, at the end. A lock, the overview, an unplug or a command that
   changes the workspace ends the swipe where it began. A key or a click after the release finds the new workspace.
+- In the layout `scroll` the fingers move the row of columns, when a column at that side is not whole in view. At the release the
+  column that is nearest to where the row would come to rest gets the focus, so a fast or a long swipe passes several. When all
+  columns at that side are in view, or a fullscreen window is in front, the swipe pulls the workspace.
 - With the animation profile `none`, or one that gives `show` no time, the windows still follow the fingers, and are at their
   place at once at the release.
 - A direction with a `gesture()` of its own runs that, and up and down go to the window.
@@ -339,6 +342,7 @@ A click takes a window, a middle click closes it, and a click beside all leaves 
 - The wheel and two fingers bring the next workspace to the middle when not all of them fit, and so does each key that
   moves the choice.
 - Windows that cover each other, such as in `monocle` or a floating one, lie side by side.
+- A row of columns in the layout `scroll` is there as a whole, scaled to fit.
 
 The bar and all other layer surfaces in the layers `top` and `overlay` are above the Overview, and the pointer works on
 them. A launcher that takes all keys gets them. The keys of the Overview:

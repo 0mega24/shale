@@ -404,7 +404,7 @@ if wayland_client.found()
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
-    foreach part : ['commands', 'pointer', 'x11', 'side_by_side', 'edge left', 'edge right'] + (bundled ? [] : ['private'])
+    foreach part : ['commands', 'pointer', 'x11', 'side_by_side', 'overview', 'swipe', 'menus', 'leaves', 'edge left', 'edge right'] + (bundled ? [] : ['private'])
       contract_tests += {'name': 'scroll_layout_' + part.underscorify(), 'prog': 'contract/scroll_layout.py', 'args': part.split(),
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
