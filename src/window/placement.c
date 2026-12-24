@@ -317,6 +317,15 @@ static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) 
 	return box;
 }
 
+struct wlr_box shale_placement_floating_box(struct shale_toplevel *toplevel) {
+	const struct shale_window *window = shale_toplevel_window(toplevel);
+	shale_id m = shale_toplevel_monitor(toplevel->server, toplevel);
+	if (window == NULL || window->box.width == 0) {
+		return (struct wlr_box){0};
+	}
+	return m != 0 ? floating_box(toplevel, m) : shale_placement_box(toplevel);
+}
+
 /* A window whose monitor is away can be told the box that it has here. The one at home stays. At
  * home core learns a size that the hints of an X11 window ask for. */
 static bool has_box(struct shale_toplevel *toplevel, struct wlr_box box) {

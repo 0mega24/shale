@@ -965,7 +965,7 @@
   {
    "key": "size",
    "type": "size",
-   "help": "Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the subspace without the bars. A larger size is cut to that room. A window of one fixed size keeps it"
+   "help": "Size with the border when the window floats for the first time, or as a scratchpad: `800x600`, `50%x80%`. A % is of the subspace without the bars. A larger size is cut to that room. A window of one fixed size keeps it"
   },
   {
    "key": "position",
