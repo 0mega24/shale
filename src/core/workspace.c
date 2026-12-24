@@ -298,10 +298,12 @@ bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id sec
 	const struct shale_subspace was = *a;
 	a->root = b->root;
 	a->cell = b->cell;
+	a->chosen_space = b->chosen_space;
 	a->row_cell = b->row_cell;
 	a->row_x = b->row_x;
 	b->root = was.root;
 	b->cell = was.cell;
+	b->chosen_space = was.chosen_space;
 	b->row_cell = was.row_cell;
 	b->row_x = was.row_x;
 	a->row_rests = b->row_rests = false;

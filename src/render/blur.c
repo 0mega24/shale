@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
@@ -79,30 +78,6 @@ static float strongest_configured_strength(struct shale_server *server) {
 	return strongest;
 }
 
-static float lerp_float(float a, float b, float f) { return a * (1.0f - f) + b * f; }
-
-/* Mirrors fx_blur_strength() so a folded kernel renders
- * exactly what a per-node strength would have, including the fractional
- * radius that the integer blur.radius setting cannot express. */
-static struct blur_data fold_blur_strength(struct blur_data base, float strength) {
-	struct blur_data out = base;
-	if (strength <= 0.0f) {
-		out.num_passes = 0;
-		out.radius = 0.0f;
-	} else if (strength < 1.0f && base.radius > 0.0f) {
-		int size = (int)((float)blur_data_calc_size(&base) * strength);
-		out.num_passes = (int)fmax(
-		    0, fmin(base.num_passes, ceilf((float)log2((float)size / base.radius))));
-		out.radius = (float)fmax(0, fmin(base.radius, size / pow(2, out.num_passes + 1)));
-	}
-	float f = strength < 0.0f ? 0.0f : strength > 1.0f ? 1.0f : strength;
-	out.brightness = lerp_float(1.0f, base.brightness, f);
-	out.contrast = lerp_float(1.0f, base.contrast, f);
-	out.noise = lerp_float(0.0f, base.noise, f);
-	out.saturation = lerp_float(1.0f, base.saturation, f);
-	return out;
-}
-
 static bool layer_blur_enabled(struct shale_layer_surface *surface) {
 	if (!shale_config_get_bool(surface->server, "blur.enabled", false)) {
 		return false;
@@ -172,7 +147,7 @@ void shale_fx_blur_configure(struct shale_server *server) {
 		shale_config_get_double(server, "blur.saturation", 1.1), 0.0, 2.0),
 	};
 	server->blur_kernel_strength = strongest_configured_strength(server);
-	struct blur_data k = fold_blur_strength(base, server->blur_kernel_strength);
+	struct blur_data k = fx_blur_strength(&base, server->blur_kernel_strength);
 
 	const struct blur_data *cur = fx_blur_kernel();
 	if (cur->num_passes == k.num_passes && cur->radius == k.radius && cur->noise == k.noise &&

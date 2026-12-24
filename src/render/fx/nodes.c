@@ -262,12 +262,6 @@ void wlr_scene_blur_set_transparency_mask_source(struct wlr_scene_blur *blur,
 	fx_rect_hand_over(fx);
 }
 
-struct wlr_scene_buffer *
-wlr_scene_blur_get_transparency_mask_source(const struct wlr_scene_blur *blur) {
-	const struct fx_rect *fx = fx_rect_get(blur);
-	return fx != NULL ? fx->mask : NULL;
-}
-
 struct wlr_scene_optimized_blur *wlr_scene_optimized_blur_create(struct wlr_scene_tree *parent,
 								 int width, int height) {
 	return create(parent, (struct wlr_box){.width = width, .height = height}, FX_BACKGROUND,
@@ -826,8 +820,9 @@ struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, 
 	}
 	if (node->type == WLR_SCENE_NODE_RECT) {
 		const struct fx_rect *fx = fx_rect_get(wlr_scene_rect_from_node(node));
-		if (fx != NULL &&
-		    (fx->ignores_input || wlr_box_contains_point(&fx->hole.area, lx - x, ly - y))) {
+		if (fx != NULL && (fx->ignores_input ||
+				   wlr_box_contains_point(&fx->hole.area, lx - x + fx->outside.left,
+							  ly - y + fx->outside.top))) {
 			return NULL;
 		}
 	}
