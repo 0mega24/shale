@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim for make bench ARGS=--effects. For each render pass of SceneFX it writes one
+/* LD_PRELOAD shim for make bench ARGS=--effects. For each render pass it writes one
  * line to $GPU_TIME_FILE: the GPU time in ns, and the pixels that the pass drew, those of the blur
  * steps too. A clear is not in the pixels. A line comes with the next pass, when the GPU has the
  * answer.
  *
- * SceneFX begins a pass with glViewport and ends it with glFlush, or with a fence for explicit
- * sync. */
+ * A pass begins with glViewport and ends with glFlush, or with a fence for explicit sync. The blur
+ * sets the viewport again in the middle of one. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <math.h>
@@ -34,9 +34,9 @@ static PFNEGLCREATESYNCKHRPROC create_sync;
 
 static FILE *out;
 static GLuint query;
-static bool in_pass, has_box;
-static double pixels;	  /* drawn in this pass */
-static double box_pixels; /* of the box that the next draw is a part of */
+static bool in_pass, has_box; /* has_box: this program has its matrix */
+static double pixels;	      /* drawn in this pass */
+static double box_pixels;     /* of the box that the next draw is a part of */
 static double monitor_pixels;
 static const GLfloat *corners;
 
@@ -66,12 +66,14 @@ static void pass_end(void) {
 void glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
 	NEXT(glViewport);
 	next(x, y, width, height);
+	if (in_pass) {
+		return;
+	}
 	if (out == NULL) {
 		start();
 	} else {
 		GLuint64 ns = 0;
 		GLint disjoint = 0;
-		pass_end();
 		get_result(query, GL_QUERY_RESULT_EXT, &ns);
 		glGetIntegerv(GL_GPU_DISJOINT_EXT, &disjoint);
 		fprintf(out, "%llu %.0f\n", disjoint ? 0ULL : (unsigned long long)ns, pixels);
@@ -105,12 +107,13 @@ __eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *name) {
 	return (__eglMustCastToProperFunctionPointerType)fence;
 }
 
-/* SceneFX draws parts of a box from (0, 0) to (1, 1). The first matrix after glUseProgram puts it
- * on the monitor. */
+/* wlroots draws parts of a box from (0, 0) to (1, 1), and the first matrix after glUseProgram puts
+ * it on the monitor. Our programs have no matrix, and draw in pixels. */
 void glUseProgram(GLuint program) {
 	NEXT(glUseProgram);
 	next(program);
 	has_box = false;
+	box_pixels = 1;
 }
 
 void glUniformMatrix3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {

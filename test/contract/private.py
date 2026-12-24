@@ -323,6 +323,13 @@ def bars(stage, x):
     bar('draw', 'bar')
     stage.still()
     glass_is(True, 'with a mirror')
+    # Corners that are cut are no picture either
+    stage.ipc('monitor', RIGHT, '--mirror', 'off')
+    stage.ipc('config', 'corner.radius', '12')
+    stage.still()
+    bar('draw', 'bar')
+    stage.still()
+    glass_is(True, 'with round corners')
 
 
 def appears(stage, x):
