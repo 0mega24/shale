@@ -448,6 +448,7 @@ void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel) {
 	toplevel->border_paint = (struct shale_border_paint){0};
 	toplevel->dim_overlay = NULL;
 	toplevel->shadow = NULL;
+	toplevel->backdrop = NULL;
 }
 
 void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel) {

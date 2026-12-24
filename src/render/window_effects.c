@@ -21,45 +21,37 @@ struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel) {
 }
 
 /* Keep effect siblings in explicit bottom-to-top order. */
+static void stack_above(struct wlr_scene_node **below, struct wlr_scene_node *node) {
+	if (*below != NULL) {
+		wlr_scene_node_place_above(node, *below);
+	} else {
+		wlr_scene_node_lower_to_bottom(node);
+	}
+	*below = node;
+}
+
 static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
-	struct wlr_scene_node *anchor = NULL;
+	struct wlr_scene_node *top = NULL;
 	if (toplevel->blur != NULL) {
-		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
-		anchor = &toplevel->blur->node;
+		stack_above(&top, &toplevel->blur->node);
 	}
 	if (toplevel->shadow != NULL) {
-		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->shadow->node, anchor);
-		} else {
-			wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
-		}
-		anchor = &toplevel->shadow->node;
+		stack_above(&top, &toplevel->shadow->node);
+	}
+	if (toplevel->backdrop != NULL) {
+		stack_above(&top, &toplevel->backdrop->node);
 	}
 	if (toplevel->content_tree != NULL) {
-		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->content_tree->node, anchor);
-		} else {
-			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
-		}
-		anchor = &toplevel->content_tree->node;
+		stack_above(&top, &toplevel->content_tree->node);
 	}
 	/* Above the content: draw.c rounds buffers 0.25 px further out than rects, so content on
 	 * top would eat into the inside of the border arc. */
 	for (int i = 0; i < 4; i++) {
-		struct wlr_scene_node *nodes[] = {
-		    toplevel->border[i] != NULL ? &toplevel->border[i]->node : NULL,
-		    toplevel->border_corner[i] != NULL ? &toplevel->border_corner[i]->node : NULL,
-		};
-		for (size_t j = 0; j < sizeof(nodes) / sizeof(nodes[0]); j++) {
-			if (nodes[j] == NULL) {
-				continue;
-			}
-			if (anchor != NULL) {
-				wlr_scene_node_place_above(nodes[j], anchor);
-			} else {
-				wlr_scene_node_lower_to_bottom(nodes[j]);
-			}
-			anchor = nodes[j];
+		if (toplevel->border[i] != NULL) {
+			stack_above(&top, &toplevel->border[i]->node);
+		}
+		if (toplevel->border_corner[i] != NULL) {
+			stack_above(&top, &toplevel->border_corner[i]->node);
 		}
 	}
 	if (toplevel->dim_overlay != NULL) {

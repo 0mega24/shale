@@ -26,6 +26,7 @@ PRIVILEGED = ('ext_data_control_manager_v1', 'ext_foreign_toplevel_image_capture
               'zwlr_output_power_manager_v1', 'zwlr_screencopy_manager_v1', 'zwlr_virtual_pointer_manager_v1',
               'zwp_input_method_manager_v2', 'zwp_virtual_keyboard_manager_v1')
 DIALOG = 'bind m xdg_wm_dialog_v1; m.get_xdg_dialog d a.top'
+BEHIND = 'window b; buffer r 1280 1024 ffff0000; b.attach r 0 0; b.damage 0 0 1280 1024; b.commit; node a -t floating'
 EDGE = ('wm.create_positioner q; q.set_size 240 160; q.set_anchor_rect 1268 708 8 8; q.set_anchor 8; q.set_gravity 8; '
         'q.set_constraint_adjustment 15')
 CORNER = 'wm.create_positioner k; k.set_size 40 40; k.set_anchor_rect 0 0 1 1; k.set_anchor 5; k.set_gravity 8'
@@ -309,6 +310,18 @@ WINDOWS = [
      'node a -z right -80 0; box a 420 184 560 432; node a -t tiled; box a 0 0 1280 720; node a -t floating; box a 420 184 560 432; '
      'ipc monitor HEADLESS-2 --mode 640x360; node a -t tiled; node a -m HEADLESS-2; node a -t floating; box a 1350 0 560 360; '
      'node a -t tiled; node a -m HEADLESS-1; node a -g sticky=on; box a 420 184 560 432; ipc monitor HEADLESS-2 --mode 1280x720'),
+    # a client that is smaller than its monitor in fullscreen: red is the window behind it (shale-dddt)
+    *[(f'black around a small fullscreen window: scale {scale}, {turn}, {width}x{height}', f'ipc monitor HEADLESS-1 --scale {scale} --transform {turn}; measure; '
+       f'{BEHIND}; node a -t fullscreen; to a {width // 2} {height // 2}; color a 9 9 40 40 ff0000; a.commit; color a 0 0 {width} {y} 000000; color a {width - 1} 0 1 {height} 000000; '
+       f'color a 0 {y + 201} {width} {height - y - 201} 000000; color a {x + 1} {y + 1} 99 80 808080; to a 5 5; press; release; settle; is a focused True; '
+       f'node a -t floating; color b 60 60 9 9 ff0000; ipc monitor HEADLESS-1 --scale 1 --transform normal; measure')
+      for scale, turn, width, height in ((1, 'normal', 1280, 720), (1.25, '90', 576, 1024), (1.5, 'normal', 853, 480), (1.75, 'normal', 731, 411), (2, '270', 360, 640))
+      for x, y in [((width - 320) // 2, (height - 200) // 2)]],
+    ('black around a small fullscreen window: underscan, one column, a full size', f'underscan 40 30 45 50; {BEHIND}; node a -t fullscreen; to a 640 360; color a 9 9 40 40 ff0000; a.commit; '
+     'color a 0 0 1195 200 000000; underscan 0 0 0 0; a.commit; color a 0 0 1280 200 000000; buffer n 1279 720; a.attach n 0 0; a.damage 0 0 1280 720; a.commit; '
+     'color a 1279 0 1 720 000000; buffer s 640 360 80808080; buffer h 1280 720 80808080; a.attach h 0 0; a.damage 0 0 1280 720; a.commit; color a 0 0 1280 300 ff8080; '
+     'buffer w 1279 719; a.attach w 0 0; a.damage 0 0 1280 720; a.commit; color a 0 719 1280 1 000000; bind m wp_viewporter; m.get_viewport v a; '
+     'v.set_destination 1280 720; a.attach s 0 0; a.damage 0 0 1280 720; a.commit; color a 0 0 1280 300 ff8080'),
     # the space of a monitor
     ('underscan', 'underscan 40 30 45 50; box a 40 30 1195 640; bar bar; box a 40 70 1195 600; bar.xdg.destroy; '
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '
@@ -374,8 +387,8 @@ PARKED = [
 class Table(Stage):
     def color(self, name, x, y, width, height, want):
         """A part of the first monitor, counted from the corner of a window."""
-        x, y = self.at(name, int(x), int(y))
-        self.until(lambda: self.look('HEADLESS-1', x, y, width, height) == want, lambda: f'{want} in {name}: {self.windows()[name]}')
+        area = self.in_buffer('HEADLESS-1', *self.at(name, int(x), int(y)), int(width), int(height))
+        self.until(lambda: self.look('HEADLESS-1', *area) == want, lambda: f'{want} in {name}: {self.windows()[name]}')
 
     def around(self, name, color):
         """The shadow that a client draws around its window is cut off."""
