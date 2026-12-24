@@ -350,7 +350,7 @@ int shale_lua_call_monitors(lua_State *L) {
 	struct shale_server *server = pending->server;
 	lua_newtable(L);
 	int idx = 1;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (m->output == NULL) {
 			continue;
 		}

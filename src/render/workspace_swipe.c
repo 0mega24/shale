@@ -10,7 +10,7 @@
 /* The first one after or before the shown ones. After the last one comes one that is not open yet,
  * and then none: the fingers do not go around, as they go one way. */
 static struct shale_subspace *find_target(struct shale_server *server, bool forward) {
-	struct shale_subspace *d = server->mon->subspace;
+	struct shale_subspace *d = shale_monitor_subspace(server->mon);
 	do {
 		d = shale_subspace_neighbour(server, d, forward);
 	} while (d != NULL && shale_subspace_shown(d));
@@ -28,7 +28,7 @@ static bool comes_in(const struct shale_server *server, const struct shale_subsp
 static bool leaves(struct shale_server *server, const struct shale_subspace *d,
 		   const struct shale_subspace *target) {
 	bool replaced = d->monitor->id == server->workspace_swipe.monitor;
-	for (struct shale_subspace *o = d->monitor->subspace_head; o != NULL; o = o->next) {
+	shale_for_each_subspace(o, d->monitor) {
 		replaced |= comes_in(server, o, target);
 	}
 	return replaced && shale_subspace_shown(d);

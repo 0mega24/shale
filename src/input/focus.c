@@ -9,11 +9,11 @@ struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, ui
 	if (id == 0) {
 		return NULL;
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (m->blank.id == id && shale_monitor_subspace(m) == NULL) {
 			return &m->blank;
 		}
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		shale_for_each_subspace(d, m) {
 			if (d->id == id) {
 				return d;
 			}
@@ -218,13 +218,12 @@ bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 void shale_focus_sync(struct shale_server *server) {
 	struct shale_monitor *m = shale_placement_focused(server);
 	if (m == NULL) {
-		if (server->mon == NULL || !server->mon->listed) {
-			server->mon = server->mon_head;
+		if (!shale_monitor_has_place(server->mon)) {
+			server->mon = shale_monitor_next(server, NULL, true);
 		}
 		return;
 	}
 	server->mon = m;
-	m->subspace = shale_monitor_subspace(m);
 	shale_model_store_focus(&server->model);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }

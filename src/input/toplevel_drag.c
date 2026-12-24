@@ -38,8 +38,8 @@ static struct shale_toplevel *managed(struct toplevel_drag *entry) {
 	return tree ? tree->node.data : NULL;
 }
 static struct shale_subspace *original_subspace(struct toplevel_drag *entry) {
-	for (struct shale_monitor *m = entry->owner->server->mon_head; m; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d; d = d->next) {
+	shale_for_each_monitor(m, entry->owner->server) {
+		shale_for_each_subspace(d, m) {
 			if (d->id == entry->original_subspace) {
 				return d;
 			}

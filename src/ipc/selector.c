@@ -55,8 +55,8 @@ static bool part_matches(struct shale_server *server, struct shale_part part,
 
 static int gather_candidates(struct shale_server *server, struct shale_part *out, int max) {
 	int n = 0;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+	shale_for_each_monitor(m, server) {
+		shale_for_each_subspace(d, m) {
 			shale_for_each_part(part, server, d) {
 				if (n < max) {
 					out[n++] = part;
@@ -308,15 +308,16 @@ struct shale_part ipc_selector_resolve_node(struct shale_server *server,
 }
 
 /* Round the monitors, without server->nowhere. */
-static struct shale_monitor *next_monitor(const struct shale_server *server) {
-	struct shale_monitor *m = server->mon != NULL ? server->mon->next : NULL;
-	return m != NULL && m != server->nowhere ? m : server->mon_head;
-}
-
-static struct shale_monitor *previous_monitor(const struct shale_server *server) {
-	struct shale_monitor *m = server->mon != NULL ? server->mon->prev : NULL;
-	m = m != NULL ? m : server->mon_tail;
-	return m == server->nowhere && m != NULL && m->prev != NULL ? m->prev : m;
+static struct shale_monitor *other_monitor(struct shale_server *server, bool forward) {
+	struct shale_monitor *m = shale_monitor_next(server, server->mon, forward);
+	if (m == NULL || (m == server->nowhere && forward)) {
+		m = shale_monitor_next(server, NULL, forward);
+	}
+	if (m == server->nowhere && !forward) {
+		struct shale_monitor *before = shale_monitor_next(server, m, false);
+		m = before != NULL ? before : m;
+	}
+	return m;
 }
 
 /* The subspaces of m in a ring, with those that nobody used so far after them: they open on m. */
@@ -325,12 +326,11 @@ static struct shale_subspace *next_subspace(struct shale_server *server, struct 
 	struct shale_subspace *next =
 	    shale_subspace_neighbour(server, shale_monitor_subspace(m), forward);
 	if (next == NULL && !forward && m != server->nowhere) {
-		for (struct shale_subspace *d = server->nowhere->subspace_head; d != NULL;
-		     d = d->next) {
+		shale_for_each_subspace(d, server->nowhere) {
 			next = shale_placement_is_unopened(server, d) ? d : next;
 		}
 	}
-	return next != NULL ? next : forward ? m->subspace_head : m->subspace_tail;
+	return next != NULL ? next : shale_subspace_next(m, NULL, forward);
 }
 
 struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
@@ -358,14 +358,12 @@ struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *se
 		if (strncmp(sel->name, "0x", 2) == 0) {
 			char *end;
 			unsigned long id = strtoul(sel->name, &end, 0);
-			for (struct shale_monitor *mon = server->mon_head;
-			     mon != NULL && *end == '\0'; mon = mon->next) {
-				for (struct shale_subspace *d = mon->subspace_head; d != NULL;
-				     d = d->next) {
-					if (d->id == id) {
-						return d;
-					}
-				}
+			struct shale_subspace *d =
+			    *end == '\0' && id <= UINT32_MAX
+				? shale_placement_subspace(server, (shale_id)id)
+				: NULL;
+			if (d != NULL) {
+				return d;
 			}
 		}
 		const char *slash = strrchr(sel->name, '/');
@@ -381,25 +379,22 @@ struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *se
 			if (strcmp(monitor_name, "focused") == 0) {
 				m = shale_focused_monitor(server);
 			} else if (strcmp(monitor_name, "next") == 0) {
-				m = next_monitor(server);
+				m = other_monitor(server, true);
 			} else if (strcmp(monitor_name, "prev") == 0) {
-				m = previous_monitor(server);
+				m = other_monitor(server, false);
 			} else if (monitor_name[0] == '^') {
 				char *end;
 				unsigned long index = strtoul(monitor_name + 1, &end, 10);
-				m = server->mon_head;
-				if (index == 0 || *end != '\0') {
-					m = NULL;
-				} else {
-					for (unsigned long i = 1; m != NULL && i < index; i++) {
-						m = m->next;
+				m = NULL;
+				for (unsigned long i = 0; *end == '\0' && i < index; i++) {
+					m = shale_monitor_next(server, m, true);
+					if (m == NULL || m == server->nowhere) {
+						return NULL;
 					}
-					m = m == server->nowhere ? NULL : m;
 				}
 			} else {
 				m = NULL;
-				for (struct shale_monitor *candidate = server->mon_head;
-				     candidate != NULL; candidate = candidate->next) {
+				shale_for_each_monitor(candidate, server) {
 					if (shale_monitor_matches_name(candidate, monitor_name)) {
 						m = candidate;
 						break;
@@ -419,22 +414,19 @@ struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *se
 			if (index == 0 || *end != '\0') {
 				return NULL;
 			}
-			unsigned long i = 1;
 			struct shale_subspace *d = NULL;
-			if (m != NULL) {
-				d = m->subspace_head;
-			}
-			for (; d != NULL; d = d->next, i++) {
-				if (i == index) {
-					return d;
+			for (unsigned long i = 0; m != NULL && i < index; i++) {
+				d = shale_subspace_next(m, d, true);
+				if (d == NULL) {
+					break;
 				}
 			}
-			return NULL;
+			return d;
 		}
 		if (m == NULL) {
 			return shale_placement_find(server, subspace_name);
 		}
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		shale_for_each_subspace(d, m) {
 			if (strcmp(subspace_name, d->name) == 0) {
 				return d;
 			}
@@ -457,9 +449,9 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 	case SEL_LAST:
 		return shale_placement_last_monitor(server);
 	case SEL_NEXT:
-		return next_monitor(server);
+		return other_monitor(server, true);
 	case SEL_PREV:
-		return previous_monitor(server);
+		return other_monitor(server, false);
 	case SEL_NAME:
 		return shale_monitor_find(server, sel->name);
 	case SEL_DIR:

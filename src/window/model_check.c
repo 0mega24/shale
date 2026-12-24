@@ -3,63 +3,12 @@
 
 #include <wlr/render/egl.h>
 
-/* Each check logs the first broken rule and returns false. The prev/next agreement checks
- * also stop a cycle, so the walks always end. */
+/* Each check logs the first broken rule and returns false. */
 
 static bool check_monitors(struct shale_server *server) {
-	if (server->mon_head != NULL && server->mon_head->prev != NULL) {
-		shale_log_error("model: monitor head %u has a prev", server->mon_head->id);
-		return false;
-	}
-	bool mon_found = server->mon == NULL;
-	struct shale_monitor *last = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->next != NULL && m->next->prev != m) {
-			shale_log_error("model: monitor %u next/prev disagree", m->id);
-			return false;
-		}
-		mon_found = mon_found || m == server->mon;
-		last = m;
-	}
-	if (server->mon_tail != last) {
-		shale_log_error("model: monitor tail is not the last monitor");
-		return false;
-	}
-	if (!mon_found) {
-		shale_log_error("model: focused monitor %u is not in the monitor list",
+	if (server->mon != NULL && !shale_monitor_has_place(server->mon)) {
+		shale_log_error("model: focused monitor %u is away and has no subspace",
 				server->mon->id);
-		return false;
-	}
-	return true;
-}
-
-static bool check_ring(struct shale_monitor *m) {
-	if (m->subspace_head != NULL && m->subspace_head->prev != NULL) {
-		shale_log_error("model: monitor %u subspace head has a prev", m->id);
-		return false;
-	}
-	bool subspace_found = m->subspace == NULL;
-	struct shale_subspace *last = NULL;
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		if (d->monitor != m) {
-			shale_log_error("model: subspace %u in monitor %u ring has another monitor",
-					d->id, m->id);
-			return false;
-		}
-		if (d->next != NULL && d->next->prev != d) {
-			shale_log_error("model: subspace %u next/prev disagree", d->id);
-			return false;
-		}
-		subspace_found = subspace_found || d == m->subspace;
-		last = d;
-	}
-	if (m->subspace_tail != last) {
-		shale_log_error("model: monitor %u subspace tail is not the last subspace", m->id);
-		return false;
-	}
-	if (!subspace_found) {
-		shale_log_error("model: monitor %u subspace %u is not in its ring", m->id,
-				m->subspace->id);
 		return false;
 	}
 	return true;
@@ -125,11 +74,6 @@ bool shale_model_check(struct shale_server *server) {
 	}
 	if (!check_monitors(server)) {
 		return false;
-	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (!check_ring(m)) {
-			return false;
-		}
 	}
 	return check_focus(server) && check_drawn(server) && shale_placement_check(server);
 }

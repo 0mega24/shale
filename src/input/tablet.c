@@ -168,8 +168,8 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	struct shale_server *s = t->server;
 	const char *name = shale_config_get(s, "input.tablet_output");
 	struct wlr_output *mapped = NULL;
-	for (struct shale_monitor *m = s->mon_head; name && name[0] && m; m = m->next) {
-		if (m->output && !strcmp(m->output->wlr_output->name, name)) {
+	shale_for_each_monitor(m, s) {
+		if (name && name[0] && m->output && !strcmp(m->output->wlr_output->name, name)) {
 			mapped = m->output->wlr_output;
 			break;
 		}

@@ -10,6 +10,8 @@ InsertBraces: true
 SpaceBeforeParens: ControlStatementsExceptControlMacros
 ForEachMacros:
   - shale_for_each
+  - shale_for_each_monitor
+  - shale_for_each_subspace
   - wl_array_for_each
   - wl_list_for_each
   - wl_list_for_each_reverse

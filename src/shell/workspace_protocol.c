@@ -26,16 +26,6 @@ struct shale_workspaces {
 	struct wl_listener commit;
 	struct wl_event_source *idle;
 };
-static struct shale_subspace *subspace(struct shale_server *s, uint32_t id) {
-	for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d; d = d->next) {
-			if (d->id == id) {
-				return d;
-			}
-		}
-	}
-	return NULL;
-}
 static void output_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct workspace_group *group = wl_container_of(listener, group, output_destroy);
@@ -105,7 +95,7 @@ static void update(void *data) {
 	wl_list_for_each(entry, &state->workspaces, link) {
 		entry->seen = false;
 	}
-	for (struct shale_monitor *m = state->server->mon_head; m; m = m->next) {
+	shale_for_each_monitor(m, state->server) {
 		/* The workspaces that are on no monitor have no group. */
 		group = m != state->server->nowhere ? get_group(state, m->id) : NULL;
 		if (!group && m != state->server->nowhere) {
@@ -130,7 +120,8 @@ static void update(void *data) {
 			}
 		}
 		uint32_t index = 0;
-		for (struct shale_subspace *d = m->subspace_head; d; d = d->next, index++) {
+		shale_for_each_subspace(d, m) {
+			uint32_t place = index++;
 			entry = get_workspace(state, d->id);
 			if (!entry) {
 				continue;
@@ -139,7 +130,7 @@ static void update(void *data) {
 			wlr_ext_workspace_handle_v1_set_group(entry->handle,
 							      group ? group->handle : NULL);
 			wlr_ext_workspace_handle_v1_set_name(entry->handle, d->name);
-			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &index, 1);
+			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &place, 1);
 			wlr_ext_workspace_handle_v1_set_active(entry->handle,
 							       shale_subspace_shown(d));
 			wlr_ext_workspace_handle_v1_set_urgent(entry->handle,
@@ -173,7 +164,7 @@ void shale_workspaces_schedule(struct shale_server *s) {
 static struct shale_subspace *from_handle(struct shale_server *s,
 					  struct wlr_ext_workspace_handle_v1 *handle) {
 	struct workspace *entry = handle ? handle->data : NULL;
-	return entry ? subspace(s, entry->id) : NULL;
+	return entry ? shale_placement_subspace(s, entry->id) : NULL;
 }
 static void committed(struct wl_listener *listener, void *data) {
 	struct shale_workspaces *state = wl_container_of(listener, state, commit);
