@@ -230,6 +230,20 @@ static void pile_add(struct wl_array *pile, struct shale_toplevel *toplevel,
 	}
 }
 
+/* Below above, or on top when that is NULL. A hidden window between them does not count. */
+static bool in_place(const struct wlr_scene_node *node, const struct wlr_scene_node *above) {
+	const struct wl_list *end = above != NULL ? &above->link : &node->parent->children;
+	const struct wl_list *link = node->link.next;
+	while (link != end) {
+		const struct wlr_scene_node *next = wl_container_of(link, next, link);
+		if (link == &node->parent->children || next->enabled) {
+			return false;
+		}
+		link = link->next;
+	}
+	return true;
+}
+
 /* Each move redraws a window, so one in its place does not move. */
 static void pile_settle(struct wl_array *pile) {
 	struct pile_item *items = pile->data;
@@ -255,7 +269,7 @@ static void pile_settle(struct wl_array *pile) {
 				above = items[j].node;
 			}
 		}
-		if (items[i].layer == NULL) {
+		if (items[i].layer == NULL || in_place(items[i].node, above)) {
 			continue;
 		}
 		if (above != NULL) {
