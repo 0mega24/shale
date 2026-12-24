@@ -31,6 +31,17 @@ void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	shale_events_mark_window(top);
 	shale_output_schedule_all_frames(top->server);
 }
+/* The largest size that a window of its own choice should take. */
+bool shale_toplevel_update_bounds(struct shale_toplevel *top, shale_id d) {
+	struct wlr_box box = shale_subspace_layout_rect(top->server, d);
+	if (top->last_bounds_width == box.width && top->last_bounds_height == box.height) {
+		return false;
+	}
+	top->last_bounds_width = box.width;
+	top->last_bounds_height = box.height;
+	wlr_xdg_toplevel_set_bounds(top->xdg_toplevel, box.width, box.height);
+	return true;
+}
 bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	shale_id d = shale_toplevel_place(top);
 	if (!d) {
@@ -50,12 +61,7 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 		}
 	}
 	if (top->xdg_toplevel) {
-		if (top->last_bounds_width != box.width || top->last_bounds_height != box.height) {
-			top->last_bounds_width = box.width;
-			top->last_bounds_height = box.height;
-			wlr_xdg_toplevel_set_bounds(top->xdg_toplevel, box.width, box.height);
-			changed = true;
-		}
+		changed = shale_toplevel_update_bounds(top, d) || changed;
 		bool hidden = top->minimized || !top->scene_tree->node.enabled;
 		bool suspended = top->server->session_locked || (hidden && top->demand == 0);
 		if (suspended != top->last_suspended) {

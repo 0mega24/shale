@@ -234,6 +234,7 @@ MISUSES = [
 
 DRAW = 'b.attach {0} 0 0; b.damage 0 0 9999 9999; b.commit'
 CHILD = 'b.top.set_parent a.top'
+SHOWN = 'buffer n 640 720; ' + DRAW.format('n')
 # The child chooses its size again, and floats in the middle at that size
 FLOATS = 'expect b.top.configure 0 0 *; buffer n 80 60; ' + DRAW.format('n') + '; box b 600 330 80 60; is b state floating; is b focused True'
 
@@ -303,6 +304,17 @@ WINDOWS = [
     ('a token for a new window under a fullscreen one (shale-059y)', f'bind x xdg_activation_v1; {PRESS}; '
      + TOKEN.format('t') + f'; node a -t fullscreen; {NEW}; x.activate $token b; show b; is a focused True; '
      'is b visible True; flags b urgent'),
+    # activated, 4, is in the first configure of a window that will get the focus, and in no other: each new state is a picture more
+    ('a new window gets the focus', f'{NEW}; b.commit; expect b.top.configure 640 720 4,5,6,7,8; {SHOWN}; is b focused True; none b.top.configure'),
+    *[(f'a new window does not get the focus: {why}', f'{before}; {NEW}; b.commit; expect b.top.configure * * 5,6,7,8; {SHOWN}; is b focused False; '
+       f'none b.top.configure * * *4*; {after}') for why, before, after in (
+           ('a rule', 'ipc rule -a b workspace=side', 'unrule'), ('under fullscreen', 'a.top.set_fullscreen null', 'sync'),
+           ('a picker', 'bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit', 'sync'))],
+    ('a new window does not get the focus after all', f'{NEW}; b.commit; expect b.top.configure * * 4,5,6,7,8; a.top.set_fullscreen null; {SHOWN}; '
+     'is b focused False; expect b.top.configure * * 5,6,7,8'),
+    ('a window with the focus comes again, without it', f'ipc rule -a b workspace=side; {GONE.format("a", "b")}; drop; a.commit; '
+     'expect a.top.configure * * 5,6,7,8; unrule'),
+    ('a dialog of a window in the scratchpad stays hidden with it', f'ipc scratchpad move; {NEW}; {CHILD}; b.commit; {SHOWN}; is b focused False; none b.top.configure * * *4*'),
     # attention
     ('the bell', 'bind m xdg_system_bell_v1; window b; m.ring a; flags a urgent; node a -f; flags a'),
     ('a click ends it', 'window b; node a -g urgent=on; to a 10 10; press; release; flags a'),
