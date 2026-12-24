@@ -203,6 +203,7 @@ struct shale_toplevel {
 	/* A terminal answers a size with one that fits its cells. The sizes are of the content. */
 	struct {
 		struct shale_isize asked, got;
+		uint32_t edges; /* that the last resize of the user moves: the others stay */
 	} rounded;
 
 	int32_t last_tiled_edges_sent;
@@ -319,8 +320,15 @@ shale_id shale_placement_connect(struct shale_server *server, const struct wlr_o
 /* After a command on it: a window outside the tree is drawn where core has it now. */
 void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
+/* The box of a client that answers this one with another size. The edges that the user does not
+ * move stay. */
+struct wlr_box shale_placement_answer(struct shale_toplevel *toplevel, struct wlr_box box,
+				      struct shale_isize size);
 /* The box in the size that the client drew when it was asked for this one. */
 struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box);
+/* The box that a resize of these edges starts from: small steps add up, also below a cell of a
+ * terminal. */
+struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges);
 /* The user or the client gave a floating window this box. A maximized one keeps the old one. */
 void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The client gave it this size, around the same middle. */
@@ -413,6 +421,8 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 /* scratchpad.c */
 void shale_scratchpad_init(struct shale_server *server);
 struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
+/* The client draws this when it is asked for a size: the border fits it. */
+void shale_scratchpad_take_answer(struct shale_toplevel *toplevel, struct shale_isize drawn);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);

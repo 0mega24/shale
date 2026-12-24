@@ -89,9 +89,18 @@ struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	return shale_rule_place(toplevel, centered, box);
 }
 
+/* Its place, in the size that the client draws for it, around the same middle. */
+static struct wlr_box entry_box(struct shale_toplevel *toplevel) {
+	toplevel->rounded.edges = 0;
+	return shale_placement_drawn_box(toplevel, shale_scratchpad_box(toplevel));
+}
+
 static void position_entry(struct shale_toplevel *toplevel, bool focused) {
-	struct wlr_box box = shale_scratchpad_box(toplevel);
+	struct wlr_box box = entry_box(toplevel);
 	toplevel->box = box;
+	if (!shale_toplevel_hiding(toplevel)) {
+		toplevel->anim.box_to = box; /* a running show must end at the new box */
+	}
 	shale_events_mark_window(toplevel);
 	toplevel->applied_border_width = shale_toplevel_border_width(toplevel);
 	struct wlr_box content = box_inset(box, toplevel->applied_border_width);
@@ -254,11 +263,17 @@ void shale_scratchpad_place(struct shale_server *server) {
 	}
 	struct shale_toplevel *entry;
 	wl_list_for_each(entry, &server->scratchpad.windows, scratchpad_link) {
-		struct wlr_box box = shale_scratchpad_box(entry);
+		struct wlr_box box = entry_box(entry);
 		if (is_shown(entry) && !wlr_box_equal(&box, &entry->box)) {
 			position_entry(entry, true);
 		}
 	}
+}
+
+void shale_scratchpad_take_answer(struct shale_toplevel *toplevel, struct shale_isize drawn) {
+	toplevel->rounded.asked = toplevel->answer.asked;
+	toplevel->rounded.got = drawn;
+	shale_scratchpad_place(toplevel->server);
 }
 
 void shale_scratchpad_update(struct shale_server *server) {

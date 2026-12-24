@@ -259,8 +259,29 @@ static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr
 				    toplevel->rounded.got.height + borders};
 }
 
+struct wlr_box shale_placement_answer(struct shale_toplevel *toplevel, struct wlr_box box,
+				      struct shale_isize size) {
+	struct wlr_box drawn = shale_placement_resize(toplevel, box, size);
+	uint32_t edges = toplevel->rounded.edges;
+	if (edges & (WLR_EDGE_LEFT | WLR_EDGE_RIGHT)) {
+		drawn.x = edges & WLR_EDGE_RIGHT ? box.x : box.x + box.width - drawn.width;
+	}
+	if (edges & (WLR_EDGE_TOP | WLR_EDGE_BOTTOM)) {
+		drawn.y = edges & WLR_EDGE_BOTTOM ? box.y : box.y + box.height - drawn.height;
+	}
+	return drawn;
+}
+
 struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	return shale_placement_resize(toplevel, box, drawn_size(toplevel, box));
+	return shale_placement_answer(toplevel, box, drawn_size(toplevel, box));
+}
+
+struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges) {
+	const struct wlr_box asked = shale_placement_box(toplevel);
+	const struct wlr_box drawn = shale_placement_drawn_box(toplevel, asked);
+	bool goes_on = toplevel->rounded.edges == edges && wlr_box_equal(&drawn, &toplevel->box);
+	toplevel->rounded.edges = edges;
+	return goes_on ? asked : toplevel->box;
 }
 
 /* The box of core, in the size that the client draws for it. */

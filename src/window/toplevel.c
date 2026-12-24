@@ -63,6 +63,15 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 		struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
 		const struct wlr_box *now = &xdg->base->geometry;
 		const struct shale_isize *answer = &toplevel->answer.size;
+		const struct shale_isize *asked = &toplevel->rounded.asked,
+					 *got = &toplevel->rounded.got;
+		/* It drew this when it was asked for more, and can still draw that: some clients
+		 * show their old picture first. */
+		if (xdg->scheduled.width == asked->width &&
+		    xdg->scheduled.height == asked->height && got->width == width &&
+		    got->height == height && now->width == width && now->height == height) {
+			return;
+		}
 		/* wlroots sends each call to the client, and many clients answer with a frame. A
 		 * client can answer with another size, as a terminal with its cells; only one that
 		 * left its answer by itself is asked again. */

@@ -243,7 +243,8 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 
 void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 	shale_placement_set_box(toplevel, box);
-	shale_toplevel_apply_outer_box_immediate(toplevel, box);
+	shale_toplevel_apply_outer_box_immediate(toplevel,
+						 shale_placement_drawn_box(toplevel, box));
 }
 
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {

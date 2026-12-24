@@ -47,7 +47,10 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		       current.height != toplevel->last_synced_content_h;
 	toplevel->last_synced_content_w = current.width;
 	toplevel->last_synced_content_h = current.height;
-	if (!changed) {
+	/* A terminal can answer another size with the one that it has: the border fits that too. */
+	const struct shale_isize asked = toplevel->answer.asked;
+	if (!changed &&
+	    !(answers && current.width <= asked.width && current.height <= asked.height)) {
 		return;
 	}
 	int bw = shale_toplevel_border_width(toplevel);
@@ -61,10 +64,18 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
 		return;
 	}
-	if (answers) {
-		toplevel->rounded.asked = toplevel->answer.asked;
+	/* Some clients answer with their old picture, and draw the new size after that. */
+	bool late = asked.width == current.width && asked.height == current.height &&
+		    asked.width == toplevel->rounded.asked.width &&
+		    asked.height == toplevel->rounded.asked.height;
+	if (answers || late) {
+		toplevel->rounded.asked = asked;
 		toplevel->rounded.got = current;
+		if (asked.width > 0 && asked.height > 0) { /* else the client chooses */
+			box = shale_placement_answer(toplevel, toplevel->box, want);
+		}
 	} else {
+		toplevel->rounded.asked = (struct shale_isize){0};
 		shale_placement_take_size(toplevel, box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
@@ -101,6 +112,13 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	} else if (shale_toplevel_is_floating(toplevel) && !toplevel->maximized) {
 		resync_floating_box_to_surface_size(toplevel,
 						    answers); /* before content_committed */
+	} else if (shale_placement_is_scratch(toplevel)) {
+		const struct shale_isize asked = toplevel->answer.asked;
+		struct shale_isize drawn;
+		if (toplevel_content_size(toplevel, &drawn) && drawn.width <= asked.width &&
+		    drawn.height <= asked.height) {
+			shale_scratchpad_take_answer(toplevel, drawn);
+		}
 	}
 }
 

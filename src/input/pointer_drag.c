@@ -166,7 +166,7 @@ static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 		server->grab_x = server->cursor->x - toplevel->box.x;
 		server->grab_y = server->cursor->y - toplevel->box.y;
 	} else {
-		struct wlr_box box = toplevel->box;
+		struct wlr_box box = shale_placement_start_resize(toplevel, edges);
 
 		double border_x = box.x;
 		double border_y = box.y;

@@ -287,6 +287,10 @@ WINDOWS = [
      'a.commit; buffer c 200 100; a.attach c 0 0; a.damage_buffer 0 0 200 100; node b -f; a.commit; size a 200 100'),
     ('a new size', 'drop; window b; expect a.top.configure 640 720 *; node a -t floating; drop; '
      'node a -z right 40 0; expect a.top.configure 680 432 *'),
+    ('a client that answers a new size with its old picture is not asked for the old size', 'node a -t floating; buffer o 640 432; '
+     'a.attach o 0 0; a.damage 0 0 640 432; a.commit; box a 320 144 640 432; drop; node a -z right 40 0; expect a.top.configure 680 432 *; '
+     'a.commit; box a 320 144 640 432; none a.top.configure; buffer n 680 432; a.attach n 0 0; a.damage 0 0 680 432; a.commit; '
+     'box a 320 144 680 432'),
     # the space of a monitor
     ('underscan', 'underscan 40 30 45 50; box a 40 30 1195 640; bar bar; box a 40 70 1195 600; bar.xdg.destroy; '
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '
@@ -304,10 +308,10 @@ WINDOWS = [
      'ipc subspace -f home; is a focused True'),
     # The other window floats, so the pointer is on the empty monitor when the game is gone
     ('a game with a pointer lock and a hidden cursor goes to another monitor, and the focus does not', 'bind s wl_seat; '
-     's.get_pointer p; bind m zwp_pointer_constraints_v1; ipc config cursor.theme squares; window float; box float 320 144 640 432; '
+     's.get_pointer p; bind m zwp_pointer_constraints_v1; ipc config cursor.theme squares; window float; box float 480 260 320 200; '
      'node a -f; buffer n 1280 720; a.attach n 0 0; a.damage 0 0 1280 720; a.commit; to a 100 100; expect p.enter $enter a * *; p.set_cursor $enter null 0 0; m.lock_pointer l a p null 2; '
      'expect l.locked; color a 100 100 24 24 808080; node a -m HEADLESS-2; expect l.unlocked; expect p.leave * a; '
-     'is float focused True; is a focused False; color float -220 -44 24 24 ff0000; pointer_by 50 0; color float -170 -44 24 24 ff0000; '
+     'is float focused True; is a focused False; color float -380 -160 24 24 ff0000; pointer_by 50 0; color float -330 -160 24 24 ff0000; '
      'none l.locked; node a -f; to a 100 100; expect l.locked; ipc config cursor.theme default'),
     ('a picker has the keyboard until it lets it go, then the window that a taskbar asked for', f'{TOPLEVEL}; '
      's.get_keyboard k; bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit; expect k.enter * bar *; '

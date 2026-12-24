@@ -278,7 +278,7 @@ ROWS = [
     ('and one whose least size does not fit the other monitor', 'go 3; !least x2 1500 850; come desk side tv; node x2 -f'),
     ('which then asks for the box that it has', 'least x2 1500 850; go 3; !show laptop/web; !ask x2; !show laptop/mail; come desk side tv; node x2 -f'),
     ('or sets one that is also larger than the box at home', 'go 3; least x2 1800 950; come desk side tv; node x2 -f'),
-    ('a pseudo-tiled window has the size that its client drew', 'close x2; open n2 web; node n2 -t floating; node n2 -z right -405 0; box n2 1763 216 548 648; '
+    ('a pseudo-tiled window has the size that its client drew', 'close x2; open n2 web; node n2 -t floating; box n2 1762 216 956 648; node n2 -z right -405 0; box n2 1762 216 548 648; '
      'node n2 -t pseudo_tiled; box n2 2638 540 548 540; close n2'),
     ('one with odd numbers partly outside, twice', 'open n2 web; node n2 -t floating; node n2 -z right 101 0; node n2 -v 333 -217; go 3; at n2 laptop/web hidden; '
      '!show laptop/web; at n2 laptop/web; !show laptop/mail; come desk side tv; go 3; come desk side tv; close n2'),
