@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
+from wire import Wire  # noqa: E402
 
 WINDOW, LOCK, BLACK = '808080', '404040', '000000'
 KEY_A, KEY_B = 30, 48
@@ -257,6 +258,30 @@ def focus_behind():
         assert not wrong, '\n' + '\n'.join(wrong)
 
 
+def asleep():
+    """The monitors go to sleep before the frame with the cover shows, as with `swaylock & wlopm --off`: then no window shows
+    either (shale-ihjz.21)."""
+    with Stage('config("idle.power_fade_duration_ms", 0)') as stage:
+        stage.open('a')
+        stage.move(*HOME)
+        wire = Wire(stage)
+        for step in ('bind m zwlr_output_power_manager_v1', 'bind o wl_output', 'bind r wl_output 1', 'm.get_output_power p o',
+                     'm.get_output_power q r', 'expect q.mode 1'):
+            wire(*step.split(' '))
+        stage.refuse('HEADLESS-1')
+        locker = new_locker(stage)
+        for power in 'pq':
+            wire(f'{power}.set_mode', '0')
+            wire('expect', f'{power}.mode', '0')
+        stage.wait(lambda: locker.take('locked'), 'the lock while the monitors sleep')
+        stage.refuse()
+        for power in 'pq':
+            wire(f'{power}.set_mode', '1')
+            wire('expect', f'{power}.mode', '1')
+        for monitor in ('HEADLESS-1', 'HEADLESS-2'):
+            see(stage, 'the lock after the sleep', monitor, LOCK)
+
+
 def main():
     with Stage() as stage:
         # Not in Lua: that runs /bin/sh, which cannot load the shims of the stage where it is not of Nix (CI)
@@ -288,6 +313,7 @@ def main():
         focus_after(stage)
         lock(stage)  # and shale ends while it is locked
     focus_behind()
+    asleep()
 
 
 main()

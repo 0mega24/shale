@@ -276,7 +276,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output);
 /* context.c */
 void shale_context_init(struct shale_server *server);
 void shale_context_finish(struct shale_server *server);
-void shale_context_keep(struct wlr_output *output);
+void shale_context_keep(struct shale_server *server);
 /* False: the GPU was reset, and what was drawn last may be lost. */
 bool shale_context_works(struct wlr_output *output);
 

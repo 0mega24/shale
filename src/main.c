@@ -68,12 +68,11 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, 
 
 static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, va_list args) {
 	enum shale_log_level level;
+	bool busy = errno == EBUSY && strstr(fmt, "Atomic commit failed") != NULL;
 	switch (importance) {
 	case WLR_ERROR:
 		/* The retry tells whether a busy monitor is an error (shale_output_retry_frame). */
-		level = errno == EBUSY && strstr(fmt, "Atomic commit failed") != NULL
-			    ? SHALE_LOG_DEBUG
-			    : SHALE_LOG_ERROR;
+		level = busy ? SHALE_LOG_DEBUG : SHALE_LOG_ERROR;
 		break;
 	case WLR_INFO:
 		level = SHALE_LOG_INFO;
@@ -84,6 +83,9 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, 
 		break;
 	}
 	shale_log_vlog(level, fmt, args);
+	if (busy && importance == WLR_ERROR) {
+		shale_output_log_busy();
+	}
 }
 
 static void print_usage(FILE *out, const char *argv0) {

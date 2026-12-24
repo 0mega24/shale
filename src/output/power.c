@@ -48,8 +48,9 @@ static bool commit_power(struct shale_output *output, bool enabled) {
 	bool ok = enabled ? wake(output) : commit_enabled(output, false, false);
 	if (!ok) {
 		shale_log_error("output power change rejected for %s", output->wlr_output->name);
-	} else if (enabled) {
+	} else {
 		shale_session_lock_output_update(output);
+		shale_session_lock_maybe_acknowledge(output->server); /* a dark one shows nothing */
 	}
 	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 	shale_capture_answer_waiting(output->server);

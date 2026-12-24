@@ -182,7 +182,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
-		shale_context_keep(output->wlr_output);
+		shale_context_keep(output->server);
 		output->frames_rendered++;
 		output->server->perf.frames_rendered++;
 		fx_scene_output_add_drawn(output->scene_output, &drawn);
@@ -292,6 +292,53 @@ void shale_output_commit_succeeded(struct shale_output *output) {
 	}
 }
 
+/* What the last commit has, for the log: wlroots does not say which one the kernel refused. */
+static struct {
+	struct shale_output *output;
+	uint32_t fields;
+	bool reconfigures;
+} tried;
+
+static void handle_precommit(struct wl_listener *listener, void *data) {
+	const struct wlr_output_event_precommit *event = data;
+	tried.output = wl_container_of(listener, tried.output, precommit);
+	tried.fields = event->state->committed;
+	tried.reconfigures = event->state->allow_reconfiguration;
+}
+
+static void handle_present(struct wl_listener *listener, void *data) {
+	struct shale_output *output = wl_container_of(listener, output, present);
+	const struct wlr_output_event_present *event = data;
+	if (event->presented) {
+		output->last_flip = event->when;
+	}
+}
+
+void shale_output_log_busy(void) {
+	const struct shale_output *output = tried.output;
+	if (output == NULL || output->commit_failures > 0) {
+		return; /* the first of a row is enough */
+	}
+	const struct wlr_output_cursor *cursor = output->wlr_output->hardware_cursor;
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	uint64_t flip = (uint64_t)output->last_flip.tv_sec * 1000000 +
+			(uint64_t)output->last_flip.tv_nsec / 1000;
+	uint64_t now_us = (uint64_t)now.tv_sec * 1000000 + (uint64_t)now.tv_nsec / 1000;
+	uint32_t fields = tried.fields;
+	shale_log_info(
+	    "output %s: the kernel is busy and refuses a commit:%s%s%s%s%s%s, state 0x%x, "
+	    "pointer plane %s, last flip %.3f ms ago",
+	    output->wlr_output->name, fields & WLR_OUTPUT_STATE_BUFFER ? " buffer" : "",
+	    fields & WLR_OUTPUT_STATE_MODE ? " mode" : "",
+	    fields & WLR_OUTPUT_STATE_ENABLED ? " power" : "",
+	    fields & WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED ? " vrr" : "",
+	    fields & WLR_OUTPUT_STATE_COLOR_TRANSFORM ? " gamma" : "",
+	    tried.reconfigures ? ", as a new configuration" : "", fields,
+	    cursor != NULL && cursor->enabled && cursor->visible ? "on" : "off",
+	    (double)(now_us - flip) / 1000);
+}
+
 static void handle_needs_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, needs_frame);
 	(void)data;
@@ -307,6 +354,11 @@ void shale_output_frame_init(struct shale_output *output) {
 
 	output->needs_frame.notify = handle_needs_frame;
 	wl_signal_add(&output->wlr_output->events.needs_frame, &output->needs_frame);
+
+	output->precommit.notify = handle_precommit;
+	wl_signal_add(&output->wlr_output->events.precommit, &output->precommit);
+	output->present.notify = handle_present;
+	wl_signal_add(&output->wlr_output->events.present, &output->present);
 }
 
 void shale_output_frame_finish(struct shale_output *output) {
@@ -315,4 +367,9 @@ void shale_output_frame_finish(struct shale_output *output) {
 	}
 	wl_list_remove(&output->frame.link);
 	wl_list_remove(&output->needs_frame.link);
+	wl_list_remove(&output->precommit.link);
+	wl_list_remove(&output->present.link);
+	if (tried.output == output) {
+		tried.output = NULL;
+	}
 }
