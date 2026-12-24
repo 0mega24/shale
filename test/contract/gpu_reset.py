@@ -234,6 +234,75 @@ def dark(stage):
     lit([True, True], 'on again')
 
 
+def plug(stage):
+    """A monitor that is plugged in while there is no renderer lights up with the new one, as if there had been no reset:
+    its mode, scale, turn and place, its windows and its picture. One that the config disables stays dark (shale-bo1e)."""
+    third = 'HEADLESS-3'
+    config = stage.path/'config/shale/init.lua'
+    text = config.read_text()
+    lit = stage.path/third  # with the first frame; no list has a monitor that the config disables
+    Path(stage.env['GPU_RESET'] + '.modes').touch()
+
+    def look():
+        stage.still()
+        # A mirror is no monitor, so --perf has it
+        monitors = [m for m in stage.state().monitors.values() if m['connector'] == third]
+        mirror = stage.query('--perf')['monitors'].get(third, {}).get('mirror_of')
+        return ([{key: m[key] for key in ('on', 'connected', 'box', 'area', 'scale', 'transform', 'vrr')} for m in monitors], mirror,
+                {name: (w['box'], w['visible'], w['state']) for name, w in stage.windows().items()}, stage.glass(third) if lit.exists() else None)
+
+    def told(want):
+        now = look()
+        return [(a, b) for a, b in zip(want[:3], now) if a != b] or 'another picture'
+
+    def plugged(count):
+        """One that is disabled is there too."""
+        if count == 2:
+            lit.unlink(missing_ok=True)
+        stage.signal(signal.SIGUSR2 if count == 3 else signal.SIGHUP)
+        stage.until(lambda: len([m for m in stage.query('--perf')['monitors'].values()]) == count, f'{count} monitors')
+
+    def tried():
+        return stage.log.read_text().count('no new renderer after a reset of the GPU, try 1')
+
+    # The kernel refuses it: the next input tries again
+    stage.refuse(third)
+    plugged(3)
+    assert not look()[0][0]['on'] and not lit.exists(), 'it lights up although it is refused'
+    stage.refuse()
+    time.sleep(.6)  # it tries twice a second at most
+    stage.move(500, 300)
+    stage.until(lambda: look()[0][0]['on'] and lit.exists(), 'the refused monitor to light up with an input')
+    plugged(2)
+    first = True
+    for what, line in (('its first mode', ''), ('a line in the config', 'pos = {2560, 0}, mode = "1600x900", scale = 1.25, transform = "90"'),
+                       ('a line that disables it', 'enabled = false'), ('a mirror', None)):
+        config.write_text(text + (f'\nmonitor("unknown:unknown:{third}", {{{line}}})\n' if line else ''))
+        stage.signal(signal.SIGUSR1)
+        plugged(3)
+        if first:  # its windows leave with it and come back with it
+            stage.ipc('monitor', third, '-f')
+            for name in ('d', 'float'):
+                stage.keep(name)
+        first = False
+        if line is None:
+            stage.ipc('monitor', third, '--mirror', LEFT)
+        plugged(2)
+        plugged(3)
+        want = look()
+        assert lit.exists() == (line != 'enabled = false'), what
+        plugged(2)
+        stage.reset(2)
+        refusals = tried()
+        stage.do('a: draw a')
+        stage.until(lambda: tried() > refusals, 'a refusal')
+        plugged(3)
+        assert stage.log.read_text().count('a new renderer after a reset') < stage.resets, 'plugged in too late'
+        stage.back()
+        stage.until(lambda: look() == want, lambda: f'{third} with {what} to be as without a reset, and not: {told(want)}')
+        plugged(2)
+
+
 def no_buffer(stage):
     """Clients that destroyed their buffers, as Xwayland does after a second: they have to draw again."""
     paper = stage.start('paper')
@@ -426,4 +495,4 @@ with Card() as stage:
         stage.ipc('monitor', RIGHT, '-f')
         stage.keep('c')
         stage.do('a: blink a')
-        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock, 'menus': menus, 'hidden': hidden}[sys.argv[1]](stage)
+        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'plug': plug, 'lock': lock, 'menus': menus, 'hidden': hidden}[sys.argv[1]](stage)

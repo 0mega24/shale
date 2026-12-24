@@ -3,6 +3,8 @@
  * that shale draws with next is lost for good, and each pass with it says so. As many new contexts
  * as the number says are refused, as while a driver starts again. While there is a file
  * $GPU_RESET.import, no buffer of the size of a monitor becomes a texture.
+ * While there is a file $GPU_RESET.modes, a new monitor starts as one of the kernel does: with a
+ * list of modes and no size until it lights up.
  * $GPU_RESET.shown becomes $GPU_RESET after the second frame from then on, before the monitor
  * tells that it shows it. */
 #define _GNU_SOURCE
@@ -28,10 +30,34 @@ struct wlr_texture *wlr_texture_from_buffer(struct wlr_renderer *renderer,
 	return buffer->width == 1280 && access(fails, F_OK) == 0 ? NULL : next(renderer, buffer);
 }
 
+bool wlr_output_init_render(struct wlr_output *output, struct wlr_allocator *allocator,
+			    struct wlr_renderer *renderer) {
+	bool (*next)(struct wlr_output *, struct wlr_allocator *, struct wlr_renderer *);
+	*(void **)&next = dlsym(RTLD_NEXT, "wlr_output_init_render");
+	char modes[256];
+	snprintf(modes, sizeof(modes), "%s.modes", getenv("GPU_RESET"));
+	static struct wlr_output_mode mode; /* one new monitor at a time */
+	if (access(modes, F_OK) == 0) {
+		mode = (struct wlr_output_mode){
+		    .width = 1400, .height = 800, .refresh = 60000, .preferred = true};
+		wl_list_insert(&output->modes, &mode.link);
+		output->width = output->height = 0;
+	}
+	return next(output, allocator, renderer);
+}
+
 bool wlr_output_commit_state(struct wlr_output *output, const struct wlr_output_state *state) {
 	bool (*next)(struct wlr_output *, const struct wlr_output_state *);
 	*(void **)&next = dlsym(RTLD_NEXT, "wlr_output_commit_state");
-	bool ok = next(output, state);
+	struct wlr_output_state custom = *state; /* a headless monitor takes no other mode */
+	if ((state->committed & WLR_OUTPUT_STATE_MODE) != 0 &&
+	    state->mode_type == WLR_OUTPUT_STATE_MODE_FIXED) {
+		custom.mode_type = WLR_OUTPUT_STATE_MODE_CUSTOM;
+		custom.custom_mode.width = state->mode->width;
+		custom.custom_mode.height = state->mode->height;
+		custom.custom_mode.refresh = state->mode->refresh;
+	}
+	bool ok = next(output, &custom);
 	char waits[256];
 	snprintf(waits, sizeof(waits), "%s.shown", getenv("GPU_RESET"));
 	static int times;
