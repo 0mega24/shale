@@ -98,6 +98,7 @@ struct shale_subspace_settings {
 	int row_inset; /* scroll: pixels at its left and right side without a column */
 	enum shale_subspace_layout layout; /* when it changes, the subspace takes it */
 	char function[SHALE_NAME_SIZE];	   /* the name of that layout, else empty */
+	bool spans;			   /* the monitors of its workspace are one for the user */
 };
 
 struct shale_subspace {
@@ -418,6 +419,14 @@ shale_id shale_subspace_next_on(const struct shale_model *model, shale_id monito
 /* The subspace that had the focus before `focused`, or 0. Those of one workspace count as one, and
  * a parked one does not count. */
 shale_id shale_subspace_find_last(const struct shale_model *model, shale_id focused);
+/* Both are one for the user: the same one, or two of a workspace that spans its monitors. */
+bool shale_subspace_spans_to(const struct shale_model *model, shale_id from, shale_id to);
+/* Where a tile goes that would open in this subspace. When its workspace spans its monitors and
+ * this one has a tile, that is the nearest monitor without one, in the order of the config. The
+ * user must see a window on that monitor: is_seen says so. */
+typedef bool (*shale_seen_fn)(const void *data, shale_id monitor);
+shale_id shale_subspace_find_for_tile(const struct shale_model *model, shale_id id,
+				      shale_seen_fn is_seen, const void *data);
 bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id second);
 /* The function is the name of a layout of the config, else NULL. */
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,

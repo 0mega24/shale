@@ -37,6 +37,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
   Drag a window to another workspace, search, and use the bar above it.
+- `layout.span`, for one workspace or for all: a new window takes an empty monitor of the workspace, the focus goes over to its
+  next monitor, and a balance or a layout is for all of them.
 - The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
   monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`

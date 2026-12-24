@@ -174,6 +174,7 @@ static struct shale_part resolve_direction(struct shale_server *server,
 			continue;
 		}
 		if (!cross_monitor && candidate_subspace != 0 &&
+		    !shale_subspace_spans_to(&server->model, focus_subspace, candidate_subspace) &&
 		    shale_subspace_monitor(server, candidate_subspace) != focus_monitor) {
 			continue;
 		}

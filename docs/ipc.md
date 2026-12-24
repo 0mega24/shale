@@ -96,7 +96,7 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `scroll` only the left one does, and in a [layout of the config](configuration-and-features.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
 | `-E`, `--equalize` | | give all children of a split the same share, and so in all splits below it. `.parent` up to the top split takes the whole subspace |
-| `-B`, `--balance` | | give each leaf below a split the same room |
+| `-B`, `--balance` | | give each leaf below a split the same room. With `layout.span` on each monitor of the workspace, for all its leaves |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
@@ -109,8 +109,8 @@ one in hex and one in decimal, and `node` takes both. An empty cell and a presel
 `query -T`; a split has none.
 
 A direction starts at the focused window and uses what is on the monitor. A window that overlaps the focused one on the
-other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
-on the subspace, and `.tiled` leaves floating windows out.
+other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set, or `layout.span` for
+the monitors of the workspace. `.local` keeps it on the subspace, and `.tiled` leaves floating windows out.
 
 A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre, or while
 that is on none, to one that shows a part of it. No command takes it off all outputs. When its
@@ -134,7 +134,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay |
-| `-l`, `--layout` | `tiled\|monocle\|scroll\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](configuration-and-features.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode` |
+| `-l`, `--layout` | `tiled\|monocle\|scroll\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](configuration-and-features.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode`. With `layout.span` for all subspaces of the workspace |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace; refused without room for two |
 
 ### `monitor` — outputs

@@ -149,6 +149,7 @@ static const struct default_kv defaults[] = {
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
     {"layout.min_window_height_ratio", "0.10", CONFIG_DOUBLE},
+    {"layout.span", "false", CONFIG_BOOL},
     {"session.vt_switching", "true", CONFIG_BOOL},
     {"focus_follows_pointer", "false", CONFIG_BOOL},
     {"pointer_follows_focus", "false", CONFIG_BOOL},

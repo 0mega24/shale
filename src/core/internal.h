@@ -129,6 +129,8 @@ bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *w
 /* It can be split and swapped: it is empty, or its window is tiled. */
 bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
 struct shale_subspace *shale_node_find_subspace(const struct shale_model *model, shale_id id);
+/* The first empty cell in or below this node that waits for a window, or 0. */
+shale_id shale_node_find_waiting(const struct shale_model *model, shale_id id);
 /* The whole tree of a subspace goes beside the tree of another one. False: the table is full. */
 bool shale_node_merge(struct shale_model *model, struct shale_subspace *from,
 		      struct shale_subspace *to);

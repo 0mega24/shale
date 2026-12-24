@@ -416,6 +416,12 @@
    "help": "The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config"
   },
   {
+   "key": "layout.span",
+   "type": "bool",
+   "default": "false",
+   "help": "The monitors of a workspace [are one](#workspaces-and-monitors): a new window takes an empty one"
+  },
+  {
    "key": "locked_border_color",
    "type": "color_or_none",
    "default": "",

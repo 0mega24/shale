@@ -582,14 +582,14 @@ static struct spot take_spot(struct shale_model *model, const struct shale_subsp
 			     shale_direction_is_first(node->preselect_direction)};
 }
 
-static shale_id waiting_cell(const struct shale_model *model, shale_id id) {
+shale_id shale_node_find_waiting(const struct shale_model *model, shale_id id) {
 	const struct shale_node *node = shale_node_find(model, id);
 	if (node == NULL || node->waits) {
 		return id;
 	}
 	shale_id found = 0;
 	shale_for_each_child(child, model, node) {
-		found = found != 0 ? found : waiting_cell(model, child->id);
+		found = found != 0 ? found : shale_node_find_waiting(model, child->id);
 	}
 	return found;
 }
@@ -607,7 +607,7 @@ bool shale_node_insert(struct shale_model *model, struct shale_window *window, b
 	shale_id target = insertion_cell(model, subspace);
 	const struct shale_node *node = shale_node_find(model, target);
 	if (opens && node != NULL && !node->preselected) {
-		shale_id empty = waiting_cell(model, subspace->root);
+		shale_id empty = shale_node_find_waiting(model, subspace->root);
 		if (empty == 0 && node->window == 0 && open_cells(model, subspace->root) == 1) {
 			empty = target;
 		}

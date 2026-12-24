@@ -789,7 +789,8 @@ static void tell_settings(struct shale_server *server, shale_id d) {
 	    .min_width_ratio = minimum_ratio(server, d, "layout.min_window_width_ratio"),
 	    .min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio"),
 	    .column_width = shale_config_get_double_for_subspace(server, d, "scroll.width", 0.5),
-	    .row_inset = row_inset(server, d)};
+	    .row_inset = row_inset(server, d),
+	    .spans = shale_config_get_bool_for_subspace(server, d, "layout.span", false)};
 	read_layout(server, d, &settings);
 	if (shale_subspace_set_settings(&server->model, d, settings)) {
 		shale_events_mark(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */

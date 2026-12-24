@@ -489,6 +489,12 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
   foreign projector with a closed lid shows its windows.
 - **`each("external", ...)`** is for the monitors on each port but eDP, LVDS and DSI. One that a line names gets no subspace
   from it: the `desk` above has none of `music`.
+- **`layout.span`** makes the monitors of a workspace one, for each workspace by itself: `config_for("code", "layout.span", true)`.
+  When the monitor with the focus has a tile, a new tiled window takes an empty monitor of the workspace, the nearest in the order
+  of its line, and gets the focus. It opens beside the focus when no monitor is empty, or when you chose its place with a
+  preselection or an empty cell. A rule with a monitor or a workspace decides before all this. `node -f DIR` goes over to
+  the next monitor of the workspace, and `node -B` and `subspace -l` act on all of them. No tile lies over a bezel: each monitor has a tree
+  of its own, because monitors differ in size, scale and position, and each tile must stay whole when one of them goes.
 - **The order** of the lines is the order of the workspaces.
 - **The same name twice** adds subspaces. Two subspaces of a workspace that start with the same monitor are an error.
 - **A reload** matches a subspace by its workspace and the text of its first monitor, and keeps the windows, the layout and the
@@ -642,6 +648,7 @@ Ranges are still applied by the consumer through clamping.
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
 | `layout.mode` | `tiled`, `monocle`, `scroll` or a name | `tiled` | The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config |
+| `layout.span` | boolean | `false` | The monitors of a workspace [are one](#workspaces-and-monitors): a new window takes an empty one |
 | `scroll.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |
 | `scroll.widths` | widths | `1/3 1/2 2/3 1` | The steps of `node -r next` and `prev` |
 | `layout.min_window_width` | integer px | `80` | Absolute minimum used by split feasibility, clamped to 0–10000 |

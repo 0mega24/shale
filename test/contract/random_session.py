@@ -30,6 +30,8 @@ MAX_WINDOWS = 7
 SHIMS = [os.environ[name] for name in ('FAKE_EDID_SO', 'FAKE_INPUT_SO') if name in os.environ]
 # A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md).
 CELLS = SEED % 2 == 0
+# A new window takes an empty monitor of its workspace.
+SPANS = SEED % 2 == 1
 # The name of a window starts with its kind, and the rule goes by the name.
 RULES = {
     'plain': {},
@@ -52,7 +54,7 @@ def lua(value):
 
 CONFIG = '''config{["gestures.follow"] = true, ["border.fade_ms"] = 60, focused_border_color = "#5CC4C4,#C678DD,45deg",
   marked_border_color = "#FFFFFF", floating_border_color = "#E5C07B"}
-''' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
+''' + f'config("layout.span", {str(SPANS).lower()})\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
@@ -307,8 +309,14 @@ class Walk:
         if not self.windows[name].in_scratchpad and str(self.here) in self.stream.subspaces:
             self.session.wait(lambda: name in self.ids(), f'{name} to open')
             at = next(w['subspace']['id'] for w in self.listed() if w['app_id'] == name)
-            assert at == self.here, f'{name} is on subspace {at}, and the focus was on {self.here}'
+            assert at == self.here or SPANS and self.is_alone(name, at), f'{name} is on subspace {at}, and the focus was on {self.here}'
         return name
+
+    def is_alone(self, name, at):
+        """The only tile of a monitor that shows the same workspace."""
+        part, here = (self.stream.subspaces[str(id)] for id in (at, self.here))
+        tiles = [w['app_id'] for w in self.listed() if w['state'] == 'tiled' and w['visible'] and w['monitor']['id'] == part['monitor']]
+        return part['workspace'] == here['workspace'] and part['monitor'] != here['monitor'] and set(tiles) <= {name}
 
     def open_away(self):
         """All monitors go, and the last one shows any subspace then, often a guest. A window opens, and all come back."""
