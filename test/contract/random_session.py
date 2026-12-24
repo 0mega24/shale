@@ -308,7 +308,7 @@ class Walk:
         command = self.rng.choice([
             ('-w', self.subspace()), ('-m', self.monitor()), ('-s', other), ('-n', other),
             ('-C', self.rng.choice(['forward', 'backward'])),
-            ('-D', other, self.rng.choice(['center', 'east', 'north'])),
+            ('-D', other, self.rng.choice(['east', 'north'])),
             ('-v', self.rng.choice(['west', 'east', 'north', 'south'])),
             ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled']))])
         self.try_ipc('node', node, *command)

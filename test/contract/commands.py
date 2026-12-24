@@ -78,7 +78,8 @@ NODE = [
      'press 273; pointer_by 60 0; node c -c; gone c; pointer_by 60 0; box a 0 0 760 720; box b 760 0 520 720; release 273; hand modifiers 0'),
     ('swap', f'{ABC}; node a -s c; tree c|(b/a); focus a; node b -g marked=on; node b -s c; flags b marked; flags c'),
     ('to a node', f'{ABC}; node a -n c; tree b/(c|a)'),
-    ('drop', f'{AB}; node a -D b south; tree b/a; node a -D b; tree a/b; refused already node a -D b north'),
+    ('drop', f'{AB}; node a -D b south; tree b/a; node a -D b north; tree a/b; refused already node a -D b north; '
+     'refused -D_requires_SEL_and node a -D b; refused -D_requires_SEL_and node a -D b center'),
     ('move to a side', f'{AB}; node b -v west; tree b|a'),
     ('windows that opened on a hidden workspace', 'ipc rule -a a workspace=far; ipc rule -a b workspace=far; ipc rule -a c workspace=far; '
      'open a; open b; open c; is b state tiled; is c state tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
@@ -135,7 +136,7 @@ NODE = [
     ('no preselection for a floating window', 'open a; node -t floating; refused node_is_not_tiled node -p west; '
      'refused node_is_not_tiled node -o 0.3'),
     ] + [(f'after {action} the next action is for the same window', f'{AB}; node a -f; node {action} -g marked=on; flags a marked; flags b')
-         for action in ('-v east', '-s last', '-D last')]
+         for action in ('-v east', '-s last', '-D last south')]
 
 CLOSED = 'refused the_overview_is_not_open overview select newest'
 SUBSPACE = [
@@ -254,6 +255,9 @@ WM = [
 # HEADLESS-2, the monitor on the right, and HEADLESS-3 has no workspace.
 HERE, THERE = 'focused monitor HEADLESS-1', 'focused monitor HEADLESS-2'
 MONITORS = [
+    ('a rule finds a monitor and a workspace as a command does', 'ipc rule -a a monitor=next; ipc rule -a b workspace=HEADLESS-2/side; '
+     'ipc rule -a c workspace=last; ipc rule -a d monitor=none; open a; on side a; open b; on side a,b; ipc subspace -f far; ipc subspace -f home; '
+     'open c; on far c; open d; on home d'),
     ('a window goes to the other monitor', f'{ABC}; node c -m next; focus b; {HERE}; node b -w side; focus a; {HERE}; node a -n c; focus -; '
      f'{HERE}; open d; focus d; on home d; on side a,b,c'),
     ('a window goes along with the focus', f'{AB}; node -m next -f; focus b; {THERE}; on side b; node -w home -f; focus b; {HERE}; '

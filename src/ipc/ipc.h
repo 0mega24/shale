@@ -263,6 +263,7 @@ struct ipc_command {
 };
 
 bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len);
+bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen);
 
 /* Reads a whole text as an id; false for anything else and for more than 32 bits. */
 bool ipc_parse_id(const char *text, int base, uint32_t *id);

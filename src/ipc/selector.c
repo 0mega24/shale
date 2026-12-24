@@ -498,3 +498,23 @@ struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 	struct shale_monitor *monitor = ipc_selector_resolve_monitor_ptr(server, sel);
 	return monitor != NULL ? monitor->output : NULL;
 }
+
+struct shale_subspace *shale_ipc_find_subspace(struct shale_server *server, const char *selector) {
+	struct ipc_selector sel;
+	char err[256];
+	struct shale_subspace *named = shale_placement_find(server, selector);
+	if (named != NULL || !ipc_parse_selector(selector, &sel, err, sizeof(err))) {
+		return named;
+	}
+	return ipc_selector_resolve_subspace_ptr(server, &sel);
+}
+
+struct shale_monitor *shale_ipc_find_monitor(struct shale_server *server, const char *selector) {
+	struct ipc_selector sel;
+	char err[256];
+	struct shale_monitor *named = shale_monitor_find(server, selector);
+	if (named != NULL || !ipc_parse_selector(selector, &sel, err, sizeof(err))) {
+		return named;
+	}
+	return ipc_selector_resolve_monitor_ptr(server, &sel);
+}

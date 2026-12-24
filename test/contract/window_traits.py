@@ -22,7 +22,6 @@ MOVES = [
     ('swap with a hidden subspace', ['node', 'a', '-s', 'c']),
     ('rotate the windows forward', ['node', 'a', '-C', 'forward']),
     ('rotate the windows back', ['node', 'a', '-C', 'backward']),
-    ('drop on the middle', ['node', 'a', '-D', 'b', 'center']),
     ('drop on an edge', ['node', 'a', '-D', 'b', 'east']),
     ('swap the subspaces', ['subspace', 'shown', '-s', 'hidden']),
     ('to another subspace', ['node', 'a', '-w', 'hidden']),

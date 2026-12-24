@@ -23,27 +23,6 @@ static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key, un
 	}
 }
 
-static struct shale_subspace *rule_subspace(struct shale_server *server, const char *value) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
-	    strcmp(value, "newest") == 0) {
-		return shale_focused_subspace(server);
-	}
-	if (strcmp(value, "next") == 0) {
-		if (m->subspace != NULL && m->subspace->next != NULL) {
-			return m->subspace->next;
-		}
-		return m->subspace_head;
-	}
-	if (strcmp(value, "prev") == 0) {
-		if (m->subspace != NULL && m->subspace->prev != NULL) {
-			return m->subspace->prev;
-		}
-		return m->subspace_tail;
-	}
-	return shale_placement_find(server, value);
-}
-
 static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
 	if (toplevel->xdg_toplevel != NULL) {
 		struct wlr_xdg_dialog_v1 *dialog =
@@ -126,31 +105,6 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 	}
 	return shale_rule_place(toplevel, center_box_in_subspace(box, d),
 				shale_subspace_layout_rect(d));
-}
-
-static struct shale_monitor *rule_monitor(struct shale_server *server, const char *value) {
-	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
-	    strcmp(value, "newest") == 0) {
-		return shale_focused_monitor(server);
-	}
-	if (strcmp(value, "next") == 0) {
-		if (server->mon != NULL && server->mon->next != NULL) {
-			return server->mon->next;
-		}
-		return server->mon_head;
-	}
-	if (strcmp(value, "prev") == 0) {
-		if (server->mon != NULL && server->mon->prev != NULL) {
-			return server->mon->prev;
-		}
-		return server->mon_tail;
-	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (strcmp(value, m->name) == 0) {
-			return m;
-		}
-	}
-	return NULL;
 }
 
 void shale_toplevel_apply_requested_fullscreen(struct shale_toplevel *toplevel) {
@@ -264,7 +218,7 @@ static struct shale_monitor *map_monitor(struct shale_toplevel *toplevel) {
 	char monitor[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "monitor", monitor,
 				    sizeof(monitor))) {
-		struct shale_monitor *m = rule_monitor(toplevel->server, monitor);
+		struct shale_monitor *m = shale_ipc_find_monitor(toplevel->server, monitor);
 		if (m != NULL) {
 			return m;
 		}
@@ -279,7 +233,8 @@ static struct shale_subspace *map_subspace(struct shale_toplevel *toplevel) {
 	char subspace[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "workspace", subspace,
 				    sizeof(subspace))) {
-		struct shale_subspace *rule_dest = rule_subspace(toplevel->server, subspace);
+		struct shale_subspace *rule_dest =
+		    shale_ipc_find_subspace(toplevel->server, subspace);
 		if (rule_dest != NULL) {
 			dest = rule_dest;
 		}

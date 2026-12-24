@@ -492,8 +492,7 @@ static void test_node_move_dir_and_drop(void) {
 
 	char *argv4[] = {"node", "-D", "0x2"};
 	struct ipc_command cmd4;
-	CHECK(parse(argv4, 3, &cmd4));
-	CHECK(cmd4.u.node.actions[0].ivalue == SHALE_DROP_CENTER);
+	CHECK(!parse(argv4, 3, &cmd4));
 
 	char *argv5[] = {"node", "-D", "0x2", "diagonal"};
 	struct ipc_command cmd5;
