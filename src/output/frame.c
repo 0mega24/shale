@@ -96,8 +96,8 @@ static bool wants_tearing(struct shale_output *output) {
 
 static bool commit_scene(struct shale_output *output) {
 	shale_workspace_swipe_cut(output->server);
-	if (output->zoom > 1) {
-		return shale_zoom_commit(output);
+	if (output->last_pass) {
+		return shale_last_pass_commit(output);
 	}
 	bool tears = wants_tearing(output) && wlr_backend_is_drm(output->wlr_output->backend);
 	if (!tears && !shale_vrr_update(output)) {

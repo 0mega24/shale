@@ -729,6 +729,16 @@
    "help": "Initial split ratio for newly created nodes"
   },
   {
+   "key": "tilt",
+   "type": "double",
+   "default": "0",
+   "help": "Turns the picture of a monitor clockwise, -5 to 5 degrees",
+   "range": [
+    -5.0,
+    5.0
+   ]
+  },
+  {
    "key": "underscan.bottom",
    "type": "int",
    "default": "0",

@@ -28,21 +28,7 @@ workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("r
 class Monitors(Stage):
     def __init__(self):
         super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='3')
-        if FAKES:  # the release build takes no shim: there only the pictures are tested
-            self.env['LD_PRELOAD'] += ':' + os.environ['MONITOR_MEMORY_SO']
-            self.env['MONITOR_MEMORY'] = str(self.path)
-
-    def shown(self, monitor, x, y, w, h):
-        """The color on the monitor itself."""
-        path, *numbers = (self.path/monitor).read_text().split()
-        offset, stride, _, _ = map(int, numbers)
-        try:
-            with open(path, 'rb') as memory:
-                rows = [os.pread(memory.fileno(), w * 4, offset + row * stride + x * 4) for row in range(y, y + h)]
-        except OSError:
-            return 'gone'
-        colors = {row[i:i + 3][::-1].hex() for row in rows for i in range(0, w * 4, 4)}
-        return colors.pop() if len(colors) == 1 else 'mixed'
+        self.watch_glass()  # in the release build only the pictures are tested
 
     def whole(self, monitor):
         """All that the monitor shows."""

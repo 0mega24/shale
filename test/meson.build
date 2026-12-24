@@ -372,6 +372,10 @@ if wayland_client.found()
     foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py', 'zoom.py']
       contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices}
     endforeach
+    foreach part : bundled ? ['settings'] : ['corners', 'straight', 'pointers', 'edges', 'settings']
+      contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],
+                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
+    endforeach
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     contract_tests += {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': devices + ['INPUT_DRIVER_BIN']}

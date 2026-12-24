@@ -75,6 +75,7 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	bool bound_here = output->monitor == 0;
 	if (bound_here) {
 		shale_monitor_attach_output(server, output, output->wlr_output->name, rect);
+		shale_tilt_configure(output);
 	}
 	if (output->monitor == 0) {
 		return;

@@ -86,9 +86,18 @@ struct shale_output {
 	struct shale_ramp zoom_ramp; /* of the logarithm of the level: each step looks the same */
 	struct shale_spring zoom_x, zoom_y; /* top left corner of the part, in logical pixels */
 	bool zoom_moves;
-	uint32_t zoom_ms;		      /* of the last step */
-	struct wlr_swapchain *zoom_swapchain; /* the picture before it is larger */
-	bool zoom_frame;		      /* the commit that runs has the large picture */
+	uint32_t zoom_ms; /* of the last step */
+	bool zoom_frame;  /* the commit that runs has the large picture */
+
+	double tilt;				   /* degrees, clockwise on the glass */
+	bool last_pass;				   /* the zoom or the tilt is on */
+	struct wlr_swapchain *last_pass_swapchain; /* the picture before the pass */
+	struct wlr_swapchain *straight_swapchain;  /* larger, and not turned yet */
+	struct wlr_damage_ring tilt_ring;	   /* what each turned frame lacks */
+	struct wlr_buffer *straight; /* while a turned frame is committed, what others get */
+	pixman_region32_t straight_damage;
+	struct wlr_output_state straight_state;
+	struct wl_listener last_pass_commit;
 
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -404,8 +413,19 @@ bool shale_zoom_tick(struct shale_server *server, uint32_t now);
 struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
 /* The part that shows, in the buffer of the monitor. */
 struct wlr_fbox shale_zoom_crop(struct shale_output *output);
-/* From the pixels of the scene to those of the frame that is committed now. */
+/* From the pixels of the scene to those of the frame that is committed now, before its tilt. */
 void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
-bool shale_zoom_commit(struct shale_output *output);
+
+/* last_pass.c */
+void shale_last_pass_init(struct shale_output *output);
+void shale_last_pass_finish(struct shale_output *output);
+/* The zoom or the tilt changed. */
+void shale_last_pass_update(struct shale_output *output);
+bool shale_last_pass_commit(struct shale_output *output);
+/* Reads the setting. */
+void shale_tilt_configure(struct shale_output *output);
+/* From a place on the glass to the one in the straight picture, both in the logical pixels of the
+ * monitor. False: a black corner is there. */
+bool shale_tilt_point(const struct shale_output *output, struct shale_dpoint *at);
 
 #endif /* SHALE_OUTPUT_OUTPUT_H */

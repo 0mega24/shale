@@ -92,6 +92,22 @@ static const struct wlr_render_pass_impl pass_impl = {
     .add_rect = pass_add_rect,
 };
 
+bool fx_pass_add_turned(struct wlr_render_pass *base, struct wlr_texture *texture,
+			const pixman_region32_t *clip, double degrees) {
+	struct wlr_gles2_texture_attribs attribs;
+	if (base->impl != &pass_impl || !wlr_texture_is_gles2(texture)) {
+		return false;
+	}
+	struct fx_pass *pass = wl_container_of(base, pass, base);
+	wlr_gles2_texture_get_attribs(texture, &attribs);
+	if (!pass->renderer->ready || attribs.target != GL_TEXTURE_2D) {
+		return false;
+	}
+	fx_pass_bind(pass);
+	fx_draw_turned(pass, attribs.tex, clip, degrees);
+	return true;
+}
+
 void fx_pass_bind(struct fx_pass *pass) {
 	glBindFramebuffer(GL_FRAMEBUFFER,
 			  wlr_gles2_renderer_get_buffer_fbo(pass->renderer->inner, pass->buffer));

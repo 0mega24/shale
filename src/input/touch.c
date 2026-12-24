@@ -239,6 +239,9 @@ static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *t
 	struct shale_output *shown;
 	wl_list_for_each(shown, &server->outputs, link) {
 		if (shown->wlr_output == output) {
+			if (!shale_tilt_point(shown, &at)) {
+				return false;
+			}
 			at = shale_zoom_point(shown, at);
 		}
 	}

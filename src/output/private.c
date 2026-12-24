@@ -215,10 +215,10 @@ static void take_out(struct wlr_scene_node *node, enum shale_privacy privacy) {
 }
 
 /* Each client that takes a picture holds this lock until it has it, or until its recording ends. A
- * mirror holds one too, and gets the frame of the monitor. The zoom and cut corners hold one, and
- * read nothing. */
+ * mirror holds one too, and gets the frame of the monitor. The last pass and cut corners hold one,
+ * and read nothing. */
 static bool takes_picture(const struct shale_output *output) {
-	int others = output->zoom > 1 ? 1 : 0;
+	int others = output->last_pass ? 1 : 0;
 	others += fx_scene_output_holds_lock(output->scene_output) ? 1 : 0;
 	const struct shale_output *mirror;
 	wl_list_for_each(mirror, &output->server->outputs, link) {

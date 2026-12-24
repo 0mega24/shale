@@ -50,6 +50,8 @@ config({
     ["presel_feedback_fill_alpha"] = 0.12,
     -- number: Initial split ratio for newly created nodes
     ["split_ratio"] = 0.5,
+    -- number: Turns the picture of a monitor clockwise, -5 to 5 degrees
+    ["tilt"] = 0,
     -- color: Urgent window border
     ["urgent_border_color"] = "#E5533D",
     -- integer px: Outer edge gap

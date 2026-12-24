@@ -169,6 +169,17 @@ static const char up_source[] =
     "#endif\n";
 static const char copy_source[] = "void main() { gl_FragColor = vec4(look(pixel()).rgb, 1.0); }\n";
 
+/* A whole picture that is turned a little. from_x and from_y give its pixel, area its size; beside
+ * it the frame is black, and its edge is soft. */
+static const char turned_source[] =
+    "uniform vec3 from_x, from_y;\n"
+    "void main() {\n"
+    "	vec3 at = vec3(pixel(), 1.0);\n"
+    "	vec2 from = vec2(dot(from_x, at), dot(from_y, at));\n"
+    "	vec2 edge = clamp(min(from, area.zw - from) + 0.5, 0.0, 1.0);\n"
+    "	gl_FragColor = vec4(look(from).rgb * min(edge.x, edge.y), 1.0);\n"
+    "}\n";
+
 struct program {
 	GLuint id;
 	GLint at, target, color, box, radii, hole, hole_radii, sigma, radius, picture, mask;
@@ -176,7 +187,7 @@ struct program {
 };
 enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, PICTURES };
 static struct {
-	struct program rect, shadow, picture[PICTURES], down, up, last, copy;
+	struct program rect, shadow, picture[PICTURES], down, up, last, copy, turned;
 } programs;
 
 /* --- programs */
@@ -249,7 +260,8 @@ bool fx_draw_init(void) {
 		  link_program(&programs.down, "", blur_common_source, down_source) &&
 		  link_program(&programs.up, "", blur_common_source, up_source) &&
 		  link_program(&programs.last, "#define LAST\n", blur_common_source, up_source) &&
-		  link_program(&programs.copy, "", blur_common_source, copy_source);
+		  link_program(&programs.copy, "", blur_common_source, copy_source) &&
+		  link_program(&programs.turned, "", blur_common_source, turned_source);
 	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
 	if (ok && extensions != NULL && strstr(extensions, "GL_OES_EGL_image_external") != NULL) {
 #define USE_EXTERNAL "#extension GL_OES_EGL_image_external : require\n"
@@ -600,6 +612,28 @@ void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region3
 		}
 		break;
 	}
+}
+
+void fx_draw_turned(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
+		    double degrees) {
+	const struct wlr_box screen = screen_of(pass);
+	const double angle = degrees * M_PI / 180, c = cos(angle), s = sin(angle);
+	const double x = screen.width / 2.0, y = screen.height / 2.0;
+	const struct from from = {{(float)c, (float)s, (float)(x - x * c - y * s)},
+				  {(float)-s, (float)c, (float)(y + x * s - y * c)}};
+	const struct program *program = &programs.turned;
+	use(program, screen);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glUniform1i(program->picture, 0);
+	glUniform3fv(program->from_x, 1, from.x);
+	glUniform3fv(program->from_y, 1, from.y);
+	set_box(program->area, &screen);
+	glDisable(GL_BLEND);
+	draw_region(program, clip);
+	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 /* --- the blur */
