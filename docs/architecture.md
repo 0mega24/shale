@@ -183,6 +183,13 @@ buttons, scrolls and keys after it (`shale_xwayland_hold_press`). Shale itself n
 hangs, all of it goes out when the pointer or the keyboard leaves the window, or after 2 s. If the window
 or X goes away, it is dropped.
 
+wlroots and xcb wait for X without a limit, for an answer or for room in the socket. So a thread looks at the main one
+every 2 s while an Xwayland runs (`src/window/xwayland_watch.c`). It sees the call that the main thread stands in, and its
+processor time. After five more looks at the same wait for X it shuts the socket and ends Xwayland, and wlroots starts a new
+one for the next X11 program. The main thread does nothing for this. The thread calls nothing of the rest of shale, and
+the main thread writes the log line and counts `xwayland_hangs` in the [stream](stream.md#objects). It is the only thread of
+shale itself.
+
 A client that asks for no border gets none. Its corners and its shadow stay.
 
 ## Windows

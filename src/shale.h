@@ -111,6 +111,7 @@ struct shale_server {
 	uint32_t wake_sent, wake_read; /* numbers of the last wake events */
 	uint32_t x11_change; /* the wake event that comes after the last move or restack */
 	struct shale_x11_hold x11_hold;
+	uint32_t x11_hangs;			   /* how many X servers shale ended */
 	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
 	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
 	struct wl_listener xwayland_layout_change;

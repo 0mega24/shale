@@ -154,6 +154,11 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 	return true;
 }
 
+/* Caps Lock and Num Lock change no chord. */
+static uint32_t without_locks(uint32_t modifiers) {
+	return modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+}
+
 static bool chord_matches(const struct shale_chord *c, uint32_t modifiers, bool released,
 			  xkb_keysym_t keysym) {
 	bool want_release = (c->flags & CHORD_RELEASE) != 0;
@@ -163,9 +168,7 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers, bool 
 	if (c->keysym != keysym) {
 		return false;
 	}
-	/* Ignore Caps Lock and Num Lock modifier bits when matching chords. */
-	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
-	return mask == c->modifiers;
+	return without_locks(modifiers) == c->modifiers;
 }
 
 /* The press before the release that an @ chord waits for. It belongs to the chord, so no window
@@ -268,6 +271,12 @@ static void chain_changed(struct shale_hkd_state *hkd) {
 	struct shale_server *server = wl_container_of(hkd, server, hkd);
 	hkd->chain_changes++;
 	shale_events_mark(server, SHALE_EVENTS_SESSION);
+}
+
+static void start_chain_timeout(struct shale_server *server) {
+	wl_event_source_timer_update(
+	    server->hkd.chain_timeout,
+	    shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
 }
 
 static void reset_chain(struct shale_hkd_state *hkd) {
@@ -534,6 +543,13 @@ void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym) 
 	}
 }
 
+/* Shift, Ctrl, AltGr, Caps Lock and so on: the ranges of IsModifierKey() in Xutil.h. */
+static bool is_modifier(xkb_keysym_t keysym) {
+	return (keysym >= XKB_KEY_Shift_L && keysym <= XKB_KEY_Hyper_R) ||
+	       (keysym >= XKB_KEY_ISO_Lock && keysym <= XKB_KEY_ISO_Level5_Lock) ||
+	       keysym == XKB_KEY_Mode_switch || keysym == XKB_KEY_Num_Lock;
+}
+
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay) {
 	struct shale_hkd_state *hkd = &server->hkd;
@@ -619,13 +635,11 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		hkd->candidate_count = count;
 		hkd->depth = 1;
 		chain_changed(hkd);
-		wl_event_source_timer_update(
-		    hkd->chain_timeout,
-		    shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
+		start_chain_timeout(server);
 		return true;
 	}
 
-	if (!released && keysym == XKB_KEY_Escape && modifiers == 0) {
+	if (!released && keysym == XKB_KEY_Escape && without_locks(modifiers) == 0) {
 		reset_chain(hkd);
 		return true;
 	}
@@ -651,11 +665,20 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 
 	if (next_count == 0) {
 		free((void *)next);
+		/* The next chord can start with a modifier, which is no key of the chain: the
+		 * window gets it, and the time for the next key starts again. */
+		bool modifier = is_modifier(keysym);
+		if (modifier && !was_locked) {
+			start_chain_timeout(server);
+		}
 		for (int i = 0; i < base_count; i++) {
 			if (press_of_release_chord(&base[i]->chords[check_depth], modifiers,
 						   released, keysym, out_replay)) {
 				return true;
 			}
+		}
+		if (modifier) {
+			return false;
 		}
 		if (was_locked) {
 			return true;
@@ -716,9 +739,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		hkd->candidates = next;
 		hkd->candidate_count = next_count;
 		hkd->depth = check_depth + 1;
-		wl_event_source_timer_update(
-		    hkd->chain_timeout,
-		    shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
+		start_chain_timeout(server);
 	}
 	return true;
 }

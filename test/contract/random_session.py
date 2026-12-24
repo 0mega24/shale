@@ -211,7 +211,7 @@ class Walk:
         self.lister('list')
         config = {'loads': self.loads, 'errors': [], 'error_count': 0}
         return (sorted(w.name for w in self.windows.values() if w.in_scratchpad),
-                {'locked': self.locker is not None, 'idle': None, 'chord': None, 'config': config}, sorted(self.lister.events))
+                {'locked': self.locker is not None, 'xwayland_hangs': 0, 'idle': None, 'chord': None, 'config': config}, sorted(self.lister.events))
 
     def has(self):
         windows = self.session.state().windows.values()

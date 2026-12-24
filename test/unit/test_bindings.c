@@ -241,6 +241,14 @@ static void test_one_shot_chain(void) {
 	 * second chord. Those releases must leave the pending chain intact. */
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, true, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_Super_L, true, &replay));
+	/* So must a modifier, which the window gets as without a chain. */
+	const xkb_keysym_t modifiers[] = {
+	    XKB_KEY_Shift_R,	      XKB_KEY_Control_L,  XKB_KEY_Alt_L,
+	    XKB_KEY_Super_L,	      XKB_KEY_Caps_Lock,  XKB_KEY_Num_Lock,
+	    XKB_KEY_ISO_Level3_Shift, XKB_KEY_Mode_switch};
+	for (size_t i = 0; i < sizeof(modifiers) / sizeof(modifiers[0]); i++) {
+		CHECK(!shale_bindings_handle_key(&server, 0, modifiers[i], false, &replay));
+	}
 	CHECK(server.hkd.depth == 1);
 
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));

@@ -658,6 +658,9 @@ void shale_xwayland_new_buffer(struct shale_server *server, struct wlr_xwayland_
 void shale_xwayland_hold_press(struct shale_server *server);
 void shale_xwayland_end_hold(struct shale_server *server);
 
+/* xwayland_watch.c */
+void shale_xwayland_watch(struct shale_server *server);
+
 /* xwayland_order.c */
 /* In the coordinates of the layout. */
 void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height);

@@ -255,6 +255,7 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	(void)was;
 	struct shale_session_record *r = shale_records_add(now, 1);
 	r->locked = server->session_locked && server->session_lock_acknowledged;
+	r->x11_hangs = server->x11_hangs;
 	r->idle_stage = server->idle.current_stage;
 	r->chain_changes = server->hkd.chain_changes;
 	r->config_changes = server->config_loads + server->config_call_errors;
@@ -388,6 +389,7 @@ static const struct shale_record_field stack_fields[] = {
 
 static const struct shale_record_field session_fields[] = {
     FIELD(session, locked, BOOL),
+    NAMED(session, x11_hangs, NUMBER, "xwayland_hangs"),
     NAMED(session, idle_stage, IDLE, "idle"),
     NAMED(session, chain_changes, CHORD, "chord"),
     NAMED(session, config_changes, CONFIG, "config"),

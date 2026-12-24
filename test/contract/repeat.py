@@ -107,3 +107,4 @@ with Stage() as stage:
             stage.hand('key', str(key), '0')
         stage.key(ESC)  # out of the table
         stage.ipc('overview', 'close')
+        stage.still()  # until its last frame it takes the keys

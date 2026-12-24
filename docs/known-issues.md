@@ -28,9 +28,12 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
   (`wake_xwm` in `src/window/xwayland.c`). Remove that when wlroots reads the queue itself.
-- **A stopped Xwayland can hold shale.** The xwm of wlroots waits for the answer of X inside the handling of an event, for
-  a new window or property (`xcb_get_property_reply` in `xwm_handle_property_notify`, `xwayland/xwm.c`). If Xwayland hangs
-  at that moment, shale stands until it goes on or ends. A press that waits for X does not: it goes out after 2 s.
+- **An Xwayland that hangs holds shale for 10 to 12 s.** The xwm of wlroots waits for the answer of X inside the handling
+  of an event, for a new window or property (`xcb_get_property_reply` in `xwm_handle_property_notify`, `xwayland/xwm.c`),
+  and for room when its socket is full. shale then ends Xwayland with all X11 programs, and the rest goes on
+  ([architecture](architecture.md#x11-windows)). A press that waits for X goes out after 2 s. Not covered are the few
+  milliseconds in which the xwm starts: `xwm_get_resources` does not check the answer of xfixes, so an Xwayland that ends
+  there takes shale with it, and one that hangs there holds it.
 - **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts). While no cursor shows on its plane,
   wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
   a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip

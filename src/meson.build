@@ -136,6 +136,7 @@ shale_lib_sources = files(
   'window/xwayland_hold.c',
   'window/xwayland_order.c',
   'window/xwayland_surface.c',
+  'window/xwayland_watch.c',
 ) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated + wlroots_generated
 
 shale_deps = [
