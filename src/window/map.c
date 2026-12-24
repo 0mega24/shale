@@ -229,7 +229,7 @@ static struct shale_monitor *map_monitor(struct shale_toplevel *toplevel) {
 /* The subspace where the window opens. NULL on a blank monitor. */
 static struct shale_subspace *map_subspace(struct shale_toplevel *toplevel) {
 	const struct shale_monitor *m = map_monitor(toplevel);
-	struct shale_subspace *dest = m != NULL ? m->subspace : NULL;
+	struct shale_subspace *dest = m != NULL ? shale_monitor_subspace(m) : NULL;
 	char subspace[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "workspace", subspace,
 				    sizeof(subspace))) {

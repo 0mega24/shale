@@ -94,16 +94,14 @@ struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
 	struct shale_monitor seen = {.rectangle = rect};
 	cache_output_identity(&seen, wlr_output);
 	struct shale_monitor *m = shale_placement_connect(server, &seen);
-	shale_monitor_set_rect(server, m, rect);
+	m->rectangle = rect;
 	m->usable_rectangle = (struct wlr_box){0};
-	output->monitor_resumed = m->session_suspended;
 	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
 	bool named_by_connector = m->connector[0] == '\0' || strcmp(m->name, m->connector) == 0;
 	cache_output_identity(m, wlr_output);
 	if (named_by_connector) {
 		snprintf(m->name, sizeof(m->name), "%s", m->connector);
 	}
-	m->session_suspended = false;
 	m->output = output;
 	output->monitor = m;
 	shale_monitor_set_listed(server, m, true);
@@ -121,11 +119,27 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
 }
 
 struct shale_subspace *shale_focused_subspace(struct shale_server *server) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	if (m == NULL) {
-		return NULL;
+	if (server->model.now.focus_monitor == 0) { /* no monitor is here */
+		return shale_placement_subspace(server, server->model.now.focus_subspace);
 	}
-	return m->subspace;
+	return shale_monitor_subspace(shale_focused_monitor(server));
+}
+
+static const struct shale_arrangement *arrangement_of(const struct shale_monitor *m) {
+	return &m->server->model.now;
+}
+
+struct shale_subspace *shale_monitor_subspace(const struct shale_monitor *m) {
+	return m->core_monitor == 0
+		   ? NULL
+		   : shale_placement_subspace(
+			 m->server,
+			 arrangement_of(m)->monitors[shale_id_row(m->core_monitor)].subspace);
+}
+
+void shale_monitor_set_usable(struct shale_monitor *m, struct wlr_box usable) {
+	m->usable_rectangle = usable;
+	shale_placement_measure(m->server, m);
 }
 
 /* Adjacent monitor in `dir`: overlapping spans first, then the nearest edge. */
@@ -206,7 +220,9 @@ void shale_monitor_press(struct shale_server *server, double lx, double ly) {
 }
 
 bool shale_subspace_shown(const struct shale_subspace *d) {
-	return d != NULL && d->monitor != NULL && (d->beside || d->monitor->subspace == d);
+	return d != NULL && d->monitor != NULL &&
+	       shale_core_subspace_find(&d->monitor->server->model, d->id) != NULL &&
+	       arrangement_of(d->monitor)->subspaces[shale_id_row(d->id)].visible;
 }
 
 struct shale_subspace *shale_subspace_neighbour(struct shale_server *server,
@@ -224,16 +240,19 @@ struct shale_subspace *shale_subspace_neighbour(struct shale_server *server,
 
 struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx, double ly) {
 	struct shale_monitor *m = shale_monitor_at(server, lx, ly);
-	if (m == NULL || m->subspace == NULL) {
+	struct shale_subspace *best = m != NULL ? shale_monitor_subspace(m) : NULL;
+	if (best == NULL) {
 		return m != NULL ? &m->blank : NULL;
 	}
-	struct shale_subspace *best = m->subspace;
+	struct wlr_box best_area = shale_subspace_layout_rect(best);
 	/* The area of one without a tiled window is the whole monitor, below the other ones. */
 	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		if (wlr_box_contains_point(&d->area, lx, ly) && shale_subspace_shown(d) &&
-		    (!wlr_box_contains_point(&best->area, lx, ly) ||
-		     d->area.width * d->area.height < best->area.width * best->area.height)) {
+		struct wlr_box area = shale_subspace_layout_rect(d);
+		if (shale_subspace_shown(d) && wlr_box_contains_point(&area, lx, ly) &&
+		    (!wlr_box_contains_point(&best_area, lx, ly) ||
+		     area.width * area.height < best_area.width * best_area.height)) {
 			best = d;
+			best_area = area;
 		}
 	}
 	return best;
@@ -291,8 +310,13 @@ struct wlr_box shale_subspace_layout_rect(struct shale_subspace *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
-	if (!wlr_box_empty(&d->area)) {
-		return d->area;
+	if (shale_core_subspace_find(&d->monitor->server->model, d->id) != NULL) {
+		const struct shale_core_subspace_place *place =
+		    &arrangement_of(d->monitor)->subspaces[shale_id_row(d->id)];
+		if (place->monitor != 0) {
+			return (struct wlr_box){place->area.x, place->area.y, place->area.width,
+						place->area.height};
+		}
 	}
 	if (d->monitor->usable_rectangle.width > 0 && d->monitor->usable_rectangle.height > 0) {
 		return d->monitor->usable_rectangle;
@@ -368,9 +392,11 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 	box->y = clamp_axis(box->y, box->height, r.y, r.y + r.height);
 }
 
-/* A suspended monitor counts as live: its output comes back when the session resumes. */
+/* Also without an output while the console shows another session: that comes back. */
 bool shale_monitor_live(const struct shale_monitor *m) {
-	return m != NULL && (m->output != NULL || m->session_suspended);
+	const struct shale_core_monitor *monitor =
+	    m != NULL ? shale_core_monitor_find(&m->server->model, m->core_monitor) : NULL;
+	return monitor != NULL && monitor->connected;
 }
 
 struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t) {
@@ -388,12 +414,8 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 	return shale_monitor_live(m) ? m : NULL;
 }
 
-void shale_monitor_place(struct shale_server *server, struct shale_monitor *m) {
+void shale_monitor_place(struct shale_server *server) {
 	shale_placement_update(server);
-	/* A window that opened while no monitor was here is not drawn yet. */
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		shale_subspace_set_visible(server, d, d->drawn);
-	}
 	shale_refocus(server);
 }
 
@@ -401,7 +423,7 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
 	struct shale_monitor *m = shale_monitor_attach_output(server, output, name, rect);
-	shale_monitor_place(server, m);
+	shale_monitor_place(server);
 	return m;
 }
 
@@ -431,8 +453,8 @@ bool shale_subspace_show(struct shale_server *server, struct shale_subspace *d) 
 }
 
 bool shale_subspace_focus(struct shale_server *server, struct shale_subspace *d) {
-	bool focused =
-	    shale_subspace_shown(d) && server->mon == d->monitor && d->monitor->subspace == d;
+	bool focused = shale_subspace_shown(d) && server->mon == d->monitor &&
+		       shale_focused_subspace(server) == d;
 	if (!shale_subspace_show(server, d)) {
 		return false;
 	}
@@ -475,7 +497,7 @@ static void swap_floating(struct shale_server *server, struct shale_subspace *a,
 }
 
 static void redraw(struct shale_server *server, struct shale_subspace *d) {
-	shale_subspace_set_visible(server, d, d->drawn);
+	shale_subspace_set_visible(server, d, shale_subspace_shown(d));
 	shale_for_each_part(part, server, d) {
 		shale_events_mark_window(shale_placement_window(server, part.window));
 	}

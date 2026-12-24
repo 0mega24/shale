@@ -234,8 +234,9 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 		r->window = toplevel->id;
 	}
 	r->monitor = live_monitor(server->mon);
-	if (r->monitor != 0 && server->mon->subspace != NULL) {
-		r->subspace = server->mon->subspace->id;
+	const struct shale_subspace *d = shale_focused_subspace(server);
+	if (r->monitor != 0 && d != NULL) {
+		r->subspace = d->id;
 	}
 }
 

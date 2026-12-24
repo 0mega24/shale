@@ -35,15 +35,12 @@ struct shale_monitor {
 
 	struct wlr_box rectangle;
 	struct wlr_box usable_rectangle;
-	struct shale_output *output;
-	bool session_suspended;
+	struct shale_output *output; /* NULL: it is away, or the console shows another session */
 
-	shale_id core_monitor; /* of core; 0 = server->nowhere */
-	struct wl_list known;  /* server->known_monitors */
-	bool listed;	       /* in server->mon_head: it is live, or has subspaces */
-	bool shares;	       /* it shows more than one subspace */
-	bool rearranged;
-	struct shale_subspace *subspace; /* where a new window goes. NULL: the monitor is blank */
+	shale_id core_monitor;		 /* of core; 0 = server->nowhere */
+	struct wl_list known;		 /* server->known_monitors */
+	bool listed;			 /* in server->mon_head: it is live, or has subspaces */
+	struct shale_subspace *subspace; /* the one of core, for src/render/ */
 	struct shale_subspace blank;	 /* then this is the target of a drop there */
 	struct shale_subspace *subspace_head;
 	struct shale_subspace *subspace_tail;
@@ -126,7 +123,6 @@ struct shale_output {
 	uint32_t lock_commit_seq;
 	bool lock_frame_pending;
 	bool lock_presented;
-	bool monitor_resumed;
 	struct wlr_scene_rect *power_overlay;
 	struct shale_animation_state power_animation;
 	bool power_off_pending;
@@ -287,9 +283,12 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 				  struct wlr_box *box);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
-/* A monitor shows it now. Do not compare with monitor->subspace, which is where a new window goes.
- */
+/* A monitor shows it now, maybe beside another one. */
 bool shale_subspace_shown(const struct shale_subspace *d);
+/* Where a window goes that is sent to the monitor. NULL: it is blank. */
+struct shale_subspace *shale_monitor_subspace(const struct shale_monitor *m);
+/* What panels leave free of it. */
+void shale_monitor_set_usable(struct shale_monitor *m, struct wlr_box usable);
 /* The next or the previous one of its monitor, or NULL. After the last one, and after NULL, comes
  * the first one that is not open yet. */
 struct shale_subspace *shale_subspace_neighbour(struct shale_server *server,
@@ -303,8 +302,8 @@ struct wlr_box shale_subspace_full_rect(struct shale_subspace *d);
 struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
 						  struct shale_output *output, const char *name,
 						  struct wlr_box rect);
-/* With the size and the name from the config: m gets its subspaces. */
-void shale_monitor_place(struct shale_server *server, struct shale_monitor *m);
+/* With the size and the name from the config: it gets its subspaces. */
+void shale_monitor_place(struct shale_server *server);
 /* Both. */
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,

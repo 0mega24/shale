@@ -10,7 +10,7 @@ struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, ui
 		return NULL;
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->subspace == NULL && m->blank.id == id) {
+		if (m->blank.id == id && shale_monitor_subspace(m) == NULL) {
 			return &m->blank;
 		}
 		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
@@ -224,12 +224,7 @@ void shale_focus_sync(struct shale_server *server) {
 		return;
 	}
 	server->mon = m;
-	struct shale_subspace *d = shale_placement_focused_subspace(server);
-	if (d != NULL && d->monitor == m && d->beside) {
-		m->subspace->beside = true;
-		d->beside = false;
-		m->subspace = d;
-	}
+	m->subspace = shale_monitor_subspace(m);
 	shale_model_store_focus(&server->model);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }

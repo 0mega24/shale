@@ -77,7 +77,7 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 		return;
 	}
 	if (bound_here) {
-		shale_monitor_place(server, output->monitor);
+		shale_monitor_place(server);
 	}
 	shale_output_update_monitor_rect(server, output);
 }

@@ -431,7 +431,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 		shale_placement_measure(server, m);
 	}
 	shale_tree_sync(server);
-	if (m == NULL || m->subspace == NULL) {
+	if (m == NULL || shale_monitor_subspace(m) == NULL) {
 		shale_feedback_update(server);
 		shale_scratchpad_place(server); /* a blank monitor can have one */
 		return;

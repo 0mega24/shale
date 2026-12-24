@@ -17,14 +17,11 @@
 void shale_output_reconcile_session_resume(struct shale_server *server) {
 	server->session_resume_idle = NULL;
 
-	/* Recreated outputs clear session_suspended; remaining entries
-	 * represent physical removals that occurred while the VT was inactive.
-	 */
+	/* A connected monitor without an output now left while another console was active. */
 	struct shale_monitor *monitor = server->mon_head;
 	while (monitor != NULL) {
 		struct shale_monitor *next = monitor->next;
-		if (monitor->session_suspended && monitor->output == NULL) {
-			monitor->session_suspended = false;
+		if (monitor->output == NULL && shale_monitor_live(monitor)) {
 			shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_info("session resume: monitor %s did not "
 				       "return; applying "
@@ -88,7 +85,7 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 	shale_monitor_set_listed(server, output->monitor, true);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
-	output->monitor->usable_rectangle = output->monitor->rectangle;
+	shale_monitor_set_usable(output->monitor, output->monitor->rectangle);
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_output_management_update(server);
@@ -128,7 +125,6 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 			 * logical monitors; resume reconciliation handles
 			 * missing connectors. */
 			monitor->output = NULL;
-			monitor->session_suspended = true;
 			shale_events_mark(output->server,
 					  SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_debug("output %s suspended; preserving monitor %s",
@@ -242,16 +238,12 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_fx_blur_output_create(output);
 
 	if (output->monitor != NULL) {
-		shale_monitor_place(server, output->monitor);
+		shale_monitor_place(server);
 	}
 
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_session_lock_output_update(output);
-	if (output->monitor != NULL && output->monitor_resumed) {
-		shale_log_debug("output %s resumed on preserved monitor %s", wlr_output->name,
-				output->monitor->identity);
-	}
 	shale_mirror_reconcile(server);
 	/* A default-profile output may never call the reconfiguration path.
 	 * Publish it immediately so newly bound output managers see heads. */

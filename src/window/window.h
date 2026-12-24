@@ -84,13 +84,9 @@ struct shale_subspace {
 	char name[64];
 	struct wl_list line; /* server->subspaces, in the order of the config */
 	uint32_t order;
-	struct shale_monitor *home; /* the one that it goes back to, or NULL */
-	struct shale_monitor *monitor, *came_from;
+	struct shale_monitor *monitor; /* where it is, or else its home */
 	struct shale_subspace *prev;
 	struct shale_subspace *next;
-	bool beside;	     /* shown next to monitor->subspace: both are of one workspace */
-	bool drawn;	     /* its windows are visible */
-	struct wlr_box area; /* its part of the monitor, or empty: all of it */
 };
 
 /* One subspace, from a workspace() line of the config. */
@@ -404,9 +400,8 @@ void shale_placement_measure(struct shale_server *server, struct shale_monitor *
 /* The ones that had the focus before, or NULL. */
 struct shale_monitor *shale_placement_last_monitor(struct shale_server *server);
 struct shale_subspace *shale_placement_last_subspace(struct shale_server *server);
-/* The monitor and the subspace that have the focus in core. NULL: no monitor has an output. */
+/* The monitor that has the focus in core. NULL: no monitor has an output. */
 struct shale_monitor *shale_placement_focused(struct shale_server *server);
-struct shale_subspace *shale_placement_focused_subspace(struct shale_server *server);
 /* Core gives the focus to it, and it shows. The keyboard comes after that, in focus.c. */
 void shale_placement_focus_subspace(struct shale_server *server, struct shale_subspace *d);
 void shale_placement_focus_window(struct shale_toplevel *toplevel);

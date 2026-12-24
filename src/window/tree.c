@@ -420,9 +420,11 @@ struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server
 	}
 	struct shale_toplevel *window = shale_placement_window(server, target.window);
 	struct shale_monitor *m = shale_placement_monitor(server, target.monitor);
-	if (window == NULL && m != NULL &&
-	    (m->subspace == NULL || !shale_subspace_shows_tiles(server, m->subspace))) {
-		*empty = m->subspace != NULL ? m->subspace : &m->blank;
+	if (window == NULL && m != NULL) {
+		struct shale_subspace *d = shale_monitor_subspace(m);
+		if (d == NULL || !shale_subspace_shows_tiles(server, d)) {
+			*empty = d != NULL ? d : &m->blank;
+		}
 	}
 	return window;
 }
