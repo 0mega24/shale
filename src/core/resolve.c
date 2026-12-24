@@ -505,10 +505,14 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	const struct shale_core_monitor *monitor = newest_monitor(model);
 	const struct shale_window *focus = shale_window_find(model, model->focus);
 	if (monitor == NULL) {
-		/* Nothing is visible, so a new window joins the last focused one. */
-		result->focus_subspace = focus != NULL && focus->subspace != 0
-					     ? focus->subspace
-					     : shale_core_subspace_find_for(model, result, 0, 0);
+		/* Nothing is visible, so a new window opens where the focus was. */
+		if (shale_core_subspace_find(model, model->focus_subspace) != NULL) {
+			result->focus_subspace = model->focus_subspace;
+		} else if (focus != NULL && focus->subspace != 0) {
+			result->focus_subspace = focus->subspace;
+		} else {
+			result->focus_subspace = shale_core_subspace_find_for(model, result, 0, 0);
+		}
 		return;
 	}
 	result->focus_monitor = monitor->id;
@@ -587,13 +591,17 @@ static shale_id waiting_subspace(const struct shale_model *model,
 	return best != NULL ? best->id : 0;
 }
 
-/* The subspace that would have the focus on each monitor. */
+/* The subspace that would have the focus on each monitor. While all are away, the last focused one
+ * has the one that a new window joins, also a guest. */
 static void place_targets(const struct shale_model *model, struct shale_arrangement *result) {
+	shale_id last = result->focus_monitor == 0 ? shale_core_monitor_find_newest(model) : 0;
 	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
 		struct shale_core_monitor_place *shown =
 		    &result->monitors[shale_id_row(monitor->id)];
 		if (!monitor->connected) {
-			shown->subspace = waiting_subspace(model, result, monitor->id);
+			shown->subspace = monitor->id == last
+					      ? result->focus_subspace
+					      : waiting_subspace(model, result, monitor->id);
 			continue;
 		}
 		if (shown->workspace == 0) {

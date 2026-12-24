@@ -119,7 +119,7 @@ void shale_workspace_swipe_start(struct shale_server *server, bool forward) {
 	    .cuts = wl_list_length(&server->outputs) > 1,
 	    .hides_covered = server->scene->WLR_PRIVATE.calculate_visibility,
 	    .monitor = m,
-	    .target = target != 0 ? target : 0,
+	    .target = target,
 	    .fingers = {.distance = shale_monitor_box(server, m).width, .open = target != 0},
 	};
 	/* A window that slides over the edge would hide what is below it on the next monitor too,

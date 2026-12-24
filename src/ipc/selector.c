@@ -80,8 +80,7 @@ static bool part_is_visible(struct shale_server *server, struct shale_part part)
 }
 
 static struct shale_part chosen_part(struct shale_server *server) {
-	shale_id subspace = shale_focused_subspace(server);
-	return shale_core_subspace_find_chosen(&server->model, subspace != 0 ? subspace : 0);
+	return shale_core_subspace_find_chosen(&server->model, shale_focused_subspace(server));
 }
 
 static struct shale_part focused_part(struct shale_server *server) {

@@ -570,8 +570,8 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_topl
 struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server,
 						     struct shale_toplevel *toplevel,
 						     enum shale_dir dir, shale_id *empty);
-/* The window goes to the subspace that m shows, or to a new one there. False: m has a tile now, or
- * is away. */
+/* The window goes to the subspace that m shows, or to a new one there. When m is away, to the one
+ * that waits for it. False: a tile is there now, or m is away and none waits. */
 bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
 				shale_id m);
 /* From a color of the config to one for a scene rect, which is premultiplied. Once for a color. */

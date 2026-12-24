@@ -825,8 +825,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (scope_d != 0) {
 		d = scope_d;
 	}
-	struct shale_part scope_node =
-	    shale_core_subspace_find_root(&server->model, d != 0 ? d : 0);
+	struct shale_part scope_node = shale_core_subspace_find_root(&server->model, d);
 	if (cmd->has_n_sel) {
 		scope_node = ipc_selector_resolve_part(server, &cmd->n_sel);
 		shale_id node_d = shale_part_subspace(server, scope_node);

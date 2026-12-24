@@ -315,6 +315,10 @@ static void check_focus(const struct shale_model *model) {
 		}
 	}
 	CHECK((now->focus_monitor != 0) == connected);
+	const struct shale_core_monitor_place *last =
+	    &now->monitors[shale_id_row(shale_core_monitor_find_newest(model))];
+	/* A connected one can be blank. */
+	CHECK(last->subspace == now->focus_subspace || (connected && last->workspace == 0));
 	if (now->focus != 0) {
 		CHECK(shale_window_find(model, now->focus) != NULL);
 		CHECK(now->windows[shale_id_row(now->focus)].visible);

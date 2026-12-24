@@ -1814,6 +1814,15 @@ static const struct test_case PLACE_CASES[] = {
      "reload 4b-moves; plug reference; target reference 4/reference; unplug reference; target "
      "reference 4/reference; target primary 4/primary",
      "primary 4"},
+    {"while all are away, the last focused one has the focused subspace, also a guest", "desktop",
+     "unplug reference; unplug secondary; show 6; open a; unplug primary; target primary "
+     "6/secondary; open b; "
+     "target primary 6/secondary; plug primary",
+     "primary 6: a 0,0 500x600, *b 500,0 500x600"},
+    {"also when it is empty", "desktop",
+     "unplug reference; unplug secondary; show 6; unplug primary; target primary 6/secondary; open "
+     "b; plug primary",
+     "primary 6: *b 0,0 1000x600"},
 
     /* the monitor that a subspace goes back to */
     {"home is the first choice, also while it is away", "desktop",
