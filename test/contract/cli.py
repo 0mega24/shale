@@ -10,6 +10,7 @@ import tempfile
 import threading
 
 SHALE, SHALEC = os.environ['SHALE_BIN'], os.environ['SHALEC_BIN']
+FULL = '{"type":"full","revision":1}\n'
 HELLO = '{"type":"hello","protocol":2,"version":"0"}\n{"type":"a word of a later version"}\n'
 OUTPUT = 'é "\\\t\n' * 100000
 UNREAD = object()  # the peer closes before it has read the request, which breaks the connection
@@ -24,7 +25,8 @@ LINES = [
     ([SHALEC, '--help'], 0, 'usage: ', '$'),
     ([SHALEC, '--version'], 0, r'shalec \d+\.\d+\.\d+\n$', '$'),
     ([SHALEC], 2, '$', 'usage: '),
-    ([SHALEC, 'watch', 'more'], 2, '$', '.*watch takes no arguments'),
+    ([SHALEC, 'watch', 'more'], 2, '$', '.*watch takes only --once'),
+    ([SHALEC, 'watch', '--once', 'more'], 2, '$', '.*watch takes only --once'),
     ([SHALEC, 'query', '-M'], 1, '$', 'connect: '),  # nobody listens yet
     (['env', '-u', 'SHALE_STREAM', '-u', 'XDG_RUNTIME_DIR', SHALEC, 'query', '-M'], 1, '$', '.*XDG_RUNTIME_DIR is not set'),
 ]
@@ -52,6 +54,9 @@ ANSWERS = [
     (['watch'], HELLO, 0, HELLO, ''),
     (['watch'], '{"type":"error","message":"too many"}\n', 1, '{"type":"error","message":"too many"}\n', ''),
     (['watch'], UNREAD, 1, HELLO, 'Connection reset'),
+    (['watch', '--once'], HELLO + FULL + '{"type":"patch"}\n', 0, FULL, ''),
+    (['watch', '--once'], '{"type":"error","message":"too many"}\n', 1, '{"type":"error","message":"too many"}\n', ''),
+    (['watch', '--once'], HELLO, 1, '', 'closed before the answer'),
 ]
 
 
@@ -92,7 +97,7 @@ def main():
                     other.connect(path)
             peer.join(20)
             sent = json.loads(got[0]) if got[0] else None
-            want = {'type': 'watch'} if words == ['watch'] else {'type': 'do', 'args': words}
+            want = {'type': 'watch'} if words[0] == 'watch' else {'type': 'do', 'args': words}
             if answer in (None, UNREAD):
                 want = None
             if (run.returncode, run.stdout.decode(), sent) != (status, output, want) or errors not in run.stderr.decode() or run.stderr and not errors:

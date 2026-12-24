@@ -53,11 +53,20 @@ static const char *text_of(yyjson_val *message, const char *key) {
 	return text != NULL ? text : "";
 }
 
+enum request { COMMAND, WATCH, WATCH_ONCE };
+
 /* Prints a line of the state. The exit status when it is the last one, else -1. */
-static int print_line(const char *line, yyjson_val *message) {
+static int print_line(const char *line, yyjson_val *message, enum request request) {
+	bool failed = has_type(message, "error");
+	if (request == WATCH_ONCE && !failed && !has_type(message, "full")) {
+		return -1;
+	}
 	fputs(line, stdout);
 	fflush(stdout);
-	return has_type(message, "error") ? 1 : -1;
+	if (failed) {
+		return 1;
+	}
+	return request == WATCH_ONCE ? 0 : -1;
 }
 
 /* Prints the answer to the command. The exit status, or -1 when the line is not the answer. */
@@ -79,13 +88,13 @@ static int print_answer(yyjson_val *message) {
 
 /* Sends the request and prints what comes back: each line of a watch until shale ends, or one
  * answer. Returns the exit status. */
-static int talk(const char *request, size_t length, bool watches) {
+static int talk(const char *text, size_t length, enum request request) {
 	int fd = connect_to_shale();
 	if (fd < 0) {
 		return 1;
 	}
 	/* When this fails, shale has closed the connection, and the lines below have the reason. */
-	(void)!send(fd, request, length, MSG_NOSIGNAL);
+	(void)!send(fd, text, length, MSG_NOSIGNAL);
 	FILE *stream = fdopen(fd, "r");
 	if (stream == NULL) {
 		perror("fdopen");
@@ -99,13 +108,14 @@ static int talk(const char *request, size_t length, bool watches) {
 	while (status < 0 && (n = getline(&line, &capacity, stream)) > 0) {
 		yyjson_doc *doc = yyjson_read(line, (size_t)n, 0);
 		yyjson_val *message = yyjson_doc_get_root(doc);
-		status = watches ? print_line(line, message) : print_answer(message);
+		status =
+		    request == COMMAND ? print_answer(message) : print_line(line, message, request);
 		yyjson_doc_free(doc);
 	}
 	if (status < 0 && ferror(stream)) {
 		perror("read");
 		status = 1;
-	} else if (status < 0 && !watches) {
+	} else if (status < 0 && request != WATCH) {
 		fprintf(stderr, "shalec: connection closed before the answer\n");
 		status = 1;
 	}
@@ -140,7 +150,7 @@ static int run_command(int argc, char **argv) {
 	} else if (length > STREAM_MAX_LINE) {
 		fprintf(stderr, "shalec: the command is longer than 65535 bytes\n");
 	} else {
-		status = talk(request, length, false);
+		status = talk(request, length, COMMAND);
 	}
 	free(request);
 	return status;
@@ -158,6 +168,7 @@ int main(int argc, char **argv) {
 		       "rule wm\n"
 		       "          overview scratchpad lua\n"
 		       "watch prints the state and each change, one JSON object on a line.\n"
+		       "watch --once prints the state and ends.\n"
 		       "See the shale IPC reference for each subject's "
 		       "flags.\n"
 		       "  -h, --help     show this help\n"
@@ -171,12 +182,13 @@ int main(int argc, char **argv) {
 	}
 
 	if (strcmp(argv[1], "watch") == 0) {
-		if (argc > 2) {
-			fprintf(stderr, "%s: watch takes no arguments\n", argv[0]);
+		bool once = argc == 3 && strcmp(argv[2], "--once") == 0;
+		if (argc > 2 && !once) {
+			fprintf(stderr, "%s: watch takes only --once\n", argv[0]);
 			return 2;
 		}
 		static const char request[] = "{\"type\":\"watch\"}\n";
-		return talk(request, sizeof(request) - 1, true);
+		return talk(request, sizeof(request) - 1, once ? WATCH_ONCE : WATCH);
 	}
 	return run_command(argc - 1, argv + 1);
 }
