@@ -65,7 +65,8 @@ FOCUS = [
     ('a monitor gives the focus to its window', f'open a; {SECOND}; focus -; {THERE}; {FIRST}; focus a; {HERE}; '
      f'ipc rule -a f monitor=HEADLESS-2 state=floating; open f; focus a; {SECOND}; focus f; {FIRST}; focus a; {SECOND}; open t; {FIRST}; '
      f'focus a; {SECOND}; focus t; node f -f; {FIRST}; focus a; {SECOND}; focus f'),
-    ('an open overview keeps the keyboard', f'open a; ipc overview open; {SECOND}; {THERE}; focus a; ipc overview close'),
+    ('an open overview does not keep the keyboard', f'open a; ipc overview open; {SECOND}; {THERE}; focus -; {FIRST}; focus a; '
+     f'node a -m HEADLESS-2; {HERE}; focus -; ipc overview close; {HERE}; focus -; {SECOND}; focus a'),
     ('its workspace is hidden', 'lines side:2 home:1 far:1; open a; ipc subspace home -s far; focus -; ipc subspace far -s home; '
      'focus a; lines side:2 home:2 far:1; focus -'),
 ]
