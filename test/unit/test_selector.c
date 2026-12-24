@@ -49,7 +49,7 @@ static void build_grid(struct shale_server *server) {
 	static struct shale_output output;
 	output = (struct shale_output){0};
 	wl_list_insert(&server->outputs, &output.link);
-	shale_monitor_bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
+	bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
 	shale_tree_insert_receptacle(server);
 	shale_tree_split_leaf_even(server, SHALE_EAST, leaf(server, 0), 2);
 	shale_tree_split_leaf_even(server, SHALE_SOUTH, leaf(server, 1), 2);
@@ -148,8 +148,7 @@ static void test_directional_crosses_active_monitors(void) {
 	build_grid(&server);
 	struct shale_output output = {0};
 	wl_list_insert(&server.outputs, &output.link);
-	shale_id right =
-	    shale_monitor_bind_output(&server, &output, "B", (struct wlr_box){200, 0, 200, 200});
+	shale_id right = bind_output(&server, &output, "B", (struct wlr_box){200, 0, 200, 200});
 	struct shale_toplevel east;
 	init_window(&server, &east);
 	shale_tree_insert_toplevel_on_subspace(&server, &east,
@@ -299,8 +298,8 @@ static void test_monitor_qualified_subspace_selector(void) {
 	shale_id left = server.mon;
 	struct shale_output out_right = {0};
 	wl_list_insert(&server.outputs, &out_right.link);
-	shale_id right = shale_monitor_bind_output(&server, &out_right, "desk-right",
-						   (struct wlr_box){200, 0, 200, 200});
+	shale_id right =
+	    bind_output(&server, &out_right, "desk-right", (struct wlr_box){200, 0, 200, 200});
 	shale_id right_two = shale_monitor_subspace(&server, right);
 	shale_id left_three = shale_monitor_subspace(&server, left);
 	rename_workspace(&server, left_three, "3");

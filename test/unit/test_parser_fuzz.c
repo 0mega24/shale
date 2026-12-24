@@ -176,7 +176,7 @@ static void setup_server(void) {
 	set_lines(&server, "main any; web any");
 	static struct shale_output output;
 	wl_list_insert(&server.outputs, &output.link);
-	shale_monitor_bind_output(&server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 100});
+	bind_output(&server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 100});
 	shale_tree_insert_receptacle(&server);
 	shale_tree_insert_receptacle(&server);
 }

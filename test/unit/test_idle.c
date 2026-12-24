@@ -5,6 +5,7 @@
 #include <wlr/backend/headless.h>
 #include <wlr/types/wlr_output_layout.h>
 
+#include "lines.h"
 #include "shale.h"
 #include "render/fx/scene.h"
 
@@ -56,7 +57,7 @@ int main(void) {
 	wl_list_init(&server.popups);
 	shale_scratchpad_init(&server);
 	shale_placement_init(&server);
-	shale_monitor_bind_output(&server, &output, "A", (struct wlr_box){0, 0, 120, 80});
+	bind_output(&server, &output, "A", (struct wlr_box){0, 0, 120, 80});
 
 	stage(&server, "dim");
 	REQUIRE(server.idle.dim_overlay != NULL);

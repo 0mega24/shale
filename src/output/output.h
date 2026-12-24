@@ -278,9 +278,6 @@ shale_id shale_monitor_attach_output(struct shale_server *server, struct shale_o
 				     const char *name, struct wlr_box rect);
 /* With the size and the name from the config: it gets its subspaces. */
 void shale_monitors_place(struct shale_server *server);
-/* Both. */
-shale_id shale_monitor_bind_output(struct shale_server *server, struct shale_output *output,
-				   const char *name, struct wlr_box rect);
 void shale_monitor_unbind_output(struct shale_server *server, shale_id m);
 bool shale_monitor_live(const struct shale_server *server, shale_id m);
 /* The live monitor that shows t, or 0. */
