@@ -506,7 +506,8 @@ shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, sh
 
 bool shale_node_has_room(const struct shale_model *model, shale_id subspace, shale_id cell,
 			 bool stacked) {
-	struct shale_box area = model->now.subspaces[shale_id_row(subspace)].area;
+	struct shale_box area =
+	    shale_subspace_measure(&model->now.subspaces[shale_id_row(subspace)]);
 	struct shale_box box = model->now.nodes[shale_id_row(cell)].box;
 	const struct shale_subspace *owner = shale_subspace_find(model, subspace);
 	return shale_box_extent(box, stacked) >= shale_subspace_min_size(owner, area, stacked) * 2;
@@ -728,7 +729,8 @@ bool shale_node_split_even(struct shale_model *model, shale_id id, enum shale_di
 	bool stacked = shale_direction_is_stacked(side);
 	bool first = shale_direction_is_first(side);
 	int minimum = shale_subspace_min_size(
-	    subspace, model->now.subspaces[shale_id_row(subspace->id)].area, stacked);
+	    subspace, shale_subspace_measure(&model->now.subspaces[shale_id_row(subspace->id)]),
+	    stacked);
 	const struct shale_node_place *place = &model->now.nodes[shale_id_row(id)];
 	int extent = shale_box_extent(space ? place->preselection : place->box, stacked);
 	if (extent / count < (minimum > 1 ? minimum : 1) ||
@@ -863,7 +865,8 @@ bool shale_node_move_edge(struct shale_model *model, shale_id id, bool stacked, 
 	}
 	const struct shale_node_place *nodes = model->now.nodes;
 	const struct shale_node *split = shale_node_find(model, node->parent);
-	struct shale_box area = model->now.subspaces[shale_id_row(owner->id)].area;
+	struct shale_box area =
+	    shale_subspace_measure(&model->now.subspaces[shale_id_row(owner->id)]);
 	int minimum = shale_subspace_min_size(owner, area, split->stacked);
 	int size = shale_box_extent(nodes[shale_id_row(id)].box, split->stacked);
 	int both = size + shale_box_extent(nodes[shale_id_row(next->id)].box, split->stacked);

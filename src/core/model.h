@@ -114,12 +114,21 @@ struct shale_subspace_settings {
 	bool spans;			   /* the monitors of its workspace are one for the user */
 };
 
+/* What a subspace knows of its place in a row: nothing that is still true, or what its monitor
+ * showed last, there with the newest window, or where the user holds it. The highest one counts. */
+enum shale_kept { SHALE_KEPT_OLD, SHALE_KEPT_SHOWN, SHALE_KEPT_NEWEST, SHALE_KEPT_HELD };
+
 /* A layout can be larger than its subspace, which then shows a part of it. What has this cell, in
  * scroll a column, has its left side at x, a share of the subspace. It moves from there as far as
- * it must. While `rests` is the newest window, it is enough that it is partly in view. */
+ * it must. While `rests` is the newest window, it is enough that it is partly in view, in the
+ * layout that the user moved the view in. A row over several monitors then does not move at all. */
 struct shale_scroll {
 	shale_id cell, rests;
+	enum shale_subspace_layout rests_in;
 	double x;
+	enum shale_kept kept;
+	shale_id monitor;	 /* that showed its part of the row, 0 = none */
+	int rank;		 /* in a row over several monitors, while one of them is away */
 	double plane_x, plane_y; /* canvas: where its plane begins, from the corner of the view */
 	int view_width, view_height; /* of the view that the shares are exact for */
 };
@@ -157,7 +166,8 @@ struct shale_window {
 	bool hidden;	     /* not visible until the user focuses it. It keeps its cell */
 	bool sticky;	     /* while it floats: visible on every workspace of its monitor */
 	uint64_t fullscreen; /* model clock; 0 = no. It returns to the mode, the cell and the box */
-	struct shale_box box; /* floating, relative to the monitor; width 0 = default */
+	shale_id fullscreen_monitor; /* a row can move on, and it stays there */
+	struct shale_box box;	     /* floating, relative to the monitor; width 0 = default */
 	int box_monitor_width, box_monitor_height; /* the monitor size it was set on */
 	uint64_t opened, focused;		   /* model clock */
 	double width;		/* of its column, on the way from one cell to the next one */
@@ -199,6 +209,18 @@ struct shale_monitor_place {
 	shale_id subspace;
 };
 
+/* With layout.span one row of columns goes over the monitors of its workspace, and each of its
+ * subspaces has the same values here. Alone it is a row over one. `along` is the way from the left
+ * side of the first monitor that shows it, as if the next one began where that one ends. */
+struct shale_span_place {
+	shale_id lead;	  /* the subspace that stands for all of them */
+	shale_id monitor; /* its own; while all of them are away, the one that it waits for */
+	bool visible;	  /* a monitor shows it, maybe not its own */
+	int unit;	  /* the width of a column is a share of this */
+	int from;	  /* along: where the part of its own monitor begins */
+	struct shale_box all, view; /* scroll: the row, and what of it is in view, both along */
+};
+
 struct shale_subspace_place {
 	shale_id monitor; /* 0 = parked */
 	int preference;	  /* 0 = its best choice; higher is further down its list */
@@ -207,6 +229,7 @@ struct shale_subspace_place {
 	bool arranged;	  /* the function of the layout gave the boxes, not the tree */
 	shale_id monocle; /* the window that monocle shows */
 	int origin_x, origin_y; /* canvas: where its plane begins */
+	struct shale_span_place span;
 	struct shale_box area;
 };
 
@@ -222,6 +245,9 @@ struct shale_node_place {
 	struct shale_box preselection;
 	struct shale_box content; /* of a cell: its box without the preselected space */
 	int cells; /* cells with space in or below this node: tiled windows and empty cells */
+	int along; /* of a column, as these: its left side */
+	bool in_view;
+	shale_id monitor; /* out of view: the one that is nearest to it */
 };
 
 /* Where everything is. The arrays are indexed with shale_id_row(). Gaps and borders are not in the
@@ -451,6 +477,10 @@ bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id sec
 /* The function is the name of a layout of the config, else NULL. */
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
 			       enum shale_subspace_layout layout, const char *function);
+/* Resolves model->now. All functions that change something do it at their end, but for the next
+ * one. */
+void shale_model_update(struct shale_model *model);
+/* An update must follow, one for all subspaces: else the parts of a row differ for a moment. */
 bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 				 struct shale_subspace_settings settings);
 bool shale_subspace_rotate_windows(struct shale_model *model, shale_id id, bool forward);
@@ -581,11 +611,24 @@ bool shale_node_set_column_width(struct shale_model *model, shale_id id, double 
  * subspace that shows whole windows. False: the layout is not one of them. */
 bool shale_subspace_find_scroll(const struct shale_model *model, shale_id id, struct shale_box *all,
 				struct shale_box *view);
+/* The same in the layout, for one monitor: with one row over several of them, its columns there. */
+bool shale_subspace_find_part(const struct shale_model *model, shale_id id, shale_id monitor,
+			      struct shale_box *all, struct shale_box *view);
+/* Both have their windows in one row, or are the same one. */
+bool shale_subspace_shares_row(const struct shale_model *model, shale_id a, shale_id b);
+/* The next one of its row, from left to right. After 0 comes the first one. */
+shale_id shale_subspace_next_beside(const struct shale_model *model, shale_id id, shale_id after);
+/* The one of its row that is on the monitor, else itself. */
+shale_id shale_subspace_find_beside(const struct shale_model *model, shale_id id, shale_id monitor);
+/* Where the left side of a column would be if the row went so far to the right, and on which
+ * monitor. */
+int shale_row_find_place(const struct shale_model *model, shale_id column, int by,
+			 shale_id *monitor);
+/* Canvas. How far the view can go: a part of the plane with windows stays in view. */
+void shale_subspace_limit_view(const struct shale_model *model, shale_id id, int *right, int *down);
 /* Canvas. Moves the view over the plane, by pixels, as far as there are windows. When the window
  * with the focus is then out of view, the one nearest to the middle gets it. Without one in view
  * none has it. */
-/* How far that would be: a part of the plane with windows stays in view. */
-void shale_subspace_limit_view(const struct shale_model *model, shale_id id, int *right, int *down);
 bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right, int down);
 /* Canvas. Moves one side of a window, outward when delta is positive. The windows in the way go on
  * as far as they must. */

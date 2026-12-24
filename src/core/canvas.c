@@ -189,6 +189,20 @@ bool shale_canvas_settle(struct shale_model *model) {
 	return settled;
 }
 
+/* A row over several monitors can have the cell on another one than that of its subspace. */
+static struct shale_box view_of_cell(const struct shale_model *model,
+				     const struct shale_subspace *subspace, shale_id cell) {
+	const struct shale_span_place *span =
+	    &model->now.subspaces[shale_id_row(subspace->id)].span;
+	const struct shale_node_place *column =
+	    &model->now.nodes[shale_id_row(shale_node_find_column(model, cell)->id)];
+	if (span->unit == 0) {
+		return view_now(model, subspace);
+	}
+	return (struct shale_box){column->box.x - column->along + span->from, column->box.y,
+				  span->unit, span->view.height};
+}
+
 void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspace) {
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (lies_on(window, subspace->id)) { /* also a hidden one */
@@ -196,7 +210,6 @@ void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspa
 		}
 	}
 	/* The first time, so nothing moves. What has no box now, or a tiny one, is as a new one. */
-	const struct shale_box view = view_now(model, subspace);
 	subspace->scroll.plane_x = subspace->scroll.plane_y = 0;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_node_place *cell = &model->now.nodes[shale_id_row(window->node)];
@@ -204,6 +217,7 @@ void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspa
 		    !shale_window_has_space(window)) {
 			continue;
 		}
+		const struct shale_box view = view_of_cell(model, subspace, window->node);
 		const struct shale_spot spot = {(double)(cell->content.x - view.x) / view.width,
 						(double)(cell->content.y - view.y) / view.height,
 						(double)cell->content.width / view.width,
@@ -288,7 +302,7 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_subs
 	struct shale_box plane = {view.x + (int)lround(subspace->scroll.plane_x * view.width),
 				  view.y + (int)lround(subspace->scroll.plane_y * view.height), 0,
 				  0};
-	if (newest != NULL && newest->spot.width != 0 && subspace->scroll.rests != newest->id) {
+	if (newest != NULL && newest->spot.width != 0 && !shale_scroll_rests(subspace, newest)) {
 		shale_scroll_follow(&plane, box_on_plane(newest->spot, view), view, false);
 	}
 	keep_in_view(model, subspace->id, view, &plane);
@@ -331,9 +345,9 @@ void shale_canvas_pass_rest(struct shale_model *model, const struct shale_window
 		return;
 	}
 	const struct shale_window *newest = shale_row_newest(model, subspace);
-	if (newest != NULL && subspace->scroll.rests == newest->id &&
+	if (shale_scroll_rests(subspace, newest) &&
 	    model->now.windows[shale_id_row(window->id)].visible) {
-		subspace->scroll.rests = window->id;
+		shale_scroll_set_rest(subspace, window);
 	}
 }
 
@@ -501,7 +515,7 @@ bool shale_window_move_side(struct shale_model *model, shale_id id, enum shale_d
 	/* The view stays, unless this pushed the window with the focus out of it. */
 	const struct shale_window *newest = shale_row_newest(model, subspace);
 	bool seen = newest != NULL && spots_overlap(newest->spot, shown_part(model, subspace));
-	subspace->scroll.rests = seen ? newest->id : 0;
+	shale_scroll_set_rest(subspace, seen ? newest : NULL);
 	shale_model_update(model);
 	return true;
 }
@@ -627,7 +641,7 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 	const struct shale_spot part = shown_part(model, subspace); /* the shares can be rounded */
 	subspace->scroll.plane_x = -part.x - (double)right / view.width;
 	subspace->scroll.plane_y = -part.y - (double)down / view.height;
-	subspace->scroll.rests = newest != NULL ? newest->id : 0;
+	shale_scroll_set_rest(subspace, newest);
 	const struct shale_window *focus = shale_window_find(model, model->focus);
 	shale_model_update(model);
 	place = &model->now.subspaces[shale_id_row(id)];

@@ -63,11 +63,11 @@ static bool toplevel_visible(struct shale_toplevel *toplevel) {
 		return false;
 	}
 	struct shale_server *server = toplevel->server;
-	shale_id subspace = shale_toplevel_subspace(toplevel);
 	const struct shale_output *output =
-	    shale_monitor_output(server, shale_subspace_monitor(server, subspace));
-	if (subspace != 0 && (!shale_subspace_shown(server, subspace) || output == NULL ||
-			      !output->wlr_output->enabled)) {
+	    shale_monitor_output(server, shale_toplevel_monitor(server, toplevel));
+	if (shale_toplevel_subspace(toplevel) != 0 &&
+	    (!shale_toplevel_workspace_shown(toplevel) || output == NULL ||
+	     !output->wlr_output->enabled)) {
 		return false;
 	}
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;

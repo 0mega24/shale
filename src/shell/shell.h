@@ -101,6 +101,7 @@ struct shale_layer_surface {
 	char animation_profile_override[64];
 	bool unmapping;
 	struct wlr_box covered;
+	bool waits; /* its client set something, and gets a size as the answer */
 	bool arrangement_cached;
 	struct wlr_layer_surface_v1_state cached_arrangement;
 	struct wlr_output *cached_output;

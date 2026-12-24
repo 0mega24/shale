@@ -32,7 +32,7 @@ void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	shale_output_schedule_all_frames(top->server);
 }
 bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
-	shale_id d = shale_toplevel_subspace(top);
+	shale_id d = shale_toplevel_place(top);
 	if (!d) {
 		return false;
 	}
@@ -86,8 +86,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 				shale_window_set_mode(model, top->id, top->maximize_restore_mode);
 				shale_window_set_fullscreen(model, top->id, true);
 			}
-			shale_tree_relayout_monitor(top->server,
-						    shale_subspace_monitor(top->server, d));
+			shale_tree_relayout_subspace(top->server, d);
 		} else if (top->maximize_restore_mode != SHALE_WINDOW_FLOATING) {
 			shale_tree_tile_toplevel(top->server, top, top->maximize_restore_mode);
 		} else {

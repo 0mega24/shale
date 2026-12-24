@@ -142,8 +142,7 @@ static void process_tiled_resize(struct shale_server *server) {
 						 shale_node_edge(&server->model, edge, i == 1));
 		}
 	}
-	shale_tree_relayout_monitor(
-	    server, shale_subspace_monitor(server, shale_toplevel_subspace(toplevel)));
+	shale_tree_relayout_subspace(server, shale_toplevel_subspace(toplevel));
 }
 
 bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {

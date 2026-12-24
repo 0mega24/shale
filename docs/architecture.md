@@ -231,6 +231,12 @@ its space back.
 are as ever. A subspace keeps one column and the place of its left side, and core moves the row from there as far as the
 window with the newest focus needs. So a change of the layout, an unplug or a move loses nothing.
 
+**One row over several monitors.** With `layout.span` the subspaces of a workspace are members of one row (`core/span.c`), and each keeps
+its own tree. What the user sees is a list of parts, one for each monitor that shows the workspace, and `along` is the way over them as if
+they touched. Core places the columns along it and gives each the monitor with most of it. So a window has a monitor of its own, and
+`shale_toplevel_place` names the subspace there: take the area, the gaps and the limits from that one, and from the subspace of the window
+only its tree. Each member keeps the first column that its monitor shows, so each part finds its place again by itself.
+
 **The canvas.** With the layout `canvas` each tiled window has a spot of its own (`core/canvas.c`): its place and size on a plane, as
 shares of the view. The subspace keeps where the plane begins, and core moves it as far as the window with the newest focus needs,
 until the user moves the view. No two spots overlap. The tree stays beside it and nothing on the canvas reads its order, so each

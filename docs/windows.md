@@ -98,7 +98,7 @@ workspace can have it alone: `config_for("web", "layout.mode", "scroll")`.
 - The column with the focus is always whole in view, and the row moves only as far as it must for that. With
   `focus_follows_pointer` a column that is partly in view gets the focus and stays where it is, until a click or a key.
 - A column that is wholly out of view draws nothing. One that is partly in view ends at the edge of the subspace: nothing of
-  it shows on the next monitor. A menu can lie over that edge, but while the row moves it ends at the edge of the monitor.
+  it shows on the next monitor, unless [one row](#one-row-over-several-monitors) goes over both. A menu can lie over that edge, but while the row moves it ends at the edge of the monitor.
 - `node -f west` and `east` go along the row, and `node -v west` and `east` move a window along it: one that is alone in its
   column passes the next column, and one of several gets a column of its own.
 - `node -D SEL north` or `south`, or a drag to the upper or lower edge of a window, puts a window into a column. A drag to the
@@ -110,6 +110,25 @@ workspace can have it alone: `config_for("web", "layout.mode", "scroll")`.
 - In the Overview a small workspace shows its whole row, scaled to fit.
 - `subspace -l scroll` and `subspace -l tiled` change the layout of one subspace. The windows of a column are tiled as ever, and
   no change of the layout loses a window or its place.
+
+### One row over several monitors
+
+With `layout.span` the monitors that show a workspace show one row, and each of them a part of it:
+`config_for("web", "layout.mode", "scroll")` and `config_for("web", "layout.span", true)`. The row goes on from the right side of one
+monitor to the left side of the next one, in the order in which they stand.
+
+- The column with the focus is always whole on one monitor. Another one can lie over the bezel, and each monitor then shows its half.
+- `node -f west` and `east`, `node -v` and three fingers go along the whole row, and all its monitors move at once. A new window opens
+  at the right of the focused one, also when the next monitor is empty.
+- When one of the monitors shows another workspace, or is unplugged, the others keep what they show. The columns that were there stay in
+  the row, out of view, and the focus or the fingers bring them in. When the monitor is back, it shows its part again.
+- At the end of the row three fingers change the workspace of the focused monitor only.
+- A width is a share of the narrowest monitor of the workspace, so that each column fits on each of them.
+- Fullscreen covers the monitor where the column was. A floating window stays on its monitor.
+- A column over the bezel has the scale of the monitor with most of it, and is less sharp on the other one when that has another scale.
+- Only monitors with the same top and the same height in the layout have one row. Others have a row each, as without `layout.span`, and
+  so has a [canvas](#the-canvas). When a monitor gets another height, the row breaks in two, and a column over the bezel ends at the
+  monitor of its own part.
 
 ## The canvas
 

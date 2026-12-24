@@ -98,7 +98,7 @@ static void apply(struct shale_lua_pending *pending) {
 	shale_model_set_arrange(&server->model, arranges ? shale_lua_arrange : NULL, pending);
 	shale_lua_apply_pending(pending);
 	if (arranges || did) {
-		shale_tree_relayout(server);
+		shale_placement_relayout(server);
 	}
 	shale_lua_drop_items(&pending->keeps, -1);
 	pending->live = NULL;

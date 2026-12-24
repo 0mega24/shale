@@ -338,6 +338,9 @@ struct shale_whole_buffer {
 bool shale_scene_buffer_get_whole(struct wlr_scene_buffer *buffer,
 				  struct shale_whole_buffer *whole);
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
+/* For wlr_scene_node_for_each_buffer, with the server: emits outputs_update again when several
+ * monitors show the buffer. wlroots does so only when that changes. */
+void shale_scene_buffer_tell_outputs(struct wlr_scene_buffer *buffer, int x, int y, void *data);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
 /* share: the hold of this copy on its buffer does not count. */
 void shale_scene_buffer_share_texture(struct wlr_scene_buffer *copy, bool share);

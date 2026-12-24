@@ -13,7 +13,7 @@ static int clamp_corner_radius(int radius, struct shale_isize size);
  * those intact and clip all content against one window boundary instead. */
 struct content_surface {
 	struct wlr_addon addon;
-	struct wl_listener commit;
+	struct wl_listener commit, outputs_update;
 	struct shale_toplevel *toplevel;
 	struct wlr_scene_buffer *buffer;
 	wlr_scene_buffer_point_accepts_input_func_t accepts_input;
@@ -29,6 +29,7 @@ struct content_surface {
 static void content_surface_destroy(struct wlr_addon *addon) {
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	wl_list_remove(&content->commit.link);
+	wl_list_remove(&content->outputs_update.link);
 	wlr_addon_finish(addon);
 	free(content);
 }
@@ -101,9 +102,9 @@ static struct wlr_box rest_filled_box(struct shale_toplevel *toplevel,
 
 /* What of the monitors the window may be drawn on, in the layout. False: all. A tile ends at the
  * edges of its monitor, with its shadow, a row of columns at the left and right edge of its
- * subspace, and a canvas at all four. A floating window has limits only while the fingers move its
- * workspace, or while it moves out of a row. This is the only place that says it, for the picture,
- * the input and the recordings. */
+ * subspace or of the last one that it goes over, and a canvas at all four. A floating window has
+ * limits only while the fingers move its workspace, or while it moves out of a row. This is the
+ * only place that says it, for the picture, the input and the recordings. */
 bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wlr_box *limits) {
 	const struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
@@ -114,16 +115,21 @@ bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wl
 	if (!tile && !slides && !leaves) {
 		return false;
 	}
-	*limits = shale_monitor_box(server, shale_subspace_monitor(server, d));
+	const shale_id m = toplevel->slide.active	 ? toplevel->slide.monitor
+			   : toplevel->slide.leaves != 0 ? toplevel->slide.leaves
+							 : shale_toplevel_monitor(server, toplevel);
+	*limits = shale_monitor_box(server, m);
 	if (wlr_box_empty(limits)) {
 		return false; /* no monitor shows it */
 	}
 	if (row && !shale_toplevel_is_fullscreen(toplevel)) {
-		struct wlr_box area = shale_subspace_layout_rect(server, d);
-		/* The fingers move the subspace, or only the row in it. */
-		area.x += server->workspace_swipe.row == 0 ? toplevel->slide.x : 0;
-		int left = max_int(limits->x, area.x);
-		int right = min_int(limits->x + limits->width, area.x + area.width);
+		struct wlr_box area = shale_row_view(server, d, m);
+		int left = area.x, right = area.x + area.width;
+		if (slides &&
+		    server->workspace_swipe.row == 0) { /* the subspace moves, not its row */
+			left = max_int(limits->x, left + toplevel->slide.x);
+			right = min_int(limits->x + limits->width, right + toplevel->slide.x);
+		}
 		limits->x = left;
 		limits->width = positive_or_zero(right - left);
 		if (shale_subspace_is_canvas(server, d)) {
@@ -314,6 +320,37 @@ struct content_transform_ctx {
 	struct wlr_box limits; /* from the corner of the tree of the window */
 };
 
+/* wlroots gives a surface the largest scale of the monitors that show it, and the frames of the
+ * fastest one. A column over the edge is on the monitor with most of it, so for its client that is
+ * the only one. The core names it when the row is at rest: while it moves nothing changes. */
+static void outputs_update(struct wl_listener *listener, void *data) {
+	const struct content_surface *content = wl_container_of(listener, content, outputs_update);
+	const struct shale_toplevel *toplevel = content->toplevel;
+	const struct shale_server *server = toplevel->server;
+	struct wlr_scene_outputs_update_event *event = data;
+	if (!shale_toplevel_is_tiled(toplevel) ||
+	    !shale_subspace_scrolls(server, shale_toplevel_subspace(toplevel))) {
+		return;
+	}
+	const struct shale_output *own =
+	    shale_monitor_output(server, shale_toplevel_monitor(server, toplevel));
+	for (size_t i = 0; own != NULL && i < event->size; i++) {
+		if (event->active[i] == own->scene_output) {
+			event->active[0] = own->scene_output;
+			event->size = 1;
+		}
+	}
+}
+
+void shale_toplevel_tell_monitor(struct shale_toplevel *toplevel) {
+	shale_id m = shale_toplevel_monitor(toplevel->server, toplevel);
+	if (m != toplevel->told_monitor && toplevel->content_tree != NULL) {
+		toplevel->told_monitor = m;
+		wlr_scene_node_for_each_buffer(&toplevel->content_tree->node,
+					       shale_scene_buffer_tell_outputs, toplevel->server);
+	}
+}
+
 static struct content_surface *content_surface_get(struct shale_toplevel *toplevel,
 						   struct wlr_scene_buffer *buffer,
 						   struct wlr_surface *surface) {
@@ -331,6 +368,8 @@ static struct content_surface *content_surface_get(struct shale_toplevel *toplev
 	wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
 	content->commit.notify = content_committed;
 	wl_signal_add(&surface->events.commit, &content->commit);
+	content->outputs_update.notify = outputs_update; /* before the one of wlroots */
+	wl_list_insert(&buffer->events.outputs_update.listener_list, &content->outputs_update.link);
 	buffer->point_accepts_input = content_accepts_input;
 	return content;
 }

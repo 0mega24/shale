@@ -52,8 +52,10 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
   When the monitor with the focus has a tile, a new tiled window takes an empty monitor of the workspace, the nearest in the order
   of its line, and gets the focus. It opens beside the focus when no monitor is empty, or when you chose its place with a
   preselection or an empty cell. A rule with a monitor or a workspace decides before all this. `node -f DIR` goes over to
-  the next monitor of the workspace, and `node -B` and `subspace -l` act on all of them. No tile lies over a bezel: each monitor has a tree
-  of its own, because monitors differ in size, scale and position, and each tile must stay whole when one of them goes.
+  the next monitor of the workspace, and `node -B` and `subspace -l` act on all of them. Each monitor has a tree
+  of its own, because monitors differ in size, scale and position, and each tile must stay whole when one of them goes. So no tile
+  lies over a bezel, but for a column of the layout `scroll`: there [one row](windows.md#one-row-over-several-monitors) goes over all of
+  the monitors, and a new window opens beside the focus.
 - **The order** of the lines is the order of the workspaces.
 - **The same name twice** adds subspaces. Two subspaces of a workspace that start with the same monitor are an error.
 - **A reload** matches a subspace by its workspace and the text of its first monitor, and keeps the windows, the layout and the
@@ -73,6 +75,7 @@ config{["animation.workspace"] = "slide"} -- none, slide or fade, for all worksp
   motion. `fade` has the curve of `show` too. A slide starts slowly and ends slowly.
 - The focus, the bars and the event stream change at once, and only the picture takes its time. The next key goes on from what is on the
   screen, with the speed that it has. A click, a tap or a pen ends a slide, so it goes to a window at its place.
+- Of [one row over several monitors](windows.md#one-row-over-several-monitors) only the part on the monitor that changes slides or fades.
 - Sticky windows and scratchpads stay. Hidden windows get no frames once the motion has ended.
 - A lock, the overview, an unplug and the start of a swipe end a slide at once.
 

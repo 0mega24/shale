@@ -284,10 +284,40 @@ static bool has_chosen_place(const struct shale_model *model,
 	       shale_node_find_waiting(model, subspace->root) != 0;
 }
 
+shale_id shale_span_find_entry(struct shale_model *model, shale_id id,
+			       const struct shale_window *window) {
+	const struct shale_arrangement *now = &model->now;
+	const struct shale_subspace_place *place = &now->subspaces[shale_id_row(id)];
+	const struct shale_window *newest = NULL;
+	if (!shale_subspace_is_joined(model, now, id)) {
+		return id;
+	}
+	shale_for_each(struct shale_window, other, &model->windows) {
+		const struct shale_window_place *at = &now->windows[shale_id_row(other->id)];
+		if (other != window && other->node != 0 && shale_window_has_space(other) &&
+		    at->visible && at->monitor == place->monitor &&
+		    now->subspaces[shale_id_row(other->subspace)].span.lead == place->span.lead &&
+		    (newest == NULL || other->focused > newest->focused)) {
+			newest = other;
+		}
+	}
+	struct shale_subspace *entry =
+	    shale_subspace_find(model, newest != NULL ? newest->subspace : 0);
+	if (entry == NULL || (!has_chosen_place(model, entry) &&
+			      has_chosen_place(model, shale_subspace_find(model, id)))) {
+		return id;
+	}
+	if (!has_chosen_place(model, entry)) {
+		entry->cell = newest->node;
+	}
+	return entry->id;
+}
+
 shale_id shale_subspace_find_for_tile(const struct shale_model *model, shale_id id,
 				      shale_seen_fn is_seen, const void *data) {
 	const struct shale_subspace *from = shale_subspace_find(model, id), *best = NULL;
 	if (from == NULL || !from->settings.spans || has_chosen_place(model, from) ||
+	    shale_subspace_is_joined(model, &model->now, id) ||
 	    !has_tile(model, model->now.subspaces[shale_id_row(id)].monitor)) {
 		return id;
 	}
@@ -324,7 +354,6 @@ static bool take_layout(struct shale_model *model, struct shale_subspace *subspa
 		shale_canvas_enter(model, subspace);
 	}
 	subspace->layout = layout;
-	subspace->scroll.rests = 0; /* it was the view of the other layout */
 	if (other) {
 		shale_text_copy(subspace->function, sizeof(subspace->function), function);
 		memset(subspace->shares, 0, sizeof(subspace->shares));
@@ -363,7 +392,6 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 		take_layout(model, subspace, settings.layout, settings.function);
 	}
 	subspace->settings = settings;
-	shale_model_update(model);
 	return true;
 }
 

@@ -127,7 +127,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
-| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while its subspace is parked |
+| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while no monitor is there for it. In [one row over several monitors](#one-row-over-several-monitors) the monitor can be another one than that of the subspace |
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
 | `fullscreen`, `maximized` | |
@@ -181,6 +181,21 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 Shale draws no letters: a shell puts them in the boxes. Shale draws the preview, in the step `edge` alone, on the box of
 `space`. These keys work too and are not in `next`: the arrows as `h` to `l`, `Enter` as `space`, `BackSpace` for the step
 `target` again, `Escape` for the end.
+
+### One row over several monitors
+
+With `layout.span` and the layout `scroll` one row of columns goes over the monitors of a workspace
+([windows.md](windows.md#one-row-over-several-monitors)). For a client three things are different then:
+
+- Each monitor that shows the workspace has a subspace of its own with `shown: true`, as ever. A window keeps the subspace of its tree,
+  and that can be on another monitor, or have `shown: false`, while the window is visible. So take the place of a window only from its
+  `monitor` and `visible`, never from the monitor of its subspace. The `subspace` of the focus is that of the focused monitor, and need
+  not be the one of the focused window.
+- The `monitor` of a window is the one with most of its column, and the left one at exactly half and half. A column that is out of view
+  has the nearest monitor that shows the row. A floating window has the monitor of its subspace, and a fullscreen one the monitor that it
+  covers. All this is the place at rest: a swipe changes no `box` and no `monitor` until the fingers let go, and then one patch has all
+  windows that moved.
+- In the Overview each monitor shows its own part of the row. A window has one card, on the panel of its `monitor`.
 
 ## Rules for a client
 

@@ -47,6 +47,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   next monitor, and a balance or a layout is for all of them.
 - The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
   monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
+- With `layout.span` the layout `scroll` is one row over all monitors of a workspace, if they have the same top and height: the focus, a
+  move and three fingers go along the whole row, and each monitor shows its part. When a monitor goes or shows another workspace, the
+  others keep what they show. In the event stream the `monitor` of a window can then be another one than that of its `subspace`.
 - The layout `canvas` (`layout.mode`, `subspace -l canvas`): the windows of a subspace lie on a plane without an end, and it shows a part
   of it. A new window touches the focused one and moves no other. The view follows the focus, and three fingers (`gestures.follow`), a
   drag to the edge or `subspace -v DX DY` move it in each direction. `canvas.width` and `canvas.height` are the size of a new window.
@@ -106,9 +109,13 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A bar or a panel gets its size once, and again when it changes. Each other one that opened sent it again, a Qt shell drew all of its
+  windows for that, and it could stand still for a second when the Overview opened.
 - A menu in a row of columns no longer shows on the next monitor for a moment when its row stops and its program answers late.
 - In HDR no wrong dots can stay at round corners and window edges after HDR starts, a new mode or a reset of the GPU.
+- A window that a rule floats no longer takes a tile for a moment when it opens, which moved a row of columns.
 - A row of columns and a canvas are at the same pixel again when their monitor goes and comes back.
+- After another layout and back, a row of columns and a canvas show the same part again.
 - `node -z` on a window of another monitor no longer keeps the row under the focus from coming in view at the next `node -f`.
 - A tap in the Overview does what a click does. A tap or a pen on a bar that takes the keyboard on demand gives it the keyboard.
 - A pen press that goes on over another window keeps its coordinates, and a drag by finger starts at the finger.

@@ -171,6 +171,14 @@ static int count_cells(const struct shale_model *model, struct shale_arrangement
 	return count;
 }
 
+/* Of those with one row it stands for all that are on the monitor. */
+static bool is_first_there(const struct shale_model *model, const struct shale_arrangement *result,
+			   const struct shale_subspace *subspace) {
+	const struct shale_subspace_place *place = &result->subspaces[shale_id_row(subspace->id)];
+	return shale_span_member_on(model, result, place->span.lead, place->monitor) ==
+	       subspace->id;
+}
+
 /* 3. The subspaces of one workspace share the monitor along its longer side. One without a tiled
  * window takes no space while another one has some. */
 static void share_monitor(const struct shale_model *model, struct shale_arrangement *result,
@@ -179,19 +187,29 @@ static void share_monitor(const struct shale_model *model, struct shale_arrangem
 	place->takes_space = true;
 	place->area = PARKED_AREA;
 	if (place->monitor == 0) {
+		/* In a row over several monitors it has the size that it comes back to. */
+		if (shale_subspace_is_joined(model, result, subspace->id)) {
+			place->area = shale_span_home(model, result, subspace)->area;
+		}
 		return;
 	}
 	place->area = shale_monitor_find(model, place->monitor)->area;
+	const shale_id first =
+	    shale_span_member_on(model, result, place->span.lead, place->monitor);
+	const uint32_t order = shale_subspace_find(model, first)->order;
 	int index = 0, count = 0;
 	shale_for_each(struct shale_subspace, other, &model->subspaces) {
 		uint32_t row = shale_id_row(other->id);
 		if (used[row] && other->workspace == subspace->workspace &&
-		    result->subspaces[row].monitor == place->monitor) {
-			index += other->order < subspace->order;
+		    result->subspaces[row].monitor == place->monitor &&
+		    result->subspaces[row].span.monitor == place->monitor &&
+		    is_first_there(model, result, other)) {
+			index += other->order < order;
 			count++;
 		}
 	}
-	place->takes_space = count == 0 || used[shale_id_row(subspace->id)];
+	place->takes_space = count == 0 || (used[shale_id_row(subspace->id)] &&
+					    place->span.monitor == place->monitor);
 	if (count == 0 || !place->takes_space) {
 		return;
 	}
@@ -206,6 +224,11 @@ static void share_monitor(const struct shale_model *model, struct shale_arrangem
 		place->area.x += from;
 		place->area.width = to - from;
 	}
+}
+
+struct shale_box shale_subspace_measure(const struct shale_subspace_place *place) {
+	struct shale_box row = {0, 0, place->span.unit, place->span.view.height};
+	return row.width != 0 ? row : place->area;
 }
 
 int shale_subspace_min_size(const struct shale_subspace *subspace, struct shale_box area,
@@ -321,11 +344,9 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 }
 
 /* In scroll the columns have their boxes first, and then each one is a tree. */
-static void tile_row(const struct tiling *tiling, const struct shale_subspace *subspace,
-		     struct shale_box area) {
+static void tile_columns(const struct tiling *tiling, const struct shale_subspace *subspace) {
 	const struct shale_node_place *places = tiling->result->nodes;
 	const struct shale_node *root = shale_node_find(tiling->model, subspace->root);
-	shale_row_place(tiling->model, subspace, area, tiling->result->nodes);
 	if (!shale_node_is_row(root)) {
 		tile_node(tiling, root->id, places[shale_id_row(root->id)].box);
 		return;
@@ -408,15 +429,43 @@ static shale_id monocle_window(const struct shale_model *model, shale_id subspac
 	return front != NULL ? front->id : 0;
 }
 
+/* In a row it goes with its column, and a fullscreen one stays on the monitor that it covers. */
+static shale_id find_monitor(const struct shale_model *model, const struct shale_window *window,
+			     const struct shale_arrangement *result) {
+	const struct shale_subspace_place *subspace =
+	    &result->subspaces[shale_id_row(window->subspace)];
+	const struct shale_monitor *covered = shale_monitor_find(model, window->fullscreen_monitor);
+	if (window->fullscreen != 0 && covered != NULL && covered->connected &&
+	    result->subspaces[shale_id_row(shale_span_member_on(model, result, window->subspace,
+								covered->id))]
+		    .monitor == covered->id) {
+		return covered->id;
+	}
+	shale_id found = subspace->monitor;
+	if (window->fullscreen != 0 && found == 0) { /* here nothing depends on the columns */
+		struct shale_span span = shale_span_find(model, result, subspace->span.lead);
+		found = span.part_count > 0 ? span.parts[0].monitor : 0;
+		shale_span_finish(&span);
+	} else if (window->fullscreen == 0 && subspace->span.unit != 0 && window->node != 0 &&
+		   shale_window_has_space(window)) {
+		found = result->nodes[shale_id_row(shale_node_find_column(model, window->node)->id)]
+			    .monitor;
+	}
+	const struct shale_monitor *monitor = shale_monitor_find(model, found);
+	return monitor != NULL && monitor->connected ? monitor->id : 0;
+}
+
 /* 5. Each window gets the box of its mode. The tree gave the tiled ones their cells before. */
 static void place_window(const struct shale_model *model, const struct shale_window *window,
 			 struct shale_arrangement *result) {
 	const struct shale_subspace_place *subspace =
 	    &result->subspaces[shale_id_row(window->subspace)];
-	const struct shale_monitor *monitor = shale_monitor_find(model, subspace->monitor);
 	struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
-	place->monitor = subspace->monitor;
-	place->visible = subspace->visible && !window->hidden;
+	place->monitor = find_monitor(model, window, result);
+	const struct shale_monitor *monitor = shale_monitor_find(model, place->monitor);
+	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
+	place->visible = !window->hidden && monitor != NULL &&
+			 result->monitors[shale_id_row(monitor->id)].workspace == own->workspace;
 	if (window->fullscreen != 0) {
 		place->box = monitor != NULL ? monitor->box : PARKED_AREA;
 		return;
@@ -432,10 +481,9 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->visible = place->visible && subspace->monocle == window->id;
 		place->box = subspace->area;
 	}
-	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
 	if (own->layout == SHALE_LAYOUT_SCROLL && window->node != 0) {
-		place->visible = place->visible && shale_row_shows(model, own, subspace->area,
-								   result->nodes, window->node);
+		const struct shale_node *column = shale_node_find_column(model, window->node);
+		place->visible = place->visible && result->nodes[shale_id_row(column->id)].in_view;
 	}
 	if (own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0) {
 		const struct shale_box view = shale_subspace_view(own, subspace->area);
@@ -500,7 +548,7 @@ static const struct shale_monitor *newest_monitor(const struct shale_model *mode
 
 bool shale_window_is_guest(const struct shale_window *window,
 			   const struct shale_arrangement *arrangement) {
-	return window->subspace != 0 &&
+	return shale_window_follows(window) &&
 	       !arrangement->subspaces[shale_id_row(window->subspace)].visible;
 }
 
@@ -514,7 +562,8 @@ static const struct shale_window *newest_window(const struct shale_model *model,
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
 		if (place->visible && !place->covered && place->monitor == monitor &&
 		    shale_window_is_guest(window, result) == guests &&
-		    (subspace == 0 || window->subspace == subspace) &&
+		    (subspace == 0 || result->subspaces[shale_id_row(window->subspace)].span.lead ==
+					  result->subspaces[shale_id_row(subspace)].span.lead) &&
 		    (newest == NULL || is_newer(model, window, newest))) {
 			newest = window;
 		}
@@ -574,11 +623,15 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 		last = NULL; /* a sticky one has the focus in the subspace where it is seen */
 		newest = NULL;
 	}
-	if (focus != NULL && focus->subspace != 0 &&
-	    result->subspaces[shale_id_row(focus->subspace)].visible) {
-		result->focus_subspace = focus->subspace;
+	shale_id of_focus =
+	    focus != NULL && focus->subspace != 0
+		? shale_span_member_on(model, result, focus->subspace, result->focus_monitor)
+		: 0;
+	if (of_focus != 0 && result->subspaces[shale_id_row(of_focus)].visible) {
+		result->focus_subspace = of_focus;
 	} else if (newest != NULL) {
-		result->focus_subspace = newest->subspace;
+		result->focus_subspace =
+		    shale_span_member_on(model, result, newest->subspace, result->focus_monitor);
 	} else if (last != NULL) {
 		result->focus_subspace = last->id;
 	} else {
@@ -633,7 +686,8 @@ static void place_targets(const struct shale_model *model, struct shale_arrangem
 		if (monitor->id == result->focus_monitor) {
 			shown->subspace = result->focus_subspace;
 		} else if (newest != NULL) {
-			shown->subspace = newest->subspace;
+			shown->subspace =
+			    shale_span_member_on(model, result, newest->subspace, monitor->id);
 		} else {
 			shown->subspace =
 			    shale_subspace_find_for(model, result, shown->workspace, monitor->id);
@@ -658,6 +712,33 @@ static void place_scratch(const struct shale_model *model, struct shale_arrangem
 	}
 }
 
+static void place_rows(const struct shale_model *model, struct shale_arrangement *result) {
+	shale_for_each(struct shale_subspace, lead, &model->subspaces) {
+		if (lead->layout == SHALE_LAYOUT_SCROLL &&
+		    result->subspaces[shale_id_row(lead->id)].span.lead == lead->id) {
+			struct shale_span span = shale_span_find(model, result, lead->id);
+			shale_row_place(model, &span, result);
+			shale_span_finish(&span);
+		}
+	}
+}
+
+/* A row over several monitors is there for each of its subspaces, also for one without a window. */
+static void share_use(const struct shale_model *model, const struct shale_arrangement *result,
+		      bool *used) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		if (subspace->layout != SHALE_LAYOUT_SCROLL || used[shale_id_row(subspace->id)]) {
+			continue;
+		}
+		shale_for_each(struct shale_subspace, other, &model->subspaces) {
+			used[shale_id_row(subspace->id)] |=
+			    used[shale_id_row(other->id)] &&
+			    result->subspaces[shale_id_row(other->id)].span.lead ==
+				result->subspaces[shale_id_row(subspace->id)].span.lead;
+		}
+	}
+}
+
 void shale_arrangement_resolve(const struct shale_model *model, struct shale_arrangement *result) {
 	clear_arrangement(model, result);
 	bool *used = shale_xcalloc(model->subspaces.count, sizeof(*used));
@@ -667,6 +748,8 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		}
 	}
 	place_subspaces(model, result);
+	shale_spans_find(model, result);
+	share_use(model, result, used);
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		count_cells(model, result, subspace->root);
 	}
@@ -682,6 +765,10 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		    place->monitor != 0 &&
 		    result->monitors[shale_id_row(place->monitor)].workspace == subspace->workspace;
 		share_monitor(model, result, subspace, used);
+	}
+	place_rows(model, result);
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		struct shale_subspace_place *place = &result->subspaces[shale_id_row(subspace->id)];
 		if (subspace->layout == SHALE_LAYOUT_MONOCLE) {
 			place->monocle = monocle_window(model, subspace->id);
 		}
@@ -689,11 +776,12 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			shale_canvas_place(model, subspace, place);
 		}
 		if (subspace->root != 0) {
-			struct tiling tiling = {
-			    model, result, shale_subspace_min_size(subspace, place->area, false),
-			    shale_subspace_min_size(subspace, place->area, true)};
+			struct shale_box measure = shale_subspace_measure(place);
+			struct tiling tiling = {model, result,
+						shale_subspace_min_size(subspace, measure, false),
+						shale_subspace_min_size(subspace, measure, true)};
 			if (subspace->layout == SHALE_LAYOUT_SCROLL) {
-				tile_row(&tiling, subspace, place->area);
+				tile_columns(&tiling, subspace);
 			} else {
 				tile_node(&tiling, subspace->root, place->area);
 			}

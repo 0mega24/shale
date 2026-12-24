@@ -13,8 +13,8 @@
 | Address and undefined behavior sanitizer: the unit suite, and a session that must free all it took | `make sanitize` | 1 min | yes |
 | Release build, whose `-O3` finds warnings that the debug build does not | `make build-release` | 25 s | yes |
 | Nix: the modules, the example config, and a login in a virtual machine (needs KVM) | `make nix-check` | 15 s, with the login 100 s | yes; the login when `nix/`, `contrib/` or `src/config/` changes, on main, and each night |
-| All of the above but Nix, the suites on the release build, and the contracts and random walks with sanitizers | `make check-full` | 4 min | each night |
-| A million random steps of the window model, with sanitizers | `make test-core` | 1 min | no |
+| Random steps of the window model: a million with sanitizers, and five million without | `make test-core` | 2 min | each night |
+| All of the above but Nix, the suites on the release build, and the contracts and random walks with sanitizers | `make check-full` | 6 min | each night |
 | Pixels of the blur and the effects, on the GPU of the machine | `make test-render` | 1 min | no |
 | By hand on real hardware | [release checklist](release-checklist.md) | hours | no |
 

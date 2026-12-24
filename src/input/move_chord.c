@@ -61,7 +61,9 @@ static struct wlr_box target_box(const struct shale_toplevel *target) {
 	const struct shale_server *server = target->server;
 	shale_id d = shale_toplevel_subspace(target);
 	return shale_subspace_scrolls(server, d)
-		   ? fit_box_to_bounds(target->box, shale_subspace_layout_rect(server, d))
+		   ? fit_box_to_bounds(
+			 target->box,
+			 shale_row_view(server, d, shale_toplevel_monitor(server, target)))
 		   : target->box;
 }
 

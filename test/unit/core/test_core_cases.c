@@ -27,6 +27,7 @@ static const struct shale_display DISPLAYS[] = {
     {"secondary", "DP-2", {1000, 0, 1000, 600}, {1000, 0, 1000, 600}, true},
     {"reference", "DP-3", {2000, 0, 500, 400}, {2000, 0, 500, 400}, true},
     {"tv", "HDMI-1", {-2000, 0, 1000, 600}, {-2000, 0, 1000, 600}, true},
+    {"narrow", "DP-4", {4000, 0, 800, 600}, {4000, 0, 800, 600}, true},
 };
 
 /* "desktop" and "laptop" are as the two real configs. The others are what a reload can bring. */
@@ -55,6 +56,10 @@ static const struct {
     {"three", "1:primary 2:primary 3:primary"},
     {"renamed", "1:primary 2=9:primary"},
     {"guest", "1:primary,secondary 2:secondary"},
+    {"pair", "1:primary 4:primary 4.b:secondary,primary 6:secondary,primary"},
+    {"wide", "4:primary 4.b:narrow,primary"},
+    {"row3", "4:laptop 4.b:primary 4.c:secondary 8:primary"},
+    {"other", "4:primary 4.b:secondary,reference,primary 4.c:reference,primary"},
     {"guest-any", "1:primary,secondary 2:any"},
     {"guest-first", "1.b:secondary,primary 1.c:reference,primary"},
 };
@@ -1337,6 +1342,16 @@ static void setup(struct shale_model *model, const char *layout) {
 			plug(model, display_for("secondary"), "secondary");
 		}
 		configure(model, layout);
+	} else if (strcmp(layout, "pair") == 0 || strcmp(layout, "wide") == 0 ||
+		   strcmp(layout, "row3") == 0 || strcmp(layout, "other") == 0) {
+		const char *second = layout[0] == 'w' ? "narrow" : "secondary";
+		const char *third = layout[0] == 'r' ? "laptop" : "reference";
+		plug(model, display_for("primary"), "primary");
+		plug(model, display_for(second), second);
+		if (layout[0] == 'r' || layout[0] == 'o') {
+			plug(model, display_for(third), third);
+		}
+		configure(model, layout);
 	} else {
 		struct shale_display display = display_for("primary");
 		if (strcmp(layout, "small") == 0) {
@@ -1377,6 +1392,13 @@ static enum shale_window_mode mode_of(const char *word) {
 }
 
 static bool run_place_step(const struct world *world, char words[5][16], bool *answer);
+
+static bool give_settings(struct shale_model *model, shale_id id,
+			  struct shale_subspace_settings settings) {
+	bool changed = shale_subspace_set_settings(model, id, settings);
+	shale_model_update(model);
+	return changed;
+}
 
 /* Runs one step. False: the model refused it. */
 static bool run_words(struct world *world, char words[5][16]) {
@@ -1473,7 +1495,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		struct shale_subspace_settings settings = subspace->settings;
 		sscanf(words[1], "%dx%d", &settings.min_width, &settings.min_height);
 		sscanf(words[2], "%lfx%lf", &settings.min_width_ratio, &settings.min_height_ratio);
-		return shale_subspace_set_settings(model, focused, settings);
+		return give_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "next-box") == 0) {
 		struct shale_box box;
@@ -1580,7 +1602,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		struct shale_subspace_settings settings = subspace->settings;
 		settings.canvas_width = strtod(words[1], NULL);
 		settings.canvas_height = strtod(words[2], NULL);
-		return shale_subspace_set_settings(model, focused, settings);
+		return give_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "view") == 0) {
 		return shale_subspace_move_view(model, focused, (int)strtol(words[1], NULL, 10),
@@ -1605,10 +1627,23 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_node_set_column_width(model, part_named(world, root, words[1]),
 						   strtod(words[2], NULL));
 	}
+	if (subspace != NULL && strcmp(verb, "span") == 0) { /* the whole workspace, one row */
+		shale_for_each(struct shale_subspace, other_one, &model->subspaces) {
+			struct shale_subspace_settings settings = other_one->settings;
+			settings.row_inset = (int)strtol(words[1], NULL, 10);
+			settings.layout = SHALE_LAYOUT_SCROLL;
+			settings.spans = true;
+			if (other_one->workspace == subspace->workspace) {
+				shale_subspace_set_settings(model, other_one->id, settings);
+			}
+		}
+		shale_model_update(model);
+		return true;
+	}
 	if (subspace != NULL && strcmp(verb, "inset") == 0) {
 		struct shale_subspace_settings settings = subspace->settings;
 		settings.row_inset = (int)strtol(words[1], NULL, 10);
-		return shale_subspace_set_settings(model, focused, settings);
+		return give_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "box") == 0) {
 		struct shale_box box;
@@ -1633,6 +1668,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 		struct shale_display display = display_for(words[1]);
 		if (words[2][0] != '\0') {
 			display.port = words[2];
+		}
+		if (words[3][0] != '\0') {
+			display.box.height = display.area.height = (int)strtol(words[3], NULL, 10);
 		}
 		return plug(model, display, words[1]);
 	}
@@ -2038,6 +2076,141 @@ static const struct test_case SCROLL_CASES[] = {
 };
 
 /* A subspace as a part of a plane without an end. Its view is 1000x600. */
+static const struct test_case SPAN_CASES[] = {
+    {"a row goes on over the next monitor", "pair", "show 4; span; open a; open b; open c; open d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"both views move together", "pair", "show 4; span; open a; open b; open c; open d; open e",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
+     "hidden a"},
+    {"and back to the first one", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; focus a",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, d 1500,0 500x600; "
+     "hidden e"},
+    {"a new window is beside the focus, and not on the empty monitor", "pair",
+     "show 4; span; open a", "primary 4: *a 0,0 500x600; secondary 4"},
+    {"also when its windows are of both trees", "pair",
+     "show 4; open a; go 4/secondary; open b; span; focus a; open c",
+     "primary 4: a 0,0 500x600, *c 500,0 500x600; secondary 4: b 1000,0 500x600"},
+    {"a column can lie over both monitors", "pair",
+     "show 4; span; open a; open b; width a 0.7; open c",
+     "primary 4: a 0,0 700x600, b 700,0 500x600; secondary 4: *c 1200,0 500x600"},
+    {"with half of it on each one it is on the left one", "pair",
+     "show 4; span; open a; open b; width a 0.75; open c",
+     "primary 4: a 0,0 750x600, b 750,0 500x600; secondary 4: *c 1250,0 500x600"},
+    {"but the one with the focus is whole on one", "pair",
+     "show 4; span; open a; open b; width a 0.7; open c; focus b",
+     "primary 4: a -200,0 700x600, *b 500,0 500x600; secondary 4: c 1000,0 500x600"},
+    {"the other monitor shows something else, and this one stays as it is", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; focus c; show 6",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 6; hidden a d e"},
+    {"also when the focus was on the one that goes", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; show 6",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 6; hidden a d e"},
+    {"and when it comes back", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; show 6; go 4/secondary",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
+     "hidden a"},
+    {"the focus still reaches the columns behind", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; show 6; focus d",
+     "primary 4: c 0,0 500x600, *d 500,0 500x600; secondary 6; hidden a b e"},
+    {"the first monitor goes, and the second one stays as it is", "pair",
+     "show 4; span; open a; open b; open c; open d; show 1",
+     "primary 1; secondary 4: c 1000,0 500x600, d 1500,0 500x600; hidden a b"},
+    {"unplug", "pair", "show 4; span; open a; open b; open c; open d; open e; unplug secondary",
+     "primary 4: b 0,0 500x600, *c 500,0 500x600; hidden a d e"},
+    {"and replug", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; unplug secondary; plug secondary",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
+     "hidden a"},
+    {"another height at the replug breaks it, with a column over the bezel", "pair",
+     "show 4; span; open a; open b; width b 0.7; focus a; unplug secondary; plug secondary DP-2 "
+     "500",
+     "primary 4: *a 0,0 500x600, b 500,0 700x600; secondary 4"},
+    {"and the old height joins it again", "pair",
+     "show 4; span; open a; open b; width b 0.7; focus a; unplug secondary; plug secondary DP-2 "
+     "500; "
+     "unplug secondary; plug secondary DP-2 600; open c",
+     "primary 4: a 0,0 500x600, *c 500,0 500x600; secondary 4: b 1000,0 700x600"},
+    {"a new gap leaves the row at its place", "pair",
+     "show 4; span; open a; open b; open c; width a 0.7; width b 0.7; width c 0.7; focus a; focus "
+     "b; "
+     "span 7; span",
+     "primary 4: a 300,0 700x600; secondary 4: *b 1000,0 700x600, c 1700,0 700x600"},
+    {"a width is a share of the narrowest monitor", "wide", "show 4; span; open a; open b; open c",
+     "primary 4: a -200,0 400x600, b 200,0 400x600, *c 600,0 400x600; narrow 4"},
+    {"each monitor has its gap", "pair", "show 4; span 10; open a; open b; open c",
+     "primary 4: a 10,0 490x600, b 500,0 490x600; secondary 4: *c 1010,0 490x600"},
+    {"fullscreen stays on its monitor while the row moves on", "pair",
+     "show 4; span; open a; open b; open c; open d; fullscreen d; focus a; open e",
+     "primary 4: a 0,0 500x600, *e 500,0 500x600; secondary 4: ~b 1000,0 500x600, ~c 1500,0 "
+     "500x600, d 1000,0 1000x600"},
+    {"also when another monitor is in the place of its own", "other",
+     "show 4; unplug reference; span; open a; open b; open c; open d; fullscreen c; unplug "
+     "secondary; plug reference DP-3 600; focus a; width a 1; width b 1",
+     "primary 4: ~*a 0,0 500x600, ~b 500,0 500x600, c 0,0 1000x600; reference 4: d 2250,0 "
+     "250x600"},
+    {"a window floats where it was", "pair",
+     "show 4; span; open a; open b; open c; open d; float c",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1250,120 500x360, *d 1000,0 "
+     "500x600"},
+    {"a row goes on behind a monitor that shows something else", "row3",
+     "show 4; span; open a; open b; open c; open d; open e; open f; show 8",
+     "primary 8; secondary 4: e 1000,0 500x600, f 1500,0 500x600; laptop 4: "
+     "c -1000,0 500x600, d -500,0 500x600; hidden a b"},
+    {"a monitor with another height is not joined", "other",
+     "show 4; span; open a; open b; go 4/reference; open c",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4; reference 4: *c 2000,0 250x400"},
+    {"nor does it change the widths of the row that goes there", "other",
+     "show 4; span; open a; open b; open c; unplug secondary",
+     "primary 4: a 0,0 500x600, *b 500,0 500x600; reference 4; hidden c"},
+    {"nor one with another layout", "pair",
+     "show 4; span; open a; open b; open c; go 4/secondary; tree; go 4/secondary; open d",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: *d 1000,0 1000x600; hidden a"},
+    {"a move to the next monitor is beside what it shows", "pair",
+     "show 4; span; open a; open b; open c; focus a; send a 4/secondary",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: *a 1000,0 500x600"},
+    {"a direction goes along the row", "pair",
+     "show 4; span; open a; open b; open c; open d; toward b east c; toward c west b; "
+     "toward d east -; toward a west -",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"also where no monitor shows it, and at the end to the next monitor", "pair",
+     "show 4; span; open a; open b; open c; open d; show 6; open e; toward b east c; "
+     "toward c east d; toward d east e",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 6: *e 1000,0 1000x600; hidden c d"},
+    {"it is on that monitor already", "pair",
+     "show 4; span; open a; open b; open c; open d; refused send c 4/secondary; refused send b "
+     "4/primary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"a window opens beside the focus, also on the next monitor", "pair",
+     "show 4; span; open a; open b; open c; open d; monitor primary; open e",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1500,0 500x600, *e 1000,0 500x600; "
+     "hidden d"},
+    {"and goes back into the row where it floats", "pair",
+     "show 4; span; open a; open b; open c; open d; float c; focus a; tile c",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1500,0 500x600, d 1000,0 500x600"},
+    {"a sticky one stays on its monitor", "pair",
+     "show 4; span; open a; open b; open c; open d; sticky c; show 6",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 6: *c 1250,120 500x360; hidden d"},
+    {"windows of two trees change places", "pair",
+     "show 4; open a; go 4/secondary; open b; span; swap a b",
+     "primary 4: a 500,0 500x600, *b 0,0 500x600; secondary 4"},
+    {"the last one closes, and no gap is at the end", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; close e",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"all monitors go and come back", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; unplug secondary; unplug primary; "
+     "plug secondary; plug primary",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
+     "hidden a"},
+    {"a window that is out of view has the nearest monitor", "pair",
+     "show 4; span; open a; open b; open c; open d; open e; fullscreen a",
+     "primary 4: a 0,0 1000x600, ~b 0,0 500x600, ~c 500,0 500x600; secondary 4: d 1000,0 500x600, "
+     "*e 1500,0 500x600"},
+    {"a column moves along the row over both", "pair",
+     "show 4; span; open a; open b; open c; focus b; move-toward b east",
+     "primary 4: a 0,0 500x600, c 500,0 500x600; secondary 4: *b 1000,0 500x600"},
+};
+
 static const struct test_case CANVAS_CASES[] = {
     /* what opens and closes */
     {"the first window is at the upper left", "one", "canvas; open a", "primary 1: *a 0,0 500x600"},
@@ -2147,6 +2320,12 @@ static const struct test_case CANVAS_CASES[] = {
      "primary 1: a 0,0 300x600, *b 500,0 500x600"},
     {"the sides stay free for the gaps", "one", "inset 10; canvas; open a; open b; open c",
      "primary 1: b 10,10 490x580, *c 500,10 490x580; hidden a"},
+    {"a view that rests is the same after another layout", "one",
+     "canvas; open a; open b; open c; view -250 0; tree; canvas",
+     "primary 1: a -250,0 500x600, b 250,0 500x600, *c 750,0 500x600"},
+    {"and so is a row", "one",
+     "scroll; open a; open b; width b 0.7; focus a; hover b; tree; scroll",
+     "primary 1: a 0,0 500x600, *b 500,0 700x600"},
     {"a monitor comes back and the view is where it was, to the pixel", "one",
      "new-size 0.5002 1; canvas; open a; open b; unplug primary; parent a b; "
      "plug primary",
@@ -2238,6 +2417,12 @@ static bool run_place_step(const struct world *world, char words[5][16], bool *a
 	if (strcmp(words[0], "target") == 0) {
 		*answer = model->now.monitors[shale_id_row(monitor)].subspace ==
 			  subspace_named(model, words[2]);
+	} else if (strcmp(words[0], "toward") == 0) { /* its window, else its monitor */
+		struct shale_target found = shale_window_find_target(
+		    model, window_named(world, words[1]), direction_of(words[2]));
+		shale_id wanted = window_named(world, words[3]);
+		*answer = found.window == wanted &&
+			  (wanted != 0 || found.monitor == monitor_named(model, words[3]));
 	} else if (strcmp(words[0], "home") == 0) {
 		*answer = shale_subspace_find_home(model, subspace_named(model, words[1])) ==
 			  monitor_named(model, words[2]);
@@ -2322,6 +2507,9 @@ int main(void) {
 	}
 	for (size_t i = 0; i < sizeof(SCROLL_CASES) / sizeof(SCROLL_CASES[0]); i++, count++) {
 		failed += !run_case(&SCROLL_CASES[i]);
+	}
+	for (size_t i = 0; i < sizeof(SPAN_CASES) / sizeof(SPAN_CASES[0]); i++, count++) {
+		failed += !run_case(&SPAN_CASES[i]);
 	}
 	for (size_t i = 0; i < sizeof(CANVAS_CASES) / sizeof(CANVAS_CASES[0]); i++, count++) {
 		failed += !run_case(&CANVAS_CASES[i]);
