@@ -1312,8 +1312,33 @@ static void test_upstream_buffer_effects(void) {
 	wlr_scene_node_destroy(&scene->tree.node);
 }
 
+/* The border is 5 wide, around content of 100. */
+static void test_cut_border_input(void) {
+	struct wlr_scene *scene = wlr_scene_create();
+	struct wlr_scene_tree *tree = wlr_scene_tree_create(&scene->tree);
+	const float color[4] = {1, 0, 0, 1};
+	struct wlr_scene_rect *content = wlr_scene_rect_create(tree, 100, 100, color);
+	struct wlr_scene_rect *border = wlr_scene_rect_create(tree, 0, 0, color);
+	wlr_scene_rect_set_clipped_region(border,
+					  (struct clipped_region){.area = {5, 5, 100, 100}});
+	const struct wlr_box limits[] = {
+	    {-50, -50, 500, 500}, {30, -50, 500, 500}, {-50, 30, 500, 500}};
+	for (int i = 0; i < 3; i++) {
+		fx_tree_set_limits(tree, &limits[i]);
+		fx_rect_place(border, (struct wlr_box){-5, -5, 110, 110});
+		double x, y;
+		struct wlr_scene_node *node = &scene->tree.node;
+		CHECK(wlr_scene_node_at(node, 31, 50, &x, &y) == &content->node);
+		CHECK(wlr_scene_node_at(node, 50, 31, &x, &y) == &content->node);
+		CHECK(wlr_scene_node_at(node, 102, 50, &x, &y) == &border->node);
+		CHECK(wlr_scene_node_at(node, 50, 102, &x, &y) == &border->node);
+	}
+	wlr_scene_node_destroy(&scene->tree.node);
+}
+
 int main(void) {
 	test_corner_clip_regions();
+	test_cut_border_input();
 	test_upstream_buffer_effects();
 	test_borderless_x11_effects();
 	test_new_scratchpad_starts_hidden();

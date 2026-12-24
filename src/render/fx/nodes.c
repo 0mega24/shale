@@ -820,8 +820,9 @@ struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, 
 	}
 	if (node->type == WLR_SCENE_NODE_RECT) {
 		const struct fx_rect *fx = fx_rect_get(wlr_scene_rect_from_node(node));
-		if (fx != NULL &&
-		    (fx->ignores_input || wlr_box_contains_point(&fx->hole.area, lx - x, ly - y))) {
+		if (fx != NULL && (fx->ignores_input ||
+				   wlr_box_contains_point(&fx->hole.area, lx - x + fx->outside.left,
+							  ly - y + fx->outside.top))) {
 			return NULL;
 		}
 	}
