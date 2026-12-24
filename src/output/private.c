@@ -234,6 +234,9 @@ static void to_buffer(struct shale_output *output, const struct wlr_buffer *buff
 	struct wlr_output *wo = output->wlr_output;
 	pixman_region32_translate(region, -so->x, -so->y);
 	wlr_region_scale(region, region, wo->scale);
+	if (floorf(wo->scale) != wo->scale) { /* the scene draws a node one pixel further */
+		wlr_region_expand(region, region, 1);
+	}
 	int width, height;
 	wlr_output_transformed_resolution(wo, &width, &height);
 	wlr_region_transform(region, region, wlr_output_transform_invert(wo->transform), width,

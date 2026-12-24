@@ -221,15 +221,8 @@ static void drop_keyboard(struct shale_server *server) {
 }
 
 static void give_keyboard(struct shale_server *server) {
-	struct shale_toplevel *held = server->focused_toplevel;
 	struct shale_toplevel *next = shale_placement_window(server, server->model.now.focus);
 	if (server->session_locked) {
-		return;
-	}
-	/* An open Overview or a grabbed window keeps the keyboard until there is a window for it.
-	 */
-	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
-	if (next == NULL && busy && shale_monitor_showing(server, held) != 0) {
 		return;
 	}
 	if (next == NULL || !focus_toplevel(next, shale_toplevel_surface(next), false)) {

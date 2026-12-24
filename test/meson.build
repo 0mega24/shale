@@ -374,7 +374,7 @@ if wayland_client.found()
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
     foreach part : ['matrix', 'rules off', 'rules block', 'copies off', 'copies block', 'appears off', 'appears block',
-                    'moves off', 'moves block', 'ends off', 'ends block']
+                    'moves off', 'moves block', 'border off', 'border block', 'ends off', 'ends block']
       contract_tests += {'name': 'private_' + part.underscorify(), 'prog': 'contract/private.py', 'args': part.split(), 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach

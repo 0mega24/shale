@@ -284,7 +284,7 @@ MONITORS = [
      f'is a focused False; focus -; {THERE}; open b; focus b; ipc overview open; ipc monitor -f HEADLESS-1; ipc overview close; '
      f'is a focused True; {HERE}'),
     ('a monitor gets the focus while a window is resized', f'{AB}; to b 100 100; hand modifiers 64; press 273; ipc monitor -f HEADLESS-2; '
-     f'focus b; release 273; hand modifiers 0; focus -; {THERE}'),
+     f'focus -; release 273; hand modifiers 0; focus -; {THERE}'),
     # An X11 menu has the keyboard while its window is on the screen, and is no window for a query.
     ('a menu, and its window goes to a hidden workspace', 'open a; x11 x; tell x open m menu child x; focus -; node a -g marked=on; focus -; '
      f'node x -w far; focus a; tell x close m; focus a; focused subspace home; {HERE}'),
