@@ -68,6 +68,7 @@ struct shale_floating_entry {
 
 	struct wlr_box placed; /* what core said last. Another box is from the user or the client */
 	struct wlr_box placed_on; /* where its monitor was then */
+	struct wlr_box answered;  /* what the client made of it, as a terminal with its cells */
 	bool waits;		  /* its monitor was away since then */
 	shale_id visits; /* the shown subspace that a sticky window of a hidden one is in */
 };
@@ -208,11 +209,10 @@ struct shale_toplevel {
 		bool active, comes_in;
 	} slide;
 
-	struct shale_curve animation_curve_override;
 	struct shale_rule_effects rule_effects;
 	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
-	/* Profile kept across promote/demote so the window keeps its key. */
+	/* The profile stays outside of the scratchpad, so the window keeps its key. */
 	char scratchpad_profile[64];
 
 	char animation_profile_override[64];
@@ -241,10 +241,10 @@ struct shale_toplevel {
 	int last_synced_content_w;
 	int last_synced_content_h;
 
-	/* The size that the client drew when it answered a configure. */
+	/* The size that the client drew when it answered a configure, and the one asked for. */
 	struct shale_answer {
 		uint32_t serial;
-		struct shale_isize size;
+		struct shale_isize size, asked;
 	} answer;
 
 	int32_t last_tiled_edges_sent;
@@ -255,7 +255,6 @@ struct shale_toplevel {
 	bool xwayland_frame_extents_set;
 	bool close_pending;
 	bool close_snapshot_started;
-	bool animation_curve_override_set;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -448,9 +447,7 @@ void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
 void shale_scratchpad_toggle_last(struct shale_server *server);
 void shale_scratchpad_hide_all(struct shale_server *server, const char *profile);
-void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
-void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
 /* After each change of the focus: a scratchpad window is drawn exactly while core shows it. */
 void shale_scratchpad_update(struct shale_server *server);
 /* After each change of the layout: one that is drawn is where it belongs on the focused monitor. */
@@ -461,10 +458,7 @@ bool shale_scratchpad_hide_dialog(struct shale_toplevel *dialog);
 void shale_scratchpad_show_family(struct shale_toplevel *dialog);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
-bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,
-			      char *err, size_t errlen);
-bool shale_scratchpad_demote(struct shale_server *server, const char *profile, char *err,
-			     size_t errlen);
+/* The one in front goes to the focused subspace. Without one, the focused window goes in. */
 bool shale_scratchpad_move(struct shale_server *server, const char *profile, char *err,
 			   size_t errlen);
 

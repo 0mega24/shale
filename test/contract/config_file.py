@@ -66,7 +66,7 @@ config("split_ratio", "0.5x") --> config: invalid value '0.5x' for split_ratio
 config("focused_border_color", "#12345") --> config: invalid value '#12345' for focused_border_color
 config("focused_border_color", "#12345G") --> config: invalid value '#12345G' for focused_border_color
 config("focused_border_color", "red") --> config: invalid value 'red' for focused_border_color
-config("animation.curve", "bogus") --> config: invalid value 'bogus' for animation.curve
+config("zoom.curve", "bogus") --> config: invalid value 'bogus' for zoom.curve
 config_for("", "window_gap", 1) --> config_for scope is empty
 config_for("DEL:U2720Q:ABC123", "no_such.key", 5) --> config: unknown config key 'no_such.key'
 config_for("DEL:U2720Q:ABC123", "border_width", "wide") --> config: invalid value 'wide' for border_width
@@ -94,7 +94,6 @@ rule("x", {position="20x40"}) --> rule('x', ...): invalid value '20x40' for posi
 rule("x", {position="-5%,0"}) --> rule('x', ...): invalid value '-5%,0' for position ==> x{}
 rule("x", {idle_inhibit=true}) --> rule('x', ...): invalid value 'true' for idle_inhibit, not one of: off visible focus fullscreen ==> x{}
 rule("x", {activation="on"}) --> rule('x', ...): invalid value 'on' for activation, not one of: focus urgent off ==> x{}
-rule("x", {animation_curve="bogus"}) --> rule('x', ...): invalid value 'bogus' for animation_curve ==> x{}
 monitor("G:H:I", {hdr=true, scale=1}) --> monitor('G:H:I', ...): no field 'hdr'
 monitor("G:H:I", {vrr="fullscreen"}) -->
 monitor("G:H:I", {vrr="yes"}) --> monitor('G:H:I', ...): vrr must be off, on or fullscreen, not 'yes'

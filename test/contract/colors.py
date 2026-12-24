@@ -75,7 +75,7 @@ def still(scratch):
         stage.move(1900, 600)
         stage.ipc('monitor', 'HEADLESS-1', '-f')
         stage.open('a')
-        stage.do('ipc scratchpad demote a; ipc scratchpad toggle a' if scratch else '')
+        stage.do('ipc scratchpad move a; ipc scratchpad toggle a' if scratch else '')
         for before, setting, place, want in rows:
             stage.do(before)
             stage.do(f'ipc config {setting}')

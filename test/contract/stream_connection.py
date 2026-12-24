@@ -41,9 +41,9 @@ def check_state(session):
     # The id stays when the window goes to the scratchpad and back, and is not used again.
     node = next(w['id'] for w in session.state().listed() if w['title'] == 'one')
     session.ipc('node', node, '-f')
-    session.ipc('scratchpad', 'demote')
+    session.ipc('scratchpad', 'move')
     session.ipc('scratchpad', 'toggle', 'last')
-    session.ipc('scratchpad', 'promote', 'last')
+    session.ipc('scratchpad', 'move')
     again = next(w['id'] for w in session.state().listed() if w['title'] == 'one')
     assert again == node == window['id'], 'the scratchpad gives a window another id'
     stream.catch_up()

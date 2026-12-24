@@ -22,7 +22,6 @@ MOVES = [
     ('swap with a hidden subspace', ['node', 'a', '-s', 'c']),
     ('rotate the windows forward', ['node', 'a', '-C', 'forward']),
     ('rotate the windows back', ['node', 'a', '-C', 'backward']),
-    ('drop on the middle', ['node', 'a', '-D', 'b', 'center']),
     ('drop on an edge', ['node', 'a', '-D', 'b', 'east']),
     ('swap the subspaces', ['subspace', 'shown', '-s', 'hidden']),
     ('to another subspace', ['node', 'a', '-w', 'hidden']),
@@ -74,23 +73,20 @@ with DesktopSession(CONFIG, input_first=False) as session:
             failures += [f'{name}: {app} has {got.get(app)}, not {want[app]}' for app in want if got.get(app) != want[app]]
             want = got  # the next row checks its own move only
     run(['node', 'a', '-f'])
-    for command in ('demote', 'toggle', 'promote'):
+    for command in ('move', 'toggle', 'move'):
         run(['scratchpad', command, 'pad'])
     if traits() != want:
         failures.append(f"scratchpad and back: a has {traits()['a']}, not {want['a']}")
-    # A window that opens in the scratchpad has its first cell only after promote.
+    # A window that opens in the scratchpad has its first cell only after move.
     app = 'starts-hidden'
     session.start([os.environ['HEADLESS_CLIENT_BIN']], app, extra={'SHALE_HEADLESS_APP_ID': app})
 
-    def shown_and_promoted():
+    def shown():  # not before it is mapped
         run(['scratchpad', 'toggle', app])
-        try:
-            run(['scratchpad', 'promote', app])
-        except subprocess.CalledProcessError:
-            return False  # it is not mapped yet
-        return True
+        return any(w['app_id'] == app and w['visible'] for w in session.state().windows.values())
 
-    wait_until(shown_and_promoted, desc=app)
+    wait_until(shown, desc=app)
+    run(['scratchpad', 'move'])
     got = traits()[app]
     if (got['layer'], got['flags']) != ('above', ['marked', 'borderless']):
         failures.append(f'opens in the scratchpad: {got}')

@@ -220,7 +220,6 @@ struct ipc_overview_command {
 	enum ipc_overview_verb verb;
 	char mode[16];
 	char filter[32];
-	char action[512];
 	bool reverse;
 	struct ipc_selector target; /* of SELECT */
 	char search[256];
@@ -229,12 +228,7 @@ struct ipc_overview_command {
 enum ipc_scratchpad_verb {
 	SCRATCH_TOGGLE,
 	SCRATCH_HIDE,
-	SCRATCH_HIDE_FOCUSED,
-	SCRATCH_CLOSE,
 	SCRATCH_CYCLE,
-	SCRATCH_LIST_PROFILES,
-	SCRATCH_PROMOTE,
-	SCRATCH_DEMOTE,
 	SCRATCH_MOVE,
 };
 
@@ -269,6 +263,7 @@ struct ipc_command {
 };
 
 bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len);
+bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen);
 
 /* Reads a whole text as an id; false for anything else and for more than 32 bits. */
 bool ipc_parse_id(const char *text, int base, uint32_t *id);

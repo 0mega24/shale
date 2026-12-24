@@ -48,7 +48,7 @@ because it can be a port. A screen that no line names is blank until somebody op
 
 A list of screens for each desktop replaces the hand over, the merge and the return. The desktops of a monitor
 that is away are guests beside those of the other one, each with its own tree, so nothing has to be taken
-apart when it returns. This replaces the two entries of 2026-12-08 (shale-y9w.7) and 2026-12-13 (shale-y9w.17).
+apart when it returns. Before, the desktops moved to the other monitor (shale-y9w.7) or merged into its own (shale-y9w.17).
 Also new: `desktop -f` shows the whole workspace on all its screens, `desktop -s` swaps the windows and not the
 names, an unlisted screen is blank, and `move_to_fallback` is `collapse` until it leaves.
 
@@ -56,13 +56,7 @@ names, an unlisted screen is blank, and `move_to_fallback` is `collapse` until i
 
 Each workspace is a small copy of its monitor, as in niri, and the open and the choice are one zoom. The rows of all
 windows stay as a second arrangement. One setting has the three forms, `overview.arrangement`: `workspaces`, `rows` and
-`switch`. This replaces the names of the entry below. The bar is above the Overview and works, without a rule.
-
-### 2026-12-23: Overview has two modes (shale-8u6h.3)
-
-`expose` and `switch` stay. The workspace carousel and the Activities view leave: 2026-12-08 called both
-experimental, and stage 7 needs one native mode for all windows, plus the switcher. No strip of
-workspaces moves to the shell for it.
+`switch`. The bar is above the Overview and works, without a rule.
 
 ### 2026-12-22: an X11 click waits for X (owner, shale-89ym, shale-8l6a)
 
@@ -124,7 +118,7 @@ does not block a first release, and that bd gate edges, not code, made the order
    `bd ready` shows the 0.1 work.
 
 Decided 2026-12-09 (shale-dsz.1): the primary monitor is the unplug destination and the start
-focus; see the y9w.7 entry.
+focus.
 
 ### 2026-12-08: 0.1 is public; the history is filtered in place
 
@@ -196,25 +190,6 @@ so shale sends one more for new bytes until the event arrives in the xwm. An idl
 nothing. Xwayland stays lazy. The rejected choice was to start Xwayland with the session: it then
 runs also when no X11 application does, and the same reads and flushes occur later too.
 
-### 2026-12-13: a collapse merges grouped desktops into the fallback's (shale-y9w.17)
-
-When a `collapse` role loses its monitor, each of its desktops that shares a workspace group with a
-desktop of the fallback monitor merges into that desktop: the tiled windows join it as one subtree
-next to the windows there, and floating windows move over. A desktop with no shared group moves
-over as before. When the monitor returns, what still carries the tag goes back to its desktop;
-windows the user moved elsewhere stay. Reason: the owner's laptop and Denon use groups "1" to "0";
-the Denon windows were on extra desktops with the laptop's names, out of reach by group number.
-Owner decision 2026-12-13. `move_to_fallback` does not merge.
-
-### 2026-12-08: a monitor that leaves parks its desktops and gets them back (shale-y9w.7)
-
-When a monitor is unplugged and no role names a fallback, its desktops and their windows move to
-the focused monitor. When the same monitor returns, its desktops move back with their windows, in
-the old order, with the old visible desktop current; they replace the bootstrap ring. Desktop names
-may repeat on one monitor while guests are there; a guest desktop is selected by its id. Reason:
-the owner chose it; no window is lost or merged, and nothing is renamed.
-2026-12-09: destination changed to the primary monitor, shale-dsz.1.
-
 ### 2026-12-08: focus after close is most-recent-first (shale-fve.1, shale-fve.3)
 
 When the focused window closes, focus goes to the most recently used visible window on the same
@@ -243,13 +218,6 @@ Reason: the owner chose all three, none on by default; they are the bspwm option
 The check, contract and sanitize jobs run on every pull request and on main; a pull request merges
 only when all three are green. GitHub required checks are not set: branch protection needs GitHub
 Pro on a private repo. Reason: the merge rule in docs/review.md already gives the same gate.
-
-### 2026-12-06: counted retry for the six Xwayland tests (shale-ill.2, shale-7ak, shale-tzy.1.9)
-
-The six Xwayland tests in docs/known-issues.md run through `test/x11_retry.sh`: one rerun, a
-`RETRY <name>` line in the log, the timeout doubled. No other test gets a retry. Reason: the
-upstream wlroots xwm stall (shale-t4k) hit most CI runs once CI ran the pixel tests, and a hidden
-retry would hide new flakes. Remove the retry when shale-t4k is fixed upstream.
 
 ### 2026-12-06: CI runs in the Nix dev shell (shale-ill.1)
 

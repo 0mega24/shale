@@ -78,7 +78,8 @@ NODE = [
      'press 273; pointer_by 60 0; node c -c; gone c; pointer_by 60 0; box a 0 0 760 720; box b 760 0 520 720; release 273; hand modifiers 0'),
     ('swap', f'{ABC}; node a -s c; tree c|(b/a); focus a; node b -g marked=on; node b -s c; flags b marked; flags c'),
     ('to a node', f'{ABC}; node a -n c; tree b/(c|a)'),
-    ('drop', f'{AB}; node a -D b south; tree b/a; node a -D b; tree a/b; refused already node a -D b north'),
+    ('drop', f'{AB}; node a -D b south; tree b/a; node a -D b north; tree a/b; refused already node a -D b north; '
+     'refused -D_requires_SEL_and node a -D b; refused -D_requires_SEL_and node a -D b center'),
     ('move to a side', f'{AB}; node b -v west; tree b|a'),
     ('windows that opened on a hidden workspace', 'ipc rule -a a workspace=far; ipc rule -a b workspace=far; ipc rule -a c workspace=far; '
      'open a; open b; open c; is b state tiled; is c state tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
@@ -135,7 +136,7 @@ NODE = [
     ('no preselection for a floating window', 'open a; node -t floating; refused node_is_not_tiled node -p west; '
      'refused node_is_not_tiled node -o 0.3'),
     ] + [(f'after {action} the next action is for the same window', f'{AB}; node a -f; node {action} -g marked=on; flags a marked; flags b')
-         for action in ('-v east', '-s last', '-D last')]
+         for action in ('-v east', '-s last', '-D last south')]
 
 CLOSED = 'refused the_overview_is_not_open overview select newest'
 SUBSPACE = [
@@ -157,18 +158,16 @@ SUBSPACE = [
      f'{CLOSED}; ipc overview open --mode switch --reverse; ipc overview select newest; ipc overview close; {CLOSED}')]
 
 QUERY = [
-    ('nothing there', 'says {"version":4,"type":"tree","root":null} query -T; says {"version":4,"type":"tree","root":null} query -T -m focused -w focused; '
+    ('nothing there', 'says {"version":5,"type":"tree","root":null} query -T; says {"version":5,"type":"tree","root":null} query -T -m focused -w focused; '
      'windows_are -; refused no_such_monitor query -m none -T; refused no_such_workspace query -w none -T; refused no_such_node query -n focused -T; '
      'refused query_requires_one_of query -m focused'),
-    ('the effects', 'get query --effects; has version 4; has type effects; has renderer gles2; has opacity.enabled true; '
-     'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; has blur.exclude ; has blur.excluded 0; '
+    ('the effects', 'get query --effects; has version 5; has type effects; has renderer gles2; has opacity.enabled true; '
+     'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; '
      'has corner.configured_radius 0; has animation.enabled false; ipc config opacity.default 0.75; ipc config corner.radius 8; '
-     'ipc config blur.enabled true; ipc config blur.strength 5; ipc config blur.exclude app_id=a; ipc config animation.profile slide-up; '
-     'ipc rule -a a blur=on; open a; '
-     'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; has blur.exclude app_id=a; '
-     'has blur.excluded 1; has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
-    ('text in JSON', 'open a; ipc config blur.exclude a"\\\x01; ipc config animation.profile x"y; get query --effects; '
-     'has blur.exclude a"\\\x01; has animation.profile x"y; get query -T')]
+     'ipc config blur.enabled true; ipc config blur.strength 5; ipc config animation.profile slide-up; '
+     'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; '
+     'has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
+    ('text in JSON', 'ipc config animation.profile x"\\\x01y; get query --effects; has animation.profile x"\\\x01y; get query -T')]
 
 RULES = [
     ('the list', 'ipc rule -a a state=floating; says *a*state=floating rule -l; refused no_such_rule rule -r last+wide; '
@@ -184,35 +183,40 @@ RULES = [
     ('the effects of all', 'ipc config opacity.default 0.6; ipc config corner.radius 9; open a; effects a 0.6 9 False'),
     ('the effects of one', 'ipc config opacity.default 0.6; ipc config corner.radius 9; ipc config blur.enabled true; '
      'ipc rule -a a opacity=0.8 corner=0 blur=on; open a; effects a 0.8 0 True'),
-    ('blur.exclude', 'ipc rule -a a blur=on; ipc config blur.enabled true; ipc config blur.exclude app_id=a; open a; effects a 1.0 0 False'),
+    ('blur for all but one', 'ipc rule -a a blur=off; ipc rule -a * blur=on; ipc config blur.enabled true; open a; open b; effects a 1.0 0 False; '
+     'effects b 1.0 0 True'),
     ('effects of a window that is there', 'open a; effects a 1.0 0 False; ipc rule -a a opacity=0.7 corner=5 blur=on; effects a 0.7 5 False; '
      'ipc config blur.enabled true; effects a 0.7 5 True; ipc rule -r all; effects a 1.0 0 False'),
     ('subspace', 'ipc rule -a a workspace=far; open a; on home -; on far a; focused subspace home'),
     ('subspace and follow', 'ipc rule -a a workspace=far follow=on; open a; on far a; focused subspace far; focus a')]
 
-HIDDEN = 'refused focused_window_is_not_a_visible_scratchpad_window scratchpad promote'
 SCRATCHPAD = [
-    ('no window', 'ipc config scratchpad.spawn_command ; ipc config scratchpad.profile_music ; ipc scratchpad toggle; ipc scratchpad toggle music; '
-     'ipc scratchpad toggle last; ipc scratchpad hide; ipc scratchpad hide music; ipc scratchpad hide_focused; ipc scratchpad close; '
-     'ipc scratchpad close music; ipc scratchpad cycle; '
-     f'ipc config scratchpad.profile_a true; says *a=true* scratchpad list-profiles; {HIDDEN}; '
-     'refused no_last_scratchpad_window_to_promote scratchpad promote last; refused no_focused_managed_window_to_demote scratchpad demote'),
+    ('no window', 'ipc config scratchpad.profile_music ; ipc scratchpad toggle; ipc scratchpad toggle music; ipc scratchpad toggle last; '
+     'ipc scratchpad hide; ipc scratchpad hide music; ipc scratchpad cycle; refused no_matching_node node -c; '
+     'refused no_focused_window_to_move scratchpad move'),
     ('a toggle that starts the program shows it', 'ipc rule -a a state=scratch; ipc config scratchpad.profile_a true; ipc scratchpad toggle a; '
-     'scratch a; focus -; windows_are -; ipc scratchpad promote a; windows_are a; focus a'),
-    ('show and hide', f'ipc rule -a a state=scratch; ipc rule -a b state=scratch; scratch a; scratch b; {HIDDEN}; ipc scratchpad toggle a; '
-     f'ipc scratchpad hide; {HIDDEN}; ipc scratchpad toggle a; ipc scratchpad hide a; {HIDDEN}; ipc scratchpad toggle a; '
-     f'ipc scratchpad hide_focused; {HIDDEN}; ipc scratchpad toggle last; ipc scratchpad promote; tree a; ipc scratchpad toggle b; '
-     f'ipc scratchpad toggle b; {HIDDEN}; ipc scratchpad cycle; ipc scratchpad promote; tree a|b'),
-    ('close', 'ipc rule -a a state=scratch; ipc rule -a b state=scratch; scratch a; scratch b; '
-     'ipc scratchpad toggle a; ipc scratchpad close; heard a closed a; ipc scratchpad close b; heard b closed b'),
-    ('to the tree and back', 'ipc rule -a a state=scratch; scratch a; windows_are -; '
-     f'{HIDDEN}; ipc scratchpad toggle; ipc scratchpad promote; tree a; flags a; '
-     'ipc scratchpad demote; tree -; ipc scratchpad toggle A; ipc scratchpad move; tree a; ipc scratchpad move; tree -'),
-    ('a dialog gives the focus to its hidden window', 'open a; open p; ipc scratchpad demote S; tell p open d child p; unseen p; '
+     'scratch a; focus -; windows_are -; ipc scratchpad move; windows_are a; focus a'),
+    ('show and hide', 'open c; ipc rule -a a state=scratch; ipc rule -a b state=scratch; scratch a; scratch b; seen -; ipc scratchpad toggle a; '
+     'seen a; ipc scratchpad hide; seen -; focus c; ipc scratchpad toggle a; ipc scratchpad hide a; seen -; ipc scratchpad toggle a; '
+     'ipc scratchpad toggle; seen -; ipc scratchpad toggle last; seen a; ipc scratchpad move; tree c|a; ipc scratchpad toggle b; seen b; '
+     'ipc scratchpad toggle b; seen -; ipc scratchpad cycle; seen b; ipc scratchpad move; tree c|(a/b)'),
+    # A window in front is the one that a user means, not the tile behind it.
+    ('close the one in front', 'open c; ipc rule -a a state=scratch; ipc rule -a b state=scratch; ipc rule -a d state=scratch; scratch a; scratch b; '
+     'scratch d; ipc scratchpad toggle a; ipc node -c; heard a closed a; focus c; ipc scratchpad toggle b; ipc scratchpad hide; '
+     'ipc scratchpad toggle b; ipc node focused -c; heard b closed b; '
+     'ipc scratchpad toggle d; refused no_matching_node node focused.floating -c; ipc scratchpad hide; '
+     'windows_are c; ipc node -c; heard c closed c'),
+    ('kill the one in front', 'open c; open k; ipc scratchpad move; ipc scratchpad toggle last; seen k; ipc node -k; seen -; focus c; '
+     'ipc scratchpad cycle; seen -; windows_are c'),
+    ('to the tree and back', 'ipc rule -a a state=scratch; scratch a; windows_are -; ipc scratchpad toggle; ipc scratchpad move; tree a; flags a; '
+     'ipc scratchpad move; tree -; ipc scratchpad toggle A; ipc scratchpad move; tree a; ipc scratchpad move; tree -; refused no_matching_node node -c'),
+    ('a dialog in front moves with its window', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; tell p open d child p; focus d; '
+     'ipc scratchpad move; windows_are d,p; focus p; node d -f; node p -f'),
+    ('a dialog gives the focus to its hidden window', 'open a; open p; ipc scratchpad move S; tell p open d child p; unseen p; '
      'node d -g hidden=off; node d -f; focus d; tell p close d; middle p HEADLESS-1; ipc scratchpad toggle S; unseen p; focus a'),
-    ('a dialog of a hidden window waits with it', 'open p; ipc scratchpad demote S; tell p open d child p; node d -g marked=on; unseen p; '
+    ('a dialog of a hidden window waits with it', 'open p; ipc scratchpad move S; tell p open d child p; node d -g marked=on; unseen p; '
      'unseen d; focus -; ipc scratchpad toggle S; middle p HEADLESS-1; ipc scratchpad toggle S; focus -'),
-    ('a modal dialog goes there without its window', 'open a; open p; tell p open d modal p; focus d; ipc scratchpad demote S; unseen d; focus p; '
+    ('a modal dialog goes there without its window', 'open a; open p; tell p open d modal p; focus d; ipc scratchpad move S; unseen d; focus p; '
      'node a -f; node p -f; focus p; unseen d; ipc scratchpad toggle S; middle d HEADLESS-1; ipc scratchpad toggle S; focus p')]
 
 # A key, its default and another value
@@ -220,7 +224,7 @@ KEYS = """border_width 0 7 bindings.chain_timeout_ms 1000 250 bindings.repeat_de
 scratchpad.default - term idle.dim_color #00000090 #202020CC layout.min_window_width 80 120
 layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.min_window_height_ratio 0.10 0.20 session.vt_switching true false xwayland.enabled true false pointer_modifier super alt
 pointer_action1 move focus pointer_action2 resize_side focus pointer_action3 resize_corner focus opacity.enabled true false
-opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 blur.exclude - app_id=a floating.width_ratio 0.5 0.4
+opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
 LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace
 CONFIG = [
@@ -251,6 +255,9 @@ WM = [
 # HEADLESS-2, the monitor on the right, and HEADLESS-3 has no workspace.
 HERE, THERE = 'focused monitor HEADLESS-1', 'focused monitor HEADLESS-2'
 MONITORS = [
+    ('a rule finds a monitor and a workspace as a command does', 'ipc rule -a a monitor=next; ipc rule -a b workspace=HEADLESS-2/side; '
+     'ipc rule -a c workspace=last; ipc rule -a d monitor=none; open a; on side a; open b; on side a,b; ipc subspace -f far; ipc subspace -f home; '
+     'open c; on far c; open d; on home d'),
     ('a window goes to the other monitor', f'{ABC}; node c -m next; focus b; {HERE}; node b -w side; focus a; {HERE}; node a -n c; focus -; '
      f'{HERE}; open d; focus d; on home d; on side a,b,c'),
     ('a window goes along with the focus', f'{AB}; node -m next -f; focus b; {THERE}; on side b; node -w home -f; focus b; {HERE}; '
@@ -269,18 +276,18 @@ MONITORS = [
      f'node x -w far; focus a; tell x close m; focus a; focused subspace home; {HERE}'),
     ('a menu, and its window goes to the other monitor', 'open a; x11 x; tell x open m menu x; focus -; node x -w side; focus a; '
      f'is x visible True; tell x close m; focus a; {HERE}'),
-    ('a menu, and its window goes to the scratchpad', 'open a; x11 x; ipc scratchpad demote S; ipc scratchpad toggle S; tell x open m menu x; '
+    ('a menu, and its window goes to the scratchpad', 'open a; x11 x; ipc scratchpad move S; ipc scratchpad toggle S; tell x open m menu x; '
      'ipc scratchpad toggle S; focus a; tell x close m; focus a'),
     ('a sticky window has the focus where nothing else is', 'open a; node a -g sticky=on; ipc subspace -f far; focus a; open b; focus b; '
      'node b -w home; focus a; ipc subspace -f home; focus b'),
     # `far` goes to that monitor and stays there.
     ('a scratchpad window on a monitor without a workspace', 'ipc rule -a p state=scratch; scratch p; ipc monitor -f HEADLESS-3; '
-     'ipc scratchpad toggle p; ipc scratchpad promote p; focus p; box p 2560 0 1280 720'),
+     'ipc scratchpad toggle p; ipc scratchpad move; focus p; box p 2560 0 1280 720'),
     # HEADLESS-2 comes back on the right of all.
-    ('the monitor of a scratchpad window goes', 'open a; ipc monitor -f HEADLESS-2; open p; ipc scratchpad demote S; ipc scratchpad toggle S; '
+    ('the monitor of a scratchpad window goes', 'open a; ipc monitor -f HEADLESS-2; open p; ipc scratchpad move S; ipc scratchpad toggle S; '
      'middle p HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; middle p HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; '
      'middle p HEADLESS-1'),
-    ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad demote S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --pos 5000,0; '
+    ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --pos 5000,0; '
      'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
      'ipc monitor HEADLESS-1 --pos 0,0; middle p HEADLESS-1'),
     ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu x; focus -; '
@@ -409,6 +416,12 @@ class Commands(Stage):
         stream.apply()
         stream.close()
         return next(w for w in stream.windows.values() if w['app_id'] == name)
+
+    def seen(self, want):
+        """The scratchpad window that shows."""
+        def got():
+            return ','.join(w['app_id'] for w in self.state().windows.values() if w['mode'] == 'scratch' and w['visible']) or '-'
+        self.wait(lambda: got() == want, lambda: f'{want} to show, not {got()}')
 
     def unseen(self, name):
         self.wait(lambda: not self.record(name)['visible'], f'{name} to hide')

@@ -26,7 +26,7 @@ ROWS = [
     ('the monitor in the west', 'ipc monitor -f west', '*A west, B east'),
     ('from the east it comes to the east edge', 'node B -v west', 'A left, *B right'),
     ('a drop on an edge', 'node B -D A north', 'A bottom, *B top'),
-    ('a drop on the middle', 'node B -D A', 'A top, *B bottom'),
+    ('the two change places', 'node B -s A', 'A top, *B bottom'),
     ('no such edge', 'refused B -D A diagonal', 'A top, *B bottom'),
     ('escape ends the chord, and h is a key again', f'node B --chord; {K}; {ESCAPE}; {H}', 'A top, *B bottom'),
     ('A, then its west edge', f'node A -D B west; badge -; node B --chord; badge h; {H}; badge space; {H}; badge -',

@@ -521,7 +521,7 @@ Ranges are still applied by the consumer through clamping.
 | `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
 | `zoom.max` | number | `1` | The largest level of the zoom, 1 to 8; with 1 there is none |
 | `zoom.duration_ms` | integer ms | `0` | How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once |
-| `zoom.curve` | curve | `ease-out` | How the zoom goes to a new level, with the values of `animation.curve` |
+| `zoom.curve` | curve | `ease-out` | How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of a `profile()` |
 | `zoom.follow` | `edge`, `center` | `edge` | What the zoom shows: it moves when the pointer is near its edge, or keeps the pointer in the middle |
 | `zoom.smoothing` | integer ms | `0` | How long the zoom takes to come after the pointer, 0 to 10000; `0`: it moves with it |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
@@ -576,7 +576,6 @@ to no action.
 | `opacity.default` | number | `1.0` | Window opacity, clamped to 0–1 |
 | `blur.enabled` | boolean | `false` | Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them |
 | `blur.strength` | number | `-1` | `-1` means full/default; otherwise 0–10 mapped to 0–1 |
-| `blur.exclude` | pattern list | empty | Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs |
 | `blur.xray` | boolean | `false` | Use optimized bottom-layer blur sampling |
 | `blur.tiled_backdrop` | enum | `wallpaper` | `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path |
 | `blur.ignore_transparent` | boolean | `false` | Mask transparent client pixels out of blur |
@@ -596,7 +595,6 @@ to no action.
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
 | `animation.profile` | profile name | `default` | Default named animation profile |
-| `animation.curve` | curve | empty | Global override: `linear`, `ease-out`, or cubic Bezier syntax |
 
 Dynamic key `animation.layer.<namespace-glob>` selects a named animation
 profile for matching layer-shell namespaces. It has no compiled entry because
@@ -610,7 +608,6 @@ and animation selection can be for a monitor or a workspace.
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
-| `scratchpad.spawn_command` | shell command | `alacritty --class=shale-scratch` | Unnamed scratchpad spawn command |
 | `scratchpad.default` | profile name | empty | Default named scratchpad profile |
 | `scratch.width_ratio` | number | `0.5` | Centered scratchpad width ratio |
 | `scratch.height_ratio` | number | `0.5` | Centered scratchpad height ratio |
@@ -626,7 +623,6 @@ and animation selection can be for a monitor or a workspace.
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
 | `overview.switch_release_key` | keysym | `Super_L` | Release-to-commit key in switch mode |
-| `overview.action` | IPC template | `node -f {}` | Action dispatched after selection; must contain `{}` |
 | `overview.outer_gap` | integer px | `32` | Distance to the edge of the monitor, and to the bar |
 | `overview.inner_gap` | integer px | `20` | Gap between the windows, where they are not in their own places |
 | `overview.subspace_gap` | integer px | `32` | Gap between the workspaces |
@@ -657,8 +653,7 @@ then the earlier-connected output, as the source. Moving it clear restores
 it as a normal monitor at the new position.
 
 Dynamic key `scratchpad.profile_<NAME>` defines the spawn command for a named
-scratchpad profile. Up to 16 named profiles are listed/managed by the current
-scratchpad implementation.
+scratchpad profile.
 
 ## Rules
 
@@ -668,14 +663,14 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 
 | Option | Values | Effect |
 | --- | --- | --- |
-| `workspace` | selector | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
-| `monitor` | selector | Initial monitor |
+| `workspace` | [selector](ipc.md#4-selectors) | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
+| `monitor` | [selector](ipc.md#4-selectors) | Initial monitor |
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
 | `sticky` | boolean | The window floats, and is on each subspace that its output shows |
 | `hidden`, `marked`, `urgent` | boolean | Initial flags |
-| `locked` | boolean | The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
+| `locked` | boolean | The window opens locked: `node -c` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
 | `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the subspace without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
 | `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same subspace. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the subspace. No rule: the middle |
 | `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the monitor, has the focus, or is fullscreen on the monitor. `off`: not even when the window asks for it. A locked session is never held |
@@ -691,7 +686,6 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |
-| `animation_curve` | curve string | Per-window curve override |
 
 For `capture` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
 

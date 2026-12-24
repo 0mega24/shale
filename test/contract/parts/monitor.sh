@@ -8,7 +8,7 @@ out=$(state 'print(*s.names())')
 workspace_1_tree=$("$SHALEC_BIN" query -T)
 "$SHALEC_BIN" subspace -f 2 || fail "subspace -f 2 failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = '{"version":4,"type":"tree","root":null}' ] ||
+[ "$out" = '{"version":5,"type":"tree","root":null}' ] ||
 	fail "workspace 2 should have an independent empty tree, got '$out'"
 "$SHALEC_BIN" subspace -f 1 || fail "subspace -f 1 failed"
 out=$("$SHALEC_BIN" query -T)

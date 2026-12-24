@@ -82,7 +82,6 @@ static const struct default_kv defaults[] = {
     {"blur.enabled", "false", CONFIG_BOOL},
     {"blur.strength", "-1",
      CONFIG_DOUBLE}, /* -1 = unset, use full strength; 0-10 = explicit level */
-    {"blur.exclude", "", CONFIG_STRING},
     {"blur.xray", "false", CONFIG_BOOL},
     /* "wallpaper": tiled windows sample only the cached, preblurred
      * background (as SwayFX does), so neighbouring tiles never force a
@@ -107,8 +106,6 @@ static const struct default_kv defaults[] = {
     {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
     {"animation.profile", "default", CONFIG_STRING},
-    {"animation.curve", "", CONFIG_CURVE},
-    {"scratchpad.spawn_command", "alacritty --class=shale-scratch", CONFIG_STRING},
     {"scratchpad.default", "", CONFIG_STRING},
     {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
     {"scratch.height_ratio", "0.5", CONFIG_DOUBLE},
@@ -125,7 +122,6 @@ static const struct default_kv defaults[] = {
     {"overview.blur", "false", CONFIG_BOOL},
     {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
     {"overview.switch_release_key", "Super_L", CONFIG_STRING},
-    {"overview.action", "node -f {}", CONFIG_STRING},
     {"overview.outer_gap", "32", CONFIG_INT},
     {"overview.inner_gap", "20", CONFIG_INT},
     {"overview.subspace_gap", "32", CONFIG_INT},
@@ -235,7 +231,6 @@ static const struct rule_option {
     {"blur_ignore_transparent", CONFIG_BOOL},
     {"dim_inactive", CONFIG_DOUBLE},
     {"animation", CONFIG_STRING},
-    {"animation_curve", CONFIG_CURVE},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */

@@ -18,10 +18,8 @@ static void commit_selected(struct shale_server *server, bool by_pointer) {
 		return;
 	}
 	shale_id window_id = server->overview.selected->window_id;
-	char action[sizeof(server->overview.action)];
-	snprintf(action, sizeof(action), "%s", server->overview.action);
 	server->overview.chosen_id = window_id;
-	shale_overview_leave(server, action, window_id, by_pointer);
+	shale_overview_leave(server, "node", window_id, by_pointer);
 }
 
 /* The order in which an arrow looks: its own workspace, then along the line of the workspaces, then
@@ -267,9 +265,7 @@ static void drop(struct shale_server *server, struct shale_overview_card *card) 
 	server->overview.dragging = false;
 	shale_cursor_set_xcursor(server, "default");
 	if (panel != NULL && panel->subspace_id != card->subspace_id) {
-		char command[64];
-		snprintf(command, sizeof(command), "node {} -w 0x%x", panel->subspace_id);
-		shale_overview_dispatch_action(server, command, card->window_id);
+		shale_overview_run(server, "node", card->window_id, "-w", panel->subspace_id);
 		shale_overview_request_rebuild(server);
 	} else if (!shale_overview_arrange(server, true)) {
 		shale_overview_destroy(server);
@@ -306,7 +302,7 @@ static void press(struct shale_server *server, uint32_t button) {
 			    (struct shale_dpoint){server->cursor->x, server->cursor->y};
 			server->overview.press_box = card->current;
 		} else if (button == BTN_MIDDLE) {
-			shale_overview_dispatch_action(server, "node {} -c", card->window_id);
+			shale_overview_run(server, "node", card->window_id, "-c", 0);
 			card->dirty = true;
 		}
 		return;
@@ -317,7 +313,7 @@ static void press(struct shale_server *server, uint32_t button) {
 	struct shale_overview_panel *panel =
 	    shale_overview_panel_at(server, server->cursor->x, server->cursor->y);
 	if (panel != NULL) {
-		shale_overview_leave(server, "subspace -f {}", panel->subspace_id, true);
+		shale_overview_leave(server, "subspace", panel->subspace_id, true);
 	} else {
 		shale_overview_close(server);
 	}

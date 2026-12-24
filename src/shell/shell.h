@@ -9,7 +9,6 @@
 struct shale_overview_options {
 	const char *mode;
 	const char *filter;
-	const char *action;
 	bool reverse;
 };
 
@@ -30,7 +29,6 @@ enum shale_overview_phase {
 struct shale_overview {
 	bool active;
 	enum shale_overview_phase phase;
-	char action[512];
 	char mode[16];	 /* workspaces, rows or switch */
 	bool mode_given; /* by the command, and not by the setting */
 	char filter[32];

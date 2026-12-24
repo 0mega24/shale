@@ -345,19 +345,6 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 	struct shale_anim_kind_spec spec =
 	    *shale_anim_profile_resolve_kind(toplevel->server, profile, kind);
 
-	if (toplevel->animation_curve_override_set) {
-		spec.curve = toplevel->animation_curve_override;
-	} else {
-		struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
-		const char *curve_text =
-		    shale_config_get_for_subspace(toplevel->server, d, "animation.curve");
-		struct shale_curve parsed;
-		if (curve_text != NULL && curve_text[0] != '\0' &&
-		    shale_curve_parse(curve_text, &parsed)) {
-			spec.curve = parsed;
-		}
-	}
-
 	if (kind != SHALE_ANIM_KIND_GEOMETRY && toplevel->subspace != NULL &&
 	    toplevel->state == NODE_FULLSCREEN) {
 		spec.tracks &= ~SHALE_ANIM_TRACK_SCALE;

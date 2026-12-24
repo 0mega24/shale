@@ -1,12 +1,6 @@
 {
  "settings": [
   {
-   "key": "animation.curve",
-   "type": "curve",
-   "default": "",
-   "help": "Global override: `linear`, `ease-out`, or cubic Bezier syntax"
-  },
-  {
    "key": "animation.profile",
    "type": "string",
    "default": "default",
@@ -47,12 +41,6 @@
    "type": "bool",
    "default": "false",
    "help": "Enable SceneFX backdrop blur. A window also needs a rule: `rule(\"*\", {blur = true})` for all of them"
-  },
-  {
-   "key": "blur.exclude",
-   "type": "string",
-   "default": "",
-   "help": "Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs"
   },
   {
    "key": "blur.ignore_transparent",
@@ -424,12 +412,6 @@
    "help": "Master per-window opacity switch"
   },
   {
-   "key": "overview.action",
-   "type": "string",
-   "default": "node -f {}",
-   "help": "Action dispatched after selection; must contain `{}`"
-  },
-  {
    "key": "overview.animation",
    "type": "string",
    "default": "skippy",
@@ -697,12 +679,6 @@
    "help": "Default named scratchpad profile"
   },
   {
-   "key": "scratchpad.spawn_command",
-   "type": "string",
-   "default": "alacritty --class=shale-scratch",
-   "help": "Unnamed scratchpad spawn command"
-  },
-  {
    "key": "session.vt_switching",
    "type": "bool",
    "default": "true",
@@ -812,7 +788,7 @@
    "key": "zoom.curve",
    "type": "curve",
    "default": "ease-out",
-   "help": "How the zoom goes to a new level, with the values of `animation.curve`"
+   "help": "How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of a `profile()`"
   },
   {
    "key": "zoom.duration_ms",
@@ -905,7 +881,7 @@
   {
    "key": "locked",
    "type": "bool",
-   "help": "The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it"
+   "help": "The window opens locked: `node -c` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it"
   },
   {
    "key": "marked",
@@ -1002,11 +978,6 @@
    "key": "animation",
    "type": "string",
    "help": "Per-window profile override"
-  },
-  {
-   "key": "animation_curve",
-   "type": "curve",
-   "help": "Per-window curve override"
   }
  ],
  "dynamic": [

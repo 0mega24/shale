@@ -29,7 +29,7 @@ CHANGES = {  # on the first monitor: the least and the most frames that it draws
     'it is a tile again': (2, 99, 'node', 'a1', '-t', 'tiled'),
     'a window opens': (2, 99, 'open', 'a4'),
     'a window closes': (2, 99, 'close', 'a4'),
-    'a setting without a picture': (0, 0, 'config', 'animation.curve', 'linear'),
+    'a setting without a picture': (0, 0, 'config', 'zoom.curve', 'linear'),
     'a layout with the same sizes': (0, 0, 'config', 'window_gap', '0'),
 }
 

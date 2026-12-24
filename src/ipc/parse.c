@@ -60,7 +60,7 @@ static bool is_filter_word(const char *w) {
 	return ipc_value_of(ipc_filters, s, &filt);
 }
 
-static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen) {
+bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen) {
 	memset(sel, 0, sizeof(*sel));
 	sel->present = true;
 
@@ -154,7 +154,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && argv[i][0] != '-') {
-		if (!parse_selector(argv[i], &out->target, err, errlen)) {
+		if (!ipc_parse_selector(argv[i], &out->target, err, errlen)) {
 			return false;
 		}
 		i++;
@@ -175,7 +175,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			act->kind = NACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -187,7 +187,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_TO_SUBSPACE;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -196,7 +196,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_TO_MONITOR;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -205,7 +205,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_TO_NODE;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -214,7 +214,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_SWAP;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -343,32 +343,27 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				i++;
 			}
 		} else if (flag_is(a, "-D", "--drop")) {
-			if (!take_arg(argc, &i, "-D requires SEL [north|south|east|west|center]",
-				      err, errlen)) {
+			if (!take_arg(argc, &i, "-D requires SEL and north|south|east|west", err,
+				      errlen)) {
 				return false;
 			}
 			act->kind = NACT_DROP;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
-			act->ivalue = SHALE_DROP_CENTER;
-			if (i < argc && argv[i][0] != '-') {
-				if (strcmp(argv[i], "center") == 0) {
-					act->ivalue = SHALE_DROP_CENTER;
-				} else if (strcmp(argv[i], "north") == 0) {
-					act->ivalue = SHALE_DROP_NORTH;
-				} else if (strcmp(argv[i], "south") == 0) {
-					act->ivalue = SHALE_DROP_SOUTH;
-				} else if (strcmp(argv[i], "east") == 0) {
-					act->ivalue = SHALE_DROP_EAST;
-				} else if (strcmp(argv[i], "west") == 0) {
-					act->ivalue = SHALE_DROP_WEST;
-				} else {
-					snprintf(err, errlen, "invalid drop zone '%s'", argv[i]);
-					return false;
-				}
-				i++;
+			const char *zone = i < argc ? argv[i++] : "";
+			if (strcmp(zone, "north") == 0) {
+				act->ivalue = SHALE_DROP_NORTH;
+			} else if (strcmp(zone, "south") == 0) {
+				act->ivalue = SHALE_DROP_SOUTH;
+			} else if (strcmp(zone, "east") == 0) {
+				act->ivalue = SHALE_DROP_EAST;
+			} else if (strcmp(zone, "west") == 0) {
+				act->ivalue = SHALE_DROP_WEST;
+			} else {
+				snprintf(err, errlen, "-D requires SEL and north|south|east|west");
+				return false;
 			}
 		} else if (flag_is(a, "-z", "--resize")) {
 			i++;
@@ -476,7 +471,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && argv[i][0] != '-') {
-		if (!parse_selector(argv[i], &out->target, err, errlen)) {
+		if (!ipc_parse_selector(argv[i], &out->target, err, errlen)) {
 			return false;
 		}
 		i++;
@@ -497,7 +492,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 			act->kind = SACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -509,7 +504,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 				return false;
 			}
 			act->kind = SACT_SWAP;
-			if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -533,7 +528,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 			act->kind = SACT_ADD_VOID;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -554,7 +549,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && argv[i][0] != '-') {
-		if (!parse_selector(argv[i], &out->target, err, errlen)) {
+		if (!ipc_parse_selector(argv[i], &out->target, err, errlen)) {
 			return false;
 		}
 		i++;
@@ -575,7 +570,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			act->kind = MACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
+				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -670,7 +665,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			}
 			act->kind = MACT_MIRROR;
 			act->enabled = strcmp(argv[i], "off") != 0;
-			if (act->enabled && !parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (act->enabled && !ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -753,7 +748,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 				return false;
 			}
 			out->has_m_sel = true;
-			if (!parse_selector(argv[i], &out->m_sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &out->m_sel, err, errlen)) {
 				return false;
 			}
 		} else if (strcmp(a, "-w") == 0) {
@@ -761,7 +756,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 				return false;
 			}
 			out->has_w_sel = true;
-			if (!parse_selector(argv[i], &out->w_sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &out->w_sel, err, errlen)) {
 				return false;
 			}
 		} else if (strcmp(a, "-n") == 0) {
@@ -769,7 +764,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 				return false;
 			}
 			out->has_n_sel = true;
-			if (!parse_selector(argv[i], &out->n_sel, err, errlen)) {
+			if (!ipc_parse_selector(argv[i], &out->n_sel, err, errlen)) {
 				return false;
 			}
 		} else {
@@ -864,7 +859,7 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 			return false;
 		}
 		out->has_scope = true;
-		if (!parse_selector(argv[i], &out->scope, err, errlen)) {
+		if (!ipc_parse_selector(argv[i], &out->scope, err, errlen)) {
 			return false;
 		}
 		i++;
@@ -996,7 +991,7 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 		}
 		if (strcmp(argv[0], "select") == 0) {
 			out->verb = OVERVIEW_SELECT;
-			return parse_selector(argv[1], &out->target, err, errlen);
+			return ipc_parse_selector(argv[1], &out->target, err, errlen);
 		}
 		out->verb = OVERVIEW_SEARCH;
 		return copy_arg(out->search, sizeof(out->search), argv[1], err, errlen);
@@ -1014,9 +1009,6 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 		} else if (strcmp(flag, "--filter") == 0) {
 			dest = out->filter;
 			destlen = sizeof(out->filter);
-		} else if (strcmp(flag, "--action") == 0) {
-			dest = out->action;
-			destlen = sizeof(out->action);
 		} else if (strcmp(flag, "--reverse") == 0) {
 			out->reverse = true;
 			continue;
@@ -1064,35 +1056,10 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 				return false;
 			}
 		}
-	} else if (strcmp(v, "hide_focused") == 0) {
-		out->verb = SCRATCH_HIDE_FOCUSED;
-	} else if (strcmp(v, "close") == 0) {
-		out->verb = SCRATCH_CLOSE;
-		if (argc >= 2) {
-			out->has_profile = true;
-			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
-				return false;
-			}
-		}
 	} else if (strcmp(v, "cycle") == 0) {
 		out->verb = SCRATCH_CYCLE;
-	} else if (strcmp(v, "list-profiles") == 0) {
-		out->verb = SCRATCH_LIST_PROFILES;
-	} else if (strcmp(v, "promote") == 0) {
-		out->verb = SCRATCH_PROMOTE;
-		if (argc >= 2) {
-			if (strcmp(argv[1], "last") == 0) {
-				out->last = true;
-			} else {
-				out->has_profile = true;
-				if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err,
-					      errlen)) {
-					return false;
-				}
-			}
-		}
-	} else if (strcmp(v, "demote") == 0 || strcmp(v, "move") == 0) {
-		out->verb = v[0] == 'd' ? SCRATCH_DEMOTE : SCRATCH_MOVE;
+	} else if (strcmp(v, "move") == 0) {
+		out->verb = SCRATCH_MOVE;
 		if (argc >= 2) {
 			out->has_profile = true;
 			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {

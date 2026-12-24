@@ -30,14 +30,14 @@ word or a list that is too long is an error: no value is cut.
 | selector | 255, 127 for each name in it, 11 parts between dots |
 | `config` key | 127 |
 | `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
-| `rule -a` options, joined with spaces; `overview --action` | 511 |
+| `rule -a` options, joined with spaces | 511 |
 | `overview --filter`; `overview --mode`; `rule -r` | 31; 15; 15 |
 
 At most 16 arguments for `--bind`.
 
 ## 3. Version
 
-Each JSON answer has `version`, now **4**. It goes up when a field or a flag leaves or changes its meaning. A
+Each JSON answer has `version`, now **5**. It goes up when a field or a flag leaves or changes its meaning. A
 new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
@@ -92,7 +92,7 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO` | set the share of the node in its split (0.0-1.0). The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole); a floating node moves `move_step` pixels |
-| `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
+| `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Rejected when the order already holds or no split fits. For a drop on the middle use `-s` |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
 | `-E`, `--equalize` | | give all children of a split the same share, and so in all splits below it. `.parent` up to the top split takes the whole subspace |
@@ -292,23 +292,20 @@ repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape
 ```
 shalec scratchpad toggle [PROFILE|last]
 shalec scratchpad hide [PROFILE]
-shalec scratchpad hide_focused
-shalec scratchpad close [PROFILE]
 shalec scratchpad cycle
-shalec scratchpad list-profiles
-shalec scratchpad promote [PROFILE|last]
-shalec scratchpad demote [PROFILE]
 shalec scratchpad move [PROFILE]
 ```
 
-- A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `demote`.
+- A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `move`.
 - One shows at a time, above all other windows. It hides when another window gets the focus.
 - Its dialogs hide with it and come back with it, on the monitor where it shows. The one that had the focus gets it again.
   One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
-- `promote` makes the visible one a normal window of this subspace, and `toggle` then focuses it. `demote` puts the
-  focused window back, under the profile that it had, else its app id. `move` does the one or the other.
+- `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
+  front, `move` puts that one in, under the profile that it had, else its app id.
+- `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the
+  first action: after another one they act on the tile behind it, as all other actions do.
 
 ### `overview` — all windows at a glance
 
@@ -317,7 +314,6 @@ shalec overview [toggle|open|close]
     [--mode workspaces|rows|switch]
     [--filter all-workspaces|current-workspace|current-app]
     [--reverse]
-    [--action "node -f {}"]
 shalec overview select NODE
 shalec overview search TEXT
 ```
@@ -356,7 +352,7 @@ them. A launcher that takes all keys gets them. The keys of the Overview:
 In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, and Space takes it. No window gets a key
 while the Overview is open.
 
-`--action` runs with the ID of the window for `{}`. The settings are the
+The settings are the
 [`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
 
 `select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
@@ -384,7 +380,7 @@ Each answer has `version` and `type` at its root.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "type": "tree",
   "root": {
     "id": "0x1c",
@@ -415,11 +411,11 @@ centre when it is smaller, cut at the right and the bottom when it is larger.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "type": "effects",
   "renderer": "gles2",
   "opacity": {"enabled": true, "default": 0.82},
-  "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
+  "blur": {"enabled": true, "strength": 7},
   "corner": {"configured_radius": 8},
   "animation": {"enabled": true, "profile": "default"}
 }
