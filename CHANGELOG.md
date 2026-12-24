@@ -129,6 +129,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A floating window that is a tile for a while floats again where it was, in the size that it had. It came back in the middle of the monitor.
 - A window whose client cancels the drag of it, as of a browser tab, floats later where it would have before the drag.
 - A floating window made smaller than its client can be has the size that the client draws, also after the first such resize.
+- `restore` plugin: a reload of the config in the first seconds of a login no longer means that no program starts.
 
 ### Security
 
