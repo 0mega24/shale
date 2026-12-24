@@ -641,7 +641,7 @@ static void content_test_toplevel_committed(struct wl_listener *listener, void *
 
 static void test_subsurface_content_transform(void) {
 	struct shale_server server;
-	setup_server(&server, 100, 100);
+	setup_server(&server, 400, 300);
 	wl_list_init(&server.capture_toplevels);
 	server.scene = wlr_scene_create();
 	CHECK(shale_fx_scene_init(&server));

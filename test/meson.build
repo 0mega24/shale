@@ -419,6 +419,7 @@ if wayland_client.found()
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'tile_edge', 'prog': 'contract/tile_edge.py', 'bins': devices}
     contract_tests += {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']}
     contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': devices}

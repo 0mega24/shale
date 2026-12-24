@@ -105,7 +105,6 @@ void shale_xwayland_order_for_pointer(struct shale_server *server) {
 	const struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		if (toplevel->xwayland_surface != NULL &&
-		    wlr_box_contains_point(&toplevel->box, server->cursor->x, server->cursor->y) &&
 		    shale_toplevel_is_cut_at(toplevel, server->cursor->x, server->cursor->y)) {
 			shale_xwayland_restack(server);
 			return;

@@ -296,6 +296,9 @@ struct wlr_box shale_toplevel_shown_box(const struct shale_toplevel *toplevel);
 void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content);
 void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
 				 bool keep_pad);
+/* Before the window moves to this position: it is cut for there. */
+void shale_toplevel_sync_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
+				     int dest_w, int dest_h);
 
 /* map.c */
 void shale_toplevel_map(struct shale_toplevel *toplevel);

@@ -696,7 +696,7 @@ to no action.
 | `blur.brightness` | number | `0.9` | Blur brightness, clamped to 0–2 |
 | `blur.contrast` | number | `0.9` | Blur contrast, clamped to 0–2 |
 | `blur.saturation` | number | `1.1` | Blur saturation, clamped to 0–2 |
-| `shadow.enabled` | boolean | `false` | Enable window shadows |
+| `shadow.enabled` | boolean | `false` | Enable window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can lie over the next one |
 | `shadow.blur_sigma` | number | `20` | Shadow blur sigma; negative becomes zero |
 | `shadow.offset_x` | integer px | `0` | Horizontal shadow offset |
 | `shadow.offset_y` | integer px | `0` | Vertical shadow offset |

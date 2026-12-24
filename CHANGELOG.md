@@ -113,6 +113,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `shalec config -w WORKSPACE KEY VALUE` changes each monitor that shows the workspace at once, not only one.
 - A window that leaves the scratchpad while it still comes in is drawn in its new place. Before, it stayed where the scratchpad had it.
 - A focus does not draw a window again because another one between them is hidden.
+- A tile ends at the edge of its monitor, with its shadow, also while it moves or grows. Before, the monitor beside it showed a part of
+  it for a moment, and its shadow always.
+- A command that focuses a window, a subspace or a monitor right after a swipe is not undone when the swipe comes to its end.
 - A game gets the motion of a device that tells places, as the mouse of a VM, VNC or Moonlight: before, its camera stood still.
 - A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
