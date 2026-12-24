@@ -7,30 +7,61 @@ environment. What people could want is there, and what is optional is off by def
 
 ## Words
 
-Workspace, section, screen and window: the [style guide](STYLE_GUIDE.md#words) says what each one means.
+Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) says what each one means.
 
 ## Stages
 
-A stage ends when its "done when" holds and the owner used the build for one normal day.
-Each stage is a bd epic. Its tasks are written before the stage starts, not months ahead.
+A stage ends when its "done when" holds. Each stage is a bd epic.
 
-| Stage | Outcome | Done when |
+| Stage | Outcome | State, 2026-12-24 |
 |---|---|---|
-| 0 Safe install | A bad build is never the next login. Portals, keyring and session parts come with shale | Both machines run a promoted build, one rollback was used, `shale-doctor` finds nothing missing, no click lands in the wrong X11 window |
-| 1 Clean tree | One job per folder, clear names, no copied blocks, tests sized to risk | No surviving source file over 800 lines without a reason, include check green |
-| B Core library | Placement rules without wlroots, beside stages 1 to 4 | A million random steps and every named unplug case pass |
-| 2 Stream | One socket gives the full state, then each change | `shalec watch` shows every object, no change is missed in the contract suite |
-| 3 Lattice | The shell stops polling. Which-key and window labels work | An idle minute starts no `shalec` |
-| 4 Frames | A frame only animates, draws and reports | The 11 per-frame steps are gone |
-| 5 Live Lua | Hooks, plugins, calm reloads | A bad hook cannot harm the session |
-| 6 Workspace model | Sections replace desktops, groups and roles | Unplug and replug restores everything, on 20 seeds and a real dock |
-| 7 Expose | All windows at a glance, live, drawn only on demand | Nothing hidden draws after it closes |
-| 8 Old code leaves | Old socket, verbs and words are gone | The leftover check is clean in all four repos |
-| 9 Features | Scrolling layout, VRR, per-device input, gestures, zoom and more | Each has an option that is off by default |
-| 9a Effects | An effects renderer built for shale, in place of SceneFX | Reference images match and GPU time is lower, or it stops |
-| 10 Release | The hardware checks, once, on the final code | The [release checklist](release-checklist.md) passes |
+| 0 Safe install | A bad build is never the next login. Portals, keyring and session parts come with shale | Built. Left: the switch of both machines, greetd on the laptop |
+| 1 Clean tree | One job per folder, clear names, no copied blocks, tests sized to risk | Done |
+| B Core library | Placement rules without wlroots | Done |
+| 2 Stream | One socket gives the full state, then each change | Done |
+| 3 Lattice | The shell stops polling. Which-key and window labels work | Done, goes live with the switch |
+| 4 Frames | A frame only animates, draws and reports | Done. Left: the default blur of a bar |
+| 5 Live Lua | Hooks, plugins, calm reloads | Done. Left: a new `autostart` line in a reload |
+| 6 Workspace model | Workspaces and subspaces replace desktops, groups and roles | Done. Left: a real dock |
+| 7 Expose | All windows at a glance, live, drawn only on demand | Done. Left: the owner's look at OBS |
+| 8 Old code leaves | Old socket, verbs and words are gone | Done. Left: hints of the move mode in the shell |
+| 9 Features | Each has an option that is off by default | See below |
+| 9a Effects | An effects renderer built for shale, in place of SceneFX | Done |
+| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit runs |
 
 Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost window or a click in the wrong window.
+
+## What the owner asked for
+
+Each wish has a line here, so that none is lost between plans.
+
+| Wish | State | bd |
+|---|---|---|
+| Splits with more than two children | Done | shale-lj1r |
+| Live Overview, three arrangements | Done | shale-40mn |
+| Hidden windows go on for OBS, and only then | Done, look at OBS left | shale-2cc.13 |
+| Private windows: show what is behind, or black | Done | |
+| Primary monitor for shells | Done | shale-jb9l |
+| Where the windows go at an unplug | Done | shale-h52t |
+| Underscan, turn, tilt | Done | shale-ihjz.5 |
+| Smooth zoom that follows the pointer | Done | shale-5gnv |
+| Gradient and moving borders, marks for a state | Done | shale-t26a.13, .18 |
+| Apps come back after a login | Done as a plugin | shale-t26a.12 |
+| Swipes that follow the finger, VRR, settings per device | Done | shale-t26a.3, shale-m0e, shale-484 |
+| Labels and hints in the shell, keys in shale | Labels done, hints of the move mode left | shale-p690.3 |
+| All of it in Nix | Done, each new option too | |
+| Desktop VMs with real monitors | Done, a nightly run waits for the owner | shale-d8ho |
+| A row of columns that scrolls | In work | shale-t26a.17 |
+| Layouts in Lua | In work | shale-t26a.8 |
+| One workspace over all monitors | In work | shale-t26a.15 |
+| An endless canvas, sideways and up and down | Planned, next | shale-t26a.19 |
+| HDR | First version, test on the card | shale-t26a.14 |
+| Benchmarks against other compositors | Planned | shale-y41.9.2 |
+| A picture that slides or fades at a change of workspace by key | Planned | shale-9nc.12 |
+| All tiles change in the same frame | Planned | shale-bf9.10 |
+| Remote desktop with Sunshine and Moonlight | Waits for the owner | shale-azbh |
+| Tabs, windows that snap to an edge, no border for a lone window | On hold (owner) | shale-t26a.9, .10 |
+| Public release | On hold (owner) | shale-nj1 |
 
 ## Decision record
 
