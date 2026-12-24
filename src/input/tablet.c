@@ -22,8 +22,10 @@ struct shale_tablet_pad {
 	struct wlr_surface *surface;
 	struct wl_listener destroy, button, ring, strip, attach, surface_destroy;
 };
-static bool allowed(struct shale_server *s) {
-	return !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
+static bool allowed(struct shale_server *s) { return s->cursor_mode == SHALE_CURSOR_PASSTHROUGH; }
+/* Whether it still may have the pen or the pad: while the session is locked only the lock may. */
+static bool may_keep(struct shale_server *s, struct wlr_surface *surface) {
+	return surface == NULL || shale_session_lock_surface_allowed(s, surface);
 }
 static void activity(struct shale_server *s) { shale_input_activity(s, s->seat); }
 static void pad_leave(struct shale_tablet_pad *p) {
@@ -89,8 +91,11 @@ static void tool_out(struct shale_tablet_tool *t) {
 	if (t->fallback_buttons) {
 		wlr_seat_pointer_notify_frame(t->server->seat);
 	}
+	if (t->holds_card) {
+		shale_overview_cancel_press(t->server);
+	}
 	t->fallback_buttons = 0;
-	t->fallback_down = t->fallback = false;
+	t->fallback_down = t->fallback = t->holds_card = false;
 	shale_input_press_ended(t->server);
 	if (t->tablet) {
 		pads_focus(t, NULL);
@@ -113,6 +118,7 @@ static void tool_cursor(struct wl_listener *l, void *data) {
 	struct shale_tablet_tool *t = wl_container_of(l, t, set_cursor);
 	struct wlr_tablet_v2_event_cursor *e = data;
 	if (allowed(t->server) && t->tool_v2->focused_surface &&
+	    may_keep(t->server, t->tool_v2->focused_surface) &&
 	    wl_resource_get_client(t->tool_v2->focused_surface->resource) ==
 		e->seat_client->client &&
 	    e->serial == t->tool_v2->proximity_serial) {
@@ -162,6 +168,14 @@ static struct shale_tablet_tool *tool_for(struct shale_server *s, struct shale_t
 	w->data = t;
 	return t;
 }
+/* From here on the pen is the pointer. */
+static void become_pointer(struct shale_tablet_tool *t) {
+	if (t->tool_v2->focused_surface) {
+		wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
+	}
+	pads_focus(t, NULL);
+	t->fallback = true;
+}
 static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct shale_dpoint pos) {
 	double x = pos.x, y = pos.y;
 	struct shale_server *s = t->server;
@@ -199,6 +213,10 @@ static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct sha
 							s->cursor->y - t->origin.y);
 		return;
 	}
+	if (shale_overview_handle_motion(s)) {
+		become_pointer(t);
+		return;
+	}
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	shale_window_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy);
@@ -206,11 +224,7 @@ static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct sha
 	bool native = !t->fallback_down && !t->fallback_buttons && surface &&
 		      wlr_surface_accepts_tablet_v2(surface, t->tablet->tablet_v2);
 	if (!native) {
-		if (t->tool_v2->focused_surface) {
-			wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
-		}
-		pads_focus(t, NULL);
-		t->fallback = true;
+		become_pointer(t);
 		if (!shale_pointer_hold_motion(s, time)) {
 			shale_pointer_enter(s, surface, sx, sy);
 			if (surface) {
@@ -231,7 +245,7 @@ static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct sha
 	wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, sx, sy);
 }
 /* The tool of an event on a known tablet, or NULL after it leaves: out of
- * proximity, or input not allowed. */
+ * proximity, or something else has the cursor. */
 static struct shale_tablet_tool *event_tool(struct shale_server *s, struct wlr_tablet *w,
 					    struct wlr_tablet_tool *tool, bool out) {
 	struct shale_tablet *tablet = tablet_find(s, w);
@@ -241,9 +255,12 @@ static struct shale_tablet_tool *event_tool(struct shale_server *s, struct wlr_t
 	struct shale_tablet_tool *t = tool_for(s, tablet, tool);
 	/* A window move or resize takes only the pen that holds it. */
 	bool holds = t->fallback_down || t->fallback_buttons;
-	if (out || !(allowed(s) || (holds && !shale_input_is_modal(s)))) {
+	if (out || !(allowed(s) || holds)) {
 		tool_out(t);
 		return NULL;
+	}
+	if (t->tool_v2 && !may_keep(s, t->tool_v2->focused_surface)) {
+		tool_out(t);
 	}
 	activity(s);
 	return t;
@@ -301,10 +318,16 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 		return;
 	}
 	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
-	if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
+	bool down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
+	if (down) {
 		shale_input_note_user_action(s);
 	}
-	if (e->state == WLR_TABLET_TOOL_TIP_DOWN && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
+	if (t->fallback && shale_overview_handle_button(s, BTN_LEFT, down)) {
+		t->holds_card = s->overview.pressed != NULL;
+		return;
+	}
+	t->holds_card = false;
+	if (down && allowed(s) && !s->session_locked) {
 		struct shale_dpoint at = {s->cursor->x, s->cursor->y};
 		double sx, sy;
 		struct wlr_surface *surface = NULL;
@@ -314,14 +337,13 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	}
 	if (t->fallback) {
 		shale_pointer_button(s, e->time_msec, BTN_LEFT,
-				     e->state == WLR_TABLET_TOOL_TIP_DOWN
-					 ? WL_POINTER_BUTTON_STATE_PRESSED
-					 : WL_POINTER_BUTTON_STATE_RELEASED);
-		t->fallback_down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
+				     down ? WL_POINTER_BUTTON_STATE_PRESSED
+					  : WL_POINTER_BUTTON_STATE_RELEASED);
+		t->fallback_down = down;
 		wlr_seat_pointer_notify_frame(s->seat);
 		shale_input_press_ended(s);
 	} else if (t->tool_v2) {
-		if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
+		if (down) {
 			wlr_tablet_v2_tablet_tool_notify_down(t->tool_v2);
 			wlr_tablet_tool_v2_start_implicit_grab(t->tool_v2);
 		} else {
@@ -336,10 +358,14 @@ static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 	if (!t) {
 		return;
 	}
+	uint32_t button = e->button == BTN_STYLUS    ? BTN_RIGHT
+			  : e->button == BTN_STYLUS2 ? BTN_MIDDLE
+						     : e->button;
+	if (t->fallback &&
+	    shale_overview_handle_button(s, button, e->state == WLR_BUTTON_PRESSED)) {
+		return;
+	}
 	if (t->fallback) {
-		uint32_t button = e->button == BTN_STYLUS    ? BTN_RIGHT
-				  : e->button == BTN_STYLUS2 ? BTN_MIDDLE
-							     : e->button;
 		if (button >= BTN_MOUSE && button < BTN_MOUSE + 32) {
 			if (e->state == WLR_BUTTON_PRESSED) {
 				t->fallback_buttons |= 1u << (button - BTN_MOUSE);
@@ -347,10 +373,7 @@ static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 				t->fallback_buttons &= ~(1u << (button - BTN_MOUSE));
 			}
 		}
-		shale_pointer_button(s, e->time_msec,
-				     e->button == BTN_STYLUS	? BTN_RIGHT
-				     : e->button == BTN_STYLUS2 ? BTN_MIDDLE
-								: e->button,
+		shale_pointer_button(s, e->time_msec, button,
 				     e->state == WLR_BUTTON_PRESSED
 					 ? WL_POINTER_BUTTON_STATE_PRESSED
 					 : WL_POINTER_BUTTON_STATE_RELEASED);
@@ -406,10 +429,10 @@ static void pad_destroy(struct wl_listener *l, void *data) {
 static void pad_button(struct wl_listener *l, void *data) {
 	struct shale_tablet_pad *p = wl_container_of(l, p, button);
 	struct wlr_tablet_pad_button_event *e = data;
-	if (!allowed(p->server) || !p->surface) {
+	activity(p->server);
+	if (!allowed(p->server) || !p->surface || !may_keep(p->server, p->surface)) {
 		return;
 	}
-	activity(p->server);
 	wlr_tablet_v2_tablet_pad_notify_mode(p->v2, e->group, e->mode, e->time_msec);
 	wlr_tablet_v2_tablet_pad_notify_button(p->v2, e->button, e->time_msec,
 					       e->state == WLR_BUTTON_PRESSED
@@ -419,10 +442,10 @@ static void pad_button(struct wl_listener *l, void *data) {
 static void pad_ring(struct wl_listener *l, void *data) {
 	struct shale_tablet_pad *p = wl_container_of(l, p, ring);
 	struct wlr_tablet_pad_ring_event *e = data;
-	if (!allowed(p->server) || !p->surface) {
+	activity(p->server);
+	if (!allowed(p->server) || !p->surface || !may_keep(p->server, p->surface)) {
 		return;
 	}
-	activity(p->server);
 	wlr_tablet_v2_tablet_pad_notify_ring(p->v2, e->ring, e->position,
 					     e->source == WLR_TABLET_PAD_RING_SOURCE_FINGER,
 					     e->time_msec);
@@ -430,10 +453,10 @@ static void pad_ring(struct wl_listener *l, void *data) {
 static void pad_strip(struct wl_listener *l, void *data) {
 	struct shale_tablet_pad *p = wl_container_of(l, p, strip);
 	struct wlr_tablet_pad_strip_event *e = data;
-	if (!allowed(p->server) || !p->surface) {
+	activity(p->server);
+	if (!allowed(p->server) || !p->surface || !may_keep(p->server, p->surface)) {
 		return;
 	}
-	activity(p->server);
 	wlr_tablet_v2_tablet_pad_notify_strip(p->v2, e->strip, e->position,
 					      e->source == WLR_TABLET_PAD_STRIP_SOURCE_FINGER,
 					      e->time_msec);

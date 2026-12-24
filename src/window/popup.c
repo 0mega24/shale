@@ -8,7 +8,7 @@ struct shale_popup {
 	struct shale_server *server;
 	struct wl_list link;
 	struct wl_listener reposition;
-	struct wlr_box last_constraint;
+	struct wlr_box last_constraint, covered;
 	bool have_constraint;
 	struct wlr_xdg_popup *xdg_popup;
 
@@ -204,6 +204,12 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
 		set_cut(popup, (struct wlr_box){0}); /* new content is not cut yet */
 	}
 	popup_sync_tree(popup);
+	const struct wlr_xdg_surface *xdg = popup->xdg_popup->base;
+	const struct wlr_box *place = &popup->xdg_popup->current.geometry;
+	shale_pointer_cover_changed(
+	    popup->server, xdg->surface,
+	    (struct wlr_box){.x = place->x - xdg->geometry.x, .y = place->y - xdg->geometry.y},
+	    &popup->covered);
 	if (popup->xdg_popup->base->initial_commit) {
 		shale_popup_unconstrain(popup->server, popup->xdg_popup);
 		wlr_xdg_surface_schedule_configure(popup->xdg_popup->base);
@@ -239,6 +245,7 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_node_destroy(&tree->node);
 	}
 	popup->xdg_popup->base->data = NULL;
+	shale_pointer_rebase(popup->server);
 
 	free(popup);
 }

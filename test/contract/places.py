@@ -50,6 +50,10 @@ PLACES = [
      'lies tab home away; release; focus -; ipc monitor HEADLESS-1 --enabled true; lies a home 2560,0; lies tab home 3200,0'),
     ('to a hidden subspace', f'{FLOAT}; node f -w far; lies f far hidden; focus a; ipc subspace -f far; lies f far 320,144; focus f; '
      'ipc subspace -f home; lies f far hidden; focus a'),
+    ('its monitor moves and gets another scale while the subspace is hidden', f'{FLOAT}; ipc subspace -f far; lies a home hidden; '
+     'ipc monitor HEADLESS-1 --pos 0,1000; box a 0 1000 1280 720; box f 320 1144 640 432; ipc monitor HEADLESS-1 --scale 2; box a 0 1000 640 360; '
+     'ipc monitor HEADLESS-1 --scale 1; ipc monitor HEADLESS-1 --pos 0,0; box a 0 0 1280 720; lies a home hidden; ipc subspace -f home; '
+     'lies a home 0,0; box f 320 144 640 432; focus f'),
     ('while no monitor is here', f'{FLOAT}; monitors SIGHUP 2; monitors SIGHUP 1; monitors SIGHUP 0; lies f home away; node f -w far; lies f far away; node a -w side; lies a side away; '
      'open n; lies n home away; monitors SIGUSR2 1; lies n home 0,0; focus n; lies f far hidden; lies a side away; monitors SIGUSR2 2; lies a side 1280,0'),
     ('a sticky window', f'{STICKY}; node f -w side; lies f side 1600,144; focus -; {HERE}; node f -w home; lies f far 320,144; focus f; '

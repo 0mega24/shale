@@ -488,6 +488,29 @@ static bool cmd_layer(int argc, char **argv) {
 	return window_map(w, argv[1]);
 }
 
+/* place <layer surface> <margin at the top> <height> */
+static bool cmd_place(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	zwlr_layer_surface_v1_set_anchor(w->layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+						       ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+						       ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+	zwlr_layer_surface_v1_set_margin(w->layer, atoi(argv[2]), 0, 0, 0);
+	zwlr_layer_surface_v1_set_size(w->layer, 0, (uint32_t)atoi(argv[3]));
+	wl_surface_commit(w->surface);
+	return true;
+}
+
+/* reach <window> <height>: only its upper part takes the pointer. */
+static bool cmd_reach(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	struct wl_region *region = wl_compositor_create_region(compositor);
+	wl_region_add(region, 0, 0, INT32_MAX, atoi(argv[2]));
+	wl_surface_set_input_region(w->surface, region);
+	wl_region_destroy(region);
+	wl_surface_commit(w->surface);
+	return true;
+}
+
 static bool cmd_freeze(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	w->frozen = strcmp(argv[0], "freeze") == 0;
@@ -1073,7 +1096,7 @@ static const struct command commands[] = {
     {"parent", 2, cmd_parent},	 {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
     {"size", 4, cmd_size},	 {"take", 4, cmd_take},	      {"full", 2, cmd_full},
     {"alpha", 3, cmd_alpha},	 {"gpu", 2, cmd_gpu},	      {"keep", 1, cmd_keep},
-    {"commit", 2, cmd_commit},
+    {"commit", 2, cmd_commit},	 {"place", 4, cmd_place},     {"reach", 3, cmd_reach},
 };
 
 static bool run_command(int argc, char **argv) {

@@ -233,10 +233,12 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 		    .y = anim->box_to.height > 0 ? (double)box.height / anim->box_to.height : 1.0,
 		};
 		wlr_scene_node_for_each_buffer(scale.root, scale_layer_buffer, &scale);
+		surface->server->pointer_rebase_due = true;
 	}
 	if (done) {
 		anim->active = false;
 		anim->tracks = 0;
+		shale_pointer_rebase_if_due(surface->server);
 	} else {
 		*any_active = true;
 	}

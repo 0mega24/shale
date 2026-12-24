@@ -314,6 +314,7 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 	wl_list_for_each(surface, &server->layer_surfaces, link) {
 		if ((surface->layer_surface->current.exclusive_zone > 0) != reserving ||
 		    !layer_matches(surface, layer) || !surface->layer_surface->initialized ||
+		    surface->unmapping ||
 		    output_for_layer_surface(server, surface->layer_surface) != output) {
 			continue;
 		}
@@ -325,7 +326,11 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 						     usable_area);
 		/* Another surface's exclusive zone can move this one without its own commit. */
 		struct wlr_box after = layer_current_box(surface);
-		if (layer_under_blur_cache(layer) && !wlr_box_equal(&before, &after)) {
+		bool moves = !wlr_box_equal(&before, &after);
+		if (moves) {
+			shale_pointer_rebase(server);
+		}
+		if (layer_under_blur_cache(layer) && moves) {
 			shale_fx_blur_output_dirty(output);
 		}
 		/* A running open animation must end at the new box, not the old one. */
@@ -411,6 +416,8 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	}
 
 	place_in_scene(surface);
+	shale_pointer_cover_changed(surface->server, surface->layer_surface->surface,
+				    (struct wlr_box){0}, &surface->covered);
 	shale_fx_blur_layer_update(surface);
 	bool arranged =
 	    surface->layer_surface->initial_commit || layer_arrangement_changed(surface);
@@ -477,7 +484,11 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 		shale_fx_blur_output_dirty(output);
 	}
 	restore_layer_focus(surface);
+	/* wlroots forgets what it sends to this one now, and an answer to that ends the client. */
+	surface->unmapping = true;
 	shale_layer_configure_all(surface->server);
+	surface->unmapping = false;
+	shale_pointer_rebase(surface->server);
 }
 
 static void layer_surface_destroy(struct wl_listener *listener, void *data) {

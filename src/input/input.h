@@ -134,6 +134,7 @@ struct shale_tablet_tool {
 	struct shale_server *server;
 	struct shale_tablet *tablet;
 	bool fallback, fallback_down;
+	bool holds_card; /* in the Overview */
 	uint32_t fallback_buttons;
 	struct shale_dpoint origin; /* of the surface with the pen: a press keeps it */
 	struct wl_listener set_cursor;
@@ -310,6 +311,10 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
  * without pointer motion, so a hidden surface keeps no focus or constraint.
  * Runs once when the current event is done, however many windows changed. */
 void shale_pointer_rebase(struct shale_server *server);
+/* Call at each commit of a surface that lies over windows. now has its place, last is what the
+ * call before left there. */
+void shale_pointer_cover_changed(struct shale_server *server, const struct wlr_surface *surface,
+				 struct wlr_box now, struct wlr_box *last);
 /* Call when a held button goes up or a client has drawn: runs a lookup that waited for it. */
 void shale_pointer_rebase_if_due(struct shale_server *server);
 /* Moves the window in the scene. */

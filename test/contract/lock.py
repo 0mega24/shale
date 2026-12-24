@@ -456,4 +456,67 @@ def main():
     asleep()
 
 
-{'edge': edge, 'dims': dims, 'fade': fade}[sys.argv[1]]() if sys.argv[1:] else main()
+# All that a pen and its pad can do, at 128 72 and 256 72, and what a client hears of it
+PEN_IN = 'fake pen in .1 .1; fake pad attach; fake pen down .1 .1; fake pen button 331 1'
+PEN_OUT = ('fake pen axes; fake pen move .2 .1; fake pad ring; fake pad button 0 1; fake pad button 0 0; fake pen button 331 0; '
+           'fake pen up .2 .1; fake pen out 0 0')
+COMES = 'pen-in; pad-in; pen-motion 128 72'
+AXES = 'pressure 49151; distance 16383; tilt 12 -3; rotation 45; slider 32767; wheel 15 0; '
+GOES = 'pen-motion 256 72; pad-ring 45; pad-button 0 1; pad-button 0 0; pen-button 331 0; pen-motion 256 72; '
+ALL = (f'{COMES}; pen-motion 128 72; pad-out; pad-in; pen-motion 128 72; pen-down; pen-button 331 1; {AXES}{GOES}pen-up; pen-out; pad-out')
+CLICKS = 'press; press 273; motion 256 72; release 273; release'
+# What the lock client binds: what it hears of a pen that was down before the lock, of all of it at first, and later
+LOCKERS = {'pen': (f'pen-in; pad-in; {GOES}pen-out; pad-out', ALL, ALL),
+           'pointer': ('enter 256 72', f'motion 128 72; {CLICKS}', f'enter 128 72; {CLICKS}')}
+
+
+def pen_lock():
+    """While the session is locked a pen and its pad reach the lock alone, whether it knows a pen or not, and wake the session."""
+    for known, (late, first, later) in LOCKERS.items():
+        with Stage(WLR_HEADLESS_OUTPUTS='1') as stage:
+            stage.open('a', 'pointer', 'pen')
+            wire = Wire(stage)
+            for step in ('bind s wl_seat', 'bind n ext_idle_notifier_v1', 'n.get_idle_notification i 100 s'):
+                wire(*step.split(' '))
+
+            def check(what, **want):
+                stage.expect(f'{what}, and a lock that knows a {known}', **want)  # noqa: B023
+
+            def use_pen(what, **want):
+                """Its first motion wakes the session."""
+                wire('expect', 'i.idled')  # noqa: B023
+                stage.do('fake pen move .1 .1')  # noqa: B023
+                wire('expect', 'i.resumed')  # noqa: B023
+                stage.do(f'{PEN_IN}; {PEN_OUT}')  # noqa: B023
+                check(what, **want)
+
+            def start_lock():
+                """Its surface has the name of the monitor."""
+                locker = stage.start('HEADLESS-1', 'pointer', known)  # noqa: B023
+                locker('lock')
+                stage.wait(lambda: locker.take('locked'), 'the lock')  # noqa: B023
+                return locker
+
+            stage.move(128, 72)
+            stage.forget()
+            stage.do(PEN_IN)
+            locker = start_lock()
+            stage.do(PEN_OUT)
+            check('a pen that is down when the lock starts', **{'HEADLESS-1': late}, a=f'pen-in; pen-motion 128 72; pad-in; '
+                  'pen-motion 128 72; pen-down; pen-button 331 1; pen-up; pen-button 331 0; pen-out; pad-out; leave')
+            use_pen('locked', **{'HEADLESS-1': first})
+            stage.do(PEN_IN)
+            stage.named.pop('HEADLESS-1').kill()
+            use_pen('the lock client died with the pen down')
+            locker = start_lock()
+            use_pen('a new lock client', **{'HEADLESS-1': later})
+            stage.do(PEN_IN)
+            stage.settle()
+            locker('unlock')
+            stage.named.pop('HEADLESS-1')
+            stage.do(PEN_OUT)
+            check('the unlock with the pen down', a=f'enter 128 72; pen-in; pad-in; {GOES}pen-out; pad-out')
+            use_pen('open again', a=ALL)
+
+
+{'edge': edge, 'dims': dims, 'fade': fade, 'pen': pen_lock}[sys.argv[1]]() if sys.argv[1:] else main()

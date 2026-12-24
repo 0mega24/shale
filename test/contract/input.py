@@ -53,9 +53,13 @@ def touch(stage, place, name, at):
     return f'down{name or ""} 7 {at}; up{name or ""} 7'
 
 
-def pen(stage, place, name, at):
-    for step in ('in', 'down', 'up', 'out'):
+def hold_pen(stage, place, *steps):
+    for step in steps:
         stage.fake('pen', step, place[0] / stage.width, place[1] / stage.height)
+
+
+def pen(stage, place, name, at):
+    hold_pen(stage, place, 'in', 'down', 'up', 'out')
     name, moved = name or '', f'pen-motion{name or ""} {at}; '
     return f'pen-in{name}; {moved}{moved}pen-down{name}; {moved}pen-up{name}; pen-out{name}'
 
@@ -104,13 +108,16 @@ def targets():
         for device in DEVICES:
             stage.do('ipc overview open')
             stage.forget()
+            # A click beside the cards closes it, and only then the pointer is in the window
             if device is pen:
-                pen(stage, a, '', '')
-                stage.expect('pen in the overview')
-            else:  # a click beside the cards closes it, and only then the pointer is in the window
+                hold_pen(stage, a, 'in', 'down')
+            else:
                 device(stage, a, None, '')
-                stage.expect(f'{device.__name__} beside the cards of the overview', a='enter 10 10')
-                stage.move(*HOME)
+            stage.expect(f'{device.__name__} beside the cards of the overview', a='enter 10 10')
+            if device is pen:
+                hold_pen(stage, a, 'up', 'out')
+                stage.expect('the pen is in the window then', a='pen-in; pen-motion 10 10; pen-out')
+            stage.move(*HOME)
             stage.do('ipc overview close')
         stage.forget()
         # A monitor that turns, and one that a fullscreen window fills.
@@ -332,6 +339,43 @@ HOLDS = [
 ]
 
 
+# --- covers: what lies over the windows changes below a pointer that rests at 100 100 of a, and no window moves
+CLICK = 'settle; press; release'
+ON_BAR, ON_MENU = 'enter 100 100; press; release', 'leave; enter menu 20 30; press menu; release menu'
+ON_A = {'a': 'enter 100 100; press; release', 'bar': 'leave'}
+COVERS = [
+    ('a panel opens', f'bar: layer bar overlay 0; {CLICK}', {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('it hides', f'bar: unmap bar; {CLICK}', ON_A),
+    ('it is there again', f'bar: layer bar overlay 0; {CLICK}', {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('it gets smaller', f'bar: place bar 0 50; {CLICK}', ON_A),
+    ('it grows', f'bar: place bar 0 200; {CLICK}', {'a': 'leave', 'bar': ON_BAR}),
+    ('it moves away', f'bar: place bar 300 200; {CLICK}', ON_A),
+    ('it moves back', f'bar: place bar 60 200; {CLICK}', {'a': 'leave', 'bar': 'enter 100 40; press; release'}),
+    ('it lets the pointer through', f'bar: reach bar 20; {CLICK}', ON_A),
+    ('and no longer', f'bar: reach bar 90; {CLICK}', {'a': 'leave', 'bar': 'enter 100 40; press; release'}),
+    ('a menu of it opens and hides', f'bar: popup menu bar 80 10 60 60; {CLICK}; bar: unmap menu; {CLICK}',
+     {'bar': f'mapped menu; {ON_MENU}; leave menu; enter 100 40; press; release'}),
+    ('a menu goes', f'bar: close menu; bar: popup menu bar 80 10 60 60; {CLICK}; bar: close menu; {CLICK}',
+     {'bar': f'closed menu; mapped menu; {ON_MENU}; closed menu; enter 100 40; press; release'}),
+    ('it goes', f'bar: close bar; {CLICK}', {'a': ON_A['a'], 'bar': 'closed'}),
+    ('it opens from half its size', f'ipc config animation.profile grow; bar: layer bar overlay 0; still; {CLICK}',
+     {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('it opens in a hold', f'bar: close bar; settle; press; bar: layer bar overlay 0; still; release; {CLICK}',
+     {'a': 'enter 100 100; press; release; leave', 'bar': f'closed; mapped; {ON_BAR}'}),
+    ('and goes in one', f'press; bar: close bar; release; {CLICK}', {'a': ON_A['a'], 'bar': 'press; closed'}),
+    ('a menu of a window', f'a: popup menu a 80 70 60 60; {CLICK}; a: close menu; {CLICK}',
+     {'a': f'mapped menu; {ON_MENU}; closed menu; enter 100 100; press; release'}),
+    ('a game holds the pointer', f'a: lock-pointer a; bar: layer bar overlay 0; still; {CLICK}; pointer_by 5 0',
+     {'a': 'locked-pointer; press; release', 'bar': 'mapped'}),
+    ('it lets go', f'a: free; {CLICK}', {'a': 'leave', 'bar': ON_BAR}),
+    ('the game holds it again', 'bar: close bar; settle; a: lock-pointer a', {'a': 'enter 100 100; locked-pointer', 'bar': 'closed'}),
+    ('a launcher takes the keyboard, and with it the pointer', f'bar: layer bar overlay 0 exclusive; still; {CLICK}',
+     {'a': 'unlocked-pointer; leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('the game gets both back', f'bar: close bar; {CLICK}; pointer_by 5 0',
+     {'a': 'enter 100 100; locked-pointer; press; release', 'bar': 'closed'}),
+]
+
+
 # --- focus: the pointer and the focus follow each other only when the user wants it
 def policy(*keys):
     return '; '.join(f'ipc config {key} {"true" if key in keys else "false"}' for key in
@@ -439,6 +483,8 @@ FOCUS = [
 FINGER = 'finger down 7 b 25 50; finger motion 7 b 35 50'
 PEN_IN, PEN_OUT = 'stylus in b 25 50', 'stylus out b 25 50'
 TOUCH = [
+    ('the Overview takes the pen from a window', 'stylus in a 25 50; stylus down a 25 50; ipc overview open; stylus up a 25 50; '
+     'fake pen out; ipc overview close', {'a': 'pen-in; pen-motion 25 50; pen-motion 25 50; pen-down; pen-up; pen-out; leave; enter 25 50'}),
     ('two fingers keep their numbers, and a cancel ends the rest',
      'finger down 1 a 25 50; finger down 2 a 10 20; finger motion 1 a 30 50; finger up 1; finger cancel 2',
      {'a': 'down 1 25 50; down 2 10 20; slide 1 30 50; up 1; touch-cancel'}),
@@ -537,7 +583,7 @@ TOUCH = [
     ('the layer goes', 'bar: close bar; to s 50 50', None),
     ('the devices go away',
      'stylus in a 25 50; fake pad attach; fake pad ring; fake unplug; to a 50 50; press; release',
-     {'a': 'pen-in; pen-motion 25 50; pen-out; enter 50 50; press; release', 's': 'leave'}),
+     {'a': 'pen-in; pen-motion 25 50; pad-in; pad-ring 45; pen-out; pad-out; enter 50 50; press; release', 's': 'leave'}),
 ]
 
 
@@ -658,7 +704,7 @@ def games():
         run(stage, GAMES)
         # A game on X11 turns the view with each motion, and it holds the pointer a moment longer than its lock lasts
         stage.x11_display()
-        stage.start('new')
+        stage.start('new', 'pointer')
         stage.open('x', program='X11_TEST_CLIENT_BIN')
         run(stage, [
             ('x gets the pointer', 'node x -f; rest; to x 30 30', None),
@@ -669,7 +715,14 @@ def games():
              {'x': 'unfocus', 'new': 'mapped'}),
             ('a bar moves the game down and keeps the focus: a click is at the place of the pointer',
              'new: layer bar top 8 exclusive; rest; settle; x: ungrab x; press; release',
-             {'new': 'mapped bar', 'x': 'press 30 22; release 30 22'})])
+             {'new': 'mapped bar', 'x': 'press 30 22; release 30 22'}),
+            ('the game has the focus', 'new: close bar; node x -f; settle; to x 30 30', None),
+            ('it turns again', 'x: turn x; settle; pointer_by 5 0; pointer_by -5 0', None),
+            ('a launcher takes the pointer from the game', f'new: layer launcher overlay 0 exclusive; {CLICK}',
+             {'new': 'mapped launcher; enter launcher 670 30; press launcher; release launcher', 'x': 'unfocus'}),
+            # X tells the focus and the place of the pointer in any order
+            ('and the game gets it back', 'new: close launcher; settle; forget; press; release; pointer_by 5 0',
+             {'x': 'press 30 30; release 30 30; turn 35 30'})])
 
 
 # A game that holds the pointer: the pointer goes where shale puts the window, and the motion goes on. Also where a
@@ -891,13 +944,14 @@ KEYBOARD = [
      f'to a 50 50; press; release; {MENU}; '
      'move 2000 300; bar: layer bar top 32 demand; rest',
      {'a': 'focus; press; release; mapped menu; leave', 'b': 'unfocus', 'bar': 'mapped'}),
+    # The pointer rests over s, and the menu had it: a click there is for s now
     ('one that takes it at once does', 'bar: layer bar top 32 exclusive',
-     {'a': 'closed menu; unfocus', 'bar': 'focus'}),
+     {'a': 'closed menu; unfocus', 's': 'enter 720 300', 'bar': 'focus'}),
     ('and no window gets the keyboard from it', 'node b -f; node a -f; key 48', {'bar': 'key 48 1; key 48 0'}),
     ('until the bar lets it go', 'bar: layer bar top 32 none; key 48',
      {'a': 'focus; key 48 1; key 48 0', 'bar': 'unfocus'}),
     ('a click on a bar on demand', 'bar: layer bar top 32 demand; move 100 10; press; release; key 48',
-     {'a': 'unfocus', 'bar': 'enter 100 10; focus; press; release; key 48 1; key 48 0'}),
+     {'a': 'unfocus', 's': 'leave', 'bar': 'enter 100 10; focus; press; release; key 48 1; key 48 0'}),
     ('a pen on it', 'node a -f; fake pen in .05 .02; fake pen down .05 .02; fake pen up .05 .02; fake pen out .05 .02; key 48',
      {'a': 'focus; unfocus', 'bar': 'unfocus; motion 128 14.3984; focus; press; release; key 48 1; key 48 0'}),
     ('a tap on it', 'node a -f; fake panel HEADLESS-1; fake touch down 7 .1 .02; fake touch up 7; key 48',
@@ -1578,6 +1632,14 @@ def holds():
         run(stage, HOLDS)
 
 
+def covers():
+    with Stage('profile("grow", {open = {duration_ms = 150, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n') as stage:
+        three(stage, 'pointer')
+        stage.start('bar', 'pointer')
+        stage.do('to a 100 100; press; release; forget')
+        run(stage, COVERS)
+
+
 def focus():
     with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'keyboard')
@@ -1766,7 +1828,7 @@ def follow(rows):
         assert not wrong, '\n'.join(wrong)
 
 
-TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
+TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'covers': covers, 'focus': focus,
           'fades': fades, 'slides': slides, 'undrawn': undrawn, 'keyboard': keyboard,
           'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
