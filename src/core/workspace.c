@@ -324,7 +324,6 @@ static bool take_layout(struct shale_model *model, struct shale_subspace *subspa
 		shale_canvas_enter(model, subspace);
 	}
 	subspace->layout = layout;
-	subspace->scroll.rests = 0; /* it was the view of the other layout */
 	if (other) {
 		shale_text_copy(subspace->function, sizeof(subspace->function), function);
 		memset(subspace->shares, 0, sizeof(subspace->shares));

@@ -167,6 +167,19 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_subs
 struct shale_box shale_canvas_box(const struct shale_subspace *subspace,
 				  const struct shale_subspace_place *place, struct shale_spot spot);
 void shale_canvas_store(struct shale_model *model);
+static inline bool shale_scroll_rests(const struct shale_subspace *subspace,
+				      const struct shale_window *newest) {
+	return newest != NULL && subspace->scroll.rests == newest->id &&
+	       subspace->scroll.rests_in == subspace->layout;
+}
+
+/* NULL: the view does not rest. */
+static inline void shale_scroll_set_rest(struct shale_subspace *subspace,
+					 const struct shale_window *window) {
+	subspace->scroll.rests = window != NULL ? window->id : 0;
+	subspace->scroll.rests_in = subspace->layout;
+}
+
 /* The window becomes the newest one and is in view already: a view that rests goes on resting. */
 void shale_canvas_pass_rest(struct shale_model *model, const struct shale_window *window);
 /* The box around all its windows, and the view. */

@@ -116,9 +116,11 @@ struct shale_subspace_settings {
 
 /* A layout can be larger than its subspace, which then shows a part of it. What has this cell, in
  * scroll a column, has its left side at x, a share of the subspace. It moves from there as far as
- * it must. While `rests` is the newest window, it is enough that it is partly in view. */
+ * it must. While `rests` is the newest window, it is enough that it is partly in view, in the
+ * layout that the user moved the view in. */
 struct shale_scroll {
 	shale_id cell, rests;
+	enum shale_subspace_layout rests_in;
 	double x;
 	double plane_x, plane_y; /* canvas: where its plane begins, from the corner of the view */
 	int view_width, view_height; /* of the view that the shares are exact for */

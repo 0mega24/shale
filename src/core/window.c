@@ -33,7 +33,7 @@ void shale_window_take_focus(struct shale_model *model, struct shale_window *win
 	window->focused = ++model->clock;
 	end_scroll_rest(model, window);
 	if (in_place) {
-		shale_subspace_find(model, window->subspace)->scroll.rests = window->id;
+		shale_scroll_set_rest(shale_subspace_find(model, window->subspace), window);
 	}
 	if (shale_window_is_tiled(window)) {
 		struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);

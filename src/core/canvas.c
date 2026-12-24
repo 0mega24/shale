@@ -288,7 +288,7 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_subs
 	struct shale_box plane = {view.x + (int)lround(subspace->scroll.plane_x * view.width),
 				  view.y + (int)lround(subspace->scroll.plane_y * view.height), 0,
 				  0};
-	if (newest != NULL && newest->spot.width != 0 && subspace->scroll.rests != newest->id) {
+	if (newest != NULL && newest->spot.width != 0 && !shale_scroll_rests(subspace, newest)) {
 		shale_scroll_follow(&plane, box_on_plane(newest->spot, view), view, false);
 	}
 	keep_in_view(model, subspace->id, view, &plane);
@@ -331,9 +331,9 @@ void shale_canvas_pass_rest(struct shale_model *model, const struct shale_window
 		return;
 	}
 	const struct shale_window *newest = shale_row_newest(model, subspace);
-	if (newest != NULL && subspace->scroll.rests == newest->id &&
+	if (shale_scroll_rests(subspace, newest) &&
 	    model->now.windows[shale_id_row(window->id)].visible) {
-		subspace->scroll.rests = window->id;
+		shale_scroll_set_rest(subspace, window);
 	}
 }
 
@@ -501,7 +501,7 @@ bool shale_window_move_side(struct shale_model *model, shale_id id, enum shale_d
 	/* The view stays, unless this pushed the window with the focus out of it. */
 	const struct shale_window *newest = shale_row_newest(model, subspace);
 	bool seen = newest != NULL && spots_overlap(newest->spot, shown_part(model, subspace));
-	subspace->scroll.rests = seen ? newest->id : 0;
+	shale_scroll_set_rest(subspace, seen ? newest : NULL);
 	shale_model_update(model);
 	return true;
 }
@@ -627,7 +627,7 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 	const struct shale_spot part = shown_part(model, subspace); /* the shares can be rounded */
 	subspace->scroll.plane_x = -part.x - (double)right / view.width;
 	subspace->scroll.plane_y = -part.y - (double)down / view.height;
-	subspace->scroll.rests = newest != NULL ? newest->id : 0;
+	shale_scroll_set_rest(subspace, newest);
 	const struct shale_window *focus = shale_window_find(model, model->focus);
 	shale_model_update(model);
 	place = &model->now.subspaces[shale_id_row(id)];

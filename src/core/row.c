@@ -112,7 +112,7 @@ void shale_row_place(const struct shale_model *model, const struct shale_subspac
 	}
 	if (newest != NULL && front != NULL) {
 		shale_scroll_follow(&row, places[shale_id_row(front->id)].box, view,
-				    subspace->scroll.rests == newest->id);
+				    shale_scroll_rests(subspace, newest));
 	}
 	/* The row ends at the edges, and a short one is at the left. */
 	int last = view.x + view.width - row.width;
@@ -291,8 +291,7 @@ bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, i
 	/* Its left side stays, also when the window with the focus is in the one beside it. */
 	subspace->scroll.cell = other_cell(model, column->id, 0);
 	subspace->scroll.x = now_at(model, subspace, column);
-	const struct shale_window *newest = shale_row_newest(model, subspace);
-	subspace->scroll.rests = newest != NULL ? newest->id : 0;
+	shale_scroll_set_rest(subspace, shale_row_newest(model, subspace));
 	column->width = width / view.width;
 	shale_model_update(model);
 	return true;

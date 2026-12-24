@@ -109,6 +109,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A menu in a row of columns no longer shows on the next monitor for a moment when its row stops and its program answers late.
 - In HDR no wrong dots can stay at round corners and window edges after HDR starts, a new mode or a reset of the GPU.
 - A row of columns and a canvas are at the same pixel again when their monitor goes and comes back.
+- After another layout and back, a row of columns and a canvas show the same part again.
 - `node -z` on a window of another monitor no longer keeps the row under the focus from coming in view at the next `node -f`.
 - A tap in the Overview does what a click does. A tap or a pen on a bar that takes the keyboard on demand gives it the keyboard.
 - A pen press that goes on over another window keeps its coordinates, and a drag by finger starts at the finger.
