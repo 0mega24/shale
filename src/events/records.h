@@ -41,7 +41,7 @@ struct shale_subspace_record {
 	uint32_t monitor; /* 0 = parked */
 	uint32_t order;	  /* on its monitor */
 	const char *name;
-	enum shale_subspace_layout layout;
+	const char *layout;
 	bool shown;
 };
 

@@ -63,6 +63,20 @@ MOVES = SEED % 3 == 0
 if MOVES:
     CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "scroll"}'
 CONFIG += '''
+-- The first window at the left, the others beside it. Now and then it fails.
+layout("stack", function(area, windows)
+    if #windows % 8 == 7 then error("seven") end
+    if #windows == 1 then return {area} end
+    local width, y, total, boxes = math.floor(area.width * windows[1].share_x / (windows[1].share_x + windows[2].share_x)), 0, 0, {}
+    boxes[1] = {x = 0, y = 0, width = width, height = area.height}
+    for i = 2, #windows do total = total + windows[i].share_y end
+    for i = 2, #windows do
+        local height = area.height * windows[i].share_y / total
+        boxes[i] = {x = width, y = y, width = area.width - width, height = height}
+        y = y + height
+    end
+    return boxes
+end)
 command("hide", function(args)
     shale.run("node", args[1], "-g", "hidden")
     return shale.get("window")[tonumber(args[1])].app_id
@@ -530,7 +544,7 @@ class Walk:
 
     def subspaces(self):
         a, b = self.subspace(), self.subspace()
-        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'scroll', 'tiled']))])
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'stack', 'tiled']))])
         self.try_ipc('subspace', *command)
         return command
 

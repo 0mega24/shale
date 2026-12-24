@@ -207,12 +207,6 @@ static void test_subspace_add_void(void) {
 	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_FOCUSED);
 }
 
-static void test_subspace_invalid_layout(void) {
-	char *argv[] = {"subspace", "-l", "bogus"};
-	struct ipc_command cmd;
-	CHECK(!parse(argv, 3, &cmd));
-}
-
 static void test_monitor_pos_and_mode(void) {
 	char *argv[] = {"monitor", "--pos", "100,200"};
 	struct ipc_command cmd;
@@ -750,7 +744,6 @@ int main(void) {
 	test_subspace_monitor_qualified_swap();
 	test_subspace_layout_cycle();
 	test_subspace_add_void();
-	test_subspace_invalid_layout();
 	test_monitor_pos_and_mode();
 	test_monitor_transform_and_enabled();
 	test_removed_options();

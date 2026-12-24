@@ -40,6 +40,12 @@ void shale_model_finish(struct shale_model *model) {
 	*model = (struct shale_model){0};
 }
 
+void shale_model_set_arrange(struct shale_model *model, shale_arrange_fn arrange, void *data) {
+	model->arrange = arrange;
+	model->arrange_data = data;
+	shale_model_update(model);
+}
+
 static struct shale_table copy_table(const struct shale_table *table) {
 	struct shale_table copy = *table;
 	copy.capacity = table->count;

@@ -218,6 +218,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session`, the `overview` or the `move`: [hooks](#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
+| `layout` | `layout(name, function(area, windows) ... return boxes end)` | Names a function that gives the tiled windows their boxes: [layouts](#layouts). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
@@ -311,6 +312,49 @@ function returns is the answer, and nothing is an empty one.
 - **The result of a program:** `shale.spawn("shalec lua weather \"$(curl -s wttr.in?format=1)\"")` does not stop shale while
   it waits.
 
+### Layouts
+
+```lua
+-- The windows one above the other.
+layout("rows", function(area, windows)
+    local total, y, boxes = 0, 0, {}
+    for _, window in ipairs(windows) do
+        total = total + window.share_y
+    end
+    for i, window in ipairs(windows) do
+        local height = area.height * window.share_y / total
+        boxes[i] = {x = 0, y = y, width = area.width, height = height}
+        y = y + height
+    end
+    return boxes
+end)
+config("layout.mode", "rows")
+```
+
+A layout gives the tiled windows of a subspace their boxes. `area` is `{x = 0, y = 0, width, height}`: the subspace, counted from
+its own corner. `windows` is a list of `{id, share_x, share_y}` in the order of the split tree, which stays below the layout. The
+function returns one `{x, y, width, height}` for each window, in the same order. shale rounds the edges, and takes the gaps and the
+borders off each box itself.
+
+- **When:** only for a new set or order of windows, another size of the subspace, or another share. Not for a frame, a focus or
+  a title. So the answer must depend on `area` and `windows` alone.
+- **Shares:** each place has two, 1 at the start. They stay with the place, not with the window. A resize with the mouse or a key
+  multiplies the share of each window at that edge by how much larger or smaller the window has to be, and asks the function once. The
+  edge lands where the function puts it: right below the pointer when the sizes are proportional to the shares, as in the example. From the 65th
+  window on, a share is always 1.
+- **Errors:** an error, more than 100 ms, too few or too many boxes, one that is empty or not inside the area, or two that
+  overlap: then the windows are tiled as without a layout. The first error of a layout is in the list of config errors. A layout
+  that is too slow three times in a row is off until the next load.
+- **Small boxes:** a window that opens floats when a box would be smaller than `layout.min_window_*`. When the monitor gets too
+  small, the windows are tiled as without a layout. Neither is an error.
+- **Keys and the mouse:** the focus and a move by direction go by the boxes. A window that moves changes places with the one that is
+  there, and a drag onto a window does the same. `node -B` and `-E` set all shares back to 1. A flip, a ratio, a void and a
+  preselection belong to the tree and do not show.
+- **Inside:** `shale.run`, `shale.get` and `shale.spawn` are errors, because the windows are in the middle of a change.
+- **Names:** as for [commands](#commands), and no word that `shalec subspace -l` has already.
+
+Three are in `contrib/plugins`: [`columns`, `master_stack` and `centred_master`](#plugins).
+
 ### Hooks
 
 ```lua
@@ -387,10 +431,14 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-Three are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
+Six are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
 `src`, `options` and `enable`.
 
 - `smart_gaps`: no gap around a window that is alone on its subspace. It uses `on`.
+- `columns`, `master_stack` and `centred_master`: a [layout](#layouts) each, with the name of the plugin. `columns` has the windows side by
+  side. `master_stack` has the first one at the left and all others one above the other beside it. `centred_master` has
+  the first one in the middle and the others in turn at its right and its left. The last two take `ratio` (0.5), the
+  width of the first window as a part of the monitor.
 - `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
   25 minutes. A new window waits on the workspace `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
   a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `workspace` (`"later"`, the name of that workspace) and
@@ -593,7 +641,7 @@ Ranges are still applied by the consumer through clamping.
 | `presel_feedback_fill_alpha` | number | `0.12` | Preselection fill alpha |
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
-| `layout.mode` | `tiled`, `monocle`, `scroll` | `tiled` | The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout) |
+| `layout.mode` | `tiled`, `monocle`, `scroll` or a name | `tiled` | The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config |
 | `scroll.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |
 | `scroll.widths` | widths | `1/3 1/2 2/3 1` | The steps of `node -r next` and `prev` |
 | `layout.min_window_width` | integer px | `80` | Absolute minimum used by split feasibility, clamped to 0–10000 |

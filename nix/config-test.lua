@@ -28,6 +28,7 @@ config({
   ["blur.enabled"] = true,
   ["focused_border_color"] = "#112233,#445566cc,45deg",
   ["keyboard.layout"] = "us",
+  ["layout.mode"] = "first",
   ["mirror.HDMI-A-1"] = "primary",
   ["monitor.primary"] = {
     "desk",
@@ -84,6 +85,9 @@ if not old then shale.spawn('true') end
 end))
 command("gap", (function(args)
 shale.run('config', 'window_gap', args[1])
+end))
+layout("first", (function(area, windows)
+return #windows == 1 and { area } or nil
 end))
 autostart({
   "latticectl start"

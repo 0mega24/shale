@@ -411,14 +411,9 @@
   },
   {
    "key": "layout.mode",
-   "type": "choice",
+   "type": "string",
    "default": "tiled",
-   "help": "The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout)",
-   "choices": [
-    "tiled",
-    "monocle",
-    "scroll"
-   ]
+   "help": "The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config"
   },
   {
    "key": "locked_border_color",

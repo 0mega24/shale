@@ -166,7 +166,7 @@ static void collect_subspaces_on(struct shale_server *server, shale_id m,
 		r->monitor = live_monitor(server, m);
 		r->order = order++;
 		r->name = shale_subspace_name(server, d);
-		r->layout = shale_subspace_find(&server->model, d)->layout;
+		r->layout = shale_subspace_layout_name(server, d);
 		r->shown = shale_subspace_shown(server, d) && r->monitor != 0;
 	}
 }
@@ -353,12 +353,8 @@ static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, order, NUMBER),
 };
 static const struct shale_record_field subspace_fields[] = {
-    FIELD(subspace, name, TEXT),
-    FIELD(subspace, workspace, ID),
-    FIELD(subspace, monitor, ID),
-    FIELD(subspace, order, NUMBER),
-    WORDS(subspace, layout, WORD, ipc_layouts),
-    FIELD(subspace, shown, BOOL),
+    FIELD(subspace, name, TEXT),  FIELD(subspace, layout, TEXT),  FIELD(subspace, workspace, ID),
+    FIELD(subspace, monitor, ID), FIELD(subspace, order, NUMBER), FIELD(subspace, shown, BOOL),
 };
 static const struct shale_record_field window_fields[] = {
     FIELD(window, title, TEXT),

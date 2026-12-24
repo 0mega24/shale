@@ -316,6 +316,18 @@ in
     commands = set types.lines {
       gap = ''shale.run("config", "window_gap", args[1])'';
     } "`command()`: Lua functions for `shalec lua NAME`, with the words after the name in `args`.";
+    layouts =
+      set types.lines
+        {
+          rows = ''
+            local boxes = {}
+            for i in ipairs(windows) do
+              boxes[i] = {x = 0, y = (i - 1) * area.height / #windows, width = area.width, height = area.height / #windows}
+            end
+            return boxes
+          '';
+        }
+        "`layout()`: Lua functions that give the tiled windows their boxes, for `layout.mode` and `shalec subspace -l`.";
     autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
     idle = list idle [
       {

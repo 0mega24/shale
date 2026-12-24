@@ -2,6 +2,7 @@
 /* Core decides which subspace is on which monitor (src/core/model.h). This file tells it about
  * monitors, config lines and windows, and brings its answer to the live monitors and subspaces. The
  * commands on tiles are in tree.c. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -760,13 +761,16 @@ static double minimum_ratio(struct shale_server *server, shale_id d, const char 
 	return ratio < 0 ? 0 : ratio > 0.5 ? 0.5 : ratio;
 }
 
-static enum shale_subspace_layout layout_of(struct shale_server *server, shale_id d) {
+/* A word that shale does not have is the name of a layout() function. */
+static void read_layout(struct shale_server *server, shale_id d,
+			struct shale_subspace_settings *settings) {
 	const char *name = shale_config_get_for_subspace(server, d, "layout.mode");
-	if (name != NULL && strcmp(name, "scroll") == 0) {
-		return SHALE_LAYOUT_SCROLL;
+	int layout = SHALE_LAYOUT_TREE;
+	if (name != NULL && name[0] != '\0' && !ipc_value_of(ipc_layouts, name, &layout)) {
+		layout = SHALE_LAYOUT_FUNCTION;
+		snprintf(settings->function, sizeof(settings->function), "%s", name);
 	}
-	return name != NULL && strcmp(name, "monocle") == 0 ? SHALE_LAYOUT_MONOCLE
-							    : SHALE_LAYOUT_TREE;
+	settings->layout = (enum shale_subspace_layout)layout;
 }
 
 /* What the ends of a row leave free beside the gap that each column has. */
@@ -777,16 +781,16 @@ static int row_inset(struct shale_server *server, shale_id d) {
 }
 
 static void tell_settings(struct shale_server *server, shale_id d) {
-	const struct shale_subspace_settings settings = {
+	struct shale_subspace_settings settings = {
 	    .min_width =
 		shale_config_get_int_for_subspace(server, d, "layout.min_window_width", 80),
 	    .min_height =
 		shale_config_get_int_for_subspace(server, d, "layout.min_window_height", 60),
 	    .min_width_ratio = minimum_ratio(server, d, "layout.min_window_width_ratio"),
 	    .min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio"),
-	    .layout = layout_of(server, d),
 	    .column_width = shale_config_get_double_for_subspace(server, d, "scroll.width", 0.5),
 	    .row_inset = row_inset(server, d)};
+	read_layout(server, d, &settings);
 	if (shale_subspace_set_settings(&server->model, d, settings)) {
 		shale_events_mark(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
 	}

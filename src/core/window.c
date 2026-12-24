@@ -522,7 +522,8 @@ bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, 
 	const struct shale_window *other = shale_window_find(model, target);
 	bool stacked = shale_direction_is_stacked(side);
 	if (window == NULL || other == NULL || other == window || !shale_window_is_tiled(other) ||
-	    shale_subspace_find(model, other->subspace)->layout == SHALE_LAYOUT_MONOCLE) {
+	    shale_subspace_find(model, other->subspace)->layout == SHALE_LAYOUT_MONOCLE ||
+	    model->now.subspaces[shale_id_row(other->subspace)].arranged) {
 		return false;
 	}
 	const struct shale_node *moving = shale_node_find(model, window->node);

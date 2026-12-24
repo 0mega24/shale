@@ -1,7 +1,7 @@
 # The window model. Only src/window/placement.c talks to it.
 libm = cc.find_library('m', required: false)
 shale_core = static_library('shale_core',
-  files('model.c', 'resolve.c', 'row.c', 'rules.c', 'monitor.c', 'table.c', 'tree.c', 'window.c', 'workspace.c'),
+  files('function.c', 'model.c', 'resolve.c', 'row.c', 'rules.c', 'monitor.c', 'table.c', 'tree.c', 'window.c', 'workspace.c'),
   include_directories: include_directories('..'),
   dependencies: libm,
   link_with: shale_base,

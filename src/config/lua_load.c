@@ -35,6 +35,8 @@ static struct shale_lua_pending *pending_create(struct shale_server *server) {
 	wl_list_init(&pending->binds);
 	wl_list_init(&pending->hooks);
 	wl_list_init(&pending->commands);
+	wl_list_init(&pending->layouts);
+	wl_list_init(&pending->answers);
 	wl_list_init(&pending->timers);
 	wl_list_init(&pending->rules);
 	wl_list_init(&pending->configs);
@@ -77,6 +79,8 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 	shale_lua_drop_items(&pending->binds, module);
 	shale_lua_drop_items(&pending->hooks, module);
 	shale_lua_drop_items(&pending->commands, module);
+	shale_lua_drop_items(&pending->layouts, module);
+	shale_lua_drop_items(&pending->answers, module);
 	shale_lua_drop_items(&pending->timers, module);
 	shale_lua_drop_items(&pending->rules, module);
 	shale_lua_drop_items(&pending->configs, module);
@@ -99,7 +103,12 @@ static void pending_destroy(struct shale_lua_pending *pending) {
 
 static void apply(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
+	bool arranges = !wl_list_empty(&pending->layouts), did = server->model.arrange != NULL;
+	shale_model_set_arrange(&server->model, arranges ? shale_lua_arrange : NULL, pending);
 	shale_lua_apply_pending(pending);
+	if (arranges || did) {
+		shale_tree_relayout(server);
+	}
 	shale_lua_drop_items(&pending->keeps, -1);
 	pending->live = NULL;
 	pending->loaded = true;
@@ -263,6 +272,7 @@ void shale_lua_init(struct shale_server *server) {
 
 void shale_lua_finish(struct shale_server *server) {
 	if (server->lua_applied != NULL) {
+		server->model.arrange = NULL;
 		pending_destroy(server->lua_applied);
 		server->lua_applied = NULL;
 	}

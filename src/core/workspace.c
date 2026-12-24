@@ -255,13 +255,27 @@ shale_id shale_subspace_find_last(const struct shale_model *model, shale_id focu
 	return last;
 }
 
-bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
-			       enum shale_subspace_layout layout) {
-	struct shale_subspace *subspace = shale_subspace_find(model, id);
-	if (subspace == NULL || subspace->layout == layout) {
+/* The shares are for one function, and wait for it while the subspace has another layout. */
+static bool take_layout(struct shale_subspace *subspace, enum shale_subspace_layout layout,
+			const char *function) {
+	bool other = layout == SHALE_LAYOUT_FUNCTION && strcmp(subspace->function, function) != 0;
+	if (subspace->layout == layout && !other) {
 		return false;
 	}
 	subspace->layout = layout;
+	if (other) {
+		shale_text_copy(subspace->function, sizeof(subspace->function), function);
+		memset(subspace->shares, 0, sizeof(subspace->shares));
+	}
+	return true;
+}
+
+bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
+			       enum shale_subspace_layout layout, const char *function) {
+	struct shale_subspace *subspace = shale_subspace_find(model, id);
+	if (subspace == NULL || !take_layout(subspace, layout, function != NULL ? function : "")) {
+		return false;
+	}
 	shale_model_update(model);
 	return true;
 }
@@ -277,10 +291,12 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	    now->min_width_ratio == settings.min_width_ratio &&
 	    now->min_height_ratio == settings.min_height_ratio &&
 	    now->column_width == settings.column_width && now->row_inset == settings.row_inset &&
-	    now->layout == settings.layout) {
+	    now->layout == settings.layout && strcmp(now->function, settings.function) == 0) {
 		return false;
 	}
-	subspace->layout = now->layout != settings.layout ? settings.layout : subspace->layout;
+	if (now->layout != settings.layout || strcmp(now->function, settings.function) != 0) {
+		take_layout(subspace, settings.layout, settings.function);
+	}
 	subspace->settings = settings;
 	shale_model_update(model);
 	return true;

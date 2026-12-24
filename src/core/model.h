@@ -22,6 +22,7 @@ enum {
 	SHALE_NAME_SIZE = 64,	   /* 63 bytes and the end */
 	SHALE_IDENTITY_SIZE = 256, /* 255 bytes and the end */
 	SHALE_PREFERENCES_MAX = 4, /* monitors that one subspace names */
+	SHALE_SHARES_MAX = 64,	   /* windows that keep a share in a layout of the config */
 };
 
 /* Clockwise, so that a rotation is an addition. */
@@ -42,8 +43,14 @@ enum shale_window_mode {
 /* Tree: each tiled window has its cell. Monocle: the newest focused one fills the subspace, and the
  * others are not visible. Scroll: the children of the top split are columns in a row that can be
  * wider than the subspace. The column of the newest focused window is in view, and one that is all
- * out of view is not visible. */
-enum shale_subspace_layout { SHALE_LAYOUT_TREE, SHALE_LAYOUT_MONOCLE, SHALE_LAYOUT_SCROLL };
+ * out of view is not visible. Function: the config has a function that gives each tiled window its
+ * box. The tree below keeps their order, and shows while the function has no answer. */
+enum shale_subspace_layout {
+	SHALE_LAYOUT_TREE,
+	SHALE_LAYOUT_MONOCLE,
+	SHALE_LAYOUT_SCROLL,
+	SHALE_LAYOUT_FUNCTION,
+};
 
 struct shale_box {
 	int x, y, width, height;
@@ -90,6 +97,7 @@ struct shale_subspace_settings {
 	double column_width;			  /* scroll: share of the subspace; 0 = a half */
 	int row_inset; /* scroll: pixels at its left and right side without a column */
 	enum shale_subspace_layout layout; /* when it changes, the subspace takes it */
+	char function[SHALE_NAME_SIZE];	   /* the name of that layout, else empty */
 };
 
 struct shale_subspace {
@@ -109,6 +117,12 @@ struct shale_subspace {
 	uint32_t order;	       /* as in the config */
 	bool dropped;	       /* the config does not have it any more */
 	enum shale_subspace_layout layout;
+	char function[SHALE_NAME_SIZE]; /* the last one that placed its windows */
+
+	/* Function: what a resize made of the first windows in the order of the tree, first of the
+	 * width and then of the height. 0 = nobody changed it, as 1. */
+	double shares[2][SHALE_SHARES_MAX];
+
 	struct shale_subspace_settings settings;
 	int preference_count;
 	char key[SHALE_NAME_SIZE];
@@ -170,6 +184,7 @@ struct shale_subspace_place {
 	int preference;	  /* 0 = its best choice; higher is further down its list */
 	bool visible;
 	bool takes_space; /* false: other subspaces share the monitor, and this one has no tile */
+	bool arranged;	  /* the function of the layout gave the boxes, not the tree */
 	shale_id monocle; /* the window that monocle shows */
 	struct shale_box area;
 };
@@ -212,11 +227,31 @@ struct shale_subspace_rule {
 	bool each_external; /* one for each external monitor that no line names, on that monitor */
 };
 
+/* A window that a function of the config places. */
+struct shale_tile {
+	shale_id window;
+	double shares[2]; /* of the width and of the height; 1 = as the function likes it */
+};
+
+struct shale_layout_question {
+	shale_id subspace;
+	const char *function;
+	int width, height, count;
+	const struct shale_tile *tiles; /* in the order of the tree */
+};
+
+/* Writes a box for each tile, from the corner of the subspace. They are inside it and do not
+ * overlap. False: there is no answer. The same question gets the same answer. */
+typedef bool (*shale_arrange_fn)(void *data, const struct shale_layout_question *question,
+				 struct shale_box *boxes);
+
 struct shale_model {
 	struct shale_table monitors, views, workspaces, subspaces, windows, nodes;
 	struct shale_rule *rules; /* the config lines */
 	uint32_t rule_count;
-	double split_ratio; /* of the first of two parts */
+	double split_ratio;	  /* of the first of two parts */
+	shale_arrange_fn arrange; /* NULL = no layout has a function */
+	void *arrange_data;
 	uint64_t clock;
 	shale_id primary; /* monitor: the first choice for "any", and for the focus at the start */
 	shale_id focus;	  /* 0 = the newest focused monitor decides */
@@ -323,6 +358,8 @@ static inline bool shale_subspace_is_unopened(const struct shale_subspace *subsp
 
 void shale_model_init(struct shale_model *model);
 void shale_model_finish(struct shale_model *model);
+/* The functions of the config changed. NULL: it has none. */
+void shale_model_set_arrange(struct shale_model *model, shale_arrange_fn arrange, void *data);
 /* A command that can move the focus calls this first and last. It stores the focus that the user
  * sees, so that later steps start from it. A plug or an unplug does not: the old focus returns,
  * unless the caller stores the one in between. */
@@ -382,8 +419,9 @@ shale_id shale_subspace_next_on(const struct shale_model *model, shale_id monito
  * a parked one does not count. */
 shale_id shale_subspace_find_last(const struct shale_model *model, shale_id focused);
 bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id second);
+/* The function is the name of a layout of the config, else NULL. */
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
-			       enum shale_subspace_layout layout);
+			       enum shale_subspace_layout layout, const char *function);
 bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 				 struct shale_subspace_settings settings);
 bool shale_subspace_rotate_windows(struct shale_model *model, shale_id id, bool forward);
@@ -492,12 +530,17 @@ bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second)
 
 /* The node before the edge that borders the cell on that side: the edge is the right or lower side
  * of that node. 0 = there is none, as in monocle. `split`: only an edge between two children of it,
- * 0 = the nearest edge. In scroll the last column has one too. */
+ * 0 = the nearest edge. In scroll the last column has one too. Boxes of a function have no split.
+ */
 shale_id shale_node_find_edge(const struct shale_model *model, shale_id cell,
 			      enum shale_direction side, shale_id split);
-/* Moves the edge after the node, right or down when delta is positive. Only the node and the next
- * one change their size, down to the minimum. Of columns only the one before the edge does. */
-bool shale_node_move_edge(struct shale_model *model, shale_id id, int delta);
+/* Moves the right side of the node, or the lower one (stacked), right or down when delta is
+ * positive. Only the node and the next one change their size, down to the minimum. Of columns only
+ * the one before the edge does. For boxes of a function the shares of all windows at the edge
+ * change, and the function decides where it goes. */
+bool shale_node_move_edge(struct shale_model *model, shale_id id, bool stacked, int delta);
+/* Where that side is. */
+int shale_node_edge(const struct shale_model *model, shale_id id, bool stacked);
 /* The share of that node in its split. The others keep their proportion. A cell and its preselected
  * space share the cell. */
 bool shale_node_set_ratio(struct shale_model *model, shale_id id, double ratio);

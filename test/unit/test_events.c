@@ -77,7 +77,7 @@ static void change_workspace(struct shale_server *server, struct shale_toplevel 
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
 	shale_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
-				  SHALE_LAYOUT_MONOCLE);
+				  SHALE_LAYOUT_MONOCLE, NULL);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;

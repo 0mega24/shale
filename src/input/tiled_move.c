@@ -297,14 +297,20 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 		server->tiled_move_target_zone =
 		    shale_tiled_drop_box(shale_toplevel_shown_box(other), server->cursor->x,
 					 server->cursor->y, &preview);
+		shale_id d = shale_toplevel_subspace(other);
+		if (server->model.now.subspaces[shale_id_row(d)].arranged) {
+			/* No window can go beside another one there: each place is a swap. */
+			server->tiled_move_target_zone = SHALE_DROP_CENTER;
+			preview = shale_tiled_zone_box(shale_toplevel_shown_box(other),
+						       SHALE_DROP_CENTER);
+		}
 		if (server->tiled_move_target_zone != SHALE_DROP_CENTER &&
 		    !shale_tree_can_move_toplevel_to_edge(server, dragged, other,
 							  server->tiled_move_target_zone)) {
 			shale_tiled_move_preview_hide(server);
 			return;
 		}
-		shale_tiled_move_preview_show(server, shale_toplevel_subspace(other), preview,
-					      false);
+		shale_tiled_move_preview_show(server, d, preview, false);
 		return;
 	}
 

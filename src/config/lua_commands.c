@@ -19,16 +19,20 @@ static const struct lua_pending_command *find_command(const struct shale_lua_pen
 	return NULL;
 }
 
+const char *shale_lua_check_name(lua_State *L, const char *call) {
+	size_t length;
+	const char *name = luaL_checklstring(L, 1, &length);
+	if (length == 0 || strspn(name, NAME_BYTES) != length) {
+		luaL_error(L, "%s('%s'): a name has letters, digits, _, - and . only", call, name);
+	}
+	return name;
+}
+
 /* command("next", function(args) ... return text end) */
 int shale_lua_call_command(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	struct lua_pending_command command = {0};
-	size_t length;
-	const char *name = luaL_checklstring(L, 1, &length);
-	if (length == 0 || strspn(name, NAME_BYTES) != length) {
-		return luaL_error(L, "command('%s'): a name has letters, digits, _, - and . only",
-				  name);
-	}
+	const char *name = shale_lua_check_name(L, "command");
 	STAGE_STR(L, command.name, name, "command name");
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 	if (find_command(pending, name) != NULL) {

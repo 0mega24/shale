@@ -570,19 +570,25 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 		}
 		case SACT_LAYOUT: {
 			/* next and prev: between monocle and the layout of the config. */
+			const struct shale_subspace_settings *config =
+			    &shale_subspace_find(&server->model, target)->settings;
+			const char *function = act->str;
 			int layout = SHALE_LAYOUT_MONOCLE;
-			if (shale_subspace_is_monocle(server, target)) {
-				layout = SHALE_LAYOUT_TREE;
-				ipc_value_of(
-				    ipc_layouts,
-				    shale_config_get_for_subspace(server, target, "layout.mode"),
-				    &layout);
+			bool steps = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
+			if (steps && shale_subspace_is_monocle(server, target)) {
+				function = config->function;
+				layout = (int)config->layout;
 				layout =
 				    layout != SHALE_LAYOUT_MONOCLE ? layout : SHALE_LAYOUT_TREE;
+			} else if (!steps && !ipc_value_of(ipc_layouts, act->str, &layout)) {
+				layout = SHALE_LAYOUT_FUNCTION;
 			}
-			ipc_value_of(ipc_layouts, act->str, &layout);
+			if (layout == SHALE_LAYOUT_FUNCTION &&
+			    !shale_lua_has_layout(server, function)) {
+				return resp_err("no layout '%s'", function);
+			}
 			shale_subspace_set_layout(&server->model, target,
-						  (enum shale_subspace_layout)layout);
+						  (enum shale_subspace_layout)layout, function);
 			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
 			shale_tree_relayout_monitor(server, shale_subspace_monitor(server, target));
 			break;
@@ -1042,6 +1048,12 @@ static struct ipc_response exec_config(struct shale_server *server,
 		if (!shale_config_check((struct shale_config_kv){cmd->key, cmd->value}, err,
 					sizeof(err))) {
 			return resp_err("%s", err);
+		}
+		int built_in;
+		if (strcmp(cmd->key, "layout.mode") == 0 &&
+		    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
+		    !shale_lua_has_layout(server, cmd->value)) {
+			return resp_err("no layout '%s'", cmd->value);
 		}
 		if (cmd->has_scope) {
 			if (strcmp(cmd->key, "xwayland.enabled") == 0) {

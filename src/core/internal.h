@@ -164,4 +164,20 @@ shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, boo
 /* Moves the right side of a column. */
 bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta);
 
+/* Function. The tree gave the windows their boxes before, and these take their place. False: they
+ * stay, as there is no answer, or a box is below the minimum. */
+bool shale_function_place(const struct shale_model *model, const struct shale_subspace *subspace,
+			  struct shale_arrangement *result);
+/* Whether a window can open beside a cell: the function makes room for it, or each one would be too
+ * small, or this is for the tree to say. */
+enum shale_room { SHALE_ROOM_YES, SHALE_ROOM_NO, SHALE_ROOM_AS_TREE };
+enum shale_room shale_function_find_room(const struct shale_model *model,
+					 const struct shale_subspace *subspace, shale_id window,
+					 shale_id beside);
+/* As shale_node_find_edge and shale_node_move_edge. */
+shale_id shale_function_find_edge(const struct shale_model *model, shale_id cell,
+				  enum shale_direction side);
+bool shale_function_move_edge(struct shale_model *model, struct shale_subspace *subspace,
+			      shale_id cell, bool stacked, int delta);
+
 #endif

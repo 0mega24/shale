@@ -131,6 +131,13 @@ let
         (function "args" lua)
       ]
     ) cfg.commands)
+    (each (
+      name: lua:
+      call "layout" [
+        name
+        (function "area, windows" lua)
+      ]
+    ) cfg.layouts)
     (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
     (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")

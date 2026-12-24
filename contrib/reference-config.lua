@@ -198,7 +198,7 @@ config({
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
-    -- `tiled`, `monocle`, `scroll`: The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout)
+    -- `tiled`, `monocle`, `scroll` or a name: The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config
     ["layout.mode"] = "tiled",
 
     -- monitor

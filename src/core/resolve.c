@@ -685,6 +685,9 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			} else {
 				tile_node(&tiling, subspace->root, place->area);
 			}
+			if (subspace->layout == SHALE_LAYOUT_FUNCTION) {
+				place->arranged = shale_function_place(model, subspace, result);
+			}
 		}
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
