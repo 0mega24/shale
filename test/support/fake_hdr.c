@@ -5,19 +5,74 @@
  * frame brings the change to HDR or back, with the number of passes since the last line, if the
  * kernel has a gamma table, which has 4096 steps, and the nits that the monitor is told. The
  * bits per color of the cable come from the buffer of the last commit that may change the mode, as
- * in the DRM backend; one without a buffer gets a black one in the render format. */
+ * in the DRM backend; one without a buffer gets a black one in the render format. New memory for
+ * floats is full of what is no number, and so is all such memory when a new renderer comes. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <drm_fourcc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
+#include <wlr/render/allocator.h>
+#include <wlr/render/drm_format_set.h>
 #include <wlr/render/pass.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_output.h>
+
+static struct wlr_buffer *floats[32];
+static struct wl_listener gone[32];
+
+static void handle_gone(struct wl_listener *listener, void *data) {
+	(void)data;
+	wl_list_remove(&listener->link);
+	floats[listener - gone] = NULL;
+}
+
+static void spoil(struct wlr_buffer *buffer) {
+	struct wlr_shm_attributes shm;
+	if (buffer == NULL || !wlr_buffer_get_shm(buffer, &shm)) {
+		return;
+	}
+	size_t size = (size_t)shm.offset + (size_t)shm.stride * (size_t)shm.height;
+	uint16_t *half = mmap(NULL, size, PROT_WRITE, MAP_SHARED, shm.fd, 0);
+	if (half != MAP_FAILED) {
+		memset(half, 0xff, size);
+		munmap(half, size);
+	}
+}
+
+struct wlr_buffer *wlr_allocator_create_buffer(struct wlr_allocator *allocator, int width,
+					       int height, const struct wlr_drm_format *format) {
+	struct wlr_buffer *(*next)(struct wlr_allocator *, int, int, const struct wlr_drm_format *);
+	*(void **)&next = dlsym(RTLD_NEXT, "wlr_allocator_create_buffer");
+	struct wlr_buffer *buffer = next(allocator, width, height, format);
+	if (buffer == NULL || format->format != DRM_FORMAT_ABGR16161616F) {
+		return buffer;
+	}
+	spoil(buffer);
+	for (size_t i = 0; i < sizeof(floats) / sizeof(floats[0]); i++) {
+		if (floats[i] == NULL) {
+			floats[i] = buffer;
+			gone[i].notify = handle_gone;
+			wl_signal_add(&buffer->events.destroy, &gone[i]);
+			return buffer;
+		}
+	}
+	abort();
+}
+
+struct wlr_renderer *wlr_renderer_autocreate(struct wlr_backend *backend) {
+	struct wlr_renderer *(*next)(struct wlr_backend *);
+	*(void **)&next = dlsym(RTLD_NEXT, "wlr_renderer_autocreate");
+	for (size_t i = 0; i < sizeof(floats) / sizeof(floats[0]); i++) {
+		spoil(floats[i]);
+	}
+	return next(backend);
+}
 
 static unsigned passes;
 

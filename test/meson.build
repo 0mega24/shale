@@ -391,9 +391,9 @@ if wayland_client.found() and wlr_protocols.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     if not bundled
-      foreach part : ['colors', 'picture', 'changes', 'window', 'inside', 'night']
+      foreach part : ['colors', 'picture', 'changes', 'window', 'inside', 'night', 'fresh']
         contract_tests += {'name': 'hdr_' + part, 'prog': 'contract/hdr.py', 'args': [part],
-                           'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO'],
+                           'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO', 'GPU_RESET_SO'],
                            'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach
       contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'], 'timeout': 120,

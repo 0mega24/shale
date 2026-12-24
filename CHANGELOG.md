@@ -104,6 +104,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- In HDR no wrong dots can stay at round corners and window edges after HDR starts, a new mode or a reset of the GPU.
 - A row of columns and a canvas are at the same pixel again when their monitor goes and comes back.
 - `node -z` on a window of another monitor no longer keeps the row under the focus from coming in view at the next `node -f`.
 - A tap in the Overview does what a click does. A tap or a pen on a bar that takes the keyboard on demand gives it the keyboard.

@@ -143,6 +143,50 @@ void fx_pass_bind(struct fx_pass *pass) {
 	glViewport(0, 0, pass->buffer->width, pass->buffer->height);
 }
 
+/* --- new memory with light */
+/* Which renderer has drawn in a buffer: one from before a reset leaves nothing that counts. */
+struct seen {
+	struct wlr_addon addon;
+	uint32_t resets;
+};
+
+static void seen_destroy(struct wlr_addon *addon) {
+	struct seen *seen = wl_container_of(addon, seen, addon);
+	wlr_addon_finish(&seen->addon);
+	free(seen);
+}
+
+static const struct wlr_addon_interface seen_impl = {
+    .name = "shale-seen",
+    .destroy = seen_destroy,
+};
+
+/* New memory of floats can hold values that are no number. What is drawn over one with a blend, as
+ * the edges of an opaque window are, is no number either, and stays so. */
+static bool needs_clear(const struct fx_renderer *renderer, struct wlr_buffer *buffer) {
+	struct wlr_dmabuf_attributes dmabuf;
+	struct wlr_shm_attributes shm;
+	uint32_t format = wlr_buffer_get_dmabuf(buffer, &dmabuf) ? dmabuf.format
+			  : wlr_buffer_get_shm(buffer, &shm)	 ? shm.format
+								 : DRM_FORMAT_INVALID;
+	if (format != DRM_FORMAT_ABGR16161616F) {
+		return false;
+	}
+	struct wlr_addon *found = wlr_addon_find(&buffer->addons, NULL, &seen_impl);
+	struct seen *seen;
+	if (found != NULL) {
+		seen = wl_container_of(found, seen, addon);
+		if (seen->resets == renderer->resets) {
+			return false;
+		}
+	} else {
+		seen = shale_xcalloc(1, sizeof(*seen));
+		wlr_addon_init(&seen->addon, &buffer->addons, NULL, &seen_impl);
+	}
+	seen->resets = renderer->resets;
+	return true;
+}
+
 /* --- the renderer */
 static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_buffer *target,
 					  const struct wlr_buffer_pass_options *options) {
@@ -164,6 +208,13 @@ static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_
 		if (renderer->failed) {
 			shale_log_error("windows have no round corners, borders, shadows and blur");
 		}
+	}
+	if (needs_clear(renderer, buffer)) {
+		wlr_render_pass_add_rect(inner, &(struct wlr_render_rect_options){
+						    .box = {0, 0, buffer->width, buffer->height},
+						    .color = {0, 0, 0, 1},
+						    .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+						});
 	}
 	struct fx_pass *pass = shale_xcalloc(1, sizeof(*pass));
 	wlr_render_pass_init(&pass->base, &pass_impl);
