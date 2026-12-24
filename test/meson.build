@@ -384,7 +384,7 @@ if wayland_client.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     if not bundled
-      foreach part : ['colors', 'picture', 'changes', 'window']
+      foreach part : ['colors', 'picture', 'changes', 'window', 'inside']
         contract_tests += {'name': 'hdr_' + part, 'prog': 'contract/hdr.py', 'args': [part],
                            'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO'],
                            'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}

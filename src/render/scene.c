@@ -59,8 +59,8 @@ bool shale_scene_init(struct shale_server *server) {
 }
 
 bool shale_scene_colors_init(struct shale_server *server) {
-	/* The renderer draws only gamma 2.2 and the primaries of sRGB. The others are for a window
-	 * that goes to a monitor in HDR as it is, so a session without one does not offer them. */
+	/* The others are for a monitor in HDR, so a session without one does not offer them. No ICC
+	 * and no transformations: the renderer cannot do them. */
 	const enum wp_color_manager_v1_render_intent intents[] = {
 	    WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL};
 	const enum wp_color_manager_v1_transfer_function functions[] = {

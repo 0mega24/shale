@@ -95,6 +95,7 @@ struct shale_output {
 
 	double tilt;				   /* degrees, clockwise on the glass */
 	bool hdr;				   /* the setting, if the monitor can */
+	double sdr_brightness;			   /* the nits of white in HDR */
 	bool last_pass;				   /* the zoom, the tilt or HDR is on */
 	bool last_pass_holds;			   /* its lock: no window goes around it */
 	struct wlr_swapchain *last_pass_swapchain; /* the picture before the pass */

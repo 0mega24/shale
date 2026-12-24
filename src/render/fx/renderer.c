@@ -98,6 +98,8 @@ static void pass_add_texture(struct wlr_render_pass *base,
 				   : NULL;
 	if (fx != NULL && fx->cut && options->clip != NULL) {
 		fx_draw_buffer(pass, fx, options);
+	} else if (pass->renderer->ready && fx_has_light(options)) {
+		fx_draw_buffer(pass, NULL, options);
 	} else {
 		wlr_render_pass_add_texture(pass->inner, options);
 	}

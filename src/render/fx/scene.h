@@ -190,6 +190,9 @@ struct wlr_renderer *fx_get_renderer(struct wlr_renderer *renderer);
  * it. hdr: with the signal of hdr.c. False: this pass has no shaders of ours. */
 bool fx_pass_add_finished(struct wlr_render_pass *pass, struct wlr_texture *texture,
 			  const pixman_region32_t *clip, double degrees, bool hdr);
+/* The nits of white on the monitor that is drawn now. Without HDR it is what BT.2408 has. */
+#define FX_WHITE 203
+extern float fx_white;
 /* For a picture that holds more light than white has. NULL: there is none, or no shader for it. */
 const struct wlr_drm_format *fx_light_format(struct wlr_renderer *renderer);
 /* After a reset of the GPU: one of ours works with a new renderer of wlroots, and who has its

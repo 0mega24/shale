@@ -16,7 +16,7 @@ MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["idle.power_fade_duration_ms"] = 0}
 rule("a", {state = "floating", size = "160x96", position = "640,300"}) rule("red", {state = "floating", size = "160x96", position = "0,0"})
 rule("leaf", {state = "floating", size = "160x96", position = "160,0"}) rule("white", {state = "floating", size = "160x96", position = "320,0"})
-rule("film", {state = "fullscreen"})
+rule("film", {state = "fullscreen"}) rule("bright", {state = "floating", size = "400x200", position = "100,300"})
 '''
 SDR, PQ, SRGB, BT2020 = '2', '11', '1', '6'  # in color-management-v1
 SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO')
@@ -71,12 +71,25 @@ class Lit(Stage):
                    lambda: f'{color} at {x}, {y}: {self.last()} {self.ten(x, y)}, not {want}')
 
 
-def signal_of(color):
+def signal_of(color, white=203):
     """What SMPTE ST 2084 and BT.2087 give for a color of the desktop, whose white has 203 nits."""
-    light = [(int(color[i:i + 2], 16) / 255) ** 2.2 * 203 / 10000 for i in (0, 2, 4)]
+    light = [(int(color[i:i + 2], 16) / 255) ** 2.2 * white / 10000 for i in (0, 2, 4)]
     wide = [sum(part * value for part, value in zip(row, light)) for row in
             ((.6274, .3293, .0433), (.0691, .9195, .0114), (.0164, .0880, .8956))]
     return tuple(round(1023 * ((.8359375 + 18.8515625 * y ** .1593017578125) / (1 + 18.6875 * y ** .1593017578125)) ** 78.84375) for y in wide)
+
+
+def nits_of(code):
+    """The nits of a value in PQ, 0 to 1023."""
+    part = (code / 1023) ** (1 / 78.84375)
+    return (max(part - .8359375, 0) / (18.8515625 - 18.6875 * part)) ** (1 / .1593017578125) * 10000
+
+
+def seen_of(color):
+    """What a monitor without HDR shows of a color in PQ and BT.2020: light above white and other colors are cut."""
+    light = [nits_of(int(color[i:i + 2], 16) * 1023 / 255) / 203 for i in (0, 2, 4)]
+    return tuple(min(max(sum(part * value for part, value in zip(row, light)), 0), 1) ** (1 / 2.2) * 255 for row in
+                 ((1.6605, -.5876, -.0728), (-.1246, 1.1329, -.0083), (-.0182, -.1006, 1.1187)))
 
 
 PLACES = ((80, 40, 'ff0000'), (240, 40, '20c040'), (400, 40, 'ffffff'), (700, 340, GREY), (900, 600, BLACK))
@@ -308,6 +321,74 @@ def window(stage):
     stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
 
 
+def inside(stage):
+    """A window with HDR that is not alone on its monitor. The monitor gets the light that the window has, a picture and a monitor
+    without HDR what fits, also through round corners, half-transparent, and under a blur."""
+    fill(stage)
+    wire = Wire(stage)
+    for step in ('bind c wp_color_manager_v1', 'c.create_parametric_creator making', f'making.set_tf_named {PQ}', f'making.set_primaries_named {BT2020}',
+                 'making.create signal', 'expect signal.ready *', 'window bright 400 200', 'c.get_surface colors bright', 'colors.set_image_description signal 0'):
+        wire(*step.split())
+
+    def close(what, got, want, off):
+        assert all(abs(g - w) <= off for g, w in zip(got, want)), f'{what}: {got}, not {want}'
+
+    def shows(color):
+        """In the middle of the window, on both monitors and in a picture."""
+        wire.buffer(color, '400', '200', f'ff{color}')
+        for word in f'attach {color} 0 0', 'damage 0 0 400 200', 'commit':
+            wire(*f'bright.{word}'.split())
+        stage.still()
+        x, y = stage.at('bright', 200, 100)
+        signal = tuple(int(color[i:i + 2], 16) * 1023 / 255 for i in (0, 2, 4))
+        dark = 45  # 0.05 nits: a color that sRGB does not have comes back with this much of the others
+        close(f'{color} on the monitor', [max(value, dark) for value in stage.ten(x, y)], [max(value, dark) for value in signal], 3)
+        width, _, pixels = stage.capture(MONITOR)
+        close(f'{color} in a picture', pixels[(y * width + x) * 3:][:3], seen_of(color), 2)
+        stage.node('bright', '-m', OTHER)
+        stage.still()
+        x, y = stage.at('bright', 200, 100)
+        box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == OTHER)
+        close(f'{color} without HDR', bytes.fromhex(stage.shown(OTHER, x - box['x'], y - box['y'], 2, 2)), seen_of(color), 2)
+        stage.node('bright', '-m', MONITOR)
+    for radius in '0', '12':
+        stage.ipc('config', 'corner.radius', radius)
+        for color in '808080', 'c0c0c0', 'ffffff', 'a00000', '00a000', '4060a0', '000000':
+            shows(color)
+
+    # Brighter than white: half of it over black, in a capture of the window alone, and behind glass
+    x, y = stage.at('bright', 200, 100)
+    shows('c0c0c0')
+    stage.ipc('rule', '-a', 'bright', 'opacity=0.5')
+    stage.still()
+    bright = (nits_of(770) / 203) ** (1 / 2.2)  # as the desktop is drawn, where white is 1
+
+    def drawn(value):
+        return signal_of('ffffff', 203 * value ** 2.2)
+    close('half-transparent', stage.ten(x, y), drawn(bright / 2), 3)
+    stage.ipc('rule', '-r', 'all')
+    stage.still()
+    close('the window alone', bytes.fromhex(stage.look('bright', 200, 100, 4, 4)), seen_of('c0c0c0'), 2)
+    stage.ipc('config', 'blur.enabled', 'true')
+    stage.ipc('config', 'blur.noise', '0')
+    stage.ipc('rule', '-a', 'a', 'opacity=0.5', 'blur=on', 'blur_xray=off')
+    left, top = stage.at('a', 80, 48)
+    stage.do(f'node a -v {x - left} {y - top}; node a -f')
+    stage.still()
+    glass = (1 - .5) * .9 + .5 + .9 - 1  # white, which is all that a blur can have, with blur.contrast and blur.brightness
+    close('glass over it', stage.ten(x, y), drawn((128 / 255 + (glass + bright) / 2) / 2), 3)
+    stage.do(f'node a -v {left - x} {top - y}')
+    stage.ipc('rule', '-r', 'all')
+
+    # White has another light, and the light of the window stays
+    stage.ipc('config', '-m', MONITOR, 'sdr_brightness', '400')
+    stage.still()
+    close('white with 400 nits', stage.ten(400, 40), signal_of('ffffff', 400), 1)
+    close('the window beside it', stage.ten(x, y), (770, 770, 770), 3)
+    for wrong in '79', '1001', 'bright':
+        assert not stage.command('config', '-m', MONITOR, 'sdr_brightness', wrong)['ok'], wrong
+
+
 def main(part):
     if part == 'window':
         with Lit() as stage:  # what main offers
@@ -315,7 +396,7 @@ def main(part):
             wire('bind', 'c', 'wp_color_manager_v1')
             wire('expect', 'c.done')
             wire('none', 'c.supported_tf_named', PQ), wire('none', 'c.supported_primaries_named', BT2020)
-    with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part == 'window' else '')) as stage:
+    with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part in ('window', 'inside') else '')) as stage:
         globals()[part](stage)
 
 

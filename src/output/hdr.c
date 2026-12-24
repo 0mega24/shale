@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* A monitor in HDR. wlroots tells the kernel, and its GLES2 renderer converts no colors. So the
  * scene is drawn as always, into a picture that holds more light than white has, and the last pass
- * (last_pass.c) makes the signal of the monitor from it: PQ, BT.2020, 10 bit. A window that has
- * this signal already goes to the monitor without a pass. */
+ * (last_pass.c) makes the signal of the monitor from it: PQ, BT.2020, 10 bit. A fullscreen window
+ * that has this signal goes to the monitor without a pass, any other one is drawn by draw.c. */
 #include <drm_fourcc.h>
+#include <stdlib.h>
 #include <wlr/types/wlr_output.h>
 
 #include "render/fx/scene.h"
@@ -15,20 +16,22 @@ static bool is_able(const struct wlr_output *wo) {
 }
 
 void shale_hdr_configure(struct shale_output *output) {
-	const char *value =
-	    output->monitor != 0
-		? shale_config_get_for_monitor(output->server, output->monitor, "hdr")
-		: NULL;
 	bool wanted = false;
-	if (value != NULL) {
-		shale_config_parse_bool(value, &wanted);
+	double white = FX_WHITE;
+	if (output->monitor != 0) {
+		shale_config_parse_bool(
+		    shale_config_get_for_monitor(output->server, output->monitor, "hdr"), &wanted);
+		white = strtod(
+		    shale_config_get_for_monitor(output->server, output->monitor, "sdr_brightness"),
+		    NULL);
 	}
 	if (wanted && !is_able(output->wlr_output)) {
 		shale_log_warn("output %s has no HDR", output->wlr_output->name);
 		wanted = false;
 	}
-	if (wanted != output->hdr) {
+	if (wanted != output->hdr || (wanted && white != output->sdr_brightness)) {
 		output->hdr = wanted;
+		output->sdr_brightness = white;
 		shale_output_redraw(output); /* the buffers of the monitor have the old colors */
 		shale_last_pass_update(output);
 	}

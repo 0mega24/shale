@@ -122,6 +122,26 @@ static const char picture_source[] =
     "uniform vec3 from_x, from_y, mask_x, mask_y;\n"
     "uniform vec4 area;\n"
     "uniform float alpha, solid;\n"
+    "#ifdef LIGHT\n"
+    /* From PQ (SMPTE ST 2084), and from the primaries of BT.2020 (BT.2087), to what the desktop is
+     * drawn in: gamma 2.2 and the primaries of sRGB. Brighter than white is above 1, and a color
+     * that sRGB does not have is below 0. */
+    "uniform float white;\n"
+    "uniform bool pq, wide;\n"
+    "vec3 seen(vec3 signal) {\n"
+    "	vec3 light = pow(max(signal, 0.0), vec3(2.2));\n"
+    "	if (pq) {\n"
+    "		vec3 part = pow(clamp(signal, 0.0, 1.0), vec3(1.0 / 78.84375));\n"
+    "		part = max(part - 0.8359375, 0.0) / (18.8515625 - 18.6875 * part);\n"
+    "		light = pow(part, vec3(1.0 / 0.1593017578125)) / white;\n"
+    "	}\n"
+    "	if (wide) {\n"
+    "		light = mat3(1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006,\n"
+    "			     -0.0728, -0.0083, 1.1187) * light;\n"
+    "	}\n"
+    "	return sign(light) * pow(abs(light), vec3(1.0 / 2.2));\n"
+    "}\n"
+    "#endif\n"
     "void main() {\n"
     "	vec2 at = pixel();\n"
     "#ifdef MASK\n"
@@ -132,6 +152,9 @@ static const char picture_source[] =
     "	vec3 from = vec3(clamp(at, area.xy + 0.5, area.zw - 0.5), 1.0);\n"
     "	vec4 found = texture2D(picture, vec2(dot(from_x, from), dot(from_y, from)));\n"
     "	found.a = max(found.a, solid);\n"
+    "#ifdef LIGHT\n"
+    "	found.rgb = seen(found.rgb / max(found.a, 0.001)) * found.a;\n"
+    "#endif\n"
     "	gl_FragColor = found * alpha * cover;\n"
     "}\n";
 
@@ -189,13 +212,13 @@ static const char turned_source[] =
     "uniform vec3 from_x, from_y;\n"
     "#ifdef HDR\n"
     /* From gamma 2.2 and the primaries of sRGB to PQ (SMPTE ST 2084) and those of BT.2020
-     * (BT.2087). 1 is white, with the 203 nits of BT.2408.
-     * shortcut: always 203, a setting when the owner has seen it. */
+     * (BT.2087). 1 is white. */
+    "uniform float white;\n"
     "vec3 signal(vec3 seen) {\n"
-    "	vec3 light = pow(max(seen, 0.0), vec3(2.2)) * (203.0 / 10000.0);\n"
+    "	vec3 light = sign(seen) * pow(abs(seen), vec3(2.2)) * white;\n"
     "	light = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880,\n"
     "		     0.0433, 0.0114, 0.8956) * light;\n"
-    "	vec3 part = pow(min(light, 1.0), vec3(0.1593017578125));\n"
+    "	vec3 part = pow(clamp(light, 0.0, 1.0), vec3(0.1593017578125));\n"
     "	return pow((0.8359375 + 18.8515625 * part) / (1.0 + 18.6875 * part),\n"
     "		   vec3(78.84375));\n"
     "}\n"
@@ -213,15 +236,18 @@ struct program {
 	GLuint id;
 	GLint at, target, color, box, radii, hole, hole_radii, sigma, radius, picture, mask;
 	GLint from_x, from_y, mask_x, mask_y, area, alpha, solid, framed, tint, colors, along;
+	GLint white, pq, wide;
 };
-enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, PICTURES };
+enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, LIGHT, LIGHT_EXTERNAL, PICTURES };
 static struct {
 	struct program rect, gradient, shadow, picture[PICTURES], down, up, last, copy, turned, hdr;
 } programs;
 
 bool fx_draw_hdr_failed;
+static bool light_failed;
 
 /* --- programs */
+#define USE_EXTERNAL "#extension GL_OES_EGL_image_external : require\n"
 static GLuint compile(GLenum type, const char *const parts[], GLsizei count) {
 	GLuint shader = glCreateShader(type);
 	glShaderSource(shader, count, parts, NULL);
@@ -276,7 +302,8 @@ static bool link_program(struct program *program, const char *defines, const cha
 	    {&program->area, "area"},	    {&program->alpha, "alpha"},
 	    {&program->solid, "solid"},	    {&program->framed, "framed"},
 	    {&program->tint, "tint"},	    {&program->colors, "colors"},
-	    {&program->along, "along"},
+	    {&program->along, "along"},	    {&program->white, "white"},
+	    {&program->pq, "pq"},	    {&program->wide, "wide"},
 	};
 	for (size_t i = 0; i < sizeof(uniforms) / sizeof(uniforms[0]); i++) {
 		*uniforms[i].place = glGetUniformLocation(id, uniforms[i].name);
@@ -295,11 +322,12 @@ bool fx_draw_init(void) {
 		  link_program(&programs.last, "#define LAST\n", blur_common_source, up_source) &&
 		  link_program(&programs.copy, "", blur_common_source, copy_source) &&
 		  link_program(&programs.turned, "", blur_common_source, turned_source);
-	programs.hdr = (struct program){0}; /* made when a monitor needs it */
-	fx_draw_hdr_failed = false;
+	/* These are made when a monitor or a window needs them. */
+	programs.hdr = programs.picture[LIGHT] = programs.picture[LIGHT_EXTERNAL] =
+	    (struct program){0};
+	fx_draw_hdr_failed = light_failed = false;
 	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
 	if (ok && extensions != NULL && strstr(extensions, "GL_OES_EGL_image_external") != NULL) {
-#define USE_EXTERNAL "#extension GL_OES_EGL_image_external : require\n"
 		ok = link_program(&programs.picture[EXTERNAL], USE_EXTERNAL "#define EXTERNAL\n",
 				  picture_source, "") &&
 		     link_program(&programs.picture[MASKED_EXTERNAL],
@@ -507,37 +535,78 @@ static struct wlr_fbox size_of(const struct wlr_texture *texture) {
 	return (struct wlr_fbox){.width = texture->width, .height = texture->height};
 }
 
+float fx_white = FX_WHITE;
+
+static bool is_pq(const struct wlr_render_texture_options *options) {
+	return options->transfer_function == WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ;
+}
+
+/* shale offers only the primaries of sRGB, whose red is at 0.64, and those of BT.2020. */
+static bool is_wide(const struct wlr_render_texture_options *options) {
+	return options->primaries != NULL && options->primaries->red.x > 0.7f;
+}
+
+bool fx_has_light(const struct wlr_render_texture_options *options) {
+	return is_pq(options) || is_wide(options);
+}
+
+/* The shader for such a window, or NULL. */
+static const struct program *light_program(bool external) {
+	struct program *program = &programs.picture[external ? LIGHT_EXTERNAL : LIGHT];
+	if (program->id == 0 && !light_failed) {
+		light_failed = !link_program(
+		    program,
+		    external ? USE_EXTERNAL "#define EXTERNAL\n#define LIGHT\n" : "#define LIGHT\n",
+		    picture_source, "");
+	}
+	return program->id != 0 ? program : NULL;
+}
+
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options) {
-	struct fx_shape shape = fx_buffer_shape(&pass->output->view, fx);
-	struct wlr_box to = options->dst_box;
-	pixman_region32_t edges, middle;
-	pixman_region32_init(&edges);
-	pixman_region32_init(&middle);
-	corners_of(&edges, options->clip, &shape);
-	/* All else in the box goes to wlroots, which waits for the client and draws it. */
-	pixman_region32_copy(&middle, options->clip);
-	clip_to(&middle, shape.part);
-	pixman_region32_subtract(&middle, &middle, &edges);
-	pixman_region32_t strip;
-	pixman_region32_init(&strip);
-	pixman_region32_copy(&strip, &middle);
-	clip_to(&middle, to);
-	pixman_region32_subtract(&strip, &strip, &middle);
-	pixman_region32_union(&edges, &edges, &strip);
-	pixman_region32_fini(&strip);
-	struct wlr_render_texture_options inner = *options;
-	inner.clip = &middle;
-	float alpha = options->alpha != NULL ? *options->alpha : 1;
-	if (fx->all_opaque && alpha == 1) {
-		inner.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
-	}
-	wlr_render_pass_add_texture(pass->inner, &inner);
-
 	struct wlr_gles2_texture_attribs texture;
 	wlr_gles2_texture_get_attribs(options->texture, &texture);
 	bool external = texture.target == GL_TEXTURE_EXTERNAL_OES;
-	const struct program *program = &programs.picture[external ? EXTERNAL : PLAIN];
+	const struct program *light = fx_has_light(options) ? light_program(external) : NULL;
+	const struct program *program =
+	    light != NULL ? light : &programs.picture[external ? EXTERNAL : PLAIN];
+	struct wlr_box to;
+	wlr_render_texture_options_get_dst_box(options, &to);
+	struct fx_shape shape = fx != NULL ? fx_buffer_shape(&pass->output->view, fx)
+					   : (struct fx_shape){.box = to, .part = to};
+	pixman_region32_t edges, middle;
+	pixman_region32_init(&edges);
+	pixman_region32_init_rect(&middle, 0, 0, (unsigned)pass->buffer->width,
+				  (unsigned)pass->buffer->height);
+	if (options->clip != NULL) {
+		pixman_region32_copy(&middle, options->clip);
+	}
+	clip_to(&middle, shape.part);
+	if (light != NULL) {
+		pixman_region32_copy(&edges, &middle);
+		pixman_region32_clear(&middle);
+	} else {
+		/* All else in the box goes to wlroots, which draws it. */
+		corners_of(&edges, &middle, &shape);
+		pixman_region32_subtract(&middle, &middle, &edges);
+		pixman_region32_t strip;
+		pixman_region32_init(&strip);
+		pixman_region32_copy(&strip, &middle);
+		clip_to(&middle, to);
+		pixman_region32_subtract(&strip, &strip, &middle);
+		pixman_region32_union(&edges, &edges, &strip);
+		pixman_region32_fini(&strip);
+	}
+	struct wlr_render_texture_options inner = *options;
+	inner.clip = &middle;
+	float alpha = options->alpha != NULL ? *options->alpha : 1;
+	bool all_opaque = fx != NULL && fx->all_opaque;
+	if (all_opaque && alpha == 1) {
+		inner.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
+	}
+	/* It waits for the client too, so it comes first, also when it draws nothing. */
+	wlr_render_pass_add_texture(pass->inner, &inner);
+
 	if (pixman_region32_not_empty(&edges) && program->id != 0) {
 		use(program, screen_of(pass));
 		set_shape(program, &shape);
@@ -555,8 +624,11 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		glUniform3fv(program->from_y, 1, from.y);
 		set_box(program->area, &to);
 		glUniform1f(program->alpha, alpha);
-		glUniform1f(program->solid, texture.has_alpha && !fx->all_opaque ? 0 : 1);
+		glUniform1f(program->solid, texture.has_alpha && !all_opaque ? 0 : 1);
 		glUniform1f(program->framed, shape.framed);
+		glUniform1f(program->white, fx_white / 10000);
+		glUniform1i(program->pq, is_pq(options));
+		glUniform1i(program->wide, is_wide(options));
 		glEnable(GL_BLEND);
 		draw_region(program, &edges);
 		glBindTexture(texture.target, 0);
@@ -716,6 +788,7 @@ bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region3
 	glUniform3fv(program->from_x, 1, from.x);
 	glUniform3fv(program->from_y, 1, from.y);
 	set_box(program->area, &screen);
+	glUniform1f(program->white, fx_white / 10000);
 	glDisable(GL_BLEND);
 	draw_region(program, clip);
 	glBindTexture(GL_TEXTURE_2D, 0);

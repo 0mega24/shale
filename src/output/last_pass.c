@@ -245,6 +245,7 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
 	output->zoom_frame = zooms;
+	fx_white = output->hdr ? (float)output->sdr_brightness : FX_WHITE;
 	bool switches = shale_hdr_switch(output, &state);
 	bool can =
 	    (output->hdr ? format != NULL && shale_hdr_make_buffers(output, &state)
@@ -288,6 +289,7 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	state.allow_reconfiguration |= widens;
 	ok = ok && shale_vrr_commit(output, &state);
 	output->zoom_frame = false;
+	fx_white = FX_WHITE;
 	if (!ok) {
 		pixman_region32_union(waits, waits, &before);
 	} else if (zooms) {

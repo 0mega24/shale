@@ -148,6 +148,9 @@ bool fx_draw_init(void);
 void fx_draw_keep_box(const struct fx_view *view, const struct fx_rect *fx,
 		      pixman_region32_t *region);
 void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region32_t *clip);
+/* PQ or BT.2020: wlroots draws it as if it was a color of the desktop. */
+bool fx_has_light(const struct wlr_render_texture_options *options);
+/* fx: with its round corners, or NULL for one without. */
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options);
 

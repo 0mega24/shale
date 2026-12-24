@@ -56,6 +56,8 @@ config({
     ["presel_feedback_color"] = "#5CC4C4",
     -- number: Preselection fill alpha
     ["presel_feedback_fill_alpha"] = 0.12,
+    -- number: Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own
+    ["sdr_brightness"] = 203,
     -- number: Initial split ratio for newly created nodes
     ["split_ratio"] = 0.5,
     -- color or none: The same for a sticky window

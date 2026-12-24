@@ -1103,7 +1103,8 @@ static struct ipc_response exec_config(struct shale_server *server,
 			if (output != NULL && strcmp(cmd->key, "tilt") == 0) {
 				shale_tilt_configure(output);
 			}
-			if (output != NULL && strcmp(cmd->key, "hdr") == 0) {
+			if (output != NULL && (strcmp(cmd->key, "hdr") == 0 ||
+					       strcmp(cmd->key, "sdr_brightness") == 0)) {
 				shale_hdr_configure(output);
 			}
 			if (strncmp(cmd->key, "blur.", 5) == 0) {

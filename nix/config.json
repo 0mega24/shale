@@ -773,6 +773,16 @@
    "help": "The steps of `node -r next` and `prev`"
   },
   {
+   "key": "sdr_brightness",
+   "type": "double",
+   "default": "203",
+   "help": "Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own",
+   "range": [
+    80.0,
+    1000.0
+   ]
+  },
+  {
    "key": "session.vt_switching",
    "type": "bool",
    "default": "true",
