@@ -59,7 +59,7 @@ yyjson         = dependency('yyjson', version: '>=0.12', fallback: ['yyjson', 'y
 pixman         = dependency('pixman-1')
 egl            = dependency('egl')
 glesv2         = dependency('glesv2')
-libdrm         = dependency('libdrm').partial_dependency(compile_args: true, includes: true) # drm_fourcc.h
+libdrm         = dependency('libdrm')
 xcb_dep        = dependency('xcb')
 
 # --- generated protocol headers ---

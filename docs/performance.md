@@ -108,8 +108,12 @@ Main with SceneFX (26e13527) and the renderer of shale, in turns, two rounds. Th
 | zoom 2 | the window | 0.079 and 0.062 | 0.058 and 0.058 | 4792320 | 4792320 |
 | zoom 2 | the pointer moves | 0.060 and 0.044 | 0.044 and 0.041 | 3686400 | 3686400 |
 
-The row with `capture = false` is of 2026-12-23, when shale painted the window black and drew nothing behind it. The second
-drawing on the software renderer of `pve-elk-dev-01`, release builds in turns, recorded at 3840x2160, in ms of rendering per frame:
+The row with `capture = false` is of 2026-12-23, when shale painted the window black and drew nothing behind it. With the second
+drawing the same card takes 0.053 ms for the window, and 0.049 ms without it. For 8x16 it is 0.010 ms with and without (two
+runs each, 2026-12-24). The main thread takes the same time.
+
+The second drawing on the software renderer of `pve-elk-dev-01`, release builds in turns, recorded at 3840x2160, in ms of
+rendering per frame:
 
 | Profile | Private is | Black, before | `false` | `"block"` |
 |---|---|---|---|---|

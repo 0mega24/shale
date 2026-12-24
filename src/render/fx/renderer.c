@@ -81,7 +81,7 @@ static bool pass_submit(struct wlr_render_pass *base) {
 	if (pass->texture != NULL) {
 		wlr_texture_destroy(pass->texture);
 	}
-	bool ok = wlr_render_pass_submit(pass->inner);
+	bool ok = wlr_render_pass_submit(pass->inner) && fx_cursor_copy(pass->target);
 	free(pass);
 	return ok;
 }
@@ -115,13 +115,14 @@ void fx_pass_bind(struct fx_pass *pass) {
 }
 
 /* --- the renderer */
-static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_buffer *buffer,
+static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_buffer *target,
 					  const struct wlr_buffer_pass_options *options) {
 	struct wlr_render_pass *check = fx_handover_pass();
 	if (check != NULL) {
 		return check;
 	}
 	struct fx_renderer *renderer = wl_container_of(base, renderer, base);
+	struct wlr_buffer *buffer = fx_cursor_drawn(target);
 	struct wlr_render_pass *inner =
 	    wlr_renderer_begin_buffer_pass(renderer->inner, buffer, options);
 	if (inner == NULL) {
@@ -139,6 +140,7 @@ static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_
 	wlr_render_pass_init(&pass->base, &pass_impl);
 	pass->inner = inner;
 	pass->buffer = buffer;
+	pass->target = target;
 	pass->renderer = renderer;
 	pass->output = fx_current;
 	fx_textures_collect();
@@ -168,7 +170,7 @@ static int drm_fd(struct wlr_renderer *base) {
 
 static struct wlr_texture *texture_from_buffer(struct wlr_renderer *base,
 					       struct wlr_buffer *buffer) {
-	return wlr_texture_from_buffer(fx_renderer_from(base)->inner, buffer);
+	return wlr_texture_from_buffer(fx_renderer_from(base)->inner, fx_cursor_drawn(buffer));
 }
 
 static struct wlr_render_timer *make_timer(struct wlr_renderer *base) {

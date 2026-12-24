@@ -18,6 +18,10 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **A linear dmabuf of a program can show old pixels on NVIDIA**, when the CPU wrote it (udmabuf) and the data is still in the
   cache of the CPU: the card reads the RAM (RTX 5060, driver 620.73.04). A small EGL program without shale shows it too, 40 of
   40 times, and never when the program flushes the cache first. `DMA_BUF_IOCTL_SYNC` does not help. The test client flushes.
+- **No hardware cursor on a second card from NVIDIA.** The cursor plane of NVIDIA takes linear buffers only, and its
+  renderer cannot draw into them, so shale lets the CPU copy the pointer (`src/render/fx/cursor.c`). With two cards wlroots
+  copies the pointer to the second one itself (`drm_connector_set_cursor` in `backend/drm/drm.c`) and finds no format there:
+  each move of the pointer draws a frame on its monitors. This is read from the source and not tested.
 - **A program that records into shared memory costs shale much CPU time.** For each frame wlroots waits for the GPU and
   reads the whole picture (`copy_shm` in `types/wlr_ext_image_copy_capture_v1.c`): about 30 ms at 3840x2160 on an RTX 5060, and
   340 ms while other work kept that card busy. A recorder with dmabufs does not go this way.
