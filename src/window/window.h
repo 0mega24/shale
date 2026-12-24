@@ -322,6 +322,8 @@ shale_id shale_placement_connect(struct shale_server *server, const struct wlr_o
 /* After a command on it: a window outside the tree is drawn where core has it now. */
 void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
+/* The box in the size that the client drew when it was asked for this one. */
+struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The user or the client gave a floating window this box. A maximized one keeps the old one. */
 void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The client gave it this size, around the same middle. */

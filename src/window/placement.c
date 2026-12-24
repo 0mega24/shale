@@ -259,6 +259,10 @@ static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr
 				    toplevel->rounded.got.height + borders};
 }
 
+struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box) {
+	return shale_placement_resize(toplevel, box, drawn_size(toplevel, box));
+}
+
 /* The box of core, in the size that the client draws for it. */
 static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) {
 	struct shale_server *server = toplevel->server;
@@ -269,7 +273,7 @@ static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) 
 		box = fit_box_to_bounds(box, shale_monitor_free_rect(server, m));
 	}
 	shale_xwayland_constrain_box(toplevel, &box); /* it can be smaller here than at home */
-	return shale_placement_resize(toplevel, box, drawn_size(toplevel, box));
+	return shale_placement_drawn_box(toplevel, box);
 }
 
 /* A window whose monitor is away can be told the box that it has here. The one at home stays. At
