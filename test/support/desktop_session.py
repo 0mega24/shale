@@ -1,4 +1,5 @@
 """Isolated compositor, input and capture helpers; never use the outer display."""
+import json
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
+
+from stream import Stream
 
 
 # Meson ends a test with SIGTERM: leave through __exit__, which stops the programs.
@@ -45,10 +49,18 @@ def write_config(env, text):
     return path
 
 
+def read_state(env):
+    """The state of the shale of this environment."""
+    stream = Stream(SimpleNamespace(path=Path(env['XDG_RUNTIME_DIR'])))
+    stream.apply()
+    stream.close()
+    return stream
+
+
 def wait_answer(env):
     """Wait until shale answers. After its start it draws the first frames, which takes seconds with the
     software renderer on a busy machine, and a client that starts then uses up its own timeout (shale-rzt)."""
-    subprocess.run([env['SHALEC_BIN'], 'query', '-M'], env=env, check=True, stdout=subprocess.DEVNULL, timeout=20)
+    subprocess.run([env['SHALEC_BIN'], 'query', '-T'], env=env, check=True, stdout=subprocess.DEVNULL, timeout=20)
 
 
 def start_shale(env, log, args=()):
@@ -168,7 +180,14 @@ class DesktopSession:
         time.sleep(settle)  # injected input has no completion signal; 0 when the caller waits on a result
 
     def ipc(self, *args, extra=None):
-        return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env | (extra or {}), text=True)
+        return subprocess.check_output([self.env['SHALEC_BIN'], *map(str, args)], env=self.env | (extra or {}), text=True)
+
+    def state(self):
+        return read_state(self.env)
+
+    def root(self, window):
+        """What `query -T` has of a window, which is more than the stream."""
+        return json.loads(self.ipc('query', '-T', '-n', window))['root']
 
     def capture(self, name):
         """The whole desktop as a Pillow RGB image; the frame is kept as name.ppm."""

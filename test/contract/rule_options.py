@@ -88,7 +88,7 @@ def places(stage):
         stage.named[name]('open', name, *more)
         stream.until(lambda _: box(name))
         stage.rest()
-        stream.do('query', '--subspaces')
+        stream.do('query', '-T')
         assert box(name) == want, f'{what}: {box(name)}, not {want}'
         stage.named[name]('close', name)
         stream.until(lambda _: not box(name))
@@ -96,7 +96,7 @@ def places(stage):
     rule(stage, 'w', 'size=640x400')
     for floats in ('node w -t floating', 'w: parent w main'):
         stage.do(f'w: open w; {floats}; rest')
-        stream.do('query', '--subspaces')
+        stream.do('query', '-T')
         assert box('w') == (320, 180, 640, 400), f'{floats}: {box("w")}'
         stage.do('w: close w')
 
@@ -132,7 +132,7 @@ def asks(stage):
             stage.named['b'].events.clear()
             stage.do(steps)
             stage.settle()
-            stream.do('query', '--subspaces')
+            stream.do('query', '-T')
             window = next(w for w in stream.windows.values() if w['app_id'] == name)
             got = ' '.join(['focused'] * (stream.focus['window'] == window['id']) + ['urgent'] * ('urgent' in window['flags']))
             assert got == want, f'activation={value}: {steps}: {got or "nothing"}'

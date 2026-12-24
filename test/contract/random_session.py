@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed, Session  # noqa: E402
-from stream import Stream  # noqa: E402
+from stream import KINDS, SINGLES, Stream  # noqa: E402
 
 SEED = int(os.environ.get('RANDOM_SEED') or sys.argv[1])
 STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 150
@@ -101,19 +101,19 @@ class Walk:
         self.recorder = None
         self.lister = session.client()
         self.recorded = []
-        self.stream = Stream(session)
+        self.stream = session.stream
         self.route = random.Random(SEED)  # its own, so that the steps of a seed stay the same
-        session.watch(self.stream.socket, self.stream.catch_up)
 
     # --- what shale says
     def listed(self):
-        return self.session.query('--windows')
+        return self.session.state().listed()
 
     def ids(self):
         return {w['app_id']: w['id'] for w in self.listed()}
 
     def monitors(self):
-        return [m for m in self.session.query('-M', '--json') if m['enabled']]
+        """The ones that are on, from left to right."""
+        return sorted((m for m in self.session.state().monitors.values() if m['on']), key=lambda m: (m['box']['x'], m['box']['y']))
 
     def shown(self):
         """The windows that shale must list."""
@@ -126,18 +126,18 @@ class Walk:
 
     def subspace(self):
         """Of a window by its id, which also finds the guest of another monitor, or of a monitor by its name."""
-        ids = [w['subspace']['id'] for w in self.listed()]
+        ids = [hex(w['subspace']['id']) for w in self.listed()]
         if ids and self.rng.random() < 0.5:
             return self.rng.choice(ids)
         if self.rng.random() < 0.3:  # also one that nobody opened so far
-            return self.rng.choice(self.session.ipc('query', '--subspaces').split())
+            return self.rng.choice(self.session.state().names())
         monitor = self.monitor()
-        names = monitor != 'none' and self.session.ipc('query', '--subspaces', '-m', monitor).split() or ['none']  # it can be blank
+        names = monitor != 'none' and self.session.state().names(monitor) or ['none']  # it can be blank
         return f'{monitor}/{self.rng.choice(names)}'
 
     def monitor(self):
         """Any monitor, also one that waits for its monitor."""
-        return self.rng.choice(self.session.query('-M', '--json') or [{'name': 'none'}])['name']
+        return self.rng.choice([*self.session.state().monitors.values()] or [{'name': 'none'}])['name']
 
     def ipc(self, *args):
         self.stream.catch_up()
@@ -156,7 +156,7 @@ class Walk:
 
     def fingers(self, *lines):
         os.write(self.touchpad, ''.join(line + '\n' for line in lines).encode())
-        self.session.ipc('query', '-M')  # shale has read them
+        self.session.ipc('query', '-T')  # shale has read them
 
     def swipe(self):
         """Often three fingers pull another workspace in while a step runs. The release returns it, or takes it."""
@@ -195,74 +195,57 @@ class Walk:
         assert len(monitors) == len(self.plugged), f'{monitors} for {self.plugged}'
         for w in listed:
             self.check_traits(self.windows[w['app_id']], w['id'])
-        # A turn between a query and the look at the stream makes them differ once.
-        self.session.wait(lambda: any(self.stream_says() == self.queries_say() for _ in range(3)), lambda: 'the stream to have '
-                          + ' '.join(f'{want}, not {has}' for want, has in zip(self.queries_say(), self.stream_says()) if want != has))
+        self.session.wait(lambda: self.has() == self.want(), lambda: f'the stream to have {self.want()}, not {self.has()}')
+        self.check_shown()
 
-    def queries_say(self):
-        """What the stream has too, in its words."""
-        listed = self.session.query('-M', '--json')
-        live = {m['id'] for m in listed if m['enabled']}
-        monitors = {int(m['id'], 16): (m['connector'], m['rectangle'], m['content_rectangle'], m['scale'], m['transform'],
-                                     m['primary'])
-                   for m in listed if m['enabled']}
-        windows = {}
-        focus = None
-        for w in self.listed():
-            windows[w['app_id']] = (w['id'], w['title'], w['state'], w['layer'], w['visible'], w['rectangle'],
-                                    w['subspace']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
-            focus = w['app_id'] if w['focused'] else focus
-        scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
+    def want(self):
+        """What the walk knows, or another protocol: the scratchpad, the session, and the identifiers."""
         self.lister.events.clear()
         self.lister('list')
-        identifiers = sorted(self.lister.events)
-        # With no monitor at all, none has the focus.
-        focused = (self.session.query('-M', '-m', 'focused', '--json') or [{'id': '0x0'}])[0]
-        subspaces = {int(m['id'], 16): self.session.ipc('query', '--subspaces', '-m', m['name']).split()
-                    for m in listed if m['enabled']}
-        subspaces = {monitor: names for monitor, names in subspaces.items() if names}  # the others are blank
-        on_focused = int(focused['id'], 16) in subspaces and self.session.ipc('query', '--subspaces', '-w', 'focused').strip()
-        assert focused['id'] in live or not live, f'the focus is on {focused}, a monitor that is away'
-        focused = (focused['id'], on_focused or None) if focused['id'] in live else None
-        session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
-                   'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
-        return monitors, subspaces, windows, scratch, focus, focused, session, identifiers
+        config = {'loads': self.loads, 'errors': [], 'error_count': 0}
+        return (sorted(w.name for w in self.windows.values() if w.in_scratchpad),
+                {'locked': self.locker is not None, 'idle': None, 'chord': None, 'config': config}, sorted(self.lister.events))
 
-    def stream_says(self):
-        self.stream.catch_up()
+    def has(self):
+        windows = self.session.state().windows.values()
+        return (sorted(w['app_id'] for w in windows if w['mode'] == 'scratch'), self.stream.session,
+                sorted(f"listed {w['app_id']} {w['identifier']}" for w in windows if w['identifier'] or w['mode'] != 'scratch'))
 
-        def ref(number):
-            return None if number is None else hex(number)
-        monitors = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
-                   for s in self.stream.monitors.values() if s['connected']}
-        windows = {w['app_id']: (ref(w['id']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
-                                 w['visible'], w['box'],
-                                 self.stream.subspaces[str(w['subspace'])]['name'], ref(w['monitor']))
-                   for w in self.stream.windows.values() if w['mode'] != 'scratch'}
-        scratch = sorted(w['app_id'] for w in self.stream.windows.values() if w['mode'] == 'scratch')
-        focus = self.stream.focus
-        window = self.stream.windows[str(focus['window'])]['app_id'] if focus['window'] else None
-        subspaces = {}
-        for s in sorted(self.stream.subspaces.values(), key=lambda s: s['order']):
-            assert str(s['workspace']) in self.stream.workspaces, s
-            if s['monitor']:
-                subspaces.setdefault(s['monitor'], []).append(s['name'])
-        shown = {(s['monitor'], s['workspace']) for s in self.stream.subspaces.values() if s['shown']}
-        assert sorted(monitor for monitor, _ in shown) == sorted(subspaces), f'the shown workspaces are {shown}'
-        for s in self.stream.subspaces.values():  # all parts of a workspace that are on its monitor
+    def check_shown(self):
+        """The parts of the state fit each other, and a new client gets the same as one that had each patch."""
+        def late():
+            stream = Stream(self.session)
+            stream.apply()
+            stream.close()
+            state = self.session.state()
+            return stream if stream.revision == state.revision else None
+        late = self.session.wait(late, 'a new client')
+        for key in (*KINDS, *SINGLES):
+            assert getattr(late, key) == getattr(self.stream, key), f'{key}: {getattr(late, key)}, not {getattr(self.stream, key)}'
+        subspaces, focus = self.stream.subspaces.values(), self.stream.focus
+        live = {m['id'] for m in self.stream.monitors.values() if m['connected']}
+        assert {s['monitor'] for s in subspaces} - {None} <= live, (subspaces, live)
+        assert all(str(s['workspace']) in self.stream.workspaces for s in subspaces), subspaces
+        shown = {(s['monitor'], s['workspace']) for s in subspaces if s['shown']}
+        assert sorted(monitor for monitor, _ in shown) == sorted({s['monitor'] for s in subspaces} - {None}), f'the shown workspaces are {shown}'
+        for s in subspaces:  # all parts of a workspace that are on its monitor
             assert s['shown'] == ((s['monitor'], s['workspace']) in shown), (s, shown)
-        subspace = self.stream.subspaces[str(focus['subspace'])]['name'] if focus['subspace'] else None
-        focused = (hex(focus['monitor']), subspace) if focus['monitor'] else None
-        identifiers = sorted(f"listed {w['app_id']} {w['identifier']}" for w in self.stream.windows.values()
-                             if w['identifier'] or w['mode'] != 'scratch')
-        return monitors, subspaces, windows, scratch, window, focused, self.stream.session, identifiers
+        assert focus['monitor'] in live or not live and focus['monitor'] is None, f'the focus is on {focus}, not on one of {live}'
+        subspace = self.stream.subspaces.get(str(focus['subspace']))
+        assert not subspace or subspace['monitor'] == focus['monitor'] and subspace['shown'], (focus, subspace)
+        window = self.stream.windows.get(str(focus['window']))
+        if window and window['mode'] != 'scratch':
+            seen = self.stream.subspaces[str(window['subspace'])]
+            # A sticky one stays in one part of a workspace, also when the user goes to another part, and that is empty.
+            beside = 'sticky' in window['flags'] and (seen['monitor'], seen['workspace']) == (subspace['monitor'], subspace['workspace'])
+            assert seen == subspace or beside, (focus, window)
 
     def check_rest(self, scene):
         """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""
         end = time.monotonic() + 5
         frames = None
-        while frames != (now := [self.session.query('--perf')['frames'],
-                                 [m.get('mirror_frames') for m in self.session.query('-M', '--json')]]):
+        while frames != (now := [(perf := self.session.query('--perf'))['frames'],
+                                 [m.get('mirror_frames') for m in perf['monitors'].values()]]):
             assert time.monotonic() < end, f'shale does not stop drawing: {scene}'
             frames = now
             time.sleep(.1)
@@ -368,10 +351,9 @@ class Walk:
         window, node = self.pick()
         self.ipc('node', node, '-g', 'sticky=on')
         window.flags |= {'sticky'}
-        monitor = next(w for w in self.listed() if w['id'] == node)['monitor']
-        monitor = monitor and monitor['name']  # none for a workspace that nobody opened so far
-        for name in self.session.ipc('query', '--subspaces', '-m', monitor).split() if monitor else ():
-            if self.try_ipc('subspace', f'{monitor}/{name}', '-f'):
+        monitor = next(w for w in self.listed() if w['id'] == node)['monitor']  # none for a workspace that nobody opened so far
+        for id, name in [(s['id'], s['name']) for s in self.stream.subspaces.values() if s['monitor'] and s['monitor'] == monitor['id']]:
+            if self.try_ipc('subspace', hex(id), '-f'):
                 self.check()
                 w = next(w for w in self.listed() if w['id'] == node)
                 hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
@@ -476,7 +458,8 @@ class Walk:
         left, top = (min(s['box'][at] for s in monitors) for at in 'xy')
         right, bottom = (max(s['box'][at] + s['box'][size] for s in monitors) for at, size in (('x', 'width'), ('y', 'height')))
         hand = self.session.client()
-        hand('pointer', *map(str, (x - left, y - top, right - left, bottom - top)))
+        # The middle of the pixel: a share of the layout can round down to the window beside it.
+        hand('pointer', *map(str, (2 * (x - left) + 1, 2 * (y - top) + 1, 2 * (right - left), 2 * (bottom - top))))
         hand('button', '272', '1')
         hand('button', '272', '0')
         hand.kill()
@@ -495,7 +478,7 @@ class Walk:
     def focus_monitor(self):
         """Any monitor gets the focus. On a blank one there is nothing for a command."""
         name = self.monitor()
-        if self.try_ipc('monitor', name, '-f') and not self.session.ipc('query', '--subspaces', '-m', name).split():
+        if self.try_ipc('monitor', name, '-f') and not self.session.state().names(name):
             assert not self.try_ipc('node', '-i'), 'a blank monitor takes a receptacle'
             self.try_ipc('node', '-C', 'forward')
         return name
@@ -512,7 +495,7 @@ class Walk:
 
     def arrange(self):
         """The last monitor goes to the left of the others, where it is the primary, and back."""
-        boxes = [(monitor['connector'], monitor['rectangle']) for monitor in self.monitors()]
+        boxes = [(monitor['connector'], monitor['box']) for monitor in self.monitors()]
         if len(boxes) < 2:
             return False
         name, box = boxes[-1]
@@ -556,10 +539,10 @@ class Walk:
         there the rectangle does not count."""
         listed = self.listed()
         full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen' and w['monitor']}
-        corners = {m['id']: m['rectangle'] for m in self.monitors()}
+        corners = {m['id']: m['box'] for m in self.monitors()}
         places = {}
         for w in listed:
-            box, corner = dict(w['rectangle']), corners.get(w['monitor'] and w['monitor']['id'])
+            box, corner = dict(w['box']), corners.get(w['monitor'] and w['monitor']['id'])
             if corner:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
             counts = corner and (w['state'] in ('floating', 'fullscreen')
@@ -567,8 +550,8 @@ class Walk:
             places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.monitors():
-            places[m['connector']] = (self.session.ipc('query', '--subspaces', '-m', m['name']).split(), sorted(
-                s['name'] for s in self.stream.subspaces.values() if s['monitor'] == int(m['id'], 16) and s['shown']))
+            places[m['connector']] = (self.session.state().names(m['name']), sorted(
+                s['name'] for s in self.stream.subspaces.values() if s['monitor'] == m['id'] and s['shown']))
         return places
 
     def replug(self):
@@ -581,7 +564,7 @@ class Walk:
         self.check()
         # A client that draws another size than it was asked for moves its window a little. Its answer can wait behind
         # frames of the old size (FIFO). It draws a width in steps of 8, and the border is 2 wide. One on X11 has a size of its own.
-        self.session.wait(lambda: all(0 <= w['rectangle'][k] - w['content_size'][k] < 12 for w in self.listed()
+        self.session.wait(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
                                       if w['state'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
                                       for k in ('width', 'height')), 'the floating windows to draw')
         before = self.places()
@@ -616,7 +599,7 @@ class Walk:
 
     def workspace(self):
         """Shows all subspaces of a workspace at once."""
-        name = self.rng.choice(self.session.query('-W', '--json'))['name']
+        name = self.rng.choice([*self.session.state().workspaces.values()])['name']
         self.ipc('workspace', '-a', name)
         return name
 

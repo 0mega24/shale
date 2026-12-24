@@ -18,7 +18,7 @@ dl_show() { # dl_show <subspace>...: show them in turn
 dl_expect() { # dl_expect <subspace> <what> [monitor]
 	dl_on=${3:-$dl_name}
 	"$SHALEC_BIN" monitor -f "$dl_on" || fail "subspace_leaves: monitor -f $dl_on failed"
-	dl_out=$("$SHALEC_BIN" query --subspaces -w focused)
+	dl_out=$(focused subspace)
 	[ "$dl_out" = "$1" ] || fail "subspace_leaves: $2: $dl_on shows '$dl_out', not $1"
 }
 dl_show d4

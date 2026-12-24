@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The variable refresh rate of a monitor (shale-m0e). HEADLESS-1 has one, by test/support/fake_vrr.c, and HEADLESS-2 has none.
 What the shim cannot show is the rate itself: that needs a real monitor."""
-import json
 import os
 import signal
 import sys
@@ -28,12 +27,8 @@ class Monitors:
         session.watch(self.stream.socket, self.stream.catch_up)
 
     def now(self, name=LEFT):
-        """What the query says, and the stream too. A patch after the answer makes the stream newer: then it asks again."""
-        while (done := self.stream.do('query', '-M', '--json'))['revision'] != self.stream.revision:
-            pass
-        asked = next(m for m in json.loads(done['output']) if m['connector'] == name)['vrr']
-        assert asked == next(s for s in self.stream.monitors.values() if s['connector'] == name)['vrr'], self.stream.monitors
-        return asked
+        self.stream.do('query', '-T')
+        return next(m for m in self.stream.monitors.values() if m['connector'] == name)['vrr']
 
     def lines(self):
         """What the first monitor did since the last call. Two clients draw first, so the frame of a change is done."""
@@ -63,7 +58,7 @@ class Monitors:
 def fullscreen(monitors, client):
     """'fullscreen' is on only while a fullscreen window is on that monitor. Each step and whether it is on then."""
     session = monitors.session
-    ids = {w['app_id']: w['id'] for w in session.query('--windows')}
+    ids = {w['app_id']: w['id'] for w in session.state().listed()}
 
     def node(app, *args):
         session.ipc('node', ids[app], *args)
@@ -138,7 +133,7 @@ def main():
                 assert 'no variable refresh rate' in str(error), error
         monitors.set('off', RIGHT)
         assert monitors.now(RIGHT) == {'supported': False, 'setting': 'off', 'active': False}
-        assert {m['scale'] for m in session.query('-M', '--json')} == {1}
+        assert {m['scale'] for m in session.state().monitors.values()} == {1}
 
         fullscreen(monitors, client)
         monitors.set('off')
@@ -159,7 +154,7 @@ def main():
             monitors.set('off')
             monitors.changes()
         # Another try comes with the next fullscreen window, and with another mode.
-        window = next(w['id'] for w in session.query('--windows') if w['app_id'] == 'a')
+        window = next(w['id'] for w in session.state().listed() if w['app_id'] == 'a')
         refuse.write_text('on')
         monitors.set('fullscreen')
         for state, want in (('fullscreen', ['test on refused']), ('tiled', []), ('fullscreen', ['test on ok', 'commit on ok']),
@@ -178,7 +173,7 @@ def main():
         refuse.write_text('mode')
         session.ipc('monitor', LEFT, '--mode', '1280x720')
         assert monitors.changes() == ['test off ok', 'commit off ok', 'test on ok', 'commit on ok'] and monitors.now() == on
-        assert next(m for m in session.query('-M', '--json') if m['connector'] == LEFT)['rectangle']['width'] == 1280
+        assert next(m for m in session.state().monitors.values() if m['connector'] == LEFT)['box']['width'] == 1280
         refuse.write_text('')
 
         # A dark monitor takes the setting and has it when it wakes.
@@ -204,7 +199,7 @@ def main():
                 session.ipc('monitor', LEFT, '--mode', '1000x800')
         monitors.draw()
         refuse.write_text('')
-        assert next(m for m in session.query('-M', '--json') if m['connector'] == LEFT)['rectangle']['width'] == 1000
+        assert next(m for m in session.state().monitors.values() if m['connector'] == LEFT)['box']['width'] == 1000
         assert monitors.now() == on
         monitors.set('off')
         session.ipc('monitor', LEFT, '--mode', '1280x720')
@@ -248,7 +243,7 @@ def main():
         configure('test', 'set_adaptive_sync 1', head='$i', answer='failed')
         configure('apply', 'set_adaptive_sync 1', 'set_scale 2', head='$i')
         assert monitors.now(RIGHT) == {'supported': False, 'setting': 'off', 'active': False}
-        assert next(m for m in session.query('-M', '--json') if m['connector'] == RIGHT)['scale'] == 2
+        assert next(m for m in session.state().monitors.values() if m['connector'] == RIGHT)['scale'] == 2
         session.ipc('monitor', RIGHT, '--scale', '1')
 
         # The config: a field as each other one. A monitor without it gets a line in the log, and no error.
@@ -269,7 +264,7 @@ def main():
         client('draw', 'b')
 
         def mirror():
-            return next(m for m in session.query('-M', '--json') if m['connector'] == LEFT)['vrr']
+            return next(m for m in session.state().monitors.values() if m['connector'] == LEFT)['vrr']
         while mirror()['active']:  # the time limit of the test ends it
             pass
         session.ipc('monitor', LEFT, '--vrr', 'on')

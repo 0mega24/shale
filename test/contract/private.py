@@ -69,7 +69,7 @@ class Monitors(Stage):
 
 def around(stage, what, name, picture, color):
     """The window at each corner, and what is next to it."""
-    w, h = (stage.windows()[name]['rectangle'][k] for k in ('width', 'height'))
+    w, h = (stage.windows()[name]['box'][k] for k in ('width', 'height'))
     for x, y in ((4, 4), (w - 24, 4), (4, h - 24), (w - 24, h - 24)):
         stage.check(f'{what}, in {name}', stage.box(name, x, y), picture, color)
     for x, y in ((-24, 4), (w + 4, 4), (4, -24), (4, h + 4)):
@@ -132,8 +132,8 @@ def copies(stage, x):
     stage.named['left']('close', 'left')
     a = stage.open('a')
     stage.do('node a -t floating; node a -z right -900 0; node a -z bottom 0 -400; node a -v -20 0; rest')
-    a('popup', 'p', 'a', str(stage.windows()['a']['rectangle']['width'] - 40), '40', '140', '60')
-    outside = stage.box('a', stage.windows()['a']['rectangle']['width'] + 20, 50)
+    a('popup', 'p', 'a', str(stage.windows()['a']['box']['width'] - 40), '40', '140', '60')
+    outside = stage.box('a', stage.windows()['a']['box']['width'] + 20, 50)
     stage.ipc('rule', '-r', 'all')
     stage.check('without a rule', outside, GREY)
     stage.ipc('rule', '-a', '[ax]', 'capture=off')
@@ -254,7 +254,7 @@ def neighbours(stage, x):
 def bars(stage, x):
     """A bar as that of lattice: a strip, a glass and much transparent room over the windows. Only the private window is
     black, the glass shows nothing of it, and is as before when nobody takes a picture any more (shale-hu34)."""
-    width = stage.windows()['x']['rectangle']['width']
+    width = stage.windows()['x']['box']['width']
     left, top = stage.at('x', 0, 0)
     stage.do(f'node x -v {500 - left} {40 - top}')
     stage.open('n', program='X11_TEST_CLIENT_BIN', fixed=True)

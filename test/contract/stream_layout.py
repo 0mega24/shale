@@ -62,7 +62,7 @@ def check(monitors_of, more=(), waits=()):
         for name in ALL:
             was = {s['monitor']: s['name'] for s in stream.subspaces.values() if s['shown']}
             session.ipc('workspace', '-a', name)
-            session.ipc('query', '-M')
+            session.ipc('query', '-T')
             stream.catch_up()
             names = {s['id']: s['name'] for s in stream.monitors.values()}
             shown = {s['monitor']: s['name'] for s in stream.subspaces.values() if s['shown']}

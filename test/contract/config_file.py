@@ -127,7 +127,7 @@ workspace("x", each()) --> workspace('x', ...): each() takes "external" first
 workspace("x", each(nil, "a")) --> workspace('x', ...): each() takes "external" first
 workspace("x", each("external", {"a"})) --> workspace('x', ...): a monitor must be a name
 workspace(5, {"G:H:I", "b", "c", "any"}) --> ==> 5[+]
-workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[-+]
+workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[+-]
 workspace("x", {"@"}, each("external", "@")) --> ==> x[+]
 profile("x", {no_kind={}}) --> profile('x', ...): no kind 'no_kind'
 profile("x", {open={duration=5}}) --> profile('x', ...) open: no field 'duration'
@@ -257,7 +257,9 @@ FILES = [
         ('', '', 'window_gap=5 builtin z=live mine{state=floating}')]),
     ('workspaces are in the order of their lines', [
         ('workspace("a", {"@"}) workspace("b", {"@"})', '', 'builtin a[+] b[+]'),
-        ('workspace("b", {"@"}) workspace("c", {"@"}) workspace("a", {"@"})', '', 'builtin b[+] c[+] a[+]')]),
+        # d has no monitor here and is there; each() has no other monitor yet, so e is not
+        ('workspace("b", {"@"}) workspace("c", {"A:B:C"}, {"@"}) workspace("d", {"A:B:C"}) workspace("e", each("external")) '
+         'workspace("a", {"@"})', '', 'builtin b[+] c[+-] d[-] a[+]')]),
     ('an error that ends the file', [
         (A + 'config("border_width", 3) workspace("w", {"A:B:C"})', '', KEPT),
         ('config("border_width", 77) bind("super+c", "true")\nerror("boom")', 'init.lua:2: boom', KEPT),
@@ -508,13 +510,16 @@ class Config(Session):
     def picture(self):
         """All that is not as in an empty session, as one line. A workspace has a mark for each subspace: + it is on a monitor,
         - it waits for one. When no line names a monitor that is here, all are on one."""
-        settings, monitors = self.settings(), self.query('-M', '--json')
-        workspaces = [(g['name'], [m['status'] for m in g['members']]) for g in self.query('-W')]
-        if {name for name, _ in workspaces} == {*'1234567890'}:
-            workspaces = []
+        settings, state = self.settings(), self.state()
+        monitors = state.monitors.values()
+        workspaces = {w['name']: [] for w in sorted(state.workspaces.values(), key=lambda w: w['order'])}
+        for s in sorted(state.subspaces.values(), key=lambda s: (s['monitor'] is None, s['order'])):
+            workspaces[state.workspaces[str(s['workspace'])]['name']].append('+' if s['monitor'] else '-')
+        if workspaces.keys() == {*'1234567890'}:
+            workspaces = {}
         parts = [f'{key}={value}' for key, value in settings.items() if value != self.empty[key]]
         inherited = {(key, None) for key in SCOPED} | {(key, settings[key]) for key in SCOPED}
-        for scope, names in ('-m', [m['name'] for m in monitors]), ('-w', [name for name, _ in workspaces]):
+        for scope, names in ('-m', [m['name'] for m in monitors]), ('-w', list(workspaces)):
             own = [(name, key, self.setting(scope, name, key)) for name in names for key in SCOPED]
             parts += [f'{name}:{key}={value}' for name, key, value in own if (key, value) not in inherited]
             inherited |= {(key, value) for _, key, value in own}  # a workspace has the value of its monitor
@@ -528,10 +533,10 @@ class Config(Session):
                 parts.append(combo.replace('super+', '') + ('' if command == 'true' else f'={command}') +
                              ''.join(f'/{v}' for k, v in bind.items() if k not in ('keys', 'command')))
         parts += ['{1}{{{2}}}'.format(*rule.split(' ', 2)) for rule in self.ipc('rule', '-l').splitlines()]
-        parts += [name + '[' + ''.join({'live': '+', 'parked': '-', 'unopened': '?'}[s] for s in states) + ']'
-                  for name, states in workspaces]
+        parts += [name + '[' + ''.join(states) + ']'
+                  for name, states in workspaces.items()]
         for m in monitors:
-            box = m['rectangle']
+            box = m['box']
             text = (f'*{m["scale"]:g}' if m['scale'] != 1 else '') + (f'~{m["transform"]}' if m['transform'] != 'normal' else '') + (
                 f'@{box["x"]},{box["y"]}' if box['x'] or box['y'] else '')
             if text or m['name'] != m['connector']:

@@ -48,7 +48,7 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
         for i in range(4):
             client('open', f'{monitor}{i}')
 
-    ids = {w['app_id']: w['id'] for w in session.query('--windows')}
+    ids = {w['app_id']: w['id'] for w in session.state().listed()}
     session.ipc('node', '-f', ids['a0'])
     wrong = []
     before = frames(session, 1)  # a busy machine can stop in the middle of an opening
@@ -104,7 +104,7 @@ for case, (state, back) in AGAIN.items():
         assert left == [400, 300] != first, f'{case}: from {first} to {left}'
         width, height = first[0] - left[0], first[1] - left[1]
         words = {'LEFT': str(-width//2), 'UP': str(-height//2), 'WIDTH': str(width), 'HEIGHT': str(height)}
-        words |= {'w': w['id'] for w in session.query('--windows')}
+        words |= {'w': w['id'] for w in session.state().listed()}
         for command in back:
             session.ipc(*[words.get(word, word) for word in command.split()])
         now = size()
@@ -119,7 +119,7 @@ with Session('monitor("HEADLESS-1", {mode = "640x360@60"})\n' + PROFILE % 2000) 
     for window in 'ab':
         client('open', window)
     before = frames(session, 1)
-    ids = {w['app_id']: w['id'] for w in session.query('--windows')}
+    ids = {w['app_id']: w['id'] for w in session.state().listed()}
     session.ipc('node', ids['a'], '-z', 'right', '40', '0')
     time.sleep(2)
     drawn = frames(session)[0] - before[0]

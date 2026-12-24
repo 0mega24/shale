@@ -69,7 +69,7 @@ class Stream:
     def do(self, *args):
         """The answer to a command. When it is here, this client has what the command changed."""
         self.asked += 1
-        self.send(json.dumps({'type': 'do', 'id': self.asked, 'args': args}).encode() + b'\n')
+        self.send(json.dumps({'type': 'do', 'id': self.asked, 'args': [*map(str, args)]}).encode() + b'\n')
         while (message := self.apply())['type'] != 'done':
             pass
         assert message['id'] == self.asked, (self.asked, message)
@@ -80,6 +80,24 @@ class Stream:
     def until(self, condition):
         while self.windows is None or not condition(self.windows):
             self.apply()
+
+    # --- the state in the words of a test
+    def listed(self):
+        """The windows outside the scratchpad, with their monitor and subspace as objects."""
+        nowhere = {'id': None, 'name': None}
+        return [w | {'monitor': self.monitors.get(str(w['monitor']), nowhere), 'subspace': self.subspaces[str(w['subspace'])],
+                     'state': 'fullscreen' if w['fullscreen'] else w['mode'], 'focused': w['id'] == self.focus['window']}
+                for w in self.windows.values() if w['mode'] != 'scratch']
+
+    def names(self, monitor=None):
+        """The subspaces in their order, of the monitor with this name or of all: the ones that wait come last."""
+        there = [s for s in self.subspaces.values()
+                 if monitor is None or s['monitor'] and self.monitors[str(s['monitor'])]['name'] == monitor]
+        return [s['name'] for s in sorted(there, key=lambda s: (s['monitor'] is None, s['monitor'] or 0, s['order']))]
+
+    def focused(self, kind):
+        """The name of the 'monitor' or the 'subspace' with the focus."""
+        return getattr(self, kind + 's').get(str(self.focus[kind]), {'name': None})['name']
 
     def catch_up(self):
         """Applies what shale has sent. An answer to a command comes after the patches of the turns before it."""

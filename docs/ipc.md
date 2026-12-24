@@ -54,7 +54,7 @@ For `node`, `subspace` and `monitor`, as in bspwm.
 | `west` / `east` / `north` / `south` | directional, node selectors only |
 | `<NAME>` | an explicit subspace or monitor name |
 | `<NAME>.local` | scoped to the current monitor/subspace |
-| `0x<ID>` | a subspace by its id (a window's `subspace.id` in `query --windows`) on any monitor; reaches a guest subspace that shares its name after an unplug |
+| `0x<ID>` | a subspace by its id (the `subspace` of a window in the event stream, in hex) on any monitor; reaches a guest subspace that shares its name after an unplug |
 | `<MONITOR>/<NAME>` | a subspace name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
 | `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden` or `focused.~tiled` |
@@ -178,27 +178,22 @@ A command is for the subspace named before the flags, or for the focused one; af
 `workspace()` in the [configuration](configuration-and-features.md#workspaces-and-monitors) says which workspaces there are
 and on which monitors. No command changes that.
 
-### `query` — read the state
+### `query` — what the event stream does not have
+
+Windows, monitors, subspaces, workspaces and the focus are in the [event stream](stream.md). A script that reads them once
+uses `shalec watch --once`.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-N`, `--nodes` | | list matching ids, one per line |
-| `--subspaces` | | list matching subspace names, one per line |
-| `-M`, `--monitors` | | list matching monitor names, one per line |
 | `-T`, `--tree` | | dump the selected subtree as JSON |
-| `-H`, `--history` | | dump focus history as JSON |
-| `-S`, `--stack` | | dump stacking order as JSON |
-| `-W`, `--workspaces` | | dump the workspaces as JSON, in the order of the config: `name`, and in `members` for each subspace its `subspace` id, its `monitor` (`null` for none) and `status`: `live`, `parked` (it waits for its monitor) or `unopened` |
 | `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
-| `--windows` | | dump all switchable windows as JSON objects with id, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and subspace |
 | `--effects` | | dump the effect settings as JSON |
-| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that output changes. `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
+| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that output changes. A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
 | `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -w`) as `blur: window 0x… (app) old -> new`. |
-| `--json` | | with `-M`, emit the identity-bearing monitor object array instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
 `-T` without `-n` has only the tiles. A floating or fullscreen window is not in it, and the place that it keeps in the tree
-does not show in any query. `query -T -n <id>` and `query -S` have it.
+does not show in any query. `query -T -n <id>` has it.
 
 ### `rule` — window rules
 
@@ -395,6 +390,7 @@ Each answer has `version` and `type` at its root.
     "id": "0x1c",
     "type": "leaf",
     "client": {"app_id": "foot", "title": "foot"},
+    "content_size": {"width": 956, "height": 1076},
     "state": "tiled",
     "flags": ["urgent"],
     "layer": "normal",
@@ -412,6 +408,8 @@ Each answer has `version` and `type` at its root.
 Without a window, `root` is `null`. A split has `"type": "container"` with `split_type` and `children` in place of `client`,
 and no `id`. `children` has two or more, from left to right or from top to bottom, and each has its `share` of the split,
 for example `0.3333`. The shares of all are 1 together, unless a fullscreen window keeps its place there.
+`content_size` is what the client drew last. At rest shale shows it in its own size inside the box less the borders: in the
+centre when it is smaller, cut at the right and the bottom when it is larger.
 
 ### `query --effects`
 
@@ -426,30 +424,3 @@ for example `0.3333`. The shares of all are 1 together, unless a fullscreen wind
   "animation": {"enabled": true, "profile": "default"}
 }
 ```
-
-### `query -M --json`
-
-An array of these. `enabled` is `false` for a monitor that is dark, by idle or an output-power client, and for one that is
-unplugged, disabled or a mirror while a subspace waits for it. Without such a subspace those three are not in it. The
-event stream tells a dark one from the others, by `on` and `connected`:
-
-```json
-{
-  "version": 4,
-  "type": "monitor",
-  "id": "0x2",
-  "name": "desk-left",
-  "connector": "DP-1",
-  "identity": {"make": "DEL", "model": "U2720Q", "serial": "ABC123"},
-  "transform": "normal",
-  "scale": 1.0000,
-  "enabled": true,
-  "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
-  "content_rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
-  "vrr": {"supported": true, "setting": "fullscreen", "active": false}
-}
-```
-
-`name` is the one that `monitor -n` or `monitor()` gave, else the connector. Use it in a script for wallpapers or a bar,
-because a connector changes with the port. The primary one has `"primary": true`. A mirror has `"id": null`, `mirror_of` and
-`mirror_region`.

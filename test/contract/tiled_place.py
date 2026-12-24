@@ -16,11 +16,11 @@ failures = []
 
 
 def windows():
-    return {w['app_id']: w for w in session.query('--windows')}
+    return {w['app_id']: w for w in session.state().listed()}
 
 
 def layout():
-    return {app: tuple(w['rectangle'].values()) for app, w in windows().items() if w['visible']}
+    return {app: tuple(w['box'].values()) for app, w in windows().items() if w['visible']}
 
 
 def spawn(app, **extra):
@@ -119,7 +119,7 @@ clients = {}
 with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') as session:
     ipc, pointer = session.ipc, Keyboard(session)  # a client that takes the pointer waits for one
     ipc('monitor', '-f', 'HEADLESS-1')
-    assert session.query('-M', '--json')[1]['rectangle']['x'] == 1280
+    assert [m['box']['x'] for m in session.state().monitors.values()][1] == 1280
     for state in ('fullscreen', 'floating'):
         for app, name, action, after in BETWEEN:
             before = fresh()
@@ -130,7 +130,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
                 check(what + ', the others', others, {o: before[o] for o in others})
             else:
                 check(what + ', the area of the others', area(others.values()), MONITOR)
-            check(what + ', query -N', len(ipc('query', '-N').split()), 3)
+            check(what + ', the windows', len(windows()), 3)
             check(what + ', query -T', leaves(session.query('-T')['root']), sorted(set('ABC') - {app}))
             action()
             node(app, '-t', 'tiled')
@@ -186,7 +186,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
         before = fresh()
         node('C', '-t', 'floating')
         ids = {a: w['id'] for a, w in windows().items()}
-        ids['root'] = ids['A'] + '.parent'
+        ids['root'] = f'{ids["A"]}.parent'
         ipc('node', ids[app], *args)
         rects = layout()
         check(f'{args} beside a place', (rects['A'][0], rects['A'][2]), want)

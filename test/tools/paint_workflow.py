@@ -5,7 +5,6 @@ Never runs or modifies the user's prefix. Requires cached paint.nix dependencies
 Set SHALE_PAINT_FLAKE to the paint.nix flake directory (skipped when unset).
 Set SHALE_CAPTURE_DEBUG to retain captures/logs from the desktop session.
 """
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -36,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
                            'nix-command flakes', 'run', 'path:' + paint_flake], 'paint',
                           extra={'PAINTDOTNET_HOME': str(home), 'GDK_BACKEND': 'wayland'})
         def windows():
-            return json.loads(s.ipc('query', '--windows'))
+            return s.state().listed()
         s.wait(lambda: any('Untitled - Paint.NET' in w['title'] for w in windows()), timeout=90)
         time.sleep(8)
         main = next(w for w in windows() if 'Untitled - Paint.NET' in w['title'])
@@ -90,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
         s.input('button 0')
         time.sleep(.4)
         after = s.capture('paint-tools-interactive')
-        main_box = next(w for w in windows() if 'Untitled - Paint.NET' in w['title'])['rectangle']
+        main_box = next(w for w in windows() if 'Untitled - Paint.NET' in w['title'])['box']
         toolbar = (main_box['x'] + 8, main_box['y'] + 57, main_box['x'] + 348, main_box['y'] + 84)
         assert ImageChops.difference(before.crop(toolbar), after.crop(toolbar)).getbbox(), 'Tools click did not change the main toolbar'
         s.ipc('node', '-f', main['id'])
@@ -101,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
         # Menus are Wine override-redirect windows with InputHint=false.
         # The opening release must retain owner keyboard focus and menu pixels.
         main = next(w for w in windows() if 'Untitled - Paint.NET' in w['title'])
-        box = main['rectangle']
+        box = main['box']
         def click_at(x, y):
             s.input(f'move {x} {y} 3840 720')
             s.input('button 1')
@@ -134,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
         s.wait(lambda: any(w['title'] == 'Settings' for w in windows()))
         time.sleep(.7)  # Wait for dialog presentation before coordinate input.
         settings = next(w for w in windows() if w['title'] == 'Settings')
-        sb = settings['rectangle']
+        sb = settings['box']
         for label, row, dark in [('Dark', 227, True), ('Light', 209, False)]:
             click_at(sb['x'] + 305, sb['y'] + 155)
             time.sleep(.2)

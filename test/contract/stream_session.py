@@ -71,7 +71,7 @@ def main():
                 press(session, step)
             else:
                 session.ipc(*step.split())
-            session.ipc('query', '-M')
+            session.ipc('query', '-T')
             stream.catch_up()
             if step == 'super+w' and want is None:
                 becomes('chord', None)
@@ -86,7 +86,7 @@ def main():
         locker = session.client()
         locker('lock')
         session.wait(lambda: locker.take('locked'), 'the lock')
-        session.ipc('query', '-M')
+        session.ipc('query', '-T')
         stream.catch_up()
         assert stream.session['locked'] and stream.session['chord'] is None, stream.session
         locker.kill()  # the monitors stay covered
@@ -94,7 +94,7 @@ def main():
         locker('lock')
         session.wait(lambda: locker.take('locked'), 'the second lock')
         locker('unlock')
-        session.ipc('query', '-M')
+        session.ipc('query', '-T')
         stream.catch_up()
         while history.revision < stream.revision:
             history.apply()
@@ -121,7 +121,7 @@ def main():
         # The monitor sleeps, and stays the primary: a bar does not move to another one.
         init.write_text(good + 'config("idle.power_fade_duration_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
         session.signal(signal.SIGUSR1)
-        session.wait(lambda: not session.query('-M', '--json')[0]['enabled'], 'the monitor to be off')
+        session.wait(lambda: not any(m['on'] for m in session.state().monitors.values()), 'the monitor to be off')
         stream.catch_up()
         assert [s['primary'] for s in stream.monitors.values()] == [True], stream.monitors
 

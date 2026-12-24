@@ -18,6 +18,7 @@ struct shale_record {
 struct shale_monitor_record {
 	struct shale_record head;
 	const char *identity, *connector, *name;
+	uint32_t mirror_of; /* the monitor whose picture it shows */
 	const char *stack; /* the ids of its shown windows with a comma between them, front first */
 	bool connected, on, primary; /* on: not dark by idle or by a power client */
 	struct wlr_box box, area;    /* of the last time that it was connected, as the next line */
@@ -30,6 +31,7 @@ struct shale_monitor_record {
 /* What a number key shows. */
 struct shale_workspace_record {
 	struct shale_record head;
+	uint32_t order; /* in the config */
 	const char *name;
 };
 

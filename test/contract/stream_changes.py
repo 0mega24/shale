@@ -148,7 +148,7 @@ FILES = {'scaled': '''monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}, scale
 config_for("unknown:unknown:HEADLESS-1", "underscan.left", 20)''',
          'more': f'{CONFIG}config("border_width", 0) workspace("four", {{"HEADLESS-1"}})'}
 SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2',
-          'connected': True, 'on': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
+          'connected': True, 'mirror_of': None, 'on': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
           'vrr': {'supported': False, 'setting': 'off', 'active': False}}
 MONITORS = [  # one monitor, no window
     ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480)}),
@@ -202,7 +202,7 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
     ('node {b} -z right 16 0', {'b': {'box': box(1541, 120, 528, 345)}}),
     ('client close b', {'b': None}),
     ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'monitor': 'left', 'order': 2, 'layout': 'tiled',
-                              'shown': False}, 'workspace four': {'name': 'four'}, **loads(2)}),
+                              'shown': False}, 'workspace four': {'name': 'four', 'order': 3}, **loads(2)}),
     ('reload more', loads(3)),
 ]
 
@@ -238,7 +238,7 @@ def check_stacks(session, stream, client, rows, stack):
         program, *words = step.format(**{w['app_id']: w['id'] for w in stream.windows.values()}).split()
         if program == 'client':
             client(*words)
-            session.query('--windows')
+            session.state().listed()
             stream.catch_up()
         else:
             assert (done := stream.do(program, *words))['ok'], (step, done)
@@ -266,7 +266,7 @@ def check(session, rows, boxes=False):
             else:
                 (session.path/'config/shale/init.lua').write_text(FILES[words[0]])
                 session.signal(signal.SIGUSR1)
-            session.query('--windows')  # its answer comes after the patches of the step
+            session.state().listed()  # its answer comes after the patches of the step
             stream.catch_up()
         now = state(stream, boxes)
         assert change(was, now) == want, f'{step}: {change(was, now)}, not {want}'

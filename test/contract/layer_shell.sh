@@ -36,10 +36,7 @@ wait_until "layer-shell client never mapped" 10 grep -q '^mapped$' "$LAYER_LOG" 
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
 
-has_node() {
-	[ -n "$("$SHALEC_BIN" query -N 2>/dev/null)" ]
-}
-wait_until "xdg client never appeared in query -N" 5 has_node
+wait_until "xdg client never appeared" 5 windowed_count_is 1
 wait_until "layer exclusive zone should reserve top 32px" 5 focused_has '"rectangle":{"x":0,"y":32,"width":1280,"height":688}'
 
 tree=$("$SHALEC_BIN" query -T -n focused)
@@ -86,9 +83,7 @@ CLIENT_LOG="$XDG_RUNTIME_DIR/client-multi.log"
 
 shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=1 WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
-out=$("$SHALEC_BIN" query -M)
-mon_count=$(printf '%s\n' "$out" | grep -c .)
-[ "$mon_count" -eq 2 ] || fail "layer-shell multi-output expected 2 monitors, got $mon_count: $out"
+monitor_count_is 2 || fail "layer-shell multi-output expected 2 monitors, got $(monitor_count)"
 
 SHALE_LAYER_OUTPUT_INDEX=1 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
 LAYER_PID2=$!
@@ -126,7 +121,7 @@ if ! kill -0 "$SHALE_PID" 2>/dev/null; then
 	SHALE_PID=""
 	exit 1
 fi
-"$SHALEC_BIN" query -M >/dev/null || {
+"$SHALEC_BIN" query -T >/dev/null || {
 	echo "shale IPC dead after layer popup" >&2
 	exit 1
 }

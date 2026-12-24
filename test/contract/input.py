@@ -45,7 +45,7 @@ def pointer(stage, place, name, at):
 
 def touch(stage, place, name, at):
     monitor = 'HEADLESS-1' if place[0] < 1280 else 'HEADLESS-2'
-    box = next(m['rectangle'] for m in stage.query('-M', '--json') if m['connector'] == monitor)
+    box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == monitor)
     x, y = (place[0] - box['x']) / box['width'], (place[1] - box['y']) / box['height']
     stage.fake('panel', monitor)
     stage.fake('touch down', 7, x, y)
@@ -95,7 +95,7 @@ def targets():
                 stage.node(client, '-f')
                 stage.forget()
             if at is None:  # beside what covers it
-                box = stage.windows()[client]['rectangle']
+                box = stage.windows()[client]['box']
                 at = f'{place[0] - box["x"]} {place[1] - box["y"]}'
             for device in DEVICES if client != 'x' else [pointer]:
                 want = device(stage, place, name, at)
@@ -150,7 +150,7 @@ def window_at(stage, x, y):
     windows = stage.windows()
     for state in ('fullscreen', 'floating', 'tiled'):
         for name, w in windows.items():
-            box = w['rectangle']
+            box = w['box']
             left, top = x - box['x'], y - box['y']
             if w['visible'] and w['state'] == state and 0 <= left < box['width'] and 0 <= top < box['height']:
                 return name, left - box['width'] % 8 // 2, top  # the client draws in steps of 8, in the middle
@@ -235,7 +235,7 @@ def stays():
         def arrived():
             """The picture has the edge of the window where it belongs: the animation is over."""
             w = stage.windows()['w']
-            box = w['rectangle']
+            box = w['box']
             color = '808080' if w['state'] == 'fullscreen' else 'ff0000'
             return stage.look('HEADLESS-1', box['x'] + box['width'] - 1, 300, 1, 1) == color
         for held in ('', 'w: lock-pointer w'):
@@ -553,7 +553,7 @@ def panels():
                     if second is not None:
                         name(second)
                         stage.signal(signal.SIGUSR2)
-                        stage.until(lambda: second in stage.ipc('query', '-M', '--json'), second)  # noqa: B023
+                        stage.until(lambda: second in [m['connector'] for m in stage.state().monitors.values()], second)  # noqa: B023
                         stage.ipc('monitor', second, '-f')
                         stage.open('b', 'touch')
                     stage.forget()
@@ -564,7 +564,7 @@ def panels():
                     if second is not None:
                         stage.named['b']('close', 'b')
                         stage.signal(signal.SIGHUP)
-                        stage.until(lambda: second not in stage.ipc('query', '-M', '--json'), second)  # noqa: B023
+                        stage.until(lambda: second not in [m['connector'] for m in stage.state().monitors.values()], second)  # noqa: B023
 
 
 # --- games and touchpads: relative motion, gestures, and what holds the pointer
@@ -1422,7 +1422,7 @@ def fades():
         stream.apply()
         stream.close()
         card, = [card['box'] for id, card in stream.cards.items() if stream.windows[id]['app_id'] == 'd']
-        size = card['width'] / stage.windows()['d']['rectangle']['width']  # 8x16 white pixels are at 40, 40 of the window
+        size = card['width'] / stage.windows()['d']['box']['width']  # 8x16 white pixels are at 40, 40 of the window
         mark = (*(round(place) for place in (card['x'] - 1280 + 40 * size + 1, card['y'] + 40 * size + 1)), 1, 3)
         stage.until(lambda: stage.look('HEADLESS-2', *mark) == WHITE, lambda: f'the card with the whole window, on {card}')
         stage.do('ipc overview close')
@@ -1503,13 +1503,13 @@ def undrawn():
             stage.open(name, *['pointer'] * wayland, program=program)
             stage.do(f'node {name} -t floating; node {name} -z right -336 0; node {name} -z bottom 0 -232; rest')  # 304x200
             if name == 'late':
-                box = stage.windows()[name]['rectangle']
+                box = stage.windows()[name]['box']
                 x, y, grows = box['x'] + 500, box['y'] + 180, f'node {name} -z right 300 0'
             else:
                 x, y, grows = 940, 520, 'ipc scratchpad move pad; ipc scratchpad toggle pad'  # its box is 320 180 640 360
             if top and name == 'late':
                 stage.open('top', 'pointer', fixed=True)
-                box = stage.windows()['top']['rectangle']
+                box = stage.windows()['top']['box']
                 stage.do(f"node top -v {x - box['x'] - 20} {y - box['y'] - 20}")
             elif top:
                 stage.start('top', 'pointer')('layer', 'top', 'overlay', '600')
@@ -1616,7 +1616,7 @@ class Follow(Stage):
         self.move(1900, 20)  # beside each window
         self.rest()
         self.still()
-        self.places = {name: w['rectangle'] for name, w in self.windows().items()}
+        self.places = {name: w['box'] for name, w in self.windows().items()}
         self.stream.catch_up()
         self.stream.sent = []
         self.revision = self.stream.revision

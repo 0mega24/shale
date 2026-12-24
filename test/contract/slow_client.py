@@ -7,7 +7,6 @@ A new window draws its first frame at the size of its place, wherever that is (s
 A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
 One of the user that is larger than the monitor stays so when its client rounds the size.
 """
-import json
 import os
 import signal
 import sys
@@ -39,11 +38,11 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
                                 extra={'SHALE_HEADLESS_APP_ID': 'slow', 'SHALE_HEADLESS_POINTER': 'log'})
 
     def window(app='slow'):
-        return next((w for w in json.loads(session.ipc('query', '--windows')) if w['app_id'] == app), None)
+        return next((w for w in session.state().listed() if w['app_id'] == app), None)
 
     session.wait(window)
-    box = window()['rectangle']
-    outputs = [m['rectangle'] for m in json.loads(session.ipc('query', '-M', '--json'))]
+    box = window()['box']
+    outputs = [m['box'] for m in session.state().monitors.values()]
     x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
     size = f"{max(o['x'] + o['width'] for o in outputs)} {max(o['y'] + o['height'] for o in outputs)}"
 
@@ -71,10 +70,10 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
     session.wait(answered)
 
     drawn = lambda: [line for line in log.read_text().splitlines() if line.startswith('size ')]
-    fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['rectangle'])
+    fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['box'])
     # A tile draws each new size once, and the last one when two come at once.
     beside, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'beside')
-    session.wait(lambda: window()['rectangle'] != box)  # until then the old size still fits
+    session.wait(lambda: window()['box'] != box)  # until then the old size still fits
     for ratios in ['0.3'], ['0.6', '0.3', '0.6']:
         session.wait(fits)
         time.sleep(.2)
@@ -83,7 +82,7 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
             session.ipc('node', window()['id'], '-r', ratio)
         session.wait(fits)
         time.sleep(.2)  # nothing more may come
-        assert fits() and len(drawn()) - before <= len(ratios), f'{ratios}: drew {drawn()[before:]}, not {window()["rectangle"]}'
+        assert fits() and len(drawn()) - before <= len(ratios), f'{ratios}: drew {drawn()[before:]}, not {window()["box"]}'
     beside.kill()
 
     session.ipc('node', window()['id'], '-t', 'floating')
@@ -92,15 +91,15 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
     os.kill(client.pid, signal.SIGSTOP)
     for grow in ('100', '-300'):
         session.ipc('node', window()['id'], '-z', 'right', grow, '0')
-    box = window()['rectangle']
+    box = window()['box']
     frame = capture(session.env)
     right, middle = box['x'] + box['width'], box['y'] + box['height'] // 2
     old = pixel(frame, right - 5, middle), pixel(frame, right + 5, middle)
     os.kill(client.pid, signal.SIGCONT)
     session.wait(lambda: len(drawn()) >= before + 2)
     time.sleep(.5)  # nothing more may come
-    assert window()['rectangle'] == box and len(drawn()) == before + 2, \
-        f"{box} became {window()['rectangle']}, sizes {drawn()[before:][:6]} of {len(drawn()) - before}"
+    assert window()['box'] == box and len(drawn()) == before + 2, \
+        f"{box} became {window()['box']}, sizes {drawn()[before:][:6]} of {len(drawn()) - before}"
     assert old[0] != old[1], f'the old content {old[0]} stays outside the smaller window'
 
     # A window that the user made larger than the monitor stays so, also when its client rounds the size.
@@ -109,7 +108,7 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
     session.wait(lambda: window('cells'))
     session.ipc('node', window('cells')['id'], '-t', 'floating')
     for width in 639, 1539:  # asked for 640, then for 639 + 905
-        session.wait(lambda: window('cells')['rectangle']['width'] == width)
+        session.wait(lambda: window('cells')['box']['width'] == width)
         session.ipc('node', window('cells')['id'], '-z', 'right', '905', '0')
     cells.kill()
 
@@ -135,8 +134,8 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
             session.ipc('subspace', '-f', 'far')
         time.sleep(.2)  # nothing more may come
         got = {line for line in sizes.read_text().splitlines() if line.startswith('size ')}
-        if got != {'size {width} {height}'.format(**window(app)['content_size'])} or len(got) != 1:
-            wrong.append(f"{app}: drew {sorted(got)}, and is {window(app)['content_size']}")
+        if got != {'size {width} {height}'.format(**session.root(window(app)['id'])['content_size'])} or len(got) != 1:
+            wrong.append(f"{app}: drew {sorted(got)}, and is {session.root(window(app)['id'])['content_size']}")
         if app == 'full':
             session.ipc('node', window(app)['id'], '-c')
             session.wait(lambda: not window(app))

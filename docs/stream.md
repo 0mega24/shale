@@ -24,11 +24,11 @@ Long lines are wrapped here.
 shale:  {"type":"hello","protocol":2,"version":"0.1.0"}
 client: {"type":"watch"}
 shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"mirror_of":null,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "workspaces":{"65536":{"id":65536,"name":"1"},"65537":{"id":65537,"name":"2"}},
+         "workspaces":{"65536":{"id":65536,"name":"1","order":0},"65537":{"id":65537,"name":"2","order":1}},
          "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
          "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":2,"subspace":65546},
@@ -36,7 +36,7 @@ shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[65536],"connected":true,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[65536],"connected":true,"mirror_of":null,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
@@ -55,7 +55,7 @@ client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
 # the editor closes
 shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"mirror_of":null,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
@@ -98,6 +98,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `identity` | make, model and serial, which shale remembers the monitor by |
 | `connector`, `name` | the port, and the name for commands |
 | `connected` | `false` for a monitor that is unplugged, disabled or a mirror while a subspace waits for it. It keeps the values of the last time. Without such a subspace the monitor leaves the stream |
+| `mirror_of` | the monitor whose picture this one shows, or `null`. A mirror is in the stream only while a subspace waits for it, and is not `connected` |
 | `on` | `false` while it is dark, by `idle()` or an output-power client. It is then still `connected`, with its subspaces and windows. Also `false` for one that is not `connected`. It changes at the end of the fade to black, and at the start of the one back |
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, panels and the menus of X11 are not in it |
 | `primary` | the first connected one of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
@@ -109,11 +110,12 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Workspace | |
 |---|---|
 | `name` | the one in `workspace()` |
+| `order` | its place in the config, from 0 |
 
 | Subspace | |
 |---|---|
 | `name` | of its workspace, for the commands |
-| `workspace` | the one that it is a part of. A workspace of which no monitor is there has no subspace |
+| `workspace` | the one that it is a part of. Each workspace has at least one, also when no monitor of its lists is there. One with only `each("external")` comes with the first external monitor |
 | `monitor` | `null` while it is parked |
 | `order` | its place on its monitor, from 0 |
 | `layout` | `tiled` or `monocle` |

@@ -2,7 +2,6 @@
 """Render and drag an override-redirect overlay across two of three outputs."""
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -43,13 +42,10 @@ with DesktopSession(input_first=False, config='' if os.environ.get('SHALE_OVERLA
     if env.get('SHALE_OVERLAY_MENU'):
         # A key sent before the compositor focuses the menu owner is dropped.
         # The override-redirect overlay of the other mode is not a listed window.
-        wait(lambda: any(w['focused'] for w in json.loads(
-            subprocess.check_output([env['SHALEC_BIN'], 'query', '--windows'], env=env, text=True))))
+        wait(lambda: any(w['focused'] for w in s.state().listed()))
     # --perf counts each window once, and an X11 menu or overlay is none.
-    def query(flag, **options):
-        return json.loads(subprocess.check_output([env['SHALEC_BIN'], 'query', flag], env=env, text=True), **options)
-    counted = [id for id, _ in dict(query('--perf', object_pairs_hook=list))['windows']]
-    assert counted == [str(int(w['id'], 16)) for w in query('--windows')], counted
+    counted = [id for id, _ in dict(json.loads(s.ipc('query', '--perf'), object_pairs_hook=list))['windows']]
+    assert sorted(counted) == sorted(str(w['id']) for w in s.state().listed()), counted
     command('key 30 1')
     command('key 30 0')
     wait(lambda: 'keyboard verified' in overlay_log.read_text())

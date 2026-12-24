@@ -18,7 +18,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     client = session.client()
     for name in 'abcd':
         client('open', name)
-    assert {w['app_id'] for w in session.query('--windows') if not w['visible']} == set(HIDDEN)
+    assert {w['app_id'] for w in session.state().listed() if not w['visible']} == set(HIDDEN)
 
     def frame(name, why):
         session.wait(lambda: client.take(f'frame {name}'), f'a frame of {name}: {why}')
@@ -90,7 +90,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     x11 = session.client('X11_TEST_CLIENT_BIN')
     x11('open', 'd')
     session.wait(lambda: x11.take('mapped d'), 'the X11 window')
-    session.wait(lambda: len(session.query('--windows')) == 5, 'shale to have it')
+    session.wait(lambda: len(session.state().listed()) == 5, 'shale to have it')
     session.ipc('overview', 'open')
     x11('unmap', 'd')  # its card stays until the animation ends
     time.sleep(.5)

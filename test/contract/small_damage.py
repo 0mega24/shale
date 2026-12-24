@@ -89,7 +89,7 @@ with Session(RULES) as session:
 
     client('open', 'w0')
     client('open', 'w1')
-    session.ipc('node', '-f', next(w['id'] for w in session.query('--windows') if w['app_id'] == 'w0'))
+    session.ipc('node', '-f', next(w['id'] for w in session.state().listed() if w['app_id'] == 'w0'))
     drawn()
     client('freeze', 'w0')
     client('close', 'w1')
@@ -107,7 +107,7 @@ with Session(RULES) as session:
     count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
     client('draw', 'y')
     now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
-    x, y = (str(int(w['id'], 16)) for name in 'xy' for w in session.query('--windows') if w['app_id'] == name)
+    x, y = (str(w['id']) for name in 'xy' for w in session.state().listed() if w['app_id'] == name)
     if (now[x] - count[x], now[y] - count[y]) != (0, 1):
         wrong.append(f'one commit of y: {count}, then {now}')
     # NVIDIA frees its copies of the pixels only when the context goes back: once in 16 MB, which is 5 of these windows.
@@ -126,7 +126,7 @@ with Session(RULES) as session:
         if command:
             session.ipc('node', *command.split())
         before = drawn()
-        session.ipc('node', '-f', session.query('--windows')[0]['id'])
+        session.ipc('node', '-f', session.state().listed()[0]['id'])
         if pixels := drawn() - before:
             wrong.append(f'{what}: the focus for the window that has it draws {pixels} pixels')
     client.kill()

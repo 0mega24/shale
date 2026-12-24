@@ -170,7 +170,7 @@ class Session:
         """Sends one command as shalec does, on its own connection, and returns the answer."""
         stream = Stream(self, watch=False)
         try:
-            return stream.do(*args)
+            return stream.do(*map(str, args))
         finally:
             stream.close()
 
@@ -179,7 +179,7 @@ class Session:
         self.poll()  # after a command a test knows what came before it
         done = self.command(*args)
         if not done['ok']:
-            raise Failed(f"{' '.join(args)}: {done['error']}")
+            raise Failed(f"{' '.join(map(str, args))}: {done['error']}")
         return done['output']
 
     def refused(self, *args):
@@ -191,6 +191,10 @@ class Session:
     def query(self, *args):
         return json.loads(self.ipc('query', *args))
 
+    def root(self, window):
+        """What `query -T` has of a window, which is more than the stream: its effects, and the size that it drew."""
+        return self.query('-T', '-n', window)['root']
+
     def config_errors(self):
         """What is wrong in init.lua: the first 32."""
         config = self.state().session['config']
@@ -201,11 +205,13 @@ class Session:
         """Sends a signal and returns when shale has handled it."""
         self.server.send_signal(number)
         for _ in range(2):  # shale can read the first command before the signal, not the second
-            self.ipc('query', '-M')
+            self.ipc('query', '-T')
 
     def state(self):
         """The stream with all that shale did so far."""
-        self.stream.do('query', '-M')
+        revision = self.stream.revision
+        self.stream.do('query', '-T')
+        self.reads += self.stream.revision != revision  # wait() must look again, not sleep for a patch that came here
         return self.stream
 
     def read_events(self):
@@ -219,7 +225,7 @@ class Session:
         self.unwatch(self.events)
         self.events.close()
         for _ in range(2):  # as in signal()
-            self.ipc('query', '-M')
+            self.ipc('query', '-T')
 
     def client(self, program='WAYLAND_CLIENT_BIN'):
         client = Client(self, program)

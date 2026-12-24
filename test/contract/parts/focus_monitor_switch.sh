@@ -6,11 +6,11 @@ fms_lines() { # fms_lines <the monitor of base>
 	workspaces "workspace(\"side\", {\"HEADLESS-2\"}) workspace(\"base\", {\"$1\"}) workspace(\"other\", {\"HEADLESS-1\"})"
 }
 fms_lines HEADLESS-1
-fms_base=$("$SHALEC_BIN" query -M | head -n1)
-fms_side=$("$SHALEC_BIN" query -M | tail -n1)
+fms_base=HEADLESS-1
+fms_side=HEADLESS-2
 fms_switch() { # fms_switch <monitor> <app_id|none>
 	"$SHALEC_BIN" monitor -f "$1" || fail "focus_monitor_switch: monitor -f $1 failed"
-	[ "$("$SHALEC_BIN" query -M -m focused)" = "$1" ] ||
+	[ "$(focused monitor)" = "$1" ] ||
 		fail "focus_monitor_switch: $1 is not the focused monitor"
 	fms_out=$(keyboard_on "$2" 2>&1) || fail "focus_monitor_switch: $1: $fms_out"
 }
@@ -38,9 +38,7 @@ CLIENT_PID3=$!
 wait_for_mapped_client "$CLIENT_LOG3"
 fms_switch "$fms_base" SwitchA
 fms_switch "$fms_side" SwitchT
-fms_id=$("$SHALEC_BIN" query --windows | python3 -c '
-import json, sys
-print(next(w["id"] for w in json.load(sys.stdin) if w["app_id"] == "SwitchF"))')
+fms_id=$(state 'print(*[w["id"] for w in windows if w["app_id"] == "SwitchF"])')
 "$SHALEC_BIN" node "$fms_id" -f || fail "focus_monitor_switch: node -f on SwitchF failed"
 fms_switch "$fms_base" SwitchA
 fms_switch "$fms_side" SwitchF
@@ -48,10 +46,7 @@ fms_switch "$fms_side" SwitchF
 kill "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null
 CLIENT_PID3=""
 CLIENT_PID2=""
-fms_only_a() {
-	[ "$("$SHALEC_BIN" query --windows | grep -o '"app_id"' | wc -l)" -eq 1 ]
-}
-wait_until "focus_monitor_switch: side windows remained" 5 fms_only_a
+wait_until "focus_monitor_switch: side windows remained" 5 state 'assert len(windows) == 1'
 fms_switch "$fms_base" SwitchA
 "$SHALEC_BIN" overview open || fail "focus_monitor_switch: overview open failed"
 fms_switch "$fms_side" SwitchA

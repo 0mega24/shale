@@ -794,92 +794,6 @@ static struct ipc_response exec_workspace(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-static void append_line(char **buf, size_t *cap, const char *value) {
-	size_t need = strlen(*buf) + strlen(value) + 2;
-	if (need > *cap) {
-		while (need > *cap) {
-			*cap *= 2;
-		}
-		*buf = shale_xrealloc(*buf, *cap);
-	}
-	size_t used = strlen(*buf);
-	size_t value_len = strlen(value);
-	memcpy(*buf + used, value, value_len);
-	(*buf)[used + value_len] = '\n';
-	(*buf)[used + value_len + 1] = '\0';
-}
-
-static char *list_subspaces(struct shale_server *server, struct shale_monitor *scope_m,
-			    struct shale_subspace *scope_d) {
-	size_t cap = 256;
-	char *buf = shale_xcalloc(1, cap);
-	if (scope_d != NULL) {
-		const char *name = "0";
-		if (scope_d->name[0] != '\0') {
-			name = scope_d->name;
-		}
-		append_line(&buf, &cap, name);
-		return buf;
-	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (scope_m != NULL && m != scope_m) {
-			continue;
-		}
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			const char *name = "0";
-			if (d->name[0] != '\0') {
-				name = d->name;
-			}
-			append_line(&buf, &cap, name);
-		}
-	}
-	return buf;
-}
-
-static char *list_monitors(struct shale_server *server, struct shale_monitor *scope_m,
-			   struct shale_subspace *scope_d) {
-	size_t cap = 256;
-	char *buf = shale_xcalloc(1, cap);
-	if (scope_d != NULL) {
-		scope_m = scope_d->monitor;
-	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m == server->nowhere || (scope_m != NULL && m != scope_m)) {
-			continue;
-		}
-		const char *name = "0";
-		if (m->name[0] != '\0') {
-			name = m->name;
-		}
-		append_line(&buf, &cap, name);
-	}
-	return buf;
-}
-
-static void append_id(char **buf, size_t *cap, shale_id id) {
-	char line[32];
-	snprintf(line, sizeof(line), "0x%x", id);
-	append_line(buf, cap, line);
-}
-
-static void append_part_ids(char **buf, size_t *cap, struct shale_server *server,
-			    const struct shale_subspace *subspace) {
-	shale_for_each_part(part, server, subspace) { append_id(buf, cap, part.id); }
-}
-
-static void append_floating_node_ids(char **buf, size_t *cap, struct shale_server *server,
-				     const struct shale_monitor *scope_m,
-				     const struct shale_subspace *scope_d) {
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		const struct shale_subspace *d = entry->toplevel->subspace;
-		if (d != NULL && (scope_d == NULL || d == scope_d) &&
-		    (scope_m == NULL || d->monitor == scope_m)) {
-			append_id(buf, cap, entry->toplevel->id);
-		}
-	}
-}
-
 static struct ipc_response exec_query(struct shale_server *server,
 				      const struct ipc_query_command *cmd) {
 	struct shale_monitor *scope_m = NULL;
@@ -917,59 +831,11 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (cmd->tree) {
 		return resp_ok(ipc_json_tree(server, scope_node));
 	}
-	if (cmd->nodes) {
-		if (cmd->has_n_sel && scope_node.kind == SHALE_PART_SPLIT) {
-			return resp_err(
-			    "a split has no id: name it from a window, as in 12.parent");
-		}
-		size_t cap = 256;
-		char *buf = shale_xcalloc(1, cap);
-		if (cmd->has_n_sel) {
-			append_id(&buf, &cap, scope_node.id);
-		} else if (scope_d != NULL) {
-			append_part_ids(&buf, &cap, server, scope_d);
-			append_floating_node_ids(&buf, &cap, server, scope_m, scope_d);
-		} else {
-			for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-				if (scope_m != NULL && m != scope_m) {
-					continue;
-				}
-				for (struct shale_subspace *subspace = m->subspace_head;
-				     subspace != NULL; subspace = subspace->next) {
-					append_part_ids(&buf, &cap, server, subspace);
-				}
-			}
-			append_floating_node_ids(&buf, &cap, server, scope_m, scope_d);
-		}
-		return resp_ok(buf);
-	}
-	if (cmd->subspaces) {
-		return resp_ok(list_subspaces(server, scope_m, scope_d));
-	}
-	if (cmd->monitors) {
-		if (cmd->json) {
-			return resp_ok(ipc_json_monitors(server, scope_m, scope_d));
-		}
-		return resp_ok(list_monitors(server, scope_m, scope_d));
-	}
-	if (cmd->workspaces) {
-		return resp_ok(ipc_json_workspaces(server));
-	}
 	if (cmd->devices) {
 		return resp_ok(ipc_json_devices(server));
 	}
 	if (cmd->blur) {
 		return resp_ok(ipc_json_blur(server));
-	}
-	if (cmd->history) {
-		return resp_ok(ipc_json_history(server));
-	}
-	if (cmd->stack) {
-		return resp_ok(ipc_json_stack(server));
-	}
-	if (cmd->windows) {
-		return resp_ok(
-		    ipc_json_windows(server, scope_m, scope_d, cmd->has_n_sel ? scope_node.id : 0));
 	}
 	if (cmd->effects) {
 		const char *rname = renderer_name(server->renderer);
@@ -1080,7 +946,26 @@ static struct ipc_response exec_query(struct shale_server *server,
 				sb_append(&sb, ",");
 			}
 			json_escape_append(&sb, output->wlr_output->name);
-			sb_appendf(&sb, ":{\"frames_rendered\":%u}", output->frames_rendered);
+			sb_appendf(&sb, ":{\"frames_rendered\":%u", output->frames_rendered);
+			if (output->mirror_source != NULL) {
+				sb_append(&sb, ",\"mirror_of\":");
+				json_escape_append(&sb, output->mirror_source->wlr_output->name);
+				sb_appendf(&sb, ",\"mirror_showing\":%s,\"mirror_frames\":%u,",
+					   output->mirror_showing ? "true" : "false",
+					   output->mirror_frames);
+				sb_append(&sb, "\"mirror_region\":");
+				if (output->mirror_region) {
+					int width, height;
+					wlr_output_effective_resolution(output->wlr_output, &width,
+									&height);
+					sb_appendf(
+					    &sb, "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}",
+					    output->mirror_x, output->mirror_y, width, height);
+				} else {
+					sb_append(&sb, "null");
+				}
+			}
+			sb_append(&sb, "}");
 		}
 		sb_append(&sb, "},\"windows\":{");
 		const char *comma = "";

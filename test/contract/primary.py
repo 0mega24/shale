@@ -7,7 +7,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
 from stage import Stage  # noqa: E402
-from stream import Stream  # noqa: E402
 
 PLACES = {'laptop': (1280, 720), 'desk': (2560, 720), 'tv': (0, 720), 'crt': (1280, 0)}  # HEADLESS-1 and so on
 IDS = {name: f'unknown:unknown:HEADLESS-{i}' for i, name in enumerate(PLACES, 1)}
@@ -65,13 +64,9 @@ def main():
                 stage.do(steps)
             except AssertionError as error:
                 wrong.append(f'{what}: {error}')
-            stream = Stream(stage)
-            stream.apply()
-            stream.close()
-            told = [m['name'] for m in stream.monitors.values() if m['primary']]
-            asked = [m['name'] for m in stage.query('-M', '--json') if m['primary']]
-            if not told == asked == [primary]:
-                wrong.append(f'{what}: the stream has {told}, a query {asked}, not {primary}')
+            told = [m['name'] for m in stage.state().monitors.values() if m['primary']]
+            if told != [primary]:
+                wrong.append(f'{what}: it is {told}, not {primary}')
             if setting is not None and (now := stage.ipc('config', 'monitor.primary').strip()) != setting:
                 wrong.append(f'{what}: the setting is {now}, not {setting}')
         for bad in ('desk;;laptop', 'desk;'):

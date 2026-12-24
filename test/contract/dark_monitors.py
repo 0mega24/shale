@@ -26,16 +26,13 @@ def main():
         file = {'scale': 1, 'idle': 600000, 'more': ''}
 
         def monitors():
-            return {m['connector']: m for m in session.query('-M', '--json')}
+            return {m['connector']: m for m in session.state().monitors.values()}
 
         stream = Stream(session)
         stream.apply()
 
         def lit():
-            enabled = {name: m['enabled'] for name, m in monitors().items()}
-            stream.catch_up()
-            on = {m['connector']: m['on'] for m in stream.monitors.values()}
-            return [name for name in sorted(on) if on[name]] if on == enabled else (on, enabled)
+            return sorted(name for name, m in monitors().items() if m['on'])
 
         def save(**changed):
             file.update(changed)
@@ -52,10 +49,10 @@ def main():
             session.wait(lambda: lit() == sorted(names), lambda: f'{names} to be lit, not {lit()}')
 
         def homes():
-            return {w['app_id']: w['subspace']['name'] for w in session.query('--windows')}
+            return {w['app_id']: w['subspace']['name'] for w in session.state().listed()}
 
         def size(name):
-            box = monitors()[name]['rectangle']
+            box = monitors()[name]['box']
             return box['width'], box['height']
 
         client = session.client()
@@ -117,6 +114,7 @@ def main():
         assert dark == RIGHT and monitors()[dark]['primary'], f'{dark} sleeps: {monitors()}'  # its wl_output is the first
         session.ipc('monitor', dark, '--scale', '1.25')
         assert dark not in lit() and monitors()[dark]['scale'] == 1.25 and homes() == before, (monitors(), homes(), before)
+        wire.sync()
         serial = [e for e in wire.events if e.startswith('monitors.done ')][-1].split(' ')[1]
         wire('monitors.create_configuration', 'c', serial)  # a display tool sets the scale of all monitors
         for head in ('$h', '$i'):

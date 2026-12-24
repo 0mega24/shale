@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """The event stream: hello, watch, full and patch, broken clients, and a client that stops reading."""
-import json
 import os
 from pathlib import Path
 import resource
@@ -29,7 +28,7 @@ def memory(session):
 
 def check_state(session):
     first, _ = session.start([CLIENT], 'one', extra={'SHALE_HEADLESS_TITLE': 'one', 'SHALE_HEADLESS_APP_ID': 'app'})
-    session.wait(lambda: '"one"' in session.ipc('query', '--windows'))
+    session.wait(lambda: session.state().windows)
     stream = Stream(session)
     assert stream.apply()['type'] == 'full'
     (window,) = stream.windows.values()
@@ -40,13 +39,13 @@ def check_state(session):
     session.start([os.environ['X11_CLIENT_BIN'], 'name', bad, 'map', 'sleep', '60000'], 'bad')
     stream.until(lambda windows: valid in titles(windows))
     # The id stays when the window goes to the scratchpad and back, and is not used again.
-    node = next(w['id'] for w in json.loads(session.ipc('query', '--windows')) if w['title'] == 'one')
+    node = next(w['id'] for w in session.state().listed() if w['title'] == 'one')
     session.ipc('node', node, '-f')
     session.ipc('scratchpad', 'demote')
     session.ipc('scratchpad', 'toggle', 'last')
     session.ipc('scratchpad', 'promote', 'last')
-    again = next(w['id'] for w in json.loads(session.ipc('query', '--windows')) if w['title'] == 'one')
-    assert again == node == hex(window['id']), 'the scratchpad gives a window another id'
+    again = next(w['id'] for w in session.state().listed() if w['title'] == 'one')
+    assert again == node == window['id'], 'the scratchpad gives a window another id'
     stream.catch_up()
     now = stream.windows[str(window['id'])]
     assert (now['title'], now['mode']) == ('one', 'tiled'), now
@@ -90,7 +89,7 @@ def check_broken(session):
     last = Stream(session)
     assert last.error() == 'too many clients'
     last.close()
-    session.ipc('query', '-M')
+    session.ipc('query', '-T')
     last = Stream(session, watch=False)
     assert Stream(session, watch=False).error() == 'too many clients'
     others.append(last)
@@ -98,7 +97,7 @@ def check_broken(session):
     for stream in others:
         stream.close()
     watching.pop().close()
-    session.ipc('query', '-M')
+    session.ipc('query', '-T')
     assert Stream(session).apply()['type'] == 'full'
 
 
@@ -130,7 +129,7 @@ def check_stuck(session, changes):
     reader.until(lambda windows: any(len(window['title']) == 2000 for window in windows.values()))
     stuck = Stream(session)
     stuck.apply()
-    node = next(w['id'] for w in json.loads(session.ipc('query', '--windows')) if len(w['title']) == 2000)
+    node = next(w['id'] for w in session.state().listed() if len(w['title']) == 2000)
     commands = Stream(session, watch=False)
     def change(count):
         for i in range(count):
@@ -165,7 +164,7 @@ def check_socket(session):
                               extra={'LD_PRELOAD': os.environ['SLOW_LISTEN_SO']})
     own = session.path/f'shale-stream-{second.pid}'
     session.wait(own.exists)
-    session.ipc('query', '-M', extra={'SHALE_STREAM': str(own)})
+    session.ipc('query', '-T', extra={'SHALE_STREAM': str(own)})
     session.wait(lambda: (session.path/'second').exists() and (session.path/'second').read_text())
     assert (session.path/'second').read_text().strip() == str(own)
     session.ipc('wm', '-q', extra={'SHALE_STREAM': str(own)})
