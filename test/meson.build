@@ -436,7 +436,8 @@ if wayland_client.found()
     endforeach
     contract_tests += {'name': 'repeat', 'prog': 'contract/repeat.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
-    contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
+    contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120,
+                       'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
     if not bundled # they need named monitors. Without a seed it is the table, with one the random walk.
       foreach seed : ['', '1', '2']
