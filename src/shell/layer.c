@@ -306,6 +306,88 @@ static bool layer_under_blur_cache(enum zwlr_layer_shell_v1_layer layer) {
 	       layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM;
 }
 
+/* One direction of a layer surface. */
+struct layer_line {
+	int from, size;	   /* of the space that it has */
+	int before, after; /* its margins */
+	bool first, last;  /* its anchors */
+};
+
+/* A size of 0 fills the space. */
+static void place_on_line(struct layer_line line, int *at, int *size) {
+	const int end = line.from + line.size;
+	if (*size == 0) {
+		*at = line.from + line.before;
+		*size = positive_or_zero(line.size - line.before - line.after);
+	} else if (line.first == line.last) {
+		*at = line.from + line.size / 2 - *size / 2;
+	} else {
+		*at = line.first ? line.from + line.before : end - line.after - *size;
+	}
+}
+
+static struct wlr_box layer_box(const struct wlr_layer_surface_v1_state *state,
+				struct wlr_box space) {
+	struct wlr_box box = {.width = (int)state->desired_width,
+			      .height = (int)state->desired_height};
+	const uint32_t anchor = state->anchor;
+	place_on_line((struct layer_line){space.x, space.width, state->margin.left,
+					  state->margin.right,
+					  (anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT) != 0,
+					  (anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT) != 0},
+		      &box.x, &box.width);
+	place_on_line((struct layer_line){space.y, space.height, state->margin.top,
+					  state->margin.bottom,
+					  (anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP) != 0,
+					  (anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM) != 0},
+		      &box.y, &box.height);
+	return box;
+}
+
+static void take_exclusive_zone(struct wlr_layer_surface_v1 *layer, struct wlr_box *space) {
+	const struct wlr_layer_surface_v1_state *state = &layer->current;
+	const int zone = state->exclusive_zone;
+	if (!layer->surface->mapped || zone <= 0) {
+		return;
+	}
+	const enum wlr_edges edge = wlr_layer_surface_v1_get_exclusive_edge(layer);
+	int left = edge == WLR_EDGE_LEFT ? zone + state->margin.left : 0;
+	int top = edge == WLR_EDGE_TOP ? zone + state->margin.top : 0;
+	int right = edge == WLR_EDGE_RIGHT ? zone + state->margin.right : 0;
+	int bottom = edge == WLR_EDGE_BOTTOM ? zone + state->margin.bottom : 0;
+	space->x += left;
+	space->y += top;
+	space->width = positive_or_zero(space->width - left - right);
+	space->height = positive_or_zero(space->height - top - bottom);
+}
+
+/* The last size that its client got, whether it has answered or not. */
+static bool has_size(const struct wlr_layer_surface_v1 *layer, struct wlr_box box) {
+	uint32_t width = layer->pending.actual_width, height = layer->pending.actual_height;
+	if (!wl_list_empty(&layer->configure_list)) {
+		const struct wlr_layer_surface_v1_configure *last =
+		    wl_container_of(layer->configure_list.prev, last, link);
+		width = last->width;
+		height = last->height;
+	}
+	return width == (uint32_t)box.width && height == (uint32_t)box.height;
+}
+
+/* As wlr_scene_layer_surface_v1_configure, but that one sends a size also when nothing is new, and
+ * a client draws for each. */
+static void place_layer(struct shale_layer_surface *surface, const struct wlr_box *full_area,
+			struct wlr_box *usable_area) {
+	struct wlr_layer_surface_v1 *layer = surface->layer_surface;
+	const struct wlr_box box = layer_box(
+	    &layer->current, layer->current.exclusive_zone == -1 ? *full_area : *usable_area);
+	wlr_scene_node_set_position(&surface->scene_layer_surface->tree->node, box.x, box.y);
+	if (surface->waits || !has_size(layer, box)) {
+		surface->waits = false;
+		wlr_layer_surface_v1_configure(layer, (uint32_t)box.width, (uint32_t)box.height);
+	}
+	take_exclusive_zone(layer, usable_area);
+}
+
 static void configure_layer_for_output(struct shale_server *server, struct shale_output *output,
 				       enum zwlr_layer_shell_v1_layer layer,
 				       const struct wlr_box *full_area, struct wlr_box *usable_area,
@@ -322,8 +404,7 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 		 */
 		surface->layer_surface->output = output->wlr_output;
 		struct wlr_box before = layer_current_box(surface);
-		wlr_scene_layer_surface_v1_configure(surface->scene_layer_surface, full_area,
-						     usable_area);
+		place_layer(surface, full_area, usable_area);
 		/* Another surface's exclusive zone can move this one without its own commit. */
 		struct wlr_box after = layer_current_box(surface);
 		bool moves = !wlr_box_equal(&before, &after);
@@ -439,6 +520,7 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	surface->cached_arrangement = surface->layer_surface->current;
 	surface->cached_output = surface->layer_surface->output;
 	surface->arrangement_cached = true;
+	surface->waits = true;
 	shale_layer_configure_all(surface->server);
 }
 

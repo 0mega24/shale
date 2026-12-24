@@ -374,6 +374,8 @@ def menus(stage):
             stage.until(lambda: stage.log.read_text().count('a new renderer after a reset') == stage.resets, 'the new renderer')
         stage.back()
         stage.same(before, f'{what} with open menus')
+    sizes = [event for event in bar.events if event.startswith('size bar')]
+    assert sizes == ['size bar 1280 30', *['size bar 1280 31', 'size bar 1280 30'] * 4], sizes
     sizes = [event for event in bar.events if event.startswith('size menu')]
     assert set(sizes) == {'size menu 160 120', 'size menu 160 121'} and sizes[-1] == 'size menu 160 120', sizes
 

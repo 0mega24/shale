@@ -109,6 +109,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A bar or a panel gets its size once, and again when it changes. Each other one that opened sent it again, a Qt shell drew all of its
+  windows for that, and it could stand still for a second when the Overview opened.
 - A menu in a row of columns no longer shows on the next monitor for a moment when its row stops and its program answers late.
 - In HDR no wrong dots can stay at round corners and window edges after HDR starts, a new mode or a reset of the GPU.
 - A window that a rule floats no longer takes a tile for a moment when it opens, which moved a row of columns.

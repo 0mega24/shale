@@ -185,6 +185,8 @@ ROWS = [
      'ipc rule -a a capture=off; color a -10 20 40 40 000000; unrule; color a -10 20 40 40 ff0000'),
 ]
 
+# A panel at the left of the first monitor, from the top to the bottom.
+SIDE = 'surface p; layers.get_layer_surface p.xdg p null 2 p; p.xdg.set_size 100 0; p.xdg.set_anchor 7; show p 100 640'
 MISUSES = [
     ('wp_viewporter', 'bind m wp_viewporter; m.get_viewport v a; v.set_source 1 1 -2 4; error wp_viewport 0'),
     ('wp_viewporter: twice', 'bind m wp_viewporter; m.get_viewport v a; m.get_viewport w a; error wp_viewporter 0'),
@@ -206,6 +208,17 @@ MISUSES = [
     ('zwlr_layer_shell: a popup of a bar (shale-bf9.15)', 'bar b; surface p; wm.get_xdg_surface p.xdg p; wm.create_positioner k; k.set_size 40 40; '
      'k.set_anchor_rect 0 0 10 10; p.xdg.get_popup p.pop null k; b.xdg.get_popup p.pop; show p 40 40; expect p.pop.configure * * 40 40; '
      'none p.pop.popup_done'),
+    ('zwlr_layer_shell: another bar is no news for the first one', 'bar b; drop; bar c 20; expect c.xdg.configure; none [bcp].xdg.configure; c.commit; none [bcp].xdg.configure'),
+    ('zwlr_layer_shell: a side panel gets each new size once', f'bar b; {SIDE}; drop; bar c 20; expect p.xdg.configure; none [bcp].xdg.configure; '
+     'c.xdg.destroy; expect p.xdg.configure; none [bcp].xdg.configure'),
+    ('zwlr_layer_shell: a client that sets something gets an answer, also an equal size', f'bar b; {SIDE}; drop; '
+     'p.xdg.set_size 100 0; p.commit; none [bcp].xdg.configure; p.xdg.set_anchor 11; p.commit; expect p.xdg.configure; none [bcp].xdg.configure; '
+     'p.xdg.set_size 120 0; p.commit; expect p.xdg.configure; none [bcp].xdg.configure; b.xdg.set_margin 0 3 0 3; b.commit; expect b.xdg.configure; none [bcp].xdg.configure'),
+    ('zwlr_layer_shell: hidden and shown again', 'bar b; bar c 20; b.attach null 0 0; b.commit; drop; b.commit; expect b.xdg.configure; none [bcp].xdg.configure; '
+     'b.attach b.buffer 0 0; b.commit; none [bcp].xdg.configure'),
+    ('zwlr_layer_shell: a new scale and back', 'bar b; drop; ipc monitor HEADLESS-1 --scale 2; ipc monitor HEADLESS-1 --scale 1; expect b.xdg.configure; '
+     'expect b.xdg.configure; none [bcp].xdg.configure'),
+    ('zwlr_layer_shell: the other monitor goes and comes back', 'bar b; drop; monitors SIGHUP 1; monitors SIGUSR2 2; none [bcp].xdg.configure'),
     ('wp_security_context: what a sandbox does not get', 'sandbox ' + ' '.join(PRIVILEGED)),
     ('zwlr_layer_shell: no such layer', 'surface b; bind m zwlr_layer_shell_v1; m.get_layer_surface l b null 9 x; '
      'error zwlr_layer_shell_v1 1'),
