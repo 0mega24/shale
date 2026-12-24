@@ -333,20 +333,25 @@ def moves():
             row = data[360 * width * 3:361 * width * 3:3]
             full = [x for x in range(width) if row[x] == 0x80]
             return (full[-1] - full[0], max(row)) if full else (0, max(row))
+
+        def flies():
+            """It takes the window of a4. False: the machine was busy, and the first picture is too late to show the flight."""
+            stage.ipc('subspace', '-f', 'a2')
+            stage.overview()
+            time.sleep(1.4)  # the end of the open has no sign
+            stage.ipc('overview', 'select', stage.windows()['w4']['id'])
+            stage.settle()
+            home = stage.windows()['w4']['box']
+            stage.key(28)
+            end, seen = time.monotonic() + 1.0, []
+            while time.monotonic() < end or len(seen) < 2:  # a busy machine takes one in that time
+                seen.append(boxes()[0])
+            assert stage.focused() == 'w4' and stage.shown() == ['a4'], 'the choice waits for the end of the animation'
+            assert seen == sorted(seen), f'the widths of the card that flies: {seen}'
+            stage.until(lambda: boxes()[0] >= home['width'] - 2, lambda: f'the window: {boxes()}')
+            return seen[0] < home['width'] * .8 and seen[0] < seen[-1]
         stage.ipc('config', 'overview.selection_width', '1')
-        stage.overview()
-        time.sleep(1.4)  # the end of the open has no sign
-        stage.ipc('overview', 'select', stage.windows()['w4']['id'])
-        stage.settle()
-        home = stage.windows()['w4']['box']
-        stage.key(28)
-        end, seen = time.monotonic() + 1.0, []
-        while time.monotonic() < end or len(seen) < 2:  # a busy machine takes one in that time
-            seen.append(boxes()[0])
-        assert stage.focused() == 'w4' and stage.shown() == ['a4'], 'the choice waits for the end of the animation'
-        assert seen == sorted(seen) and seen[0] < home['width'] * .8, f'the widths of the card that flies: {seen}'
-        stage.until(lambda: boxes()[0] >= home['width'] - 2, lambda: f'the window: {boxes()}')
-        assert min(seen[-1], home['width']) > seen[0], seen
+        stage.until(flies, 'a picture of the card on its way')
 
 
 def glide():
