@@ -121,6 +121,7 @@ struct shale_scroll {
 	shale_id cell, rests;
 	double x;
 	double plane_x, plane_y; /* canvas: where its plane begins, from the corner of the view */
+	int view_width, view_height; /* of the view that the shares are exact for */
 };
 
 struct shale_subspace {

@@ -308,9 +308,18 @@ struct shale_box shale_canvas_box(const struct shale_subspace *subspace,
 void shale_canvas_store(struct shale_model *model) {
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		if (subspace->layout == SHALE_LAYOUT_CANVAS) {
-			const struct shale_spot view = shown_part(model, subspace);
-			subspace->scroll.plane_x = -view.x;
-			subspace->scroll.plane_y = -view.y;
+			const struct shale_spot part = shown_part(model, subspace);
+			const struct shale_box view = view_now(model, subspace);
+			struct shale_scroll *scroll = &subspace->scroll;
+			if (!shale_scroll_is_rounded(scroll->plane_x, -part.x, view.width,
+						     scroll->view_width) ||
+			    !shale_scroll_is_rounded(scroll->plane_y, -part.y, view.height,
+						     scroll->view_height)) {
+				scroll->plane_x = -part.x;
+				scroll->plane_y = -part.y;
+				scroll->view_width = view.width;
+				scroll->view_height = view.height;
+			}
 		}
 	}
 }
@@ -615,8 +624,9 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 	}
 	const struct shale_box view = view_now(model, subspace);
 	const struct shale_window *newest = shale_row_newest(model, subspace);
-	subspace->scroll.plane_x -= (double)right / view.width;
-	subspace->scroll.plane_y -= (double)down / view.height;
+	const struct shale_spot part = shown_part(model, subspace); /* the shares can be rounded */
+	subspace->scroll.plane_x = -part.x - (double)right / view.width;
+	subspace->scroll.plane_y = -part.y - (double)down / view.height;
 	subspace->scroll.rests = newest != NULL ? newest->id : 0;
 	const struct shale_window *focus = shale_window_find(model, model->focus);
 	shale_model_update(model);

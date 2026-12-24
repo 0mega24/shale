@@ -101,6 +101,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A row of columns and a canvas are at the same pixel again when their monitor goes and comes back.
 - `node -z` on a window of another monitor no longer keeps the row under the focus from coming in view at the next `node -f`.
 - A tap in the Overview does what a click does. A tap or a pen on a bar that takes the keyboard on demand gives it the keyboard.
 - A pen press that goes on over another window keeps its coordinates, and a drag by finger starts at the finger.
@@ -161,6 +162,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   or hangs over its edge below a fullscreen window.
 - A monitor that cannot light up, for example after a reset of the GPU while it was dark, does so with the new renderer or with a later input.
 - A picture shows no line of a private window under a half-transparent border at a scale that is not whole.
+- A recording shows a new `blur.*` setting also behind a window with `capture = false`. It kept the old blur until something moved there.
 - Under a lock no frame draws a window: at a scale that is not whole, the last row and column could show one for a moment.
 - The idle dim and the dark of the Overview reach over the last row and column of a scaled monitor.
 - At a scale that does not divide the monitor, its windows keep their blur when the monitor beside it has one too.
@@ -180,6 +182,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The press of a modifier alone, such as Shift for `shift+h`, no longer ends a chain of binds. The window gets it, and the
   time for the next key starts again.
 - Around a fullscreen Wayland window that draws smaller than its monitor it is black. The windows behind it showed there.
+  With `blur_xray` it is black also after an animation: the blurred wallpaper could lie over the black.
 - A mirror is a monitor again when its source is disabled, or is unplugged while both are dark. It stayed black, and no monitor
   was left. A new mode, scale or place of a mirror, also from a display tool, no longer makes it half a monitor.
 - `--pos`, `pos` of `monitor()` and a display tool take a place of at most 1000000 px, and `offset_dx`, `offset_dy`, `move_step` and

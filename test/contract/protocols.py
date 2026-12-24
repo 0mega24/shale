@@ -420,6 +420,11 @@ ANIMATIONS = [
     ('a bar fades in to the alpha of its client', 'surface bar; bind layers zwlr_layer_shell_v1; layers.get_layer_surface bar.xdg bar null 2 bar; '
      'bar.xdg.set_size 0 40; bar.xdg.set_anchor 13; bind m wp_alpha_modifier_v1; m.get_surface s bar; s.set_multiplier 2147483647; node a -w other; '
      'ipc config animation.profile fades; show bar 1280 40; fake clock 6001; color a 100 10 20 20 404040; ipc config animation.profile none'),
+    ('black around a small fullscreen window, over the blur of the wallpaper, also when an animation ends', 'bar w 720 0; w.xdg.set_exclusive_zone 0; '
+     'buffer r 1280 720 ffff0000; w.attach r 0 0; w.damage 0 0 1280 720; w.commit; ipc config blur.enabled true; ipc rule -a a opacity=0.5 blur=on blur_xray=on; '
+     'move 640 360; node a -t floating; a.commit; settle; ipc config animation.profile slow; drop; node a -t fullscreen; '
+     'expect a.top.configure 1280 720 *; a.commit; settle; fake clock 601; color a 0 0 1280 200 000000; ipc config animation.profile none; unrule; '
+     'ipc config blur.enabled false'),
     ('another bar moves one that opens (shale-agg)', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
      + '; move 100 60; expect p.enter * bar 100.0 20.0; move 100 20; expect p.enter * push 100.0 20.0'),
     ('a change of the settings keeps the layout that the user chose, while there is one with this number', 'bind s wl_seat; s.get_keyboard k; '

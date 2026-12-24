@@ -289,8 +289,26 @@ def matrix(stage, x):
         'the Overview': (live, (('overview', 'open'),), (('overview', 'close'),)),
         'tiled': (live, [('node', stage.windows()[name]['id'], '-t', 'tiled') for name in 'xk'], ()),
     }
+    def new_settings():
+        """x covers the monitor, so only the picture shows the blurs. No other window gets a new size: it would not draw."""
+        rules(live)
+        stage.node('x', '-t', 'fullscreen')
+        first = picture()
+        for change in (('config', 'blur.radius', '7'), ('config', 'blur.passes', '3'), ('config', 'blur.saturation', '2'),
+                       ('config', 'corner.radius', '4'), ('rule', '-a', 'bar', 'blur=on', 'blur_strength=3', *live)):
+            stage.ipc(*change)
+            covered = picture()
+            assert covered != first, f'{change} changes nothing here'
+            stage.node('x', '-w', 'away')
+            same(f'below a fullscreen x: {" ".join(change)}', covered, picture())
+            stage.node('x', '-w', 'home')
+            first = covered
+        stage.node('x', '-t', 'floating')
+
     orders = 'nkxc', 'xnck', 'kcxn'  # from the bottom
     for look, (blur, before, after) in looks.items():
+        if look == 'tiled':
+            new_settings()
         for command in before:
             stage.ipc(*command)
         if look == 'tiled':  # the larger buffers of Xwayland come later than an answer to X11 clients
