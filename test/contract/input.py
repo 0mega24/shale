@@ -931,6 +931,7 @@ RELEASES = [
     ('super+w;@e', f'{CHAIN}; key 18', '', 1),
     ('super+w;~@e', f'{CHAIN}; key 18', 'key 18 1; key 18 0; ', 1),
     ('super+w:@e', f'{CHAIN}; key 18; key 18; key 1', '', 2),  # Escape ends the table
+    ('super+w:e', f'{CHAIN}; key 18; hand: modifiers 2; key 1; hand: modifiers 0; key 18', 'key 18 1; key 18 0; ', 1),  # also with Caps Lock
     ('@e', 'node b -f; hand: key 18 1; node s -f; hand: key 18 0', 'unfocus; focus; ', 1)]
 
 

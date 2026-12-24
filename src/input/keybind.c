@@ -154,6 +154,11 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 	return true;
 }
 
+/* Caps Lock and Num Lock change no chord. */
+static uint32_t without_locks(uint32_t modifiers) {
+	return modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+}
+
 static bool chord_matches(const struct shale_chord *c, uint32_t modifiers, bool released,
 			  xkb_keysym_t keysym) {
 	bool want_release = (c->flags & CHORD_RELEASE) != 0;
@@ -163,9 +168,7 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers, bool 
 	if (c->keysym != keysym) {
 		return false;
 	}
-	/* Ignore Caps Lock and Num Lock modifier bits when matching chords. */
-	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
-	return mask == c->modifiers;
+	return without_locks(modifiers) == c->modifiers;
 }
 
 /* The press before the release that an @ chord waits for. It belongs to the chord, so no window
@@ -625,7 +628,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		return true;
 	}
 
-	if (!released && keysym == XKB_KEY_Escape && modifiers == 0) {
+	if (!released && keysym == XKB_KEY_Escape && without_locks(modifiers) == 0) {
 		reset_chain(hkd);
 		return true;
 	}

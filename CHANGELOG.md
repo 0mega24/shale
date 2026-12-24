@@ -139,6 +139,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The border of a floating terminal no longer trembles while the user makes it larger by an edge: it moves with each whole cell.
 - A move with the keys ends when its window closes, leaves the tree or goes away with its monitor. When its target does, the
   mode is back at the choice of a target, and the preview follows a target that gets another box.
+- Escape ends a chain and a key table also while Caps Lock or Num Lock is on.
 
 ### Security
 
