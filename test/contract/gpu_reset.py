@@ -45,8 +45,11 @@ class Card(Stage):
         """All of what the monitor shows."""
         path, *numbers = (self.path/monitor).read_text().split()
         offset, stride, _, height = map(int, numbers)
-        with open(path, 'rb') as memory:
-            return os.pread(memory.fileno(), stride * height, offset)
+        try:
+            with open(path, 'rb') as memory:
+                return os.pread(memory.fileno(), stride * height, offset)
+        except OSError:  # a new renderer freed this buffer, and its number can be a socket now
+            return b''
 
     def same(self, before, what):
         def differ(monitor):
