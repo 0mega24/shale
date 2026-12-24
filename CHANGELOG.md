@@ -116,6 +116,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - An X11 window whose least size is larger than the monitor where it waits has its box from before when its own is back.
 - A window that is a tile for a moment and floats again has the size that its client draws, as a terminal with its cells.
 - The cards of the open Overview move to their new places. Now and then they jumped there.
+- A floating window stays on a monitor when a command moves it or its client makes it smaller, and one that shows only a corner belongs to a monitor with that corner. The focus went out of sight with it.
 
 ### Security
 

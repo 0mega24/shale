@@ -85,8 +85,12 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 /* The window stays on its subspace, also on a hidden one, until its center is on another monitor.
  */
 static void place_floating(struct shale_toplevel *window, struct wlr_box box) {
+	shale_id home = shale_toplevel_monitor(window->server, window);
+	if (home != 0) {
+		shale_monitor_keep_reachable(window->server, home, &box);
+	}
 	shale_floating_set_box(window, box);
-	if (shale_toplevel_monitor(window->server, window) !=
+	if (home !=
 	    shale_monitor_at(window->server, box.x + box.width / 2.0, box.y + box.height / 2.0)) {
 		shale_floating_update_subspace(window);
 	}

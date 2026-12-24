@@ -573,7 +573,8 @@ void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, s
 void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel);
 /* The user gives a floating window this box, without an animation. */
 void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box);
-/* It goes to the subspace under its middle. */
+/* It goes to the subspace under its middle. While that is on no monitor it stays, or goes to one
+ * that shows a part of it. */
 void shale_floating_update_subspace(struct shale_toplevel *toplevel);
 bool shale_size_parse(const char *text, struct shale_length size[2]);
 bool shale_position_parse(const char *text, struct shale_length position[2]);

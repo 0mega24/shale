@@ -164,13 +164,26 @@ static int clamp_axis(int pos, int size, int min, int max) {
 	return pos;
 }
 
-void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box) {
+struct wlr_box shale_monitor_visible_part(struct shale_server *server, shale_id home,
+					  struct wlr_box box) {
+	struct wlr_box part = {0}, on = shale_monitor_box(server, home);
+	if (wlr_box_intersection(&part, &box, &on)) {
+		return part;
+	}
 	shale_for_each_monitor(m, server) {
-		struct wlr_box part, on = shale_monitor_box(server, m);
+		on = shale_monitor_box(server, m);
 		if (shale_monitor_output(server, m) != NULL &&
-		    wlr_box_intersection(&part, box, &on)) {
-			return;
+		    wlr_box_intersection(&part, &box, &on)) {
+			return part;
 		}
+	}
+	return (struct wlr_box){0};
+}
+
+void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box) {
+	struct wlr_box part = shale_monitor_visible_part(server, home, *box);
+	if (!wlr_box_empty(&part)) {
+		return;
 	}
 	struct wlr_box r = shale_monitor_box(server, home);
 	box->x = clamp_axis(box->x, box->width, r.x, r.x + r.width);

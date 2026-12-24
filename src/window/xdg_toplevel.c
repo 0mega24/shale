@@ -65,6 +65,10 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		toplevel->rounded.asked = toplevel->answer.asked;
 		toplevel->rounded.got = current;
 	} else {
+		shale_id home = shale_toplevel_monitor(toplevel->server, toplevel);
+		if (home != 0) {
+			shale_monitor_keep_reachable(toplevel->server, home, &box);
+		}
 		shale_placement_take_size(toplevel, box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
