@@ -28,7 +28,7 @@ struct wlr_renderer *fx_get_renderer(struct wlr_renderer *renderer) {
 /* --- the pass */
 /* For a window that is black in a picture: as one with round corners and black content. */
 static bool add_black_buffer(struct fx_pass *pass, const struct wlr_render_rect_options *options) {
-	bool picture = pass->output != NULL && pass->output->picture && pass->renderer->ready;
+	bool picture = pass->output != NULL && pass->output->picture && !fx_draw_failed;
 	struct fx_buffer *fx = picture ? fx_buffer_from_color(&options->color) : NULL;
 	struct wlr_texture *black =
 	    fx != NULL && options->clip != NULL
@@ -85,7 +85,7 @@ static void pass_add_rect(struct wlr_render_pass *base,
 		return;
 	}
 	struct fx_rect *fx = fx_rect_from_color(&options->color);
-	if (fx != NULL && pass->output != NULL && pass->renderer->ready && options->clip != NULL) {
+	if (fx != NULL && pass->output != NULL && !fx_draw_failed && options->clip != NULL) {
 		fx_draw_rect(pass, fx, options->clip);
 	}
 }
@@ -93,12 +93,11 @@ static void pass_add_rect(struct wlr_render_pass *base,
 static void pass_add_texture(struct wlr_render_pass *base,
 			     const struct wlr_render_texture_options *options) {
 	struct fx_pass *pass = wl_container_of(base, pass, base);
-	struct fx_buffer *fx = pass->output != NULL && pass->renderer->ready
-				   ? fx_buffer_from_alpha(options->alpha)
-				   : NULL;
+	struct fx_buffer *fx =
+	    pass->output != NULL && !fx_draw_failed ? fx_buffer_from_alpha(options->alpha) : NULL;
 	if (fx != NULL && fx->cut && options->clip != NULL) {
 		fx_draw_buffer(pass, fx, options);
-	} else if (pass->renderer->ready && fx_has_light(options)) {
+	} else if (!fx_draw_failed && fx_has_light(options)) {
 		fx_draw_buffer(pass, NULL, options);
 	} else {
 		wlr_render_pass_add_texture(pass->inner, options);
@@ -130,7 +129,7 @@ bool fx_pass_add_finished(struct wlr_render_pass *base, struct wlr_texture *text
 	}
 	struct fx_pass *pass = wl_container_of(base, pass, base);
 	wlr_gles2_texture_get_attribs(texture, &attribs);
-	if (!pass->renderer->ready || attribs.target != GL_TEXTURE_2D) {
+	if (fx_draw_failed || attribs.target != GL_TEXTURE_2D) {
 		return false;
 	}
 	fx_pass_bind(pass);
@@ -201,14 +200,6 @@ static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_
 	if (inner == NULL) {
 		return NULL;
 	}
-	/* Only a pass has the context of the renderer. */
-	if (!renderer->ready && !renderer->failed) {
-		renderer->ready = fx_draw_init();
-		renderer->failed = !renderer->ready;
-		if (renderer->failed) {
-			shale_log_error("windows have no round corners, borders, shadows and blur");
-		}
-	}
 	if (needs_clear(renderer, buffer)) {
 		wlr_render_pass_add_rect(inner, &(struct wlr_render_rect_options){
 						    .box = {0, 0, buffer->width, buffer->height},
@@ -263,7 +254,7 @@ static const struct wlr_drm_format_set *render_formats(struct wlr_renderer *base
 
 const struct wlr_drm_format *fx_light_format(struct wlr_renderer *base) {
 	struct fx_renderer *renderer = fx_renderer_from(base);
-	if (renderer == NULL || renderer->failed || fx_draw_hdr_failed) {
+	if (renderer == NULL || fx_draw_failed || fx_draw_hdr_failed) {
 		return NULL;
 	}
 	return wlr_drm_format_set_get(render_formats(base), DRM_FORMAT_ABGR16161616F);
@@ -309,7 +300,7 @@ static void take_inner(struct fx_renderer *renderer, struct wlr_renderer *inner)
 	renderer->base.features = inner->features;
 	renderer->base.color_encodings = inner->color_encodings;
 	renderer->inner = inner;
-	renderer->ready = renderer->failed = false;
+	fx_draw_reset();
 	renderer->lost.notify = handle_lost;
 	wl_signal_add(&inner->events.lost, &renderer->lost);
 }

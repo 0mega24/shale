@@ -249,7 +249,12 @@ static const char turned_source[] =
     "	gl_FragColor = vec4(signal(look(from).rgb * min(edge.x, edge.y)), 1.0);\n"
     "}\n";
 
+struct source {
+	const char *defines, *first, *second; /* the common part comes after defines */
+};
 struct program {
+	struct source source;
+	bool failed;
 	GLuint id;
 	GLint at, target, color, box, radii, hole, hole_radii, sigma, radius, picture, mask;
 	GLint from_x, from_y, mask_x, mask_y, area, alpha, solid, framed, tint, colors, along;
@@ -260,8 +265,7 @@ static struct {
 	struct program rect, gradient, shadow, picture[PICTURES], down, up, last, copy, turned, hdr;
 } programs;
 
-bool fx_draw_hdr_failed;
-static bool light_failed;
+bool fx_draw_failed, fx_draw_hdr_failed;
 
 /* --- programs */
 #define USE_EXTERNAL "#extension GL_OES_EGL_image_external : require\n"
@@ -281,11 +285,10 @@ static GLuint compile(GLenum type, const char *const parts[], GLsizei count) {
 	return shader;
 }
 
-static bool link_program(struct program *program, const char *defines, const char *first,
-			 const char *second) {
-	*program = (struct program){0};
+static bool link_program(struct program *program) {
 	const char *vertex_parts[] = {vertex_source};
-	const char *parts[] = {defines, common_source, first, second};
+	const char *parts[] = {program->source.defines, common_source, program->source.first,
+			       program->source.second};
 	GLuint vertex = compile(GL_VERTEX_SHADER, vertex_parts, 1);
 	GLuint fragment = compile(GL_FRAGMENT_SHADER, parts, 4);
 	GLint ok = GL_FALSE;
@@ -329,30 +332,73 @@ static bool link_program(struct program *program, const char *defines, const cha
 	return true;
 }
 
-bool fx_draw_init(void) {
-	bool ok = link_program(&programs.rect, "", rect_source, "") &&
-		  link_program(&programs.gradient, "#define GRADIENT\n", rect_source, "") &&
-		  link_program(&programs.shadow, "", shadow_source, "") &&
-		  link_program(&programs.picture[PLAIN], "", picture_source, "") &&
-		  link_program(&programs.picture[MASKED], "#define MASK\n", picture_source, "") &&
-		  link_program(&programs.down, "", blur_common_source, down_source) &&
-		  link_program(&programs.up, "", blur_common_source, up_source) &&
-		  link_program(&programs.last, "#define LAST\n", blur_common_source, up_source) &&
-		  link_program(&programs.copy, "", blur_common_source, copy_source) &&
-		  link_program(&programs.turned, "", blur_common_source, turned_source);
-	/* These are made when a monitor or a window needs them. */
-	programs.hdr = programs.picture[LIGHT] = programs.picture[LIGHT_EXTERNAL] =
-	    (struct program){0};
-	fx_draw_hdr_failed = light_failed = false;
-	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
-	if (ok && extensions != NULL && strstr(extensions, "GL_OES_EGL_image_external") != NULL) {
-		ok = link_program(&programs.picture[EXTERNAL], USE_EXTERNAL "#define EXTERNAL\n",
-				  picture_source, "") &&
-		     link_program(&programs.picture[MASKED_EXTERNAL],
-				  USE_EXTERNAL "#define MASK\n#define MASK_EXTERNAL\n",
-				  picture_source, "");
+/* For a new context. A program is made when something first draws with it, or before that by
+ * fx_draw_make_next: a driver takes about 5 ms for one. */
+void fx_draw_reset(void) {
+	fx_draw_failed = fx_draw_hdr_failed = false;
+	memset(&programs, 0, sizeof(programs));
+	programs.rect.source = (struct source){"", rect_source, ""};
+	programs.gradient.source = (struct source){"#define GRADIENT\n", rect_source, ""};
+	programs.shadow.source = (struct source){"", shadow_source, ""};
+	programs.down.source = (struct source){"", blur_common_source, down_source};
+	programs.up.source = (struct source){"", blur_common_source, up_source};
+	programs.last.source = (struct source){"#define LAST\n", blur_common_source, up_source};
+	programs.copy.source = (struct source){"", blur_common_source, copy_source};
+	programs.turned.source = (struct source){"", blur_common_source, turned_source};
+	programs.hdr.source = (struct source){"#define HDR\n", blur_common_source, turned_source};
+	static const char *const pictures[PICTURES] = {
+	    [PLAIN] = "",
+	    [EXTERNAL] = USE_EXTERNAL "#define EXTERNAL\n",
+	    [MASKED] = "#define MASK\n",
+	    [MASKED_EXTERNAL] = USE_EXTERNAL "#define MASK\n#define MASK_EXTERNAL\n",
+	    [LIGHT] = "#define LIGHT\n",
+	    [LIGHT_EXTERNAL] = USE_EXTERNAL "#define EXTERNAL\n#define LIGHT\n",
+	};
+	for (int i = 0; i < PICTURES; i++) {
+		programs.picture[i].source = (struct source){pictures[i], picture_source, ""};
 	}
-	return ok;
+}
+
+static bool is_made(struct program *program) {
+	if (program->id == 0 && !program->failed) {
+		program->failed = !link_program(program);
+	}
+	return program->id != 0;
+}
+
+/* Without one of the usual programs the next frame has none of our effects. */
+static bool works(struct program *program) {
+	if (!is_made(program) && !fx_draw_failed) {
+		fx_draw_failed = true;
+		shale_log_error("windows have no round corners, borders, shadows and blur");
+	}
+	return program->id != 0;
+}
+
+bool fx_draw_make_next(void) {
+	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+	const bool external =
+	    extensions != NULL && strstr(extensions, "GL_OES_EGL_image_external") != NULL;
+	struct program *const usual[] = {
+	    &programs.rect,
+	    &programs.picture[PLAIN],
+	    &programs.shadow,
+	    &programs.down,
+	    &programs.up,
+	    &programs.last,
+	    &programs.copy,
+	    &programs.gradient,
+	    &programs.turned,
+	    &programs.picture[MASKED],
+	    external ? &programs.picture[EXTERNAL] : &programs.rect,
+	    external ? &programs.picture[MASKED_EXTERNAL] : &programs.rect,
+	};
+	for (size_t i = 0; i < sizeof(usual) / sizeof(usual[0]); i++) {
+		if (usual[i]->id == 0) {
+			return works(usual[i]);
+		}
+	}
+	return false;
 }
 
 /* --- regions */
@@ -428,10 +474,14 @@ static void set_box(GLint place, const struct wlr_box *box) {
 		    (GLfloat)(box->y + box->height));
 }
 
-static void use(const struct program *program, struct wlr_box target) {
+static bool use(struct program *program, struct wlr_box target) {
+	if (!works(program)) {
+		return false;
+	}
 	glUseProgram(program->id);
 	glUniform4f(program->target, (GLfloat)target.x, (GLfloat)target.y, (GLfloat)target.width,
 		    (GLfloat)target.height);
+	return true;
 }
 
 static struct wlr_box screen_of(const struct fx_pass *pass) {
@@ -530,10 +580,13 @@ static void draw_box(struct fx_pass *pass, const struct fx_rect *fx,
 		return;
 	}
 	bool shadow = fx->kind == FX_SHADOW && fx->sigma > 0, gradient = fx->paint.count > 1;
-	const struct program *program = shadow	   ? &programs.shadow
-					: gradient ? &programs.gradient
-						   : &programs.rect;
-	use(program, screen_of(pass));
+	struct program *program = shadow     ? &programs.shadow
+				  : gradient ? &programs.gradient
+					     : &programs.rect;
+	if (!use(program, screen_of(pass))) {
+		pixman_region32_fini(&region);
+		return;
+	}
 	if (gradient) {
 		set_gradient(program, &fx->paint, shape.box, view->transform);
 	}
@@ -568,26 +621,16 @@ bool fx_has_light(const struct wlr_render_texture_options *options) {
 	return is_pq(options) || is_wide(options);
 }
 
-/* The shader for such a window, or NULL. */
-static const struct program *light_program(bool external) {
-	struct program *program = &programs.picture[external ? LIGHT_EXTERNAL : LIGHT];
-	if (program->id == 0 && !light_failed) {
-		light_failed = !link_program(
-		    program,
-		    external ? USE_EXTERNAL "#define EXTERNAL\n#define LIGHT\n" : "#define LIGHT\n",
-		    picture_source, "");
-	}
-	return program->id != 0 ? program : NULL;
-}
-
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options) {
 	struct wlr_gles2_texture_attribs texture;
 	wlr_gles2_texture_get_attribs(options->texture, &texture);
 	bool external = texture.target == GL_TEXTURE_EXTERNAL_OES;
-	const struct program *light = fx_has_light(options) ? light_program(external) : NULL;
-	const struct program *program =
-	    light != NULL ? light : &programs.picture[external ? EXTERNAL : PLAIN];
+	struct program *program = &programs.picture[external ? LIGHT_EXTERNAL : LIGHT];
+	const bool light = fx_has_light(options) && is_made(program);
+	if (!light) {
+		program = &programs.picture[external ? EXTERNAL : PLAIN];
+	}
 	struct wlr_box to;
 	wlr_render_texture_options_get_dst_box(options, &to);
 	struct fx_shape shape = fx != NULL ? fx_buffer_shape(&pass->output->view, fx)
@@ -600,7 +643,7 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		pixman_region32_copy(&middle, options->clip);
 	}
 	clip_to(&middle, shape.part);
-	if (light != NULL) {
+	if (light) {
 		pixman_region32_copy(&edges, &middle);
 		pixman_region32_clear(&middle);
 	} else {
@@ -614,6 +657,10 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		pixman_region32_subtract(&strip, &strip, &middle);
 		pixman_region32_union(&edges, &edges, &strip);
 		pixman_region32_fini(&strip);
+		if (pixman_region32_not_empty(&edges) && !works(program)) {
+			pixman_region32_union(&middle, &middle, &edges);
+			pixman_region32_clear(&edges);
+		}
 	}
 	struct wlr_render_texture_options inner = *options;
 	inner.clip = &middle;
@@ -625,8 +672,7 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 	/* It waits for the client too, so it comes first, also when it draws nothing. */
 	wlr_render_pass_add_texture(pass->inner, &inner);
 
-	if (pixman_region32_not_empty(&edges) && program->id != 0) {
-		use(program, screen_of(pass));
+	if (pixman_region32_not_empty(&edges) && use(program, screen_of(pass))) {
 		set_shape(program, &shape);
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(texture.target, texture.tex);
@@ -696,18 +742,17 @@ static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
 	}
 	fx_pass_bind(pass);
 	struct fx_shape shape = fx_blur_shape(&pass->output->view, fx);
-	const struct program *program = &programs.picture[PLAIN];
+	struct program *program = &programs.picture[PLAIN];
 	struct wlr_gles2_texture_attribs mask_attribs = {0};
 	if (mask != NULL) {
 		wlr_gles2_texture_get_attribs(mask, &mask_attribs);
 		bool external = mask_attribs.target == GL_TEXTURE_EXTERNAL_OES;
 		program = &programs.picture[external ? MASKED_EXTERNAL : MASKED];
-		if (program->id == 0) {
-			wlr_texture_destroy(loaded);
-			return;
-		}
 	}
-	use(program, screen_of(pass));
+	if (!use(program, screen_of(pass))) {
+		wlr_texture_destroy(loaded);
+		return;
+	}
 	set_shape(program, &shape);
 	if (mask != NULL) {
 		struct wlr_fbox src = fx->mask->src_box;
@@ -805,20 +850,19 @@ static GLsizei load_table(const struct wlr_gamma_control_v1 *night, GLuint *text
 
 bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
 		      double degrees, bool hdr, const struct wlr_gamma_control_v1 *night) {
-	if (hdr && programs.hdr.id == 0) {
-		fx_draw_hdr_failed = !link_program(&programs.hdr, "#define HDR\n",
-						   blur_common_source, turned_source);
-		if (fx_draw_hdr_failed) {
-			return false;
-		}
+	if (hdr && !is_made(&programs.hdr)) {
+		fx_draw_hdr_failed = true;
+		return false;
 	}
 	const struct wlr_box screen = screen_of(pass);
 	const double angle = degrees * M_PI / 180, c = cos(angle), s = sin(angle);
 	const double x = screen.width / 2.0, y = screen.height / 2.0;
 	const struct from from = {{(float)c, (float)s, (float)(x - x * c - y * s)},
 				  {(float)-s, (float)c, (float)(y + x * s - y * c)}};
-	const struct program *program = hdr ? &programs.hdr : &programs.turned;
-	use(program, screen);
+	struct program *program = hdr ? &programs.hdr : &programs.turned;
+	if (!use(program, screen)) {
+		return false;
+	}
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -843,12 +887,14 @@ bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region3
 }
 
 /* --- the blur */
-static void draw_step(const struct program *program, GLuint source, struct wlr_box source_box,
+static void draw_step(struct program *program, GLuint source, struct wlr_box source_box,
 		      const struct fx_texture *target, struct wlr_box target_box, float radius,
 		      const pixman_region32_t *region) {
 	glBindFramebuffer(GL_FRAMEBUFFER, target->framebuffer);
 	glViewport(0, 0, target->width, target->height);
-	use(program, target_box);
+	if (!use(program, target_box)) {
+		return;
+	}
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, source);
 	GLint filter = program == &programs.copy ? GL_NEAREST : GL_LINEAR;
@@ -884,6 +930,9 @@ int fx_blur_reach(const struct blur_data *kernel) {
 }
 
 bool fx_draw_blur(const struct fx_blur_job *job) {
+	if (!works(&programs.last)) { /* it gets its tint before its step */
+		return false;
+	}
 	const struct blur_data *kernel = &job->kernel;
 	int passes = kernel->num_passes;
 	struct wlr_box boxes[FX_MAX_PASSES];

@@ -155,7 +155,79 @@ without blur and the smaller steps of the blur: 33 MiB or 74 MiB.
 
 ## Against other compositors
 
-Not measured yet. The same scene in shale and in sway, on the same card, comes here.
+```sh
+make compare LOWPRIO=0 ARGS="--gpu /dev/dri/renderD129"
+```
+
+About 5 minutes and one idle minute. sway and swayfx are those of nixpkgs in `flake.lock`; the script gets them from the cache.
+Plain shale stands beside sway, and shale with effects beside swayfx. All four run at the same time, headless, each with its own
+runtime folder and a clean environment, and draw in turns. The tiles are a grid of one size, with a floating window of half the
+monitor over the middle and a wallpaper, all from our test client with the same buffers. On NVIDIA the script takes the driver of
+`/run/opengl-driver` itself. It stops when another program computes on the card.
+
+A cell has the fastest turn, and behind `±` how far apart the fastest of the even and of the odd turns are. A difference
+smaller than that is no result. The list at the end has all rows where shale costs more.
+
+| Number | What it is |
+|---|---|
+| Main thread and all threads, ms per frame | CPU time of the compositor for each new content, with the upload of the buffer |
+| GPU, ms per frame | As [above](#what-each-effect-costs-the-gpu). The upload is not in it |
+| Pixels drawn | All that the passes of a frame draw, a pixel each time. The script stops when there are fewer passes than contents |
+| Missed at 144 and 60 Hz | Of a hundred frames, those whose work from the frame event to the next callback was longer than a period. A headless monitor waits for no GPU, so this is the CPU side only: look at the GPU time too |
+| Idle minute | Wakeups of all threads and CPU, with 30 tiles |
+| Memory | PSS of the compositor. What the driver keeps on the card is not in it |
+| To the socket, to its first answer | From the start of the program. A client can connect before the compositor is ready, so the first answer is the number that counts |
+| Key to focus, open a window, key to the Overview | Until another program has the picture with the change. Its copy of the whole monitor is in the number, and is the same work for all. Every window draws before each |
+| Key to focus, the card at rest | The same after 10 seconds without a frame, as after a pause of the user. An RTX 5060 has then lowered the clock of its memory from 14001 to 810 MHz, and all four take 4 to 6 ms longer |
+
+Settings of both, with the same value: border 2, no gaps, no title bars, no Xwayland, no animations; with effects corners 12, opacity 0.9,
+shadow 20 in `#0000007F` without offset, blur of 3 passes and radius 5, noise 0.02, brightness 0.9, contrast 0.9 and saturation 1.1.
+
+**Without a twin:**
+
+- `blur.tiled_backdrop` is `wallpaper` in shale, as swayfx always does for tiles. `blur.strength` has no key in swayfx and is full.
+- `shadows_on_csd` of swayfx is on, because it takes our client for one that draws its own frame. Shale has no such key.
+- A bind of shale is a Lua function (the row `key to focus`) or a command (the row with `shalec`); sway has only commands of its own.
+- The Overview and Lua: sway has neither.
+- At scale 1 sway takes the nearest pixel of a window, shale always a linear mix. In software that is a third more work for each
+  pixel, and with `scale_filter linear` sway takes as long as shale. On the RTX 5060 both take the same time.
+- Our release build is `-O3` with wlroots inside the program. nixpkgs builds sway with `-O2`, `_FORTIFY_SOURCE` and wlroots as a library.
+- sway gets `--unsupported-gpu`, without which it does not start on the driver of NVIDIA.
+- bspwm is not in it: it is for X11, has no headless backend, and draws nothing itself.
+
+Without `--gpu` the software renderer draws a few frames: a test of the script, not a result.
+
+### RTX 5060, 2026-12-24
+
+2560x1440 with 30 tiles and a floating window. shale 0.1.0, sway 1.12, swayfx 0.6.1, all on wlroots 0.20.3. Two numbers are CPU and GPU, ms
+per frame.
+
+| | shale | sway | shale with effects | swayfx |
+|---|---|---|---|---|
+| The floating window draws | 0.90 and 0.010 | 2.2 and 0.010 | 1.7 and 0.055 | 11.4 and 9.3 |
+| 8x16 pixels of it | 0.16 and 0.004 | 0.37 and 0.004 | 0.39 and 0.005 | 9.5 and 9.4 |
+| Every window draws | 6.4 and 0.040 | 8.3 and 0.042 | 6.7 and 0.31 | 20.8 and 11.7 |
+| Memory, MiB | 105 | 106 | 103 | 109 |
+| Wakeups in an idle minute | 0 | 0 | 0 | 0 |
+| Key to focus, ms | 2.8 | 3.2 | 3.0 | 11.6 |
+| Key to focus, the card at rest, ms | 7.8 | 8.4 | 7.8 | 16.6 |
+| Open a window, ms | 19 ±28% | 25 | 25 | 28 |
+| Start to the first answer, ms | 82 | 99 | 82 | 208 |
+
+- With 5 tiles shale and sway take about the same as here, and swayfx 4.5 ms of CPU and 2.3 ms of GPU for the floating window. swayfx
+  opens a window faster there: 21 ms, and shale with effects 25 ms.
+- At 3840x2160 every window takes shale 15 to 16 ms of CPU, sway 18 and swayfx 20 to 32, so all four miss frames at 144 Hz. At 60 Hz only
+  swayfx does, 3 % with 30 tiles. With 5 tiles shale takes more of the GPU than sway for it: 0.090 against 0.072 ms.
+- Both blurs are live (`blur_xray` off, `blur.xray` false) with the settings above. For 8x16 new pixels swayfx draws 21.6 million pixels
+  and shale 640, because shale keeps a blur while what is below it stays the same.
+- The GPU time of swayfx does not follow its pixels: at 3840x2160 it draws more and takes less, 4.3 ms for the floating window. The clock
+  of the card can do that, so take the pixels for the size of the difference, not the ms.
+
+Shale makes its 12 shaders after the first frame, one every 20 ms, about 5 ms each. A window that opens in the first 0.3 s makes those that
+it needs itself: with a blur and a shadow seven, about 35 ms, once.
+
+**Not measured:** other cards and drivers (AMD, Intel), real monitors with scanout and VRR, a real session with real programs, and power.
+Small CPU times change by up to a half from run to run.
 
 ## Compare two builds
 

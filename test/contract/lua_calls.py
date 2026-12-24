@@ -89,9 +89,31 @@ REFUSED = [
     ('command("ok", print)', "command('ok'): there is one with this name already"),
 ]
 
+# What a key runs, and the name that the monitor gets: that of the command when shale runs it itself, else that of the
+# program that is found as shalec, which is not ours here.
+SHALEC = [
+    ('shalec monitor -n in1', 'in1'),
+    (' shalec  monitor\t-n in2 ', 'in2'),
+    ('shalec monitor -n ünï%,:+@=^!', 'ünï%,:+@=^!'),
+    ("shalec monitor -n 'quoted'", 'fake'),
+    ('shalec monitor -n $HOME', 'fake'),
+    ('shalec monitor -n ~/x', 'fake'),
+    ('shalec monitor -n one; true', 'fake'),
+    ('true && shalec monitor -n two', 'fake'),
+    ('shalec query -T >/dev/null', 'fake'),
+    ('shalec watch --once', 'fake'),
+    ('shalec --version', 'fake'),
+    ('shalec', 'fake'),
+]
+
 
 def main():
-    with Session() as session:
+    session = Session()
+    found = session.path/'shalec'
+    found.write_text('#!/bin/sh\nexec "$SHALEC_BIN" monitor -n fake\n')
+    found.chmod(0o755)
+    session.env['PATH'] = f'{session.path}:{session.env["PATH"]}'
+    with session:
         fifo = session.path/'fifo'
         os.mkfifo(fifo)
         folder = session.path/'config/shale'
@@ -164,6 +186,30 @@ def main():
                 wrong.append(f'{code}: {session.config_errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
         assert session.refused('lua', 'call').endswith("no command 'call', there are: ok")
+
+        # A plain shalec command needs no process.
+        def called():
+            return next(iter(session.state().monitors.values()))['name']
+
+        def after_key(want, what):
+            press.tap(F1)
+            if want != 'fake':  # shale has done it when it has the key
+                assert called() == want, f'{what}: {called()}'
+            session.wait(lambda: called() == want, lambda: f'{what}: {want}, not {called()}')
+
+        for command, want in SHALEC:
+            save(f'bind("F1", {json.dumps(command, ensure_ascii=False)})')
+            session.ipc('monitor', '-n', 'before')
+            after_key(want, command)
+        save()
+        session.ipc('wm', '--bind', 'F1', '--', 'shalec', 'monitor', '-n', '$HOME')  # no shell reads it
+        after_key('$HOME', 'wm --bind')
+        session.ipc('wm', '--bind', 'F1', '--', 'shalec', 'node', '-f', 'nothing')
+        press.tap(F1)
+        assert "bind('F1'): " in session.tail(), 'nobody tells why the command failed'
+        save('bind("F1", "shalec wm --unbind F1")')
+        press.tap(F1)
+        assert 'F1' not in session.ipc('wm', '--binds')
 
         # A call can take away the bind that calls it, also in a chain and while the key repeats.
         repeat = '{repeat_delay_ms = 1, repeat_interval_ms = 1}'

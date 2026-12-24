@@ -165,6 +165,7 @@ struct shale_uploads {
 
 	struct wl_list surfaces; /* struct uploading_surface.link */
 	struct wl_listener lost;
+	struct wl_event_source *shaders;  /* runs until all are made */
 	struct wl_event_source *recovery; /* runs while there is no renderer that works */
 	uint32_t recovery_ms;		  /* of the last try */
 	unsigned refusals;

@@ -102,6 +102,9 @@ def places(home):
     session.ipc('node', of('stuck')[0], '-g', 'sticky=on')
     want = [w for w in windows(session) if w[0] != 'question']
     wait_saved(session, home, 6, 'the file')
+    # On a slow machine the first save comes before the last change.
+    session.wait(lambda: session.query('-T') and time.sleep(.1) is None and any('sticky' in line for line in home.saved()),
+                 'the last change in the file')
     crash(session)
     with home.session() as session:
         session.wait(lambda: time.sleep(.1) is None and session.query('-T') and len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')

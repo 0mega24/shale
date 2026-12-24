@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim for make bench ARGS=--effects. For each render pass it writes one
- * line to $GPU_TIME_FILE: the GPU time in ns, and the pixels that the pass drew, those of the blur
- * steps too. A clear is not in the pixels. A line comes with the next pass, when the GPU has the
- * answer.
+/* LD_PRELOAD shim for make bench ARGS=--effects and make compare: for shale, sway and swayfx. Once
+ * the file $GPU_TIME_FILE is there, it gets one line for each render pass: the GPU time in ns, and
+ * the pixels that the pass drew, those of the blur steps too. A clear is not in the pixels. A line
+ * comes with the next pass, when the GPU has the answer.
  *
  * A pass begins with glViewport and ends with glFlush, or with a fence for explicit sync. The blur
  * sets the viewport again in the middle of one. */
@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -40,10 +41,9 @@ static double box_pixels;     /* of the box that the next draw is a part of */
 static double monitor_pixels;
 static const GLfloat *corners;
 
-static void start(void) {
+static void start(const char *path) {
 	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
-	const char *path = getenv("GPU_TIME_FILE");
-	out = path != NULL ? fopen(path, "w") : NULL;
+	out = fopen(path, "w");
 	if (out == NULL || extensions == NULL ||
 	    strstr(extensions, "GL_EXT_disjoint_timer_query") == NULL) {
 		fprintf(stderr, "gpu_time: no file, or no GL_EXT_disjoint_timer_query\n");
@@ -66,11 +66,12 @@ static void pass_end(void) {
 void glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
 	NEXT(glViewport);
 	next(x, y, width, height);
-	if (in_pass) {
+	const char *path = getenv("GPU_TIME_FILE");
+	if (in_pass || (out == NULL && (path == NULL || access(path, F_OK) != 0))) {
 		return;
 	}
 	if (out == NULL) {
-		start();
+		start(path);
 	} else {
 		GLuint64 ns = 0;
 		GLint disjoint = 0;

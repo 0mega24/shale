@@ -17,10 +17,13 @@
  * height 0 over all of it; again: another keyboard mode.
  * - layer NAME LAYER HEIGHT bar: 32 rows are opaque and keep the windows away, the next 32 are a
  * glass, and the rest is transparent.
+ * - layer NAME background 0 wall: a wallpaper in a darker grey than the windows.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
  * cursor of a terminal.
+ * - play NAME COUNT RATE [blink]: COUNT frames, each at the callback of the one before, from two
+ * buffers that are ready before. Says played NAME MISSED: how many frames came too late for RATE.
  * - commit NAME: a commit with nothing new.
  * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
  * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
@@ -34,7 +37,7 @@
  * - lock, unlock: a session lock with a surface on each monitor. Says locked, or lock-finished.
  * - capture NAME: a capture session of any window, frame after frame. Says captured NAME.
  * - look OUTPUT|WINDOW X Y W H: the color of this part of the picture. Says look OUTPUT RRGGBB, or
- * mixed.
+ * mixed. A capture with another number of bits than 8 for a color gives the bytes of the pixel.
  * - watch OUTPUT X Y W H: the same for each new picture. Says watch OUTPUT RRGGBB when it changes.
  */
 #define _GNU_SOURCE
@@ -43,6 +46,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
@@ -84,7 +88,7 @@ struct capture {
 	uint32_t *pixels; /* of buffer, for look */
 	int area[4];
 	bool watches;
-	char seen[8]; /* what watch said last */
+	char seen[20]; /* what watch said last */
 	struct ext_image_copy_capture_session_v1 *session;
 };
 
@@ -114,10 +118,35 @@ void *must(void *object) {
 	return object;
 }
 
+/* A capture has the format that the driver of the server reads fastest: NVIDIA gives 3 bytes. */
+static int bytes_per_pixel(uint32_t format) {
+	switch (format) {
+	case WL_SHM_FORMAT_RGB565:
+	case WL_SHM_FORMAT_RGBX4444:
+	case WL_SHM_FORMAT_RGBA4444:
+	case WL_SHM_FORMAT_RGBX5551:
+	case WL_SHM_FORMAT_RGBA5551:
+		return 2;
+	case WL_SHM_FORMAT_RGB888:
+	case WL_SHM_FORMAT_BGR888:
+		return 3;
+	case WL_SHM_FORMAT_BGR161616:
+	case WL_SHM_FORMAT_BGR161616F:
+		return 6;
+	case WL_SHM_FORMAT_XBGR16161616:
+	case WL_SHM_FORMAT_ABGR16161616:
+	case WL_SHM_FORMAT_XBGR16161616F:
+	case WL_SHM_FORMAT_ABGR16161616F:
+		return 8;
+	default:
+		return 4;
+	}
+}
+
 /* A new buffer of one color; the server keeps the memory until it releases it. */
 static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uint32_t **map,
 				     int grey) {
-	int size = width * height * 4;
+	int stride = width * bytes_per_pixel(format), size = stride * height;
 	int fd = memfd_create("shale-test", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, size) != 0) {
 		fail("no buffer of %dx%d", width, height);
@@ -131,7 +160,7 @@ static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uin
 	}
 	struct wl_shm_pool *pool = wl_shm_create_pool(must(shm), fd, size);
 	struct wl_buffer *buffer =
-	    wl_shm_pool_create_buffer(pool, 0, width, height, width * 4, format);
+	    wl_shm_pool_create_buffer(pool, 0, width, height, stride, format);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return buffer;
@@ -168,9 +197,10 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 	}
 	int stride = width + 2 * margin, cursor = margin + 40;
 	uint32_t *pixels;
-	struct wl_buffer *buffer = make_buffer(
-	    stride, height + 2 * margin,
-	    w->no_alpha ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+	struct wl_buffer *buffer =
+	    make_buffer(stride, height + 2 * margin,
+			w->no_alpha ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888, &pixels,
+			w->wall ? 0x40 : 0x80);
 	for (int i = 0; w->no_alpha && i < stride * (height + 2 * margin); i++) {
 		int row = i / stride;
 		pixels[i] = !w->bar ? 0x808080 : row < 32 ? 0xff808080 : row < 64 ? 0x40202020 : 0;
@@ -489,6 +519,7 @@ static bool cmd_layer(int argc, char **argv) {
 				  (height > 0 ? 0 : ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM));
 		zwlr_layer_surface_v1_set_size(w->layer, 0, height);
 		w->bar = w->no_alpha = argc > 4 && strcmp(argv[4], "bar") == 0;
+		w->wall = argc > 4 && strcmp(argv[4], "wall") == 0;
 		zwlr_layer_surface_v1_set_exclusive_zone(w->layer, w->bar ? 32 : (int32_t)height);
 	}
 	const char *keyboard = argc > 4 ? argv[4] : "none";
@@ -595,6 +626,55 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	wl_callback_add_listener(wl_surface_frame(drawn_surface(w)), &frame_listener,
 				 must(strdup(w->name)));
 	window_draw(w, blinks);
+	return true;
+}
+
+static void play_next(void *data, struct wl_callback *callback, uint32_t time);
+
+static const struct wl_callback_listener play_listener = {.done = play_next};
+
+static void play_next(void *data, struct wl_callback *callback, UNUSED uint32_t time) {
+	struct window *w = data;
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	double ms = (double)now.tv_sec * 1e3 + (double)now.tv_nsec / 1e6;
+	if (callback != NULL) {
+		wl_callback_destroy(callback);
+		/* A headless monitor waits whole milliseconds after each commit, so what is left of
+		 * the time is work. On a real one, work longer than a period misses a frame. */
+		int waits = 1000 / w->rate;
+		w->missed += (int)((ms - w->played_at - waits) * w->rate / 1000);
+	}
+	w->played_at = ms;
+	if (w->plays-- == 0) {
+		say("played %s %d", w->name, w->missed);
+		wl_buffer_destroy(w->pictures[0]);
+		wl_buffer_destroy(w->pictures[1]);
+		return;
+	}
+	wl_callback_add_listener(wl_surface_frame(w->surface), &play_listener, w);
+	wl_surface_attach(w->surface, w->pictures[w->plays % 2], 0, 0);
+	wl_surface_damage(w->surface, w->blinks ? 40 : 0, w->blinks ? 40 : 0,
+			  w->blinks ? 8 : INT32_MAX, w->blinks ? 16 : INT32_MAX);
+	wl_surface_commit(w->surface);
+}
+
+static bool cmd_play(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	int width = w->drawn_width & ~7, height = w->drawn_height;
+	for (int i = 0; i < 2; i++) {
+		uint32_t *pixels;
+		w->pictures[i] = make_buffer(width, height, WL_SHM_FORMAT_XRGB8888, &pixels, 0x80);
+		for (int y = 40; i > 0 && y < 56; y++) {
+			memset(pixels + (ptrdiff_t)y * width + 40, 0xff, 8 * sizeof(*pixels));
+		}
+		munmap(pixels, (size_t)width * (size_t)height * sizeof(*pixels));
+	}
+	w->plays = atoi(argv[2]);
+	w->rate = atoi(argv[3]);
+	w->blinks = argc > 4;
+	w->missed = 0;
+	play_next(w, NULL, 0);
 	return true;
 }
 
@@ -771,19 +851,23 @@ static void capture_next(struct capture *c);
 
 static void look(struct capture *c) {
 	const int *area = c->area;
-	uint32_t first = c->pixels[area[1] * c->width + area[0]] & 0xffffff;
+	int size = bytes_per_pixel(c->format);
+	int used = size == 4 ? 3 : size; /* not the alpha */
+	const uint8_t *all = (const uint8_t *)c->pixels;
+	const uint8_t *first = all + (ptrdiff_t)(area[1] * c->width + area[0]) * size;
 	bool mixed = false;
 	for (int y = area[1]; y < area[1] + area[3]; y++) {
 		for (int x = area[0]; x < area[0] + area[2]; x++) {
-			mixed = mixed || (c->pixels[y * c->width + x] & 0xffffff) != first;
+			const uint8_t *pixel = all + (ptrdiff_t)(y * c->width + x) * size;
+			mixed = mixed || memcmp(pixel, first, (size_t)used) != 0;
 		}
 	}
-	if (c->format == WL_SHM_FORMAT_XBGR8888 || c->format == WL_SHM_FORMAT_ABGR8888) {
-		first = (first & 0xff) << 16 | (first & 0xff00) | first >> 16;
-	}
-	char color[8] = "mixed";
-	if (!mixed) {
-		snprintf(color, sizeof(color), "%06x", first);
+	bool red_first = c->format == WL_SHM_FORMAT_XBGR8888 ||
+			 c->format == WL_SHM_FORMAT_ABGR8888 || c->format == WL_SHM_FORMAT_BGR888;
+	char color[sizeof(c->seen)] = "mixed";
+	for (int i = 0; i < used && !mixed; i++) {
+		int byte = used == 3 && !red_first ? 2 - i : i;
+		snprintf(color + (ptrdiff_t)i * 2, 3, "%02x", first[byte]);
 	}
 	if (c->watches) {
 		if (strcmp(c->seen, color) != 0) {
@@ -794,7 +878,7 @@ static void look(struct capture *c) {
 		return;
 	}
 	say("look %s %s", c->name, color);
-	munmap(c->pixels, (size_t)c->width * (size_t)c->height * 4);
+	munmap(c->pixels, (size_t)c->width * (size_t)c->height * (size_t)size);
 	wl_buffer_destroy(c->buffer);
 	ext_image_copy_capture_session_v1_destroy(c->session);
 	free(c);
@@ -1005,7 +1089,7 @@ static void wm_base_ping(UNUSED void *data, struct xdg_wm_base *base, uint32_t s
 static const struct xdg_wm_base_listener wm_base_listener = {.ping = wm_base_ping};
 
 static void registry_global(UNUSED void *data, struct wl_registry *registry, uint32_t name,
-			    const char *interface, UNUSED uint32_t version) {
+			    const char *interface, uint32_t version) {
 	const struct {
 		const struct wl_interface *interface;
 		uint32_t version;
@@ -1030,8 +1114,9 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	};
 	for (size_t i = 0; i < sizeof(globals) / sizeof(globals[0]); i++) {
 		if (strcmp(interface, globals[i].interface->name) == 0) {
-			*globals[i].object = wl_registry_bind(registry, name, globals[i].interface,
-							      globals[i].version);
+			*globals[i].object = wl_registry_bind(
+			    registry, name, globals[i].interface,
+			    version < globals[i].version ? version : globals[i].version);
 		}
 	}
 	input_global(registry, name, interface);
@@ -1108,7 +1193,7 @@ static const struct command commands[] = {
     {"token", 3, cmd_token},	 {"size", 4, cmd_size},	      {"take", 4, cmd_take},
     {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
     {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
-    {"reach", 3, cmd_reach},
+    {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},
 };
 
 static bool run_command(int argc, char **argv) {

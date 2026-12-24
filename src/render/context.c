@@ -22,6 +22,7 @@
 
 #define GIVE_BACK (16 << 20)
 #define RECOVERY_MS 1000 /* between two tries */
+#define SHADER_MS 20	 /* between two shaders: a frame fits */
 #define ASK_MS 100	 /* so long a client has another size */
 
 struct uploading_surface {
@@ -166,6 +167,16 @@ static void new_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.destroy, &entry->destroy);
 }
 
+/* All at once would hold up the first answer to a client, and the first window with a blur would
+ * miss frames for its shaders. */
+static int make_shader(void *data) {
+	struct shale_server *server = data;
+	if (eglGetCurrentContext() != EGL_NO_CONTEXT && fx_draw_make_next()) {
+		wl_event_source_timer_update(server->uploads.shaders, SHADER_MS);
+	}
+	return 0;
+}
+
 /* A GPU that comes or goes takes the context away, so each drawn frame looks. */
 void shale_context_keep(struct shale_server *server) {
 	struct wlr_renderer *renderer = fx_get_renderer(server->renderer);
@@ -175,6 +186,7 @@ void shale_context_keep(struct shale_server *server) {
 	struct wlr_egl *egl = wlr_gles2_renderer_get_egl(renderer);
 	eglMakeCurrent(wlr_egl_get_display(egl), EGL_NO_SURFACE, EGL_NO_SURFACE,
 		       wlr_egl_get_context(egl));
+	wl_event_source_timer_update(server->uploads.shaders, SHADER_MS);
 }
 
 bool shale_context_works(struct wlr_output *output) {
@@ -406,6 +418,8 @@ static void handle_lost(struct wl_listener *listener, void *data) {
 
 void shale_context_init(struct shale_server *server) {
 	wl_list_init(&server->uploads.surfaces);
+	server->uploads.shaders = wl_event_loop_add_timer(
+	    wl_display_get_event_loop(server->wl_display), make_shader, server);
 	server->uploads.lost.notify = handle_lost;
 	wl_signal_add(&server->renderer->events.lost, &server->uploads.lost);
 	server->uploads.new_surface.notify = new_surface;
@@ -415,6 +429,7 @@ void shale_context_init(struct shale_server *server) {
 void shale_context_finish(struct shale_server *server) {
 	wl_list_remove(&server->uploads.new_surface.link);
 	wl_list_remove(&server->uploads.lost.link);
+	wl_event_source_remove(server->uploads.shaders);
 	if (server->uploads.recovery != NULL) {
 		wl_event_source_remove(server->uploads.recovery);
 	}

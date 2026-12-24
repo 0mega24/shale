@@ -200,6 +200,8 @@ const struct wlr_drm_format *fx_light_format(struct wlr_renderer *renderer);
 /* After a reset of the GPU: one of ours works with a new renderer of wlroots, and who has its
  * address keeps it. All textures are gone. False: there is none yet, and it is as it was. */
 bool fx_renderer_replace(struct wlr_renderer *renderer, struct wlr_backend *backend);
+/* Makes one more of the usual shaders, in the current context. False: there is none left. */
+bool fx_draw_make_next(void);
 
 struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, double ly,
 					double *nx, double *ny);

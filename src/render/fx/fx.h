@@ -124,8 +124,7 @@ struct fx_renderer {
 	struct wlr_renderer base;
 	struct wlr_renderer *inner;
 	struct wl_listener lost;
-	bool ready, failed; /* the shaders */
-	uint32_t resets;    /* the names of GL from before the last one are gone */
+	uint32_t resets; /* the names of GL from before the last one are gone */
 };
 
 struct fx_renderer *fx_renderer_from(struct wlr_renderer *renderer);
@@ -143,7 +142,8 @@ struct wlr_buffer *fx_cursor_drawn(struct wlr_buffer *base);
 bool fx_cursor_copy(struct wlr_buffer *base);
 
 /* --- draw.c */
-bool fx_draw_init(void);
+void fx_draw_reset(void);
+extern bool fx_draw_failed; /* a shader does not work: no more effects */
 /* Leaves of the region what the rectangle colors, and a little more at the corners. */
 void fx_draw_keep_box(const struct fx_view *view, const struct fx_rect *fx,
 		      pixman_region32_t *region);
