@@ -112,6 +112,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A window that is a tile for a moment and floats again has the size that its client draws, as a terminal with its cells.
 - The cards of the open Overview move to their new places. Now and then they jumped there.
 - The border of a floating window and of one in the scratchpad fits what its client drew, as a terminal with its cells, also after a small resize. The edges that a resize does not move stay where they are.
+- A floating window stays on a monitor when a command moves it or its client makes it smaller, and one that shows only a corner belongs to a monitor with that corner. The focus went out of sight with it.
 
 ### Security
 

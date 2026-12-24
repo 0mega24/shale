@@ -252,6 +252,10 @@ shale_id shale_monitor_next_placed(struct shale_server *server, shale_id after, 
 /* NOLINTEND(bugprone-macro-parentheses) */
 shale_id shale_monitor_at(struct shale_server *server, double lx, double ly);
 void shale_monitor_press(struct shale_server *server, double lx, double ly);
+/* The part of the box on home, also while that is away, or else on the first monitor that has one.
+ * Empty: on none. */
+struct wlr_box shale_monitor_visible_part(struct shale_server *server, shale_id home,
+					  struct wlr_box box);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box);
 shale_id shale_toplevel_monitor(struct shale_server *server, struct shale_toplevel *toplevel);

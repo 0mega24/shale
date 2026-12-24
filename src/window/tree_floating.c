@@ -255,6 +255,16 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	struct wlr_box box = toplevel->box;
 	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
 	shale_id m = shale_monitor_at(server, x, y);
+	if (m == 0) { /* its middle is on none: it leaves its monitor when no part is there */
+		shale_id home = shale_toplevel_monitor(server, toplevel);
+		struct wlr_box part = shale_monitor_visible_part(server, home, box);
+		x = part.x + part.width / 2.0;
+		y = part.y + part.height / 2.0;
+		m = wlr_box_empty(&part) ? 0 : shale_monitor_at(server, x, y);
+		if (m == 0 || m == home) {
+			return;
+		}
+	}
 	shale_id d = shale_subspace_at(server, x, y);
 	d = d != 0 ? d : shale_placement_open_blank(server, m);
 	if (d == 0 || shale_subspace_monitor(server, d) != m) {
