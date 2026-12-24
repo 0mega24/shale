@@ -157,6 +157,9 @@ struct shale_server {
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
 	struct wl_list feedbacks; /* shale_feedback.link */
+
+	/* The monitor where the user is. In the middle of a command core can be ahead of it. While
+	 * all monitors are away it stays. */
 	shale_id mon;
 
 	struct shale_model model;	 /* only src/window/placement.c and tree.c change it */

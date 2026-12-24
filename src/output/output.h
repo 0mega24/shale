@@ -242,7 +242,6 @@ void shale_mirror_overlap_reconcile(struct shale_server *server);
 struct shale_output *shale_monitor_output(const struct shale_server *server, shale_id m);
 shale_id shale_focused_monitor(struct shale_server *server);
 shale_id shale_focused_subspace(struct shale_server *server);
-shale_id shale_monitor_in_direction(struct shale_server *server, shale_id from, enum shale_dir dir);
 /* It is connected, or a subspace waits for it, or all are away and it had the focus last. */
 bool shale_monitor_has_place(const struct shale_server *server, shale_id m);
 /* The ones that have a place, from the top left one on. After 0 comes the first one, or the last
