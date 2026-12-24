@@ -1606,6 +1606,9 @@ FOLLOW = [[
      'key 57; node b -g sticky=off', 'b s'),
     ('the window goes to the other monitor', 'one', 'fingers .6 900; node b -w side; is_ b visible True; fake swipe end 1200; '
      'node b -w two', 'b s'),
+    ('a command focuses a window right after it', 'one', 'fingers .6 900; fake swipe end 1200; node a -f', 'a s'),
+    ('a command focuses its workspace', 'one', 'fingers .6 900; fake swipe end 1200; ipc subspace -f one', 'a s'),
+    ('a command focuses the other monitor', 'one', 'fingers .6 900; fake swipe end 1200; ipc monitor HEADLESS-2 -f', 's b'),
     ('fast, and then a rest', 'one', 'fingers .05 20; fingers .1 40; fake swipe end 400', 'a s'),
     ('far and back', 'one', 'fingers .8 500; fingers .2 1500; picture .2 a b; fake swipe end 1700', 'a s'),
     ('it draws while it is still beside its monitor', 'one', 'fingers .2 900; b: draw b; edge a -256; fake swipe end 1200', 'a s'),

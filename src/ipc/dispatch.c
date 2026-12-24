@@ -164,6 +164,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 		}
 		switch (act->kind) {
 		case NACT_FOCUS: {
+			shale_workspace_swipe_finish(server); /* its end would undo this */
 			struct shale_part part = ipc_selector_resolve_node(server, &act->sel);
 			if (part.id == 0) {
 				return resp_err("no matching node to focus");
@@ -760,6 +761,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			if (target == 0) {
 				return resp_err("no such monitor");
 			}
+			shale_workspace_swipe_finish(server); /* its end takes the focus back */
 			if (!shale_focus_monitor(server, target)) {
 				return resp_err("monitor has no output");
 			}

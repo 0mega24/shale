@@ -114,6 +114,7 @@ bool shale_subspace_show(struct shale_server *server, shale_id d) {
 }
 
 bool shale_focus_subspace(struct shale_server *server, shale_id d) {
+	shale_workspace_swipe_finish(server); /* its end would undo this */
 	bool focused = shale_subspace_shown(server, d) &&
 		       server->mon == shale_subspace_monitor(server, d) &&
 		       shale_focused_subspace(server) == d;
