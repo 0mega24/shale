@@ -175,6 +175,14 @@ class Desk(Session):
         self.hand('sync')
         self.hand('take', name, width, height)
 
+    def hold(self, name):
+        """The client does not answer, until it is let go."""
+        self.hand('freeze', name)
+
+    def let(self, name):
+        self.hand('thaw', name)
+        self.settle()
+
     def drag(self, name, monitor):
         """The user drags the window to the top left part of the monitor."""
         box, there = self.state().windows[self.ids()[name]]['box'], next(m['box'] for m in self.stream.monitors.values() if m['name'] == monitor)
@@ -340,6 +348,12 @@ ALONE = [
     ('a client that only rounds the smaller size of the other monitor has its own one at home',
      'open n3 web; node n3 -t floating; box n3 1762 216 956 648; size n3 1800 1000; box n3 1338 38 1804 1004; go 3; box n3 2 0 1276 720; '
      'come desk side tv; box n3 1338 38 1804 1004; close n3'),
+    ('a client that answers a resize when no monitor is left: the window stays where it was, not on the first one of its list',
+     'open n4 web; node n4 -t floating; go 3; node n4 -v 100 50; hold n4; node n4 -z right -48 0; box n4 262 86 908 648; go 1; let n4; come laptop; box n4 262 86 908 648; '
+     'come desk side tv; close n4'),
+    ('also when one is left that its workspace does not go to',
+     'open n5 game; node n5 -t floating; go 2; node n5 -v 100 50; hold n5; node n5 -z right -48 0; box n5 2022 374 588 432; go 1; let n5; come desk; box n5 2022 374 588 432; '
+     'come side tv; close n5'),
     ('a size that the client takes as it gets the focus is its own one',
      'open n3 web; node n3 -t floating; box n3 1762 216 956 648; go 3; node a-laptop -f; take n3 800 600 n3; box n3 238 58 804 604; '
      'come desk side tv; box n3 1838 238 804 604'),

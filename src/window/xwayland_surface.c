@@ -368,9 +368,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	box.width += 2 * bw;
 	box.height += 2 * bw;
 	shale_id home = shale_toplevel_monitor(toplevel->server, toplevel);
-	if (home != 0) {
-		shale_monitor_keep_reachable(toplevel->server, home, &box);
-	}
+	shale_monitor_keep_reachable(toplevel->server, home, &box);
 	shale_placement_set_box(toplevel, box);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	if (shale_subspace_shown(toplevel->server, shale_toplevel_subspace(toplevel))) {

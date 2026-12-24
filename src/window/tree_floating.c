@@ -253,13 +253,11 @@ void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box)
 
 struct wlr_box shale_floating_keep_reachable(struct shale_toplevel *toplevel, struct wlr_box box) {
 	shale_id home = shale_toplevel_monitor(toplevel->server, toplevel);
-	if (home != 0) {
-		const struct wlr_box drawn = shale_placement_drawn_box(toplevel, box);
-		struct wlr_box kept = drawn;
-		shale_monitor_keep_reachable(toplevel->server, home, &kept);
-		box.x += kept.x - drawn.x;
-		box.y += kept.y - drawn.y;
-	}
+	const struct wlr_box drawn = shale_placement_drawn_box(toplevel, box);
+	struct wlr_box kept = drawn;
+	shale_monitor_keep_reachable(toplevel->server, home, &kept);
+	box.x += kept.x - drawn.x;
+	box.y += kept.y - drawn.y;
 	return box;
 }
 

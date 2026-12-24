@@ -181,6 +181,10 @@ struct wlr_box shale_monitor_visible_part(struct shale_server *server, shale_id 
 }
 
 void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box) {
+	/* While its own monitor is away the box is for another one, or none is left. */
+	if (!shale_monitor_live(server, home)) {
+		return;
+	}
 	struct wlr_box part = shale_monitor_visible_part(server, home, *box);
 	if (!wlr_box_empty(&part)) {
 		return;
