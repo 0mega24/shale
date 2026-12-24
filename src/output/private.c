@@ -276,14 +276,15 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	take_out(&output->server->scene->tree.node, SHALE_PUBLIC);
 	bool ok =
 	    shale_output_match_swapchain(wo, &output->behind_swapchain, wo->width, wo->height) &&
-	    fx_scene_output_build_picture(output->scene_output,
-					  &(struct fx_picture){
-					      .swapchain = output->behind_swapchain,
-					      .region = &region,
-					      .damage = &output->private_damage,
-					      .changed = &changed,
-					  },
-					  state);
+	    fx_scene_output_build_picture(
+		output->scene_output,
+		&(struct fx_picture){
+		    .swapchain = output->behind_swapchain,
+		    .region = &region,
+		    .damage = output->zoom_frame ? &output->zoom_damage : &output->private_damage,
+		    .changed = &changed,
+		},
+		state);
 	fx_hide_again();
 	shale_zoom_region(output, &changed);
 	pixman_region32_union(&output->private_damage, &output->private_damage, &changed);

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
 and the lock ends it (shale-t26a.16)."""
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -165,6 +167,30 @@ def captures(stage):
     recorder.kill()
     assert stage.look('a', 40, 40, 8, 16) == WHITE and stage.look('a', 50, 40, 30, 60) == GREY, 'the picture of the window'
     stage.ipc('monitor', OTHER, '--mirror', 'off')
+    # A recorder that waits for a change gets each one, and makes the monitor draw nothing (shale-ihjz.9)
+    waits = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], MONITOR, '--damage', '--area', *map(str, mark),
+                              '--frames', '100000'], env=stage.env, stdout=subprocess.PIPE, text=True)
+
+    def waited(color):
+        while (line := waits.stdout.readline()) != f'color {color}\n':
+            assert line, f'the recorder ended before {color}'
+    waited(WHITE)
+    stage.still()
+    for color in GREY, WHITE:
+        stage.do('a: blink a')
+        waited(color)
+        stage.still()
+    for smoothing, place in (0, x + 40), (100, x):  # the view goes with the pointer, at once and by and by
+        before = stage.look(MONITOR, *mark)
+        stage.ipc('config', 'zoom.follow', 'center' if smoothing == 0 else 'edge')
+        stage.ipc('config', 'zoom.smoothing', str(smoothing))
+        stage.move(place + (300 if smoothing else 0), y)
+        stage.until(lambda: stage.look(MONITOR, *mark) != before, 'another part')
+        stage.still()
+        waited(stage.look(MONITOR, *mark))
+    stage.ipc('config', 'zoom.smoothing', '0')
+    waits.kill()
+    waits.wait()
     stage.zoom('off')
     stage.do('a: blink a')
 

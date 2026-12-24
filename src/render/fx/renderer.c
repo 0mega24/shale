@@ -144,13 +144,21 @@ static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_
 	pass->renderer = renderer;
 	pass->output = fx_current;
 	fx_textures_collect();
-	if (pass->output != NULL && pixman_region32_not_empty(&pass->output->sampled)) {
+	if (pass->output != NULL) {
 		/* The scene leaves out the background where an opaque window hides it. */
-		wlr_render_pass_add_rect(inner, &(struct wlr_render_rect_options){
-						    .box = {0, 0, buffer->width, buffer->height},
-						    .color = {0, 0, 0, 1},
-						    .clip = &pass->output->sampled,
-						});
+		pixman_region32_t open;
+		pixman_region32_init(&open);
+		fx_view_rest(&pass->output->view, &open);
+		pixman_region32_union(&open, &open, &pass->output->sampled);
+		if (pixman_region32_not_empty(&open)) {
+			wlr_render_pass_add_rect(inner,
+						 &(struct wlr_render_rect_options){
+						     .box = {0, 0, buffer->width, buffer->height},
+						     .color = {0, 0, 0, 1},
+						     .clip = &open,
+						 });
+		}
+		pixman_region32_fini(&open);
 	}
 	return &pass->base;
 }

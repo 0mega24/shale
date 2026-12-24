@@ -847,6 +847,17 @@ void fx_scene_output_add_drawn(const struct wlr_scene_output *scene_output,
 	}
 }
 
+/* The scene rounds what an opaque node hides to the outside, and what it draws not. So it does not
+ * clear the rest of the screen, and a window that was there would stay. Each frame draws it again.
+ * What the scene tells the monitor of its damage comes from elsewhere. */
+static void draw_rest_again(struct fx_output *output) {
+	pixman_region32_t rest;
+	pixman_region32_init(&rest);
+	fx_view_rest(&output->view, &rest);
+	wlr_damage_ring_add(&output->scene_output->damage_ring, &rest);
+	pixman_region32_fini(&rest);
+}
+
 bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 				 struct wlr_output_state *state,
 				 const struct wlr_scene_output_state_options *options) {
@@ -863,6 +874,7 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 	}
 	pixman_region32_clear(&output->sampled);
 	prepare(output);
+	draw_rest_again(output);
 	set_drawing(output, needs_drawing(scene_output));
 	fx_current = output;
 	bool ok = wlr_scene_output_build_state(scene_output, state, options);
@@ -936,6 +948,12 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 	pixman_region32_union(changed, changed, &output->region);
 	pixman_region32_copy(&output->region, &region);
 	pixman_region32_union(&output->sampled, &output->sampled, changed);
+	pixman_region32_t rest;
+	pixman_region32_init(&rest);
+	fx_view_rest(&output->view, &rest);
+	pixman_region32_intersect(&rest, &rest, &region);
+	pixman_region32_union(&output->sampled, &output->sampled, &rest);
+	pixman_region32_fini(&rest);
 	pixman_region32_copy(&ring->current, &output->sampled);
 	pixman_region32_fini(&region);
 	end_plan(output, nodes);

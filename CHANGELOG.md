@@ -92,6 +92,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Child processes are reaped on every quit path.
 - Lua: a reload builds each `profile()` from the built-in, so a field that `init.lua` no longer
   sets returns to its built-in value.
+- At a scale that does not divide the monitor, its last row and column keep nothing of a window that was there.
+- A zoomed monitor draws only when something changes, also while a program records it.
+- Two monitors with the same EDID: the focus stays where it was when one is plugged in while a text console shows.
 
 ### Security
 

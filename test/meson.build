@@ -368,11 +368,15 @@ if wayland_client.found()
       contract_tests += {'name': 'private_' + part.underscorify(), 'prog': 'contract/private.py', 'args': part.split(), 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
+    if not bundled
+      contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'], 'timeout': 120,
+                         'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO']}
+    endif
     foreach part : ['swaps', 'cases', 'walk']
       contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part], 'bins': devices}
     endforeach
     foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py', 'zoom.py']
-      contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices}
+      contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
     endforeach
     foreach part : bundled ? ['settings'] : ['corners', 'straight', 'pointers', 'edges', 'settings']
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],

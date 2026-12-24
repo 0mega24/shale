@@ -119,7 +119,9 @@ static void end_suspension(struct shale_server *server, const char *identity, co
 		if (strcmp(monitor->port, port) == 0) {
 			return;
 		}
-		same = monitor->id;
+		if (!monitor->by_port) { /* else it is the other of two that look the same */
+			same = monitor->id;
+		}
 	}
 	shale_core_monitor_disconnect(&server->model, same);
 }
