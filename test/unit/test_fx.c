@@ -2,6 +2,7 @@
 /* The handover from the scene of wlroots to our render pass (src/render/fx/handover.c): what it
  * takes from inside wlroots is still so, and without it the windows are drawn plain. */
 #include <drm_fourcc.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/backend/headless.h>
@@ -308,8 +309,119 @@ static void test_limit(struct wlr_scene_output *output, struct wlr_scene *scene)
 	}
 }
 
+/* A bar in the bottom layer can want the blur of the background too, but it lies below the place
+ * where that is made. So it gets the blur of what is below itself. */
+static void test_below_background(struct wlr_scene_output *output, struct wlr_scene *scene) {
+	const struct blur_data before = *fx_blur_kernel();
+	fx_blur_set_kernel((struct blur_data){1, 1, 0, 1, 1, 1});
+	struct wlr_scene_rect *ground = wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
+	struct wlr_scene_blur *bar = wlr_scene_blur_create(&scene->tree, SIZE, WINDOW);
+	struct wlr_scene_optimized_blur *background =
+	    wlr_scene_optimized_blur_create(&scene->tree, SIZE, SIZE);
+	struct wlr_scene_blur *tile = wlr_scene_blur_create(&scene->tree, WINDOW, WINDOW);
+	wlr_scene_node_set_position(&tile->node, 0, WINDOW);
+	wlr_scene_blur_set_should_only_blur_bottom_layer(bar, true);
+	wlr_scene_blur_set_should_only_blur_bottom_layer(tile, true);
+	for (int i = 0; i < 2; i++) {
+		draw(output);
+		CHECK(at(8, 8) == 0x00ff00 && at(8, WINDOW + 8) == 0x00ff00);
+	}
+	wlr_scene_node_destroy(&tile->node);
+	wlr_scene_node_destroy(&background->node);
+	wlr_scene_node_destroy(&bar->node);
+	wlr_scene_node_destroy(&ground->node);
+	fx_blur_set_kernel(before);
+}
+
+static void set_scale(struct wlr_output *output, float scale) {
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_scale(&state, scale);
+	CHECK(wlr_output_commit_state(output, &state));
+	wlr_output_state_finish(&state);
+}
+
+/* Between two pixels a border can cut the blur one pixel larger than its node. That pixel is drawn
+ * too: the ground changes its color each time, so what the texture held before is seen. */
+static void test_edge(struct wlr_scene_output *output, struct wlr_scene *scene) {
+	const struct blur_data before = *fx_blur_kernel();
+	fx_blur_set_kernel((struct blur_data){1, 1, 0, 1, 1, 1});
+	static const float blue[4] = {0, 0, 1, 1};
+	struct wlr_scene_rect *ground = wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
+	struct wlr_scene_tree *window = wlr_scene_tree_create(&scene->tree);
+	struct wlr_scene_tree *inside = wlr_scene_tree_create(window);
+	CHECK(wlr_scene_blur_create(inside, WINDOW, WINDOW) != NULL);
+	struct wlr_scene_rect *border = wlr_scene_rect_create(window, 1, 1, red);
+	fx_tree_set_frame(inside, border);
+	const float scales[] = {1.1f, 1.25f, 1.5f, 1.75f};
+	int wrong = 0;
+	for (int i = 0; i < 4 * 2 * 8; i++) {
+		int width = i / 8 % 2 == 0 ? 1 : 3;
+		set_scale(output->output, scales[i / 16]);
+		wlr_scene_node_set_position(&window->node, i % 8, i % 8);
+		wlr_scene_node_set_position(&inside->node, width, width);
+		wlr_scene_rect_set_size(border, WINDOW + 2 * width, WINDOW + 2 * width);
+		wlr_scene_rect_set_clipped_region(
+		    border, (struct clipped_region){.area = {width, width, WINDOW, WINDOW}});
+		fx_rect_set_color(ground, i % 2 == 0 ? green : blue);
+		draw(output);
+		for (int k = 0; k < SIZE * SIZE; k++) {
+			uint32_t color = frame[k] & 0xffffff;
+			wrong += color != 0xff0000 && color != (i % 2 == 0 ? 0x00ff00U : 0x0000ffU);
+		}
+	}
+	printf("%d pixels at the edge of a blur are not drawn\n", wrong);
+	CHECK(wrong == 0);
+	set_scale(output->output, 1);
+	wlr_scene_node_destroy(&window->node);
+	wlr_scene_node_destroy(&ground->node);
+	fx_blur_set_kernel(before);
+}
+
+/* The noise in the blur: as strong as blur.noise says, as much above as below, and without stripes.
+ */
+static void test_noise(struct wlr_scene_output *output, struct wlr_scene *scene) {
+	const struct blur_data before = *fx_blur_kernel();
+	struct blur_data kernel = {1, 1, .2f, 1, 1, 1};
+	fx_blur_set_kernel(kernel);
+	struct wlr_scene_rect *ground =
+	    wlr_scene_rect_create(&scene->tree, SIZE, SIZE, (float[4]){.4f, .4f, .4f, 1});
+	struct wlr_scene_blur *blur = wlr_scene_blur_create(&scene->tree, SIZE, SIZE);
+	draw(output);
+	double off[SIZE][SIZE], sum = 0, square = 0, right = 0, below = 0, rows = 0, columns = 0;
+	for (int y = 0; y < SIZE; y++) {
+		for (int x = 0; x < SIZE; x++) {
+			off[y][x] = (int)(at(x, y) & 0xff) - 102;
+			sum += off[y][x];
+			square += off[y][x] * off[y][x];
+		}
+	}
+	for (int y = 0; y < SIZE; y++) {
+		double row = 0, column = 0;
+		for (int x = 0; x < SIZE; x++) {
+			right += off[y][x] * off[y][(x + 1) % SIZE];
+			below += off[y][x] * off[(y + 1) % SIZE][x];
+			row += off[y][x];
+			column += off[x][y];
+		}
+		rows += row * row;
+		columns += column * column;
+	}
+	const double spread = sqrt(square / (SIZE * SIZE)), want = .2 * 255 / sqrt(12);
+	printf("noise: mean %.2f, spread %.2f of %.2f, right %.3f, below %.3f, rows %.2f, columns "
+	       "%.2f\n",
+	       sum / (SIZE * SIZE), spread, want, right / square, below / square, rows / square,
+	       columns / square);
+	CHECK(fabs(sum / (SIZE * SIZE)) < .7 && fabs(spread - want) < .5);
+	CHECK(fabs(right / square) < .07 && fabs(below / square) < .07);
+	CHECK(rows / square < 1.6 && columns / square < 1.6); /* 1 is chance */
+	wlr_scene_node_destroy(&blur->node);
+	wlr_scene_node_destroy(&ground->node);
+	fx_blur_set_kernel(before);
+}
+
 static void test_without(struct wlr_scene_output *output, struct wlr_scene *scene,
-			 struct wlr_scene_output *other) {
+			 struct wlr_scene_output *other, bool shaders_fail) {
 	wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
 	struct wlr_buffer *blue = color_buffer(0x0000ff, false);
 	struct wlr_scene_buffer *window = wlr_scene_buffer_create(&scene->tree, blue);
@@ -326,8 +438,17 @@ static void test_without(struct wlr_scene_output *output, struct wlr_scene *scen
 	draw(output);
 	CHECK(at(0, 0) == 0xff0000 && at(SIZE - 1, 0) != 0xff0000);
 
-	fx_handover_forget_check();
-	fx_handover_check(other);
+	if (shaders_fail) {
+		struct fx_renderer *renderer = fx_renderer_from(real);
+		renderer->ready = false;
+		renderer->failed = true;
+		draw(output); /* the frame that finds it */
+		renderer->ready = true;
+		renderer->failed = false;
+	} else {
+		fx_handover_forget_check();
+		fx_handover_check(other);
+	}
 	CHECK(!fx_handover_holds);
 	CHECK(shadow->color[3] == 0 && blur->color[3] == 0 && border->color[3] == 0);
 	draw(output);
@@ -337,6 +458,11 @@ static void test_without(struct wlr_scene_output *output, struct wlr_scene *scen
 				: x < WINDOW && y < WINDOW ? 0x0000ff
 							   : 0x00ff00;
 		CHECK(at(x, y) == want);
+	}
+	fx_handover_holds = true;
+	struct wlr_scene_node *node, *next;
+	wl_list_for_each_safe(node, next, &scene->tree.children, link) {
+		wlr_scene_node_destroy(node);
 	}
 	wlr_buffer_drop(blue);
 }
@@ -377,7 +503,11 @@ int main(void) {
 	test_scanout(output, scene);
 	test_gone(output, scene);
 	test_limit(output, scene);
-	test_without(output, scene, changed);
+	test_below_background(output, scene);
+	test_edge(output, scene);
+	test_noise(output, scene);
+	test_without(output, scene, changed, true);
+	test_without(output, scene, changed, false);
 	wlr_scene_node_destroy(&scene->tree.node);
 	wlr_backend_destroy(backend);
 	wlr_allocator_destroy(allocator);

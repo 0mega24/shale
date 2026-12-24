@@ -67,6 +67,8 @@ struct fx_buffer *fx_buffer_from_alpha(const float *alpha);
 void fx_buffer_cut_corners(struct fx_buffer *fx, const pixman_region32_t *opaque);
 /* Runs once, before the first frame. */
 void fx_handover_check(struct wlr_scene_output *output);
+/* From now on windows are drawn without our parts. Not within a frame. */
+void fx_handover_give_up(void);
 /* For the tests: it runs again. */
 void fx_handover_forget_check(void);
 /* The pass that notes for the check what it gets, or NULL. */

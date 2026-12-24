@@ -16,8 +16,9 @@
  * Private too: the texture and the size of a buffer that the scene has let go, what a client waits
  * for, and which outputs show a buffer (nodes.c, draw.c, frame.c).
  *
- * fx_handover_check() tries 1 and 2 before the first frame. When they do not hold, the log says it
- * once and the windows are drawn without these parts. test/unit/test_fx.c checks all four. */
+ * fx_handover_check() tries 1 and 2 before the first frame. When they do not hold, or the shaders
+ * do not compile, the log says it once and the windows are drawn without these parts.
+ * test/unit/test_fx.c checks all four. */
 #include <drm_fourcc.h>
 #include <stdlib.h>
 #include <string.h>
@@ -237,6 +238,19 @@ void fx_node_opaque(struct wlr_scene_node *node, int x, int y, pixman_region32_t
 }
 
 /* --- the check */
+void fx_handover_give_up(void) {
+	fx_handover_holds = false;
+	for (size_t i = 0; i < slot_count(); i++) {
+		if (*slot_at(i) != NULL) {
+			fx_rect_hand_over(*slot_at(i));
+		}
+	}
+	struct fx_buffer *fx;
+	wl_list_for_each(fx, &fx_buffers, link) {
+		fx_buffer_cut_corners(fx, NULL);
+	}
+}
+
 struct check_pass {
 	struct wlr_render_pass base;
 	const struct fx_rect *rect;
@@ -342,14 +356,5 @@ void fx_handover_check(struct wlr_scene_output *output) {
 	shale_log_error("this wlroots does not hand over %s: windows have no round corners, "
 			"borders, shadows and blur",
 			!check.rect_arrived ? "rectangles" : "buffers");
-	fx_handover_holds = false;
-	for (size_t i = 0; i < slot_count(); i++) {
-		if (*slot_at(i) != NULL) {
-			fx_rect_hand_over(*slot_at(i));
-		}
-	}
-	struct fx_buffer *fx;
-	wl_list_for_each(fx, &fx_buffers, link) {
-		fx_buffer_cut_corners(fx, NULL);
-	}
+	fx_handover_give_up();
 }

@@ -158,6 +158,8 @@ struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, 
 					double *nx, double *ny);
 bool fx_scene_output_build_state(struct wlr_scene_output *output, struct wlr_output_state *state,
 				 const struct wlr_scene_output_state_options *options);
+/* Adds what the last frame drew more than its damage, because a blur looks at it. */
+void fx_scene_output_add_drawn(const struct wlr_scene_output *output, pixman_region32_t *region);
 bool fx_scene_output_commit(struct wlr_scene_output *output,
 			    const struct wlr_scene_output_state_options *options);
 /* One of the attach_render_locks of the output is ours: a window has its corners cut. */

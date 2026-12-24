@@ -401,19 +401,20 @@ static void meet_screen(const struct fx_view *view, pixman_region32_t *region) {
 	meet_box(region, region, &(struct wlr_box){0, 0, view->width, view->height});
 }
 
-static void visible_of(const struct fx_view *view, const struct seen_node *seen,
-		       pixman_region32_t *out) {
-	pixman_region32_copy(out, &seen->node->WLR_PRIVATE.visible);
-	fx_view_region(view, out);
-	meet_box(out, out, &seen->box);
-}
-
 /* A border can cut the content one pixel larger than its box. */
 static struct wlr_box with_edge(const struct fx_view *view, struct wlr_box box) {
 	if (floorf(view->scale) != view->scale) {
 		box = (struct wlr_box){box.x - 1, box.y - 1, box.width + 2, box.height + 2};
 	}
 	return box;
+}
+
+static void visible_of(const struct fx_view *view, const struct seen_node *seen,
+		       pixman_region32_t *out) {
+	pixman_region32_copy(out, &seen->node->WLR_PRIVATE.visible);
+	fx_view_region(view, out);
+	struct wlr_box box = with_edge(view, seen->box);
+	meet_box(out, out, &box);
 }
 
 /* --- before a frame */
@@ -806,6 +807,14 @@ static bool needs_drawing(const struct wlr_scene_output *scene_output) {
 	return false;
 }
 
+void fx_scene_output_add_drawn(const struct wlr_scene_output *scene_output,
+			       pixman_region32_t *region) {
+	const struct fx_output *output = output_find(scene_output);
+	if (output != NULL) {
+		pixman_region32_union(region, region, &output->sampled);
+	}
+}
+
 bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 				 struct wlr_output_state *state,
 				 const struct wlr_scene_output_state_options *options) {
@@ -827,6 +836,9 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 	bool ok = wlr_scene_output_build_state(scene_output, state, options);
 	fx_current = NULL;
 	fx_hide_again();
+	if (fx_handover_holds && fx_renderer_from(scene_output->output->renderer)->failed) {
+		fx_handover_give_up(); /* the next frame is right */
+	}
 	if (ok && pixman_region32_not_empty(&output->sampled) &&
 	    (state->committed & WLR_OUTPUT_STATE_DAMAGE) != 0) {
 		pixman_region32_union(&state->damage, &state->damage, &output->sampled);
