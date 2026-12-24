@@ -168,6 +168,13 @@ class Desk(Session):
         """The client takes another size by itself."""
         self.hand('size', name, width, height)
 
+    def take(self, name, width, height, focus):
+        """The client takes another size in the commit that answers a change of the focus."""
+        self.hand('freeze', name)
+        self.node(focus, '-f')
+        self.hand('sync')
+        self.hand('take', name, width, height)
+
     def drag(self, name, monitor):
         """The user drags the window to the top left part of the monitor."""
         box, there = self.state().windows[self.ids()[name]]['box'], next(m['box'] for m in self.stream.monitors.values() if m['name'] == monitor)
@@ -300,6 +307,15 @@ ALONE = [
     ('also a sticky one', 'node n2 -g sticky=on; go 3; size n2 640 480; come desk side tv; box n2 1918 298 644 484; node n2 -g sticky=off'),
     ('also when no monitor is left after that',
      'go 3; size n2 480 400; go 1; come desk laptop side tv; box n2 1998 338 484 404; close n2; go 4; ' + ALL),
+    ('a client that only rounds the smaller size of the other monitor has its own one at home',
+     'open n3 web; node n3 -t floating; box n3 1762 216 956 648; size n3 1800 1000; box n3 1338 38 1804 1004; go 3; box n3 2 0 1276 720; '
+     'come desk side tv; box n3 1338 38 1804 1004; close n3'),
+    ('a size that the client takes as it gets the focus is its own one',
+     'open n3 web; node n3 -t floating; box n3 1762 216 956 648; go 3; node a-laptop -f; take n3 800 600 n3; box n3 397 94 804 604; '
+     'come desk side tv; box n3 1838 238 804 604'),
+    ('also as it loses the focus', 'go 3; node n3 -f; take n3 640 480 a-laptop; come desk side tv; box n3 1918 298 644 484'),
+    ('also a sticky one that answers the focus', 'node n3 -g sticky=on; go 3; node a-laptop -f; take n3 480 400 n3; come desk side tv; '
+     'box n3 1998 338 484 404; close n3'),
     ('a floating window goes to the part under its centre',
      'show laptop/code desk/code; go 3; come side; beside c1 c2; drag f-side laptop; with f-side c1; drag f-side side; node f-side -v -2560 0; '
      'with f-side c2; drag f-side side; go 1; come desk side tv'),

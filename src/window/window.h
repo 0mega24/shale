@@ -68,6 +68,7 @@ struct shale_floating_entry {
 
 	struct wlr_box placed; /* what core said last. Another box is from the user or the client */
 	struct wlr_box placed_on; /* where its monitor was then */
+	struct wlr_box answered;  /* what the client made of it, as a terminal with its cells */
 	bool waits;		  /* its monitor was away since then */
 	shale_id visits; /* the shown subspace that a sticky window of a hidden one is in */
 };
@@ -240,10 +241,10 @@ struct shale_toplevel {
 	int last_synced_content_w;
 	int last_synced_content_h;
 
-	/* The size that the client drew when it answered a configure. */
+	/* The size that the client drew when it answered a configure, and the one asked for. */
 	struct shale_answer {
 		uint32_t serial;
-		struct shale_isize size;
+		struct shale_isize size, asked;
 	} answer;
 
 	int32_t last_tiled_edges_sent;

@@ -558,6 +558,14 @@ static bool cmd_size(int argc, char **argv) {
 	return cmd_draw(argc, argv);
 }
 
+/* The answer to the last configure has another size than that asked for. */
+static bool cmd_take(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	xdg_surface_ack_configure(w->xdg_surface, w->serial);
+	w->frozen = false;
+	return cmd_size(argc, argv);
+}
+
 static bool cmd_flip(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	struct wp_fifo_v1 *fifo = wp_fifo_manager_v1_get_fifo(must(fifo_manager), w->surface);
@@ -1011,7 +1019,8 @@ static const struct command commands[] = {
     {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
     {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
-    {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},	{"gpu", 2, cmd_gpu},
+    {"take", 4, cmd_take},	 {"full", 2, cmd_full},		{"alpha", 3, cmd_alpha},
+    {"gpu", 2, cmd_gpu},
 };
 
 static bool run_command(int argc, char **argv) {

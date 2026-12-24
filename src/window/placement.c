@@ -654,7 +654,8 @@ static void place_box(struct shale_server *server, struct shale_toplevel *toplev
 	}
 	const struct wlr_box *now = &toplevel->box;
 	bool moved = !wlr_box_equal(&box, &entry->placed);
-	bool resized = !wlr_box_equal(now, &entry->placed) && same_centre(now, &entry->placed);
+	bool resized = !wlr_box_equal(now, &entry->placed) &&
+		       !wlr_box_equal(now, &entry->answered) && same_centre(now, &entry->placed);
 	if (toplevel->state != NODE_FULLSCREEN) {
 		shale_placement_note(toplevel, box);
 	}

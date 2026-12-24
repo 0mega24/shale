@@ -32,7 +32,7 @@ static bool toplevel_content_size(struct shale_toplevel *toplevel, struct shale_
 	return true;
 }
 
-static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
+static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel, bool answers) {
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
 	/* An answer to an old size is no wish of the client: the next one is on its way. */
 	if (xdg->scheduled.width != xdg->current.width ||
@@ -77,6 +77,9 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 		}
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
+	if (answers && toplevel->floating_entry != NULL) {
+		toplevel->floating_entry->answered = toplevel->box;
+	}
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
@@ -88,10 +91,17 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	}
 
 	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
+	bool answers = false;
 	if (toplevel->answer.serial != xdg->current.configure_serial) {
+		/* A new focus asks for no size: one that comes with it is the client's own. */
+		struct shale_isize asked = {toplevel->xdg_toplevel->current.width,
+					    toplevel->xdg_toplevel->current.height};
+		answers = asked.width != toplevel->answer.asked.width ||
+			  asked.height != toplevel->answer.asked.height;
 		toplevel->answer = (struct shale_answer){
 		    .serial = xdg->current.configure_serial,
 		    .size = {xdg->geometry.width, xdg->geometry.height},
+		    .asked = asked,
 		};
 	}
 	if (xdg->initial_commit) {
@@ -102,7 +112,8 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		shale_toplevel_configure_first(toplevel);
 	} else if (toplevel->subspace != NULL && toplevel->state == NODE_FLOATING &&
 		   !toplevel->maximized) {
-		resync_floating_box_to_surface_size(toplevel); /* before content_committed */
+		resync_floating_box_to_surface_size(toplevel,
+						    answers); /* before content_committed */
 	}
 }
 
