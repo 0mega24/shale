@@ -309,6 +309,52 @@ def menus(stage):
     assert set(sizes) == {'size menu 160 120', 'size menu 160 121'} and sizes[-1] == 'size menu 160 120', sizes
 
 
+def hidden(stage):
+    """A client hides its menu or its window while shale asks it to draw, and keeps the surface: that one takes no size."""
+    def sizes(client, name):
+        client('sync')
+        return [event for event in client.events if event.startswith(f'size {name} ')]
+
+    bar = stage.start('bar')
+    bar('listen', 'sizes')
+    bar('layer', 'bar', 'top', '30')
+    stage.open('e')
+    stage.do('e: listen sizes; e: draw e')
+    for client, name, show in ((bar, 'menu', 'popup menu bar 100 20 160 120'), (stage.named['e'], 'e', 'open e')):
+        client(*show.split())
+        before = stage.both()
+        for _ in range(10):
+            known = sizes(client, name)
+            stage.reset()
+            stage.do('c: draw c')
+            stage.until(lambda: len(sizes(client, name)) > len(known), f'another size for {name}')
+            client('unmap', name)
+            asked = sizes(client, name)[len(known):]
+            stage.back()
+            client(*show.split())
+            stage.same(before, f'{name} is open again')
+            assert sizes(client, name)[-1] == known[-1], sizes(client, name)
+            if len(asked) == 1:
+                break
+        else:
+            raise AssertionError(f'{name} was never hidden before it got its size back')
+    # The window is hidden before the reset, and the subsurface in it still has its buffer
+    stage.start('g')('open', 'g', 'gtk')
+    stage.do('g: unmap g')
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    # Before version 3 a popup gets one size only
+    stage.env['OLD_XDG_SHELL'] = '1'
+    stage.open('old')
+    stage.do('old: listen sizes; old: popup list old 50 60 200 90')
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    old = stage.named['old']
+    assert len(sizes(old, 'old')) == 2 and len(sizes(old, 'list')) == 1, old.events
+
+
 def lock(stage):
     """The desktop never shows behind a lock whose picture shale has not: its client destroys its buffers."""
     def hidden(what):
@@ -382,4 +428,4 @@ with Card() as stage:
         stage.ipc('monitor', RIGHT, '-f')
         stage.keep('c')
         stage.do('a: blink a')
-        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock, 'menus': menus}[sys.argv[1]](stage)
+        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock, 'menus': menus, 'hidden': hidden}[sys.argv[1]](stage)

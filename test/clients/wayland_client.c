@@ -404,6 +404,9 @@ static bool cmd_popup(int argc, char **argv) {
 	if (argc < 7) {
 		return false;
 	}
+	if (find_window(argv[1]) != NULL) { /* again, after an unmap */
+		return window_map(find_window(argv[1]), argv[1]);
+	}
 	struct xdg_positioner *positioner = xdg_wm_base_create_positioner(must(wm_base));
 	xdg_positioner_set_size(positioner, atoi(argv[5]), atoi(argv[6]));
 	xdg_positioner_set_anchor_rect(positioner, atoi(argv[3]), atoi(argv[4]), 1, 1);
@@ -958,7 +961,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&wl_compositor_interface, 4, (void **)&compositor},
 	    {&wl_subcompositor_interface, 1, (void **)&subcompositor},
 	    {&wl_shm_interface, 1, (void **)&shm},
-	    {&xdg_wm_base_interface, 6, (void **)&wm_base},
+	    {&xdg_wm_base_interface, getenv("OLD_XDG_SHELL") != NULL ? 2 : 6, (void **)&wm_base},
 	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},
 	    {&xdg_wm_dialog_v1_interface, 1, (void **)&dialogs},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},

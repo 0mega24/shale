@@ -261,9 +261,14 @@ static void drop_lost_pictures(struct shale_server *server) {
 	}
 }
 
-static void set_popup_height(struct wlr_xdg_popup *popup, int height) {
-	popup->scheduled.geometry.height = height;
-	wlr_xdg_surface_schedule_configure(popup->base);
+/* The height that shale asks a window or a menu for. Before version 3 a popup gets only one. */
+static int *xdg_height(struct wlr_surface *surface) {
+	struct wlr_xdg_toplevel *toplevel = wlr_xdg_toplevel_try_from_wlr_surface(surface);
+	struct wlr_xdg_popup *popup = wlr_xdg_popup_try_from_wlr_surface(surface);
+	if (popup != NULL && wl_resource_get_version(popup->resource) >= 3) {
+		return &popup->scheduled.geometry.height;
+	}
+	return toplevel != NULL ? &toplevel->scheduled.height : NULL;
 }
 
 /* A client that has destroyed its buffer has the only picture. Xwayland does so after a second, and
@@ -279,15 +284,18 @@ static void ask_to_draw(struct uploading_surface *entry) {
 	struct wlr_session_lock_surface_v1 *lock =
 	    wlr_session_lock_surface_v1_try_from_wlr_surface(root);
 	struct wlr_xdg_toplevel *xdg = wlr_xdg_toplevel_try_from_wlr_surface(root);
-	struct wlr_xdg_popup *popup = wlr_xdg_popup_try_from_wlr_surface(root);
+	struct wlr_xdg_surface *base = wlr_xdg_surface_try_from_wlr_surface(root);
 	struct wlr_xwayland_surface *x11 = wlr_xwayland_surface_try_from_wlr_surface(root);
 	if (x11 != NULL) {
 		shale_xwayland_new_buffer(entry->server, x11);
 	}
-	int height = layer != NULL || lock != NULL		 ? root->current.height
-		     : popup != NULL				 ? popup->scheduled.geometry.height
-		     : xdg != NULL && !xdg->scheduled.fullscreen ? xdg->scheduled.height
-								 : 0;
+	/* A subsurface can have a buffer in a window that its client has hidden. */
+	bool fixed =
+	    base != NULL && (!base->initialized || (xdg != NULL && xdg->scheduled.fullscreen));
+	int *asks = fixed ? NULL : xdg_height(root);
+	int height = layer != NULL || lock != NULL ? root->current.height
+		     : asks != NULL		   ? *asks
+						   : 0;
 	struct uploading_surface *asked;
 	wl_list_for_each(asked, &entry->server->uploads.surfaces, link) {
 		if (asked->surface != root || asked->asked_height != 0 || height == 0) {
@@ -300,10 +308,9 @@ static void ask_to_draw(struct uploading_surface *entry) {
 		} else if (lock != NULL) {
 			wlr_session_lock_surface_v1_configure(lock, (uint32_t)root->current.width,
 							      (uint32_t)height + 1);
-		} else if (popup != NULL) {
-			set_popup_height(popup, height + 1);
 		} else {
-			wlr_xdg_toplevel_set_size(xdg, xdg->scheduled.width, height + 1);
+			*asks = height + 1;
+			wlr_xdg_surface_schedule_configure(base);
 		}
 	}
 }
@@ -311,17 +318,17 @@ static void ask_to_draw(struct uploading_surface *entry) {
 static void right_sizes(struct shale_server *server) {
 	struct uploading_surface *entry;
 	wl_list_for_each(entry, &server->uploads.surfaces, link) {
-		struct wlr_xdg_toplevel *xdg =
-		    wlr_xdg_toplevel_try_from_wlr_surface(entry->surface);
-		/* Another height: shale gave the window a new size in the meantime. */
-		if (entry->asked_height != 0 && xdg != NULL &&
-		    xdg->scheduled.height == entry->asked_height + 1) {
-			wlr_xdg_toplevel_set_size(xdg, xdg->scheduled.width, entry->asked_height);
-		}
-		struct wlr_xdg_popup *popup = wlr_xdg_popup_try_from_wlr_surface(entry->surface);
-		if (entry->asked_height != 0 && popup != NULL &&
-		    popup->scheduled.geometry.height == entry->asked_height + 1) {
-			set_popup_height(popup, entry->asked_height);
+		int *asks = xdg_height(entry->surface);
+		/* Another height: shale gave the window a new size in the meantime. One that its
+		 * client has hidden gets no size now, but wlroots keeps this one for the next time.
+		 */
+		if (entry->asked_height != 0 && asks != NULL && *asks == entry->asked_height + 1) {
+			*asks = entry->asked_height;
+			struct wlr_xdg_surface *base =
+			    wlr_xdg_surface_try_from_wlr_surface(entry->surface);
+			if (base->initialized) {
+				wlr_xdg_surface_schedule_configure(base);
+			}
 		}
 		entry->asked_height = 0;
 	}

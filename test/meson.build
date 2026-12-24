@@ -341,7 +341,7 @@ if wayland_client.found()
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
       contract_tests += {'name': 'cursor_plane', 'prog': 'contract/cursor_plane.py', 'bins': ['WAYLAND_CLIENT_BIN', 'LINEAR_CURSOR_SO', 'GPU_RESET_SO']}
-      foreach part : ['windows', 'states', 'in_between', 'dark', 'no_buffer', 'menus', 'lock']
+      foreach part : ['windows', 'states', 'in_between', 'dark', 'no_buffer', 'menus', 'hidden', 'lock']
         contract_tests += {'name': 'gpu_reset_' + part, 'prog': 'contract/gpu_reset.py', 'args': [part],
                            'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'GPU_RESET_SO'],
                            'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
