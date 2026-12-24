@@ -403,7 +403,7 @@ class Walk:
         if not CELLS or not self.shown():
             return False
         window, node = self.pick()
-        # Four, not three: a recorded window whose width is no multiple of 8 crashes llvmpipe (docs/known-issues.md).
+        # Four, not three: a recorded window whose width is no multiple of 4 crashes llvmpipe (docs/known-issues.md).
         commands = [('node', '-i'), ('subspace', self.subspace(), '--add-void', node), ('node', node, '--split', 'east', '4'),
                     ('node', node, '-p', self.rng.choice(['west', 'south']))]
         if empty := self.empty_cells():

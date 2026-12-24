@@ -51,6 +51,14 @@ one, an issue that says how it went helps, also when all is well.
   window, the popup of an input method and the menu of a program with `xdg_wm_base` below version 3 are not asked when they
   have no buffer: what is below them shows. The Overview closes.
   Tested with a faked loss (`test/support/gpu_reset.c`), not with a crash of a driver.
+- **After sleep the picture can be wrong on NVIDIA** until each window draws again, when the driver does not keep the video
+  memory (`NVreg_PreserveVideoMemoryAllocations`). shale has no code for that. This is read from the sources and not tested.
+- **Without a GPU, recording a window can end shale**, when the width or the height of the window is no multiple of 4. The fault is
+  in the software renderer of Mesa (llvmpipe 26.3.2): it draws in blocks of 4x4 pixels, and wlroots makes its buffers without
+  room for a whole last block (`render/allocator/udmabuf.c`). Record the monitor instead. A monitor needs such a size too, or
+  shale can end without any recording: 1280x720 and 1920x1080 are fine, 1366x768 and 1680x1050 are not. With a GPU nothing of
+  this happens. Repairs are open in [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/5619) and in
+  [Mesa](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46267).
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button
@@ -78,9 +86,7 @@ one, an issue that says how it went helps, also when all is well.
 ## Build and test
 
 - `no DRM FD available`, in a sandbox for example: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
-- The software renderer can crash in Mesa when it records a window whose width is no multiple of 8 pixels: the udmabuf
-  allocator of wlroots does not align the rows, and llvmpipe reads them with aligned instructions. A test that records a
-  window gives it such a width. A height that is no multiple of 4, of the window or of a monitor, crashes it too: llvmpipe
-  works on blocks of 4x4 pixels, and the last ones reach past the end of the buffer.
+- Tests that record a window, or give a monitor another mode, need sizes that are a multiple of 4: the software renderer
+  [can crash](#wlroots-and-drivers) with others.
 - `test/support/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
   function of shale.
