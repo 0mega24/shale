@@ -258,10 +258,11 @@ static void drag(struct shale_server *server) {
 	}
 }
 
-/* On another workspace the window moves there, else its card goes back. */
+/* On another workspace the window moves there, else its card goes back, as without a card here. */
 static void drop(struct shale_server *server, struct shale_overview_card *card) {
 	struct shale_overview_panel *panel =
-	    shale_overview_panel_at(server, server->cursor->x, server->cursor->y);
+	    card != NULL ? shale_overview_panel_at(server, server->cursor->x, server->cursor->y)
+			 : NULL;
 	server->overview.dragging = false;
 	shale_cursor_set_xcursor(server, "default");
 	if (panel != NULL && panel->subspace_id != card->subspace_id) {
@@ -269,6 +270,13 @@ static void drop(struct shale_server *server, struct shale_overview_card *card) 
 		shale_overview_request_rebuild(server);
 	} else if (!shale_overview_arrange(server, true)) {
 		shale_overview_destroy(server);
+	}
+}
+
+void shale_overview_cancel_press(struct shale_server *server) {
+	server->overview.pressed = NULL;
+	if (server->overview.dragging) {
+		drop(server, NULL);
 	}
 }
 

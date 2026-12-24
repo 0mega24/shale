@@ -124,12 +124,40 @@ static struct wlr_scene_tree *layer_scene_parent(struct shale_layer_surface *sur
 	return shale_fx_layer(server, SHALE_FX_TOP);
 }
 
+static bool layer_shell_ready(struct shale_server *server) {
+	return server != NULL && server->layer_surfaces.next != NULL;
+}
+
+static struct shale_layer_surface *exclusive(struct shale_server *s) {
+	if (!layer_shell_ready(s) || s->session_locked) {
+		return NULL;
+	}
+	struct shale_layer_surface *entry, *best = NULL;
+	wl_list_for_each(entry, &s->layer_surfaces, link) {
+		if (!entry->layer_surface->surface->mapped ||
+		    entry->layer_surface->current.keyboard_interactive !=
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE ||
+		    entry->layer_surface->current.layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
+			continue;
+		}
+		if (!best ||
+		    entry->layer_surface->current.layer > best->layer_surface->current.layer) {
+			best = entry;
+		}
+	}
+	return best;
+}
+
 static void place_in_scene(struct shale_layer_surface *surface) {
 	if (surface->scene_layer_surface == NULL || surface->scene_layer_surface->tree == NULL) {
 		return;
 	}
+	/* A focused launcher must remain visible over fullscreen windows. */
+	enum zwlr_layer_shell_v1_layer layer = surface == exclusive(surface->server)
+						   ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY
+						   : surface->layer_surface->current.layer;
 	wlr_scene_node_reparent(&surface->scene_layer_surface->tree->node,
-				layer_scene_parent(surface, surface->layer_surface->current.layer));
+				layer_scene_parent(surface, layer));
 }
 
 /* Capture layer content before unmap so its close animation can outlive the
@@ -152,10 +180,6 @@ static void layer_surface_start_close_snapshot(struct shale_layer_surface *surfa
 					 shale_fx_layer(surface->server, SHALE_FX_FADE),
 					 &surface->scene_layer_surface->tree->node, box_from,
 					 box_to, tracks, 1.0, 0.0, spec->duration_ms, spec->curve);
-}
-
-static bool layer_shell_ready(struct shale_server *server) {
-	return server != NULL && server->layer_surfaces.next != NULL;
 }
 
 /* Reapply rules to mapped layer surfaces after a rule or a setting changed. */
@@ -191,25 +215,6 @@ static struct shale_layer_surface *layer_for_surface(struct shale_server *s,
 	}
 	return NULL;
 }
-static struct shale_layer_surface *exclusive(struct shale_server *s) {
-	if (!layer_shell_ready(s) || s->session_locked) {
-		return NULL;
-	}
-	struct shale_layer_surface *entry, *best = NULL;
-	wl_list_for_each(entry, &s->layer_surfaces, link) {
-		if (!entry->layer_surface->surface->mapped ||
-		    entry->layer_surface->current.keyboard_interactive !=
-			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE ||
-		    entry->layer_surface->current.layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
-			continue;
-		}
-		if (!best ||
-		    entry->layer_surface->current.layer > best->layer_surface->current.layer) {
-			best = entry;
-		}
-	}
-	return best;
-}
 bool shale_layer_takes_keyboard(struct shale_server *server) {
 	struct shale_layer_surface *entry = exclusive(server);
 	return entry != NULL &&
@@ -238,12 +243,7 @@ bool shale_layer_focus_exclusive(struct shale_server *s) {
 	if (!entry) {
 		return false;
 	}
-	/* A focused launcher must remain visible over fullscreen windows. */
-	if (entry->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
-		wlr_scene_node_reparent(
-		    &entry->scene_layer_surface->tree->node,
-		    layer_scene_parent(entry, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY));
-	}
+	place_in_scene(entry);
 	focus_layer(entry);
 	return true;
 }
@@ -317,6 +317,9 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 		    output_for_layer_surface(server, surface->layer_surface) != output) {
 			continue;
 		}
+		/* One that came while there was no monitor belongs to the first that it shows on.
+		 */
+		surface->layer_surface->output = output->wlr_output;
 		struct wlr_box before = layer_current_box(surface);
 		wlr_scene_layer_surface_v1_configure(surface->scene_layer_surface, full_area,
 						     usable_area);

@@ -104,15 +104,13 @@ def targets():
         for device in DEVICES:
             stage.do('ipc overview open')
             stage.forget()
-            if device is pointer:  # a click beside the cards closes it, and only then the pointer is in the window
-                stage.move(*a)
-                stage.press()
-                stage.release()
-                stage.expect('a click beside the cards of the overview', a='enter 10 10')
+            if device is pen:
+                pen(stage, a, '', '')
+                stage.expect('pen in the overview')
+            else:  # a click beside the cards closes it, and only then the pointer is in the window
+                device(stage, a, None, '')
+                stage.expect(f'{device.__name__} beside the cards of the overview', a='enter 10 10')
                 stage.move(*HOME)
-            else:
-                device(stage, a, '', '')
-                stage.expect(f'{device.__name__} in the overview')
             stage.do('ipc overview close')
         stage.forget()
         # A monitor that turns, and one that a fullscreen window fills.
@@ -313,6 +311,8 @@ HOLDS = [
      {'a': 'motion 60 60; focus; selection; press; mapped menu; release; leave; closed menu; unfocus',
       'b': 'unfocus; focus; selection; enter 10 10'}),
     ('the window was moved', 'to b 10 10', {}),
+    ('another button does not end the move', 'hand: modifiers 64; press; press 273; release 273; pointer_by 30 0; release; hand: modifiers 0', {}),
+    ('it was moved again', 'to b 10 10', {}),
     ('back', 'node b -t tiled; to a 50 50', None),
     ('a press gives the focus first: a middle click pastes the selection, which comes with the focus',
      'ipc config focus_follows_pointer false; node b -f; press 274; release 274',
@@ -326,6 +326,9 @@ HOLDS = [
      'to a 50 50; press; to s 90 80; ipc monitor HEADLESS-2 --mirror HEADLESS-1; measure; to a 60 60; release; '
      'ipc monitor HEADLESS-2 --mirror off; measure',
      {'a': 'enter 50 50; focus; selection; press; motion 1370 80; motion 60 60; release', 'b': 'leave; unfocus'}),
+    ('behind the lock too', 'hand: listen pointer; hand: lock; heard hand locked; forget; move 100 100; press; move 1500 200; release',
+     {'hand': 'enter HEADLESS-1 100 100; press HEADLESS-1; motion HEADLESS-1 1500 200; release HEADLESS-1; leave HEADLESS-1; enter HEADLESS-2 220 200'}),
+    ('the session opens', 'hand: unlock', None),
 ]
 
 
@@ -523,6 +526,15 @@ TOUCH = [
      {'a': 'down 7 25 50; closed'}),
     ('a again', 'a: open a', None),
     ('the touch goes on after it', 'finger down 7 a 25 50; finger up 7', {'a': 'down 7 25 50; up 7'}),
+    # The Overview: a finger does what the pointer does
+    ('a finger that shale takes away chooses nothing',
+     'ipc overview open --mode workspaces --filter current-workspace; finger down 7 b 320 360; finger cancel 7', {'s': 'leave'}),
+    ('a tap on a window', 'finger down 7 b 320 360; finger up 7; is_ b focused True', {'b': 'enter 320 360'}),
+    # A layer
+    ('a layer', 'ipc monitor HEADLESS-1 -f; bar: layer bar top 32; rest', None),
+    ('the pen goes on over a window', 'fake pen in .05 .02; fake pen down .05 .02; fake pen move .05 .3; fake pen up .05 .3; fake pen out .05 .3',
+     {'bar': 'pen-in; pen-motion 128 14.3984; pen-motion 128 14.3984; pen-down; pen-motion 128 216; pen-motion 128 216; pen-up; pen-out'}),
+    ('the layer goes', 'bar: close bar; to s 50 50', None),
     ('the devices go away',
      'stylus in a 25 50; fake pad attach; fake pad ring; fake unplug; to a 50 50; press; release',
      {'a': 'pen-in; pen-motion 25 50; pen-out; enter 50 50; press; release', 's': 'leave'}),
@@ -532,6 +544,7 @@ TOUCH = [
 def touch_and_pen():
     with Stage() as stage:
         three(stage, 'pointer', 'touch', 'pen', b=['pointer'])
+        stage.start('bar', 'pen')
         run(stage, TOUCH)
 
 
@@ -619,6 +632,9 @@ GAMES = [
     ('the part moves away from the pointer', 'a: confine a 60 60 20 20; pointer_by 1 0',
      {'a': 'unconfined; relative 1 0; motion 40 30'}),
     ('it ends', 'a: free; pointer_by 1 0', {'a': 'relative 1 0; motion 41 30'}),
+    ('the window moves the part away', 'node a -t floating; settle; to a 100 30; a: confine a 90 20 20 20; node a -v -50 0; settle; pointer_by 1 0',
+     {'a': 'leave; enter 100 30; confined; motion 150 30; unconfined; relative 1 0; motion 151 30', 'b': 'enter 41 30; leave'}),
+    ('it floats no longer', 'a: free; node a -t tiled; to a 40 30', None),
     ('once',
      'to a 30 30; a: confine a 20 20 20 20 once; to b 30 30; node b -f; node a -f; to a 30 30; pointer_by 100 0',
      {'a': 'motion 30 30; confined; motion 39 30; unconfined; motion 30 30; relative 100 0; motion 130 30'}),
@@ -790,8 +806,13 @@ DRAGS = [
     ('a tiles', 'node a -t tiled; ipc monitor HEADLESS-1 -f; a: open tab; to a 50 50',
      None),
     # Of a window
+    ('by finger, before the first motion', 'finger down 7 a 50 50; a: drag a tab; where a tab; finger cancel 7',
+     {'a': 'unfocus tab; focus; down 7 50 50; drag-enter 50 50; drag-cancelled; at 42 42; drag-leave; drag-cancelled; touch-cancel'}),
+    ('the Overview ends it', 'press; a: drag a tab; to b 90 80; ipc overview open; settle; ipc overview close; release; heard b enter b 90 80; to a 50 50',
+     {'a': 'press; leave; drag-cancelled; enter 50 50', 'b': 'drag-enter 90 80; drag-leave; enter 90 80; leave'}),
+    ('back', 'node tab -f; a: drop-source', None),
     ('a window', 'press; a: drag a tab; to s 90 80; where a tab; settle; release',
-     {'a': 'unfocus tab; focus; press; leave; drag-cancelled; at 1362 72; drag-dropped; enter tab 8 8; '
+     {'a': 'unfocus tab; focus; press; leave; at 1362 72; drag-dropped; enter tab 8 8; '
            'drag-finished; drag-cancelled',
       's': 'drag-enter 90 80; drop text/plain; drag-leave'}),
     ('it is where it was dropped', 'where a tab; pointer_by 5 0', {'a': 'at 1362 72; motion tab 13 8'}),
@@ -872,8 +893,15 @@ KEYBOARD = [
      {'a': 'focus; key 48 1; key 48 0', 'bar': 'unfocus'}),
     ('a click on a bar on demand', 'bar: layer bar top 32 demand; move 100 10; press; release; key 48',
      {'a': 'unfocus', 'bar': 'enter 100 10; focus; press; release; key 48 1; key 48 0'}),
+    ('a pen on it', 'node a -f; fake pen in .05 .02; fake pen down .05 .02; fake pen up .05 .02; fake pen out .05 .02; key 48',
+     {'a': 'focus; unfocus', 'bar': 'unfocus; motion 128 14.3984; focus; press; release; key 48 1; key 48 0'}),
+    ('a tap on it', 'node a -f; fake panel HEADLESS-1; fake touch down 7 .1 .02; fake touch up 7; key 48',
+     {'a': 'focus; unfocus', 'bar': 'unfocus; focus; press; release; leave; key 48 1; key 48 0'}),
+    ('a tap on one that knows touch', 'node a -f; card: layer card overlay 32 demand; rest; move 100 10; forget; fake touch down 7 .1 .02; fake touch up 7; '
+     'key 48; card: close card; settle; fake touch down 7 .1 .02; fake touch up 7',
+     {'a': 'unfocus; focus; unfocus', 'bar': 'enter 100 10; motion 128 14.3984; focus; press; release; leave', 'card': 'focus; down 7 128 14.3984; up 7; key 48 1; key 48 0; closed'}),
     ('the bar goes', 'move 2000 300; bar: close bar; key 48',
-     {'a': 'focus; key 48 1; key 48 0', 's': 'enter 720 300', 'bar': 'leave; closed'}),
+     {'a': 'focus; key 48 1; key 48 0', 's': 'enter 720 300', 'bar': 'closed'}),
     ('a click on the menu of a window without the focus',
      'rest; to a 50 50; press; release; a: popup menu a 100 100 40 40; node b -f; to a 110 110; press; release',
      {'a': 'enter 50 50; press; release; mapped menu; unfocus; leave; enter menu 10 10; focus; press menu; '
@@ -994,11 +1022,13 @@ def keyboard():
     with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'keyboard')
         for name in ('bar', 'card', 't', 'd', 'h'):
-            stage.start(name, 'pointer', 'keyboard')
+            stage.start(name, 'pointer', 'keyboard', *(['touch'] if name == 'card' else []))
         stage.named['hand'] = stage.hand
         run(stage, KEYBOARD)
         releases(stage)
         launcher(stage)
+        stage.do('ipc wm --bind b -- /no/such/program; key 48')
+        stage.until(lambda: 'cannot run /no/such/program' in stage.log.read_text(errors='replace'), 'the reason why the binding does nothing')
 
 
 # --- settings: what each device of fake_libinput.c has in effect. A step is the new init.lua, a list for shalec or

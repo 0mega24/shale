@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -198,6 +199,7 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 		}
 		argv[b->command_argc] = NULL;
 		execvp(argv[0], argv);
+		shale_log_error("cannot run %s: %s", argv[0], strerror(errno));
 		_exit(1);
 	} else if (pid > 0) {
 		shale_child_watch(&server->children, pid);
@@ -356,8 +358,6 @@ void shale_bindings_finish(struct shale_server *server) {
 		wl_event_source_remove(server->hkd.chain_timeout);
 		server->hkd.chain_timeout = NULL;
 	}
-	free((void *)server->hkd.candidates);
-	free((void *)server->hkd.lock_candidates);
 	struct shale_binding *b, *tmp;
 	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
 		wl_list_remove(&b->link);

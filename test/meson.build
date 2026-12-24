@@ -128,6 +128,7 @@ if wayland_client.found()
     wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml',
     wlr_protocol_dir / 'wlr-foreign-toplevel-management-unstable-v1.xml',
     wl_protocol_dir / 'staging/ext-transient-seat/ext-transient-seat-v1.xml',
+    wl_protocol_dir / 'staging/ext-session-lock/ext-session-lock-v1.xml',
     wl_protocol_dir / 'staging/commit-timing/commit-timing-v1.xml',
     wl_protocol_dir / 'staging/ext-workspace/ext-workspace-v1.xml',
     wl_protocol_dir / 'staging/tearing-control/tearing-control-v1.xml',

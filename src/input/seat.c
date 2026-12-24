@@ -14,7 +14,8 @@ static void seat_request_cursor(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, request_cursor);
 	struct wlr_seat_pointer_request_set_cursor_event *event = data;
 	struct wlr_seat_client *focused_client = server->seat->pointer_state.focused_client;
-	if (focused_client == event->seat_client) {
+	if (focused_client == event->seat_client &&
+	    server->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
 		wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x,
 				       event->hotspot_y);
 		server->cursor_hidden = event->surface == NULL;
@@ -33,7 +34,7 @@ static void seat_request_set_selection(struct wl_listener *listener, void *data)
 static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, request_set_shape);
 	struct wlr_cursor_shape_manager_v1_request_set_shape_event *event = data;
-	if (shale_input_is_modal(server) || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    event->seat_client->seat != server->seat) {
 		return;
 	}

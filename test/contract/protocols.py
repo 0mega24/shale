@@ -20,11 +20,19 @@ TOKEN = 'x.get_activation_token {0}; {0}.set_serial $press s; {0}.set_surface a;
 NEW = 'surface b; wm.get_xdg_surface b.xdg b; b.xdg.get_toplevel b.top; b.top.set_app_id b'
 TOPLEVEL = 'bind s wl_seat; bind m zwlr_foreign_toplevel_manager_v1; expect m.toplevel $t'
 PRIVILEGED = ('ext_data_control_manager_v1', 'ext_foreign_toplevel_image_capture_source_manager_v1', 'ext_image_copy_capture_manager_v1',
-              'ext_output_image_capture_source_manager_v1', 'ext_session_lock_manager_v1', 'ext_transient_seat_manager_v1',
+              'ext_foreign_toplevel_list_v1', 'ext_output_image_capture_source_manager_v1', 'ext_session_lock_manager_v1', 'ext_transient_seat_manager_v1',
               'ext_workspace_manager_v1', 'wp_security_context_manager_v1', 'zwlr_data_control_manager_v1',
               'zwlr_foreign_toplevel_manager_v1', 'zwlr_gamma_control_manager_v1', 'zwlr_layer_shell_v1', 'zwlr_output_manager_v1',
               'zwlr_output_power_manager_v1', 'zwlr_screencopy_manager_v1', 'zwlr_virtual_pointer_manager_v1',
               'zwp_input_method_manager_v2', 'zwp_virtual_keyboard_manager_v1')
+HARMLESS = ('ext_idle_notifier_v1', 'org_kde_kwin_server_decoration_manager', 'wl_compositor', 'wl_data_device_manager', 'wl_drm', 'wl_output', 'wl_seat',
+            'wl_shm', 'wl_subcompositor', 'wp_alpha_modifier_v1', 'wp_color_manager_v1', 'wp_commit_timing_manager_v1', 'wp_content_type_manager_v1',
+            'wp_cursor_shape_manager_v1', 'wp_fifo_manager_v1', 'wp_fractional_scale_manager_v1', 'wp_linux_drm_syncobj_manager_v1', 'wp_presentation',
+            'wp_single_pixel_buffer_manager_v1', 'wp_tearing_control_manager_v1', 'wp_viewporter', 'xdg_activation_v1', 'xdg_system_bell_v1',
+            'xdg_toplevel_drag_manager_v1', 'xdg_toplevel_icon_manager_v1', 'xdg_wm_base', 'xdg_wm_dialog_v1', 'xwayland_shell_v1',
+            'zwp_idle_inhibit_manager_v1', 'zwp_keyboard_shortcuts_inhibit_manager_v1', 'zwp_linux_dmabuf_v1', 'zwp_pointer_constraints_v1',
+            'zwp_pointer_gestures_v1', 'zwp_primary_selection_device_manager_v1', 'zwp_relative_pointer_manager_v1', 'zwp_tablet_manager_v2',
+            'zwp_text_input_manager_v3', 'zxdg_decoration_manager_v1', 'zxdg_exporter_v2', 'zxdg_importer_v2', 'zxdg_output_manager_v1')
 DIALOG = 'bind m xdg_wm_dialog_v1; m.get_xdg_dialog d a.top'
 BEHIND = 'window b; buffer r 1280 1024 ffff0000; b.attach r 0 0; b.damage 0 0 1280 1024; b.commit; node a -t floating'
 EDGE = ('wm.create_positioner q; q.set_size 240 160; q.set_anchor_rect 1268 708 8 8; q.set_anchor 8; q.set_gravity 8; '
@@ -111,6 +119,11 @@ ROWS = [
      'expect $u.parent null'),
     ('wp_cursor_shape', 'bind s wl_seat; s.get_pointer p; bind m wp_cursor_shape_manager_v1; m.get_pointer c p; '
      'to a 640 360; expect p.enter $enter a * *; c.set_shape $enter 8; c.destroy'),
+    ('wp_cursor_shape: of a lock', 'ipc config cursor.theme squares; bind s wl_seat; s.get_pointer p; bind m ext_session_lock_manager_v1; '
+     'bind o wl_output; bind c wp_cursor_shape_manager_v1; c.get_pointer d p; to a 640 360; m.lock l; expect l.locked; surface b; '
+     'l.get_lock_surface x b o; expect x.configure $n 1280 720; x.ack_configure $n; buffer n 1280 720; b.attach n 0 0; b.commit; '
+     'pointer_by 1 0; expect p.enter $enter b * *; p.set_cursor $enter null 0 0; color a 641 360 24 24 808080; d.set_shape $enter 1; '
+     'color a 641 360 24 24 ff0000; l.unlock_and_destroy; b.attach null 0 0; b.commit; ipc config cursor.theme default'),
     ('ext_workspace', 'bind m ext_workspace_manager_v1; expect m.workspace_group $g; expect m.workspace_group $h; '
      'expect *.name side; expect m.workspace $w; expect $w.capabilities 1; expect $w.name new; none *.workspace_enter $w; expect m.done; drop; '
      '$w.activate; none *; m.commit; expect $g.workspace_enter $w; expect $w.state 1'),
@@ -137,6 +150,13 @@ ROWS = [
      'color a 664 360 24 24 808080; ipc config cursor.size 48; color a 640 360 48 48 ff0000; '
      'q.set_cursor $enter null 0 0; color a 640 360 48 48 808080; ipc config cursor.size 24; '
      'color a 640 360 48 48 808080; ipc config cursor.theme default'),
+    ('ext_transient_seat: a press keeps the pointer until the release, and the Overview gives the keyboard back', 'window b; bind s wl_seat; '
+     's.get_keyboard k; expect k.keymap 1 $map $size; bind m ext_transient_seat_manager_v1; m.create t; expect t.ready *; bind r wl_seat 1; '
+     'bind p zwlr_virtual_pointer_manager_v1; p.create_virtual_pointer r v; r.get_pointer q; middle a $x $y; '
+     'v.motion_absolute 1 $x $y 2560 720; bind y zwp_virtual_keyboard_manager_v1; y.create_virtual_keyboard r w; w.keymap 1 $map $size; '
+     'r.get_keyboard z; v.button 1 272 1; expect z.enter * a *; drop; v.motion 3 640 0; none q.leave; expect q.motion * 800.0 100.0; '
+     'v.button 3 272 0; expect q.button * 3 272 0; expect q.leave * a; expect q.enter * b 160.0 100.0; ipc overview open; expect z.leave * a; '
+     'ipc overview close; expect z.enter * a *; w.key 5 30 1; expect z.key * 5 30 1'),
     ('zwlr_output_management: a test changes nothing', f'{HEADS}; configure c 1.5; c.test; expect c.succeeded; '
      'configure d 0.25; d.test; expect d.failed; none $h.*; configure e 1.5; e.apply; expect $h.scale 1.5; '
      'expect m.done $new; expect e.succeeded; configure f 1 $new; f.apply; expect $h.scale 1.0'),
@@ -245,6 +265,9 @@ WINDOWS = [
     # dialogs
     ('a dialog floats once it is modal', f'{DIALOG}; is a state tiled; d.unset_modal; is a state tiled; d.set_modal; '
      'is a state floating; d.unset_modal; d.destroy'),
+    ('a modal dialog takes the keyboard from its own window only, and no workspace comes for it', f'window b; node a -w other; {DIALOG}; d.set_modal; '
+     'is b focused True; is a visible False; flags a urgent; d.unset_modal; a.top.set_parent b.top; node a -w home; node b -f; d.set_modal; '
+     'is a focused True; flags a'),
     # activation
     ('a token with a click', f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('t') + '; ipc subspace -f other; '
      'x.activate $token a; is a focused True; ipc subspace -f other; x.activate $token a; is a focused False'),
@@ -354,6 +377,7 @@ WINDOWS = [
      's.get_keyboard k; bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit; expect k.enter * bar *; '
      'node a -w HEADLESS-1/other; $t.activate s; none k.leave; none k.enter; bar.xdg.set_keyboard_interactivity 0; bar.commit; '
      'expect k.enter * a *; is a visible True; is a focused True'),
+    ('a launcher that waits draws no frames', 'bar bar; bar.xdg.set_keyboard_interactivity 1; bar.commit; drawn; bar.commit; bar.commit; drawn 0'),
     ('a client does not close', 'ipc node -c; expect a.top.close; is a visible True'),
 ]
 
@@ -370,10 +394,19 @@ ANIMATIONS = [
      'expect p.button * * 272 1'),
     ('another bar moves one that opens (shale-agg)', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
      + '; move 100 60; expect p.enter * bar 100.0 20.0; move 100 20; expect p.enter * push 100.0 20.0'),
+    ('a change of the settings keeps the layout that the user chose, while there is one with this number', 'bind s wl_seat; s.get_keyboard k; '
+     'ipc config keyboard.layout us,de; fake keys plug; fake keys layout 1; key 30; drop; fake keys layout 0; fake keys layout 1; '
+     'expect k.modifiers * 0 0 0 1; drop; ipc config keyboard.repeat_rate 30; expect k.keymap * * *; expect k.modifiers * 0 0 0 1; drop; '
+     'ipc config keyboard.layout us; expect k.keymap * * *; none k.modifiers * 0 0 0 1; fake keys unplug'),
 ]
 
 
 PARKED = [
+    ('a bar that opens while there is no monitor belongs to the first one that comes', 'monitors SIGHUP 1; monitors SIGHUP 0; surface bar; '
+     'bind layers zwlr_layer_shell_v1; layers.get_layer_surface bar.xdg bar null 2 bar; bar.xdg.set_size 0 40; bar.xdg.set_anchor 13; '
+     'bar.xdg.set_exclusive_zone 40; bar.commit; monitors SIGUSR2 1; expect bar.xdg.configure; buffer c 1280 40; bar.attach c 0 0; '
+     'bar.commit; box a 0 40 1280 680; monitors SIGUSR2 2; ipc monitor HEADLESS-2 -f; bar.xdg.set_margin 1 0 0 0; bar.commit; '
+     'box a 0 41 1280 679; ipc monitor HEADLESS-1 -f'),
     ('nothing gives the focus to a window whose monitor is gone (shale-abk6.7)', f'{TOPLEVEL}; '
      f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('k') + '; '
      'node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; monitors SIGHUP 1; '
@@ -444,10 +477,18 @@ class Table(Stage):
         inside = Wire(self, path)
         got = sorted(wire.globals.keys() - inside.globals.keys())
         assert got == sorted(hidden), f'hidden: {got}, not {sorted(hidden)}'
+        assert not (new := wire.globals.keys() - {*hidden, *HARMLESS}), f'{new}: a sandbox sees it, and may it?'
         inside.globals = wire.globals
         inside('bind', 'd', 'ext_data_control_manager_v1')
         inside('error', 'wl_registry', '0')
         os.close(int(wire.kept['$keep']))
+
+    def drawn(self, *most):
+        """At most so many frames since the last time."""
+        self.still()
+        frames = sum(monitor['frames_rendered'] for monitor in self.query('--perf')['monitors'].values())
+        assert not most or frames - self.frames <= int(*most), f'{frames - self.frames} frames'
+        self.frames = frames
 
     def unrule(self):
         """The last rule goes."""

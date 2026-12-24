@@ -22,7 +22,9 @@ struct transient_seat {
 	struct shale_transient_seats *owner;
 	struct wlr_seat *seat;
 	struct wlr_cursor *cursor;
-	const char *cursor_name; /* NULL: the cursor is a client surface, or hidden */
+	const char *cursor_name;    /* NULL: the cursor is a client surface, or hidden */
+	struct shale_dpoint origin; /* of the surface with the pointer: a press keeps it */
+	shale_id typing; /* the window that the lock or the Overview took the keys from */
 	struct wl_list devices, link;
 	struct wl_listener destroy, motion, absolute, button, axis, frame;
 	struct wl_listener cursor_request, shape, selection, primary, focus;
@@ -97,6 +99,14 @@ static void pointer_motion(struct transient_seat *seat, uint32_t time) {
 	}
 	struct shale_server *s = seat->owner->server;
 	shale_dnd_update(s);
+	const struct wlr_seat_pointer_state *pointer = &seat->seat->pointer_state;
+	if (pointer->button_count > 0 && pointer->focused_surface != NULL &&
+	    !wlr_seat_pointer_has_grab(seat->seat)) {
+		wlr_seat_pointer_notify_motion(seat->seat, time, seat->cursor->x - seat->origin.x,
+					       seat->cursor->y - seat->origin.y);
+		activity(seat);
+		return;
+	}
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	shale_subspace_toplevel_at_for_seat(s, seat->seat, seat->cursor->x, seat->cursor->y,
@@ -104,6 +114,7 @@ static void pointer_motion(struct transient_seat *seat, uint32_t time) {
 	if (surface) {
 		wlr_seat_pointer_notify_enter(seat->seat, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(seat->seat, time, sx, sy);
+		seat->origin = (struct shale_dpoint){seat->cursor->x - sx, seat->cursor->y - sy};
 	} else {
 		wlr_seat_pointer_notify_clear_focus(seat->seat);
 	}
@@ -130,6 +141,13 @@ static void absolute(struct wl_listener *listener, void *data) {
 	wlr_cursor_warp_absolute(seat->cursor, &event->pointer->base, event->x, event->y);
 	pointer_motion(seat, event->time_msec);
 }
+static void type_into(struct transient_seat *seat, struct wlr_surface *surface) {
+	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat->seat);
+	struct wlr_keyboard_modifiers empty = {0};
+	wlr_seat_keyboard_notify_enter(seat->seat, surface, keyboard ? keyboard->keycodes : NULL,
+				       keyboard ? keyboard->num_keycodes : 0,
+				       keyboard ? &keyboard->modifiers : &empty);
+}
 static void button(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, button);
 	struct wlr_pointer_button_event *event = data;
@@ -139,16 +157,16 @@ static void button(struct wl_listener *listener, void *data) {
 	pointer_motion(seat, event->time_msec);
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED && !seat->seat->drag) {
 		struct wlr_surface *surface = seat->seat->pointer_state.focused_surface;
-		struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat->seat);
-		struct wlr_keyboard_modifiers empty = {0};
 		if (surface) {
-			wlr_seat_keyboard_notify_enter(seat->seat, surface,
-						       keyboard ? keyboard->keycodes : NULL,
-						       keyboard ? keyboard->num_keycodes : 0,
-						       keyboard ? &keyboard->modifiers : &empty);
+			type_into(seat, surface);
 		}
 	}
 	wlr_seat_pointer_notify_button(seat->seat, event->time_msec, event->button, event->state);
+	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
+	    seat->seat->pointer_state.button_count == 0) {
+		wlr_seat_pointer_notify_frame(seat->seat);
+		pointer_motion(seat, event->time_msec); /* what is under the pointer gets it */
+	}
 	activity(seat);
 }
 static void axis(struct wl_listener *listener, void *data) {
@@ -356,6 +374,16 @@ bool shale_transient_seats_update(struct shale_server *s) {
 			wlr_seat_pointer_notify_clear_focus(seat->seat);
 			wlr_seat_keyboard_clear_focus(seat->seat);
 			hide_cursor(seat);
+			if (!allowed(seat) && top) {
+				seat->typing = top->id;
+			}
+		} else if (seat->typing != 0) {
+			top = focus ? NULL : shale_placement_window(s, seat->typing);
+			seat->typing = 0;
+			if (top && top->scene_tree && top->scene_tree->node.enabled) {
+				type_into(seat, shale_toplevel_surface(top));
+				changed = true;
+			}
 		}
 	}
 	return changed;

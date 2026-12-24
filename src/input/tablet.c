@@ -162,8 +162,7 @@ static struct shale_tablet_tool *tool_for(struct shale_server *s, struct shale_t
 	w->data = t;
 	return t;
 }
-static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_t time,
-					    struct shale_dpoint pos) {
+static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct shale_dpoint pos) {
 	double x = pos.x, y = pos.y;
 	struct shale_server *s = t->server;
 	const char *name = shale_config_get(s, "input.tablet_output");
@@ -190,37 +189,19 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	/* shortcut: a pen display needs shale_zoom_point here, but nothing tells it from a tablet
 	 * without a monitor. A setting when somebody has one. */
 	shale_zoom_follow(s);
-	if (shale_cursor_mode_motion(s, time)) {
-		return NULL;
-	}
-	double sx, sy;
-	struct wlr_surface *surface = NULL;
-	struct shale_toplevel *top =
-	    shale_window_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy);
-	if (!t->tool_v2) {
-		return top;
+	if (shale_cursor_mode_motion(s, time) || !t->tool_v2) {
+		return;
 	}
 	/* An implicit tablet grab keeps its original surface until tip/button
 	 * release. */
 	if (t->tool_v2->is_down || t->tool_v2->num_buttons) {
-		struct wlr_surface *focused = t->tool_v2->focused_surface;
-		if (focused && focused != surface) {
-			struct shale_toplevel *entry;
-			wl_list_for_each(entry, &s->capture_toplevels, capture_link) {
-				if (shale_toplevel_surface(entry) ==
-					wlr_surface_get_root_surface(focused) &&
-				    entry->scene_tree) {
-					int ox, oy;
-					wlr_scene_node_coords(&entry->scene_tree->node, &ox, &oy);
-					sx = s->cursor->x - ox;
-					sy = s->cursor->y - oy;
-					break;
-				}
-			}
-		}
-		wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, sx, sy);
-		return top;
+		wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, s->cursor->x - t->origin.x,
+							s->cursor->y - t->origin.y);
+		return;
 	}
+	double sx, sy;
+	struct wlr_surface *surface = NULL;
+	shale_window_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy);
 	/* A press that began as the pointer stays with the pointer. */
 	bool native = !t->fallback_down && !t->fallback_buttons && surface &&
 		      wlr_surface_accepts_tablet_v2(surface, t->tablet->tablet_v2);
@@ -237,9 +218,10 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 			}
 		}
 		wlr_seat_pointer_notify_frame(s->seat);
-		return top;
+		return;
 	}
 	t->fallback = false;
+	t->origin = (struct shale_dpoint){s->cursor->x - sx, s->cursor->y - sy};
 	if (t->tool_v2->focused_surface != surface) {
 		wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
 		wlr_tablet_v2_tablet_tool_notify_proximity_in(t->tool_v2, t->tablet->tablet_v2,
@@ -247,7 +229,6 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	}
 	pads_focus(t, surface);
 	wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, sx, sy);
-	return top;
 }
 /* The tool of an event on a known tablet, or NULL after it leaves: out of
  * proximity, or input not allowed. */
@@ -319,14 +300,17 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	if (!t) {
 		return;
 	}
-	struct shale_toplevel *top =
-	    tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
+	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 	if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
 		shale_input_note_user_action(s);
-		if (top) {
-			shale_pointer_follow(s, true);
-			shale_focus_toplevel(top, shale_toplevel_surface(top));
-		}
+	}
+	if (e->state == WLR_TABLET_TOOL_TIP_DOWN && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
+		struct shale_dpoint at = {s->cursor->x, s->cursor->y};
+		double sx, sy;
+		struct wlr_surface *surface = NULL;
+		struct shale_toplevel *top = shale_window_at(s, at.x, at.y, &surface, &sx, &sy);
+		shale_pointer_follow(s, true);
+		shale_press_focus(s, at, top, surface);
 	}
 	if (t->fallback) {
 		shale_pointer_button(s, e->time_msec, BTN_LEFT,

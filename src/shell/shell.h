@@ -185,6 +185,8 @@ bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surfa
 bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
+/* The press ends and chooses nothing; a card that it took goes back. */
+void shale_overview_cancel_press(struct shale_server *server);
 /* True: the Overview used the wheel or the fingers. */
 bool shale_overview_handle_axis(struct shale_server *server,
 				const struct wlr_pointer_axis_event *event);

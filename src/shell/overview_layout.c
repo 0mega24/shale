@@ -322,8 +322,10 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 	if (items == NULL || !valid_options(options, count)) {
 		return false;
 	}
-	int content_w =
-	    options->bounds.width - options->outer_gap * 2 - (int)(count - 1) * options->inner_gap;
+	/* Many windows: at least half of the width is for them. */
+	int gap = min_int(options->inner_gap,
+			  (options->bounds.width - options->outer_gap * 2) / 2 / (int)count);
+	int content_w = options->bounds.width - options->outer_gap * 2 - (int)(count - 1) * gap;
 	int content_h = options->bounds.height - options->outer_gap * 2;
 	if (content_w <= 0 || content_h <= 0) {
 		return false;
@@ -348,7 +350,7 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 	if (scale <= 0.0) {
 		return false;
 	}
-	int total_width = (int)(count - 1) * options->inner_gap;
+	int total_width = (int)(count - 1) * gap;
 	for (size_t i = 0; i < count; i++) {
 		int width = round_positive(items[i].source.width * scale);
 		total_width += width;
@@ -363,7 +365,7 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 		    .width = width,
 		    .height = height,
 		};
-		x += width + options->inner_gap;
+		x += width + gap;
 	}
 	return true;
 }

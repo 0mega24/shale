@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/backend/session.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -29,9 +30,11 @@ void shale_session_lock_maybe_acknowledge(struct shale_server *server) {
 	    server->session_lock_acknowledged) {
 		return;
 	}
+	/* With another console on the monitors none of them shows a window. */
+	bool shown = server->session == NULL || server->session->active;
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->wlr_output->enabled && !output->lock_presented) {
+		if (shown && output->wlr_output->enabled && !output->lock_presented) {
 			return;
 		}
 	}

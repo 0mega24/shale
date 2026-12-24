@@ -155,15 +155,14 @@ static bool update_followers(struct shale_server *server) {
 	bool changed = shale_popups_sync(server);
 	changed |= shale_move_chord_update(server);
 	changed |= shale_input_method_update_popups(server);
-	if (shale_input_is_modal(server)) {
-		changed |= shale_dnd_cancel(server);
-	}
 	changed |= shale_transient_seats_update(server);
 	return shale_protocols_update_idle(server) || changed;
 }
 
 /* Before the records are compared: a maximized window takes its new box here. */
 static void update_marked(struct shale_events *events) {
+	/* First: a window that gets or loses the keyboard of such a seat has news too. */
+	shale_transient_seats_update(events->server);
 	if (events->marked & (SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES)) {
 		struct shale_toplevel *toplevel;
 		wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {

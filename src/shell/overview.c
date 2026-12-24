@@ -445,6 +445,7 @@ static bool collect_cards(struct shale_server *server) {
 bool shale_overview_open_with_options(struct shale_server *server,
 				      const struct shale_overview_options *requested, char *err,
 				      size_t errlen) {
+	shale_dnd_cancel(server);
 	shale_workspace_swipe_stop(server);
 	shale_bindings_stop_repeat(server);
 	shale_move_chord_cancel(server);

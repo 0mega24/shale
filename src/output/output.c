@@ -47,6 +47,7 @@ static void handle_session_active(struct wl_listener *listener, void *data) {
 		}
 		shale_log_info("session inactive: preserving monitor subspace "
 			       "rings for VT switch");
+		shale_session_lock_maybe_acknowledge(server);
 		return;
 	}
 
