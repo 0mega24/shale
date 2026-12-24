@@ -273,6 +273,9 @@ WINDOWS = [
     ('a popup at the edge turns to stay on the monitor', f'{NEW}; b.top.set_fullscreen null; show b 1280 720; ' + EDGE
      + '; popup c b q 240 160; expect c.pop.configure 1028 548 240 160; c.pop.reposition q 42; '
      'expect c.pop.repositioned 42; color b 1030 550 200 100 808080'),
+    ('a popup that slid at the edge goes back when its window moves away', 'wm.create_positioner q; q.set_size 240 160; q.set_anchor_rect 600 0 8 8; '
+     'q.set_gravity 8; q.set_constraint_adjustment 1; node a -t floating; node a -v 300 0; popup c a q 240 160; expect c.pop.configure $slid * 240 160; '
+     'node a -v -600 0; expect c.pop.configure 604 4 240 160'),
     ('a popup whose parent has lost its role, and one that comes again', EDGE + '; ' + CORNER + '; popup c a q 240 160; '
      'popup n c k 40 40; n.pop.destroy; c.pop.destroy; n.xdg.get_popup n.gone c.xdg k; n.gone.destroy; c.attach null 0 0; n.attach null 0 0; '
      'c.xdg.get_popup c.pop a.xdg q; show c 240 160; n.xdg.get_popup n.pop c.xdg k; show n 40 40; expect n.pop.configure *'

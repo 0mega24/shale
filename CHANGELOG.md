@@ -155,6 +155,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The programs that shale starts no longer have its log file open.
 - Lua: `io.output` with a pipe is an error in a call, as `io.input` is, and a `dofile` that breaks in a call is in the list of config errors.
 - The event stream and the answers of `shalec` show a broken title with the same text.
+- A menu that was moved to stay on the monitor goes back to its place when its window moves away from the edge.
 
 ### Security
 

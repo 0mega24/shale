@@ -90,6 +90,8 @@ void shale_popup_unconstrain(struct shale_server *s, struct wlr_xdg_popup *popup
 	if (!popup_constraint(s, popup, &box)) {
 		return;
 	}
+	/* From the place that its client asked for: wlroots begins where the last call ended. */
+	wlr_xdg_positioner_rules_get_geometry(&popup->scheduled.rules, &popup->scheduled.geometry);
 	wlr_xdg_popup_unconstrain_from_box(popup, &box);
 	struct shale_popup *entry;
 	wl_list_for_each(entry, &s->popups, link) {
