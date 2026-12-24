@@ -46,6 +46,8 @@ struct wlr_box fx_view_box(const struct fx_view *view, struct wlr_box box);
 /* Rounded to the outside. */
 void fx_view_region(const struct fx_view *view, pixman_region32_t *region);
 void fx_view_layout(const struct fx_view *view, pixman_region32_t *region);
+/* The last row and column of a screen that the scale does not divide, where no wallpaper ends. */
+void fx_view_rest(const struct fx_view *view, pixman_region32_t *region);
 
 struct fx_shape fx_rect_shape(const struct fx_view *view, const struct fx_rect *fx);
 /* False: no hole. */

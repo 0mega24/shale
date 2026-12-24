@@ -424,6 +424,20 @@ void fx_view_layout(const struct fx_view *view, pixman_region32_t *region) {
 	pixman_region32_translate(region, view->x, view->y);
 }
 
+void fx_view_rest(const struct fx_view *view, pixman_region32_t *region) {
+	/* As wlroots makes the logical size of an output. */
+	struct wlr_box box = {view->x, view->y, (int)((float)view->turned_width / view->scale),
+			      (int)((float)view->turned_height / view->scale)};
+	box = fx_view_box(view, box);
+	pixman_region32_t all;
+	pixman_region32_init_rect(&all, 0, 0, (unsigned)view->width, (unsigned)view->height);
+	pixman_region32_clear(region);
+	pixman_region32_union_rect(region, region, box.x, box.y, (unsigned)box.width,
+				   (unsigned)box.height);
+	pixman_region32_subtract(region, &all, region);
+	pixman_region32_fini(&all);
+}
+
 /* From a box that is not turned yet, with its radii. */
 static struct fx_shape turn_shape(const struct fx_view *view, struct wlr_box box,
 				  const float radii[4]) {

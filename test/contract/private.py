@@ -303,6 +303,11 @@ def matrix(stage, x):
                 stage.move(box['x'] + 206, 106)  # the zoom shows the edges here
             rules(blur)
             first = picture()
+            if order == orders[0] and look not in ('the Overview', 'tiled'):
+                for dx, dy in (30, 20), (-30, -20):
+                    stage.pointer_by(str(dx), str(dy))
+                    stage.settle()
+                same(f'{what}: the pointer went and came back', first, picture())
             recolor(x, 'x', 'ff0000')
             recolor(k, 'k', '00ff00')
             same(f'{what}: other colors', first, picture())
@@ -379,6 +384,43 @@ def moves(stage, x):
         stage.wait(lambda color=color: recorder.take(f'watch {LEFT} {color}'), f'the recording of the cursor to be {color}')
         stage.check(f'step {step}, the cursor', stage.box('a', 40, 40, 8, 16), color)
         around(stage, f'step {step}', 'x', HIDDEN, WHITE)
+    recorder.kill()
+
+
+def edge(stage, x):
+    """The last row and column of a monitor whose scale does not divide it: no wallpaper ends there. A window that reached
+    over them is gone from them when it goes, and stays on them while something else draws (shale-ihjz.8)."""
+    a = stage.open('a', fixed=True)
+    stage.do('node a -v -300 -200')
+    for scale, turn in (('1.75', 'normal'), ('1.1', '180'), ('1.75', '90'), ('1.1', '270')):
+        stage.ipc('monitor', LEFT, '--scale', scale, '--transform', turn)
+        stage.measure()
+        box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == LEFT)
+        width, height = (1280, 720) if turn in ('normal', '180') else (720, 1280)
+        right, bottom = box['x'] + box['width'], box['y'] + box['height']
+        left, top = stage.at('x', 0, 0)
+        stage.node('x', '-v', str(right - 100 - left), str(bottom - 100 - top))
+        # In pixels of the glass, by hand: this row is not in the layout
+        ends = {'normal': ((width - 1, height - 60, 1, 40), (width - 60, height - 1, 40, 1)),
+                '180': ((0, 20, 1, 40), (20, 0, 40, 1)),
+                '90': ((1280 - 1, 20, 1, 40), (1280 - 60, 0, 40, 1)),
+                '270': ((0, 720 - 60, 1, 40), (20, 720 - 1, 40, 1))}[turn]
+
+        def looks(what, picture, shown):
+            for area in ends:
+                stage.until(lambda: stage.shown(LEFT, *area) == shown,
+                            lambda: f'{what}, scale {scale}, {turn}: {area} is {stage.shown(LEFT, *area)} on the monitor, not {shown}')
+                got = stage.pictures(LEFT, *area)
+                assert set(got.values()) == {picture}, f'{what}, scale {scale}, {turn}: {area} of the picture is {got}, not {picture}'
+        looks('a window over the edge', BLACK, WHITE)
+        for _ in range(4):  # more than the monitor has buffers
+            a('blink', 'a')
+            stage.settle()
+            looks('something else draws', BLACK, WHITE)
+        stage.node('x', '-w', 'away')
+        stage.settle()
+        looks('the window went', BLACK, BLACK)
+        stage.node('x', '-w', 'home')
 
 
 def ends(stage, x):
@@ -403,7 +445,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, HIDDEN, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, ends)}
 
 
 def main(stage, part):
