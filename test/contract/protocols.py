@@ -137,6 +137,13 @@ ROWS = [
      'color a 664 360 24 24 808080; ipc config cursor.size 48; color a 640 360 48 48 ff0000; '
      'q.set_cursor $enter null 0 0; color a 640 360 48 48 808080; ipc config cursor.size 24; '
      'color a 640 360 48 48 808080; ipc config cursor.theme default'),
+    ('ext_transient_seat: a press keeps the pointer until the release, and the Overview gives the keyboard back', 'window b; bind s wl_seat; '
+     's.get_keyboard k; expect k.keymap 1 $map $size; bind m ext_transient_seat_manager_v1; m.create t; expect t.ready *; bind r wl_seat 1; '
+     'bind p zwlr_virtual_pointer_manager_v1; p.create_virtual_pointer r v; r.get_pointer q; middle a $x $y; '
+     'v.motion_absolute 1 $x $y 2560 720; bind y zwp_virtual_keyboard_manager_v1; y.create_virtual_keyboard r w; w.keymap 1 $map $size; '
+     'r.get_keyboard z; v.button 1 272 1; expect z.enter * a *; drop; v.motion 3 640 0; none q.leave; expect q.motion * 800.0 100.0; '
+     'v.button 3 272 0; expect q.button * 3 272 0; expect q.leave * a; expect q.enter * b 160.0 100.0; ipc overview open; expect z.leave * a; '
+     'ipc overview close; expect z.enter * a *; w.key 5 30 1; expect z.key * 5 30 1'),
     ('zwlr_output_management: a test changes nothing', f'{HEADS}; configure c 1.5; c.test; expect c.succeeded; '
      'configure d 0.25; d.test; expect d.failed; none $h.*; configure e 1.5; e.apply; expect $h.scale 1.5; '
      'expect m.done $new; expect e.succeeded; configure f 1 $new; f.apply; expect $h.scale 1.0'),
