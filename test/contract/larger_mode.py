@@ -102,7 +102,14 @@ def main():
         mode(LARGE), mode(LARGE, RIGHT)
         now = picture()
         assert now[:2] == LARGE and any(now[2])
-        session.wait(lambda: session.capture(RIGHT) == now, 'the picture of the mirror')
+
+        def mirror():
+            return session.query('--perf')['monitors'][RIGHT]
+        shown = mirror()['mirror_frames']
+        picture()  # the shim takes a frame only in the size of the mode
+        session.wait(lambda: mirror()['mirror_showing'] and mirror()['mirror_frames'] > shown, 'a frame of the mirror')
+        session.ipc('monitor', RIGHT, '--mirror', 'off')
+        assert session.capture(RIGHT)[:2] == LARGE
 
 
 main()

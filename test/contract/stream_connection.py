@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import resource
+import signal
 import socket
 import stat
 import subprocess
@@ -49,7 +50,7 @@ def check_state(session):
     assert (window['title'], window['app_id']) == ('one', 'app'), window
     # A title of X11 can have any bytes: a lone one, a cut character, a surrogate, a too long form.
     bad = b'a\xff b\xe2\x82 c\xed\xa0\x80 d\xc0\xaf \xf0\x9f\x98\x80'
-    valid = 'a\ufffd b\ufffd\ufffd c\ufffd\ufffd\ufffd d\ufffd\ufffd \U0001f600'
+    valid = 'a\ufffd b\ufffd c\ufffd\ufffd\ufffd d\ufffd\ufffd \U0001f600'
     session.x11_display()
     x11, _ = start(session, 'bad', os.environ['X11_CLIENT_BIN'], 'name', bad, 'map', 'sleep', '60000')
     stream.until(lambda windows: valid in titles(windows))
@@ -192,6 +193,40 @@ def check_socket(session):
     assert not list(session.path.glob('shale-stream*.tmp'))
 
 
+def check_hung(session):
+    """A shale that hangs, with all of its queue taken, does not keep the next one from its start."""
+    session.server.send_signal(signal.SIGSTOP)
+    queue = []
+    while True:
+        queue.append(socket.socket(socket.AF_UNIX))
+        queue[-1].setblocking(False)
+        if queue[-1].connect_ex(str(session.path/'shale-stream')) != 0:
+            break
+    second, log = start(session, 'after', os.environ['SHALE_BIN'])
+    end = time.monotonic() + HANG
+    while not (session.path/f'shale-stream-{second.pid}').exists():
+        assert second.poll() is None and time.monotonic() < end, log.read_text()[-2000:]
+        time.sleep(.01)
+    second.terminate()
+    assert second.wait(HANG) == 0
+    for client in queue:
+        client.close()
+    session.server.send_signal(signal.SIGCONT)
+
+
+def check_log_file(session):
+    """A program that shale starts does not hold the log open."""
+    log, files = session.path/'own.log', session.path/'files'
+    second, _ = start(session, 'logs', os.environ['SHALE_BIN'], '-l', str(log), '-s', f'readlink /proc/$$/fd/* >{files}.new; mv {files}.new {files}')
+    end = time.monotonic() + HANG
+    while not files.exists():
+        assert second.poll() is None and time.monotonic() < end, log.read_text()[-2000:]
+        time.sleep(.01)
+    assert log.read_text() and str(log) not in files.read_text(), files.read_text()
+    second.terminate()
+    assert second.wait(HANG) == 0
+
+
 def check_start_errors(session):
     """A start that fails says why and ends with 1."""
     (session.path/'used/shale-stream.tmp/used').mkdir(parents=True)
@@ -211,6 +246,8 @@ if __name__ == '__main__':
     stale.close()
     with session:
         check_socket(session)
+        check_hung(session)
+        check_log_file(session)
         check_start_errors(session)
         check_state(session)
         check_broken(session)

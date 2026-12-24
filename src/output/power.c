@@ -43,6 +43,9 @@ static bool wake(struct shale_output *output) {
 		 * it. */
 		shale_output_management_update(output->server);
 	}
+	if (ok) {
+		shale_mirror_reconcile(output->server); /* a dark one is not made a mirror */
+	}
 	return ok;
 }
 

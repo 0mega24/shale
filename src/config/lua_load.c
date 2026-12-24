@@ -172,8 +172,8 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 		}
 		fclose(f);
 		server->config_errors.count = 0;
+		snprintf(pending->init_path, sizeof(pending->init_path), "%s", path);
 	}
-	pending->init_path = path != NULL ? path : "";
 
 	lua_State *L = luaL_newstate();
 	if (L == NULL) {

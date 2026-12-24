@@ -47,6 +47,8 @@ config("border_width", 10001) --> config: 10001 for border_width is not from 0 t
 config("border_width", 1e20) --> config: invalid value '1e+20' for border_width
 config{border_width = "wide"} --> config: invalid value 'wide' for border_width
 config("bindings.chain_timeout_ms", -5) --> config: -5 for bindings.chain_timeout_ms is not from 0 to 2147483647
+config("move_step", 10001) --> config: 10001 for move_step is not from 0 to 10000
+config("layout.min_window_width", 10001) --> config: 10001 for layout.min_window_width is not from 0 to 10000
 config("shadow.offset_x", -10001) --> config: -10001 for shadow.offset_x is not from -10000 to 10000
 config("keyboard.repeat_rate", 1001) --> config: 1001 for keyboard.repeat_rate is not from 0 to 1000
 config("keyboard.layout", "nosuchlayout") --> keyboard settings are invalid (layout 'nosuchlayout')
@@ -115,7 +117,7 @@ monitor("G:H:I", {hdr=true, scale=1}) --> monitor('G:H:I', ...): no field 'hdr'
 monitor("G:H:I", {vrr="fullscreen"}) -->
 monitor("G:H:I", {vrr="yes"}) --> monitor('G:H:I', ...): vrr must be off, on or fullscreen, not 'yes'
 monitor("G:H:I", {mode=1920}) --> monitor('G:H:I', ...): mode must be a string
-monitor("G:H:I", {pos={1}}) --> monitor('G:H:I', ...): pos y must be a number from -2147483647 to 2147483647
+monitor("G:H:I", {pos={1}}) --> monitor('G:H:I', ...): pos y must be a number from -1000000 to 1000000
 monitor("G:H:I", {scale=9}) --> monitor('G:H:I', ...): scale must be from 0.5 to 8
 monitor("G:H:I", {scale=0.25}) --> monitor('G:H:I', ...): scale must be from 0.5 to 8
 monitor("G:H:I", {transform="45"}) --> monitor('G:H:I', ...): invalid transform '45'
@@ -145,9 +147,11 @@ workspace("x", each("external", {"a"})) --> workspace('x', ...): a monitor must 
 workspace(5, {"G:H:I", "b", "c", "any"}) --> ==> 5[+]
 workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[+-]
 workspace("x", {"@"}, each("external", "@")) --> ==> x[+]
+monitor("@", {pos={0, 1000001}}) --> monitor('@', ...): pos y must be a number from -1000000 to 1000000
 profile("x", {no_kind={}}) --> profile('x', ...): no kind 'no_kind'
 profile("x", {open={duration=5}}) --> profile('x', ...) open: no field 'duration'
 profile("x", {open={duration_ms="long"}}) --> profile('x', ...) open: duration_ms must be a number from 0 to 2147483647
+profile("x", {open={offset_dx=10001}}) --> profile('x', ...) open: offset_dx must be a number from -10000 to 10000
 profile("x", {open={curve="cubic-bezier(9,0,1,1)"}}) --> profile('x', ...) open: invalid curve 'cubic-bezier(9,0,1,1)'
 profile("x", {open={tracks={"no_track"}}}) --> profile('x', ...) open: no track 'no_track'
 autostart({{}, "true"}) --> autostart(): commands must be strings

@@ -46,9 +46,7 @@ void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
 	va_end(again);
 }
 
-/* Length of the valid UTF-8 sequence at p (RFC 3629), or 0 with *bad set to the length of the
- * maximal invalid subpart, so each one becomes one U+FFFD (Unicode 3.9, Python "replace"). */
-static size_t utf8_seq(const unsigned char *p, size_t *bad) {
+size_t shale_utf8_length(const unsigned char *p, size_t *bad) {
 	unsigned char lo = 0x80;
 	unsigned char hi = 0xbf;
 	size_t n;
@@ -85,7 +83,7 @@ void json_escape_append(struct strbuf *sb, const char *s) {
 	sb_append(sb, "\"");
 	while (*p != '\0') {
 		size_t bad = 0;
-		size_t n = (*p < 0x20 || *p == '"' || *p == '\\') ? 0 : utf8_seq(p, &bad);
+		size_t n = (*p < 0x20 || *p == '"' || *p == '\\') ? 0 : shale_utf8_length(p, &bad);
 		if (n > 0) {
 			p += n;
 			continue;

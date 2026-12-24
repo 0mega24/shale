@@ -381,7 +381,11 @@
    "key": "layout.min_window_height",
    "type": "int",
    "default": "60",
-   "help": "Absolute minimum used by split feasibility"
+   "help": "Absolute minimum used by split feasibility, clamped to 0\u201310000",
+   "range": [
+    0.0,
+    10000.0
+   ]
   },
   {
    "key": "layout.min_window_height_ratio",
@@ -393,7 +397,11 @@
    "key": "layout.min_window_width",
    "type": "int",
    "default": "80",
-   "help": "Absolute minimum used by split feasibility"
+   "help": "Absolute minimum used by split feasibility, clamped to 0\u201310000",
+   "range": [
+    0.0,
+    10000.0
+   ]
   },
   {
    "key": "layout.min_window_width_ratio",
@@ -423,7 +431,11 @@
    "key": "move_step",
    "type": "int",
    "default": "20",
-   "help": "Distance `node -v DIR` moves a floating window"
+   "help": "Distance `node -v DIR` moves a floating window, clamped to 0\u201310000",
+   "range": [
+    0.0,
+    10000.0
+   ]
   },
   {
    "key": "navigation.cross_monitor",

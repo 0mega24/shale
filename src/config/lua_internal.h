@@ -178,7 +178,7 @@ struct shale_lua_pending {
 	struct wl_list modules;
 	const struct lua_module *last_good; /* the next module load runs this text, not a file */
 	int stand_ins;			    /* how often a require gave the stand-in */
-	const char *init_path;
+	char init_path[PATH_MAX];
 	bool builtin_binds;	      /* no bind() in the file: the binds are the built-in ones */
 	int seen[SHALE_RECORD_KINDS]; /* the objects of the last turn, for the hooks of a kind */
 	uint64_t seen_revision;

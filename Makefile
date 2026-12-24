@@ -183,8 +183,8 @@ test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sa
 	$(B)-asan/test/unit/core/test_core_cases
 	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
 
-# Every sanitizer report goes to a file in $(SAN_LOGS), so a report in any process fails the run,
-# also one a test does not check (a client, or a shale that a test kills).
+# An ASan report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a
+# test does not check (a client, or a shale that a test kills). UBSan beside ASan writes to stderr only.
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
 sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer build
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)

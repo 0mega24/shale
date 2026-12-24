@@ -222,6 +222,12 @@ let
     };
     "a rule without a pattern" = refused { rules = [ { workspace = "1"; } ]; };
     "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
+    "a monitor position too far away" = refused {
+      monitors.a.pos = [
+        0
+        1000001
+      ];
+    };
     "a scale that shale does not take" = refused { monitors.a.scale = 9; };
     "a workspace without a subspace" = refused {
       workspaces = [

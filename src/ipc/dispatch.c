@@ -976,12 +976,7 @@ static struct ipc_response exec_rule(struct shale_server *server,
 		sb_init(&sb);
 		struct shale_rule *rule;
 		wl_list_for_each(rule, &server->rules.rules, link) {
-			/* sb_appendf formats into 512 bytes; a rule line can be longer. */
-			sb_appendf(&sb, "%u: ", rule->index);
-			sb_append(&sb, rule->pattern);
-			sb_append(&sb, " ");
-			sb_append(&sb, rule->options);
-			sb_append(&sb, "\n");
+			sb_appendf(&sb, "%u: %s %s\n", rule->index, rule->pattern, rule->options);
 		}
 		return resp_ok(sb.data);
 	}

@@ -85,34 +85,36 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	shale_output_update_monitor_rect(server, output);
 }
 
+void shale_output_leave_layout(struct shale_server *server, struct shale_output *output) {
+	shale_zoom_off(output);
+	if (output->monitor != 0) {
+		shale_id monitor = output->monitor;
+		snprintf(output->name, sizeof(output->name), "%s",
+			 shale_monitor_label(server, monitor));
+		shale_monitor_unbind_output(server, monitor);
+	}
+	shale_fx_blur_output_update(output);
+	wlr_output_layout_remove(server->output_layout, output->wlr_output);
+	shale_output_management_update(server);
+	shale_session_lock_output_update(output);
+	shale_session_lock_maybe_acknowledge(server);
+}
+
 void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
 				     bool enabled, bool has_position, int x, int y) {
-	if (output->mirror_region) {
-		/* A region mirror stays out of the layout; only remember where
-		 * it was moved so the overlap reconcile can re-evaluate it. */
-		if (!enabled) {
-			shale_output_unmirror(server, output);
-		} else {
-			if (has_position) {
-				output->mirror_x = x;
-				output->mirror_y = y;
-			}
-			return;
-		}
-	}
 	if (!enabled) {
-		shale_zoom_off(output);
-		if (output->monitor != 0) {
-			shale_id monitor = output->monitor;
-			snprintf(output->name, sizeof(output->name), "%s",
-				 shale_monitor_label(server, monitor));
-			shale_monitor_unbind_output(server, monitor);
+		shale_mirror_end(output);
+		shale_output_leave_layout(server, output);
+		return;
+	}
+	if (output->mirror_source != NULL) {
+		/* It stays out of the layout. The overlap reconcile looks at the new place of one
+		 * that shows a part. */
+		if (output->mirror_region && has_position) {
+			output->mirror_x = x;
+			output->mirror_y = y;
 		}
-		shale_fx_blur_output_update(output);
-		wlr_output_layout_remove(server->output_layout, output->wlr_output);
 		shale_output_management_update(server);
-		shale_session_lock_output_update(output);
-		shale_session_lock_maybe_acknowledge(server);
 		return;
 	}
 	bind_enabled_output(server, output, has_position, x, y);

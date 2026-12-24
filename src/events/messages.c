@@ -5,6 +5,7 @@
 #include <yyjson.h>
 
 #include "events.h"
+#include "ipc/strbuf.h"
 
 /* The kinds that a client gets, in the order of the message. */
 static const enum shale_record_kind sent_kinds[] = {
@@ -45,53 +46,20 @@ char *shale_error_message(const char *message, size_t *length) {
 	return finish_message(doc, length);
 }
 
-/* The bytes of the character at s, 0 when it is not valid UTF-8 (RFC 3629). */
-static size_t character_length(const unsigned char *s) {
-	if (s[0] < 0x80) {
-		return 1;
-	}
-	size_t length = 2;
-	unsigned int low = 0x80, high = 0xbf; /* of the second byte */
-	if (s[0] < 0xc2 || s[0] > 0xf4) {
-		return 0;
-	}
-	if (s[0] >= 0xf0) {
-		length = 4;
-	} else if (s[0] >= 0xe0) {
-		length = 3;
-	}
-	if (s[0] == 0xe0) {
-		low = 0xa0; /* else too long for its value */
-	} else if (s[0] == 0xed) {
-		high = 0x9f; /* no surrogates */
-	} else if (s[0] == 0xf0) {
-		low = 0x90;
-	} else if (s[0] == 0xf4) {
-		high = 0x8f; /* U+10FFFF is the last one */
-	}
-	if (s[1] < low || s[1] > high) {
-		return 0;
-	}
-	for (size_t i = 2; i < length; i++) {
-		if ((s[i] & 0xc0) != 0x80) {
-			return 0;
-		}
-	}
-	return length;
-}
-
 static const char replacement[] = {'\xef', '\xbf', '\xbd'}; /* U+FFFD */
 
-/* Each invalid byte becomes U+FFFD. valid: space for three times the text. */
+/* Invalid bytes become U+FFFD, a cut character one, as in the answers of shalec. valid: space for
+ * three times the text. */
 static yyjson_mut_val *valid_value(yyjson_mut_doc *doc, const char *text, char *valid) {
 	const unsigned char *s = (const unsigned char *)text;
 	size_t used = 0;
 	while (*s != '\0') {
-		size_t length = character_length(s);
+		size_t bad = 0;
+		size_t length = shale_utf8_length(s, &bad);
 		if (length == 0) {
 			memcpy(valid + used, replacement, sizeof(replacement));
 			used += sizeof(replacement);
-			s++;
+			s += bad;
 			continue;
 		}
 		memcpy(valid + used, s, length);
@@ -133,9 +101,9 @@ char *shale_done_line(yyjson_mut_doc *doc, uint64_t revision, size_t *length) {
 }
 
 bool shale_is_text(const char *bytes) {
-	size_t length = 1;
+	size_t length = 1, bad;
 	for (const char *s = bytes; *s != '\0' && length > 0; s += length) {
-		length = character_length((const unsigned char *)s);
+		length = shale_utf8_length((const unsigned char *)s, &bad);
 	}
 	return length > 0;
 }

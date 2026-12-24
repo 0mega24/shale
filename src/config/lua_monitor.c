@@ -144,9 +144,11 @@ static int monitor_item(lua_State *L) {
 	case MONITOR_POS:
 		config->has_position = true;
 		lua_rawgeti(L, 3, 1);
-		config->x = (int)shale_lua_check_number(L, -1, "pos x", -INT_MAX, INT_MAX);
+		config->x = (int)shale_lua_check_number(L, -1, "pos x", -SHALE_OUTPUT_PLACE_MAX,
+							SHALE_OUTPUT_PLACE_MAX);
 		lua_rawgeti(L, 3, 2);
-		config->y = (int)shale_lua_check_number(L, -1, "pos y", -INT_MAX, INT_MAX);
+		config->y = (int)shale_lua_check_number(L, -1, "pos y", -SHALE_OUTPUT_PLACE_MAX,
+							SHALE_OUTPUT_PLACE_MAX);
 		break;
 	case MONITOR_MODE: {
 		char mode[64];

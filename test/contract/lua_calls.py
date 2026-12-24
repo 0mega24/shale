@@ -26,6 +26,7 @@ BAD = [
     ('a pipe from the load', 'pipe:read("*a")', 'read would stop shale'),
     ('a named pipe', 'io.open(fifo)', 'open would stop shale'),
     ('the lines of a named pipe', 'for _ in io.lines(fifo) do end', 'lines would stop shale'),
+    ('a named pipe to write to', 'io.output(fifo)', 'output would stop shale'),
     ('a named pipe as Lua', 'dofile(fifo)', 'dofile would stop shale'),
     ('the standard input', 'io.read()', 'read would stop shale'),
     ('the end of the process', 'os.exit(1)', 'exit would stop shale'),
@@ -126,6 +127,12 @@ def main():
             if want not in told or session.config_errors() != got:
                 wrong.append(f'{name}, as a command: {told}, {session.config_errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
+
+        # The error of a broken file of the config is in the list, also when a pcall takes it.
+        (folder/'broken.lua').write_text('error("broken")')
+        save(f'command("load", function() pcall(dofile, "{folder}/broken.lua") io.output():write("") end)')
+        session.ipc('lua', 'load')
+        assert [error.endswith('broken.lua:1: broken') for error in session.config_errors()] == [True], session.config_errors()
 
         # shalec lua NAME: the function gets the words as a list, and its text is the answer.
         save()

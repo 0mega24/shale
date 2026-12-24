@@ -129,7 +129,11 @@
           buildInputs = [ (wlrootsFor pkgs) ];
 
           strictDeps = true;
-          hardeningDisable = [ "fortify" ];
+          # strictoverflow is -fno-strict-overflow: with it the sanitizer sees no signed overflow.
+          hardeningDisable = [
+            "fortify"
+            "strictoverflow"
+          ];
           depsBuildBuild = [ pkgs.pkg-config ]; # inputsFrom leaves these out
 
           packages = with pkgs; [

@@ -67,7 +67,7 @@ void shale_log_set_file(const char *path) {
 		shale_log_error("log file path too long: %s", path);
 		return;
 	}
-	log_file = fopen(path, "a");
+	log_file = fopen(path, "ae");
 	if (log_file == NULL) {
 		shale_log_error("failed to open log file %s: %s", path, strerror(errno));
 		return;
@@ -99,7 +99,7 @@ static void shale_log_rotate_if_needed(size_t next_line_len) {
 			"truncating\n",
 			log_file_path, strerror(errno));
 	}
-	log_file = fopen(log_file_path, "w");
+	log_file = fopen(log_file_path, "we");
 	if (log_file == NULL) {
 		fprintf(stderr,
 			"[ERROR] log rotation: reopen %s failed: %s; "

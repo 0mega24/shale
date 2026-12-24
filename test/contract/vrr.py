@@ -255,21 +255,20 @@ def main():
         monitors.draw()
         assert monitors.now() == off and monitors.now(RIGHT)['setting'] == 'off'
 
-        # A mirror has it only with "on".
+        # A mirror has it only with "on". The stream has no monitor for it, so the log says it.
         session.ipc('node', window, '-t', 'fullscreen')
         monitors.set('fullscreen')
         monitors.draw()
         assert monitors.now()['active']
+        log.write_text('')
         session.ipc('monitor', LEFT, '--mirror', RIGHT)
         client('draw', 'b')
-
-        def mirror():
-            return next(m for m in session.state().monitors.values() if m['connector'] == LEFT)['vrr']
-        while mirror()['active']:  # the time limit of the test ends it
+        while 'commit off ok' not in log.read_text():  # the time limit of the test ends it
             pass
         session.ipc('monitor', LEFT, '--vrr', 'on')
-        while not mirror()['active']:
+        while 'commit on ok' not in log.read_text():
             pass
+        assert [m['connector'] for m in session.state().monitors.values() if m['connected']] == [RIGHT]  # still a mirror
 
 
 main()

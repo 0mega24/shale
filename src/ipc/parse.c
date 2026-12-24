@@ -11,6 +11,21 @@
 /* Pixel arguments are cast to int; this bound keeps the cast defined. */
 #define PIXEL_ARG_MAX 1000000.0
 
+static bool parse_place(const char *text, struct ipc_monitor_action *act) {
+	char *comma, *end;
+	long left = strtol(text, &comma, 10);
+	if (comma == text || *comma != ',') {
+		return false;
+	}
+	long top = strtol(comma + 1, &end, 10);
+	if (end == comma + 1 || *end != '\0' || !shale_output_place_valid(left, top)) {
+		return false;
+	}
+	act->x = (int)left;
+	act->y = (int)top;
+	return true;
+}
+
 /* A finite number in [min, max] with no trailing text; isfinite() also rejects nan. */
 static bool parse_double(const char *flag, const char *text, double min, double max, double *out,
 			 char *err, size_t errlen) {
@@ -615,14 +630,13 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			if (!take_arg(argc, &i, "--pos requires X,Y", err, errlen)) {
 				return false;
 			}
-			int x = 0, y = 0;
-			if (sscanf(argv[i], "%d,%d", &x, &y) != 2) {
-				snprintf(err, errlen, "invalid --pos value '%s'", argv[i]);
+			if (!parse_place(argv[i], act)) {
+				snprintf(err, errlen,
+					 "--pos requires X,Y, each from -%d to %d, got '%s'",
+					 SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX, argv[i]);
 				return false;
 			}
 			act->kind = MACT_POS;
-			act->x = x;
-			act->y = y;
 			i++;
 		} else if (strcmp(a, "--transform") == 0) {
 			if (!take_arg(argc, &i, "--transform requires a value", err, errlen)) {

@@ -114,6 +114,8 @@ programs.shale = {
 | `scopes` | `config_for()` |
 | `inputs` | `input()` |
 | `monitors`, `workspaces`, `profiles`, `rules`, `binds`, `gestures`, `autostart`, `idle` | the function of that name |
+| `hooks`, `commands` | `on()` and `command()` |
+| `plugins` | `plugin()`: folders of Lua by name |
 | `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |
 
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload

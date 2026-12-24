@@ -186,6 +186,9 @@ static const struct number_range {
     {"preview.max_fps", 1, 1000},
     {"zoom.max", 1, 8},
     {"tilt", -5, 5},
+    {"move_step", 0, 10000},
+    {"layout.min_window_width", 0, 10000},
+    {"layout.min_window_height", 0, 10000},
     {"zoom.duration_ms", 0, 10000},
     {"zoom.smoothing", 0, 10000},
 };

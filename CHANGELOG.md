@@ -144,6 +144,15 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The press of a modifier alone, such as Shift for `shift+h`, no longer ends a chain of binds. The window gets it, and the
   time for the next key starts again.
 - Around a fullscreen Wayland window that draws smaller than its monitor it is black. The windows behind it showed there.
+- A mirror is a monitor again when its source is disabled, or is unplugged while both are dark. It stayed black, and no monitor
+  was left. A new mode, scale or place of a mirror, also from a display tool, no longer makes it half a monitor.
+- `--pos`, `pos` of `monitor()` and a display tool take a place of at most 1000000 px, and `offset_dx`, `offset_dy`, `move_step` and
+  `layout.min_window_*` have limits too. A monitor at a place that is too far away was gone.
+- A second shale starts also when the first one hangs, and the start and a restart of Xwayland wait at most 5 s for the
+  session bus.
+- The programs that shale starts no longer have its log file open.
+- Lua: `io.output` with a pipe is an error in a call, as `io.input` is, and a `dofile` that breaks in a call is in the list of config errors.
+- The event stream and the answers of `shalec` show a broken title with the same text.
 
 ### Security
 
