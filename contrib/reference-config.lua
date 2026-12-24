@@ -66,7 +66,7 @@ config({
     ["tilt"] = 0,
     -- colors: Urgent window border
     ["urgent_border_color"] = "#E5533D",
-    -- integer px: Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`
+    -- integer px: Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`. Gaps get smaller where a window has no room
     ["window_gap"] = 0,
     -- integer px: Total gap across a sibling split fence
     ["window_gap_inner"] = 0,

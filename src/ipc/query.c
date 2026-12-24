@@ -3,7 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
+#include <wlr/render/gles2.h>
+#include <wlr/render/pixman.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_shell.h>
@@ -264,5 +267,192 @@ char *ipc_json_blur(struct shale_server *server) {
 		append_blur_stats(&sb, server, layer->blur, &layer->blur_stats);
 	}
 	sb_append(&sb, "]}");
+	return sb.data;
+}
+
+static const char *renderer_name(struct wlr_renderer *renderer) {
+	if (renderer == NULL) {
+		return "none";
+	}
+	if (wlr_renderer_is_pixman(renderer)) {
+		return "pixman";
+	}
+	if (wlr_renderer_is_gles2(renderer)) {
+		return "gles2";
+	}
+	if (fx_get_renderer(renderer) != NULL) {
+		return "gles2";
+	}
+	return "unknown";
+}
+
+static bool is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
+
+struct blur_tally {
+	int active;
+
+	/* Showing the blur of the background instead of one of its
+	 * own. */
+	int cached;
+};
+
+static void tally_blur(struct wlr_scene_blur *blur, struct blur_tally *t) {
+	int x, y;
+	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y)) {
+		return;
+	}
+	t->active++;
+	const struct fx_rect *fx = fx_rect_get(blur);
+	if (fx->background_only && fx->strength >= 1.0f) {
+		t->cached++;
+	}
+}
+
+static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
+	struct blur_tally t = {0};
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (is_managed(toplevel)) {
+			tally_blur(toplevel->blur, &t);
+		}
+	}
+	struct shale_layer_surface *layer;
+	wl_list_for_each(layer, &server->layer_surfaces, link) {
+		tally_blur(layer->blur, &t);
+	}
+	return t;
+}
+
+char *ipc_json_effects(struct shale_server *server, shale_id d) {
+	const char *rname = renderer_name(server->renderer);
+	shale_id focused_subspace = shale_focused_subspace(server);
+	bool opacity_enabled =
+	    shale_config_get_bool_for_subspace(server, focused_subspace, "opacity.enabled", true);
+	double opacity_default =
+	    shale_config_get_double_for_subspace(server, focused_subspace, "opacity.default", 1.0);
+	if (opacity_default < 0.0) {
+		opacity_default = 0.0;
+	}
+	if (opacity_default > 1.0) {
+		opacity_default = 1.0;
+	}
+	int corner_radius = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
+	if (corner_radius < 0) {
+		corner_radius = 0;
+	}
+	bool blur_enabled = shale_config_get_bool_for_subspace(server, d, "blur.enabled", false);
+	int blur_strength = shale_config_get_int_for_subspace(server, d, "blur.strength", -1);
+	/* -1 (the default) renders at full strength. */
+	if (blur_strength < 0 || blur_strength > 10) {
+		blur_strength = 10;
+	}
+	const char *animation_profile =
+	    shale_config_get_for_subspace(server, d, "animation.profile");
+	if (animation_profile == NULL || animation_profile[0] == '\0') {
+		animation_profile = "default";
+	}
+	const char *opacity_text = "false";
+	if (opacity_enabled) {
+		opacity_text = "true";
+	}
+	const char *blur_text = "false";
+	if (blur_enabled) {
+		blur_text = "true";
+	}
+	const char *animation_text = "false";
+	if (shale_anim_profile_is_animated(server, animation_profile)) {
+		animation_text = "true";
+	}
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_appendf(&sb,
+		   "{\"version\":5,\"type\":\"effects\",\"renderer\":\"%s\","
+		   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
+		   "\"blur\":{\"enabled\":%s,\"strength\":%d},"
+		   "\"corner\":{\"configured_radius\":%d},"
+		   "\"animation\":{\"enabled\":%s,\"profile\":",
+		   rname, opacity_text, opacity_default, blur_text, blur_strength, corner_radius,
+		   animation_text);
+	json_escape_append(&sb, animation_profile);
+	sb_append(&sb, "}}");
+	return sb.data;
+}
+
+char *ipc_json_perf(struct shale_server *server) {
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+	double uptime_s = 0.0;
+	if (server->perf.start_ns != 0) {
+		uptime_s = (double)(now_ns - server->perf.start_ns) / 1e9;
+	}
+	double avg_commit_us = 0.0;
+	if (server->perf.frames != 0) {
+		avg_commit_us =
+		    (double)server->perf.commit_ns_total / (double)server->perf.frames / 1e3;
+	}
+	double max_commit_us = (double)server->perf.commit_ns_max / 1e3;
+	double fps = 0.0;
+	if (uptime_s > 0.0) {
+		fps = (double)server->perf.frames / uptime_s;
+	}
+	struct blur_tally blur = count_active_blur_nodes(server);
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_appendf(&sb,
+		   "{\"version\":5,\"type\":\"perf\","
+		   "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
+		   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
+		   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
+		   "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
+		   "\"blur_renderer\":\"shale\",",
+		   uptime_s, (unsigned long long)server->perf.frames, fps,
+		   (unsigned long long)server->perf.frames_rendered,
+		   (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,
+		   blur.active, blur.cached);
+	sb_appendf(&sb,
+		   "\"card_rebuilds\":%llu,\"card_textures\":%llu,\"context_returns\":%llu,"
+		   "\"monitors\":{",
+		   (unsigned long long)server->perf.card_rebuilds,
+		   (unsigned long long)server->perf.card_textures,
+		   (unsigned long long)server->perf.context_returns);
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->link.prev != &server->outputs) {
+			sb_append(&sb, ",");
+		}
+		json_escape_append(&sb, output->wlr_output->name);
+		sb_appendf(&sb, ":{\"frames_rendered\":%u", output->frames_rendered);
+		if (output->mirror_source != NULL) {
+			sb_append(&sb, ",\"mirror_of\":");
+			json_escape_append(&sb, output->mirror_source->wlr_output->name);
+			sb_appendf(&sb, ",\"mirror_showing\":%s,\"mirror_frames\":%u,",
+				   output->mirror_showing ? "true" : "false",
+				   output->mirror_frames);
+			sb_append(&sb, "\"mirror_region\":");
+			if (output->mirror_region) {
+				int width, height;
+				wlr_output_effective_resolution(output->wlr_output, &width,
+								&height);
+				sb_appendf(&sb, "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}",
+					   output->mirror_x, output->mirror_y, width, height);
+			} else {
+				sb_append(&sb, "null");
+			}
+		}
+		sb_append(&sb, "}");
+	}
+	sb_append(&sb, "},\"windows\":{");
+	const char *comma = "";
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+		if (surface != NULL && is_managed(toplevel)) {
+			sb_appendf(&sb, "%s\"%u\":{\"commits\":%u}", comma, toplevel->id,
+				   surface->current.seq);
+			comma = ",";
+		}
+	}
+	sb_append(&sb, "}}");
 	return sb.data;
 }

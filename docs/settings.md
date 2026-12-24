@@ -89,7 +89,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `tilt` | number | `0` | Turns the picture of a monitor clockwise, -5 to 5 degrees |
 | `hdr` | boolean | `false` | Drives a monitor in HDR, if it can |
 | `sdr_brightness` | number | `203` | Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own |
-| `window_gap` | integer px | `0` | Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner` |
+| `window_gap` | integer px | `0` | Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`. Gaps get smaller where a window has no room |
 | `window_gap_inner` | integer px | `0` | Total gap across a sibling split fence |
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
 | `borderless_monocle` | boolean | `true` | Remove borders in monocle |

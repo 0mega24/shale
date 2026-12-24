@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause
+/* The words of a command become a struct ipc_command. The flags of node, subspace and monitor are
+ * rows of a table, and scripts/gen-reference.py compares the rows with docs/ipc.md. The other
+ * subjects have few words, each in its own form. */
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,31 +15,46 @@
 /* Pixel arguments are cast to int; this bound keeps the cast defined. */
 #define PIXEL_ARG_MAX 1000000.0
 #define VIEW_ARG_MAX 1000.0
+#define NODE_WORD_MAX 31
 
-static bool parse_place(const char *text, struct ipc_monitor_action *act) {
-	char *comma, *end;
-	long left = strtol(text, &comma, 10);
-	if (comma == text || *comma != ',') {
-		return false;
+/* The words after the subject, and where the reader is. */
+struct words {
+	int argc;
+	char **argv;
+	int next;
+	char *err;
+	size_t errlen;
+};
+
+static bool fail(struct words *in, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+static bool fail(struct words *in, const char *fmt, ...) {
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(in->err, in->errlen, fmt, ap);
+	va_end(ap);
+	return false;
+}
+
+static int count_left(const struct words *in) { return in->argc - in->next; }
+
+/* The next word, or NULL with the error `missing`. */
+static const char *take_word(struct words *in, const char *missing) {
+	if (count_left(in) == 0) {
+		fail(in, "%s", missing);
+		return NULL;
 	}
-	long top = strtol(comma + 1, &end, 10);
-	if (end == comma + 1 || *end != '\0' || !shale_output_place_valid(left, top)) {
-		return false;
-	}
-	act->x = (int)left;
-	act->y = (int)top;
-	return true;
+	return in->argv[in->next++];
 }
 
 /* A finite number in [min, max] with no trailing text; isfinite() also rejects nan. */
-static bool parse_double(const char *flag, const char *text, double min, double max, double *out,
-			 char *err, size_t errlen) {
+static bool read_double(struct words *in, const char *flag, const char *text, double min,
+			double max, double *out) {
 	char *end = NULL;
 	double v = strtod(text, &end);
 	if (end == text || *end != '\0' || !isfinite(v) || v < min || v > max) {
-		snprintf(err, errlen, "%s requires a number from %.10g to %.10g, got '%s'", flag,
-			 min, max, text);
-		return false;
+		return fail(in, "%s requires a number from %.10g to %.10g, got '%s'", flag, min,
+			    max, text);
 	}
 	*out = v;
 	return true;
@@ -53,19 +72,28 @@ static bool copy_arg(char *dst, size_t dstlen, const char *src, char *err, size_
 	return true;
 }
 
+static bool copy_word(struct words *in, const char *word, char *dst, size_t dstlen) {
+	return copy_arg(dst, dstlen, word, in->err, in->errlen);
+}
+
+static bool read_selector(struct words *in, const char *word, struct ipc_selector *sel) {
+	return ipc_parse_selector(word, sel, in->err, in->errlen);
+}
+
 static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
 
-/* Steps past the flag at argv[*i]; fails with msg when no value follows it. */
-static bool take_arg(int argc, int *i, const char *msg, char *err, size_t errlen) {
-	(*i)++;
-	if (*i >= argc) {
-		snprintf(err, errlen, "%s", msg);
-		return false;
-	}
-	return true;
-}
+/* The first word of a selector, when it is no direction and no name. */
+static const struct ipc_name selector_refs[] = {
+    {SEL_FOCUSED, "focused"},
+    {SEL_LAST, "last"},
+    {SEL_NEWEST, "newest"},
+    {SEL_BIGGEST, "biggest"},
+    {SEL_NEXT, "next"},
+    {SEL_PREV, "prev"},
+    {0, NULL},
+};
 
 static bool is_filter_word(const char *w) {
 	const char *s = w;
@@ -102,23 +130,13 @@ bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, si
 	}
 
 	int start = 1;
-	int dir;
+	int ref, dir;
 	const char *base = segs[0];
 	if (is_filter_word(base)) {
 		sel->ref = SEL_FOCUSED;
 		start = 0;
-	} else if (strcmp(base, "focused") == 0) {
-		sel->ref = SEL_FOCUSED;
-	} else if (strcmp(base, "last") == 0) {
-		sel->ref = SEL_LAST;
-	} else if (strcmp(base, "newest") == 0) {
-		sel->ref = SEL_NEWEST;
-	} else if (strcmp(base, "biggest") == 0) {
-		sel->ref = SEL_BIGGEST;
-	} else if (strcmp(base, "next") == 0) {
-		sel->ref = SEL_NEXT;
-	} else if (strcmp(base, "prev") == 0) {
-		sel->ref = SEL_PREV;
+	} else if (ipc_value_of(selector_refs, base, &ref)) {
+		sel->ref = (enum ipc_sel_ref)ref;
 	} else if (ipc_value_of(ipc_dirs, base, &dir)) {
 		sel->ref = SEL_DIR;
 		sel->dir = (enum shale_direction)dir;
@@ -165,600 +183,411 @@ bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, si
 	return true;
 }
 
-static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char *err,
-		       size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	int i = 0;
-	if (i < argc && argv[i][0] != '-') {
-		if (!ipc_parse_selector(argv[i], &out->target, err, errlen)) {
+/* --- the flags of node, subspace and monitor */
+struct flag {
+	const char *name, *long_name; /* name: NULL when it has only the long one */
+	int kind;		      /* of the action */
+	enum {
+		NOTHING,
+		SELECTOR,
+		SELECTOR_OR_NONE,
+		SELECTOR_OR_TARGET, /* without one the target of the command */
+		TEXT,
+		WORD, /* one of `words` */
+		OWN,  /* what `read` takes */
+	} takes;
+	const char *missing; /* the error without an argument */
+	const struct ipc_name *words;
+	const char *invalid; /* the error for another word; NULL: as `missing` */
+
+	/* `word` is the first argument. A row without `missing` takes each one itself. */
+	bool (*read)(struct words *in, const char *word, struct ipc_action *act);
+};
+
+/* FLAG[=on|off|toggle] */
+static bool read_node_flag(struct words *in, const char *word, struct ipc_action *act) {
+	static const struct ipc_name values[] = {{1, "on"}, {0, "off"}, {2, "toggle"}, {0, NULL}};
+	const char *value = strchr(word, '=');
+	act->ivalue = 2;
+	if (value == NULL) {
+		if (!copy_word(in, word, act->str, NODE_WORD_MAX + 1)) {
 			return false;
 		}
-		i++;
 	} else {
-		out->target.ref = SEL_FOCUSED;
+		if (value - word > NODE_WORD_MAX) {
+			return fail(in, "flag name is longer than %d bytes", NODE_WORD_MAX);
+		}
+		memcpy(act->str, word, (size_t)(value - word));
+		if (!ipc_value_of(values, value + 1, &act->ivalue)) {
+			return fail(in, "invalid flag value '%s'", value + 1);
+		}
 	}
-
-	while (i < argc) {
-		const char *a = argv[i];
-		if (out->action_count >= IPC_MAX_ACTIONS) {
-			snprintf(err, errlen, "too many node actions");
-			return false;
-		}
-		struct ipc_node_action *act = &out->actions[out->action_count];
-		memset(act, 0, sizeof(*act));
-
-		if (flag_is(a, "-f", "--focus")) {
-			act->kind = NACT_FOCUS;
-			i++;
-			if (i < argc && argv[i][0] != '-') {
-				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-					return false;
-				}
-				i++;
-			} else {
-				act->sel = out->target;
-			}
-		} else if (flag_is(a, "-w", "--to-workspace")) {
-			if (!take_arg(argc, &i, "-w requires a workspace selector", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_TO_SUBSPACE;
-			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-m", "--to-monitor")) {
-			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_TO_MONITOR;
-			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-n", "--to-node")) {
-			if (!take_arg(argc, &i, "-n requires a selector", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_TO_NODE;
-			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-s", "--swap")) {
-			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_SWAP;
-			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-g", "--flag")) {
-			if (!take_arg(argc, &i, "-g requires FLAG[=on|off|toggle]", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_FLAG;
-			const char *v = argv[i];
-			const char *eq = strchr(v, '=');
-			if (eq != NULL) {
-				size_t namelen = (size_t)(eq - v);
-				if (namelen >= sizeof(act->str)) {
-					snprintf(err, errlen, "flag name is longer than %zu bytes",
-						 sizeof(act->str) - 1);
-					return false;
-				}
-				memcpy(act->str, v, namelen);
-				act->str[namelen] = '\0';
-				const char *val = eq + 1;
-				if (strcmp(val, "on") == 0) {
-					act->ivalue = 1;
-				} else if (strcmp(val, "off") == 0) {
-					act->ivalue = 0;
-				} else if (strcmp(val, "toggle") == 0) {
-					act->ivalue = 2;
-				} else {
-					snprintf(err, errlen, "invalid flag value '%s'", val);
-					return false;
-				}
-			} else {
-				if (!copy_arg(act->str, sizeof(act->str), v, err, errlen)) {
-					return false;
-				}
-				act->ivalue = 2;
-			}
-			int flag;
-			if (!ipc_value_of(ipc_node_flags, act->str, &flag) ||
-			    flag == NODE_FLAG_BORDERLESS) {
-				snprintf(err, errlen, "unknown node flag '%s'", act->str);
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-l", "--layer")) {
-			if (!take_arg(argc, &i, "-l requires below|normal|above", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_LAYER;
-			if (!ipc_value_of(ipc_layers, argv[i], &act->ivalue)) {
-				snprintf(err, errlen, "invalid layer '%s'", argv[i]);
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-t", "--state")) {
-			if (!take_arg(argc, &i, "-t requires a state", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_STATE;
-			if (!ipc_value_of(ipc_node_states, argv[i], &act->ivalue)) {
-				snprintf(err, errlen, "invalid state '%s'", argv[i]);
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-p", "--presel-dir")) {
-			if (!take_arg(argc, &i, "-p requires [~]DIR", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_PRESEL_DIR;
-			const char *v = argv[i];
-			if (v[0] == '~') {
-				act->ivalue = 1;
-				v++;
-			} else {
-				act->ivalue = 0;
-			}
-			int dir;
-			if (!ipc_value_of(ipc_dirs, v, &dir)) {
-				snprintf(err, errlen, "invalid presel direction '%s'", v);
-				return false;
-			}
-			act->d1 = dir;
-			i++;
-		} else if (flag_is(a, "-o", "--presel-ratio")) {
-			if (!take_arg(argc, &i, "-o requires a ratio", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_PRESEL_RATIO;
-			if (!parse_double("-o", argv[i], 0.0, 1.0, &act->d1, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-r", "--ratio")) {
-			if (!take_arg(argc, &i, "-r requires a ratio, next or prev", err, errlen)) {
-				return false;
-			}
-			bool next = strcmp(argv[i], "next") == 0;
-			act->kind = next || strcmp(argv[i], "prev") == 0 ? NACT_WIDTH : NACT_RATIO;
-			act->ivalue = next;
-			if (act->kind == NACT_RATIO &&
-			    !parse_double("-r", argv[i], 0.0, 1.0, &act->d1, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-v", "--move")) {
-			i++;
-			if (i < argc && ipc_value_of(ipc_dirs, argv[i], &act->ivalue)) {
-				act->kind = NACT_MOVE_DIR;
-				i++;
-			} else if (i + 1 >= argc) {
-				snprintf(err, errlen,
-					 "-v requires DX DY or west|east|"
-					 "north|south");
-				return false;
-			} else {
-				act->kind = NACT_MOVE;
-				if (!parse_double("-v", argv[i], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
-						  &act->d1, err, errlen) ||
-				    !parse_double("-v", argv[i + 1], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
-						  &act->d2, err, errlen)) {
-					return false;
-				}
-				i += 2;
-			}
-		} else if (strcmp(a, "--chord") == 0) {
-			i++;
-			act->kind = NACT_CHORD;
-			act->ivalue = -1;
-			if (i < argc && ipc_value_of(ipc_dirs, argv[i], &act->ivalue)) {
-				i++;
-			}
-		} else if (flag_is(a, "-D", "--drop")) {
-			if (!take_arg(argc, &i, "-D requires SEL and north|south|east|west", err,
-				      errlen)) {
-				return false;
-			}
-			act->kind = NACT_DROP;
-			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-			const char *zone = i < argc ? argv[i++] : "";
-			if (strcmp(zone, "north") == 0) {
-				act->ivalue = SHALE_DROP_NORTH;
-			} else if (strcmp(zone, "south") == 0) {
-				act->ivalue = SHALE_DROP_SOUTH;
-			} else if (strcmp(zone, "east") == 0) {
-				act->ivalue = SHALE_DROP_EAST;
-			} else if (strcmp(zone, "west") == 0) {
-				act->ivalue = SHALE_DROP_WEST;
-			} else {
-				snprintf(err, errlen, "-D requires SEL and north|south|east|west");
-				return false;
-			}
-		} else if (flag_is(a, "-z", "--resize")) {
-			i++;
-			if (i + 2 >= argc) {
-				snprintf(err, errlen, "-z requires SIDE DX DY");
-				return false;
-			}
-			act->kind = NACT_RESIZE;
-			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
-				return false;
-			}
-			if (strcmp(act->str, "left") != 0 && strcmp(act->str, "right") != 0 &&
-			    strcmp(act->str, "top") != 0 && strcmp(act->str, "bottom") != 0) {
-				snprintf(err, errlen, "invalid resize side '%s'", act->str);
-				return false;
-			}
-			if (!parse_double("-z", argv[i + 1], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
-					  &act->d1, err, errlen) ||
-			    !parse_double("-z", argv[i + 2], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
-					  &act->d2, err, errlen)) {
-				return false;
-			}
-			i += 3;
-		} else if (flag_is(a, "-F", "--flip")) {
-			if (!take_arg(argc, &i, "-F requires horizontal|vertical", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_FLIP;
-			if (strcmp(argv[i], "horizontal") == 0) {
-				act->ivalue = SHALE_HORIZONTAL;
-			} else if (strcmp(argv[i], "vertical") == 0) {
-				act->ivalue = SHALE_VERTICAL;
-			} else {
-				snprintf(err, errlen, "invalid flip '%s'", argv[i]);
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-E", "--equalize")) {
-			act->kind = NACT_EQUALIZE;
-			i++;
-		} else if (flag_is(a, "-B", "--balance")) {
-			act->kind = NACT_BALANCE;
-			i++;
-		} else if (flag_is(a, "-C", "--circulate")) {
-			if (!take_arg(argc, &i, "-C requires forward|backward", err, errlen)) {
-				return false;
-			}
-			act->kind = NACT_CIRCULATE;
-			if (strcmp(argv[i], "forward") == 0) {
-				act->ivalue = 1;
-			} else if (strcmp(argv[i], "backward") == 0) {
-				act->ivalue = 0;
-			} else {
-				snprintf(err, errlen, "invalid circulate direction '%s'", argv[i]);
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-c", "--close")) {
-			act->kind = NACT_CLOSE;
-			i++;
-		} else if (flag_is(a, "-k", "--kill")) {
-			act->kind = NACT_KILL;
-			i++;
-		} else if (flag_is(a, "-i", "--insert-receptacle")) {
-			act->kind = NACT_INSERT_RECEPTACLE;
-			i++;
-		} else if (strcmp(a, "--split") == 0) {
-			i++;
-			if (i + 1 >= argc) {
-				snprintf(err, errlen, "--split requires DIR COUNT");
-				return false;
-			}
-			act->kind = NACT_SPLIT;
-			if (!ipc_value_of(ipc_dirs, argv[i], &act->ivalue)) {
-				snprintf(err, errlen, "invalid split direction '%s'", argv[i]);
-				return false;
-			}
-			char *end = NULL;
-			long count = strtol(argv[i + 1], &end, 10);
-			if (*argv[i + 1] == '\0' || *end != '\0') {
-				snprintf(err, errlen, "--split count must be an integer");
-				return false;
-			}
-			if (count < 2) {
-				snprintf(err, errlen, "--split count must be at least 2");
-				return false;
-			}
-			if (count > 256) {
-				snprintf(err, errlen, "--split count must be at most 256");
-				return false;
-			}
-			act->d1 = (double)count;
-			i += 2;
-		} else {
-			snprintf(err, errlen, "unknown node flag '%s'", a);
-			return false;
-		}
-		out->action_count++;
+	int flag;
+	if (!ipc_value_of(ipc_node_flags, act->str, &flag) || flag == NODE_FLAG_BORDERLESS) {
+		return fail(in, "unknown node flag '%s'", act->str);
 	}
 	return true;
 }
 
-static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *out, char *err,
-			   size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	int i = 0;
-	if (i < argc && argv[i][0] != '-') {
-		if (!ipc_parse_selector(argv[i], &out->target, err, errlen)) {
-			return false;
-		}
-		i++;
-	} else {
-		out->target.ref = SEL_FOCUSED;
+/* [~]DIR */
+static bool read_presel_dir(struct words *in, const char *word, struct ipc_action *act) {
+	act->ivalue = word[0] == '~';
+	word += act->ivalue;
+	int dir;
+	if (!ipc_value_of(ipc_dirs, word, &dir)) {
+		return fail(in, "invalid presel direction '%s'", word);
 	}
+	act->d1 = dir;
+	return true;
+}
 
-	while (i < argc) {
-		const char *a = argv[i];
-		if (out->action_count >= 8) {
-			snprintf(err, errlen, "too many subspace actions");
-			return false;
-		}
-		struct ipc_subspace_action *act = &out->actions[out->action_count];
-		memset(act, 0, sizeof(*act));
+static bool read_presel_ratio(struct words *in, const char *word, struct ipc_action *act) {
+	return read_double(in, "-o", word, 0.0, 1.0, &act->d1);
+}
 
-		if (flag_is(a, "-f", "--focus")) {
-			act->kind = SACT_FOCUS;
-			i++;
-			if (i < argc && argv[i][0] != '-') {
-				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-					return false;
-				}
-				i++;
-			} else {
-				act->sel = out->target;
-			}
-		} else if (flag_is(a, "-s", "--swap")) {
-			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
-				return false;
-			}
-			act->kind = SACT_SWAP;
-			if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-l", "--layout")) {
-			if (!take_arg(argc, &i,
-				      "-l requires tiled|monocle|scroll|canvas|NAME|next|prev", err,
-				      errlen)) {
-				return false;
-			}
-			act->kind = SACT_LAYOUT;
-			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (flag_is(a, "-v", "--view")) {
-			act->kind = SACT_MOVE_VIEW;
-			if (i + 2 >= argc) {
-				snprintf(err, errlen, "-v requires DX DY");
-				return false;
-			}
-			if (!parse_double("-v", argv[i + 1], -VIEW_ARG_MAX, VIEW_ARG_MAX,
-					  &act->right, err, errlen) ||
-			    !parse_double("-v", argv[i + 2], -VIEW_ARG_MAX, VIEW_ARG_MAX,
-					  &act->down, err, errlen)) {
-				return false;
-			}
-			i += 3;
-		} else if (strcmp(a, "--add-void") == 0) {
-			act->kind = SACT_ADD_VOID;
-			i++;
-			if (i < argc && argv[i][0] != '-') {
-				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-					return false;
-				}
-				i++;
-			} else {
-				act->sel.ref = SEL_FOCUSED;
-			}
-		} else {
-			snprintf(err, errlen, "unknown subspace flag '%s'", a);
-			return false;
-		}
-		out->action_count++;
+/* RATIO|next|prev */
+static bool read_ratio(struct words *in, const char *word, struct ipc_action *act) {
+	act->ivalue = strcmp(word, "next") == 0;
+	if (act->ivalue || strcmp(word, "prev") == 0) {
+		act->kind = NACT_WIDTH;
+		return true;
+	}
+	return read_double(in, "-r", word, 0.0, 1.0, &act->d1);
+}
+
+/* DX DY */
+static bool take_pair(struct words *in, const char *flag, double max, struct ipc_action *act) {
+	const char *x = in->argv[in->next++], *y = in->argv[in->next++];
+	return read_double(in, flag, x, -max, max, &act->d1) &&
+	       read_double(in, flag, y, -max, max, &act->d2);
+}
+
+/* DX DY|DIR */
+static bool read_move(struct words *in, const char *word, struct ipc_action *act) {
+	(void)word;
+	if (count_left(in) > 0 && ipc_value_of(ipc_dirs, in->argv[in->next], &act->ivalue)) {
+		act->kind = NACT_MOVE_DIR;
+		in->next++;
+		return true;
+	}
+	if (count_left(in) < 2) {
+		return fail(in, "-v requires DX DY or west|east|north|south");
+	}
+	return take_pair(in, "-v", PIXEL_ARG_MAX, act);
+}
+
+/* [DIR] */
+static bool read_chord(struct words *in, const char *word, struct ipc_action *act) {
+	(void)word;
+	act->ivalue = -1;
+	if (count_left(in) > 0 && ipc_value_of(ipc_dirs, in->argv[in->next], &act->ivalue)) {
+		in->next++;
 	}
 	return true;
 }
 
-static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out, char *err,
-			  size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	int i = 0;
-	if (i < argc && argv[i][0] != '-') {
-		if (!ipc_parse_selector(argv[i], &out->target, err, errlen)) {
-			return false;
-		}
-		i++;
-	} else {
-		out->target.ref = SEL_FOCUSED;
+/* SEL north|south|east|west */
+static const char drop_usage[] = "-D requires SEL and north|south|east|west";
+
+static bool read_drop(struct words *in, const char *word, struct ipc_action *act) {
+	static const struct ipc_name zones[] = {{SHALE_DROP_NORTH, "north"},
+						{SHALE_DROP_SOUTH, "south"},
+						{SHALE_DROP_EAST, "east"},
+						{SHALE_DROP_WEST, "west"},
+						{0, NULL}};
+	if (!read_selector(in, word, &act->sel)) {
+		return false;
 	}
+	const char *zone = take_word(in, drop_usage);
+	return zone != NULL &&
+	       (ipc_value_of(zones, zone, &act->ivalue) || fail(in, "%s", drop_usage));
+}
 
-	while (i < argc) {
-		const char *a = argv[i];
-		if (out->action_count >= 8) {
-			snprintf(err, errlen, "too many monitor actions");
-			return false;
-		}
-		struct ipc_monitor_action *act = &out->actions[out->action_count];
-		memset(act, 0, sizeof(*act));
+/* SIDE DX DY */
+static bool read_resize(struct words *in, const char *word, struct ipc_action *act) {
+	if (count_left(in) < 3) {
+		return fail(in, "-z requires SIDE DX DY");
+	}
+	word = in->argv[in->next++];
+	if (!copy_word(in, word, act->str, NODE_WORD_MAX + 1)) {
+		return false;
+	}
+	if (strcmp(word, "left") != 0 && strcmp(word, "right") != 0 && strcmp(word, "top") != 0 &&
+	    strcmp(word, "bottom") != 0) {
+		return fail(in, "invalid resize side '%s'", word);
+	}
+	return take_pair(in, "-z", PIXEL_ARG_MAX, act);
+}
 
-		if (flag_is(a, "-f", "--focus")) {
-			act->kind = MACT_FOCUS;
-			i++;
-			if (i < argc && argv[i][0] != '-') {
-				if (!ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-					return false;
-				}
-				i++;
-			} else {
-				act->sel.ref = SEL_FOCUSED;
-			}
-		} else if (flag_is(a, "-n", "--rename")) {
-			if (!take_arg(argc, &i, "-n requires a name", err, errlen)) {
-				return false;
-			}
-			act->kind = MACT_RENAME;
-			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (strcmp(a, "--mode") == 0) {
-			if (!take_arg(argc, &i, "--mode requires WxH[@RATE[Hz]]", err, errlen)) {
-				return false;
-			}
-			act->kind = MACT_MODE;
-			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (strcmp(a, "--scale") == 0) {
-			if (!take_arg(argc, &i, "--scale requires a factor", err, errlen)) {
-				return false;
-			}
-			act->kind = MACT_SCALE;
-			char *end = NULL;
-			act->scale = strtod(argv[i], &end);
-			if (end == argv[i] || *end != '\0' ||
-			    !shale_output_scale_valid(act->scale)) {
-				snprintf(err, errlen,
-					 "--scale requires a factor from %.1f "
-					 "to %.1f, got '%s'",
-					 SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX, argv[i]);
-				return false;
-			}
-			i++;
-		} else if (strcmp(a, "--pos") == 0) {
-			if (!take_arg(argc, &i, "--pos requires X,Y", err, errlen)) {
-				return false;
-			}
-			if (!parse_place(argv[i], act)) {
-				snprintf(err, errlen,
-					 "--pos requires X,Y, each from -%d to %d, got '%s'",
-					 SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX, argv[i]);
-				return false;
-			}
-			act->kind = MACT_POS;
-			i++;
-		} else if (strcmp(a, "--transform") == 0) {
-			if (!take_arg(argc, &i, "--transform requires a value", err, errlen)) {
-				return false;
-			}
-			enum wl_output_transform transform;
-			if (!shale_output_transform_parse(argv[i], &transform)) {
-				snprintf(err, errlen, "invalid transform '%s'", argv[i]);
-				return false;
-			}
-			act->kind = MACT_TRANSFORM;
-			act->transform = transform;
-			i++;
-		} else if (strcmp(a, "--vrr") == 0) {
-			i++;
-			if (i >= argc || !ipc_value_of(ipc_vrr_settings, argv[i], &act->vrr)) {
-				snprintf(err, errlen, "--vrr requires off, on or fullscreen");
-				return false;
-			}
-			act->kind = MACT_VRR;
-			i++;
-		} else if (strcmp(a, "--enabled") == 0) {
-			i++;
-			if (i >= argc ||
-			    (strcmp(argv[i], "true") != 0 && strcmp(argv[i], "false") != 0)) {
-				snprintf(err, errlen, "--enabled requires true or false");
-				return false;
-			}
-			act->kind = MACT_ENABLED;
-			act->enabled = strcmp(argv[i], "true") == 0;
-			i++;
-		} else if (strcmp(a, "--primary") == 0) {
-			act->kind = MACT_PRIMARY;
-			i++;
-		} else if (strcmp(a, "--mirror") == 0) {
-			if (!take_arg(argc, &i,
-				      "--mirror requires a source monitor selector or off", err,
-				      errlen)) {
-				return false;
-			}
-			act->kind = MACT_MIRROR;
-			act->enabled = strcmp(argv[i], "off") != 0;
-			if (act->enabled && !ipc_parse_selector(argv[i], &act->sel, err, errlen)) {
-				return false;
-			}
-			i++;
-		} else if (strcmp(a, "--zoom") == 0) {
-			static const char usage[] = "--zoom requires +, -, off or a number from 1";
-			if (!take_arg(argc, &i, usage, err, errlen)) {
-				return false;
-			}
-			act->kind = MACT_ZOOM;
-			char *end = NULL;
-			if ((argv[i][0] == '+' || argv[i][0] == '-') && argv[i][1] == '\0') {
-				act->x = argv[i][0] == '+' ? 1 : -1;
-				i++;
-				out->action_count++;
-				continue;
-			}
-			act->scale = strcmp(argv[i], "off") == 0 ? 1 : strtod(argv[i], &end);
-			if (end != NULL && (end == argv[i] || *end != '\0' || !(act->scale >= 1))) {
-				snprintf(err, errlen, "%s, got '%s'", usage, argv[i]);
-				return false;
-			}
-			i++;
-		} else {
-			snprintf(err, errlen, "unknown monitor flag '%s'", a);
-			return false;
-		}
-		out->action_count++;
+/* DIR COUNT */
+static bool read_split(struct words *in, const char *word, struct ipc_action *act) {
+	if (count_left(in) < 2) {
+		return fail(in, "--split requires DIR COUNT");
+	}
+	word = in->argv[in->next++];
+	if (!ipc_value_of(ipc_dirs, word, &act->ivalue)) {
+		return fail(in, "invalid split direction '%s'", word);
+	}
+	word = in->argv[in->next++];
+	char *end = NULL;
+	long count = strtol(word, &end, 10);
+	if (*word == '\0' || *end != '\0') {
+		return fail(in, "--split count must be an integer");
+	}
+	if (count < 2) {
+		return fail(in, "--split count must be at least 2");
+	}
+	if (count > 256) {
+		return fail(in, "--split count must be at most 256");
+	}
+	act->d1 = (double)count;
+	return true;
+}
+
+/* DX DY */
+static bool read_view(struct words *in, const char *word, struct ipc_action *act) {
+	(void)word;
+	if (count_left(in) < 2) {
+		return fail(in, "-v requires DX DY");
+	}
+	return take_pair(in, "-v", VIEW_ARG_MAX, act);
+}
+
+static bool read_scale(struct words *in, const char *word, struct ipc_action *act) {
+	char *end = NULL;
+	act->d1 = strtod(word, &end);
+	if (end == word || *end != '\0' || !shale_output_scale_valid(act->d1)) {
+		return fail(in, "--scale requires a factor from %.1f to %.1f, got '%s'",
+			    SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX, word);
 	}
 	return true;
 }
 
-static bool parse_workspace(int argc, char **argv, struct ipc_workspace_command *out, char *err,
-			    size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	int i = 0;
+/* X,Y */
+static bool read_place(struct words *in, const char *word, struct ipc_action *act) {
+	char *comma, *end = NULL;
+	long left = strtol(word, &comma, 10), top = 0;
+	bool pair = comma != word && *comma == ',';
+	if (pair) {
+		top = strtol(comma + 1, &end, 10);
+	}
+	if (!pair || end == comma + 1 || *end != '\0' || !shale_output_place_valid(left, top)) {
+		return fail(in, "--pos requires X,Y, each from -%d to %d, got '%s'",
+			    SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX, word);
+	}
+	act->d1 = (double)left;
+	act->d2 = (double)top;
+	return true;
+}
 
-	while (i < argc) {
-		const char *a = argv[i];
-		if (flag_is(a, "-a", "--activate")) {
-			if (!take_arg(argc, &i, "-a requires a workspace NAME", err, errlen)) {
-				return false;
-			}
-			if (out->action_count >= 8) {
-				snprintf(err, errlen, "too many workspace actions");
-				return false;
-			}
-			struct ipc_workspace_action *act = &out->actions[out->action_count];
-			memset(act, 0, sizeof(*act));
-			if (!copy_arg(act->workspace_name, sizeof(act->workspace_name), argv[i],
-				      err, errlen)) {
-				return false;
-			}
-			out->action_count++;
-			i++;
-		} else {
-			snprintf(err, errlen, "unknown workspace flag '%s'", a);
+static bool read_transform(struct words *in, const char *word, struct ipc_action *act) {
+	enum wl_output_transform transform;
+	if (!shale_output_transform_parse(word, &transform)) {
+		return fail(in, "invalid transform '%s'", word);
+	}
+	act->ivalue = transform;
+	return true;
+}
+
+/* SEL|off */
+static bool read_mirror(struct words *in, const char *word, struct ipc_action *act) {
+	act->ivalue = strcmp(word, "off") != 0;
+	return !act->ivalue || read_selector(in, word, &act->sel);
+}
+
+static const char zoom_usage[] = "--zoom requires +, -, off or a number from 1";
+
+static bool read_zoom(struct words *in, const char *word, struct ipc_action *act) {
+	static const struct ipc_name steps[] = {{1, "+"}, {-1, "-"}, {0, NULL}};
+	if (ipc_value_of(steps, word, &act->ivalue)) {
+		return true;
+	}
+	if (strcmp(word, "off") == 0) {
+		act->d1 = 1;
+		return true;
+	}
+	char *end = NULL;
+	act->d1 = strtod(word, &end);
+	if (end == word || *end != '\0' || !(act->d1 >= 1)) {
+		return fail(in, "%s, got '%s'", zoom_usage, word);
+	}
+	return true;
+}
+
+static const struct ipc_name axes[] = {
+    {SHALE_HORIZONTAL, "horizontal"}, {SHALE_VERTICAL, "vertical"}, {0, NULL}};
+static const struct ipc_name turns[] = {{1, "forward"}, {0, "backward"}, {0, NULL}};
+static const struct ipc_name booleans[] = {{1, "true"}, {0, "false"}, {0, NULL}};
+
+static const struct flag node_flags[] = {
+    {"-f", "--focus", NACT_FOCUS, .takes = SELECTOR_OR_TARGET},
+    {"-w", "--to-workspace", NACT_TO_SUBSPACE, .takes = SELECTOR,
+     .missing = "-w requires a workspace selector"},
+    {"-m", "--to-monitor", NACT_TO_MONITOR, .takes = SELECTOR,
+     .missing = "-m requires a monitor selector"},
+    {"-n", "--to-node", NACT_TO_NODE, .takes = SELECTOR, .missing = "-n requires a selector"},
+    {"-s", "--swap", NACT_SWAP, .takes = SELECTOR, .missing = "-s requires a selector"},
+    {"-g", "--flag", NACT_FLAG, .takes = OWN, .missing = "-g requires FLAG[=on|off|toggle]",
+     .read = read_node_flag},
+    {"-l", "--layer", NACT_LAYER, .takes = WORD, .missing = "-l requires below|normal|above",
+     .words = ipc_layers, .invalid = "invalid layer"},
+    {"-t", "--state", NACT_STATE, .takes = WORD, .missing = "-t requires a state",
+     .words = ipc_node_states, .invalid = "invalid state"},
+    {"-p", "--presel-dir", NACT_PRESEL_DIR, .takes = OWN, .missing = "-p requires [~]DIR",
+     .read = read_presel_dir},
+    {"-o", "--presel-ratio", NACT_PRESEL_RATIO, .takes = OWN, .missing = "-o requires a ratio",
+     .read = read_presel_ratio},
+    {"-r", "--ratio", NACT_RATIO, .takes = OWN, .missing = "-r requires a ratio, next or prev",
+     .read = read_ratio},
+    {"-v", "--move", NACT_MOVE, .takes = OWN, .read = read_move},
+    {NULL, "--chord", NACT_CHORD, .takes = OWN, .read = read_chord},
+    {"-D", "--drop", NACT_DROP, .takes = OWN, .missing = drop_usage, .read = read_drop},
+    {"-z", "--resize", NACT_RESIZE, .takes = OWN, .read = read_resize},
+    {"-F", "--flip", NACT_FLIP, .takes = WORD, .missing = "-F requires horizontal|vertical",
+     .words = axes, .invalid = "invalid flip"},
+    {"-E", "--equalize", NACT_EQUALIZE, .takes = NOTHING},
+    {"-B", "--balance", NACT_BALANCE, .takes = NOTHING},
+    {"-C", "--circulate", NACT_CIRCULATE, .takes = WORD, .missing = "-C requires forward|backward",
+     .words = turns, .invalid = "invalid circulate direction"},
+    {"-c", "--close", NACT_CLOSE, .takes = NOTHING},
+    {"-k", "--kill", NACT_KILL, .takes = NOTHING},
+    {"-i", "--insert-receptacle", NACT_INSERT_RECEPTACLE, .takes = NOTHING},
+    {NULL, "--split", NACT_SPLIT, .takes = OWN, .read = read_split},
+    {.long_name = NULL},
+};
+
+static const struct flag subspace_flags[] = {
+    {"-f", "--focus", SACT_FOCUS, .takes = SELECTOR_OR_TARGET},
+    {"-s", "--swap", SACT_SWAP, .takes = SELECTOR, .missing = "-s requires a selector"},
+    {"-l", "--layout", SACT_LAYOUT, .takes = TEXT,
+     .missing = "-l requires tiled|monocle|scroll|canvas|NAME|next|prev"},
+    {"-v", "--view", SACT_MOVE_VIEW, .takes = OWN, .read = read_view},
+    {NULL, "--add-void", SACT_ADD_VOID, .takes = SELECTOR_OR_NONE},
+    {.long_name = NULL},
+};
+
+static const struct flag monitor_flags[] = {
+    {"-f", "--focus", MACT_FOCUS, .takes = SELECTOR_OR_NONE},
+    {"-n", "--rename", MACT_RENAME, .takes = TEXT, .missing = "-n requires a name"},
+    {NULL, "--mode", MACT_MODE, .takes = TEXT, .missing = "--mode requires WxH[@RATE[Hz]]"},
+    {NULL, "--scale", MACT_SCALE, .takes = OWN, .missing = "--scale requires a factor",
+     .read = read_scale},
+    {NULL, "--pos", MACT_POS, .takes = OWN, .missing = "--pos requires X,Y", .read = read_place},
+    {NULL, "--transform", MACT_TRANSFORM, .takes = OWN, .missing = "--transform requires a value",
+     .read = read_transform},
+    {NULL, "--vrr", MACT_VRR, .takes = WORD, .missing = "--vrr requires off, on or fullscreen",
+     .words = ipc_vrr_settings},
+    {NULL, "--enabled", MACT_ENABLED, .takes = WORD, .missing = "--enabled requires true or false",
+     .words = booleans},
+    {NULL, "--primary", MACT_PRIMARY, .takes = NOTHING},
+    {NULL, "--mirror", MACT_MIRROR, .takes = OWN,
+     .missing = "--mirror requires a source monitor selector or off", .read = read_mirror},
+    {NULL, "--zoom", MACT_ZOOM, .takes = OWN, .missing = zoom_usage, .read = read_zoom},
+    {.long_name = NULL},
+};
+
+static const struct flag *find_flag(const struct flag *flags, const char *name) {
+	for (const struct flag *flag = flags; flag->long_name != NULL; flag++) {
+		if (strcmp(flag->long_name, name) == 0 ||
+		    (flag->name != NULL && strcmp(flag->name, name) == 0)) {
+			return flag;
+		}
+	}
+	return NULL;
+}
+
+static bool read_argument(struct words *in, const struct flag *flag,
+			  const struct ipc_selector *target, struct ipc_action *act) {
+	const char *word = flag->missing != NULL ? take_word(in, flag->missing) : "";
+	if (word == NULL) {
+		return false;
+	}
+	switch (flag->takes) {
+	case NOTHING:
+		return true;
+	case SELECTOR_OR_TARGET:
+		act->sel = *target;
+		/* fallthrough */
+	case SELECTOR_OR_NONE:
+		if (count_left(in) == 0 || in->argv[in->next][0] == '-') {
+			return true;
+		}
+		word = in->argv[in->next++];
+		return read_selector(in, word, &act->sel);
+	case SELECTOR:
+		return read_selector(in, word, &act->sel);
+	case TEXT:
+		return copy_word(in, word, act->str, sizeof(act->str));
+	case WORD:
+		if (ipc_value_of(flag->words, word, &act->ivalue)) {
+			return true;
+		}
+		return flag->invalid != NULL ? fail(in, "%s '%s'", flag->invalid, word)
+					     : fail(in, "%s", flag->missing);
+	case OWN:
+		return flag->read(in, word, act);
+	}
+	return false;
+}
+
+/* [SEL] FLAG... */
+static bool parse_actions(struct words *in, const char *subject, const struct flag *flags,
+			  int max_actions, struct ipc_action_command *out) {
+	if (count_left(in) > 0 && in->argv[0][0] != '-' &&
+	    !read_selector(in, in->argv[in->next++], &out->target)) {
+		return false;
+	}
+	while (count_left(in) > 0) {
+		if (out->action_count >= max_actions) {
+			return fail(in, "too many %s actions", subject);
+		}
+		const char *name = in->argv[in->next++];
+		const struct flag *flag = find_flag(flags, name);
+		if (flag == NULL) {
+			return fail(in, "unknown %s flag '%s'", subject, name);
+		}
+		struct ipc_action *act = &out->actions[out->action_count++];
+		act->kind = flag->kind;
+		if (!read_argument(in, flag, &out->target, act)) {
 			return false;
 		}
 	}
 	return true;
 }
 
-static bool parse_query(int argc, char **argv, struct ipc_query_command *out, char *err,
-			size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	for (int i = 0; i < argc; i++) {
-		const char *a = argv[i];
+/* --- the other subjects */
+static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
+	struct ipc_action_command *out = &cmd->u.workspace;
+	while (count_left(in) > 0) {
+		const char *a = in->argv[in->next++];
+		if (!flag_is(a, "-a", "--activate")) {
+			return fail(in, "unknown workspace flag '%s'", a);
+		}
+		const char *name = take_word(in, "-a requires a workspace NAME");
+		if (name == NULL) {
+			return false;
+		}
+		if (out->action_count >= IPC_MAX_MONITOR_ACTIONS) {
+			return fail(in, "too many workspace actions");
+		}
+		struct ipc_action *act = &out->actions[out->action_count++];
+		if (!copy_word(in, name, act->str, sizeof(act->str))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool take_selector(struct words *in, const char *missing, struct ipc_selector *sel) {
+	const char *word = take_word(in, missing);
+	return word != NULL && read_selector(in, word, sel);
+}
+
+static bool parse_query(struct words *in, struct ipc_command *cmd) {
+	struct ipc_query_command *out = &cmd->u.query;
+	while (count_left(in) > 0) {
+		const char *a = in->argv[in->next++];
+		bool ok = true;
 		if (flag_is(a, "-T", "--tree")) {
 			out->tree = true;
 		} else if (strcmp(a, "--effects") == 0) {
@@ -770,399 +599,309 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 		} else if (strcmp(a, "--devices") == 0) {
 			out->devices = true;
 		} else if (strcmp(a, "-m") == 0) {
-			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
-				return false;
-			}
 			out->has_m_sel = true;
-			if (!ipc_parse_selector(argv[i], &out->m_sel, err, errlen)) {
-				return false;
-			}
+			ok = take_selector(in, "-m requires a monitor selector", &out->m_sel);
 		} else if (strcmp(a, "-w") == 0) {
-			if (!take_arg(argc, &i, "-w requires a workspace selector", err, errlen)) {
-				return false;
-			}
 			out->has_w_sel = true;
-			if (!ipc_parse_selector(argv[i], &out->w_sel, err, errlen)) {
-				return false;
-			}
+			ok = take_selector(in, "-w requires a workspace selector", &out->w_sel);
 		} else if (strcmp(a, "-n") == 0) {
-			if (!take_arg(argc, &i, "-n requires a node selector", err, errlen)) {
-				return false;
-			}
 			out->has_n_sel = true;
-			if (!ipc_parse_selector(argv[i], &out->n_sel, err, errlen)) {
-				return false;
-			}
+			ok = take_selector(in, "-n requires a node selector", &out->n_sel);
 		} else {
-			snprintf(err, errlen, "unknown query flag '%s'", a);
+			return fail(in, "unknown query flag '%s'", a);
+		}
+		if (!ok) {
 			return false;
 		}
 	}
 	if (!out->tree && !out->effects && !out->perf && !out->blur && !out->devices) {
-		snprintf(err, errlen, "query requires one of -T/--devices/--effects/--perf/--blur");
-		return false;
+		return fail(in, "query requires one of -T/--devices/--effects/--perf/--blur");
 	}
 	return true;
 }
 
-static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out, char *err,
-		       size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	if (argc == 0) {
-		snprintf(err, errlen, "rule requires -a/-r/-l");
+/* The options are one text again. */
+static bool join_options(struct words *in, char *dst, size_t dstlen) {
+	size_t used = 0;
+	for (int first = in->next; in->next < in->argc; in->next++) {
+		size_t len = strlen(in->argv[in->next]);
+		size_t sep = in->next > first ? 1 : 0;
+		if (used + sep + len >= dstlen) {
+			return fail(in, "rule options are too long (max %zu bytes)", dstlen - 1);
+		}
+		if (sep != 0) {
+			dst[used++] = ' ';
+		}
+		memcpy(dst + used, in->argv[in->next], len + 1);
+		used += len;
+	}
+	return true;
+}
+
+static bool parse_rule(struct words *in, struct ipc_command *cmd) {
+	struct ipc_rule_command *out = &cmd->u.rule;
+	const char *a = take_word(in, "rule requires -a/-r/-l");
+	if (a == NULL) {
 		return false;
 	}
-	const char *a = argv[0];
 	if (flag_is(a, "-a", "--add")) {
-		if (argc < 2) {
-			snprintf(err, errlen, "-a requires PATTERN [OPT...]");
-			return false;
-		}
 		out->verb = RULE_ADD;
-		if (!copy_arg(out->pattern, sizeof(out->pattern), argv[1], err, errlen)) {
-			return false;
-		}
-		size_t used = 0;
-		for (int i = 2; i < argc; i++) {
-			size_t len = strlen(argv[i]);
-			size_t sep = i > 2 ? 1 : 0;
-			if (used + sep + len >= sizeof(out->options_raw)) {
-				snprintf(err, errlen, "rule options are too long (max %zu bytes)",
-					 sizeof(out->options_raw) - 1);
-				return false;
-			}
-			if (sep != 0) {
-				out->options_raw[used++] = ' ';
-			}
-			memcpy(out->options_raw + used, argv[i], len + 1);
-			used += len;
-		}
-		return true;
+		const char *pattern = take_word(in, "-a requires PATTERN [OPT...]");
+		return pattern != NULL &&
+		       copy_word(in, pattern, out->pattern, sizeof(out->pattern)) &&
+		       join_options(in, out->options_raw, sizeof(out->options_raw));
 	}
 	if (flag_is(a, "-r", "--remove")) {
-		if (argc < 2) {
-			snprintf(err, errlen, "-r requires INDEX|all");
-			return false;
-		}
 		out->verb = RULE_REMOVE;
-		if (!copy_arg(out->remove_arg, sizeof(out->remove_arg), argv[1], err, errlen)) {
-			return false;
-		}
-		return true;
+		const char *which = take_word(in, "-r requires INDEX|all");
+		return which != NULL &&
+		       copy_word(in, which, out->remove_arg, sizeof(out->remove_arg));
 	}
 	if (flag_is(a, "-l", "--list")) {
 		out->verb = RULE_LIST;
 		return true;
 	}
-	snprintf(err, errlen, "unknown rule flag '%s'", a);
-	return false;
+	return fail(in, "unknown rule flag '%s'", a);
 }
 
-static bool parse_config(int argc, char **argv, struct ipc_config_command *out, char *err,
-			 size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	int i = 0;
-	if (i < argc && strcmp(argv[i], "-i") == 0) {
-		if (!take_arg(argc, &i, "-i requires the name of an input device or type:TYPE", err,
-			      errlen) ||
-		    !copy_arg(out->device, sizeof(out->device), argv[i], err, errlen)) {
+/* -i DEVICE, -m SEL or -w SEL before the key. */
+static bool read_scope(struct words *in, struct ipc_config_command *out) {
+	const char *flag = count_left(in) > 0 ? in->argv[in->next] : "";
+	if (strcmp(flag, "-i") == 0) {
+		in->next++;
+		const char *device =
+		    take_word(in, "-i requires the name of an input device or type:TYPE");
+		if (device == NULL || !copy_word(in, device, out->device, sizeof(out->device))) {
 			return false;
 		}
-		if (out->device[0] == '\0') {
-			snprintf(err, errlen, "the name of the input device is empty");
-			return false;
-		}
-		i++;
-	} else if (i < argc && (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-w") == 0)) {
-		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
-		i++;
-		if (i >= argc) {
-			const char *flag = "-w";
-			if (out->scope_is_monitor) {
-				flag = "-m";
-			}
-			snprintf(err, errlen, "%s requires a selector", flag);
-			return false;
-		}
-		out->has_scope = true;
-		if (!ipc_parse_selector(argv[i], &out->scope, err, errlen)) {
-			return false;
-		}
-		i++;
+		return device[0] != '\0' || fail(in, "the name of the input device is empty");
 	}
-	if (i >= argc) {
-		snprintf(err, errlen, "config requires a KEY");
+	out->scope_is_monitor = strcmp(flag, "-m") == 0;
+	if (!out->scope_is_monitor && strcmp(flag, "-w") != 0) {
+		return true;
+	}
+	in->next++;
+	out->has_scope = true;
+	return take_selector(
+	    in, out->scope_is_monitor ? "-m requires a selector" : "-w requires a selector",
+	    &out->scope);
+}
+
+static bool parse_config(struct words *in, struct ipc_command *cmd) {
+	struct ipc_config_command *out = &cmd->u.config;
+	if (!read_scope(in, out)) {
 		return false;
 	}
-	if (!copy_arg(out->key, sizeof(out->key), argv[i], err, errlen)) {
+	const char *key = take_word(in, "config requires a KEY");
+	if (key == NULL || !copy_word(in, key, out->key, sizeof(out->key))) {
 		return false;
 	}
-	i++;
-	if (i < argc) {
-		out->has_value = true;
-		if (!copy_arg(out->value, sizeof(out->value), argv[i], err, errlen)) {
-			return false;
+	out->has_value = count_left(in) > 0;
+	if (out->has_value &&
+	    !copy_word(in, in->argv[in->next++], out->value, sizeof(out->value))) {
+		return false;
+	}
+	return count_left(in) == 0 || fail(in, "unexpected trailing arguments to config");
+}
+
+/* [--repeat-delay MS] [--repeat-interval MS] */
+static bool read_repeat(struct words *in, struct ipc_wm_command *out) {
+	out->repeat_delay_ms = -1;
+	out->repeat_interval_ms = -1;
+	while (count_left(in) > 1 && strcmp(in->argv[in->next], "--") != 0) {
+		const char *flag = in->argv[in->next];
+		int *field;
+		if (strcmp(flag, "--repeat-delay") == 0) {
+			field = &out->repeat_delay_ms;
+		} else if (strcmp(flag, "--repeat-interval") == 0) {
+			field = &out->repeat_interval_ms;
+		} else {
+			return true; /* the caller misses its -- */
 		}
-		i++;
-	}
-	if (i != argc) {
-		snprintf(err, errlen, "unexpected trailing arguments to config");
-		return false;
+		const char *text = in->argv[in->next + 1];
+		char *end = NULL;
+		errno = 0;
+		long ms = strtol(text, &end, 10);
+		if (*text == '\0' || *end != '\0' || errno != 0 || ms < 0 || ms > INT_MAX) {
+			return fail(in, "%s must be an integer of 0 or more", flag);
+		}
+		*field = (int)ms;
+		in->next += 2;
 	}
 	return true;
 }
 
-static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *err, size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	if (argc == 0) {
-		snprintf(err, errlen, "wm requires a flag");
+static bool read_bind(struct words *in, struct ipc_wm_command *out) {
+	static const char usage[] =
+	    "--bind requires COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...";
+	if (count_left(in) < 3) {
+		return fail(in, "%s", usage);
+	}
+	if (!copy_word(in, in->argv[in->next++], out->combo, sizeof(out->combo)) ||
+	    !read_repeat(in, out)) {
 		return false;
 	}
-	const char *a = argv[0];
+	if (count_left(in) < 2 || strcmp(in->argv[in->next++], "--") != 0) {
+		return fail(in, "%s", usage);
+	}
+	if (count_left(in) > SHALE_MAX_BIND_ARGS) {
+		return fail(in, "--bind takes at most %d CMD arguments", SHALE_MAX_BIND_ARGS);
+	}
+	while (count_left(in) > 0) {
+		if (!copy_word(in, in->argv[in->next++], out->command_argv[out->command_argc],
+			       sizeof(out->command_argv[0]))) {
+			return false;
+		}
+		out->command_argc++;
+	}
+	return true;
+}
+
+static bool parse_wm(struct words *in, struct ipc_command *cmd) {
+	struct ipc_wm_command *out = &cmd->u.wm;
+	const char *a = take_word(in, "wm requires a flag");
+	if (a == NULL) {
+		return false;
+	}
 	if (flag_is(a, "-q", "--quit")) {
 		out->verb = WM_QUIT;
 		return true;
 	}
 	if (strcmp(a, "--bind") == 0) {
-		const char *usage =
-		    "--bind requires COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...";
-		if (argc < 4) {
-			snprintf(err, errlen, "%s", usage);
-			return false;
-		}
 		out->verb = WM_BIND;
-		if (!copy_arg(out->combo, sizeof(out->combo), argv[1], err, errlen)) {
-			return false;
-		}
-		out->repeat_delay_ms = -1;
-		out->repeat_interval_ms = -1;
-		int i = 2;
-		for (; i + 1 < argc && strcmp(argv[i], "--") != 0; i += 2) {
-			int *field = NULL;
-			if (strcmp(argv[i], "--repeat-delay") == 0) {
-				field = &out->repeat_delay_ms;
-			} else if (strcmp(argv[i], "--repeat-interval") == 0) {
-				field = &out->repeat_interval_ms;
-			} else {
-				break;
-			}
-			char *end = NULL;
-			errno = 0;
-			long ms = strtol(argv[i + 1], &end, 10);
-			if (*argv[i + 1] == '\0' || *end != '\0' || errno != 0 || ms < 0 ||
-			    ms > INT_MAX) {
-				snprintf(err, errlen, "%s must be an integer of 0 or more",
-					 argv[i]);
-				return false;
-			}
-			*field = (int)ms;
-		}
-		if (i + 1 >= argc || strcmp(argv[i], "--") != 0) {
-			snprintf(err, errlen, "%s", usage);
-			return false;
-		}
-		out->command_argc = 0;
-		if (argc - i - 1 > SHALE_MAX_BIND_ARGS) {
-			snprintf(err, errlen, "--bind takes at most %d CMD arguments",
-				 SHALE_MAX_BIND_ARGS);
-			return false;
-		}
-		for (i++; i < argc; i++) {
-			if (!copy_arg(out->command_argv[out->command_argc],
-				      sizeof(out->command_argv[0]), argv[i], err, errlen)) {
-				return false;
-			}
-			out->command_argc++;
-		}
-		return true;
+		return read_bind(in, out);
 	}
 	if (strcmp(a, "--unbind") == 0) {
-		if (argc < 2) {
-			snprintf(err, errlen, "--unbind requires a COMBO");
-			return false;
-		}
 		out->verb = WM_UNBIND;
-		if (!copy_arg(out->arg, sizeof(out->arg), argv[1], err, errlen)) {
-			return false;
-		}
-		return true;
+		const char *combo = take_word(in, "--unbind requires a COMBO");
+		return combo != NULL && copy_word(in, combo, out->arg, sizeof(out->arg));
 	}
 	if (strcmp(a, "--binds") == 0) {
 		out->verb = WM_BINDS;
 		return true;
 	}
-	snprintf(err, errlen, "unknown wm flag '%s'", a);
-	return false;
+	return fail(in, "unknown wm flag '%s'", a);
 }
 
-static bool parse_overview(int argc, char **argv, struct ipc_overview_command *out, char *err,
-			   size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	int i = 0;
-	if (argc == 0 || argv[0][0] == '-') {
-		out->verb = OVERVIEW_TOGGLE;
-	} else if (strcmp(argv[0], "toggle") == 0) {
-		out->verb = OVERVIEW_TOGGLE;
-		i++;
-	} else if (strcmp(argv[0], "open") == 0) {
-		out->verb = OVERVIEW_OPEN;
-		i++;
-	} else if (strcmp(argv[0], "close") == 0) {
-		out->verb = OVERVIEW_CLOSE;
-		i++;
-	} else if (strcmp(argv[0], "select") == 0 || strcmp(argv[0], "search") == 0) {
-		if (argc != 2) {
-			snprintf(err, errlen, "overview %s takes one value", argv[0]);
-			return false;
-		}
-		if (strcmp(argv[0], "select") == 0) {
-			out->verb = OVERVIEW_SELECT;
-			return ipc_parse_selector(argv[1], &out->target, err, errlen);
-		}
-		out->verb = OVERVIEW_SEARCH;
-		return copy_arg(out->search, sizeof(out->search), argv[1], err, errlen);
-	} else {
-		snprintf(err, errlen, "unknown overview verb '%s'", argv[0]);
-		return false;
-	}
-	while (i < argc) {
-		const char *flag = argv[i++];
-		char *dest = NULL;
-		size_t destlen = 0;
-		if (strcmp(flag, "--mode") == 0) {
-			dest = out->mode;
-			destlen = sizeof(out->mode);
-		} else if (strcmp(flag, "--filter") == 0) {
-			dest = out->filter;
-			destlen = sizeof(out->filter);
-		} else if (strcmp(flag, "--reverse") == 0) {
+/* [--mode MODE] [--filter FILTER] [--reverse] */
+static bool read_overview_options(struct words *in, struct ipc_overview_command *out) {
+	while (count_left(in) > 0) {
+		const char *flag = in->argv[in->next++];
+		char *dest = out->mode;
+		size_t destlen = sizeof(out->mode);
+		if (strcmp(flag, "--reverse") == 0) {
 			out->reverse = true;
 			continue;
-		} else {
-			snprintf(err, errlen, "unknown overview flag '%s'", flag);
-			return false;
 		}
-		if (i >= argc) {
-			snprintf(err, errlen, "%s requires a value", flag);
-			return false;
+		if (strcmp(flag, "--filter") == 0) {
+			dest = out->filter;
+			destlen = sizeof(out->filter);
+		} else if (strcmp(flag, "--mode") != 0) {
+			return fail(in, "unknown overview flag '%s'", flag);
 		}
-		if (!copy_arg(dest, destlen, argv[i++], err, errlen)) {
+		if (count_left(in) == 0) {
+			return fail(in, "%s requires a value", flag);
+		}
+		if (!copy_word(in, in->argv[in->next++], dest, destlen)) {
 			return false;
 		}
 	}
 	return true;
 }
 
-static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_command *out, char *err,
-			     size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	if (argc == 0) {
-		snprintf(err, errlen, "scratchpad requires a verb");
+static bool parse_overview(struct words *in, struct ipc_command *cmd) {
+	struct ipc_overview_command *out = &cmd->u.overview;
+	out->verb = OVERVIEW_TOGGLE;
+	if (count_left(in) == 0 || in->argv[0][0] == '-') {
+		return read_overview_options(in, out);
+	}
+	const char *verb = in->argv[in->next++];
+	bool selects = strcmp(verb, "select") == 0;
+	if (selects || strcmp(verb, "search") == 0) {
+		if (count_left(in) != 1) {
+			return fail(in, "overview %s takes one value", verb);
+		}
+		out->verb = selects ? OVERVIEW_SELECT : OVERVIEW_SEARCH;
+		return selects ? read_selector(in, in->argv[1], &out->target)
+			       : copy_word(in, in->argv[1], out->search, sizeof(out->search));
+	}
+	if (strcmp(verb, "open") == 0) {
+		out->verb = OVERVIEW_OPEN;
+	} else if (strcmp(verb, "close") == 0) {
+		out->verb = OVERVIEW_CLOSE;
+	} else if (strcmp(verb, "toggle") != 0) {
+		return fail(in, "unknown overview verb '%s'", verb);
+	}
+	return read_overview_options(in, out);
+}
+
+static bool parse_scratchpad(struct words *in, struct ipc_command *cmd) {
+	struct ipc_scratchpad_command *out = &cmd->u.scratchpad;
+	const char *verb = take_word(in, "scratchpad requires a verb");
+	if (verb == NULL) {
 		return false;
 	}
-	const char *v = argv[0];
-	if (strcmp(v, "toggle") == 0) {
+	if (strcmp(verb, "toggle") == 0) {
 		out->verb = SCRATCH_TOGGLE;
-		if (argc >= 2) {
-			if (strcmp(argv[1], "last") == 0) {
-				out->last = true;
-			} else {
-				out->has_profile = true;
-				if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err,
-					      errlen)) {
-					return false;
-				}
-			}
-		}
-	} else if (strcmp(v, "hide") == 0) {
+		out->last = count_left(in) > 0 && strcmp(in->argv[in->next], "last") == 0;
+	} else if (strcmp(verb, "hide") == 0) {
 		out->verb = SCRATCH_HIDE;
-		if (argc >= 2) {
-			out->has_profile = true;
-			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
-				return false;
-			}
-		}
-	} else if (strcmp(v, "cycle") == 0) {
-		out->verb = SCRATCH_CYCLE;
-	} else if (strcmp(v, "move") == 0) {
+	} else if (strcmp(verb, "move") == 0) {
 		out->verb = SCRATCH_MOVE;
-		if (argc >= 2) {
-			out->has_profile = true;
-			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
-				return false;
-			}
-		}
+	} else if (strcmp(verb, "cycle") == 0) {
+		out->verb = SCRATCH_CYCLE;
+		return true;
 	} else {
-		snprintf(err, errlen, "unknown scratchpad verb '%s'", v);
-		return false;
+		return fail(in, "unknown scratchpad verb '%s'", verb);
 	}
-	return true;
+	out->has_profile = count_left(in) > 0 && !out->last;
+	return !out->has_profile ||
+	       copy_word(in, in->argv[in->next], out->profile, sizeof(out->profile));
 }
 
-static bool parse_lua(int argc, char **argv, struct ipc_lua_command *out, char *err,
-		      size_t errlen) {
-	if (argc == 0) {
-		snprintf(err, errlen, "lua needs the NAME of a command");
-		return false;
-	}
-	*out = (struct ipc_lua_command){argv[0], argv + 1, argc - 1};
-	return true;
+static bool parse_lua(struct words *in, struct ipc_command *cmd) {
+	const char *name = take_word(in, "lua needs the NAME of a command");
+	cmd->u.lua = (struct ipc_lua_command){name, in->argv + in->next, count_left(in)};
+	return name != NULL;
 }
+
+/* A subject has the flags of its actions, or a parser. */
+static const struct {
+	const char *name;
+	enum ipc_subject subject;
+	const struct flag *flags;
+	int max_actions;
+	bool (*parse)(struct words *in, struct ipc_command *cmd);
+} subjects[] = {
+    {"node", SUBJ_NODE, .flags = node_flags, .max_actions = IPC_MAX_ACTIONS},
+    {"subspace", SUBJ_SUBSPACE, .flags = subspace_flags, .max_actions = IPC_MAX_MONITOR_ACTIONS},
+    {"monitor", SUBJ_MONITOR, .flags = monitor_flags, .max_actions = IPC_MAX_MONITOR_ACTIONS},
+    {"workspace", SUBJ_WORKSPACE, .parse = parse_workspace},
+    {"query", SUBJ_QUERY, .parse = parse_query},
+    {"rule", SUBJ_RULE, .parse = parse_rule},
+    {"config", SUBJ_CONFIG, .parse = parse_config},
+    {"wm", SUBJ_WM, .parse = parse_wm},
+    {"overview", SUBJ_OVERVIEW, .parse = parse_overview},
+    {"scratchpad", SUBJ_SCRATCHPAD, .parse = parse_scratchpad},
+    {"lua", SUBJ_LUA, .parse = parse_lua},
+};
 
 bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len) {
 	memset(out, 0, sizeof(*out));
+	struct words in = {.argc = argc - 1, .argv = argv + 1, .err = errbuf, .errlen = errbuf_len};
 	if (argc < 1) {
-		snprintf(errbuf, errbuf_len, "empty command");
-		return false;
+		return fail(&in, "empty command");
 	}
-	const char *subj = argv[0];
-	int rargc = argc - 1;
-	char **rargv = argv + 1;
-
-	if (strcmp(subj, "node") == 0) {
-		out->subject = SUBJ_NODE;
-		return parse_node(rargc, rargv, &out->u.node, errbuf, errbuf_len);
+	for (size_t i = 0; i < sizeof(subjects) / sizeof(subjects[0]); i++) {
+		if (strcmp(argv[0], subjects[i].name) != 0) {
+			continue;
+		}
+		out->subject = subjects[i].subject;
+		/* node, subspace and monitor have the same struct in the union. */
+		return subjects[i].flags != NULL
+			   ? parse_actions(&in, subjects[i].name, subjects[i].flags,
+					   subjects[i].max_actions, &out->u.node)
+			   : subjects[i].parse(&in, out);
 	}
-	if (strcmp(subj, "subspace") == 0) {
-		out->subject = SUBJ_SUBSPACE;
-		return parse_subspace(rargc, rargv, &out->u.subspace, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "monitor") == 0) {
-		out->subject = SUBJ_MONITOR;
-		return parse_monitor(rargc, rargv, &out->u.monitor, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "workspace") == 0) {
-		out->subject = SUBJ_WORKSPACE;
-		return parse_workspace(rargc, rargv, &out->u.workspace, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "query") == 0) {
-		out->subject = SUBJ_QUERY;
-		return parse_query(rargc, rargv, &out->u.query, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "rule") == 0) {
-		out->subject = SUBJ_RULE;
-		return parse_rule(rargc, rargv, &out->u.rule, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "config") == 0) {
-		out->subject = SUBJ_CONFIG;
-		return parse_config(rargc, rargv, &out->u.config, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "wm") == 0) {
-		out->subject = SUBJ_WM;
-		return parse_wm(rargc, rargv, &out->u.wm, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "overview") == 0) {
-		out->subject = SUBJ_OVERVIEW;
-		return parse_overview(rargc, rargv, &out->u.overview, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "scratchpad") == 0) {
-		out->subject = SUBJ_SCRATCHPAD;
-		return parse_scratchpad(rargc, rargv, &out->u.scratchpad, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "lua") == 0) {
-		out->subject = SUBJ_LUA;
-		return parse_lua(rargc, rargv, &out->u.lua, errbuf, errbuf_len);
-	}
-	snprintf(errbuf, errbuf_len, "unknown subject '%s'", subj);
-	return false;
+	return fail(&in, "unknown subject '%s'", argv[0]);
 }

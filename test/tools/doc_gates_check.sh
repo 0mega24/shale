@@ -39,7 +39,8 @@ README.md@\$a $here@README.md:
 docs/removed.md@0,/^Names:/{/^Names:/d}@has no Names line
 docs/removed.md@/^## /d@no entry
 src/config/lua_api.c@s/lua_apis\[\] = {/renamed[] = {/@empty: Lua function
-src/ipc/parse.c@s/strcmp(subj, "scratchpad")/strcmp(subj, "planted")/@undocumented: IPC subject planted
+src/ipc/parse.c@s/{"scratchpad", SUBJ/{"planted", SUBJ/@undocumented: IPC subject planted
+src/ipc/parse.c@s/"-c", "--close"/"-c", "--planted"/@stale: IPC word node --close
 src/config/lua_api.c@s/{"autostart", l_autostart/{"planted", l_autostart/@undocumented: Lua function planted
 $api@s/^| \`autostart\` |/| \`planted\` |/@stale: Lua function planted
 docs/README.md@s/(testing.md)/(review.md)/@docs/testing.md: not in docs/README.md

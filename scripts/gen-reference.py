@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
+CLIENT = ROOT / 'shalec/main.c'
 IPC_DOC = ROOT / 'docs/ipc.md'
 CALLS_DOC = ROOT / 'docs/configuration.md'
 SETTINGS_DOC = ROOT / 'docs/settings.md'
@@ -88,7 +89,6 @@ def line_of(text, offset):
 TOKEN = re.compile(
     r'flag_is\(\s*\w+\s*,\s*"(?P<short>[^"]+)"\s*,\s*"(?P<long>[^"]+)"\s*\)'
     r'|strcmp\(\s*(?P<expr>[^,()]+(?:\[[^\]]*\])?)\s*,\s*"(?P<lit>[^"]*)"\s*\)\s*[!=]=\s*0')
-VERB_EXPRS = {'v', 'verb', 'argv[0]'}
 
 
 def extract_parser(body):
@@ -100,24 +100,47 @@ def extract_parser(body):
             continue
         flag = names[0].startswith('-')
         flags_seen |= flag
-        if not flag and (flags_seen or m.group('expr').strip() not in VERB_EXPRS):
+        if not flag and (flags_seen or m.group('expr').strip() != 'verb'):
             continue
         if not any(set(names) & set(e) for e in entries):
             entries.append(names)
     return entries
 
 
-def ipc_model(parse_src):
-    """Subject name -> its flags and verbs."""
-    bodies = function_bodies(parse_src)
-    _, dispatcher = bodies['ipc_parse']
-    subjects = {}
-    for block in re.finditer(r'if \(((?:strcmp\(subj, "[^"]+"\) == 0(?:\s*\|\|\s*)?)+)\)\s*\{(.*?)\n\t\}',
-                             dispatcher, re.S):
-        name = re.search(r'"([^"]+)"', block.group(1)).group(1)
-        call = re.search(r'(parse_\w+)\(', block.group(2))
-        subjects[name] = extract_parser(bodies[call.group(1)][1]) if call else []
-    return subjects
+def rows_of(src, table):
+    """The rows of a C table, each as its text."""
+    return re.findall(r'\{(.+?)\},?\s*(?=\{|$)', re.search(re.escape(table) + r'\[\] = \{(.*?)\};', src, re.S).group(1), re.S)
+
+
+def ipc_model(parse_src, names_src):
+    """Subject name -> its flags and verbs, and (subject, flag) -> the words that it takes."""
+    bodies, subjects, words = function_bodies(parse_src), {}, {}
+    for row in rows_of(parse_src, '} subjects'):
+        name = re.search(r'"(\w+)"', row).group(1)
+        parser, flags = (re.search(rf'\.{field} = (\w+)', row) for field in ('parse', 'flags'))
+        if parser:
+            called = [parser.group(1)]
+            for function in called:  # and what it calls
+                called += [f for f in re.findall(r'\b(read_\w+)\(', bodies[function][1]) if f in bodies and f not in called]
+            subjects[name] = extract_parser('\n'.join(bodies[function][1] for function in called))
+            continue
+        subjects[name] = []
+        for flag in rows_of(parse_src, f'struct flag {flags.group(1)}')[:-1]:
+            names = re.findall(r'"(--?[^" ]+)"', flag.split('.takes')[0])
+            subjects[name].append(names)
+            if table := re.search(r'\.words = (\w+)', flag):
+                source = parse_src if f'{table.group(1)}[] = ' in parse_src else names_src
+                words[name, names[-1]] = set(re.findall(r'"(\w+)"', ' '.join(rows_of(source, f'struct ipc_name {table.group(1)}'))))
+    return subjects, words
+
+
+def documented_words():
+    """(subject, flag) -> the words in the second cell of its row."""
+    found = {}
+    for section in re.split(r'^### ', IPC_DOC.read_text(), flags=re.M)[1:]:
+        for names, args in re.findall(r'^\| (`-[^|]*`) \| `((?:[^|\\]|\\\|)*)` \|', section, re.M):
+            found[re.match(r'`(\w+)`', section).group(1), re.findall(r'`([^`]+)`', names)[-1]] = set(args.split('\\|'))
+    return found
 
 
 def ipc_docs():
@@ -417,7 +440,7 @@ def source_of(sources, text):
 
 def build_model():
     sources = read_sources()
-    subjects = ipc_model(source_of(sources, 'strcmp(subj, '))
+    subjects, words = ipc_model(source_of(sources, '} subjects[] = {'), source_of(sources, 'ipc_node_states[] = {'))
     keys, cfgdocs = config_model(sources)
     lua_src = source_of(sources, 'lua_apis[] = {')
     shale_table = re.findall(r'lua_pushcfunction\(L, shale_lua_call_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
@@ -426,6 +449,12 @@ def build_model():
     literals = {lit for text in sources.values() for lit in STRING.findall(text)}
     literals.update(*setting_choices(source_of(sources, CONFIG_TABLE)).values())
     found = problems(subjects, ipc_docs(), keys, cfgdocs, lua, literals)
+    documented = documented_words()
+    found += [('ipc-words', *flag, f'takes {sorted(taken)}, docs/ipc.md has {sorted(documented.get(flag, []))}')
+              for flag, taken in words.items() if documented.get(flag) != taken]
+    listed = set(re.search(r'Subjects: ([\w\s]+?)watch prints', ''.join(STRING.findall(CLIENT.read_text())).replace('\\n', ' ')).group(1).split())
+    if listed != set(subjects):
+        found.append(('stale', 'shalec --help', '', f'the subjects differ: {sorted(listed ^ set(subjects))}'))
     return {
         'subjects': subjects,
         'config': [v for _, v in sorted(keys.items())],
