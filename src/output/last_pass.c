@@ -156,8 +156,19 @@ static bool redraw(struct shale_output *output, struct wlr_output_state *state,
 		wlr_damage_ring_add(&output->tilt_ring, &changed);
 		wlr_damage_ring_rotate_buffer(&output->tilt_ring, frame, &stale);
 	} else {
+		/* Another part is all new. The same one has only the changes of the scene: a client
+		 * that waits for a change asks for a frame, and with more it would never end. */
+		struct wlr_fbox crop = shale_zoom_crop(output);
 		pixman_region32_union_rect(&changed, &changed, 0, 0, (unsigned)frame->width,
 					   (unsigned)frame->height);
+		if (wlr_fbox_equal(&crop, &output->zoom_shown)) {
+			pixman_region32_t part;
+			pixman_region32_init(&part);
+			pixman_region32_copy(&part, &state->damage);
+			shale_zoom_region(output, &part);
+			pixman_region32_intersect(&changed, &changed, &part);
+			pixman_region32_fini(&part);
+		}
 	}
 	struct wlr_drm_syncobj_timeline *timeline = so->WLR_PRIVATE.in_timeline;
 	uint64_t point = timeline != NULL ? ++so->WLR_PRIVATE.in_point : 0;
@@ -186,12 +197,22 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	struct wlr_swapchain **larger = turns ? &output->straight_swapchain : &wo->swapchain;
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
+	output->zoom_frame = zooms;
 	bool ok =
 	    wlr_output_configure_primary_swapchain(wo, &state, &wo->swapchain) &&
 	    shale_output_match_swapchain(wo, &output->last_pass_swapchain, wo->width, wo->height) &&
 	    wlr_scene_output_build_state(
 		output->scene_output, &state,
 		&(struct wlr_scene_output_state_options){.swapchain = output->last_pass_swapchain});
+	/* The scene takes the damage of a commit from what waits for one, and with the zoom that
+	 * has other places. */
+	pixman_region32_t *waits = &output->scene_output->WLR_PRIVATE.pending_commit_damage, before;
+	pixman_region32_init(&before);
+	pixman_region32_copy(&before, waits);
+	if (ok) {
+		pixman_region32_subtract(waits, waits, &state.damage);
+		pixman_region32_copy(&output->zoom_damage, &state.damage);
+	}
 	if (zooms) {
 		ok = ok &&
 		     (!turns || shale_output_match_swapchain(wo, larger, wo->width, wo->height)) &&
@@ -202,9 +223,14 @@ bool shale_last_pass_commit(struct shale_output *output) {
 		pixman_region32_copy(&output->straight_damage, &state.damage);
 		ok = redraw(output, &state, wo->swapchain, true);
 	}
-	output->zoom_frame = zooms;
 	ok = ok && shale_vrr_commit(output, &state);
 	output->zoom_frame = false;
+	if (!ok) {
+		pixman_region32_union(waits, waits, &before);
+	} else if (zooms) {
+		output->zoom_shown = shale_zoom_crop(output);
+	}
+	pixman_region32_fini(&before);
 	wlr_buffer_unlock(output->straight);
 	output->straight = NULL;
 	wlr_output_state_finish(&state);
@@ -226,6 +252,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 void shale_last_pass_init(struct shale_output *output) {
 	wlr_damage_ring_init(&output->tilt_ring);
 	pixman_region32_init(&output->straight_damage);
+	pixman_region32_init(&output->zoom_damage);
 	output->last_pass_commit.notify = handle_commit;
 	wl_signal_add(&output->wlr_output->events.commit, &output->last_pass_commit);
 }
@@ -236,4 +263,5 @@ void shale_last_pass_finish(struct shale_output *output) {
 	wlr_swapchain_destroy(output->straight_swapchain);
 	wlr_damage_ring_finish(&output->tilt_ring);
 	pixman_region32_fini(&output->straight_damage);
+	pixman_region32_fini(&output->zoom_damage);
 }

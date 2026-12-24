@@ -150,6 +150,7 @@ static void show_level(struct shale_output *output, double level) {
 	output->zoom = level;
 	if (level <= 1) {
 		output->zoom_x.speed = output->zoom_y.speed = 0;
+		output->zoom_shown = (struct wlr_fbox){0};
 		/* The buffers of the monitor have the large picture. */
 		shale_output_redraw(output);
 	}

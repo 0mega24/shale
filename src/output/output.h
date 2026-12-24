@@ -86,8 +86,10 @@ struct shale_output {
 	struct shale_ramp zoom_ramp; /* of the logarithm of the level: each step looks the same */
 	struct shale_spring zoom_x, zoom_y; /* top left corner of the part, in logical pixels */
 	bool zoom_moves;
-	uint32_t zoom_ms; /* of the last step */
-	bool zoom_frame;  /* the commit that runs has the large picture */
+	uint32_t zoom_ms;	       /* of the last step */
+	bool zoom_frame;	       /* the commit that runs has the large picture */
+	struct wlr_fbox zoom_shown;    /* the part in the last frame, or empty */
+	pixman_region32_t zoom_damage; /* of the frame before it was made larger */
 
 	double tilt;				   /* degrees, clockwise on the glass */
 	bool last_pass;				   /* the zoom or the tilt is on */
