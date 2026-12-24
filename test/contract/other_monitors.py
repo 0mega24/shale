@@ -103,7 +103,7 @@ for case, (state, back) in AGAIN.items():
         assert left == [400, 300] != first, f'{case}: from {first} to {left}'
         width, height = first[0] - left[0], first[1] - left[1]
         words = {'LEFT': str(-width//2), 'UP': str(-height//2), 'WIDTH': str(width), 'HEIGHT': str(height)}
-        words |= {'w': w['id'] for w in session.state().listed()}
+        words |= {'w': w['id'] for w in session.state().listed()}  # noqa: B035
         for command in back:
             session.ipc(*[words.get(word, word) for word in command.split()])
         now = size()

@@ -340,7 +340,7 @@ class Commands(Stage):
         """The arguments, with ids for names; `last` is the last rule. a+wide is over 32 bits, with the id of a in its
         low half (shale-sm2t)."""
         if args[0] == 'rule':
-            known = {'last': line.split(':')[0] for line in self.ipc('rule', '-l').splitlines()}
+            known = {'last': line.split(':')[0] for line in self.ipc('rule', '-l').splitlines()}  # noqa: B035
         else:
             known = {name: str(w['id']) for name, w in self.windows().items()}
         known |= {f'{name}+wide': str(int(node) + 2**32) for name, node in known.items()} | {

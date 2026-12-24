@@ -1,0 +1,8 @@
+# Bugs only, no style (make lint-scripts).
+[lint]
+select = ["F", "E9", "B", "PLE"]
+ignore = [
+    "B023", # a function in a loop that reads the loop variable: the waits of the tests call theirs at once
+    "B905", # zip() of two lengths
+    "F541", # an f-string without a value
+]

@@ -21,7 +21,9 @@ EOF
 chmod 755 "$bin/shale"
 
 # Keep dbus-run-session out of the test. A raised soft limit makes a change visible.
+# shellcheck disable=SC3045 # dash and bash have both
 ulimit -S -c 4096 2>/dev/null || true
+# shellcheck disable=SC3045
 want_ulimit=$(ulimit -c)
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
 export XDG_STATE_HOME="$tmp/state"

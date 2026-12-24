@@ -47,6 +47,7 @@ export WLR_RENDERER_FORCE_SOFTWARE ?= 1
 run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
+SHELL_FILES = git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor
 MESON_TEST  = meson test -C $(B) --print-errorlogs
 LSAN_SUPP   = suppressions=$(CURDIR)/test/support/lsan.supp
 
@@ -90,7 +91,7 @@ clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
-.PHONY: fmt fmt-check comments names includes lint lint-nix lint-actions typos analyze docs-check shell-check
+.PHONY: fmt fmt-check comments names includes lint lint-nix lint-actions lint-scripts typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
 	$(DEV) nixfmt flake.nix nix/*.nix
@@ -116,7 +117,7 @@ includes: ## core and base without wlroots, and ipc.h, Lua and private wlroots f
 	  git grep -n WLR_PRIVATE -- src ':!src/render' ':!src/output'; \
 	  true; } | grep .
 
-lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
+lint: build lint-nix lint-actions lint-scripts ## clang-tidy without the analyzer, and the linters of Nix, workflows and scripts
 	$(call need,clang-tidy)
 	$(DEV) scripts/clang-tidy.sh $(B) --checks=-clang-analyzer-*
 
@@ -136,6 +137,10 @@ lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 	$(DEV) actionlint
 	$(DEV) zizmor --offline --quiet .github/workflows
 
+lint-scripts: ## shellcheck and ruff, for bugs only (.shellcheckrc, ruff.toml)
+	$(SHELL_FILES) | xargs -0 $(DEV) shellcheck
+	$(DEV) ruff check --no-cache --quiet .
+
 typos: ## Spelling in code and docs
 	$(DEV) typos
 
@@ -146,7 +151,7 @@ docs-check: ## Doc links, code and docs name the same things, no removed name (U
 	$(DEV) bash scripts/check-removed.sh $(USERS)
 
 shell-check: ## bash -n on every shell script
-	git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor | xargs -0 -n1 $(DEV) bash -n
+	$(SHELL_FILES) | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
 .PHONY: test test-unit test-core test-contract test-random test-release test-render sanitize sanitize-contract

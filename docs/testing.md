@@ -5,7 +5,7 @@
 | Layer | Command | Run time | In CI |
 |---|---|---|---|
 | Format, comments, docs, spelling, shell syntax | `make quick` | seconds | yes |
-| Lint: clang-tidy, Nix, workflows | `make lint` | 10 s | yes |
+| Lint: clang-tidy, Nix, workflows, scripts | `make lint` | 10 s | yes |
 | Unit | `make test-unit` | 5 s | yes |
 | **Merge gate**: the three above, and the cap on copied code | `make check` | 30 s | yes, and in the pre-push hook |
 | Contracts: a real shale without a monitor | `make test-contract` | 1 min | yes |
