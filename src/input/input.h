@@ -134,6 +134,7 @@ struct shale_tablet_tool {
 	struct shale_server *server;
 	struct shale_tablet *tablet;
 	bool fallback, fallback_down;
+	bool holds_card; /* in the Overview */
 	uint32_t fallback_buttons;
 	struct shale_dpoint origin; /* of the surface with the pen: a press keeps it */
 	struct wl_listener set_cursor;

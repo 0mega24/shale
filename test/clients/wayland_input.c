@@ -347,8 +347,74 @@ static void pen_added(UNUSED void *data, UNUSED struct zwp_tablet_seat_v2 *s,
 	zwp_tablet_tool_v2_add_listener(pen, &pen_listener, NULL);
 }
 
+/* --- the pad: a group, a ring and a button */
+static void ring_source(UNUSED void *data, UNUSED struct zwp_tablet_pad_ring_v2 *ring,
+			UNUSED uint32_t kind) {}
+static void ring_angle(UNUSED void *data, UNUSED struct zwp_tablet_pad_ring_v2 *ring,
+		       wl_fixed_t degrees) {
+	say("pad-ring %g", wl_fixed_to_double(degrees));
+}
+static void ring_stop(UNUSED void *data, UNUSED struct zwp_tablet_pad_ring_v2 *ring) {}
+static void ring_frame(UNUSED void *data, UNUSED struct zwp_tablet_pad_ring_v2 *ring,
+		       UNUSED uint32_t time) {}
+static const struct zwp_tablet_pad_ring_v2_listener ring_listener = {
+    .source = ring_source, .angle = ring_angle, .stop = ring_stop, .frame = ring_frame};
+
+static void group_buttons(UNUSED void *data, UNUSED struct zwp_tablet_pad_group_v2 *group,
+			  UNUSED struct wl_array *buttons) {}
+static void group_ring(UNUSED void *data, UNUSED struct zwp_tablet_pad_group_v2 *group,
+		       struct zwp_tablet_pad_ring_v2 *ring) {
+	zwp_tablet_pad_ring_v2_add_listener(ring, &ring_listener, NULL);
+}
+static void group_strip(UNUSED void *data, UNUSED struct zwp_tablet_pad_group_v2 *group,
+			UNUSED struct zwp_tablet_pad_strip_v2 *strip) {}
+static void group_value(UNUSED void *data, UNUSED struct zwp_tablet_pad_group_v2 *group,
+			UNUSED uint32_t value) {}
+static void group_done(UNUSED void *data, UNUSED struct zwp_tablet_pad_group_v2 *group) {}
+static void group_mode(UNUSED void *data, UNUSED struct zwp_tablet_pad_group_v2 *group,
+		       UNUSED uint32_t time, UNUSED uint32_t serial, UNUSED uint32_t mode) {}
+static const struct zwp_tablet_pad_group_v2_listener group_listener = {.buttons = group_buttons,
+								       .ring = group_ring,
+								       .strip = group_strip,
+								       .modes = group_value,
+								       .done = group_done,
+								       .mode_switch = group_mode};
+
+static void pad_group(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad,
+		      struct zwp_tablet_pad_group_v2 *group) {
+	zwp_tablet_pad_group_v2_add_listener(group, &group_listener, NULL);
+}
+static void pad_path(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad,
+		     UNUSED const char *path) {}
+static void pad_buttons(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad,
+			UNUSED uint32_t count) {}
+static void pad_nothing(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad) {}
+static void pad_button(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad,
+		       UNUSED uint32_t time, uint32_t button, uint32_t state) {
+	say("pad-button %u %u", button, state);
+}
+static void pad_enter(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad,
+		      UNUSED uint32_t serial, UNUSED struct zwp_tablet_v2 *tablet,
+		      struct wl_surface *surface) {
+	say("pad-in %s", surface_name(surface));
+}
+static void pad_leave(UNUSED void *data, UNUSED struct zwp_tablet_pad_v2 *pad,
+		      UNUSED uint32_t serial, UNUSED struct wl_surface *surface) {
+	say("pad-out");
+}
+static const struct zwp_tablet_pad_v2_listener pad_listener = {.group = pad_group,
+							       .path = pad_path,
+							       .buttons = pad_buttons,
+							       .done = pad_nothing,
+							       .button = pad_button,
+							       .enter = pad_enter,
+							       .leave = pad_leave,
+							       .removed = pad_nothing};
+
 static void pad_added(UNUSED void *data, UNUSED struct zwp_tablet_seat_v2 *s,
-		      UNUSED struct zwp_tablet_pad_v2 *pad) {}
+		      struct zwp_tablet_pad_v2 *pad) {
+	zwp_tablet_pad_v2_add_listener(pad, &pad_listener, NULL);
+}
 
 static const struct zwp_tablet_seat_v2_listener tablet_seat_listener = {
     .tablet_added = tablet_added,

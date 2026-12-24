@@ -578,6 +578,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		    xkb_keysym_from_name(release, XKB_KEYSYM_CASE_INSENSITIVE);
 	}
 	start_transition(server, SHALE_OVERVIEW_OPENING);
+	shale_tablet_cancel_all(server);
 	shale_pointer_enter(server, NULL, 0, 0);
 	if ((server->seat->capabilities & WL_SEAT_CAPABILITY_POINTER) != 0) {
 		shale_cursor_set_xcursor(server, "default"); /* a window can have hidden it */

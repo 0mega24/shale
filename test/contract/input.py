@@ -53,9 +53,13 @@ def touch(stage, place, name, at):
     return f'down{name or ""} 7 {at}; up{name or ""} 7'
 
 
-def pen(stage, place, name, at):
-    for step in ('in', 'down', 'up', 'out'):
+def hold_pen(stage, place, *steps):
+    for step in steps:
         stage.fake('pen', step, place[0] / stage.width, place[1] / stage.height)
+
+
+def pen(stage, place, name, at):
+    hold_pen(stage, place, 'in', 'down', 'up', 'out')
     name, moved = name or '', f'pen-motion{name or ""} {at}; '
     return f'pen-in{name}; {moved}{moved}pen-down{name}; {moved}pen-up{name}; pen-out{name}'
 
@@ -104,13 +108,16 @@ def targets():
         for device in DEVICES:
             stage.do('ipc overview open')
             stage.forget()
+            # A click beside the cards closes it, and only then the pointer is in the window
             if device is pen:
-                pen(stage, a, '', '')
-                stage.expect('pen in the overview')
-            else:  # a click beside the cards closes it, and only then the pointer is in the window
+                hold_pen(stage, a, 'in', 'down')
+            else:
                 device(stage, a, None, '')
-                stage.expect(f'{device.__name__} beside the cards of the overview', a='enter 10 10')
-                stage.move(*HOME)
+            stage.expect(f'{device.__name__} beside the cards of the overview', a='enter 10 10')
+            if device is pen:
+                hold_pen(stage, a, 'up', 'out')
+                stage.expect('the pen is in the window then', a='pen-in; pen-motion 10 10; pen-out')
+            stage.move(*HOME)
             stage.do('ipc overview close')
         stage.forget()
         # A monitor that turns, and one that a fullscreen window fills.
@@ -471,6 +478,8 @@ FOCUS = [
 FINGER = 'finger down 7 b 25 50; finger motion 7 b 35 50'
 PEN_IN, PEN_OUT = 'stylus in b 25 50', 'stylus out b 25 50'
 TOUCH = [
+    ('the Overview takes the pen from a window', 'stylus in a 25 50; stylus down a 25 50; ipc overview open; stylus up a 25 50; '
+     'fake pen out; ipc overview close', {'a': 'pen-in; pen-motion 25 50; pen-motion 25 50; pen-down; pen-up; pen-out; leave; enter 25 50'}),
     ('two fingers keep their numbers, and a cancel ends the rest',
      'finger down 1 a 25 50; finger down 2 a 10 20; finger motion 1 a 30 50; finger up 1; finger cancel 2',
      {'a': 'down 1 25 50; down 2 10 20; slide 1 30 50; up 1; touch-cancel'}),
@@ -569,7 +578,7 @@ TOUCH = [
     ('the layer goes', 'bar: close bar; to s 50 50', None),
     ('the devices go away',
      'stylus in a 25 50; fake pad attach; fake pad ring; fake unplug; to a 50 50; press; release',
-     {'a': 'pen-in; pen-motion 25 50; pen-out; enter 50 50; press; release', 's': 'leave'}),
+     {'a': 'pen-in; pen-motion 25 50; pad-in; pad-ring 45; pen-out; pad-out; enter 50 50; press; release', 's': 'leave'}),
 ]
 
 

@@ -475,7 +475,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     if not bundled
-      foreach part : ['edge', 'dims', 'fade']
+      foreach part : ['edge', 'dims', 'fade', 'pen']
         contract_tests += {'name': 'lock_' + part, 'prog': 'contract/lock.py', 'args': [part], 'timeout': 120,
                            'bins': devices + ['MONITOR_MEMORY_SO'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach

@@ -5,7 +5,7 @@
  * - touch down|motion ID X Y, touch up|cancel ID, touch frame
  * - panel OUTPUT: the monitor that the touch panel belongs to; without a name: not known
  * - pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for each axis
- * - pad attach, pad ring
+ * - pad attach, pad ring, pad button NUMBER STATE
  * - swipe|pinch|hold begin FINGERS, swipe update DX DY TIME, pinch update DX DY SCALE,
  *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
  * - keys plug|unplug, keys layout NUMBER: a keyboard, and a layout that the user chose on it
@@ -239,6 +239,10 @@ static void run_line(const char *line) {
 		    .position = 45, .source = WLR_TABLET_PAD_RING_SOURCE_FINGER};
 		if (strcmp(what, "attach") == 0) {
 			wl_signal_emit_mutable(&pad.events.attach_tablet, &pen);
+		} else if (strcmp(what, "button") == 0) {
+			struct wlr_tablet_pad_button_event button = {
+			    .button = (uint32_t)a, .state = (enum wlr_button_state)b};
+			wl_signal_emit_mutable(&pad.events.button, &button);
 		} else {
 			wl_signal_emit_mutable(&pad.events.ring, &ring);
 		}
@@ -326,6 +330,18 @@ bool wlr_backend_start(struct wlr_backend *backend) {
 	wlr_touch_init(&panel, &touch_impl, "fake panel");
 	wlr_tablet_init(&tablet, &tablet_impl, "fake tablet");
 	wlr_tablet_pad_init(&pad, &pad_impl, "fake pad");
+	static unsigned int number; /* of the only button and of the only ring */
+	struct wlr_tablet_pad_group *group = calloc(1, sizeof(*group));
+	if (group == NULL) {
+		return false;
+	}
+	*group = (struct wlr_tablet_pad_group){.button_count = 1,
+					       .buttons = &number,
+					       .ring_count = 1,
+					       .rings = &number,
+					       .mode_count = 1};
+	pad.button_count = pad.ring_count = 1;
+	wl_list_insert(&pad.groups, &group->link);
 	wlr_pointer_init(&touchpad, &pointer_impl, "fake touchpad");
 	fake_libinput_plug(&touchpad.base);
 	static const struct wlr_switch_impl switch_impl = {.name = "fake"};
