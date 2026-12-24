@@ -6,9 +6,9 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_session_lock_v1.h>
-#include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 struct shale_session_lock_surface {
 	struct wl_list link;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A client that changes a few pixels, as the cursor of a terminal does, makes shale draw only these, whatever
-shale adds to its window (shale-uhce.9). The monitor shows the change and nothing else moves. When its tile has grown,
+shale adds to its window (shale-uhce.9), also on a turned monitor. The monitor shows the change and nothing else moves. When its tile has grown,
 a client that draws its old size again comes to the middle."""
 import sys
 import time
@@ -50,28 +50,34 @@ with Session(RULES) as session:
         return drawn()
 
     wrong = []
-    for i, (case, (_, how, settings)) in enumerate(CASES.items()):
-        window = f'w{i}'
-        for key, value in settings.items():
-            session.ipc('config', key, value)
-        client('open', window, *how)
-        drawn()
-        pixels = change('draw', window)
-        pictures = [session.capture()]
-        for _ in range(2):  # on and off again
-            pixels = drawn()
-            pixels = change('blink', window) - pixels
-            print(f'{case}: {pixels} pixels', flush=True)
-            # A scaled edge reaches one pixel further. wlroots moves a subsurface at each commit, and shale moves it back.
-            if pixels > 10*18 and 'subsurface' not in case:
-                wrong.append(f'{case}: shale draws {pixels} pixels for a change of 8x16')
-            pictures.append(session.capture())
-        boxes = changed(pictures[0], pictures[1]), changed(pictures[0], pictures[2])
-        if 'blur' not in case and boxes[0][2:] != (8, 16) or boxes[1][2:] != (0, 0):
-            wrong.append(f'{case}: the cursor changes {boxes[0][2:]} pixels of the monitor, and {boxes[1][2:]} stay')
-        if 'shadow' in case and boxes[0][:2] != (40, 40):  # the window fills the monitor
-            wrong.append(f'{case}: the cursor is at {boxes[0][:2]}, not 40, 40')
-        client('close', window)
+    def check_cases(turn):
+        session.ipc('monitor', 'HEADLESS-1', '--transform', turn)
+        for i, (case, (_, how, settings)) in enumerate(CASES.items()):
+            window = f'w{i}'
+            for key, value in settings.items():
+                session.ipc('config', key, value)
+            client('open', window, *how)
+            drawn()
+            pixels = change('draw', window)
+            pictures = [session.capture()]
+            for _ in range(2):  # on and off again
+                pixels = drawn()
+                pixels = change('blink', window) - pixels
+                print(f'{turn}, {case}: {pixels} pixels', flush=True)
+                # A scaled edge reaches one pixel further. wlroots moves a subsurface at each commit, and shale moves it back.
+                if pixels > 10*18 and 'subsurface' not in case:
+                    wrong.append(f'{turn}, {case}: shale draws {pixels} pixels for a change of 8x16')
+                pictures.append(session.capture())
+            boxes = changed(pictures[0], pictures[1]), changed(pictures[0], pictures[2])
+            if 'blur' not in case and boxes[0][2:] != (8, 16) or boxes[1][2:] != (0, 0):
+                wrong.append(f'{turn}, {case}: the cursor changes {boxes[0][2:]} pixels of the monitor, and {boxes[1][2:]} stay')
+            if 'shadow' in case and boxes[0][:2] != (40, 40):  # the window fills the monitor
+                wrong.append(f'{turn}, {case}: the cursor is at {boxes[0][:2]}, not 40, 40')
+            client('close', window)
+
+    for turn in 'normal', 'flipped-270':
+        check_cases(turn)
+    session.ipc('monitor', 'HEADLESS-1', '--transform', 'normal')
 
     # Its card in the Overview draws no more than that either.
     client('open', 'w0')

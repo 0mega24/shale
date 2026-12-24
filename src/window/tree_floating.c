@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <errno.h>
-#include <scenefx/types/wlr_scene.h>
 #include <stdlib.h>
 
 #include "base/geometry.h"
 #include "shale.h"
+#include "render/fx/scene.h"
 
 #define MAX_LENGTH 1000000 /* px, as for node --move */
 

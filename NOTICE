@@ -6,11 +6,11 @@
 # Bundled third-party files
 
 The license of each bundled file is the license that its own notice names.
-Shale ships no other third-party source code. A release build has wlroots and SceneFX (both MIT) in
-the binary.
+Shale ships no other third-party source code. A release build has wlroots (MIT) in the binary.
 
 | File | Copyright | License |
 |------|-----------|---------|
+| src/render/fx/: the shapes and shaders come from SceneFX, see src/render/fx/LICENSE | the contributors of SceneFX, wlroots and sway; Evan Wallace | MIT, CC0 |
 | protocol/wlr-layer-shell-unstable-v1.xml | Drew DeVault 2017 | HPND |
 | protocol/input-method-unstable-v2.xml | Kristian Høgsberg 2008-2011; Intel Corporation 2010-2013; Collabora, Ltd. 2012-2013; Jan Arne Petersen 2015-2016; Red Hat, Inc. 2017-2018; Purism SPC 2018 | MIT |
 | protocol/virtual-keyboard-unstable-v1.xml | Kristian Høgsberg 2008-2011; Intel Corporation 2010-2013; Collabora, Ltd. 2012-2013; Purism SPC 2018 | MIT |

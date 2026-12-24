@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report newer versions of wlroots and SceneFX, and whether each wlroots patch is still needed.
+# Report newer versions of wlroots, and whether each wlroots patch is still needed.
 # usage: check-deps.sh [--build]
 # --build also compiles a release build of HEAD with the newest versions, in a temporary folder.
 set -euo pipefail
@@ -15,14 +15,6 @@ newest=$(grep "^${pin%.*}\." <<<"$versions" | tail -n 1)
 last=$(tail -n 1 <<<"$versions")
 if [ "$newest" = "$pin" ]; then echo "wlroots: $pin is the newest ${pin%.*}"; else echo "wlroots: $newest is newer than the pin $pin"; fi
 [ "$last" = "$newest" ] || echo "wlroots: $last is a new series and needs a port"
-
-scenefx_pin=$(wrap scenefx revision)
-scenefx_main=$(git ls-remote "$(wrap scenefx url)" HEAD | cut -f 1)
-if [ "$scenefx_main" = "$scenefx_pin" ]; then
-	echo "SceneFX: the pin ${scenefx_pin:0:7} is main"
-else
-	echo "SceneFX: main is ${scenefx_main:0:7}, the pin is ${scenefx_pin:0:7}"
-fi
 
 git init -q "$tmp/wlroots"
 for version in "$newest" HEAD; do
@@ -45,8 +37,7 @@ mkdir "$tmp/shale"
 git archive HEAD | tar -x -C "$tmp/shale"
 cd "$tmp/shale"
 sed -i "s/^revision = .*/revision = $newest/" subprojects/wlroots.wrap
-sed -i "s/^revision = .*/revision = $scenefx_main/" subprojects/scenefx.wrap
-echo "Build with wlroots $newest and SceneFX ${scenefx_main:0:7}"
+echo "Build with wlroots $newest"
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20 >/dev/null
 # Every error at once: that is the list of what to port.
 meson compile -C build --ninja-args=-k0

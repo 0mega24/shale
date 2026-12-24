@@ -60,7 +60,7 @@ static void add_picture(struct wlr_scene_buffer *source, int x, int y, void *dat
 	wlr_scene_buffer_set_primaries(copy, source->primaries);
 	wlr_scene_buffer_set_source_box(copy, &source->src_box);
 	wlr_scene_buffer_set_transform(copy, source->transform);
-	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
+	wlr_scene_buffer_set_opaque_region(copy, fx_buffer_opaque(source));
 	shale_scene_buffer_copy_buffer(copy, source, NULL);
 	struct picture *picture = shale_xcalloc(1, sizeof(*picture));
 	picture->copy = copy;

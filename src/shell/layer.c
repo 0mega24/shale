@@ -5,11 +5,10 @@
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
-#include <scenefx/types/fx/clipped_region.h>
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 static bool layer_namespace_profile(struct shale_server *server, const char *namespace, char *out,
 				    size_t out_len) {

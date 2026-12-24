@@ -68,9 +68,9 @@ RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
-build-release: $(B)-release/build.ninja ## Release build with its own pinned wlroots and SceneFX in the binary (build-release/)
-	@# A folder from before the bundled libraries: meson keeps old subproject options, so start again.
-	grep -q wlroots-separate $(B)-release/build.ninja || $(DEV) meson setup $(B)-release --wipe $(RELEASE)
+build-release: $(B)-release/build.ninja ## Release build with its own pinned wlroots in the binary (build-release/)
+	@# A folder that still has SceneFX: meson keeps old subproject options, so start again.
+	! grep -q wlroots-separate $(B)-release/build.ninja || $(DEV) meson setup $(B)-release --wipe $(RELEASE)
 	$(DEV) meson compile -C $(B)-release
 
 run: ## Build and start shale: nested in a session, or a DRM session on a TTY (ARGS="--timeout 60")
@@ -268,7 +268,7 @@ iwyu: build ## include-what-you-use suggestions (FILES="src/window/tree.c ..."; 
 
 ##@ Dependencies
 .PHONY: check-deps
-check-deps: ## New wlroots and SceneFX versions, and if the patch is still needed (ARGS=--build compiles with them)
+check-deps: ## New wlroots versions, and if the patch is still needed (ARGS=--build compiles with them)
 	$(DEV) scripts/check-deps.sh $(ARGS)
 
 ##@ Nix

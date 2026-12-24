@@ -3,9 +3,9 @@
  * the same way, on top of each other movement that they have. For all but the picture the workspace
  * changes at the end, as with a command: the stream, the focus and the bars. */
 #include <math.h>
-#include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
+#include "render/fx/scene.h"
 
 /* The first one after or before the shown ones. After the last one comes one that is not open yet,
  * and then none: the fingers do not go around, as they go one way. */

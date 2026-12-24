@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_shell.h>
@@ -13,6 +12,7 @@
 #include "input/input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
+#include "render/fx/scene.h"
 
 /* `share`: of the split above, for a child of one that is in the answer. */
 static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_part part,
@@ -197,11 +197,11 @@ static void append_blur_stats(struct strbuf *sb, struct shale_server *server,
 	} else {
 		sb_append(sb, "null");
 	}
+	const struct fx_rect *fx = fx_rect_get(blur);
 	sb_appendf(sb,
 		   ",\"strength\":%.3f,\"alpha\":%.3f,\"bottom_layer_only\":%s,"
 		   "\"size\":[%d,%d],\"frames\":{\"live\":%llu,\"cached\":%llu}}",
-		   blur->strength, blur->alpha,
-		   blur->should_only_blur_bottom_layer ? "true" : "false", blur->width,
+		   fx->strength, fx->alpha, fx->background_only ? "true" : "false", blur->width,
 		   blur->height, (unsigned long long)stats->live_frames,
 		   (unsigned long long)stats->cached_frames);
 }
@@ -229,7 +229,7 @@ char *ipc_json_blur(struct shale_server *server) {
 			   ",\"background_cache\":%s,\"background_dirty\":%s,"
 			   "\"frames\":%llu,\"background_rebuilds\":%llu}",
 			   cache ? "true" : "false",
-			   cache && output->optimized_blur->dirty ? "true" : "false",
+			   cache && fx_rect_get(output->optimized_blur)->dirty ? "true" : "false",
 			   (unsigned long long)output->blur_frames,
 			   (unsigned long long)output->blur_cache_rebuilds);
 	}

@@ -36,6 +36,16 @@ Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost w
 
 Each scope or gate change has a dated entry here. How shale works is in the [architecture](architecture.md).
 
+### 2026-12-23: the own effects renderer goes in, SceneFX leaves (owner, shale-ihjz.2)
+
+The prototype met its gate. The border is equally wide on all sides and along the arc at each scale, and also on a turned
+monitor with underscan. At scale 1 and 2 the pictures are equal on the software renderer, but for the blur, by 3 of 255 at most, and a translucent
+border over a shadow, where SceneFX had a darker outer row. At the other scales SceneFX was wrong. The noise in the blur is our own. When a floating window of the usual
+profile draws, the GPU needs a fifth of the time on an RTX 5060 ([numbers](performance.md#rtx-5060-2026-12-23)). It is not a second scene: ours
+draws the effects first, and wlroots stays for the hardware, the protocols and X11. The price is some private fields of
+the wlroots scene, all in one file with a check at the start and a test. If they become a problem, only the scene code of
+wlroots moves into shale.
+
 ### 2026-12-23: `workspace()` lines replace roles, groups and desktop lists (owner, shale-h52t.5)
 
 One line has a workspace and, for each of its sections, the screens in order of preference. It says all that three

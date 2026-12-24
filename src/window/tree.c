@@ -5,10 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <wlr/types/wlr_output.h>
-#include <scenefx/types/wlr_scene.h>
 
 #include "base/geometry.h"
 #include "shale.h"
+#include "render/fx/scene.h"
 
 void scene_rect_color_apply_opacity(float color[4], double opacity) {
 	if (opacity < 0.0) {

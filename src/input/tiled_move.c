@@ -51,7 +51,7 @@ void shale_tiled_move_preview_begin(struct shale_server *server) {
 	server->tiled_move_preview =
 	    wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI), 0, 0, transparent);
 	if (server->tiled_move_preview != NULL) {
-		server->tiled_move_preview->accepts_input = false;
+		fx_rect_ignore_input(server->tiled_move_preview);
 		wlr_scene_node_set_enabled(&server->tiled_move_preview->node, false);
 	}
 }

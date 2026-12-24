@@ -8,9 +8,9 @@
 
 #include <GLES3/gl3.h>
 #include <inttypes.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <string.h>
 #include <wlr/render/egl.h>
+#include <wlr/render/gles2.h>
 #include <wlr/render/swapchain.h>
 #include <wlr/xwayland.h>
 
@@ -36,7 +36,7 @@ static void give_back(void *data) {
 }
 
 /* A client can say that all of its surface is opaque and leave alpha below 1 in the pixels, as
- * Minecraft does. SceneFX then draws nothing below it, but blends a window with round corners, so
+ * Minecraft does. The scene then draws nothing below it, but blends a window with round corners, so
  * it would blend with the last frame. Such a texture reads alpha as 1. The client uses its buffers
  * again, so each commit says it for its own. */
 static void surface_alpha_update(struct uploading_surface *entry, struct wlr_surface *surface) {
@@ -46,12 +46,12 @@ static void surface_alpha_update(struct uploading_surface *entry, struct wlr_sur
 	    pixman_region32_contains_rectangle(&surface->opaque_region, &all) == PIXMAN_REGION_IN;
 	/* shortcut: without a context it waits for the next commit, a list of the surfaces for
 	 * shale_context_keep if a still window ever shows it. */
-	if (texture == NULL || (!opaque && !entry->ignores_alpha) ||
-	    eglGetCurrentContext() == EGL_NO_CONTEXT) {
+	if (texture == NULL || !wlr_texture_is_gles2(texture) ||
+	    (!opaque && !entry->ignores_alpha) || eglGetCurrentContext() == EGL_NO_CONTEXT) {
 		return;
 	}
-	struct fx_texture_attribs attribs;
-	fx_texture_get_attribs(texture, &attribs);
+	struct wlr_gles2_texture_attribs attribs;
+	wlr_gles2_texture_get_attribs(texture, &attribs);
 	const char *version = (const char *)glGetString(GL_VERSION);
 	if (!attribs.has_alpha || version == NULL || strncmp(version, "OpenGL ES 2", 11) == 0) {
 		return;

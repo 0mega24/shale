@@ -8,12 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <drm_fourcc.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/backend/headless.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_texture.h>
+#include "render/fx/scene.h"
 #include "shale.h"
 
 static int width = 640, height = 480;
@@ -49,12 +48,6 @@ static const struct wlr_buffer_impl terminal_impl = {
     .end_data_ptr_access = terminal_access_end,
 };
 
-/* Upstream SceneFX culls pixels under opaque nodes and blur near those
- * edges samples whatever the buffer held there, so repeated full redraws
- * differ by up to 22 levels. Feedback ghosts of opaque content differ far
- * more. */
-#define BLUR_TOLERANCE 24
-
 struct frame_pair {
 	const uint32_t *a;
 	const uint32_t *b;
@@ -65,7 +58,7 @@ static int pixels_differing(struct frame_pair pair) {
 	int count = 0;
 	for (size_t p = 0; p < (size_t)width * height; p++) {
 		for (int c = 0; c < 4; c++) {
-			if (abs((int)x[p * 4 + c] - (int)y[p * 4 + c]) > BLUR_TOLERANCE) {
+			if (x[p * 4 + c] != y[p * 4 + c]) {
 				count++;
 				break;
 			}
@@ -75,7 +68,27 @@ static int pixels_differing(struct frame_pair pair) {
 }
 
 static bool pixels_match(const uint32_t *a, const uint32_t *b) {
-	return pixels_differing((struct frame_pair){a, b}) == 0;
+	int count = pixels_differing((struct frame_pair){a, b});
+	int x1 = width, y1 = height, x2 = 0, y2 = 0, worst = 0;
+	for (int i = 0; count > 0 && i < width * height; i++) {
+		if (a[i] == b[i]) {
+			continue;
+		}
+		x1 = i % width < x1 ? i % width : x1;
+		x2 = i % width > x2 ? i % width : x2;
+		y1 = i / width < y1 ? i / width : y1;
+		y2 = i / width > y2 ? i / width : y2;
+		for (int c = 0; c < 4; c++) {
+			int off = abs(((const uint8_t *)&a[i])[c] - ((const uint8_t *)&b[i])[c]);
+			worst = off > worst ? off : worst;
+		}
+	}
+	if (count > 0) {
+		printf("%d pixels differ, by up to %d, from %d,%d to %d,%d\n", count, worst, x1, y1,
+		       x2, y2);
+		fflush(stdout);
+	}
+	return count == 0;
 }
 
 static uint64_t render(struct wlr_scene_output *scene_output, uint32_t *pixels) {
@@ -181,9 +194,7 @@ int main(int argc, char **argv) {
 	assert(wlr_backend_start(backend));
 	struct wlr_scene *scene = wlr_scene_create();
 	assert(scene);
-	/* Upstream grain differs between otherwise identical output renders.
-	 * Disable it so byte equality measures blur reconstruction itself. */
-	wlr_scene_set_blur_noise(scene, 0.0f);
+	fx_blur_set_kernel((struct blur_data){3, 5, .02f, .9f, .9f, 1.1f});
 	struct wlr_scene_output *scene_output = wlr_scene_output_create(scene, output);
 	assert(scene_output);
 	struct wlr_scene_output *reference_scene_output =
@@ -240,6 +251,7 @@ int main(int argc, char **argv) {
 		if (i >= 4) {
 			local_area += area;
 		}
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -283,6 +295,7 @@ int main(int argc, char **argv) {
 			assert(area < (uint64_t)width * height / 2);
 			terminal_area += area;
 		}
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -297,6 +310,7 @@ int main(int argc, char **argv) {
 	wlr_scene_buffer_set_opacity(terminal_node, .6f);
 	assert(wlr_scene_output_needs_frame(scene_output));
 	render(scene_output, incremental);
+	fx_blur_forget(reference_scene_output);
 	wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 	render(reference_scene_output, reference);
 	assert(pixels_match(incremental, reference));
@@ -323,6 +337,7 @@ int main(int argc, char **argv) {
 		if (i >= 4 && i < 8) {
 			assert(area < (uint64_t)width * height / 8);
 		}
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -421,6 +436,7 @@ int main(int argc, char **argv) {
 		if (i == 60 || i == 68) {
 			wlr_scene_optimized_blur_mark_dirty(cache);
 		}
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		int changed = pixels_differing((struct frame_pair){incremental, reference});
@@ -449,6 +465,7 @@ int main(int argc, char **argv) {
 		if (i >= 4) {
 			assert(area < (uint64_t)width * height / 8);
 		}
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -487,6 +504,7 @@ int main(int argc, char **argv) {
 		shell_pixels->pixels[100 * width + 200] = i % 2 ? 0xffffffff : 0xff000000;
 		wlr_scene_buffer_set_buffer(shell_buffer, &shell_pixels->base);
 		render(scene_output, incremental);
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -600,6 +618,7 @@ int main(int argc, char **argv) {
 			wlr_scene_node_set_enabled(&wallpaper->node, false);
 		}
 		render(scene_output, incremental);
+		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));

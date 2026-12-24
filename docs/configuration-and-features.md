@@ -574,18 +574,18 @@ to no action.
 | --- | --- | --- | --- |
 | `opacity.enabled` | boolean | `true` | Master per-window opacity switch |
 | `opacity.default` | number | `1.0` | Window opacity, clamped to 0–1 |
-| `blur.enabled` | boolean | `false` | Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them |
+| `blur.enabled` | boolean | `false` | Enable the blur behind windows. A window also needs a rule: `rule("*", {blur = true})` for all of them |
 | `blur.strength` | number | `-1` | `-1` means full/default; otherwise 0–10 mapped to 0–1 |
 | `blur.xray` | boolean | `false` | Use optimized bottom-layer blur sampling |
 | `blur.tiled_backdrop` | enum | `wallpaper` | `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path |
 | `blur.ignore_transparent` | boolean | `false` | Mask transparent client pixels out of blur |
-| `blur.passes` | integer | `3` | Global SceneFX pass count, clamped to 0–10 |
-| `blur.radius` | integer | `5` | Global SceneFX blur radius, clamped to 0–10 |
+| `blur.passes` | integer | `3` | Pass count of the blur, for all windows, clamped to 0–10 |
+| `blur.radius` | integer | `5` | Radius of the blur, for all windows, clamped to 0–10 |
 | `blur.noise` | number | `0.02` | Blur noise, clamped to 0–1 |
 | `blur.brightness` | number | `0.9` | Blur brightness, clamped to 0–2 |
 | `blur.contrast` | number | `0.9` | Blur contrast, clamped to 0–2 |
 | `blur.saturation` | number | `1.1` | Blur saturation, clamped to 0–2 |
-| `shadow.enabled` | boolean | `false` | Enable SceneFX window shadows |
+| `shadow.enabled` | boolean | `false` | Enable window shadows |
 | `shadow.blur_sigma` | number | `20` | Shadow blur sigma; negative becomes zero |
 | `shadow.offset_x` | integer px | `0` | Horizontal shadow offset |
 | `shadow.offset_y` | integer px | `0` | Vertical shadow offset |
@@ -620,7 +620,7 @@ and animation selection can be for a monitor or a workspace.
 | `overview.empty_workspaces` | boolean | `false` | Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window |
 | `overview.filter` | enum | `all-workspaces` | `all-workspaces`, `current-workspace`, or `current-app` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
-| `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
+| `overview.blur` | boolean | `false` | Blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
 | `overview.switch_release_key` | keysym | `Super_L` | Release-to-commit key in switch mode |
 | `overview.outer_gap` | integer px | `32` | Distance to the edge of the monitor, and to the bar |

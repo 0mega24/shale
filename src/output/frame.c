@@ -124,6 +124,17 @@ static bool commit_scene(struct shale_output *output) {
 	return ok;
 }
 
+static uint64_t region_area(const pixman_region32_t *region) {
+	int count;
+	const pixman_box32_t *rects = pixman_region32_rectangles(region, &count);
+	uint64_t area = 0;
+	for (int i = 0; i < count; i++) {
+		area +=
+		    (uint64_t)(rects[i].x2 - rects[i].x1) * (uint64_t)(rects[i].y2 - rects[i].y1);
+	}
+	return area;
+}
+
 static void output_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, frame);
 	(void)data;
@@ -160,25 +171,23 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	shale_fx_blur_prepare_output(output);
 	bool needs_render =
 	    output->scene_output != NULL && wlr_scene_output_needs_frame(output->scene_output);
-	uint64_t damage_px = 0;
+	pixman_region32_t drawn;
+	pixman_region32_init(&drawn);
 	if (needs_render) {
 		/* A buffer that is new in the scene always has damage. */
 		shale_syncobj_track_scene(output->server);
-		int n = 0;
-		const pixman_box32_t *rects = pixman_region32_rectangles(
-		    &output->scene_output->WLR_PRIVATE.pending_commit_damage, &n);
-		for (int i = 0; i < n; i++) {
-			damage_px += (uint64_t)(rects[i].x2 - rects[i].x1) *
-				     (uint64_t)(rects[i].y2 - rects[i].y1);
-		}
+		pixman_region32_copy(&drawn,
+				     &output->scene_output->WLR_PRIVATE.pending_commit_damage);
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
 		shale_context_keep(output->wlr_output);
 		output->frames_rendered++;
 		output->server->perf.frames_rendered++;
-		output->server->perf.damage_px += damage_px;
+		fx_scene_output_add_drawn(output->scene_output, &drawn);
+		output->server->perf.damage_px += region_area(&drawn);
 	}
+	pixman_region32_fini(&drawn);
 	if (!committed && lock_attempt) {
 		output->lock_frame_pending = false;
 	}

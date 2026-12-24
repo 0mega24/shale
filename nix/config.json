@@ -40,7 +40,7 @@
    "key": "blur.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Enable SceneFX backdrop blur. A window also needs a rule: `rule(\"*\", {blur = true})` for all of them"
+   "help": "Enable the blur behind windows. A window also needs a rule: `rule(\"*\", {blur = true})` for all of them"
   },
   {
    "key": "blur.ignore_transparent",
@@ -58,13 +58,13 @@
    "key": "blur.passes",
    "type": "int",
    "default": "3",
-   "help": "Global SceneFX pass count, clamped to 0\u201310"
+   "help": "Pass count of the blur, for all windows, clamped to 0\u201310"
   },
   {
    "key": "blur.radius",
    "type": "int",
    "default": "5",
-   "help": "Global SceneFX blur radius, clamped to 0\u201310"
+   "help": "Radius of the blur, for all windows, clamped to 0\u201310"
   },
   {
    "key": "blur.saturation",
@@ -432,7 +432,7 @@
    "key": "overview.blur",
    "type": "bool",
    "default": "false",
-   "help": "SceneFX backdrop blur behind cards"
+   "help": "Blur behind cards"
   },
   {
    "key": "overview.dim_color",
@@ -700,7 +700,7 @@
    "key": "shadow.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Enable SceneFX window shadows"
+   "help": "Enable window shadows"
   },
   {
    "key": "shadow.offset_x",

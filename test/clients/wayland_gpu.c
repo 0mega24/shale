@@ -22,6 +22,17 @@ static EGLDisplay egl;
 static EGLConfig config;
 static EGLContext context;
 
+/* NVIDIA reads such memory past the cache of the CPU and finds what the RAM held before, also after
+ * DMA_BUF_IOCTL_SYNC, which does nothing on x86. */
+static void flush_cache(UNUSED const char *at, UNUSED size_t size) {
+#ifdef __x86_64__
+	for (size_t i = 0; i < size; i += 64) {
+		__builtin_ia32_clflush(at + i);
+	}
+	__builtin_ia32_mfence();
+#endif
+}
+
 /* Memory of the CPU as a linear dmabuf, as from another GPU. NULL: the kernel gives none. */
 static struct zwp_linux_buffer_params_v1 *linear_params(int width, int height) {
 	size_t size = ((size_t)width * (size_t)height * 4 + 4095) & ~(size_t)4095;
@@ -31,10 +42,13 @@ static struct zwp_linux_buffer_params_v1 *linear_params(int width, int height) {
 	if (memory >= 0 && device >= 0 && ftruncate(memory, (off_t)size) == 0 &&
 	    fcntl(memory, F_ADD_SEALS, F_SEAL_SHRINK) == 0) {
 		uint32_t *pixels = mmap(NULL, size, PROT_WRITE, MAP_SHARED, memory, 0);
-		for (int i = 0; pixels != MAP_FAILED && i < width * height; i++) {
-			pixels[i] = 0x808080;
+		if (pixels != MAP_FAILED) {
+			for (int i = 0; i < width * height; i++) {
+				pixels[i] = 0x808080;
+			}
+			flush_cache((const char *)pixels, size);
+			munmap(pixels, size);
 		}
-		munmap(pixels, size);
 		struct udmabuf_create create = {.memfd = (uint32_t)memory, .size = size};
 		int dmabuf = ioctl(device, UDMABUF_CREATE, &create);
 		if (dmabuf >= 0) {

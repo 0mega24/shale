@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <math.h>
-#include <scenefx/types/wlr_scene.h>
 #include <string.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 
+#include "render/fx/scene.h"
 #include "shale.h"
 
 /* Check geometry rather than the occlusion-derived visible region: changing
@@ -32,7 +32,7 @@ static bool backdrop_intersects(struct wlr_scene_node *node, int x, int y,
 	}
 	case WLR_SCENE_NODE_RECT: {
 		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
-		if (rect->color[3] == 0) {
+		if (fx_rect_alpha(rect) == 0) {
 			return false;
 		}
 		box.width = rect->width;
@@ -57,28 +57,6 @@ static bool backdrop_intersects(struct wlr_scene_node *node, int x, int y,
 		}
 		break;
 	}
-	case WLR_SCENE_NODE_SHADOW: {
-		struct wlr_scene_shadow *shadow = wlr_scene_shadow_from_node(node);
-		if (shadow->color[3] == 0) {
-			return false;
-		}
-		box.width = shadow->width;
-		box.height = shadow->height;
-		break;
-	}
-	case WLR_SCENE_NODE_BLUR: {
-		struct wlr_scene_blur *blur = wlr_scene_blur_from_node(node);
-		if (blur->alpha == 0) {
-			return false;
-		}
-		box.width = blur->width;
-		box.height = blur->height;
-		break;
-	}
-	case WLR_SCENE_NODE_OPTIMIZED_BLUR:
-		/* Unexpected cache nodes above the background cache: stay live.
-		 */
-		return true;
 	}
 	struct wlr_box intersection;
 	return wlr_box_intersection(&intersection, &box, sample);
@@ -139,7 +117,7 @@ static const char *shale_fx_layer_name(enum shale_fx_layer layer) {
 }
 
 static int blur_reach(struct shale_output *output) {
-	struct blur_data data = output->server->scene->WLR_PRIVATE.blur_data;
+	struct blur_data data = *fx_blur_kernel();
 	return (int)ceil((float)blur_data_calc_size(&data) / output->wlr_output->scale);
 }
 
@@ -392,8 +370,7 @@ static void note_blur_path(struct shale_server *server, const char *kind, const 
 	stats->path = path;
 }
 
-/* SceneFX repaints the whole output for any damage under an enabled cache, so the cache is on only
- * while a blur node reads it. It holds an old picture when it comes back. */
+/* The cache takes memory and time, so it is on only while a blur node reads it. */
 static void enable_cache(struct shale_output *output, bool used) {
 	struct wlr_scene_optimized_blur *cache = output->optimized_blur;
 	if (cache == NULL) {
@@ -403,7 +380,7 @@ static void enable_cache(struct shale_output *output, bool used) {
 		wlr_scene_node_set_enabled(&cache->node, used);
 		wlr_scene_optimized_blur_mark_dirty(cache);
 	}
-	if (used && cache->dirty) {
+	if (used && fx_rect_get(cache)->dirty) {
 		output->blur_cache_rebuilds++;
 	}
 }
@@ -467,8 +444,8 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		top->blur_automatic_cache = !xray && !shale_blur_path_is_live(path);
 		wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur,
 								 xray || top->blur_automatic_cache);
-		cache_used |= top->blur->should_only_blur_bottom_layer;
-		if (!shale_blur_path_is_live(path) && top->blur->strength < 1.0f) {
+		cache_used |= fx_rect_get(top->blur)->background_only;
+		if (!shale_blur_path_is_live(path) && fx_rect_get(top->blur)->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
 		note_blur_path(output->server, "window", shale_toplevel_app_id(top),
@@ -502,8 +479,8 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		path = without_private(output, layer->blur, path, &layer->blur_stats);
 		wlr_scene_blur_set_should_only_blur_bottom_layer(layer->blur,
 								 path == SHALE_BLUR_PATH_XRAY);
-		cache_used |= layer->blur->should_only_blur_bottom_layer;
-		if (path == SHALE_BLUR_PATH_XRAY && layer->blur->strength < 1.0f) {
+		cache_used |= fx_rect_get(layer->blur)->background_only;
+		if (path == SHALE_BLUR_PATH_XRAY && fx_rect_get(layer->blur)->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
 		note_blur_path(output->server, "layer", layer->layer_surface->namespace, 0,

@@ -7,6 +7,7 @@
 #include "config/config.h"
 
 #include "core/model.h"
+#include "render/fx/scene.h"
 
 enum shale_dir {
 	DIR_NORTH,

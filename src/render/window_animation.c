@@ -176,7 +176,7 @@ static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, in
 /* The scene surface helper installs one hook on every surface buffer. */
 static wlr_scene_buffer_point_accepts_input_func_t layer_surface_accepts_input;
 
-/* SceneFX hit-tests in the scaled dest box; map back to surface space as
+/* The scene hit-tests in the scaled dest box; map back to surface space as
  * content_accepts_input does for toplevels. */
 static bool layer_buffer_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
 	struct wlr_surface *surface = wlr_scene_surface_try_from_buffer(buffer)->surface;
@@ -305,7 +305,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	int dst_w = buffer->dst_width > 0 ? buffer->dst_width : buffer->buffer->width;
 	int dst_h = buffer->dst_height > 0 ? buffer->dst_height : buffer->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);
-	wlr_scene_buffer_set_opaque_region(copy, &buffer->opaque_region);
+	wlr_scene_buffer_set_opaque_region(copy, fx_buffer_opaque(buffer));
 	wlr_scene_buffer_set_opacity(copy, buffer->opacity);
 	wlr_scene_buffer_set_filter_mode(copy, buffer->filter_mode);
 	wlr_scene_buffer_set_transfer_function(copy, buffer->transfer_function);
@@ -316,7 +316,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	wlr_scene_node_set_position(&copy->node, relative_x, relative_y);
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
 	shale_scene_buffer_copy_buffer(copy, buffer, NULL);
-	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
+	wlr_scene_buffer_set_corner_radii(copy, fx_buffer_corners(buffer));
 
 	struct shale_close_snapshot_buffer *rec = &snap->buffers[snap->buffer_count++];
 	rec->node = copy;

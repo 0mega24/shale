@@ -13,10 +13,14 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   function of shale.
 - `.gitignore` hides `.claude/`, `/prd-*.md` and `/plan-*.md`, so `git status` does not show them.
 
-## wlroots and SceneFX
+## wlroots and drivers
 
-- **SceneFX after `b96cb6c`** (`248f696`, gradients) moves `wlr_scene_rect.color` into `fill.solid_color`. A newer pin
-  needs `src/render/blur_path.c` and the idle and session-lock tests changed first.
+- **A linear dmabuf of a program can show old pixels on NVIDIA**, when the CPU wrote it (udmabuf) and the data is still in the
+  cache of the CPU: the card reads the RAM (RTX 5060, driver 620.73.04). A small EGL program without shale shows it too, 40 of
+  40 times, and never when the program flushes the cache first. `DMA_BUF_IOCTL_SYNC` does not help. The test client flushes.
+- **A program that records into shared memory costs shale much CPU time.** For each frame wlroots waits for the GPU and
+  reads the whole picture (`copy_shm` in `types/wlr_ext_image_copy_capture_v1.c`): about 30 ms at 3840x2160 on an RTX 5060, and
+  340 ms while other work kept that card busy. A recorder with dmabufs does not go this way.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
   (`wake_xwm` in `src/window/xwayland.c`). Remove that when wlroots reads the queue itself.

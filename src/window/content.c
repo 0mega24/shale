@@ -312,7 +312,7 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	pixman_region32_init(&opaque);
 	wlr_region_scale_xy(&opaque, &surface->opaque_region, (float)content->scale_x,
 			    (float)content->scale_y);
-	wlr_scene_buffer_set_opaque_region(buffer, &opaque);
+	fx_buffer_set_opaque(buffer, &opaque);
 	pixman_region32_fini(&opaque);
 	shale_scene_buffer_set_corner_clip(buffer, &clip, corner_radii_all(ctx->radius));
 	content->placed = (struct shale_ipoint){buffer->node.x, buffer->node.y};

@@ -303,6 +303,7 @@ if wayland_client.found()
     'SLOW_LISTEN_SO': slow_listen,
     'FAIL_BACKEND_START_SO': fail_backend_start,
     'FAKE_EDID_SO': fake_edid,
+    'HALF_POSITION_SO': shared_library('half_position', 'support/half_position.c', dependencies: [dependency('glesv2')]),
   }
   contract_tests = []
   if xcb.found()
@@ -367,6 +368,7 @@ if wayland_client.found()
     foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py', 'zoom.py']
       contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices}
     endforeach
+    contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     contract_tests += {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': devices + ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
@@ -468,6 +470,8 @@ blur_render_test = executable('test_blur_render', files('unit/test_blur_render.c
   dependencies: shale_lib_dep)
 test('blur_render', blur_render_test, suite: 'render')
 test('blur_render_large', blur_render_test, args: ['1920', '1080'], suite: 'render')
+fx_test = executable('test_fx', files('unit/test_fx.c'), dependencies: shale_lib_dep)
+test('fx', fx_test, suite: 'render')
 effects_damage_test = executable('test_effects_damage', files('unit/test_effects_damage.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep)
 test('effects_damage', effects_damage_test, suite: 'unit')
@@ -488,8 +492,3 @@ test('make_secrets', find_program('tools/make_secrets.sh'), suite: 'unit', timeo
 test('promote', find_program('tools/promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 60,
   depends: [shale_exe, shalec_exe])
 test('comment_blocks_check', python3, args: [files('tools/comment_blocks_check.py')], suite: 'unit', timeout: 10)
-if bundled
-  # After the build of all tests: it reads each test binary of this folder.
-  test('bundled_symbols', find_program('tools/bundled_symbols.sh'), suite: 'unit', timeout: 60,
-    args: [scenefx_archive, wlroots_archive, meson.project_build_root()], depends: shale_exe)
-endif

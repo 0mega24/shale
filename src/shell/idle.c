@@ -100,7 +100,7 @@ static void enter_dim(struct shale_server *server) {
 	if (idle->dim_overlay == NULL) {
 		return;
 	}
-	idle->dim_overlay->accepts_input = false;
+	fx_rect_ignore_input(idle->dim_overlay);
 	wlr_scene_rect_set_size(idle->dim_overlay, bounds.width, bounds.height);
 	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x, bounds.y);
 	idle->dim_active = true;

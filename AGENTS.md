@@ -1,6 +1,6 @@
 # shale
 
-A tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5 (C, Meson, Lua config). `shale` owns windows, input, scene
+A tiling Wayland compositor on wlroots 0.20 (C, Meson, Lua config). `shale` owns windows, input, scene
 and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo.
 
 ## Map
@@ -48,6 +48,6 @@ make check-full   # plus contracts, release build, analyzer and sanitizers
 - A bare `meson test` writes your environment, secrets included, into `meson-logs/`. Use the make targets.
 - `no DRM FD available`: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
 - The maintainer works in a live shale session. Run and test headless or nested, never `make run-release` on a TTY.
-- wlroots and SceneFX are upstream at a pinned tag or commit. The one patch is
+- wlroots is upstream at a pinned tag. The one patch is
   `nix/wlroots-viewport-buffer-scale.patch`; `make check-deps` says when it can go.
 - Optional features are off by default. Each setting exists in Lua and in the Nix options.

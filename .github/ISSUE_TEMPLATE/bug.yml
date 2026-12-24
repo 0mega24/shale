@@ -23,8 +23,8 @@ body:
   - type: input
     id: system
     attributes:
-      label: Distribution and wlroots/SceneFX source
-      description: For example "Arch, system wlroots, SceneFX wrap" or "Nix flake".
+      label: Distribution and wlroots source
+      description: For example "Arch, system wlroots" or "Nix flake".
   - type: textarea
     id: steps
     attributes:

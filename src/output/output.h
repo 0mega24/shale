@@ -2,10 +2,10 @@
 #ifndef SHALE_OUTPUT_OUTPUT_H
 #define SHALE_OUTPUT_OUTPUT_H
 
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_output_layout.h>
 
 #include "window/window.h"
+#include "render/fx/scene.h"
 
 struct wlr_backend_output_state;
 struct wlr_drm_lease_request_v1;

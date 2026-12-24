@@ -7,9 +7,8 @@
 #include <wlr/util/box.h>
 
 #include "base/geometry.h"
+#include "render/fx/scene.h"
 
-struct blur_data;
-struct fx_corner_radii;
 struct shale_subspace;
 struct shale_feedback;
 struct shale_layer_surface;
@@ -17,11 +16,9 @@ struct shale_output;
 struct shale_server;
 struct shale_toplevel;
 struct wlr_output;
-struct wlr_scene_blur;
 struct wlr_scene_buffer;
 struct wlr_scene_node;
 struct wlr_scene_rect;
-struct wlr_scene_shadow;
 struct wlr_scene_tree;
 
 /* box without a border of this width; at least 1x1. */
@@ -46,8 +43,8 @@ static inline struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double
 }
 
 /* How a blur node gets its backdrop on the most recent frame.  Cached paths
- * sample SceneFX's preblurred background; live paths re-blur the framebuffer
- * whenever damage lands within the kernel's reach. */
+ * show the kept blur of the background; live paths blur what is below the
+ * window again whenever something changes within the kernel's reach. */
 enum shale_blur_path {
 	SHALE_BLUR_PATH_OFF,
 	SHALE_BLUR_PATH_CACHED,
@@ -60,7 +57,7 @@ enum shale_blur_path {
 	SHALE_BLUR_PATH_LIVE_LAYER,
 };
 
-/* Stable SceneFX strata in bottom-to-top order. Parentage defines effect
+/* Layers of the scene in bottom-to-top order. Parentage defines effect
  * ordering because backdrop blur samples at its scene position. */
 enum shale_fx_layer {
 	SHALE_FX_BACKGROUND,
@@ -282,7 +279,6 @@ struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx
 void shale_fx_raise_shell(struct shale_server *server, bool above_modal);
 
 /* scene_effects.c */
-/* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,

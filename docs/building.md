@@ -18,11 +18,11 @@ meson compile -C build
 The first `meson setup` needs the network when a pin comes from its wrap. `make check DEV=` runs the make targets on the
 host tools. They need `clang-format` and `clang-tidy` too.
 
-| Distribution | wlroots | SceneFX | Extra step |
-| --- | --- | --- | --- |
-| Arch | `wlroots0.20` | from the wrap | In a new container: `pacman -Sy` first |
-| Debian testing | `libwlroots-0.20-dev` | from the wrap: the package is too old | wlr-protocols from source, for the tests |
-| Ubuntu 24.04 | from the wrap: the package is 0.17 | from the wrap | as Debian |
+| Distribution | wlroots | Extra step |
+| --- | --- | --- |
+| Arch | `wlroots0.20` | In a new container: `pacman -Sy` first |
+| Debian testing | `libwlroots-0.20-dev` | wlr-protocols from source, for the tests |
+| Ubuntu 24.04 | from the wrap: the package is 0.17 | as Debian |
 
 ```sh
 git clone --depth 1 https://gitlab.freedesktop.org/wlroots/wlr-protocols.git
@@ -119,34 +119,33 @@ programs.shale = {
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload
 (`SIGUSR1`) reads only the file of the user, so a change of the NixOS one needs a new login.
 
-## wlroots and SceneFX
+## wlroots
 
-| Build | wlroots | SceneFX |
-| --- | --- | --- |
-| `make build` | the installed 0.20, else the wrap | the installed one if it is new enough, else the wrap; always the wrap when wlroots is |
-| `make build-release` | the wrap, in the binary | the wrap, in the binary |
-| Nix package | nixpkgs, with the patch | the revision of the wrap |
+| Build | wlroots |
+| --- | --- |
+| `make build` | the installed 0.20, else the wrap |
+| `make build-release` | the wrap, in the binary |
+| Nix package | nixpkgs, with the patch |
 
-A release build has both in the binary, so an update of the system does not change an installed shale. Install it with
-`meson install --skip-subprojects`, which leaves out their libraries and headers.
+A release build has it in the binary, so an update of the system does not change an installed shale. Install it with
+`meson install --skip-subprojects`, which leaves out its library and headers.
 
 wlroots has one patch, `nix/wlroots-viewport-buffer-scale.patch` (the reason is in the
 [decision record](roadmap.md#decision-record)). An installed wlroots does not have it, so a debug build outside Nix
 closes a client with an odd buffer size. When a new pin has the fix, the build fails: then delete the patch,
 `scripts/patch-wlroots.sh` and their callers.
 
-SceneFX replaces `wlr_scene.c` of wlroots and has copies of some helpers under the same names. In one binary the order of
-the archives would decide which one is used, and a mix corrupts memory. `scripts/separate-wlroots.sh` takes `wlr_scene.c`
-out of the wlroots archive and renames the other shared names.
+The renderer of shale uses some private fields of the wlroots scene. `src/render/fx/handover.c` lists them, and the unit
+test `fx` fails when a new wlroots treats them in another way
+([architecture](architecture.md#our-effects-on-the-scene-of-wlroots)).
 
 ### Update a pin
 
 `make check-deps` reports newer versions and whether the patch is still needed. With `ARGS=--build` it also compiles with
 them and lists every error. The nightly does that too.
 
-1. Change one pin: `subprojects/wlroots.wrap`, or `subprojects/scenefx.wrap` with the revision and hash in `flake.nix`.
-   wlroots for the Nix package comes with `make nix-update`.
-2. `make check`, then `make test-release`.
+1. Change `subprojects/wlroots.wrap`. wlroots for the Nix package comes with `make nix-update`.
+2. `make check`, then `make test-release`, and [compare the pictures](performance.md#what-each-effect-costs-the-gpu).
 3. `make run` for the look, `make promote`, and log in again.
 
 Tests that replace a function of wlroots with `LD_PRELOAD` cannot run on a release build, so two contracts skip that part.

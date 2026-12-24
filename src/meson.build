@@ -19,7 +19,7 @@ foreach protocol : [
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
 endforeach
 
-#No wlroots, SceneFX, wayland or Lua here : these two libraries get no dependencies.
+#No wlroots, wayland or Lua here : these two libraries get no dependencies.
 shale_base = static_library('shale_base', files('base/child.c', 'base/log.c', 'base/session_environment.c'),
   include_directories: include_directories('.'))
 subdir('core')
@@ -92,6 +92,11 @@ shale_lib_sources = files(
   'render/blur.c',
   'render/blur_path.c',
   'render/context.c',
+  'render/fx/draw.c',
+  'render/fx/frame.c',
+  'render/fx/handover.c',
+  'render/fx/nodes.c',
+  'render/fx/renderer.c',
   'render/scene.c',
   'render/scene_effects.c',
   'render/swipe.c',
@@ -131,7 +136,6 @@ shale_lib_sources = files(
 ) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated + wlroots_generated
 
 shale_deps = [
-  scenefx,
   wlroots,
   wayland_server,
   xkbcommon,
@@ -141,6 +145,7 @@ shale_deps = [
   pixman,
   egl,
   glesv2,
+  libdrm,
   xcb_dep,
 ]
 
@@ -148,6 +153,7 @@ shale_lib = static_library(
   'shale_lib',
   shale_lib_sources,
   dependencies: shale_deps,
+  include_directories: include_directories('.'),
   link_with: [shale_base, shale_core],
 )
 

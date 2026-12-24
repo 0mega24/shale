@@ -5,8 +5,8 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 
 | Part | From |
 |---|---|
-| Session, DRM, libinput, xkb, most Wayland protocols, Xwayland | wlroots |
-| Scene graph, damage, direct scanout, blur, rounded corners, shadows | SceneFX, a replacement of `wlr_scene` |
+| Session, DRM, libinput, xkb, most Wayland protocols, Xwayland, the scene with its damage and direct scanout | wlroots |
+| Blur, rounded corners, borders, shadows | shale, `src/render/fx/` ([below](#our-effects-on-the-scene-of-wlroots)) |
 | Window model, focus, rules, animations, config, IPC, event stream | shale |
 
 ## Folders
@@ -30,11 +30,11 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `scripts/` | What the Makefile, Meson and CI call. The head of each file says what it does |
 | `contrib/` | The installed session files ([session](session-integration.md)) the generated `reference-config.lua`, and example plugins |
 | `nix/` | NixOS and home-manager modules, their options and tests |
-| `subprojects/` | Pins of wlroots, SceneFX, wayland-protocols and yyjson. Only the wraps are tracked |
+| `subprojects/` | Pins of wlroots, wayland-protocols and yyjson. Only the wraps are tracked |
 
 `make includes` (in `make quick`) holds these borders: `src/core/` and `src/base/` include no wlroots, only
 `src/config/` includes Lua, the others use `ipc/server.h` and not `ipc/ipc.h`, and only `src/render/` and
-`src/output/` touch private fields of wlroots and SceneFX.
+`src/output/` touch private fields of wlroots.
 
 `meson.build` defines the build, `flake.nix` the Nix shell, package and checks, and the `Makefile` each
 command (`make help`).
@@ -42,7 +42,7 @@ command (`make help`).
 ## The core library
 
 `src/core/` is the window model of [stage 6](roadmap.md#stages): monitors, workspaces, subspaces,
-windows and split trees. It has no wlroots, SceneFX, wayland or Lua, so its tests need no session.
+windows and split trees. It has no wlroots, wayland or Lua, so its tests need no session.
 In a name `core_` is the model, and without it is the live object: `struct shale_core_monitor` and `struct shale_monitor`.
 
 - `src/core/model.h` is the header for users of the library, `src/core/internal.h` for its own files.
@@ -96,7 +96,7 @@ The Overview is pictures alone: copies of the buffers of each window, and of the
 windows stay in their places behind them, and none of them animates. A choice runs its command first, and then the
 pictures fly to where the windows are after it, so the last picture is the desktop.
 
-A change is a write to the scene, not a repaint: SceneFX finds the damage and draws. A scene in which nothing
+A change is a write to the scene, not a repaint: the scene of wlroots finds the damage, and our renderer draws. A scene in which nothing
 changes draws no frame. Even a raise to the place that a node already has makes damage, and the damage makes
 the next frame, so do no such write in `output_frame`. A mirror has no scene: `mirror_stale` says that it must
 draw. The random walk checks this (`check_rest`).
@@ -106,17 +106,27 @@ the render lock count of the output: a capture that never ends shows there.
 
 **Client shadows.** `xdg_surface.geometry` says which part of a buffer is the window; GTK draws its shadow around
 it, and Firefox draws the window in subsurfaces. `scene_effects.c` crops each content buffer to the window and
-multiplies the opacity of the client with that of shale. SceneFX can round a buffer, but not a window: a
+multiplies the opacity of the client with that of shale. Shale can round a buffer, but not a window: a
 subsurface that covers part of a corner can stay square there.
 
 **Close animations.** After an unmap the buffers belong to the client. Shale copies the scene of the window
 first, on its own close request and on an early unmap listener, and animates the copy.
 
+### Our effects on the scene of wlroots
+
+Shale draws its own effects: round corners, borders, shadows and blur are in `src/render/fx/`. wlroots stays for the
+hardware, the protocols and X11, and its scene still finds the damage and the order of the windows. The two meet in
+`handover.c`, which lists each private field of wlroots that it needs; `test_fx.c` checks them, and when one does not hold,
+shale logs it once and draws plain windows. If these fields ever become a problem, only the scene code of wlroots moves into
+shale, and nothing else of wlroots.
+
 ### Blur
 
-SceneFX keeps one blurred picture of the background for each output. A window that reads it costs little. Live
-blur renders again whatever is below the window, each time that something changes within reach of the kernel:
-a key press in a transparent terminal is enough. `backdrop_path()` in `blur_path.c` decides for each window:
+Each output keeps one blurred picture of its background, and a window that shows it costs little. Any other blur is
+live and keeps its own picture: only the part within reach of a change below it is drawn again (`frame.c`). The kept
+blurs of windows and bars take 128 MiB at most on all outputs together, the one drawn longest ago goes first, and one that no
+output shows takes nothing. The pictures of the background come on top ([numbers](performance.md#memory-of-the-blurs)).
+`backdrop_path()` in `blur_path.c` decides for each window:
 
 - A tile never covers another tile. It takes the cache, and the little that its neighbours would add at the
   edge is left out (`blur.tiled_backdrop = "wallpaper"`). In a monocle the tiles lie on each other, so there,
@@ -124,13 +134,13 @@ a key press in a transparent terminal is enough. `backdrop_path()` in `blur_path
 - Any other window takes the cache when no node between the background and the window is within reach.
 - A window that two outputs show blurs live: it has one path, but each output has its own cache.
 
-SceneFX repaints the whole output for any damage under an enabled cache, so the cache is on only while a
-visible window reads it. A strength below 10 renders the kernel again. `query --blur` shows the path of each
+The cache follows each change of the background, so it is on only while a visible window reads it. A window with a
+weaker blur than the strongest one keeps a picture of its own. `query --blur` shows the path of each
 window and what blocks the cache.
 
 ### Animations
 
-Shale computes opacity, scale and position for each frame; SceneFX only draws them. A kind is `open`, `show`,
+Shale computes opacity, scale and position for each frame; the renderer only draws them. A kind is `open`, `show`,
 `hide`, `close` or `geometry`. A layout change is real at once, and only the box on screen moves. The
 profile of a window comes from its rule, else from `animation.profile`; a layer surface has
 `animation.layer.<namespace>`. A fullscreen window has no scale track.
@@ -142,7 +152,7 @@ end is the same call as `subspace -f`. A node over the edge of its monitor is cu
 
 ### X11 windows
 
-Xwayland sends a click to the top X window at that point, so X must have the same order. SceneFX's own X
+Xwayland sends a click to the top X window at that point, so X must have the same order. wlroots' own X
 restack is off, because it orders only windows that overlap inside a damaged region.
 `shale_xwayland_restack` compares the scene with the X stack once after each event that changes the order or
 the visible windows, and moves only the windows that are out of place.

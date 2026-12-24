@@ -3,11 +3,11 @@
  * drop target the way pointer travel would, the second picks the zone on it
  * (an edge, or Space/Enter for the centre swap). Both stages show the same
  * preview rectangle as a pointer drag and commit through the shared drop. */
-#include <scenefx/types/wlr_scene.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include "base/geometry.h"
 #include "shale.h"
+#include "render/fx/scene.h"
 
 static const enum shale_dir all_dirs[] = {DIR_WEST, DIR_SOUTH, DIR_NORTH, DIR_EAST};
 
@@ -107,7 +107,7 @@ static void fill(struct wlr_scene_tree *tree, struct wlr_box box, int radius,
 	if (rect == NULL) {
 		return;
 	}
-	rect->accepts_input = false;
+	fx_rect_ignore_input(rect);
 	wlr_scene_rect_set_corner_radius(rect, radius);
 	wlr_scene_node_set_position(&rect->node, box.x, box.y);
 }

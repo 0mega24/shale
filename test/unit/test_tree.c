@@ -152,7 +152,7 @@ static void test_instant_show_cancels_running_hide(void) {
 	CHECK(t.scene_tree->node.enabled);
 	CHECK(!t.anim.active);
 	CHECK(t.anim.on_complete == NULL);
-	CHECK(buffer->opacity == (float)shale_toplevel_effective_opacity(&t));
+	CHECK(buffer != NULL && buffer->opacity == (float)shale_toplevel_effective_opacity(&t));
 
 	teardown_anim_server(&server);
 }
@@ -367,18 +367,18 @@ static void test_fx_blur_precedes_window_content(void) {
 	toplevel.scratchpad_box = (struct wlr_box){0, 0, 100, 100};
 	shale_fx_blur_toplevel_update(&toplevel);
 	CHECK(toplevel.blur->node.enabled);
-	CHECK(toplevel.blur->should_only_blur_bottom_layer);
-	CHECK(toplevel.blur->strength == 1.0f);
-	CHECK(toplevel.blur->alpha == .5f);
+	CHECK(fx_rect_get(toplevel.blur)->background_only);
+	CHECK(fx_rect_get(toplevel.blur)->strength == 1.0f);
+	CHECK(fx_rect_get(toplevel.blur)->alpha == .5f);
 	shale_config_set(&server, "blur.strength", "7");
 	shale_fx_blur_configure(&server);
 	shale_fx_blur_toplevel_update(&toplevel);
-	/* Strength is folded into the global kernel (SceneFX's own reduction
+	/* Strength is folded into the global kernel (the same reduction
 	 * of 3 passes x radius 5 at 0.7) so the node stays on the cached
 	 * full-strength path. */
-	CHECK(toplevel.blur->strength == 1.0f);
-	CHECK(toplevel.blur->alpha == .5f);
-	struct blur_data *kernel = &server.scene->WLR_PRIVATE.blur_data;
+	CHECK(fx_rect_get(toplevel.blur)->strength == 1.0f);
+	CHECK(fx_rect_get(toplevel.blur)->alpha == .5f);
+	struct blur_data *kernel = fx_blur_kernel();
 	CHECK(kernel->num_passes == 3);
 	CHECK(fabs(kernel->radius - 3.5f) < 1e-6);
 	CHECK(fabs(kernel->brightness - .93f) < 1e-5);
@@ -422,7 +422,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	shale_fx_blur_toplevel_update(&top);
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur_automatic_cache);
-	CHECK(top.blur->should_only_blur_bottom_layer);
+	CHECK(fx_rect_get(top.blur)->background_only);
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	CHECK(top.blur_stats.blocker == NULL);
 	CHECK(output.blur_frames == 1);
@@ -438,7 +438,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	wlr_scene_node_set_position(&back->node, 60, 60);
 	shale_fx_blur_prepare_output(&output);
 	CHECK(!top.blur_automatic_cache);
-	CHECK(!top.blur->should_only_blur_bottom_layer);
+	CHECK(!fx_rect_get(top.blur)->background_only);
 	/* The report names the reason and the node that kept it live. */
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_BACKDROP);
 	CHECK(shale_blur_path_is_live(top.blur_stats.path));
@@ -454,7 +454,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	shale_config_set(&server, "blur.tiled_backdrop", "wallpaper");
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur_automatic_cache);
-	CHECK(top.blur->should_only_blur_bottom_layer);
+	CHECK(fx_rect_get(top.blur)->background_only);
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	CHECK(top.blur_stats.blocker == NULL);
 	/* Monocle stacks full-size tiles: content beneath is real backdrop,
@@ -526,7 +526,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(top.blur_automatic_cache);
 	top.anim.active = true;
 	shale_fx_blur_prepare_output(&output);
-	CHECK(!top.blur->should_only_blur_bottom_layer);
+	CHECK(!fx_rect_get(top.blur)->background_only);
 	/* The cached picture covers the output, so a tile keeps it while it moves. */
 	shale_config_set(&server, "blur.tiled_backdrop", "wallpaper");
 	shale_fx_blur_prepare_output(&output);
@@ -559,7 +559,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	top.rule_effects.blur_xray_set = true;
 	top.rule_effects.blur_xray = true;
 	shale_fx_blur_prepare_output(&output);
-	CHECK(top.blur->should_only_blur_bottom_layer);
+	CHECK(fx_rect_get(top.blur)->background_only);
 	CHECK(!top.blur_automatic_cache);
 	top.rule_effects.blur_xray = false;
 	top.state = NODE_TILED;
@@ -572,7 +572,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	wl_list_insert(&server.outputs, &other.link);
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT);
-	CHECK(!top.blur->should_only_blur_bottom_layer);
+	CHECK(!fx_rect_get(top.blur)->background_only);
 	wl_list_init(&server.outputs);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_backend_destroy(backend);
@@ -597,7 +597,7 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	wlr_scene_node_set_position(&source_buffer->node, 5, 7);
 	wlr_scene_buffer_set_corner_radii(source_buffer, corner_radii_all(3));
 	shale_scene_buffer_set_corner_clip(source_buffer, &(struct wlr_box){-5, -7, 20, 10},
-					   source_buffer->corners);
+					   fx_buffer_corners(source_buffer));
 
 	CHECK(shale_scene_start_close_snapshot(&server, shale_fx_layer(&server, SHALE_FX_FADE),
 					       &source->node, (struct wlr_box){100, 50, 20, 10},
@@ -621,8 +621,8 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 					      shale_scene_buffer_get_corner_clip(copy).y,
 					      shale_scene_buffer_get_corner_clip(copy).width,
 					      shale_scene_buffer_get_corner_clip(copy).height}));
-	/* A partial shared corner stays square with upstream SceneFX. */
-	CHECK(copy->corners.top_left == 0);
+	/* A partial shared corner stays square. */
+	CHECK(fx_buffer_corners(copy).top_left == 0);
 	shale_scene_close_snapshots_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 }
@@ -723,11 +723,11 @@ static void test_subsurface_content_transform(void) {
 	CHECK(ns->buffer->dst_width == 40);
 	CHECK(cs->buffer->src_box.x == 10 && cs->buffer->src_box.y == 14);
 	CHECK(cs->buffer->src_box.width == 160 && cs->buffer->src_box.height == 120);
-	CHECK(cs->buffer->corners.top_left == 12);
+	CHECK(fx_buffer_corners(cs->buffer).top_left == 12);
 	CHECK(shale_scene_buffer_get_corner_clip(ns->buffer).x == -25);
 	CHECK(shale_scene_buffer_get_corner_clip(ns->buffer).y == -30);
-	CHECK(ps->buffer->corners.top_left == 0); /* separate popup root */
-	CHECK(rs->buffer->src_box.width == 240);  /* native source is untouched */
+	CHECK(fx_buffer_corners(ps->buffer).top_left == 0); /* separate popup root */
+	CHECK(rs->buffer->src_box.width == 240);	    /* native source is untouched */
 	/* An unchanged effects refresh must not damage cropped CSD content.
 	 * Observe actual scene damage without requiring a renderer. */
 	/* These synthetic surfaces have no Wayland resources for enter/leave
@@ -1136,27 +1136,17 @@ static void test_scratchpad_zero_border_width(void) {
 
 /* The corners of a border clip the inner arc: radius 8, border 3. */
 static void test_corner_clip_regions(void) {
-	static const struct {
-		struct wlr_box area;
-		struct fx_corner_radii radii;
-	} want[4] = {
-	    {{3, 3, 5, 5}, {5, 0, 0, 0}},
-	    {{0, 3, 5, 5}, {0, 5, 0, 0}},
-	    {{0, 0, 5, 5}, {0, 0, 5, 0}},
-	    {{3, 0, 5, 5}, {0, 0, 0, 5}},
-	};
 	struct blur_box_fixture f;
 	blur_box_setup(&f);
 	f.top.rule_effects.corner_radius = 5;
 	f.top.rule_effects.corner_radius_set = true;
 	shale_border_update_box(&f.top, (struct wlr_box){0, 0, 100, 80}, false, false, false);
-	for (int i = 0; i < 4; i++) {
-		struct wlr_scene_rect *corner = f.top.border_corner[i];
-		CHECK(wlr_box_equal(&corner->clipped_region.area, &want[i].area));
-		CHECK(memcmp(&corner->clipped_region.corners, &want[i].radii,
-			     sizeof(want[i].radii)) == 0);
-		CHECK(corner->width == 8 && corner->height == 8);
-	}
+	const struct wlr_scene_rect *border = f.top.border[0];
+	const struct fx_rect *fx = fx_rect_get(border);
+	CHECK(border->width == 100 && border->height == 80);
+	CHECK(fx_corner_radii_eq(fx->corners, corner_radii_all(8)));
+	CHECK(wlr_box_equal(&fx->hole.area, &(struct wlr_box){3, 3, 94, 74}));
+	CHECK(fx_corner_radii_eq(fx->hole.corners, corner_radii_all(5)));
 	blur_box_teardown(&f);
 }
 
@@ -1244,7 +1234,7 @@ static void test_borderless_x11_effects(void) {
 	CHECK(shale_toplevel_effective_shadow(&top));
 	shale_border_update(&top, false);
 	shale_effects_apply_toplevel(&top);
-	CHECK(content->buffer->corners.top_left == 12);
+	CHECK(fx_buffer_corners(content->buffer).top_left == 12);
 	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).width == 400);
 	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).height == 300);
 	CHECK(top.shadow != NULL && top.shadow->node.enabled);
@@ -1280,7 +1270,7 @@ static void test_upstream_buffer_effects(void) {
 			wlr_scene_buffer_set_dest_size(buffer, 100, 80);
 			wlr_scene_buffer_set_transform(buffer, transform);
 			shale_scene_buffer_set_corner_clip(
-			    buffer, &(struct wlr_box){10, 10, 60, 40}, buffer->corners);
+			    buffer, &(struct wlr_box){10, 10, 60, 40}, fx_buffer_corners(buffer));
 			CHECK(buffer->node.x == 110 && buffer->node.y == 210);
 			CHECK(buffer->dst_width == 60 && buffer->dst_height == 40);
 			CHECK(fabs(buffer->src_box.x - expected[transform][0]) < 1e-6);
@@ -1298,7 +1288,7 @@ static void test_upstream_buffer_effects(void) {
 	CHECK(wlr_fbox_empty(&buffer->src_box));
 	wlr_scene_buffer_set_transform(buffer, WL_OUTPUT_TRANSFORM_NORMAL);
 	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){0, 0, 100, 80},
-					   buffer->corners);
+					   fx_buffer_corners(buffer));
 	CHECK(wlr_fbox_empty(&buffer->src_box));
 	shale_scene_buffer_restore_clip(buffer);
 	CHECK(wlr_fbox_empty(&buffer->src_box));
@@ -1307,7 +1297,7 @@ static void test_upstream_buffer_effects(void) {
 	shale_scene_buffer_set_opacity(buffer, .8f);
 	CHECK(buffer->opacity == .8f);
 	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){200, 200, 10, 10},
-					   buffer->corners);
+					   fx_buffer_corners(buffer));
 	CHECK(!buffer->node.enabled);
 	shale_scene_buffer_restore_clip(buffer);
 	CHECK(buffer->node.enabled);

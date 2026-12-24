@@ -16,8 +16,8 @@ One word for each thing, in code, docs and messages.
 | node | A cell of the split tree, or a split. Nothing else | |
 
 - A client is a program that is connected to a socket of shale. It is not a window.
-- "Layer" alone says nothing. A window has a stack level (below, normal, above). A bar is a layer surface. SceneFX
-  draws scene layers.
+- "Layer" alone says nothing. A window has a stack level (below, normal, above). A bar is a layer surface. The
+  scene has layers of its own.
 - A protocol keeps its own words in the file that has them in its name: `toplevel` in `toplevel_drag.c`.
 
 ## Names
