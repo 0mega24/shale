@@ -460,6 +460,10 @@ static void draw_box(struct fx_pass *pass, const struct fx_rect *fx,
 	pixman_region32_init(&region);
 	pixman_region32_copy(&region, clip);
 	fx_draw_keep_box(view, fx, &region);
+	if (!pixman_region32_not_empty(&region)) { /* a border: only the window in it is new */
+		pixman_region32_fini(&region);
+		return;
+	}
 	bool shadow = fx->kind == FX_SHADOW && fx->sigma > 0, gradient = fx->paint.count > 1;
 	const struct program *program = shadow	   ? &programs.shadow
 					: gradient ? &programs.gradient
