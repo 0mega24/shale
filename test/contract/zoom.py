@@ -53,8 +53,6 @@ def near(got, want):
 
 def shapes(stage):
     """A window at each level: what the picture shows next to its corner, and what a finger there reaches."""
-    stage.open('a', 'touch')
-    stage.do('node a -t floating')
     for scale, transform in SHAPES:
         stage.ipc('monitor', MONITOR, '--scale', str(scale), '--transform', transform)
         stage.measure()
@@ -317,10 +315,14 @@ def follows(stage):
 
 
 with Glass('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:
-    shapes(stage)
-    if FAKES:
-        captures(stage)
+    stage.open('a', 'touch')
+    stage.do('node a -t floating')
+    if sys.argv[1] == 'moves':  # the clock decides how long they take
         moves(stage)
-        view(stage)
-        follows(stage)
-        ends(stage)
+    else:
+        shapes(stage)
+        if FAKES:
+            captures(stage)
+            view(stage)
+            follows(stage)
+            ends(stage)
