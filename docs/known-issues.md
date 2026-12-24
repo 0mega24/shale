@@ -35,8 +35,12 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
   a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip
   (`drm_atomic_helper_wait_for_flip_done`), and the compositor hears of the flip at the same moment. If it commits before
-  the worker runs, the commit is refused. shale tries again after 1 ms and logs one INFO line. This is read from the
-  sources of wlroots 0.20.3 and Linux 7.3, and not proved on the laptop.
+  the worker runs, the commit is refused. shale tries again after 1 ms. This is read from the sources of wlroots 0.20.3 and
+  Linux 7.3, and not proved on the laptop. No commit goes out while shale waits for a flip: wlroots refuses that by itself,
+  with other words. On `vkms` in a VM (Linux 7.3.9), with that worker on a crowded CPU and no pointer on its plane, the
+  kernel refused 4 plain frames, 3 and 6 ms after a flip that shale had heard of. It did not come again, so the
+  comparison with a pointer on the plane is open. The log has a line for the first of each row,
+  `the kernel is busy and refuses a commit`: what was in it, whether the plane was on, and how long ago the last flip was.
 - **A second monitor of the same model that was never connected before, plugged in while a text console shows**, can take
   the windows of the first one. That needs two monitors whose EDID is the same, serial number included. After the console
   wlroots announces all outputs again, one by one (`scan_drm_connectors` in `backend/drm/drm.c`). If the new one comes first,

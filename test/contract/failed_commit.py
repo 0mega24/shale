@@ -2,6 +2,7 @@
 """A monitor refuses each frame, and each frame has new damage: shale still answers, waits longer between
 the tries, and draws again when the monitor takes a frame. One refused frame is no error: a GPU can be busy."""
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +19,13 @@ with Session(WLR_HEADLESS_OUTPUTS='1', FAIL_COMMIT=str(refused), LD_PRELOAD=os.e
     session.wait(lambda: client.take('frame a'), 'the frame after a refused one')
     log = session.tail()
     assert 'recovered after 1 failure' in log and 'commit failed' not in log, log
+    assert 'the kernel is busy' not in log, log
+    refused.write_text('HEADLESS-1 busy')
+    client('draw', 'a')
+    session.wait(lambda: client.take('frame a'), 'the frame after a busy kernel')
+    line, = [line for line in session.tail().splitlines() if 'the kernel is busy' in line]
+    assert re.search(r'HEADLESS-1: .* a commit: buffer, state 0x\w+, pointer plane off, last flip \d+\.\d+ ms ago', line), line
+    assert float(line.split('last flip ')[1].split()[0]) < 60000, line
     refused.write_text('HEADLESS-1')
     client('draw', 'a')
 

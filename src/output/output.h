@@ -57,6 +57,8 @@ struct shale_output {
 	uint32_t frames_rendered;
 	uint32_t mirror_frames; /* frames committed as a mirror */
 	uint32_t commit_failures;
+	struct wl_listener precommit, present; /* for shale_output_log_busy */
+	struct timespec last_flip;
 	uint32_t mirror_frame_seq;
 
 	/* A region mirror was placed overlapping its source and shows only
@@ -210,6 +212,8 @@ void shale_output_schedule_all_frames(struct shale_server *server);
 /* Reschedules a frame after a rejected commit, backing off up to 1s so a
  * lost DRM master or a rejected state cannot spin the compositor. */
 void shale_output_retry_frame(struct shale_output *output);
+/* wlroots just said that the kernel refused a commit as busy: which one, for the log. */
+void shale_output_log_busy(void);
 void shale_output_commit_succeeded(struct shale_output *output);
 /* Draws the whole monitor again, for its viewers too. */
 void shale_output_redraw(struct shale_output *output);
