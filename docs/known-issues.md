@@ -74,3 +74,5 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   -m`. A window that shows already stays on its monitor.
 - **The view of a game on X11 jumps once** when its window moves: X keeps the pointer where it was, at the edge of the window.
 - **An X11 game that loses the focus and gets it back within a frame** counts its own warp as motion: use `node -m MONITOR -f`.
+- **A window with very many subsurfaces costs CPU**, because shale looks at all of them for each one (`sync_content_node`): when
+  all commit, 40 take 0.25 ms and 160 take 2.5 ms (debug build on a dev VM).

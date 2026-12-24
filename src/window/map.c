@@ -273,6 +273,18 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 	toplevel->layer = LAYER_NORMAL;
 	toplevel->flags = 0;
 	toplevel->hidden_with = 0;
+	if (toplevel->minimized && toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_set_minimized(toplevel->xwayland_surface, false);
+	}
+	toplevel->minimized = false;
+	toplevel->has_outer_box = false;
+	toplevel->scrolled_out = toplevel->in_row = toplevel->leaves_row = false;
+	toplevel->rule_effects = (struct shale_rule_effects){0};
+	toplevel->animation_profile_override[0] = '\0';
+	if (toplevel->last_suspended) { /* else its client waits, and never draws */
+		toplevel->last_suspended = false;
+		wlr_xdg_toplevel_set_suspended(toplevel->xdg_toplevel, false);
+	}
 }
 
 /* The first configure has the size of the place that the window will get, so its first frame fits.

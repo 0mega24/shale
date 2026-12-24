@@ -136,16 +136,12 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	shale_effects_apply_toplevel(toplevel);
 }
 
-static void toplevel_reset_animation_rule_overrides(struct shale_toplevel *toplevel) {
-	toplevel->animation_profile_override[0] = '\0';
-}
-
 static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
 	toplevel->rule_effects = (struct shale_rule_effects){0};
-	toplevel_reset_animation_rule_overrides(toplevel);
+	toplevel->animation_profile_override[0] = '\0';
 	shale_toplevel_apply_rule_effects(toplevel);
 	/* The border, the shadow and the dimming take the opacity, corner and dim values too. */
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));

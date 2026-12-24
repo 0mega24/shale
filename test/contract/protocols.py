@@ -33,6 +33,7 @@ HARMLESS = ('ext_idle_notifier_v1', 'org_kde_kwin_server_decoration_manager', 'w
             'zwp_idle_inhibit_manager_v1', 'zwp_keyboard_shortcuts_inhibit_manager_v1', 'zwp_linux_dmabuf_v1', 'zwp_pointer_constraints_v1',
             'zwp_pointer_gestures_v1', 'zwp_primary_selection_device_manager_v1', 'zwp_relative_pointer_manager_v1', 'zwp_tablet_manager_v2',
             'zwp_text_input_manager_v3', 'zxdg_decoration_manager_v1', 'zxdg_exporter_v2', 'zxdg_importer_v2', 'zxdg_output_manager_v1')
+GONE = '{0}.attach null 0 0; {0}.commit; {0}.top.set_app_id {1}'  # its client takes it off the monitor, and shows it again later
 DIALOG = 'bind m xdg_wm_dialog_v1; m.get_xdg_dialog d a.top'
 BEHIND = 'window b; buffer r 1280 1024 ffff0000; b.attach r 0 0; b.damage 0 0 1280 1024; b.commit; node a -t floating'
 EDGE = ('wm.create_positioner q; q.set_size 240 160; q.set_anchor_rect 1268 708 8 8; q.set_anchor 8; q.set_gravity 8; '
@@ -248,6 +249,13 @@ WINDOWS = [
      'float.top.set_maximized; show float; is float state floating; expect float.top.configure * * 4'),
     ('minimize', 'a.top.set_minimized; is a visible False; ipc subspace -f other; ipc subspace -f home; '
      'is a visible False; node a -f; is a visible True'),
+    ('a minimized window that comes again, and does not get the focus', 'a.top.set_minimized; expect a.top.configure * * *9; '
+     f'ipc rule -a b workspace=side; {GONE.format("a", "b")}; drop; show a; settle; none a.top.configure * * *9; is b visible True; a.top.set_minimized; '
+     'is b visible False; unrule'),
+    ('a minimized window that a command shows, without the focus', 'window b; a.top.set_minimized; expect a.top.configure * * *9; node a -g hidden=off; '
+     'expect a.top.configure * * *8; is b focused True; a.top.set_minimized; is a visible False'),
+    ('a window that comes again has no effect of its old rule', f'ipc rule -a b opacity=0.5; {GONE.format("a", "b")}; show a; '
+     f'color b 500 280 40 40 404040; {GONE.format("a", "a")}; show a; color a 500 280 40 40 808080; unrule'),
     ('a taskbar maximizes a tile, which has its space again under its fullscreen (shale-4lg3)', f'{TOPLEVEL}; window b; '
      'node a -f; keep b; $t.set_maximized; moved b; a.top.set_fullscreen null; $t.unset_maximized; back b; '
      'a.top.unset_fullscreen; back b'),
@@ -311,6 +319,9 @@ WINDOWS = [
     *[(f'a window moves with a popup of version {version}: {what}', f'node a -t floating; {EDGE}; surface c; bind old xdg_wm_base 0 {version}; '
        f'old.get_xdg_surface c.xdg c; c.xdg.get_popup c.pop a.xdg q; show c 240 160; drop; node a -v 100 0; settle; {see}')
       for version, what, see in ((2, 'it gets one size only', 'none c.pop.configure'), (3, 'it gets its place again', 'expect c.pop.configure * * 240 160'))],
+    ('a column that was out of view is a dialog now, and has a menu', f'ipc subspace -l scroll; window b; window c; is a visible False; {GONE.format("a", "a")}; '
+     f'a.top.set_parent c.top; show a 80 60; {CORNER}; popup n a k 40 40; buffer red 40 40 ffff0000; n.attach red 0 0; n.damage 0 0 40 40; n.commit; '
+     'color a 4 4 30 30 ff0000; ipc subspace -l tiled'),
     # the content in its box
     *[(f'{state}: the content keeps its size, and a float takes it', f'node a -t {state}; a.commit; '
        'buffer shade 340 220 ff00ff00; a.xdg.set_window_geometry 20 20 300 180; bind c wl_subcompositor; surface b; '
@@ -432,7 +443,7 @@ class Table(Stage):
     def color(self, name, x, y, width, height, want):
         """A part of the first monitor, counted from the corner of a window."""
         area = self.in_buffer('HEADLESS-1', *self.at(name, int(x), int(y)), int(width), int(height))
-        self.until(lambda: self.look('HEADLESS-1', *area) == want, lambda: f'{want} in {name}: {self.windows()[name]}')
+        self.until(lambda: self.look('HEADLESS-1', *area) == want, lambda: f'{want} in {name}, not {self.look("HEADLESS-1", *area)}: {self.windows()[name]}')
 
     def around(self, name, color):
         """The shadow that a client draws around its window is cut off."""
@@ -542,7 +553,9 @@ def main():
     with Table('for _, name in ipairs{"home", "other", "spare"} do workspace(name, {"HEADLESS-1"}) end\n'
                'workspace("side", {"HEADLESS-2"}) workspace("new", {"any"})\n'
                'rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {hidden = true})\nprofile("slow", {open = {duration_ms = 600000, '
-               'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}})\n') as stage:
+               'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}, geometry = {duration_ms = 600000, tracks = {"scale"}}})\n'
+               'local function fade(from) return {duration_ms = 600000, tracks = {"opacity"}, opacity_from = from, curve = "linear"} end\n'
+               'profile("fades", {open = fade(0.3), show = fade(0.3), hide = fade(1), close = fade(1)})\n') as stage:
         write_cursor_theme(stage.path/'data/icons/squares/cursors', (24, 48))
         stage.named['hand'] = stage.hand
         failed = []

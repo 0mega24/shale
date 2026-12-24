@@ -564,7 +564,9 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	bool scratch = shale_toplevel_subspace(toplevel) == 0;
 	if (bit == NODE_FLAG_HIDDEN) {
-		if (!scratch) { /* the scratchpad hides its windows itself */
+		if (!value && toplevel->minimized) {
+			shale_toplevel_set_minimized(toplevel, false); /* it comes here again */
+		} else if (!scratch) { /* the scratchpad hides its windows itself */
 			set_hidden(toplevel, value);
 		}
 		return;
