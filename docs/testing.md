@@ -92,6 +92,9 @@ A test on the headless backend says nothing about the kernel driver, a real pane
 
 ## The docs
 
+`make analyze BASE=origin/main`, as a pull request runs it, reads the C files that changed and those that include a changed
+header. A change of `src/shale.h` is most of the tree.
+
 `make docs-check` is part of `make quick`:
 
 - `check-docs.py`: each link and heading exists, and [the index](README.md) has each page.

@@ -120,7 +120,8 @@ lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Ni
 	$(call need,clang-tidy)
 	$(DEV) scripts/clang-tidy.sh $(B) --checks=-clang-analyzer-*
 
-# BASE (CI sets it on pull requests) limits the run to the .c files changed since that ref.
+# BASE (CI sets it on pull requests) limits the run to the .c files changed since that ref, and those
+# that include a changed header.
 BASE ?=
 analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: changed files only)
 	$(call need,clang-tidy)

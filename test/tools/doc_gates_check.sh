@@ -95,3 +95,23 @@ git rm -rqf --cached .
 git add src/new/planted.[ch]
 echo "[{\"directory\": \"$tmp\", \"file\": \"src/new/planted.c\", \"command\": \"cc -c src/new/planted.c\"}]" >compile_commands.json
 finds src/new/planted.h: scripts/clang-tidy.sh . --checks=-clang-analyzer-*
+# A pull request that changes only the header: the file that includes it is read, another is not.
+echo 'int other(void) { if (1) return 1; return 0; }' >src/new/other.c
+mkdir build
+cat >build/build.ninja <<'NINJA'
+rule cc
+  command = cc -MD -MF $out.d -c $in -o $out
+  depfile = $out.d
+  deps = gcc
+build planted.o: cc ../src/new/planted.c
+build other.o: cc ../src/new/other.c
+NINJA
+ninja -C build >out 2>&1 || { cat out; exit 1; }
+mv compile_commands.json build
+git add src/new/other.c
+git -c user.name=t -c user.email=t@t commit -qm base
+finds src/new/other.c: scripts/clang-tidy.sh build --checks=-clang-analyzer-*
+scripts/clang-tidy.sh build --changed-since=HEAD --checks=-clang-analyzer-* || { echo "read a file without a change"; exit 1; }
+echo >>src/new/planted.h
+finds src/new/planted.h: scripts/clang-tidy.sh build --changed-since=HEAD --checks=-clang-analyzer-*
+! grep -q other.c out || { cat out; echo "read a file without the header"; exit 1; }

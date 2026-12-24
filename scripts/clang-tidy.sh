@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs clang-tidy (.clang-tidy) on every tracked C file, one process per file, all cores.
 # usage: scripts/clang-tidy.sh BUILD_DIR [--changed-since=REF] [clang-tidy options...]
-# --changed-since limits the run to the C files that differ from REF (a pull request).
+# --changed-since limits the run to the C files that differ from REF (a pull request), and to those that
+# include a header that differs: ninja knows from the last build which they are.
 # BUILD_DIR must be compiled: the generated protocol headers must exist.
 set -euo pipefail
 
@@ -16,13 +17,25 @@ extra=()
 for a in ${NIX_CFLAGS_COMPILE:-}; do
 	extra+=("--extra-arg=$a")
 done
-# One file per process: tree.c alone takes most of the analyzer time.
-{
-	if [ -n "$since" ]; then
-		git diff -z --name-only --diff-filter=d "$since" -- 'src/*.c' 'shalec/*.c' 'test/*.c'
-	else
-		git ls-files -z -- 'src/*.c' 'shalec/*.c' 'test/*.c'
+changed() { # c or h
+	git diff --name-only --diff-filter=d "$since" -- "src/*.$1" "shalec/*.$1" "test/*.$1"
+}
+files=$(git ls-files -- 'src/*.c' 'shalec/*.c' 'test/*.c')
+if [ -n "$since" ]; then
+	files=$(changed c)
+	headers=$(changed h)
+	if [ -n "$headers" ]; then
+		# For each object: a line with its name, then its source and all it includes, from the build folder.
+		files+=$'\n'$(ninja -C "$build_dir" -t deps | awk '
+			NR == FNR { header[$1]; next }
+			/^[^ ]/ { source = ""; next }
+			{ sub(/^ +(\.\.\/)*/, "") }
+			source == "" { source = $0 }
+			$0 in header { print source }' <(echo "$headers") -)
 	fi
-} |
-	xargs -0r -n 1 -P "$(nproc)" clang-tidy --quiet -p "$build_dir" "${extra[@]}" "$@" 2>&1 |
+	files=$(sort -u <<<"$files" | sed '/^$/d')
+fi
+# One file per process: tree.c alone takes most of the analyzer time.
+printf %s "$files" |
+	xargs -d '\n' -r -n 1 -P "$(nproc)" clang-tidy --quiet -p "$build_dir" "${extra[@]}" "$@" 2>&1 |
 	{ grep -v -E '^[0-9]+ warnings? (and [0-9]+ errors? )?generated\.$' || true; }
