@@ -18,7 +18,7 @@ PLACES = [
      f'pointer_by -900 0; lies f home 320,144; focus f; {HERE}; pointer_by 900 0; {DROP}; lies f side 1220,144; focus f; {THERE}; on home a'),
     ('to a monitor without a workspace', f'{FLOAT}; {GRAB}; pointer_by 2400 0; lies f far 2720,144; focus f; {DROP}; lies f far 2720,144'),
     ('the pointer makes it so wide that its centre is on another monitor',
-     f'{FLOAT}; hand modifiers 64; to f 630 200; press 273; pointer_by 1500 0; lies f side 322,144; focus f; {THERE}; release 273; hand modifiers 0'),
+     f'{FLOAT}; hand modifiers 64; to f 630 200; press 273; pointer_by 1500 0; lies f side 320,144; focus f; {THERE}; release 273; hand modifiers 0'),
     ('a tile to an empty subspace', f'{GRAB_TILE}; {DROP}; lies b side 1280,0; focus b; {THERE}; lies a home 0,0; tree b'),
     ('a tile beside one on another monitor', f'ipc monitor -f HEADLESS-2; open c; ipc monitor -f HEADLESS-1; {AB}; hand modifiers 64; to b 100 100; '
      f'press; pointer_by 700 200; {DROP}; lies b side 1280,0; lies c side 1920,0; focus b; tree b|c'),
@@ -33,8 +33,8 @@ PLACES = [
      f'lies a home away; {DROP}; ipc monitor HEADLESS-1 --enabled true; lies f side -60,144; lies a home 2560,0; focus f'),
     ('a window that waits joins the monitor under the pointer', f'{FLOAT}; {GRAB}; pointer_by 20 0; ipc monitor HEADLESS-1 --enabled false; '
      f'lies f home away; focus -; pointer_by 10 0; lies f side 350,144; {DROP}; focus f; ipc monitor HEADLESS-1 --enabled true; lies f side 350,144'),
-    ('also while the pointer changes its size', f'{FLOAT}; hand modifiers 64; to f 630 200; press 273; pointer_by 100 0; lies f home 322,144; '
-     'ipc monitor HEADLESS-1 --enabled false; lies f home away; pointer_by 10 0; lies f side 323,144; release 273; hand modifiers 0; focus f; '
+    ('also while the pointer changes its size', f'{FLOAT}; hand modifiers 64; to f 630 200; press 273; pointer_by 100 0; lies f home 320,144; '
+     'ipc monitor HEADLESS-1 --enabled false; lies f home away; pointer_by 10 0; lies f side 320,144; release 273; hand modifiers 0; focus f; '
      'ipc monitor HEADLESS-1 --enabled true; lies a home 2560,0'),
     ('the monitor goes to which the pointer moves a tile', f'{GRAB_TILE}; ipc monitor HEADLESS-2 --enabled false; lies b home 640,0; {DROP}; '
      'lies b side away; focus a; ipc monitor HEADLESS-2 --enabled true; lies b side 2560,0; focus a'),

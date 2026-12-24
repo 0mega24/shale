@@ -93,7 +93,7 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 			if (entry->original_fullscreen) {
 				shale_tree_set_fullscreen(s, top, false);
 			}
-			entry->original_box = top->box;
+			entry->original_box = top->given;
 			if (!shale_tree_float_toplevel(s, top)) {
 				continue;
 			}
@@ -101,10 +101,9 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		}
 		double x, y;
 		shale_dnd_position_for_seat(s, entry->drag->seat, &x, &y);
-		struct wlr_box box = top->box;
-		box.x = (int)(x - entry->x_offset);
-		box.y = (int)(y - entry->y_offset);
-		shale_floating_set_box(top, box);
+		struct wlr_box corner = {.x = (int)(x - entry->x_offset),
+					 .y = (int)(y - entry->y_offset)};
+		shale_floating_set_box(top, shale_placement_move(top, corner));
 		shale_floating_update_subspace(top);
 		s->dnd_toplevel_tree = top->scene_tree;
 	}

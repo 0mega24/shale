@@ -41,10 +41,10 @@ double subspace_effective_opacity(struct shale_server *server, shale_id d) {
 static void start_floating(struct shale_server *server, struct shale_toplevel *toplevel,
 			   struct wlr_box box) {
 	shale_events_mark_window(toplevel);
+	toplevel->rounded.edges = 0; /* a new place: its client draws in the middle */
 	shale_placement_set_box(toplevel, box);
 	if (!shale_toplevel_is_fullscreen(toplevel)) {
-		/* A client that is asked for the size that it had draws nothing new. */
-		shale_toplevel_apply_outer_box(toplevel, shale_placement_drawn_box(toplevel, box));
+		shale_toplevel_apply_outer_box(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 		shale_effects_apply_toplevel(toplevel);
 	}
@@ -484,7 +484,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	if (bit == NODE_FLAG_BORDERLESS && toplevel->xwayland_surface == NULL) {
 		/* The content takes the room of the border, or gives it back. X11 windows do this
 		 * in shale_xwayland_reconfigure_decorations. */
-		shale_toplevel_apply_outer_box(toplevel, toplevel->box);
+		shale_toplevel_apply_outer_box(toplevel, toplevel->given);
 	}
 	if (bit == NODE_FLAG_URGENT ||
 	    (bit == NODE_FLAG_BORDERLESS && toplevel->xwayland_surface == NULL)) {

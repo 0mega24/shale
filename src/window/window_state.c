@@ -92,6 +92,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		} else if (top->maximize_restore_mode != SHALE_WINDOW_FLOATING) {
 			shale_tree_tile_toplevel(top->server, top, top->maximize_restore_mode);
 		} else {
+			top->maximized = false; /* its client may draw less than its box again */
 			shale_toplevel_apply_outer_box_immediate(top, shale_placement_box(top));
 			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 		}

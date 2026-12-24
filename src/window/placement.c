@@ -248,22 +248,63 @@ static bool at_home(const struct shale_toplevel *toplevel) {
 	       monitor->box.height == window->box_monitor_height;
 }
 
+/* A client that drew `got` for `asked` draws that for each length between them too. */
+static int drawn_length(int asked, int got, int length) {
+	bool between =
+	    asked < got ? length >= asked && length <= got : length >= got && length <= asked;
+	return between ? got : length;
+}
+
 /* A terminal draws a little less than what it is asked for. */
 static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr_box box) {
 	int borders = 2 * shale_toplevel_border_width(toplevel);
-	if (toplevel->rounded.asked.width != box.width - borders ||
-	    toplevel->rounded.asked.height != box.height - borders) {
-		return (struct shale_isize){box.width, box.height};
+	const struct shale_isize asked = toplevel->rounded.asked, got = toplevel->rounded.got;
+	return (struct shale_isize){
+	    drawn_length(asked.width, got.width, box.width - borders) + borders,
+	    drawn_length(asked.height, got.height, box.height - borders) + borders};
+}
+
+void shale_placement_learn_drawn(struct shale_toplevel *toplevel, struct shale_isize drawn) {
+	const struct shale_isize asked = toplevel->answer.asked;
+	struct shale_isize *most = &toplevel->rounded.asked, *got = &toplevel->rounded.got;
+	/* A smaller size with the same answer teaches nothing new. */
+	if (got->width != drawn.width ||
+	    drawn_length(most->width, got->width, asked.width) != drawn.width) {
+		most->width = asked.width;
 	}
-	return (struct shale_isize){toplevel->rounded.got.width + borders,
-				    toplevel->rounded.got.height + borders};
+	if (got->height != drawn.height ||
+	    drawn_length(most->height, got->height, asked.height) != drawn.height) {
+		most->height = asked.height;
+	}
+	*got = drawn;
 }
 
 struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	return shale_placement_resize(toplevel, box, drawn_size(toplevel, box));
+	struct wlr_box drawn = shale_placement_resize(toplevel, box, drawn_size(toplevel, box));
+	uint32_t edges = toplevel->rounded.edges;
+	if (edges & (WLR_EDGE_LEFT | WLR_EDGE_RIGHT)) {
+		drawn.x = edges & WLR_EDGE_RIGHT ? box.x : box.x + box.width - drawn.width;
+	}
+	if (edges & (WLR_EDGE_TOP | WLR_EDGE_BOTTOM)) {
+		drawn.y = edges & WLR_EDGE_BOTTOM ? box.y : box.y + box.height - drawn.height;
+	}
+	return drawn;
 }
 
-/* The box of core, in the size that the client draws for it. */
+struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges) {
+	bool goes_on = toplevel->rounded.edges == edges;
+	toplevel->rounded.edges = edges;
+	return goes_on ? toplevel->given : toplevel->box;
+}
+
+struct wlr_box shale_placement_move(const struct shale_toplevel *toplevel, struct wlr_box corner) {
+	struct wlr_box box = toplevel->given;
+	box.x += corner.x - toplevel->box.x;
+	box.y += corner.y - toplevel->box.y;
+	return box;
+}
+
+/* The box of core, for this monitor. */
 static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) {
 	struct shale_server *server = toplevel->server;
 	struct wlr_box box = shale_placement_box(toplevel);
@@ -273,7 +314,7 @@ static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) 
 		box = fit_box_to_bounds(box, shale_monitor_free_rect(server, m));
 	}
 	shale_xwayland_constrain_box(toplevel, &box); /* it can be smaller here than at home */
-	return shale_placement_drawn_box(toplevel, box);
+	return box;
 }
 
 /* A window whose monitor is away can be told the box that it has here. The one at home stays. At
@@ -456,10 +497,10 @@ static void place_window(struct shale_server *server, struct shale_toplevel *top
 	struct wlr_box box =
 	    fullscreen ? shale_subspace_full_rect(server, shale_toplevel_subspace(toplevel))
 		       : floating_box(toplevel, m);
-	if (wlr_box_equal(&box, &toplevel->box)) {
+	if (wlr_box_equal(&box, &toplevel->given)) {
 		return;
 	}
-	toplevel->box = box;
+	toplevel->given = toplevel->box = box;
 	shale_events_mark_window(toplevel);
 	if (toplevel->scene_tree != NULL) {
 		shale_toplevel_apply_outer_box(toplevel, box);

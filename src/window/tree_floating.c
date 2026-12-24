@@ -154,6 +154,12 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		box.height = 1;
 	}
 	int bw = shale_toplevel_border_width(toplevel);
+	const struct wlr_box asked = box_inset(box, bw);
+	bool floats = shale_toplevel_is_floating(toplevel);
+	toplevel->given = box;
+	if (floats && !toplevel->maximized) {
+		box = shale_placement_drawn_box(toplevel, box);
+	}
 	bool box_changed =
 	    toplevel->has_outer_box &&
 	    (toplevel->last_outer_box.x != box.x || toplevel->last_outer_box.y != box.y ||
@@ -186,7 +192,6 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		}
 		shale_toplevel_place_content(toplevel, content);
 	}
-	bool floats = shale_toplevel_is_floating(toplevel);
 	if (toplevel->xdg_toplevel != NULL) {
 		uint32_t want_tiled_edges =
 		    floats ? WLR_EDGE_NONE
@@ -196,7 +201,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 			toplevel->last_tiled_edges_sent = (int32_t)want_tiled_edges;
 		}
 	}
-	shale_toplevel_set_size(toplevel, content.width, content.height);
+	shale_toplevel_set_size(toplevel, asked.width, asked.height);
 	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;
 	if (floats) {
@@ -237,7 +242,7 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 	} else if (toplevel->xwayland_surface != NULL) {
 		shale_xwayland_reconfigure_decorations(toplevel); /* its content stays */
 	} else {
-		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->box);
+		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->given);
 	}
 }
 
@@ -246,12 +251,24 @@ void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box)
 	shale_toplevel_apply_outer_box_immediate(toplevel, box);
 }
 
+struct wlr_box shale_floating_keep_reachable(struct shale_toplevel *toplevel, struct wlr_box box) {
+	shale_id home = shale_toplevel_monitor(toplevel->server, toplevel);
+	if (home != 0) {
+		const struct wlr_box drawn = shale_placement_drawn_box(toplevel, box);
+		struct wlr_box kept = drawn;
+		shale_monitor_keep_reachable(toplevel->server, home, &kept);
+		box.x += kept.x - drawn.x;
+		box.y += kept.y - drawn.y;
+	}
+	return box;
+}
+
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	if (!shale_toplevel_is_floating(toplevel)) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
-	struct wlr_box box = toplevel->box;
+	const struct wlr_box box = toplevel->box, given = toplevel->given;
 	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
 	shale_id m = shale_monitor_at(server, x, y);
 	if (m == 0) { /* its middle is on none: it leaves its monitor when no part is there */
@@ -269,14 +286,14 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	if (d == 0 || shale_subspace_monitor(server, d) != m) {
 		return;
 	}
-	if (!wlr_box_equal(&box, &toplevel->box)) {
+	if (!wlr_box_equal(&given, &toplevel->given)) {
 		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
-		shale_toplevel_apply_outer_box_immediate(toplevel, box);
+		shale_toplevel_apply_outer_box_immediate(toplevel, given);
 	}
 	if (shale_toplevel_subspace(toplevel) != d) {
 		shale_events_mark_window(toplevel);
 		shale_window_move_to_subspace(&server->model, toplevel->id, d);
-		shale_placement_set_box(toplevel, box); /* on this monitor now */
+		shale_placement_set_box(toplevel, given); /* on this monitor now */
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_hidden(toplevel));
 	}

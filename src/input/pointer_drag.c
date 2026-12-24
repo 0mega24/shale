@@ -41,7 +41,7 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	int y = (int)(server->cursor->y - server->grab_y);
 	if (shale_toplevel_subspace(toplevel) != 0) {
 		shale_floating_set_box(
-		    toplevel, (struct wlr_box){x, y, toplevel->box.width, toplevel->box.height});
+		    toplevel, shale_placement_move(toplevel, (struct wlr_box){.x = x, .y = y}));
 		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -166,7 +166,7 @@ static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 		server->grab_x = server->cursor->x - toplevel->box.x;
 		server->grab_y = server->cursor->y - toplevel->box.y;
 	} else {
-		struct wlr_box box = toplevel->box;
+		struct wlr_box box = shale_placement_start_resize(toplevel, edges);
 
 		double border_x = box.x;
 		double border_y = box.y;
