@@ -291,6 +291,11 @@ def matrix(stage, x):
     for look, (blur, before, after) in looks.items():
         for command in before:
             stage.ipc(*command)
+        if look == 'tiled':  # the larger buffers of Xwayland come later than an answer to X11 clients
+            stage.ipc('rule', '-r', 'all')
+            for name, color in ('x', WHITE), ('k', 'ff00ff'):
+                w, h = (stage.windows()[name]['box'][side] for side in ('width', 'height'))
+                stage.check(f'{name}, tiled', stage.box(name, w - 40, h - 40), color)
         for order in orders:
             what = f'{look}, {order}'
             if look not in ('the Overview', 'tiled'):
