@@ -79,6 +79,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.
+  Before, the monitors stood still for good.
 - A real monitor takes a mode larger than its present one, and lights up again after `--enabled false`: by a command,
   a reload, a display tool or a plug-in.
 - A pseudo-tiled window is pseudo-tiled again after fullscreen, and the event stream says so meanwhile. A fullscreen tile

@@ -419,6 +419,8 @@ void shale_transient_seats_finish(struct shale_server *server);
 void shale_transient_seats_reconfigure(struct shale_server *server);
 /* Moves the cursors to the new server->cursor_mgr; call it before the old one is freed. */
 void shale_transient_seats_cursor_configure(struct shale_server *server);
+/* Gives the outputs the pictures of their cursors again. */
+void shale_transient_seats_cursor_reload(struct shale_server *server);
 bool shale_transient_seats_update(struct shale_server *server); /* true: one lost its focus */
 bool shale_transient_seats_focuses(struct shale_server *server, struct shale_toplevel *toplevel);
 bool shale_transient_seats_add_device(struct shale_server *server, struct wlr_seat *seat,

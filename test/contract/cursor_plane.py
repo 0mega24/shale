@@ -31,9 +31,10 @@ def wanted(size, transform, width, height, x, y):
 
 
 def main():
-    env = {'LD_PRELOAD': os.environ['LINEAR_CURSOR_SO'], 'WLR_HEADLESS_OUTPUTS': '1'}
+    env = {'LD_PRELOAD': os.environ['LINEAR_CURSOR_SO'] + ':' + os.environ['GPU_RESET_SO'], 'WLR_HEADLESS_OUTPUTS': '1'}
     session = Session(f'config("cursor.theme", "squares") config("cursor.size", {SIZE}) config("zoom.max", 2)', **env)
     plane = Path(session.env.setdefault('CURSOR_PLANE', str(session.path/'plane')))
+    reset = Path(session.env.setdefault('GPU_RESET', str(session.path/'reset')))
     write_cursor_theme(session.path/'data/icons/squares/cursors', (SIZE, SIZE * 3 // 2, SIZE * 2), COLORS, hot)
     with session:
         hand = session.client()
@@ -91,6 +92,19 @@ def main():
         busy.unlink()
         os.write(done, b'1')
         shows(SIZE * 3 // 2, 'normal', 'after the busy time')
+
+        # A reset of the GPU takes a copy that is under way: the picture does not wait for it (shale-n3o7)
+        os.mkfifo(busy)
+        session.ipc('monitor', MONITOR, '--scale', 2)
+        still()
+        assert shown()[1] == wanted(SIZE * 3 // 2, 'normal', *shown()[0]), 'no copy is under way'
+        busy.unlink()
+        reset.write_text('0')
+        session.ipc('monitor', MONITOR, '--scale', 1.5)
+        session.wait(lambda: 'a new renderer after a reset' in session.log.read_text(), 'the new renderer')
+        shows(SIZE * 3 // 2, 'normal', 'after a reset of the GPU')
+        session.ipc('monitor', MONITOR, '--scale', 2)
+        shows(SIZE * 2, 'normal', 'the next picture after the reset')
         session.ipc('monitor', MONITOR, '--scale', 1)
         assert (got := drawn()) == 0, f'20 moves draw {got} pixels'
         session.ipc('monitor', MONITOR, '--zoom', 2)

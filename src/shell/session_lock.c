@@ -47,8 +47,11 @@ static void lock_output_present(struct wl_listener *listener, void *data) {
 	    (int32_t)(event->commit_seq - output->lock_commit_seq) < 0) {
 		return;
 	}
-	output->lock_presented = true;
 	output->lock_frame_pending = false;
+	if (!shale_context_works(output->wlr_output)) {
+		return; /* the cover may not show: the next frame counts */
+	}
+	output->lock_presented = true;
 	shale_session_lock_maybe_acknowledge(output->server);
 }
 
@@ -219,6 +222,14 @@ static void configure_lock_surface(struct shale_session_lock_surface *surface) {
 		wlr_session_lock_surface_v1_configure(surface->lock_surface, box.width, box.height);
 		surface->configured_width = box.width;
 		surface->configured_height = box.height;
+	}
+}
+
+void shale_session_lock_configure_all(struct shale_server *server) {
+	struct shale_session_lock_surface *surface;
+	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
+		surface->configured_width = surface->configured_height = 0;
+		configure_lock_surface(surface);
 	}
 }
 

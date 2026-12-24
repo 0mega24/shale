@@ -100,6 +100,23 @@ bool shale_xwayland_send_wake(struct shale_server *server, xcb_connection_t *con
 	return true;
 }
 
+/* Xwayland has the pixels of a window, also when it freed the buffer. A copy of them onto
+ * themselves is a change, so it makes a buffer. */
+void shale_xwayland_new_buffer(struct shale_server *server, struct wlr_xwayland_surface *surface) {
+	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(server->xwayland);
+	if (connection == NULL) {
+		return;
+	}
+	xcb_gcontext_t gc = xcb_generate_id(connection);
+	xcb_create_gc(connection, gc, surface->window_id,
+		      XCB_GC_SUBWINDOW_MODE | XCB_GC_GRAPHICS_EXPOSURES,
+		      (const uint32_t[]){XCB_SUBWINDOW_MODE_INCLUDE_INFERIORS, 0});
+	xcb_copy_area(connection, surface->window_id, surface->window_id, gc, 0, 0, 0, 0,
+		      surface->width, surface->height);
+	xcb_free_gc(connection, gc);
+	xcb_flush(connection);
+}
+
 static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t *event) {
 	struct shale_server *server = xwayland->data;
 	const xcb_map_notify_event_t *map = (const xcb_map_notify_event_t *)event;

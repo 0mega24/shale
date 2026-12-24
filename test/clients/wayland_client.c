@@ -21,6 +21,7 @@
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
  * cursor of a terminal.
+ * - commit NAME: a commit with nothing new.
  * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
  * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
  * - alpha NAME opaque|clear: from the next draw on the pixels have a color and alpha 0, and the
@@ -136,8 +137,12 @@ static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uin
 	return buffer;
 }
 
+static bool keeps_buffers; /* as most programs do, to draw in them again */
+
 static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
-	wl_buffer_destroy(buffer);
+	if (!keeps_buffers) {
+		wl_buffer_destroy(buffer);
+	}
 }
 
 static const struct wl_buffer_listener buffer_listener = {.release = buffer_release};
@@ -537,6 +542,11 @@ static bool cmd_draw(UNUSED int argc, char **argv) {
 	return true;
 }
 
+static bool cmd_commit(UNUSED int argc, char **argv) {
+	wl_surface_commit(drawn_surface(must(find_window(argv[1]))));
+	return true;
+}
+
 static bool cmd_alpha(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
 	struct wl_region *region = wl_compositor_create_region(compositor);
@@ -546,6 +556,11 @@ static bool cmd_alpha(UNUSED int argc, char **argv) {
 	wl_surface_set_opaque_region(drawn_surface(w), region);
 	wl_region_destroy(region);
 	w->no_alpha = true;
+	return true;
+}
+
+static bool cmd_keep(UNUSED int argc, UNUSED char **argv) {
+	keeps_buffers = true;
 	return true;
 }
 
@@ -593,6 +608,9 @@ static void lock_surface_configure(void *data, struct ext_session_lock_surface_v
 				   uint32_t serial, uint32_t width, uint32_t height) {
 	struct monitor *s = data;
 	ext_session_lock_surface_v1_ack_configure(lock_surface, serial);
+	if (says_sizes) {
+		say("size lock %u %u", width, height);
+	}
 	surface_draw(s->surface, (int)width, (int)height, 0x40);
 }
 
@@ -1032,7 +1050,7 @@ static const struct command commands[] = {
     {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
     {"take", 4, cmd_take},	 {"full", 2, cmd_full},		{"alpha", 3, cmd_alpha},
-    {"gpu", 2, cmd_gpu},
+    {"gpu", 2, cmd_gpu},	 {"keep", 1, cmd_keep},		{"commit", 2, cmd_commit},
 };
 
 static bool run_command(int argc, char **argv) {

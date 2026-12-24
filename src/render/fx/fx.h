@@ -103,6 +103,7 @@ struct fx_renderer {
 	struct wlr_renderer *inner;
 	struct wl_listener lost;
 	bool ready, failed; /* the shaders */
+	uint32_t resets;    /* the names of GL from before the last one are gone */
 };
 
 struct fx_renderer *fx_renderer_from(struct wlr_renderer *renderer);

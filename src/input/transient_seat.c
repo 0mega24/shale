@@ -330,6 +330,15 @@ void shale_transient_seats_cursor_configure(struct shale_server *s) {
 		}
 	}
 }
+void shale_transient_seats_cursor_reload(struct shale_server *s) {
+	if (!s->transient_seats) {
+		return;
+	}
+	struct transient_seat *seat;
+	wl_list_for_each(seat, &s->transient_seats->seats, link) {
+		wlr_cursor_attach_output_layout(seat->cursor, s->output_layout);
+	}
+}
 bool shale_transient_seats_update(struct shale_server *s) {
 	if (!s->transient_seats) {
 		return false;

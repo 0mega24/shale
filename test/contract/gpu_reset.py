@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""A reset of the GPU takes the renderer with all textures: shale makes a new one, and each monitor looks as before
+(shale-n3o7)."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from stage import Stage  # noqa: E402
+
+LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
+CONFIG = '''config{["animation.profile"] = "none", border_width = 6, window_gap = 20, ["corner.radius"] = 12, ["zoom.max"] = 8,
+       ["shadow.enabled"] = true, ["blur.enabled"] = true, ["blur.noise"] = 0, ["opacity.default"] = 0.8}
+rule("top", {state = "floating", size = "400x300", position = "300,200", blur = true})
+rule("float", {state = "floating", size = "300x211", position = "31,401"})
+'''
+
+
+class Card(Stage):
+    def __init__(self):
+        super().__init__(CONFIG)
+        self.env['LD_PRELOAD'] += ':' + os.environ['MONITOR_MEMORY_SO'] + ':' + os.environ['GPU_RESET_SO']
+        self.env['MONITOR_MEMORY'] = str(self.path)
+        self.env['GPU_RESET'] = str(self.path/'reset')
+        self.env['WLR_SCENE_DISABLE_DIRECT_SCANOUT'] = '1'  # the memory of a client goes with its buffer
+        self.resets = 0
+
+    def keep(self, name):
+        """A window whose client keeps its buffers."""
+        self.start(name)('keep')
+        self.named[name]('open', name)
+        self.wait(lambda: name in self.windows(), f'the window {name}')
+
+    def reset(self, refusals=0):
+        """The next pass finds the context lost; something has to draw."""
+        Path(self.env['GPU_RESET']).write_text(str(refusals))
+        self.resets += 1
+
+    def back(self):
+        self.until(lambda: self.log.read_text().count('a new renderer after a reset') == self.resets, 'the new renderer')
+        self.still()
+
+    def glass(self, monitor):
+        """All of what the monitor shows."""
+        path, *numbers = (self.path/monitor).read_text().split()
+        offset, stride, _, height = map(int, numbers)
+        with open(path, 'rb') as memory:
+            return os.pread(memory.fileno(), stride * height, offset)
+
+    def same(self, before, what):
+        def differ(monitor):
+            now, then = self.glass(monitor), before[monitor]
+            places = [i // 4 for i in range(0, len(then), 4) if now[i:i + 3] != then[i:i + 3]]
+            rows, columns = [n // 1280 for n in places], [n % 1280 for n in places]
+            return places and f'{len(places)} pixels from {min(columns)}, {min(rows)} to {max(columns)}, {max(rows)}'
+        for monitor, picture in before.items():
+            self.until(lambda: self.glass(monitor) == picture, lambda: f'{monitor} to be as before {what}: {differ(monitor)} differ')
+
+    def both(self):
+        self.still()
+        return {monitor: self.glass(monitor) for monitor in (LEFT, RIGHT)}
+
+
+def windows(stage):
+    """Tiles, a glass window over them, an X11 window, a bar and the cursor, on two monitors."""
+    for name in ('a', 'b', 'top'):
+        stage.keep(name)
+    stage.x11_display()
+    stage.open('x', program='X11_TEST_CLIENT_BIN')
+    stage.ipc('monitor', RIGHT, '-f')
+    stage.keep('c')
+    stage.do('a: blink a; a: blink a; a: blink a')  # more than one buffer
+    stage.move(500, 300)
+    before = stage.both()
+    for refusals in (0, 0, 2):
+        stage.reset(refusals)
+        stage.do('c: draw c')
+        stage.back()
+        stage.same(before, f'the reset with {refusals} refusals')
+    assert 'try 1' in stage.log.read_text(), 'nothing in the log about the refusals'
+    # A window draws, opens, moves and closes as always, and the blur below the glass one is new
+    stage.do('a: blink a')
+    changed = stage.both()
+    assert changed[LEFT] != before[LEFT]
+    stage.do('a: blink a')
+    stage.same(before, 'the new frames')
+
+
+def states(stage):
+    """In the zoom, a mirror and the lock, and with the overview, which ends."""
+    stage.move(500, 300)
+    stage.ipc('monitor', LEFT, '--zoom', '2')
+    before = stage.both()
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    stage.same(before, 'the reset in the zoom')
+    stage.ipc('monitor', LEFT, '--zoom', 'off')
+    before = stage.both()
+    stage.ipc('overview', 'open')
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    stage.same(before, 'the reset in the overview')
+    stage.ipc('monitor', RIGHT, '--mirror', LEFT)
+    before = stage.both()
+    stage.reset()
+    stage.do('top: draw top')
+    stage.back()
+    stage.same(before, 'the reset of a mirror')
+    stage.ipc('monitor', RIGHT, '--mirror', 'off')
+    unlocked = stage.both()
+    locker = stage.client()
+    locker('keep')
+    locker('lock')
+    stage.wait(lambda: locker.take('locked'), 'the lock')
+    before = stage.both()
+    stage.reset()
+    stage.move(400, 300)
+    stage.move(500, 300)
+    stage.back()
+    stage.same(before, 'the reset behind the lock')
+    locker('unlock')
+    locker.kill()
+    stage.same(unlocked, 'the lock')
+
+
+def in_between(stage):
+    """What happens while there is no renderer: a window closes, one opens, one draws, a monitor goes."""
+    stage.reset(3)
+    stage.do('a: draw a')
+    # Commands, which check the model, right after a refusal too
+    stage.until(lambda: stage.query('--perf') and 'try 2' in stage.log.read_text(), 'the second refusal')
+    stage.do('b: close b')
+    stage.keep('d')
+    stage.do('a: blink a')
+    stage.back()
+    after = stage.both()
+    # The same without a reset
+    for name in ('d', 'a'):
+        stage.do(f'{name}: draw {name}')
+    stage.do('a: blink a')
+    stage.same(after, 'the windows that changed while there was no renderer')
+
+
+def no_buffer(stage):
+    """Clients that destroyed their buffers, as Xwayland does after a second: they have to draw again."""
+    paper = stage.start('paper')
+    paper('listen', 'sizes')
+    paper('layer', 'paper', 'background', '0')
+    stage.open('e')
+    stage.open('float')
+    before, boxes = stage.both(), {name: window['box'] for name, window in stage.windows().items()}
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    stage.same(before, 'the reset with windows that have no buffer')
+    sizes = [event for event in paper.events if event.startswith('size ')]
+    assert sizes == ['size paper 1280 720', 'size paper 1280 721', 'size paper 1280 720'], sizes
+    assert boxes == {name: window['box'] for name, window in stage.windows().items()}
+    # Fullscreen, which can be a game: it hears of no other size, so it is empty until it draws
+    stage.do('float: listen sizes')
+    stage.node('float', '-t', 'fullscreen')
+    before = stage.both()
+    sizes = [event for event in stage.named['float'].events if event.startswith('size ')]
+    stage.reset()
+    stage.do('a: draw a')
+    stage.back()
+    assert sizes == [event for event in stage.named['float'].events if event.startswith('size ')]
+    empty = stage.both()
+    assert empty[RIGHT] != before[RIGHT]
+    stage.do('float: commit float')
+    assert stage.both() == empty, 'a commit without a buffer'
+    # Nothing of a private window that was above it stays
+    stage.ipc('rule', '-a', 'secret', 'capture=off')
+    stage.node('float', '-f')
+    stage.keep('secret')
+    stage.node('secret', '-t', 'floating')
+    assert stage.both()[RIGHT] != empty[RIGHT], 'the private window does not show'
+    stage.do('secret: close secret')
+    stage.same(empty, 'the private window')
+    stage.do('float: draw float')
+    stage.until(lambda: stage.glass(RIGHT) == before[RIGHT], 'the fullscreen window')
+
+
+def lock(stage):
+    """The desktop never shows behind a lock whose picture shale has not: its client destroys its buffers."""
+    def hidden(what):
+        """Places without the pointer: the locker or black."""
+        for monitor in (LEFT, RIGHT):
+            glass = stage.glass(monitor)
+            seen = {glass[4 * (1280 * y + x):][:3].hex() for x in range(40, 1280, 200) for y in range(40, 720, 130)}
+            assert seen <= {'000000', '404040'}, f'{what}: {monitor} shows {seen}'
+
+    def locked(what):
+        locker = stage.client()
+        locker('listen', 'sizes')
+        locker('lock')
+        stage.wait(lambda: locker.take('locked'), f'the lock {what}')
+        hidden(what)
+        return locker
+
+    def unlock(locker):
+        locker('unlock')
+        locker.kill()
+        stage.same(desktop, 'the lock')
+
+    stage.move(500, 300)
+    desktop = stage.both()
+    locker = locked('as always')
+    picture = stage.both()
+    stage.reset()
+    stage.move(400, 300)
+    stage.back()
+    hidden('after a reset')
+    stage.move(500, 300)
+    stage.same(picture, 'the reset behind a lock without a buffer')
+    sizes = [event for event in locker.events if event.startswith('size ')]
+    assert sorted(sizes) == sorted(['size lock 1280 720'] * 4 + ['size lock 1280 721'] * 2) and sizes[-1].endswith('720'), sizes
+    unlock(locker)
+
+    stage.reset(2)
+    stage.do('a: draw a')
+    stage.do('a: blink a')
+    locker = locked('without a renderer')
+    stage.back()
+    hidden('with the new renderer')
+    stage.same(picture, 'the lock without a renderer')
+    unlock(locker)
+
+    # After the frame with the cover, and before the monitor shows it
+    stage.resets += 1
+    Path(stage.env['GPU_RESET'] + '.shown').write_text('1')
+    locker = locked('that is lost with its frame')
+    assert stage.log.read_text().count('a new renderer after a reset') == stage.resets, 'locked without a renderer'
+    stage.back()
+    stage.same(picture, 'the lock that was lost with its frame')
+    unlock(locker)
+
+    # Without a reset: no buffer becomes a texture
+    fails = Path(stage.env['GPU_RESET'] + '.import')
+    fails.touch()
+    locker = locked('whose buffer fails')
+    stage.still()
+    hidden('whose buffer fails')
+    fails.unlink()
+    unlock(locker)
+
+
+with Card() as stage:
+    if sys.argv[1] == 'windows':
+        windows(stage)
+    else:
+        for name in ('a', 'b', 'top'):
+            stage.keep(name)
+        stage.ipc('monitor', RIGHT, '-f')
+        stage.keep('c')
+        stage.do('a: blink a')
+        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'lock': lock}[sys.argv[1]](stage)

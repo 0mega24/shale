@@ -162,6 +162,13 @@ struct shale_uploads {
 	struct wl_listener new_surface;
 	struct wl_event_source *idle;
 	size_t bytes;
+
+	struct wl_list surfaces; /* struct uploading_surface.link */
+	struct wl_listener lost;
+	struct wl_event_source *recovery; /* runs while there is no renderer that works */
+	uint32_t recovery_ms;		  /* of the last try */
+	unsigned refusals;
+	bool asks_to_draw; /* the renderer is there; until the timer ends clients draw again */
 };
 
 /* One operation on the four edges and four corners of a border; NULL slots are skipped.
@@ -268,6 +275,8 @@ void shale_fx_blur_prepare_output(struct shale_output *output);
 void shale_context_init(struct shale_server *server);
 void shale_context_finish(struct shale_server *server);
 void shale_context_keep(struct wlr_output *output);
+/* False: the GPU was reset, and what was drawn last may be lost. */
+bool shale_context_works(struct wlr_output *output);
 
 /* scene.c */
 bool shale_scene_init(struct shale_server *server);

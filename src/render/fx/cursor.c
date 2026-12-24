@@ -36,7 +36,7 @@ struct picture {
 
 struct cursor_plane {
 	struct wlr_output *output;
-	struct wlr_renderer *renderer; /* of wlroots */
+	uint32_t resets; /* of the renderer, when the copy began */
 	int width, height;
 	int buffers;		      /* that are alive */
 	struct cursor_buffer *newest; /* the last one drawn into, so the one on the plane */
@@ -204,7 +204,6 @@ void shale_fx_cursor_plane(struct wlr_output *output) {
 	struct cursor_plane *plane = shale_xcalloc(1, sizeof(*plane));
 	*plane = (struct cursor_plane){
 	    .output = output,
-	    .renderer = fx_renderer_from(output->renderer)->inner,
 	    .width = size->width,
 	    .height = size->height,
 	    .pixels = shale_xcalloc((size_t)size->width * (size_t)size->height, 4),
@@ -278,11 +277,22 @@ static int fence_create(void) {
 
 static int handle_done(int fd, uint32_t mask, void *data);
 
+/* A reset of the GPU takes a copy that is under way. */
+static struct fx_renderer *renderer_now(struct cursor_plane *plane) {
+	struct fx_renderer *renderer = fx_renderer_from(plane->output->renderer);
+	if (plane->resets != renderer->resets) {
+		plane->resets = renderer->resets;
+		plane->copy = 0;
+		fence_close(plane);
+	}
+	return renderer;
+}
+
 /* Takes the picture that the GPU copied, if there is one, and lets it copy the newest one. */
 static bool turn(struct cursor_plane *plane) {
 	size_t size = (size_t)plane->width * (size_t)plane->height * 4;
 	struct wlr_render_pass *pass =
-	    wlr_renderer_begin_buffer_pass(plane->renderer, plane->newest->drawn, NULL);
+	    wlr_renderer_begin_buffer_pass(renderer_now(plane)->inner, plane->newest->drawn, NULL);
 	if (pass == NULL) {
 		return false;
 	}
@@ -357,6 +367,7 @@ bool fx_cursor_copy(struct wlr_buffer *base) {
 	if (output->cursor_front_buffer == NULL) {
 		plane->shown.number = 0; /* no pointer was on the plane */
 	}
+	renderer_now(plane);
 	bool ok = plane->copy != 0 || turn(plane);
 	show(plane);
 	return ok;
