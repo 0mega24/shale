@@ -33,6 +33,10 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   (`drm_atomic_helper_wait_for_flip_done`), and the compositor hears of the flip at the same moment. If it commits before
   the worker runs, the commit is refused. shale tries again after 1 ms and logs one INFO line. This is read from the
   sources of wlroots 0.20.3 and Linux 7.3, and not proved on the laptop.
+- **A second monitor of the same model that was never connected before, plugged in while a text console shows**, can take
+  the windows of the first one. That needs two monitors whose EDID is the same, serial number included. After the console
+  wlroots announces all outputs again, one by one (`scan_drm_connectors` in `backend/drm/drm.c`). If the new one comes first,
+  it looks like the first monitor on another port. With two that shale has seen side by side the port tells them apart.
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button

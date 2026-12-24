@@ -1001,6 +1001,39 @@ static void test_session_resume(void) {
 	}
 }
 
+/* Two displays with one identity: the second one was unplugged, comes back while the console shows
+ * another session, and is announced first. The first one keeps the focus. */
+static void test_session_resume_of_twins(void) {
+	struct shale_server server;
+	setup_no_monitor(&server);
+	struct wlr_output wlr[2] = {
+	    {.name = "DP-1", .make = "DEL", .model = "S2725QS", .serial = "0"},
+	    {.name = "DP-2", .make = "DEL", .model = "S2725QS", .serial = "0"},
+	};
+	const struct wlr_box boxes[2] = {{0, 0, 300, 200}, {300, 0, 300, 200}};
+	struct shale_output outputs[2], again[2];
+	shale_id m[2];
+	for (int i = 0; i < 2; i++) {
+		outputs[i] = (struct shale_output){.wlr_output = &wlr[i]};
+		wl_list_insert(&server.outputs, &outputs[i].link);
+		m[i] = shale_monitor_bind_output(&server, &outputs[i], wlr[i].name, boxes[i]);
+	}
+	CHECK(m[0] != m[1] && shale_monitor_focus(&server, m[0]));
+	wl_list_remove(&outputs[1].link);
+	shale_monitor_unbind_output(&server, m[1]);
+	outputs[0].monitor = 0; /* as output_destroy() while the session is away */
+	wl_list_remove(&outputs[0].link);
+	for (int i = 1; i >= 0; i--) {
+		again[i] = (struct shale_output){.wlr_output = &wlr[i]};
+		wl_list_insert(&server.outputs, &again[i].link);
+		CHECK(shale_monitor_bind_output(&server, &again[i], wlr[i].name, boxes[i]) == m[i]);
+		CHECK(shale_monitor_live(&server, m[0]) && shale_focused_monitor(&server) == m[0]);
+	}
+	shale_output_reconcile_session_resume(&server);
+	CHECK(shale_focused_monitor(&server) == m[0]);
+	teardown_server(&server);
+}
+
 static void test_new_scratchpad_starts_hidden(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -1328,6 +1361,7 @@ int main(void) {
 	test_scratchpad_show_keeps_hidden_border();
 	test_feedback_marks_free_spaces();
 	test_session_resume();
+	test_session_resume_of_twins();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
