@@ -19,7 +19,8 @@ let
   count = types.ints.between 0 intMax;
   coordinate = types.ints.between (-intMax) intMax;
 
-  color = types.strMatching "#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?";
+  hex = "#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?";
+  color = types.strMatching hex;
   typeOf =
     s:
     let
@@ -37,6 +38,9 @@ let
       size = types.strMatching "[1-9][0-9]*%?x[1-9][0-9]*%?";
       position = types.strMatching "(-?[0-9]+|[0-9]+%),(-?[0-9]+|[0-9]+%)";
       inherit color;
+      color_or_none = types.strMatching "(${hex})?";
+      # shale --check-config reads the angle.
+      colors = types.strMatching "${hex}( *, *${hex}){0,7}( *, *[0-9.]+deg)?";
       # shale --check-config reads the curve.
       curve = types.str;
       string = types.str;

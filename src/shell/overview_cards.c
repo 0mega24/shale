@@ -465,11 +465,13 @@ static void place_effects(struct shale_overview_card *card, struct shale_topleve
 	bool cut = !wlr_box_equal(&place->visible, &place->box);
 	int width = shale_toplevel_border_width(toplevel);
 	width = width > 0 ? max_int((int)lround(width * place->scale), 1) : 0;
+	struct fx_paint paint = shale_toplevel_border_paint(toplevel, focused, urgent);
+	shale_paint_apply_opacity(&paint, place->opacity);
+	for (int i = 0; i < paint.count; i++) {
+		darken(paint.colors[i], place->dark, true);
+	}
+	fx_rect_set_paint(card->border, &paint);
 	float color[4];
-	shale_toplevel_border_color(toplevel, focused, urgent, color);
-	scene_rect_color_apply_opacity(color, place->opacity);
-	darken(color, place->dark, true);
-	wlr_scene_rect_set_color(card->border, color);
 	place_ring(card->border, place->box, width, place->radius, place->limits);
 
 	struct wlr_box outer = box_inset(place->box, -width);

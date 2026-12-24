@@ -98,6 +98,7 @@ void shale_effects_apply_all(struct shale_server *server) {
 			shale_effects_apply_toplevel(top);
 		}
 	}
+	shale_border_turn_start(server);
 	shale_layer_effects_reapply_all(server);
 	shale_overview_request_rebuild(server); /* after a change of a setting or a rule */
 }
@@ -139,6 +140,7 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 		snprintf(toplevel->animation_profile_override,
 			 sizeof(toplevel->animation_profile_override), "%s", value);
 	}
+	shale_border_read_rules(toplevel);
 	shale_effects_apply_toplevel(toplevel);
 }
 

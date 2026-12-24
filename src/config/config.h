@@ -111,6 +111,8 @@ int shale_config_get_int_for_subspace(struct shale_server *server, shale_id d, c
 				      int fallback);
 /* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
 bool shale_config_parse_bool(const char *text, bool *value);
+/* "#RRGGBB,#RRGGBBAA,45deg": the colors as they are written, not multiplied by their alpha. */
+bool shale_config_parse_paint(const char *text, struct fx_paint *paint);
 /* The border_width setting, never negative. NULL: the global one. */
 int shale_subspace_border_width(struct shale_server *server, shale_id d);
 bool shale_config_get_bool_for_subspace(struct shale_server *server, shale_id d, const char *key,

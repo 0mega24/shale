@@ -50,7 +50,9 @@ def lua(value):
     return f'"{value}"' if isinstance(value, str) else str(value).lower()
 
 
-CONFIG = 'config("gestures.follow", true)\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
+CONFIG = '''config{["gestures.follow"] = true, ["border.fade_ms"] = 60, focused_border_color = "#5CC4C4,#C678DD,45deg",
+  marked_border_color = "#FFFFFF", floating_border_color = "#E5C07B"}
+''' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)

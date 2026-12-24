@@ -323,9 +323,6 @@ bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
 /* The one that it would have there. */
 int shale_toplevel_border_width_on(struct shale_toplevel *toplevel, shale_id d);
-/* Without the opacity of the window. */
-void shale_toplevel_border_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
-				 float color[4]);
 void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
 			      float color[4]);
 /* The shadow of the window for a picture of it at this scale. outer: with the border, in the tree
@@ -342,9 +339,52 @@ void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_
 			      enum shale_rects_op op);
 /* box is the outside of the border, in the coordinates of the parent of the rects. */
 void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
-			      struct wlr_box box, int bw, int radius, const float color[4]);
+			      struct wlr_box box, int bw, int radius, const struct fx_paint *paint);
 void shale_feedback_apply(struct shale_feedback *feedback, enum shale_rects_op op);
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
+
+/* border_paint.c */
+enum shale_border_color {
+	SHALE_BORDER_FOCUSED,
+	SHALE_BORDER_NORMAL,
+	SHALE_BORDER_URGENT,
+	SHALE_BORDER_MARKED,
+	SHALE_BORDER_LOCKED,
+	SHALE_BORDER_STICKY,
+	SHALE_BORDER_FLOATING,
+	SHALE_BORDER_COLORS,
+};
+
+/* What the border of a window shows. */
+struct shale_border_paint {
+	struct fx_paint from, to; /* to: what it has when no fade runs */
+	uint32_t start_ms, duration_ms;
+	bool fades;
+	float turned; /* degrees, while it has the focus */
+};
+
+struct shale_border_turn {
+	struct wl_event_source *timer;
+	uint32_t last_ms;
+	bool runs;
+	bool battery, battery_known;
+	uint32_t battery_ms; /* the time of the last look */
+};
+
+/* Takes the colors that the rules have for the window. */
+void shale_border_read_rules(struct shale_toplevel *toplevel);
+/* The colors that the border should have, multiplied by their alpha, without the opacity of the
+ * window. */
+struct fx_paint shale_toplevel_border_paint(struct shale_toplevel *toplevel, bool focused,
+					    bool urgent);
+void shale_paint_apply_opacity(struct fx_paint *paint, double opacity);
+/* Starts the fade to this paint if it is another one, and returns what to show now. */
+struct fx_paint shale_border_fade_to(struct shale_toplevel *toplevel, const struct fx_paint *paint,
+				     bool at_once);
+/* False: no fade runs. */
+bool shale_border_fade_tick(struct shale_toplevel *toplevel);
+/* The border of the focused window turns if it should and somebody sees it. It stops by itself. */
+void shale_border_turn_start(struct shale_server *server);
 
 /* window_animation.c */
 /* Each window is at the end of its animation now. */

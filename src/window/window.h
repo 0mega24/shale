@@ -94,6 +94,8 @@ struct shale_rule_effects {
 	bool blur;
 	bool blur_xray, blur_xray_set;
 	bool blur_ignore_transparent, blur_ignore_transparent_set;
+	struct fx_paint border_color[SHALE_BORDER_COLORS]; /* no color: this state shows none */
+	bool border_color_set[SHALE_BORDER_COLORS];
 };
 
 /* What a picture of the monitor shows in place of a window: the rule option capture. */
@@ -149,6 +151,7 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
+	struct shale_border_paint border_paint;
 	struct wl_event_source *close_timeout_timer;
 
 	/* Reconciled from the backdrop before rendering. */

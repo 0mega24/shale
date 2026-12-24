@@ -49,7 +49,8 @@ let
     settings = {
       window_gap = 8;
       blur.enabled = true;
-      focused_border_color = "#112233";
+      focused_border_color = "#112233,#445566cc,45deg";
+      sticky_border_color = "";
       keyboard.layout = "us";
       monitor.primary = [
         "desk"
@@ -170,6 +171,8 @@ let
     "a setting that is not for one input device" = refused { inputs.pen.tablet_output = "DP-1"; };
     "a word that is no choice of a setting" = refused { settings.overview.arrangement = "grid"; };
     "a color without #" = refused { settings.focused_border_color = "112233"; };
+    "an angle without a color" = refused { settings.focused_border_color = "45deg"; };
+    "two colors for a flag" = refused { settings.sticky_border_color = "#112233,#445566"; };
     "an unknown rule option" = refused {
       rules = [
         {

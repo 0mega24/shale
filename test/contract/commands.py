@@ -226,6 +226,7 @@ KEYS = """border_width 0 7 bindings.chain_timeout_ms 1000 250 bindings.repeat_de
 scratchpad.default - term idle.dim_color #00000090 #202020CC layout.min_window_width 80 120
 layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.min_window_height_ratio 0.10 0.20 session.vt_switching true false xwayland.enabled true false pointer_modifier super alt
 pointer_action1 move focus pointer_action2 resize_side focus pointer_action3 resize_corner focus opacity.enabled true false
+border.fade_ms 0 150 border.turn_ms 0 6000 sticky_border_color - #E5C07B focused_border_color #5CC4C4 #5CC4C4,#C678DD,45deg
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
 LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace

@@ -47,10 +47,24 @@ static const char common_source[] =
     "uniform vec4 color, box, radii, hole, hole_radii;\n";
 
 static const char rect_source[] =
+    "#ifdef GRADIENT\n"
+    "uniform vec4 colors[8];\n"
+    "uniform vec3 along;\n" /* for a pixel, how many colors it is behind the first one */
+    "vec4 paint() {\n"
+    "	float place = dot(along, vec3(pixel(), 1.0));\n"
+    "	vec4 found = colors[0];\n"
+    "	for (int i = 1; i < 8; i++) {\n"
+    "		found = mix(found, colors[i], clamp(place - float(i - 1), 0.0, 1.0));\n"
+    "	}\n"
+    "	return found;\n"
+    "}\n"
+    "#else\n"
+    "vec4 paint() { return color; }\n"
+    "#endif\n"
     "void main() {\n"
     "	float cover = inside(beyond(pixel(), box, radii, 0.5));\n"
     "	cover *= 1.0 - inside(beyond(pixel(), hole, hole_radii, 0.5));\n"
-    "	gl_FragColor = color * cover;\n"
+    "	gl_FragColor = paint() * cover;\n"
     "}\n";
 
 /* https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/ */
@@ -183,11 +197,11 @@ static const char turned_source[] =
 struct program {
 	GLuint id;
 	GLint at, target, color, box, radii, hole, hole_radii, sigma, radius, picture, mask;
-	GLint from_x, from_y, mask_x, mask_y, area, alpha, solid, framed, tint;
+	GLint from_x, from_y, mask_x, mask_y, area, alpha, solid, framed, tint, colors, along;
 };
 enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, PICTURES };
 static struct {
-	struct program rect, shadow, picture[PICTURES], down, up, last, copy, turned;
+	struct program rect, gradient, shadow, picture[PICTURES], down, up, last, copy, turned;
 } programs;
 
 /* --- programs */
@@ -244,7 +258,8 @@ static bool link_program(struct program *program, const char *defines, const cha
 	    {&program->mask_x, "mask_x"},   {&program->mask_y, "mask_y"},
 	    {&program->area, "area"},	    {&program->alpha, "alpha"},
 	    {&program->solid, "solid"},	    {&program->framed, "framed"},
-	    {&program->tint, "tint"},
+	    {&program->tint, "tint"},	    {&program->colors, "colors"},
+	    {&program->along, "along"},
 	};
 	for (size_t i = 0; i < sizeof(uniforms) / sizeof(uniforms[0]); i++) {
 		*uniforms[i].place = glGetUniformLocation(id, uniforms[i].name);
@@ -254,6 +269,7 @@ static bool link_program(struct program *program, const char *defines, const cha
 
 bool fx_draw_init(void) {
 	bool ok = link_program(&programs.rect, "", rect_source, "") &&
+		  link_program(&programs.gradient, "#define GRADIENT\n", rect_source, "") &&
 		  link_program(&programs.shadow, "", shadow_source, "") &&
 		  link_program(&programs.picture[PLAIN], "", picture_source, "") &&
 		  link_program(&programs.picture[MASKED], "#define MASK\n", picture_source, "") &&
@@ -362,32 +378,6 @@ static void set_shape(const struct program *program, const struct fx_shape *shap
 	glUniform4fv(program->radii, 1, shape->radii);
 }
 
-static void draw_box(struct fx_pass *pass, const struct fx_rect *fx,
-		     const pixman_region32_t *clip) {
-	const struct fx_view *view = &pass->output->view;
-	struct fx_shape shape = fx_rect_shape(view, fx), hole = {0};
-	pixman_region32_t region;
-	pixman_region32_init(&region);
-	pixman_region32_copy(&region, clip);
-	clip_to(&region, shape.box);
-	if (fx_rect_hole(view, fx, &hole)) {
-		take_middle(&region, &hole);
-	}
-	bool shadow = fx->kind == FX_SHADOW && fx->sigma > 0;
-	const struct program *program = shadow ? &programs.shadow : &programs.rect;
-	use(program, screen_of(pass));
-	set_shape(program, &shape);
-	set_box(program->hole, &hole.box);
-	glUniform4fv(program->hole_radii, 1, hole.radii);
-	glUniform1f(program->framed, hole.framed);
-	glUniform4fv(program->color, 1, fx->color);
-	glUniform1f(program->sigma, fx->sigma);
-	glUniform1f(program->radius, shape.radii[0]);
-	glEnable(GL_BLEND);
-	draw_region(program, &region);
-	pixman_region32_fini(&region);
-}
-
 /* For a pixel of the screen, the place in a texture that lies on a box of it. */
 struct from {
 	float x[3], y[3];
@@ -423,6 +413,71 @@ static struct from from_box(struct wlr_box to, struct wlr_fbox src, struct wlr_f
 		row[2] = start[i] + part[i] / 2 - row[0] * mid_x - row[1] * mid_y;
 	}
 	return from;
+}
+
+void fx_draw_keep_box(const struct fx_view *view, const struct fx_rect *fx,
+		      pixman_region32_t *region) {
+	struct fx_shape shape = fx_rect_shape(view, fx), hole;
+	clip_to(region, shape.box);
+	if (fx_rect_hole(view, fx, &hole)) {
+		take_middle(region, &hole);
+	}
+}
+
+/* The first and the last color are at the two corners that lie furthest that way, so the whole
+ * gradient is seen at each angle. */
+static void set_gradient(const struct program *program, const struct fx_paint *paint,
+			 struct wlr_box box, enum wl_output_transform transform) {
+	const struct wlr_fbox whole = {.width = 1, .height = 1};
+	const struct from from = from_box(box, whole, whole, transform);
+	const double angle = paint->degrees * M_PI / 180;
+	bool turned = (transform & WL_OUTPUT_TRANSFORM_90) != 0;
+	const double x = cos(angle) * (turned ? box.height : box.width);
+	const double y = sin(angle) * (turned ? box.width : box.height);
+	const double steps = paint->count - 1, length = fabs(x) + fabs(y);
+	float along[3];
+	for (int i = 0; i < 3; i++) {
+		double middle = i == 2 ? 0.5 : 0;
+		along[i] = (float)(steps *
+				   ((x * (from.x[i] - middle) + y * (from.y[i] - middle)) / length +
+				    middle));
+	}
+	glUniform3fv(program->along, 1, along);
+	float colors[FX_MAX_COLORS][4];
+	for (int i = 0; i < FX_MAX_COLORS; i++) {
+		int from_paint = i < paint->count ? i : paint->count - 1;
+		memcpy(colors[i], paint->colors[from_paint], sizeof(colors[i]));
+	}
+	glUniform4fv(program->colors, FX_MAX_COLORS, colors[0]);
+}
+
+static void draw_box(struct fx_pass *pass, const struct fx_rect *fx,
+		     const pixman_region32_t *clip) {
+	const struct fx_view *view = &pass->output->view;
+	struct fx_shape shape = fx_rect_shape(view, fx), hole = {0};
+	fx_rect_hole(view, fx, &hole);
+	pixman_region32_t region;
+	pixman_region32_init(&region);
+	pixman_region32_copy(&region, clip);
+	fx_draw_keep_box(view, fx, &region);
+	bool shadow = fx->kind == FX_SHADOW && fx->sigma > 0, gradient = fx->paint.count > 1;
+	const struct program *program = shadow	   ? &programs.shadow
+					: gradient ? &programs.gradient
+						   : &programs.rect;
+	use(program, screen_of(pass));
+	if (gradient) {
+		set_gradient(program, &fx->paint, shape.box, view->transform);
+	}
+	set_shape(program, &shape);
+	set_box(program->hole, &hole.box);
+	glUniform4fv(program->hole_radii, 1, hole.radii);
+	glUniform1f(program->framed, hole.framed);
+	glUniform4fv(program->color, 1, fx->color);
+	glUniform1f(program->sigma, fx->sigma);
+	glUniform1f(program->radius, shape.radii[0]);
+	glEnable(GL_BLEND);
+	draw_region(program, &region);
+	pixman_region32_fini(&region);
 }
 
 static struct wlr_fbox size_of(const struct wlr_texture *texture) {

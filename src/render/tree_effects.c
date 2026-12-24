@@ -211,8 +211,9 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box
 	}
 }
 
-static void border_nodes_create(struct shale_toplevel *toplevel, const float color[4]) {
+static void border_nodes_create(struct shale_toplevel *toplevel) {
 	if (toplevel->border[0] == NULL) {
+		const float color[4] = {0};
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] =
 			    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, color);
@@ -261,7 +262,8 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r
 /* The first rectangle is the whole border, with a hole for the content. */
 /* shortcut: the seven others stay empty, they go when all callers have one rectangle. */
 void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
-			      struct wlr_box box, int bw, int radius, const float color[4]) {
+			      struct wlr_box box, int bw, int radius,
+			      const struct fx_paint *paint) {
 	(void)corners;
 	wlr_scene_node_set_position(&edges[0]->node, box.x, box.y);
 	wlr_scene_rect_set_size(edges[0], box.width, box.height);
@@ -272,31 +274,17 @@ void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_
 				   positive_or_zero(box.height - 2 * bw)},
 			  .corners = corner_radii_all(positive_or_zero(radius - bw)),
 		      });
-	wlr_scene_rect_set_color(edges[0], color);
+	fx_rect_set_paint(edges[0], paint);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
-void shale_toplevel_border_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
-				 float color[4]) {
-	struct shale_server *server = toplevel->server;
-	const char *key = "normal_border_color";
-	if (urgent) {
-		key = "urgent_border_color";
-	}
-	if (focused) {
-		key = "focused_border_color";
-	}
-	shale_id d = shale_toplevel_config_subspace(toplevel);
-	shale_config_get_color_for_subspace(server, d, key, color);
-}
-
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, bool focused,
 			     bool urgent, bool hide) {
-	float color[4];
-	shale_toplevel_border_color(toplevel, focused, urgent, color);
-	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
 	int bw = shale_toplevel_border_width(toplevel);
 	hide = hide || bw == 0;
+	struct fx_paint paint = shale_toplevel_border_paint(toplevel, focused, urgent);
+	paint = shale_border_fade_to(toplevel, &paint, hide);
+	shale_paint_apply_opacity(&paint, shale_toplevel_render_opacity(toplevel));
 
 	int content_radius = shale_toplevel_effective_corner_radius(toplevel);
 	int radius = content_radius + bw;
@@ -311,7 +299,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	}
 
 	border_shadow_update(toplevel, r, bw, radius);
-	border_nodes_create(toplevel, color);
+	border_nodes_create(toplevel);
 	dim_overlay_update(toplevel, r, bw, radius, focused, urgent);
 
 	enum shale_rects_op op = SHALE_RECTS_SHOW;
@@ -320,13 +308,13 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	}
 	shale_border_rects_apply(toplevel->border, toplevel->border_corner, op);
 	if (hide) {
-		wlr_scene_rect_set_color(toplevel->border[0], color);
+		fx_rect_set_paint(toplevel->border[0], &paint);
 		return;
 	}
 
 	/* The scene tree of the window starts at its content. */
 	shale_border_rects_place(toplevel->border, toplevel->border_corner,
-				 (struct wlr_box){-bw, -bw, r.width, r.height}, bw, radius, color);
+				 (struct wlr_box){-bw, -bw, r.width, r.height}, bw, radius, &paint);
 }
 
 static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {

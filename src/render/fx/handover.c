@@ -16,13 +16,17 @@
  *    would tell the client and redraw the monitor. One that is black in it is, for that frame, a
  *    buffer of one pixel: then the scene draws a rectangle and does not touch its content. Our
  *    pass cuts the corners of that.
+ * 6. Two private fields: what of a node is visible, and what an output has to draw. A border that
+ *    gets another color or turns damages only its own pixels. Told of a color, the scene draws all
+ *    that the border goes around.
  *
  * Private too: the texture and the size of a buffer that the scene has let go, what a client waits
  * for, and which outputs show a buffer (nodes.c, draw.c, frame.c).
  *
  * fx_handover_check() tries 1 and 2 before the first frame. When they do not hold, or the shaders
  * do not compile, the log says it once and the windows are drawn without these parts.
- * test/unit/test_fx.c checks the first four, and test/contract/private.py the last. */
+ * test/unit/test_fx.c checks the first four, test/contract/private.py the fifth and
+ * test/contract/border_colors.py the last. */
 #include <drm_fourcc.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,7 +66,8 @@ void fx_rect_register(struct fx_rect *fx) {
 void fx_rect_unregister(struct fx_rect *fx) { *slot_at(fx->slot) = NULL; }
 
 static bool is_plain(const struct fx_rect *fx) {
-	return fx->kind == FX_BOX && fx_corner_radii_eq(fx->corners, (struct fx_corner_radii){0}) &&
+	return fx->kind == FX_BOX && fx->paint.count < 2 &&
+	       fx_corner_radii_eq(fx->corners, (struct fx_corner_radii){0}) &&
 	       wlr_box_empty(&fx->hole.area);
 }
 
@@ -294,6 +299,68 @@ void fx_node_opaque(struct wlr_scene_node *node, int x, int y, pixman_region32_t
 		pixman_region32_union_rect(opaque, opaque, 0, 0, (unsigned)width, (unsigned)height);
 	}
 	pixman_region32_translate(opaque, x, y);
+}
+
+/* --- 6. borders */
+static struct wlr_scene *scene_of(const struct wlr_scene_node *node) {
+	struct wlr_scene_tree *tree = node->parent;
+	while (tree->node.parent != NULL) {
+		tree = tree->node.parent;
+	}
+	return wl_container_of(tree, (struct wlr_scene *)NULL, tree);
+}
+
+/* The pixels of the rectangle that nothing hides, on the screen. */
+static bool find_shown(const struct wlr_scene_output *output, const struct fx_rect *fx,
+		       pixman_region32_t *pixels) {
+	const struct fx_view view = fx_view_of(output);
+	pixman_region32_copy(pixels, &fx->rect->node.WLR_PRIVATE.visible);
+	fx_view_region(&view, pixels);
+	fx_draw_keep_box(&view, fx, pixels);
+	return output->output->enabled && pixman_region32_not_empty(pixels);
+}
+
+bool fx_rect_is_seen(const struct wlr_scene_rect *rect) {
+	const struct fx_rect *fx = fx_rect_get(rect);
+	int x, y;
+	if (fx == NULL || fx->color[3] <= 0 ||
+	    !wlr_scene_node_coords((struct wlr_scene_node *)&rect->node, &x, &y)) {
+		return false;
+	}
+	pixman_region32_t pixels;
+	pixman_region32_init(&pixels);
+	bool seen = false;
+	const struct wlr_scene_output *output;
+	const struct wlr_scene *scene = scene_of(&rect->node);
+	wl_list_for_each(output, &scene->outputs, link) {
+		seen = seen || find_shown(output, fx, &pixels);
+	}
+	pixman_region32_fini(&pixels);
+	return seen;
+}
+
+void fx_rect_repaint(struct fx_rect *fx) {
+	if (fx->rect->color[0] != MARK) { /* the scene draws it, or nobody does */
+		fx_rect_hand_over(fx);
+		return;
+	}
+	fx->painted++;
+	int x, y;
+	if (!wlr_scene_node_coords(&fx->rect->node, &x, &y)) {
+		return;
+	}
+	pixman_region32_t pixels;
+	pixman_region32_init(&pixels);
+	struct wlr_scene_output *output;
+	wl_list_for_each(output, &scene_of(&fx->rect->node)->outputs, link) {
+		if (find_shown(output, fx, &pixels)) {
+			pixman_region32_t *pending = &output->WLR_PRIVATE.pending_commit_damage;
+			wlr_damage_ring_add(&output->damage_ring, &pixels);
+			pixman_region32_union(pending, pending, &pixels);
+			wlr_output_schedule_frame(output->output);
+		}
+	}
+	pixman_region32_fini(&pixels);
 }
 
 /* --- the check */

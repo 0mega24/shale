@@ -143,7 +143,7 @@ goes to its default in the same way. A line that is the same as before does noth
 
 | Setting | Effect of a reload |
 | --- | --- |
-| `border_width`, `window_gap*`, `underscan.*`, `*_border_color`, `presel_feedback_*`, `borderless_monocle`, `gapless_monocle` | At once |
+| `border_width`, `window_gap*`, `underscan.*`, `*_border_color`, `border.*`, `presel_feedback_*`, `borderless_monocle`, `gapless_monocle` | At once |
 | `opacity.*`, `corner.radius`, `shadow.*`, `blur.*`, `dim_inactive.*` | At once |
 | `config_for()` | At once, as the key itself |
 | `cursor.*` | At once for the shale cursor and the X11 root. Running clients keep their own cursor |
@@ -152,7 +152,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
 | `monitor()` fields | At once. A dropped field or call goes back to what a new monitor has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark monitor stays dark and gets a new mode when it wakes |
-| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
+| `rule()` `*_border_color`, `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `capture` | At once, also over IPC, for a recording that runs too |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, workspace, flags and the other options | Next window |
@@ -507,7 +507,8 @@ reported and skipped, over IPC the command returns an error.
 | integer | decimal digits, 0 or more, in the 32-bit range, or empty. `border_width`, `window_gap` and `window_gap_inner` go up to 10000, `shadow.offset_x` and `shadow.offset_y` from -10000 to 10000. |
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
-| color | `#RRGGBB` or `#RRGGBBAA` |
+| color | `#RRGGBB` or `#RRGGBBAA`; for "color or none" also empty |
+| colors | 1 to 8 colors with `,` between them, and after them the angle of the gradient, `0deg` to `360deg`: `#5CC4C4,#C678DD,45deg` |
 | list of monitors | `{"desk", "laptop"}` in Lua, a list in Nix, and one text with `;` between the names over IPC |
 | text | any value |
 
@@ -535,9 +536,15 @@ Ranges are still applied by the consumer through clamping.
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
 | `borderless_monocle` | boolean | `true` | Remove borders in monocle |
 | `gapless_monocle` | boolean | `true` | Remove outer gaps in monocle |
-| `focused_border_color` | color | `#5CC4C4` | Focused window border |
-| `normal_border_color` | color | `#2F4256` | Unfocused window border |
-| `urgent_border_color` | color | `#E5533D` | Urgent window border |
+| `focused_border_color` | colors | `#5CC4C4` | Focused window border: one color or a [gradient](#borders) |
+| `normal_border_color` | colors | `#2F4256` | Unfocused window border |
+| `urgent_border_color` | colors | `#E5533D` | Urgent window border |
+| `marked_border_color` | color or none | empty | Shown in the border of a marked window, beside the color of the focus |
+| `locked_border_color` | color or none | empty | The same for a locked window |
+| `sticky_border_color` | color or none | empty | The same for a sticky window |
+| `floating_border_color` | color or none | empty | The same for a floating window |
+| `border.fade_ms` | integer ms | `0` | How long a border takes to other colors, 0 to 10000; `0`: at once |
+| `border.turn_ms` | integer ms | `0` | How long one turn of the gradient of the focused window takes, 0 to 600000; `0`: it stands still |
 | `presel_feedback_color` | color | `#5CC4C4` | Preselection outline/fill base |
 | `presel_feedback_fill_alpha` | number | `0.12` | Preselection fill alpha |
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
@@ -688,12 +695,33 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |
+| `focused_border_color`, `normal_border_color`, `urgent_border_color` | colors, without a space | The [border](#borders) of the window in this state |
+| `marked_border_color`, `locked_border_color`, `sticky_border_color`, `floating_border_color` | color, or empty for none | What its border shows for this flag |
 
 For `capture` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
 
 Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
 value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
+
+### Borders
+
+```lua
+config("focused_border_color", "#5CC4C4,#C678DD,45deg")
+config("sticky_border_color", "#E5C07B")
+config("border.fade_ms", 150)
+config("border.turn_ms", 6000)
+rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
+```
+
+- A gradient goes over the whole window, from the first color to the last one. The angle says where the last one is:
+  `0deg` right, `90deg` at the bottom, and so on clockwise. Without an angle it is `0deg`.
+- A marked, locked, sticky or floating window shows the color of that flag as the last one of its border, so the color
+  of the focus stays beside it. More than 8 colors do not fit: then the last ones of the gradient are left out.
+- `border.fade_ms` counts for each change of the colors: the focus, the urgent mark, a flag or a setting. The angle does not fade.
+- `border.turn_ms` turns the gradient of the focused window, in at most 30 steps in a second. Each step draws only the
+  pixels of the border. It stands still while no pixel of the border is seen, while the session is locked or idle,
+  in the Overview, on a text console, and on battery. Shale looks for the battery every 10 s.
 
 ### Private windows
 
@@ -707,6 +735,7 @@ Such a window looks normal on the monitor, in the Overview and on a mirror. A pi
 
 - `capture = false`: what is behind it, as if the window was not there. Its border and shadow are not there either.
 - `capture = "block"`: black. Who sees the picture knows that a window is there, and how large it is.
+  Its border and the colors of it stay visible.
 
 The same holds for its popups and X11 menus, the popup of an input method, what is dragged out of it, and its last
 picture while it fades out. The glass of a bar or a window beside it shows nothing of it in the picture. The monitor does

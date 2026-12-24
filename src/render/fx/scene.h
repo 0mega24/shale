@@ -47,6 +47,15 @@ static inline bool fx_corner_radii_eq(struct fx_corner_radii a, struct fx_corner
 	       a.bottom_right == b.bottom_right && a.bottom_left == b.bottom_left;
 }
 
+#define FX_MAX_COLORS 8
+
+/* One color, or a gradient of more of them in even steps. */
+struct fx_paint {
+	float colors[FX_MAX_COLORS][4];
+	int count;
+	float degrees; /* where the last color is seen from the middle, clockwise; 0: right */
+};
+
 /* A shadow, a blur and the picture of the background are rectangles of wlroots too. */
 #define wlr_scene_shadow wlr_scene_rect
 #define wlr_scene_blur wlr_scene_rect
@@ -65,7 +74,9 @@ struct fx_rect {
 	enum fx_kind kind;
 	uint32_t slot, serial; /* handover.c */
 	bool ignores_input;
-	float color[4];
+	float color[4]; /* the mean one of a gradient */
+	struct fx_paint paint;
+	uint32_t painted; /* how often it got another paint in its place */
 	struct fx_corner_radii corners;
 	struct clipped_region hole;
 	float sigma;
@@ -92,6 +103,12 @@ void wlr_scene_rect_set_corner_radius(struct wlr_scene_rect *rect, int radius);
 void wlr_scene_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corner_radii corners);
 void wlr_scene_rect_set_clipped_region(struct wlr_scene_rect *rect, struct clipped_region hole);
 void fx_rect_set_color(struct wlr_scene_rect *rect, const float color[static 4]);
+/* Colors multiplied by their alpha. A border that stays where it is damages only its own pixels.
+ */
+void fx_rect_set_paint(struct wlr_scene_rect *rect, const struct fx_paint *paint);
+/* Whether an output that is on shows a pixel of it. */
+bool fx_rect_is_seen(const struct wlr_scene_rect *rect);
+bool fx_paint_same(const struct fx_paint *a, const struct fx_paint *b);
 void fx_rect_ignore_input(struct wlr_scene_rect *rect);
 
 void wlr_scene_buffer_set_corner_radii(struct wlr_scene_buffer *buffer,

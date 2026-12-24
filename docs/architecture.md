@@ -158,6 +158,11 @@ Shale computes opacity, scale and position for each frame; the renderer only dra
 profile of a window comes from its rule, else from `animation.profile`; a layer surface has
 `animation.layer.<namespace>`. A fullscreen window has no scale track.
 
+**The colors of a border** (`src/render/border_paint.c`). A fade is a step of the same clock. A gradient that turns has a timer
+of its own, in at most 30 steps in a second, which ends when no pixel of the border is seen; the next frame of any monitor looks if it should run
+again. A border that only gets other colors damages its own pixels, not the window inside (`fx_rect_repaint`). With one
+color, or a gradient that stands still, nothing of this runs.
+
 **Swipes that follow the fingers** (`src/render/swipe.c`, `src/render/workspace_swipe.c`). The fingers give a progress in place
 of the clock, and the release goes on with their speed. The windows of both workspaces get a distance to the side (`slide`)
 on top of their place, in the scene alone: a window that comes in is not visible for the stream, the focus or the input. The

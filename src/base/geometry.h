@@ -21,6 +21,7 @@ struct shale_isize {
 static inline int clamp_int(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static inline int max_int(int a, int b) { return a > b ? a : b; }
+static inline int min_int(int a, int b) { return a < b ? a : b; }
 
 static inline int positive_or_one(int v) { return v > 0 ? v : 1; }
 

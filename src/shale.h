@@ -186,6 +186,7 @@ struct shale_server {
 	struct shale_move_chord move_chord;
 	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
+	struct shale_border_turn border_turn;
 	struct wl_list close_snapshots;
 
 	struct wl_list anim_profiles;

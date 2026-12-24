@@ -66,6 +66,17 @@ config("split_ratio", "0.5x") --> config: invalid value '0.5x' for split_ratio
 config("focused_border_color", "#12345") --> config: invalid value '#12345' for focused_border_color
 config("focused_border_color", "#12345G") --> config: invalid value '#12345G' for focused_border_color
 config("focused_border_color", "red") --> config: invalid value 'red' for focused_border_color
+config("focused_border_color", "") --> config: invalid value '' for focused_border_color
+config("focused_border_color", "45deg") --> config: invalid value '45deg' for focused_border_color
+config("focused_border_color", "#112233,") --> config: invalid value '#112233,' for focused_border_color
+config("focused_border_color", "#112233,#12345") --> config: invalid value '#112233,#12345' for focused_border_color
+config("focused_border_color", "#112233,45deg,#445566") --> config: invalid value '#112233,45deg,#445566' for focused_border_color
+config("focused_border_color", "#112233,#445566,361deg") --> config: invalid value '#112233,#445566,361deg' for focused_border_color
+config("focused_border_color", "#112233,#445566,45") --> config: invalid value '#112233,#445566,45' for focused_border_color
+config("normal_border_color", ("#112233,"):rep(8) .. "#112233") --> config: invalid value '#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233' for normal_border_color
+config("sticky_border_color", "#112233,#445566") --> config: invalid value '#112233,#445566' for sticky_border_color
+config("border.fade_ms", 10001) --> config: 10001 for border.fade_ms is not from 0 to 10000
+config("border.turn_ms", 600001) --> config: 600001 for border.turn_ms is not from 0 to 600000
 config("zoom.curve", "bogus") --> config: invalid value 'bogus' for zoom.curve
 config_for("", "window_gap", 1) --> config_for scope is empty
 config_for("DEL:U2720Q:ABC123", "no_such.key", 5) --> config: unknown config key 'no_such.key'
@@ -83,6 +94,10 @@ rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky
 rule("x", {capture="blocked"}) --> rule('x', ...): invalid value 'blocked' for capture ==> x{}
 rule("x", {capture="block"}) --> ==> x{capture=block}
 rule("x", {opacity="half"}) --> rule('x', ...): invalid value 'half' for opacity ==> x{}
+rule("x", {focused_border_color="#112233, #445566"}) --> rule('x', ...): option 'focused_border_color' has a space in its value ==> x{}
+rule("x", {focused_border_color="#112233,#445566,45deg"}) --> ==> x{focused_border_color=#112233,#445566,45deg}
+rule("x", {focused_border_color=""}) --> rule('x', ...): invalid value '' for focused_border_color ==> x{}
+rule("x", {marked_border_color=""}) --> ==> x{marked_border_color=}
 rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2147483647 ==> x{}
 rule("x", {center=true, sticky=true}) --> rule('x', ...): no option 'center' ==> x{sticky=true}
 rule("x", {workspace="two words"}) --> rule('x', ...): option 'workspace' has a space in its value ==> x{}
