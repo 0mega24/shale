@@ -514,7 +514,9 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			if (window == NULL) {
 				return resp_err("no matching node");
 			}
-			shale_toplevel_kill(window);
+			if (!shale_toplevel_kill(window)) {
+				return resp_err("the process of the window cannot be reached");
+			}
 			break;
 		}
 		case NACT_INSERT_RECEPTACLE:

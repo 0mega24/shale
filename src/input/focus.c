@@ -78,7 +78,6 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 		return true;
 	}
 	shale_scratchpad_show_family(toplevel);
-	shale_toplevel_set_minimized(toplevel, false);
 	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
 	return true;
 }
@@ -167,7 +166,6 @@ static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *
 		return false;
 	}
 	shale_layer_forget_focus(server);
-	shale_toplevel_set_minimized(toplevel, false);
 	struct shale_toplevel *front = front_dialog(toplevel);
 	if (front != toplevel) {
 		toplevel = front;

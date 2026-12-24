@@ -304,8 +304,7 @@ static void xwayland_surface_set_override_redirect(struct wl_listener *listener,
 	bool now = x->override_redirect;
 	x->override_redirect = !now;
 	if (mapped) {
-		/* The window stays on screen: no close animation. */
-		toplevel->close_snapshot_started = true;
+		toplevel->changes_role = true;
 		xwayland_toplevel_unmap(toplevel);
 	}
 	if (associated) {
@@ -333,7 +332,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		return;
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-	if (x->override_redirect || !shale_toplevel_subspace(toplevel)) {
+	if (x->override_redirect || !shale_toplevel_is_managed(toplevel)) {
 		shale_xwayland_configure_surface(toplevel->server, x, event->x, event->y,
 						 event->width, event->height);
 		return;

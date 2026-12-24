@@ -96,8 +96,11 @@ class Wire:
             else:
                 body += struct.pack('=I', int(float(value) * (256 if kind == 'fixed' else 1)) & 0xffffffff)
         assert not args, f'{interface}.{request}: {args} too many'
-        self.socket.sendmsg([struct.pack('=II', number, len(body) + 8 << 16 | opcode) + body],
-                            [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array('i', fds))] if fds else [])
+        try:
+            self.socket.sendmsg([struct.pack('=II', number, len(body) + 8 << 16 | opcode) + body],
+                                [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array('i', fds))] if fds else [])
+        except BrokenPipeError:  # the reason is still to read
+            pass
         for fd in fds:
             os.close(fd)
         if request in PROTOCOLS[interface]['ends']:
@@ -171,10 +174,7 @@ class Wire:
 
     def sync(self):
         if not self.error:
-            try:
-                self.request('display', 'sync', 'sync')
-            except BrokenPipeError:  # the reason is still to read
-                pass
+            self.request('display', 'sync', 'sync')
             self.session.wait(lambda: self.error or any(e.startswith('sync.') for e in self.events), 'the answer to a sync')
             self.events = [e for e in self.events if not e.startswith('sync.')]
 

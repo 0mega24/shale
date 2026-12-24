@@ -442,7 +442,7 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel);
 struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok);
 void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel);
-bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
+void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
 
 /* window_effects.c */
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);

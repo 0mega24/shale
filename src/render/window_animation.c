@@ -165,12 +165,6 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	}
 }
 
-static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
-	(void)sx;
-	(void)sy;
-	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
-}
-
 /* The scene surface helper installs one hook on every surface buffer. */
 static wlr_scene_buffer_point_accepts_input_func_t layer_surface_accepts_input;
 
@@ -223,9 +217,11 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 	bool done;
 	double eased = anim_eased(anim, now, &done);
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		float opacity = (float)anim_frame_opacity(anim, eased, done);
+		struct shale_opacity ctx = {
+		    .opacity = (float)anim_frame_opacity(anim, eased, done),
+		};
 		wlr_scene_node_for_each_buffer(&surface->scene_layer_surface->tree->node,
-					       set_layer_buffer_opacity, &opacity);
+					       shale_opacity_set_buffer, &ctx);
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
@@ -262,6 +258,7 @@ void shale_layer_animation_apply(struct shale_layer_surface *surface) {
 struct shale_close_snapshot_buffer {
 	struct wlr_scene_buffer *node;
 	struct wlr_box orig; /* snapshot-relative geometry */
+	float opacity;	     /* at the start, with the alpha of the client */
 };
 
 struct shale_close_snapshot {
@@ -319,6 +316,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 
 	struct shale_close_snapshot_buffer *rec = &snap->buffers[snap->buffer_count++];
 	rec->node = copy;
+	rec->opacity = buffer->opacity;
 	rec->orig = (struct wlr_box){
 	    .x = relative_x,
 	    .y = relative_y,
@@ -335,7 +333,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 				      double opacity_to, uint32_t duration_ms,
 				      struct shale_curve curve) {
 	if (server == NULL || parent == NULL || source_root == NULL || tracks == 0 ||
-	    duration_ms == 0) {
+	    duration_ms == 0 || opacity_from <= 0) {
 		return false;
 	}
 	struct shale_close_snapshot *snap = shale_xcalloc(1, sizeof(*snap));
@@ -394,9 +392,12 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 	double eased = anim_eased(anim, now, &done);
 
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		float opacity = (float)anim_frame_opacity(anim, eased, done);
-		wlr_scene_node_for_each_buffer(&snap->tree->node, set_layer_buffer_opacity,
-					       &opacity);
+		double part = anim_frame_opacity(anim, eased, done) / anim->opacity_from;
+		for (int i = 0; i < snap->buffer_count; i++) {
+			struct shale_close_snapshot_buffer *rec = &snap->buffers[i];
+			wlr_scene_buffer_set_opacity(
+			    rec->node, (float)clamp_double(rec->opacity * part, 0.0, 1.0));
+		}
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
@@ -598,13 +599,17 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 	if (spec.duration_ms == 0 || tracks == 0) {
 		return;
 	}
+	bool returns = shale_toplevel_hiding(toplevel); /* it goes on from what is drawn */
+	double opacity = returns ? shale_toplevel_render_opacity(toplevel) : spec.opacity_from;
+	struct wlr_box box = returns ? shale_toplevel_current_animated_box(toplevel, target)
+				     : shale_anim_scaled_offset_box(target, &spec);
 	struct shale_animation_state *anim = replace_animation(toplevel, &spec, tracks, target);
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
-		anim->opacity_from = spec.opacity_from;
+		anim->opacity_from = opacity;
 		anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	}
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
-		anim->box_from = shale_anim_scaled_offset_box(target, &spec);
+		anim->box_from = box;
 		anim->box_to = target;
 	}
 	shale_animation_kick(toplevel->server);
@@ -644,13 +649,13 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 /* Capture retained content before unmap tears down the live scene. */
-bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
+void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	if (toplevel->scene_tree == NULL || toplevel->slide.active) {
-		return false; /* its picture would stand still in the swipe */
+		return; /* its picture would stand still in the swipe */
 	}
 	struct shale_anim_kind_spec spec = shale_animation_resolve(SHALE_ANIM_KIND_CLOSE, toplevel);
 	if (spec.duration_ms == 0 || spec.tracks == 0) {
-		return false;
+		return;
 	}
 	uint32_t tracks = spec.tracks;
 	bool have_box;
@@ -662,8 +667,8 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	struct wlr_box content_to = (tracks & SHALE_ANIM_TRACK_SCALE)
 					? shale_anim_scaled_offset_box(content_from, &spec)
 					: content_from;
-	double opacity_from = shale_toplevel_effective_opacity(toplevel);
-	return shale_scene_start_close_snapshot(
+	double opacity_from = shale_toplevel_render_opacity(toplevel);
+	shale_scene_start_close_snapshot(
 	    toplevel->server, shale_fx_layer(toplevel->server, SHALE_FX_FADE),
 	    &toplevel->scene_tree->node, content_from, content_to, tracks, opacity_from,
 	    spec.opacity_to, spec.duration_ms, spec.curve);
@@ -689,15 +694,17 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 		}
 		return;
 	}
+	double opacity = shale_toplevel_render_opacity(toplevel);
+	struct wlr_box box = shale_toplevel_current_animated_box(toplevel, target);
 	struct shale_animation_state *anim = replace_animation(toplevel, &spec, tracks, target);
 	anim->on_complete = on_complete;
 	anim->on_complete_data = user_data;
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
-		anim->opacity_from = shale_toplevel_effective_opacity(toplevel);
+		anim->opacity_from = opacity;
 		anim->opacity_to = spec.opacity_to;
 	}
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
-		anim->box_from = target;
+		anim->box_from = box;
 		anim->box_to = shale_anim_scaled_offset_box(target, &spec);
 	}
 	shale_animation_kick(toplevel->server);

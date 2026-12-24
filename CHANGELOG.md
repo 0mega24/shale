@@ -183,6 +183,12 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Lua: `io.output` with a pipe is an error in a call, as `io.input` is, and a `dofile` that breaks in a call is in the list of config errors.
 - The event stream and the answers of `shalec` show a broken title with the same text.
 - A menu that was moved to stay on the monitor goes back to its place when its window moves away from the edge.
+- A window that its program hides and shows again starts from nothing: it is not still minimized, a dialog does not slide in from its old place,
+  its menus show also when it was a column out of view, and it has no effect of the rule for its old name.
+- A minimized window that `node -g hidden=off` shows can be minimized again, and its program knows that it is seen.
+- An X11 window in the scratchpad that asks for another place keeps the one that shale shows, so its menus open there.
+- A window that closes, or a workspace that goes or comes in the middle of a fade, goes on from what is seen. It was at full opacity for a moment.
+- `node -k` ends a window whose process is gone or in a container. Before, it stayed, unseen and with the focus.
 
 ### Security
 

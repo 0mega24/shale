@@ -33,6 +33,7 @@ HARMLESS = ('ext_idle_notifier_v1', 'org_kde_kwin_server_decoration_manager', 'w
             'zwp_idle_inhibit_manager_v1', 'zwp_keyboard_shortcuts_inhibit_manager_v1', 'zwp_linux_dmabuf_v1', 'zwp_pointer_constraints_v1',
             'zwp_pointer_gestures_v1', 'zwp_primary_selection_device_manager_v1', 'zwp_relative_pointer_manager_v1', 'zwp_tablet_manager_v2',
             'zwp_text_input_manager_v3', 'zxdg_decoration_manager_v1', 'zxdg_exporter_v2', 'zxdg_importer_v2', 'zxdg_output_manager_v1')
+GONE = '{0}.attach null 0 0; {0}.commit; {0}.top.set_app_id {1}'  # its client takes it off the monitor, and shows it again later
 DIALOG = 'bind m xdg_wm_dialog_v1; m.get_xdg_dialog d a.top'
 BEHIND = 'window b; buffer r 1280 1024 ffff0000; b.attach r 0 0; b.damage 0 0 1280 1024; b.commit; node a -t floating'
 EDGE = ('wm.create_positioner q; q.set_size 240 160; q.set_anchor_rect 1268 708 8 8; q.set_anchor 8; q.set_gravity 8; '
@@ -248,6 +249,13 @@ WINDOWS = [
      'float.top.set_maximized; show float; is float state floating; expect float.top.configure * * 4'),
     ('minimize', 'a.top.set_minimized; is a visible False; ipc subspace -f other; ipc subspace -f home; '
      'is a visible False; node a -f; is a visible True'),
+    ('a minimized window that comes again, and does not get the focus', 'a.top.set_minimized; expect a.top.configure * * *9; '
+     f'ipc rule -a b workspace=side; {GONE.format("a", "b")}; drop; show a; settle; none a.top.configure * * *9; is b visible True; a.top.set_minimized; '
+     'is b visible False; unrule'),
+    ('a minimized window that a command shows, without the focus', 'window b; a.top.set_minimized; expect a.top.configure * * *9; node a -g hidden=off; '
+     'expect a.top.configure * * *8; is b focused True; a.top.set_minimized; is a visible False'),
+    ('a window that comes again has no effect of its old rule', f'ipc rule -a b opacity=0.5; {GONE.format("a", "b")}; show a; '
+     f'color b 500 280 40 40 404040; {GONE.format("a", "a")}; show a; color a 500 280 40 40 808080; unrule'),
     ('a taskbar maximizes a tile, which has its space again under its fullscreen (shale-4lg3)', f'{TOPLEVEL}; window b; '
      'node a -f; keep b; $t.set_maximized; moved b; a.top.set_fullscreen null; $t.unset_maximized; back b; '
      'a.top.unset_fullscreen; back b'),
@@ -255,6 +263,7 @@ WINDOWS = [
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
     ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '
      'node a -g locked=off; $t.close; expect a.top.close'),
+    ('a kill of a window whose process is gone', 'orphan b; node b -k; box a 0 0 1280 720; is a focused True'),
     # a child floats. GTK gives a parent of another process just after the first frame, or later
     ('a child', f'{NEW}; {CHILD}; show b 80 60; box b 600 330 80 60; is b state floating; is b focused True'),
     ('a parent just after the first frame', f'{NEW}; show b 80 60; {CHILD}; {FLOATS}'),
@@ -311,6 +320,9 @@ WINDOWS = [
     *[(f'a window moves with a popup of version {version}: {what}', f'node a -t floating; {EDGE}; surface c; bind old xdg_wm_base 0 {version}; '
        f'old.get_xdg_surface c.xdg c; c.xdg.get_popup c.pop a.xdg q; show c 240 160; drop; node a -v 100 0; settle; {see}')
       for version, what, see in ((2, 'it gets one size only', 'none c.pop.configure'), (3, 'it gets its place again', 'expect c.pop.configure * * 240 160'))],
+    ('a column that was out of view is a dialog now, and has a menu', f'ipc subspace -l scroll; window b; window c; is a visible False; {GONE.format("a", "a")}; '
+     f'a.top.set_parent c.top; show a 80 60; {CORNER}; popup n a k 40 40; buffer red 40 40 ffff0000; n.attach red 0 0; n.damage 0 0 40 40; n.commit; '
+     'color a 4 4 30 30 ff0000; ipc subspace -l tiled'),
     # the content in its box
     *[(f'{state}: the content keeps its size, and a float takes it', f'node a -t {state}; a.commit; '
        'buffer shade 340 220 ff00ff00; a.xdg.set_window_geometry 20 20 300 180; bind c wl_subcompositor; surface b; '
@@ -386,7 +398,7 @@ WINDOWS = [
     ('a client does not close', 'ipc node -c; expect a.top.close; is a visible True'),
 ]
 
-# An animation of ten minutes. The clock of the shim ends it (fake_input.c).
+# An animation of ten minutes, and a fade of a hundred, whose color stays the same for 6 s. The clock of the shim ends them (fake_input.c).
 SLOW = 'bind s wl_seat; s.get_pointer p; ipc config animation.profile slow; {0}; ipc config animation.profile none; drop'
 FRAME = '{0}.frame done; {0}.damage 0 0 9 9; {0}.commit; expect done.done *'  # until then a commit shows it at full size
 LATER = 'fake clock 601; ' + FRAME
@@ -394,9 +406,20 @@ ANIMATIONS = [
     ('a window opens: only its content takes the pointer (shale-cb2)', SLOW.format('window b 100 100') + '; '
      'to b 180 200; none p.*; to b 320 360; expect p.enter * b * *; ' + LATER.format('b') + '; press; release; '
      'expect p.button * * 272 1; expect p.button * * 272 0; none p.leave'),
+    ('a dialog that moved and comes again opens at its place', f'{NEW}; b.top.set_min_size 80 60; b.top.set_max_size 80 60; show b 80 60; to a 10 10; node b -v 300 100; '
+     f'color b 0 0 80 60 808080; {GONE.format("b", "b")}; ' + SLOW.format('show b 80 60') + '; box b 600 330 80 60; color b 300 100 80 60 000000'),
+    ('a window closes while it fades in: it goes on from there, with the alpha of its client', f'node a -w other; {NEW}; bind m wp_alpha_modifier_v1; '
+     'm.get_surface s b; s.set_multiplier 2147483647; ipc config animation.profile fades; show b; color a 500 280 40 40 131313; b.top.destroy; settle; '
+     'color a 500 280 40 40 131313; fake clock 6001; color a 500 280 40 40 000000; ipc config animation.profile none'),
+    ('a workspace that goes and comes in the middle of its fade', 'ipc subspace -f other; ipc config animation.profile fades; ipc subspace -f home; '
+     'color a 500 280 40 40 262626; ipc subspace -f other; settle; color a 500 280 40 40 262626; ipc subspace -f home; settle; '
+     'color a 500 280 40 40 262626; fake clock 6001; color a 500 280 40 40 808080; ipc config animation.profile none'),
     ('a bar opens: a point in the picture is that point in the bar (shale-g5c)', SLOW.format('bar bar') + '; '
      + FRAME.format('bar') + '; move 640 20; expect p.enter * bar 640.* 20.*; move 330 12; expect p.motion * [12]?.* [45].*; press; release; '
      'expect p.button * * 272 1'),
+    ('a bar fades in to the alpha of its client', 'surface bar; bind layers zwlr_layer_shell_v1; layers.get_layer_surface bar.xdg bar null 2 bar; '
+     'bar.xdg.set_size 0 40; bar.xdg.set_anchor 13; bind m wp_alpha_modifier_v1; m.get_surface s bar; s.set_multiplier 2147483647; node a -w other; '
+     'ipc config animation.profile fades; show bar 1280 40; fake clock 6001; color a 100 10 20 20 404040; ipc config animation.profile none'),
     ('another bar moves one that opens (shale-agg)', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
      + '; move 100 60; expect p.enter * bar 100.0 20.0; move 100 20; expect p.enter * push 100.0 20.0'),
     ('a change of the settings keeps the layout that the user chose, while there is one with this number', 'bind s wl_seat; s.get_keyboard k; '
@@ -432,7 +455,7 @@ class Table(Stage):
     def color(self, name, x, y, width, height, want):
         """A part of the first monitor, counted from the corner of a window."""
         area = self.in_buffer('HEADLESS-1', *self.at(name, int(x), int(y)), int(width), int(height))
-        self.until(lambda: self.look('HEADLESS-1', *area) == want, lambda: f'{want} in {name}: {self.windows()[name]}')
+        self.until(lambda: self.look('HEADLESS-1', *area) == want, lambda: f'{want} in {name}, not {self.look("HEADLESS-1", *area)}: {self.windows()[name]}')
 
     def around(self, name, color):
         """The shadow that a client draws around its window is cut off."""
@@ -499,6 +522,21 @@ class Table(Stage):
         """The last rule goes."""
         self.ipc('rule', '-r', self.ipc('rule', '-l').splitlines()[-1].split(':')[0])
 
+    def orphan(self, name):
+        """A window whose client got its connection from a process that has ended."""
+        connect = socket.socket.connect
+
+        def by_another(*args):
+            if (child := os.fork()) == 0:
+                connect(*args)
+                os._exit(0)
+            os.waitpid(child, 0)
+        socket.socket.connect = by_another
+        try:
+            Wire(self)('window', name)
+        finally:
+            socket.socket.connect = connect
+
     def ran(self):
         """The command of the binding."""
         self.wait(lambda: self.bound, 'the command of the binding')
@@ -542,7 +580,9 @@ def main():
     with Table('for _, name in ipairs{"home", "other", "spare"} do workspace(name, {"HEADLESS-1"}) end\n'
                'workspace("side", {"HEADLESS-2"}) workspace("new", {"any"})\n'
                'rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {hidden = true})\nprofile("slow", {open = {duration_ms = 600000, '
-               'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}})\n') as stage:
+               'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}, geometry = {duration_ms = 600000, tracks = {"scale"}}})\n'
+               'local function fade(from) return {duration_ms = 6000000, tracks = {"opacity"}, opacity_from = from, curve = "linear"} end\n'
+               'profile("fades", {open = fade(0.3), show = fade(0.3), hide = fade(1), close = fade(1)})\n') as stage:
         write_cursor_theme(stage.path/'data/icons/squares/cursors', (24, 48))
         stage.named['hand'] = stage.hand
         failed = []

@@ -58,6 +58,8 @@ ROWS = [
     # The launcher must not give the keyboard back to a menu that closed (shale-wkqx): the sanitizer build finds the read.
     ('a menu closes while a launcher has the keyboard', 'ipc rule -a M focus=on; menu x M; pause .3; w: layer L top 32 exclusive; x: close M; '
      'pause .3; w: close L'),
+    ('it asks for a box in the scratchpad, and keeps its own', 'x: open P; focus P; ipc scratchpad move pad; ipc scratchpad toggle pad; '
+     'x: box P 10 20 300 200; pause .3; move 700 400; click; gets P 378 218; x: close P'),
     ('X dies with a click that waits', 'w: open W; x: open P; x: open Q; node P -s Q; to P 50 50; click; gets P 48 48; x stop; '
      'node P -s Q; to P 50 50; click; kill_x; gone P; gone Q; to W 50 50; click; gets W'),
 ]
