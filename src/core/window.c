@@ -669,15 +669,29 @@ static void put_in_cell(struct shale_model *model, shale_id window_id, shale_id 
 	}
 }
 
+static bool cell_is_chosen(const struct shale_model *model, shale_id subspace, shale_id cell) {
+	struct shale_part part = shale_subspace_find_chosen(model, subspace);
+	return part.kind != SHALE_PART_SPACE && part.node == cell;
+}
+
+/* The next window still goes to the same one, also in its other cell. */
 static void swap_cells(struct shale_model *model, struct shale_node *a, struct shale_node *b) {
 	shale_id subspace_a = shale_node_find_subspace(model, a->id)->id;
 	shale_id subspace_b = shale_node_find_subspace(model, b->id)->id;
+	bool chosen_a = cell_is_chosen(model, subspace_a, a->id);
+	bool chosen_b = cell_is_chosen(model, subspace_b, b->id);
 	shale_id window = a->window;
 	bool waits = a->waits;
 	a->waits = b->waits;
 	b->waits = waits;
 	put_in_cell(model, b->window, a->id, subspace_a);
 	put_in_cell(model, window, b->id, subspace_b);
+	if (chosen_a) {
+		shale_subspace_find(model, subspace_b)->cell = b->id;
+	}
+	if (chosen_b) {
+		shale_subspace_find(model, subspace_a)->cell = a->id;
+	}
 }
 
 bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second) {

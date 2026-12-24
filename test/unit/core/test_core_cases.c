@@ -536,6 +536,19 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
     {"windows go round through it", "one", "open a; empty stay; open b; circulate forward",
      "primary 1: a 0,300 500x300, *b 500,0 500x600, -0,0 500x300"},
+
+    /* the next window goes to the one with the focus, also when that one has another cell */
+    {"after a swap", "one", "open a; open b; open c; swap a c; open d",
+     "primary 1: a 500,300 500x300, b 500,0 500x300, c 0,0 500x300, *d 0,300 500x300"},
+    {"after a swap with a window of another workspace", "desktop",
+     "show 4; open b 4/secondary; open c 4/secondary; open a; swap a b; open d",
+     "primary 4: b 0,0 1000x600; secondary 4: c 1500,0 500x600, a 1000,0 500x300, *d 1000,300 "
+     "500x300; reference 4"},
+    {"after a round", "one", "open a; open b; open c; focus a; circulate forward; open d",
+     "primary 1: a 500,0 250x300, b 500,300 500x300, c 0,0 500x600, *d 750,0 250x300"},
+    {"a chosen space stays where it is", "one",
+     "open a; open b; preselect a west 0.3; choose +a; swap a b; chosen +b",
+     "primary 1: a 500,0 500x600, *b 150,0 350x600"},
     {"it needs room", "small", "open a; empty stay; empty stay; refused empty stay",
      "primary 1: *a 0,0 100x100, -0,100 100x100, -100,0 100x200"},
     {"but not in a preselected space", "small",
