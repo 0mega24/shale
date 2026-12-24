@@ -99,6 +99,7 @@ struct shale_layer_surface {
 
 	struct shale_animation_state anim;
 	char animation_profile_override[64];
+	bool unmapping;
 	bool arrangement_cached;
 	struct wlr_layer_surface_v1_state cached_arrangement;
 	struct wlr_output *cached_output;

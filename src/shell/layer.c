@@ -314,6 +314,7 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 	wl_list_for_each(surface, &server->layer_surfaces, link) {
 		if ((surface->layer_surface->current.exclusive_zone > 0) != reserving ||
 		    !layer_matches(surface, layer) || !surface->layer_surface->initialized ||
+		    surface->unmapping ||
 		    output_for_layer_surface(server, surface->layer_surface) != output) {
 			continue;
 		}
@@ -477,7 +478,10 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 		shale_fx_blur_output_dirty(output);
 	}
 	restore_layer_focus(surface);
+	/* wlroots forgets what it sends to this one now, and an answer to that ends the client. */
+	surface->unmapping = true;
 	shale_layer_configure_all(surface->server);
+	surface->unmapping = false;
 }
 
 static void layer_surface_destroy(struct wl_listener *listener, void *data) {
