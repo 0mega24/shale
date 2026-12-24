@@ -41,12 +41,12 @@ def text(value):
 
 
 class Wire:
-    def __init__(self, session):
+    def __init__(self, session, path=None):
         self.session = session
         self.names, self.objects, self.last = {'display': 1}, {1: ('display', 'wl_display', 1)}, 1
         self.data, self.fds, self.events, self.globals, self.error, self.kept = b'', [], [], {}, None, {}
         self.socket = socket.socket(socket.AF_UNIX)
-        self.socket.connect(str(session.path/session.env['WAYLAND_DISPLAY']))
+        self.socket.connect(str(path or session.path/session.env['WAYLAND_DISPLAY']))
         session.watch(self.socket, self.read)
         self('display.get_registry', 'registry')
 
@@ -252,11 +252,11 @@ class Wire:
         self(f'{name}.xdg.get_popup', f'{name}.pop', f'{parent}.xdg', positioner)
         self.show(name, width, height)
 
-    def bar(self, name, height='40'):
+    def bar(self, name, height='40', layer='2'):
         """A layer surface at the top of the first monitor, with space of its own."""
         self.surface(name)
         self.bind('layers', 'zwlr_layer_shell_v1')
-        self('layers.get_layer_surface', f'{name}.xdg', name, 'null', '2', name)
+        self('layers.get_layer_surface', f'{name}.xdg', name, 'null', layer, name)
         self(f'{name}.xdg.set_size', '0', height)
         self(f'{name}.xdg.set_anchor', str(1 | 4 | 8))
         self(f'{name}.xdg.set_exclusive_zone', height)

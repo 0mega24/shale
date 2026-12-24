@@ -11,10 +11,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Failed, Session  # noqa: E402
+from session import HANG, Failed, Session  # noqa: E402
 
-# As fake_edid.so reads them: port, make, model, serial.
-MONITORS = {'laptop': 'eDP-1 Acme Panel 1', 'desk': 'DP-1 Acme Desk 2', 'side': 'DP-2 Acme Side 3', 'tv': 'HDMI-A-1 Acme Wall 4',
+# As fake_edid.so reads them: port, make, model, serial. Two are of one model.
+MONITORS = {'laptop': 'eDP-1 Acme Panel 1', 'desk': 'DP-1 Acme Desk 2', 'side': 'DP-2 Acme Desk 3', 'tv': 'HDMI-A-1 Acme Wall 4',
             'beam': 'DP-9 Acme Beam 5'}  # no line names the last one, so it is blank
 HERE = {'laptop': '1280x720 1 0,0', 'desk': '1920x1080 1 1280,0', 'side': '1280x720 1.25 3200,0', 'tv': '1920x1080 1.5 0,720'}
 OTHER = {'laptop': '1280x720 1 0,0', 'desk': '1280x720 1 1280,0', 'side': '1920x1200 1 2560,0', 'tv': '1280x1024 1 0,720'}
@@ -327,11 +327,13 @@ ALONE = [
 ]
 
 
-def compare(real, reference):
-    end = time.monotonic() + 1.5
+def compare(real, reference, *but):
+    """What stays wrong, without the lines that have one of these words."""
+    end = time.monotonic() + HANG
     while True:
         got, want = real.says(), reference.says()
         wrong = [f'{key}: {got.get(key, "-")}, not {want.get(key, "-")}' for key in sorted(got | want) if got.get(key, '-') != want.get(key, '-')]
+        wrong = [line for line in wrong if not any(word in line for word in but)]
         if not wrong or time.monotonic() > end:
             return wrong
 
@@ -427,9 +429,8 @@ class Walk:
 
     def same(self):
         self.do(f'show laptop/mail; {HOME}')
-        wrong = compare(*self.sessions)
         # The port can be another one, and a monitor that had the focus for a moment raised a window.
-        if wrong := [line for line in wrong if '.connector' not in line and '.stack' not in line]:
+        if wrong := compare(*self.sessions, '.connector', '.stack'):
             raise AssertionError('\n    '.join(wrong))
 
 

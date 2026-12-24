@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* LD_PRELOAD shim for xwayland_wake.sh. A reply or a flush of wlroots moves X events from
+/* LD_PRELOAD shim for the test xwayland_wake. A reply or a flush of wlroots moves X events from
  * the socket to the queue of xcb only when the timing is bad; this shim does it each time, twice:
  * - After the xwm has read a map or configure request, one round trip brings the events of the
  *   answer (MapNotify, WL_SURFACE_SERIAL, ConfigureNotify) to the queue.

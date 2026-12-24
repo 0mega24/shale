@@ -114,12 +114,11 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `parts_monitor`, `parts_workspaces`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
-- `multimonitor`, `three_monitor`;
+- `monitors` (`test/contract/monitors.py`): workspaces and the focus on several monitors, which go and come back, and new
+  lines in `init.lua`. The words of a row are those of `commands`;
 - `replug` (`test/contract/replug.py`): four monitors with windows of each kind go and come back. A second session gets the
   same steps of a user and no dock, and at the end of a row both have the same state in the event stream. With a seed the
   steps are random: `replug.py 7 25` is seed 7 with 25 rounds;
-- `floating_close`, `exit_check`;
 - `commands`: what shale promises a script. A row is commands with their answer, the tree afterwards as a picture
   (`a|(b/c)`), the focus, the place and flags of a window, and the error of a mistake. Names stand for ids;
 - `config_lines`, `config_files`, `config_random` (`test/contract/config_file.py`): what shale promises about `init.lua`.
@@ -130,7 +129,8 @@ When `wayland-client` is available, Meson registers:
 - `repeat`: a binding that repeats while its key is held, one row for each option and each end. An idle timer of
   shale is the clock, so a late machine changes nothing;
 - `capture_hidden`: a captured window goes on when it is hidden, in each way that takes its monitor away;
-- `capture`, `security_context`;
+- `capture`: a capture of a still monitor and of a hidden window, and its end;
+- `blur_cache`: what draws the blur of the background again, and what does not;
 - `preview`: a hidden window draws only while the Overview or a recording asks for it;
 - `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
   steps and the command that repeats it. The rules that hold after each step are at the top of the file;
@@ -141,16 +141,13 @@ When `wayland-client` is available, Meson registers:
   `test/support/monitor_memory.c` tells the test where the pixels are that a monitor shows;
 - `input_TABLE` for each table of `test/contract/input.py`: what each client gets from the pointer, the keyboard, a
   touch panel, a pen, a touchpad and a drag. A row is a name, the steps and the events. A new case is a new row;
-- `layer_shell`, `cli`.
+- `cli`: the command lines, and what `shalec` makes of an answer.
 
-Every registered contract script that starts `shale` ends with
-`shale_stop_and_check` (`test/support/lib.sh`). It sends `shalec wm -q`, waits
-a bounded time (`SHALE_EXIT_TIMEOUT`, default 10 s) and fails on a timeout, a
-death by signal or a non-zero exit status, then prints the last 50 log lines.
-`exit_check` proves this with `test/support/exit_fixture.sh`, which
-aborts or hangs after a real shale exits.
+A test is Python on `test/support/session.py`: one headless shale with its clients. At the end the session sends
+`wm -q`. A timeout, a death by signal or another exit status fails the test and prints the end of the log. `timeout` proves
+this, and that a test that is killed leaves no process behind.
 
-The shell and the Python sessions set `SHALE_CHECK_MODEL=1`. Shale then runs `shale_model_check` after each
+A session sets `SHALE_CHECK_MODEL=1`. Shale then runs `shale_model_check` after each
 IPC command, and after each turn of the event loop it looks for a change of a
 [state record](architecture.md#state-records) that nobody marked. It logs the first broken link or the
 changed field, and aborts.
@@ -160,20 +157,10 @@ Software GLES can be enabled with
 deny device access or local Wayland peer credentials. This is still the SceneFX
 GLES renderer, and does not substitute for DRM or physical-input acceptance.
 
-When XCB is available, `xwayland` is registered; it also needs a usable
+When XCB is available, `xwayland_PART` is registered; it also needs a usable
 Xwayland executable/runtime.
 Test binaries are supplied through `SHALE_BIN`, `SHALEC_BIN` and the relevant
 client environment variables by Meson.
-
-The main contract sources the fragments in `test/contract/parts/` in a deliberate
-order. Each fragment shares shell globals and accumulated state. Workspace
-checks follow ordinary subjects. A failure in this
-parent suite does not imply that all fragments failed, but also cannot certify
-the whole suite as passing.
-
-Current scripts primarily assert IPC replies; TD-10 requires asserting the
-compositor's own clean exit. Do not infer teardown correctness from `wm -q`
-success alone.
 
 ## Manual helpers
 
@@ -222,19 +209,18 @@ hardware requirement from an old methodology page.
 
 The all-58 pass registers 17 unit and 62 contract tests; all 79 pass. Completion evidence records the exact command, source/test hashes and dependency identities. The [protocol catalogue](wayland-protocols.md) lists the state of every entry; remaining acceptance is separate from executed checks. The suite includes actual clients and composed captures, synthetic tablet/lease tests and a render-node DRM timeline test; it does not provide physical KMS, NVIDIA, tablet/touchpad, VR or portal/PipeWire acceptance.
 
-## Timing baseline — 2026-12-08
+## Timing baseline — 2026-12-23
 
-A 32-core dev machine, `make test`. Unit: 30 tests, 5.0 s wall, 8.7 s summed. Contract: 96 tests, 23.7 s wall, 176.6 s summed. Wall time runs from the first start to the last end of the suite. Two tests report SKIP.
+A 16-core dev machine, `make test-contract`: 113 tests, 50 to 52 s wall, 644 to 679 s summed. Wall time runs from the first start to the last end of the suite.
 
 | Test | Seconds |
 |---|---|
-| contract - shale:screenshot | 20.8 |
-| contract - shale:x11_overlay_menu | 10.5 |
-| contract - shale:x11_overlay | 10.4 |
-| contract - shale:x11_tool | 7.1 |
-| contract - shale:wayland_content-crop | 3.7 |
-| contract - shale:exit_check | 3.6 |
-| contract - shale:parts_monitor | 3.3 |
-| contract - shale:wayland_transient-animated | 3.3 |
+| contract - shale:other_monitors | 24 |
+| contract - shale:commands | 24 |
+| contract - shale:zoom | 20 |
+| contract - shale:input_follow_4 | 20 |
+| contract - shale:monitors | 18 |
+| contract - shale:replug | 16 |
+| contract - shale:blur_cache | 15 |
 
 Command (reads names and durations only): `python3 -c 'import json;rows=sorted((json.loads(l) for l in open("build-nix/meson-logs/testlog.json") if l.strip()),key=lambda r:-r["duration"]);print("\n".join("| %s | %.1f |"%(r["name"],r["duration"]) for r in rows[:10]))'`

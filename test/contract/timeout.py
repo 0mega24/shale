@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """A test that Meson ends on its timeout, and a test that fails, leave no process behind. Each row is one harness
-in a child process, with a shale that works, or one that hangs and so takes no SIGTERM."""
+in a child process, with a shale that works, or one that hangs and so takes no SIGTERM. And a test is red when only the end
+of shale is wrong."""
 import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -13,6 +15,8 @@ from session import HANG, own_processes  # noqa: E402
 
 ROWS = [(harness, shale, end) for harness in ('session', 'desktop_session')
         for shale in ('works', 'hangs') for end in ('timeout', 'fails')]
+HANGS = 'exec sleep 60'
+ENDS = {'exec true': None, 'kill -ABRT $$': 'shale ended with status -6', 'exit 3': 'shale ended with status 3', HANGS: 'TimeoutExpired'}
 
 
 def child(harness, shale, end):
@@ -47,8 +51,16 @@ def meson_ends(process):
         process.wait()
 
 
+def quits(command):
+    import session
+    with session.Session():
+        if command == HANGS:  # the others end by themselves, an abort only after its core dump
+            session.HANG = .5
+
+
 if sys.argv[1:]:
-    child(*sys.argv[1:])
+    child(*sys.argv[1:]) if sys.argv[1] != 'quits' else quits(sys.argv[2])
+    sys.exit()
 failed = []
 for row in ROWS:
     process = subprocess.Popen([sys.executable, __file__, *row], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -64,4 +76,12 @@ for row in ROWS:
         failed.append(f'{", ".join(row)}: {sorted(left().values())} left')
         for pid in left():
             os.kill(pid, signal.SIGKILL)
+with tempfile.TemporaryDirectory() as directory:
+    shale = Path(directory, 'shale')
+    for command, want in ENDS.items():
+        shale.write_text(f'#!/bin/sh\n"{os.environ["SHALE_BIN"]}" "$@"\n{command}\n')
+        shale.chmod(0o755)
+        done = subprocess.run([sys.executable, __file__, 'quits', command], env=os.environ | {'SHALE_BIN': str(shale)}, stderr=subprocess.PIPE, text=True)
+        if (done.returncode != 0) != bool(want) or (want or '') not in done.stderr or bool(want) != ('the end of the shale log' in done.stderr):
+            failed.append(f'shale, then {command}: status {done.returncode}, {done.stderr[-500:]}')
 assert not failed, '\n'.join(failed)
