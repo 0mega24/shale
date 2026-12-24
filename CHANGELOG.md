@@ -161,6 +161,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   or hangs over its edge below a fullscreen window.
 - A monitor that cannot light up, for example after a reset of the GPU while it was dark, does so with the new renderer or with a later input.
 - A picture shows no line of a private window under a half-transparent border at a scale that is not whole.
+- A recording shows a new `blur.*` setting also behind a window with `capture = false`. It kept the old blur until something moved there.
 - Under a lock no frame draws a window: at a scale that is not whole, the last row and column could show one for a moment.
 - The idle dim and the dark of the Overview reach over the last row and column of a scaled monitor.
 - At a scale that does not divide the monitor, its windows keep their blur when the monitor beside it has one too.

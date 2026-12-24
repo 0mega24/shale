@@ -970,6 +970,10 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 	show_region(&plan, picture->region);
 	find_needs(&plan);
 	pixman_region32_union(changed, changed, &ring->current);
+	/* A new setting makes a blur other than it was, and nothing below it changed. */
+	wl_list_for_each(kept, &output->kept, link) {
+		pixman_region32_union(changed, changed, &kept->pending);
+	}
 	pixman_region32_intersect(changed, changed, &region);
 	pixman_region32_subtract(&output->region, &region, &output->region);
 	pixman_region32_union(changed, changed, &output->region);
