@@ -203,13 +203,22 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		wlr_output_state_set_mode(&state, mode);
 	}
 
-	wlr_output_commit_state(wlr_output, &state);
+	bool lit = wlr_output_commit_state(wlr_output, &state);
 	wlr_output_state_finish(&state);
 
 	struct shale_output *output = shale_xcalloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
 	output->zoom = output->zoom_to = 1;
+	if (!lit) { /* no renderer after a reset of the GPU, or the kernel refuses */
+		output->wake_failed = true;
+		output->wake_tried_ms = shale_now_msec();
+		if (mode != NULL) { /* it cannot light up without one */
+			output->wake_width = mode->width;
+			output->wake_height = mode->height;
+			output->wake_refresh_mhz = mode->refresh;
+		}
+	}
 
 	shale_output_frame_init(output);
 
