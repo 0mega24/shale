@@ -14,8 +14,7 @@ CONFIG = f'''config{{["animation.profile"] = "default", ["overview.min_scale"] =
 workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-1"}})
 '''
 # The window (gtk: it draws in a subsurface), the backdrop (#000000FF covers the window), and the workspace that shows.
-CASES = [(kind, dim, shown) for kind in ('', 'gtk') for dim, shown in (('#000000A0', 'one'), ('#000000FF', 'one'), ('#000000A0', 'two'))
-         if not (kind and shown == 'two')]
+CASES = [(kind, dim, shown) for kind in ('', 'gtk') for dim, shown in (('#000000A0', 'one'), ('#000000FF', 'one'), ('#000000A0', 'two'))]
 
 
 def wrong(stage, blinks):
