@@ -262,12 +262,6 @@ void wlr_scene_blur_set_transparency_mask_source(struct wlr_scene_blur *blur,
 	fx_rect_hand_over(fx);
 }
 
-struct wlr_scene_buffer *
-wlr_scene_blur_get_transparency_mask_source(const struct wlr_scene_blur *blur) {
-	const struct fx_rect *fx = fx_rect_get(blur);
-	return fx != NULL ? fx->mask : NULL;
-}
-
 struct wlr_scene_optimized_blur *wlr_scene_optimized_blur_create(struct wlr_scene_tree *parent,
 								 int width, int height) {
 	return create(parent, (struct wlr_box){.width = width, .height = height}, FX_BACKGROUND,

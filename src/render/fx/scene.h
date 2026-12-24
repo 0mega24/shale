@@ -155,8 +155,6 @@ void wlr_scene_blur_set_should_only_blur_bottom_layer(struct wlr_scene_blur *blu
 /* The blur shows only where this buffer is not fully transparent. NULL: everywhere. */
 void wlr_scene_blur_set_transparency_mask_source(struct wlr_scene_blur *blur,
 						 struct wlr_scene_buffer *mask);
-struct wlr_scene_buffer *
-wlr_scene_blur_get_transparency_mask_source(const struct wlr_scene_blur *blur);
 
 struct wlr_scene_optimized_blur *wlr_scene_optimized_blur_create(struct wlr_scene_tree *parent,
 								 int width, int height);
@@ -166,6 +164,8 @@ void wlr_scene_optimized_blur_mark_dirty(struct wlr_scene_optimized_blur *blur);
 
 /* How large the blur is; the settings and the strength count in it. */
 int blur_data_calc_size(const struct blur_data *data);
+/* The kernel at this strength, from 0 to 1. */
+struct blur_data fx_blur_strength(const struct blur_data *data, float strength);
 /* How many pixels of the screen the kernel reaches at most. */
 int fx_blur_reach(const struct blur_data *kernel);
 /* One kernel for all scenes. */

@@ -19,7 +19,6 @@
  * 6. Two private fields: what of a node is visible, and what an output has to draw. A border that
  *    gets another color or turns damages only its own pixels. Told of a color, the scene draws all
  *    that the border goes around.
- *
  * 7. The buffers of wlr_damage_ring, private. The scene clears its background where nothing opaque
  *    lies, but it rounds what is opaque to the outside, and a window at its edges. So our pass
  *    clears it, and has to know what the frame draws: the same as wlr_damage_ring_rotate_buffer
@@ -33,7 +32,7 @@
  * Without 7 our pass clears only what it looked at itself: old pixels can stay at an uneven scale,
  * but it never clears what the scene does not draw again.
  * test/unit/test_fx.c checks the first four and 7, test/contract/private.py the fifth and
- * test/contract/border_colors.py the last. */
+ * test/contract/border_colors.py the sixth. */
 #include <drm_fourcc.h>
 #include <stdlib.h>
 #include <string.h>
