@@ -370,7 +370,7 @@ enum shale_border_color {
 	SHALE_BORDER_COLORS,
 };
 
-/* What the border of a window shows. */
+/* What the border of a window shows, or its dimming: that is one color and does not turn. */
 struct shale_border_paint {
 	struct fx_paint from, to; /* to: what it has when no fade runs */
 	uint32_t start_ms, duration_ms;
@@ -396,8 +396,10 @@ void shale_paint_apply_opacity(struct fx_paint *paint, double opacity);
 /* Starts the fade to this paint if it is another one, and returns what to show now. */
 struct fx_paint shale_border_fade_to(struct shale_toplevel *toplevel, const struct fx_paint *paint,
 				     bool at_once);
+/* The same for the dimming, whose color it changes to what to show now. */
+void shale_dim_fade_to(struct shale_toplevel *toplevel, float color[static 4]);
 /* False: no fade runs. */
-bool shale_border_fade_tick(struct shale_toplevel *toplevel);
+bool shale_toplevel_fade_tick(struct shale_toplevel *toplevel);
 /* The border of the focused window turns if it should and somebody sees it. It stops by itself. */
 void shale_border_turn_start(struct shale_server *server);
 

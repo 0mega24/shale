@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The colors of a border. `gradient`: each pixel has the color of its place, at each scale, on a turned monitor and with
 each angle, and a gradient is as wide as one color. `states`: the focus, the flags and the rules give the colors, also in
-the Overview. `fade`: the way from one color to the next. `turn`: how much a gradient that turns draws, and what stops it. `places`: below other windows and
+the Overview. `fade`: the way from one color to the next. `dim`: the same for the dimming. `turn`: how much a gradient that turns draws, and what stops it. `places`: below other windows and
 on a monitor that shows another picture."""
 import itertools
 import math
@@ -148,18 +148,12 @@ def edge(stage, x=1):
     return pixel(stage.capture('HEADLESS-1'), box['x'] + x, box['y'] + box['height'] // 2)
 
 
-def fade(stage):
-    """What starts a fade, the colors at both ends."""
+def way(stage, key, look, most, rows):
+    """The colors on the way from one to the next, and that it draws at most so many pixels in a frame, and none after it."""
     wrong = []
-    stage.open('a')
-    stage.do(f'rest; ipc config normal_border_color {BLUE}; ipc config marked_border_color {GREEN}; ipc config focused_border_color {RED}; still')
-    ring_size = 2 * (1240 + 680) * 4 + 4 * 20 * 20  # with the squares of the corners
-    for what, start, before, after in [('the focus goes', 'ipc monitor -f HEADLESS-2', RED, BLUE),
-                                       ('the focus comes', 'ipc monitor -f HEADLESS-1', BLUE, RED),
-                                       ('another color', f'ipc config focused_border_color {WHITE}', RED, WHITE),
-                                       ('a gradient', f'ipc config focused_border_color {GREEN},{RED},{BLUE}', WHITE, GREEN)]:
+    for what, start, before, after in rows:
         length = 1200
-        stage.ipc('config', 'border.fade_ms', length)
+        stage.ipc('config', key, length)
         stage.still()
         old = perf(stage)
         began = time.monotonic()
@@ -168,26 +162,61 @@ def fade(stage):
         for at in 0, .5:  # a busy machine is late: the time around the picture says how far the fade can be
             time.sleep(max(0, began + at * length / 1000 - time.monotonic()))
             low = min((time.monotonic() - started) * 1000 / length, 1) - .06
-            got = edge(stage)
+            got = look(stage)
             high = (time.monotonic() - began) * 1000 / length + .03
             for a, b, seen in zip(rgb(before), rgb(after), got):
                 part = (seen - a) / (b - a) if a != b else max(low, 0)
                 if not low <= part <= high:
                     wrong.append(f'{what}: {got} is {part:.2f} of the way, and not from {low:.2f} to {high:.2f}')
-        stage.until(lambda: near(edge(stage), rgb(after)), f'{what}: the end')
+        stage.until(lambda: near(look(stage), rgb(after)), f'{what}: the end')
         stage.still()
         end = perf(stage)
         frames, pixels = (b - a for a, b in zip(old, end))
         print(f'{what}: {frames} frames, {pixels / max(frames, 1):.0f} pixels in each', flush=True)
-        if pixels > frames * ring_size + 1280 * 720:  # the client draws once when it gets the focus
-            wrong.append(f'{what}: {pixels / frames:.0f} pixels in a frame, and the border has {ring_size}')
+        if pixels > frames * most + 1280 * 720:  # the client draws once when it gets the focus
+            wrong.append(f'{what}: {pixels / frames:.0f} pixels in a frame, and {most} can change')
         time.sleep(.3)
         if perf(stage) != end:
             wrong.append(f'{what}: frames after the end')
-    stage.ipc('config', 'border.fade_ms', '0')
+    stage.ipc('config', key, '0')
+    return wrong
+
+
+def fade(stage):
+    """What starts a fade, the colors at both ends."""
+    stage.open('a')
+    stage.do(f'rest; ipc config normal_border_color {BLUE}; ipc config marked_border_color {GREEN}; ipc config focused_border_color {RED}; still')
+    wrong = way(stage, 'border.fade_ms', edge, 2 * (1240 + 680) * 4 + 4 * 20 * 20, [  # with the squares of the corners
+        ('the focus goes', 'ipc monitor -f HEADLESS-2', RED, BLUE), ('the focus comes', 'ipc monitor -f HEADLESS-1', BLUE, RED),
+        ('another color', f'ipc config focused_border_color {WHITE}', RED, WHITE),
+        ('a gradient', f'ipc config focused_border_color {GREEN},{RED},{BLUE}', WHITE, GREEN)])
     stage.do(f'ipc config focused_border_color {RED}')
     if not near(edge(stage), rgb(RED)):
         wrong.append('without a time it is not there at once')
+    return wrong
+
+
+def dim(stage):
+    """The same for dim_inactive, in the middle of the window, which is grey."""
+    def middle(stage):
+        return pixel(stage.capture('HEADLESS-1'), 640, 360)
+    stage.open('a')
+    stage.do(f'rest; ipc config dim_inactive.default 1; ipc config dim_inactive.unfocused_color {GREEN}; ipc config dim_inactive.urgent_color {BLUE}; still')
+    client, half = '#%02X%02X%02X' % middle(stage), '#40BF40'
+    wrong = way(stage, 'dim_inactive.fade_ms', middle, 1280 * 720, [
+        ('the focus goes', 'ipc monitor -f HEADLESS-2', client, GREEN), ('it is urgent', 'node a -g urgent=on', GREEN, BLUE),
+        ('the focus comes', 'ipc monitor -f HEADLESS-1', BLUE, client),
+        ('another strength', 'ipc monitor -f HEADLESS-2; ipc config dim_inactive.default .5', client, half)])
+    stage.do('ipc monitor -f HEADLESS-1')
+    if '#%02X%02X%02X' % middle(stage) != client:
+        wrong.append('without a time it is not there at once')
+    stage.do('ipc config dim_inactive.default 1; ipc config dim_inactive.fade_ms 3000; still; ipc monitor -f HEADLESS-2')
+    time.sleep(1.5)
+    there = middle(stage)
+    stage.ipc('monitor', '-f', 'HEADLESS-1')
+    back = middle(stage)
+    if not (rgb(client)[1] + 20 < there[1] < 235 and rgb(client)[1] < back[1] <= there[1] + 12):
+        wrong.append(f'the focus comes back on the way: from {there} it goes on at {back}')
     return wrong
 
 
@@ -335,5 +364,5 @@ stage.watch_glass()
 with stage:
     stage.move(1900, 600)
     stage.ipc('monitor', '-f', 'HEADLESS-1')
-    problems = {'gradient': gradient, 'states': states, 'fade': fade, 'turn': turn, 'places': places, 'battery': lambda stage: turn(stage, True)}[sys.argv[1]](stage)
+    problems = {'gradient': gradient, 'states': states, 'fade': fade, 'dim': dim, 'turn': turn, 'places': places, 'battery': lambda stage: turn(stage, True)}[sys.argv[1]](stage)
     assert not problems, '\n'.join(problems)

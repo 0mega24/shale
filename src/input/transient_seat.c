@@ -138,8 +138,18 @@ static void absolute(struct wl_listener *listener, void *data) {
 	if (!allowed(seat)) {
 		return;
 	}
+	double x, y;
+	wlr_cursor_absolute_to_layout_coords(seat->cursor, &event->pointer->base, event->x,
+					     event->y, &x, &y);
+	double dx = x - seat->cursor->x, dy = y - seat->cursor->y;
+	const struct wlr_surface *surface = seat->seat->pointer_state.focused_surface;
 	wlr_cursor_warp_absolute(seat->cursor, &event->pointer->base, event->x, event->y);
 	pointer_motion(seat, event->time_msec);
+	/* As for the pointer of the user: a jump to another window is no motion in one. */
+	if ((dx != 0 || dy != 0) && seat->seat->pointer_state.focused_surface == surface) {
+		shale_protocols_relative_motion_for_seat(seat->owner->server, seat->seat,
+							 event->time_msec, dx, dy, dx, dy);
+	}
 }
 static void type_into(struct transient_seat *seat, struct wlr_surface *surface) {
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat->seat);

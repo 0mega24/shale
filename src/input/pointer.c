@@ -559,6 +559,18 @@ void shale_cursor_handle_motion(struct wl_listener *listener, void *data) {
 	process_cursor_motion(server, event->time_msec, from);
 }
 
+/* A device that tells places, as the mouse of a VM, moved from its last one. The pointer does not
+ * follow it in a lock, or over the edge of a confinement. It counts only when something else moved
+ * it since. */
+static struct shale_dpoint absolute_motion_to(const struct shale_server *server, double x,
+					      double y) {
+	const struct wlr_cursor *cursor = server->cursor;
+	bool follows =
+	    server->absolute.cursor.x == cursor->x && server->absolute.cursor.y == cursor->y;
+	return (struct shale_dpoint){x - (follows ? server->absolute.told.x : cursor->x),
+				     y - (follows ? server->absolute.told.y : cursor->y)};
+}
+
 void shale_cursor_handle_motion_absolute(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_motion_absolute);
 	struct wlr_pointer_motion_absolute_event *event = data;
@@ -566,13 +578,25 @@ void shale_cursor_handle_motion_absolute(struct wl_listener *listener, void *dat
 	double x, y;
 	wlr_cursor_absolute_to_layout_coords(server->cursor, &event->pointer->base, event->x,
 					     event->y, &x, &y);
-	double dx = x - server->cursor->x, dy = y - server->cursor->y;
-	if (!shale_constraints_motion(server, &dx, &dy)) {
-		return;
-	}
+	const struct shale_dpoint by = absolute_motion_to(server, x, y);
+	const struct wlr_surface *surface = server->seat->pointer_state.focused_surface;
 	struct shale_dpoint from = {server->cursor->x, server->cursor->y};
-	wlr_cursor_warp_closest(server->cursor, &event->pointer->base, from.x + dx, from.y + dy);
-	process_cursor_motion(server, event->time_msec, from);
+	double dx = x - from.x, dy = y - from.y;
+	bool moves = shale_constraints_motion(server, &dx, &dy);
+	if (moves) {
+		wlr_cursor_warp_closest(server->cursor, &event->pointer->base, from.x + dx,
+					from.y + dy);
+	}
+	server->absolute.told = (struct shale_dpoint){x, y};
+	server->absolute.cursor = (struct shale_dpoint){server->cursor->x, server->cursor->y};
+	if (moves) {
+		process_cursor_motion(server, event->time_msec, from);
+	}
+	/* A jump to another window is no motion in one. Xwayland would keep it when the pointer
+	 * leaves, and click so far beside the place where it comes in again. */
+	if ((by.x != 0 || by.y != 0) && server->seat->pointer_state.focused_surface == surface) {
+		shale_protocols_relative_motion(server, event->time_msec, by.x, by.y, by.x, by.y);
+	}
 }
 
 /* Pointer actions use conventional button1/2/3 numbering. */

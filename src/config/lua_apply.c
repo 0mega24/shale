@@ -5,13 +5,6 @@
 
 #include "lua_internal.h"
 
-struct shale_autostart_entry {
-	struct wl_list link;
-	char cmd[512];
-};
-_Static_assert(offsetof(struct shale_autostart_entry, link) == 0,
-	       "shale_lua_stage_link requires link first");
-
 static const struct lua_pending_config *find_config(const struct shale_lua_pending *set,
 						    const char *scope, const char *key) {
 	const struct lua_pending_config *c;
@@ -495,6 +488,20 @@ static void apply_subspaces(struct shale_lua_pending *pending) {
 	free(lines);
 }
 
+/* The commands whose text the last load did not have. */
+static void start_new_programs(struct shale_lua_pending *pending) {
+	const struct lua_pending_autostart *a, *old;
+	wl_list_for_each(a, &pending->autostarts, link) {
+		bool is_live = false;
+		wl_list_for_each(old, &pending->live->autostarts, link) {
+			is_live |= strcmp(old->cmd, a->cmd) == 0;
+		}
+		if (!is_live) {
+			shale_spawn_command(&pending->server->children, a->cmd);
+		}
+	}
+}
+
 /* Brings what changed since pending->live to the session. */
 void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
@@ -526,15 +533,6 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 	changed |= apply_configs(pending);
 	shale_placement_update(server); /* the primary monitor can be another one */
 
-	if (!server->autostart_ran) {
-		struct lua_pending_autostart *a;
-		wl_list_for_each(a, &pending->autostarts, link) {
-			struct shale_autostart_entry entry;
-			SHALE_STR_COPY(entry.cmd, a->cmd);
-			shale_lua_stage_link(&server->autostart_commands, &entry, sizeof(entry));
-		}
-	}
-
 	struct lua_pending_idle *idle;
 	wl_list_for_each(idle, &pending->idles, link) {
 		shale_idle_set_entries(server, idle->entries, idle->count);
@@ -545,15 +543,14 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		shale_config_applied(server, NULL);
 		shale_rule_effects_reapply_all(server);
 	}
+	if (!pending->startup) {
+		start_new_programs(pending);
+	}
 }
 
 void shale_autostart_run(struct shale_server *server) {
-	if (server->autostart_ran) {
-		return;
-	}
-	server->autostart_ran = true;
-	struct shale_autostart_entry *entry;
-	wl_list_for_each(entry, &server->autostart_commands, link) {
-		shale_spawn_command(&server->children, entry->cmd);
+	const struct lua_pending_autostart *a;
+	wl_list_for_each(a, &server->lua_applied->autostarts, link) {
+		shale_spawn_command(&server->children, a->cmd);
 	}
 }

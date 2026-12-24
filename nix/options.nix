@@ -328,7 +328,9 @@ in
           '';
         }
         "`layout()`: Lua functions that give the tiled windows their boxes, for `layout.mode` and `shalec subspace -l`.";
-    autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
+    autostart = list types.str [
+      "latticectl start"
+    ] "`autostart()`: commands that run once, at the start or when a reload brings them.";
     idle = list idle [
       {
         timeout_ms = 300000;

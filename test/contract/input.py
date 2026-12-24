@@ -583,7 +583,7 @@ def panels():
 # --- games and touchpads: relative motion, gestures, and what holds the pointer
 SUPER = 'hand: modifiers 64; press; pointer_by 5 0; release; hand: modifiers 0'
 GAMES = [
-    ('a relative motion', 'to a 30 30; pointer_by 5 0', {'a': 'motion 30 30; relative 5 0; motion 35 30'}),
+    ('a relative motion', 'to a 30 30; pointer_by 5 0', {'a': 'motion 30 30; relative 25 -670; relative 5 0; motion 35 30'}),
     ('a floats', 'node a -t floating; to a 30 30', None),
     ('not when the user moves the window', f'{SUPER}', {}),
     ('not in the overview', 'ipc overview open; pointer_by 5 0; ipc overview close', {'a': 'leave; enter 35 30'}),
@@ -606,8 +606,12 @@ GAMES = [
      {'a': 'locked-pointer; relative 5 0'}),
     ('the focus goes to another window', 'node b -f', {'a': 'unlocked-pointer'}),
     ('and comes back', 'node a -f; pointer_by 5 0', {'a': 'locked-pointer; relative 5 0'}),
+    # The mouse of a VM, VNC: it tells places, and the pointer stands still
+    ('a device that tells places turns the view too', 'to a 60 50; to a 70 50; to a 70 50',
+     {'a': 'relative 30 20; relative 10 0'}),
+    ('a mouse between', 'pointer_by 5 0; to a 60 50', {'a': 'relative 5 0; relative -10 0'}),
     ('the window hides', 'node a -g hidden=on', {'a': 'unlocked-pointer; leave'}),
-    ('it shows', 'node a -g hidden=off; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer'}),
+    ('it shows', 'node a -g hidden=off; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer; relative -30 -20'}),
     ('it goes to another subspace', 'node a -w away',
      {'a': 'unlocked-pointer; leave', 'b': 'enter 30 30'}),
     ('it comes back', 'node a -w home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer', 'b': 'leave'}),
@@ -628,7 +632,7 @@ GAMES = [
      {'a': 'locked-pointer; relative 5 0; motion 110 80'}),
     # A window keeps the pointer in a part of it
     ('a motion ends at the edge of the part', 'to a 30 30; a: confine a 20 20 20 20; pointer_by 100 0',
-     {'a': 'motion 30 30; confined; relative 100 0; motion 39 30'}),
+     {'a': 'motion 30 30; relative -80 -50; confined; relative 100 0; motion 39 30'}),
     ('the part moves away from the pointer', 'a: confine a 60 60 20 20; pointer_by 1 0',
      {'a': 'unconfined; relative 1 0; motion 40 30'}),
     ('it ends', 'a: free; pointer_by 1 0', {'a': 'relative 1 0; motion 41 30'}),
@@ -637,12 +641,13 @@ GAMES = [
     ('it floats no longer', 'a: free; node a -t tiled; to a 40 30', None),
     ('once',
      'to a 30 30; a: confine a 20 20 20 20 once; to b 30 30; node b -f; node a -f; to a 30 30; pointer_by 100 0',
-     {'a': 'motion 30 30; confined; motion 39 30; unconfined; motion 30 30; relative 100 0; motion 130 30'}),
+     {'a': 'motion 30 30; relative -10 0; confined; motion 39 30; relative 640 0; unconfined; motion 30 30; relative -640 0; '
+           'relative 100 0; motion 130 30'}),
     ('once, and the part goes away',
      'a: free; to a 30 30; a: confine a once; a: confine a 60 60 20 20; pointer_by 100 0',
-     {'a': 'motion 30 30; confined; unconfined; relative 100 0; motion 130 30'}),
+     {'a': 'motion 30 30; relative -100 0; confined; unconfined; relative 100 0; motion 130 30'}),
     ('the window closes with its lock', 'a: free; to a 30 30; a: lock-pointer a; a: hint a 100 80; a: close a; settle',
-     {'a': 'motion 30 30; locked-pointer; closed; unlocked-pointer -', 'b': 'enter 30 30'}),
+     {'a': 'motion 30 30; relative -100 0; locked-pointer; closed; unlocked-pointer -', 'b': 'enter 30 30'}),
 ]
 
 
@@ -720,7 +725,7 @@ def travels():
                     ('it gets smaller again, asks for a place and lets go',
                      'ipc monitor HEADLESS-2 --scale 1; rest; to g 1200 600; g: lock-pointer g; ipc monitor HEADLESS-2 --scale 2; rest; settle; '
                      'g: hint g 100 80; g: free; pointer_by 8 0',
-                     {'g': 'motion 1200 600; locked-pointer; motion 100 80; relative 8 0; motion 108 80'}),
+                     {'g': 'motion 1200 600; relative 880 420; locked-pointer; motion 100 80; relative 8 0; motion 108 80'}),
                     ('and back', 'g: lock-pointer g; ipc monitor HEADLESS-2 --scale 1; node g -m HEADLESS-1 -f; rest; settle', None),
                     ('it asks for fullscreen on the first monitor, as GLFW after a guess: it stays on its own', f'g: full g; rest; settle; {MOTION}; where g',
                      {'g': f'{held}; at 0 0'}),
@@ -1601,6 +1606,9 @@ FOLLOW = [[
      'key 57; node b -g sticky=off', 'b s'),
     ('the window goes to the other monitor', 'one', 'fingers .6 900; node b -w side; is_ b visible True; fake swipe end 1200; '
      'node b -w two', 'b s'),
+    ('a command focuses a window right after it', 'one', 'fingers .6 900; fake swipe end 1200; node a -f', 'a s'),
+    ('a command focuses its workspace', 'one', 'fingers .6 900; fake swipe end 1200; ipc subspace -f one', 'a s'),
+    ('a command focuses the other monitor', 'one', 'fingers .6 900; fake swipe end 1200; ipc monitor HEADLESS-2 -f', 's b'),
     ('fast, and then a rest', 'one', 'fingers .05 20; fingers .1 40; fake swipe end 400', 'a s'),
     ('far and back', 'one', 'fingers .8 500; fingers .2 1500; picture .2 a b; fake swipe end 1700', 'a s'),
     ('it draws while it is still beside its monitor', 'one', 'fingers .2 900; b: draw b; edge a -256; fake swipe end 1200', 'a s'),

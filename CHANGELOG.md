@@ -31,7 +31,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `shalec` IPC client with bspwm-style commands, selectors, JSON queries, a state dump,
   and an event stream.
 - LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,
-  rules, profiles, autostart and idle policy. Reload with SIGUSR1.
+  rules, profiles, autostart and idle policy. Reload with SIGUSR1; a reload starts the programs that are new in `autostart()`.
 - Effects of its own renderer: blur with a background cache, rounded corners, shadows, opacity and
   inactive dim. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.
@@ -48,6 +48,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so
   on), and turn slowly around the focused window (`border.turn_ms`). All of it is off until it is set.
+- `dim_inactive.fade_ms`: the dimming of a window without the focus comes and goes slowly. Off until it is set.
 - `tilt`: turns the picture of a monitor by up to 5 degrees, for a tube that stands crooked.
 - The plugin `restore` in `contrib/plugins`: after a login the programs of the last session start again, and their windows go to
   their old places.
@@ -110,6 +111,12 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A preselected space that you chose is still chosen after a swap of two subspaces, and a new one is not chosen because
   an older one of the same window was. A split of a space that is too small for it leaves the space as it was.
 - `shalec config -w WORKSPACE KEY VALUE` changes each monitor that shows the workspace at once, not only one.
+- A window that leaves the scratchpad while it still comes in is drawn in its new place. Before, it stayed where the scratchpad had it.
+- A focus does not draw a window again because another one between them is hidden.
+- A tile ends at the edge of its monitor, with its shadow, also while it moves or grows. Before, the monitor beside it showed a part of
+  it for a moment, and its shadow always.
+- A command that focuses a window, a subspace or a monitor right after a swipe is not undone when the swipe comes to its end.
+- A game gets the motion of a device that tells places, as the mouse of a VM, VNC or Moonlight: before, its camera stood still.
 - A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.

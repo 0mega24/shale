@@ -153,7 +153,7 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
-	struct shale_border_paint border_paint;
+	struct shale_border_paint border_paint, dim_paint;
 	struct wl_event_source *close_timeout_timer;
 
 	/* Reconciled from the backdrop before rendering. */
@@ -192,7 +192,6 @@ struct shale_toplevel {
 		uint32_t msec;
 	} opened;
 
-	struct wlr_box last_outer_box;
 	enum shale_window_mode maximize_restore_mode;
 	int last_bounds_width, last_bounds_height;
 	int applied_border_width;
@@ -223,7 +222,7 @@ struct shale_toplevel {
 	bool maximized, minimized, last_suspended;
 	bool scrolled_out;	 /* off, or on the way out, because its column is not in view */
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
-	bool has_outer_box;
+	bool has_outer_box;	 /* its picture is at box, or on its way there */
 	bool xwayland_frame_extents_set;
 	bool close_pending;
 	bool close_snapshot_started;
@@ -297,6 +296,9 @@ struct wlr_box shale_toplevel_shown_box(const struct shale_toplevel *toplevel);
 void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content);
 void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
 				 bool keep_pad);
+/* Before the window moves to this position: it is cut for there. */
+void shale_toplevel_sync_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
+				     int dest_w, int dest_h);
 
 /* map.c */
 void shale_toplevel_map(struct shale_toplevel *toplevel);

@@ -105,7 +105,7 @@ config({
 
     -- border
     -- integer ms: How long a border takes to other colors, 0 to 10000; `0`: at once
-    ["border.fade_ms"] = 0,
+    ["border.fade_ms"] = "0",
     -- integer ms: How long one turn of the gradient of the focused window takes, 0 to 600000; `0`: it stands still
     ["border.turn_ms"] = 0,
 
@@ -122,6 +122,8 @@ config({
     -- dim_inactive
     -- number: Unfocused dim strength, clamped to 0–1
     ["dim_inactive.default"] = 0.0,
+    -- integer ms: How long the dimming takes to change, for example when the focus goes, 0 to 10000; `0`: at once
+    ["dim_inactive.fade_ms"] = "0",
     -- color: Ordinary inactive overlay color
     ["dim_inactive.unfocused_color"] = "#000000FF",
     -- color: Urgent inactive overlay color
@@ -286,7 +288,7 @@ config({
     ["shadow.blur_sigma"] = 20,
     -- color: Shadow color and alpha
     ["shadow.color"] = "#0000007F",
-    -- boolean: Enable window shadows
+    -- boolean: Enable window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can lie over the next one
     ["shadow.enabled"] = false,
     -- integer px: Horizontal shadow offset
     ["shadow.offset_x"] = 0,

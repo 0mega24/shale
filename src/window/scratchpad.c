@@ -94,6 +94,7 @@ static void draw_entry(struct shale_toplevel *toplevel, bool focused) {
 	toplevel->rounded.edges = 0; /* it stays around its middle */
 	struct wlr_box box = shale_placement_drawn_box(toplevel, toplevel->given);
 	toplevel->box = box;
+	toplevel->has_outer_box = true;
 	if (!shale_toplevel_hiding(toplevel)) {
 		toplevel->anim.box_to = box; /* a running show must end at the new box */
 	}

@@ -101,13 +101,9 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 	const struct wlr_scene_node *node = &toplevel->scene_tree->node;
 	struct shale_ipoint from = {node->x - toplevel->slide.x, node->y};
 	struct shale_ipoint to = {box.x + bw, box.y + bw};
-	struct wlr_box limits;
-	/* One with limits never does, and is cropped for the place where it stands. */
-	struct shale_ipoint first = shale_toplevel_find_limits(toplevel, &limits)
-					? to
-					: resize_position(&toplevel->anim, from, to);
+	struct shale_ipoint first = resize_position(&toplevel->anim, from, to);
 	shale_toplevel_set_position(toplevel, first.x, first.y);
-	shale_toplevel_sync_content(toplevel, width, height, false);
+	shale_toplevel_sync_content_for(toplevel, to, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(
 	    toplevel, box, focused,
@@ -469,7 +465,7 @@ bool shale_animation_tick(struct shale_server *server) {
 	wl_list_for_each_safe(top, top_tmp, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top)) {
 			animation_apply_one(top, ctx.now, &ctx.any_active);
-			ctx.any_active |= shale_border_fade_tick(top);
+			ctx.any_active |= shale_toplevel_fade_tick(top);
 		}
 	}
 	struct shale_layer_surface *layer_surface;
@@ -545,11 +541,7 @@ void shale_animation_kick(struct shale_server *server) {
 uint32_t shale_now_msec(void) { return now_msec(); }
 
 struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok) {
-	if (shale_toplevel_subspace(toplevel) != 0) {
-		*ok = toplevel->has_outer_box;
-		return toplevel->last_outer_box;
-	}
-	*ok = shale_placement_is_scratch(toplevel);
+	*ok = shale_toplevel_is_managed(toplevel) && toplevel->has_outer_box;
 	return toplevel->box;
 }
 

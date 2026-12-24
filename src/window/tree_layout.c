@@ -59,7 +59,7 @@ static int row_lag(struct shale_server *server, shale_id d) {
 		if (toplevel != NULL && toplevel->scene_tree != NULL &&
 		    toplevel->scene_tree->node.enabled &&
 		    shale_toplevel_scale_animating(toplevel)) {
-			return shale_toplevel_effect_box(toplevel).x - toplevel->last_outer_box.x;
+			return shale_toplevel_effect_box(toplevel).x - toplevel->box.x;
 		}
 	}
 	return 0;
@@ -71,7 +71,7 @@ static void place_in_row(struct shale_toplevel *toplevel, struct wlr_box box, in
 	bool on = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
 	if (shale_toplevel_drawn(toplevel)) {
 		if (toplevel->scrolled_out && !on) {
-			toplevel->last_outer_box.x += lag;
+			toplevel->box.x += lag;
 		}
 		shale_toplevel_come_in_view(toplevel);
 		shale_toplevel_apply_outer_box(toplevel, box);
@@ -80,7 +80,7 @@ static void place_in_row(struct shale_toplevel *toplevel, struct wlr_box box, in
 	if (on && toplevel->has_outer_box) {
 		shale_toplevel_come_in_view(toplevel); /* it goes on from where it is */
 		shale_toplevel_apply_outer_box(toplevel, box);
-	} else if (!wlr_box_equal(&box, &toplevel->last_outer_box) || !toplevel->has_outer_box) {
+	} else if (!wlr_box_equal(&box, &toplevel->box) || !toplevel->has_outer_box) {
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 	}
 	shale_toplevel_leave_view(toplevel);
@@ -97,8 +97,8 @@ static void place_window(struct shale_server *server, shale_id d, struct shale_t
 	if (shale_toplevel_window(toplevel)->mode == SHALE_WINDOW_PSEUDO_TILED) {
 		box = shale_placement_fit(toplevel, box);
 	}
-	bool same = wlr_box_equal(&box, &toplevel->given);
-	toplevel->given = toplevel->box = box;
+	bool same = wlr_box_equal(&box, &toplevel->given) && wlr_box_equal(&box, &toplevel->box);
+	toplevel->given = box;
 	if (shale_subspace_scrolls(server, d) && shale_subspace_shown(server, d) &&
 	    !shale_toplevel_is_hidden(toplevel)) {
 		place_in_row(toplevel, box, lag);
@@ -230,6 +230,20 @@ static void pile_add(struct wl_array *pile, struct shale_toplevel *toplevel,
 	}
 }
 
+/* Below above, or on top when that is NULL. A hidden window between them does not count. */
+static bool in_place(const struct wlr_scene_node *node, const struct wlr_scene_node *above) {
+	const struct wl_list *end = above != NULL ? &above->link : &node->parent->children;
+	const struct wl_list *link = node->link.next;
+	while (link != end) {
+		const struct wlr_scene_node *next = wl_container_of(link, next, link);
+		if (link == &node->parent->children || next->enabled) {
+			return false;
+		}
+		link = link->next;
+	}
+	return true;
+}
+
 /* Each move redraws a window, so one in its place does not move. */
 static void pile_settle(struct wl_array *pile) {
 	struct pile_item *items = pile->data;
@@ -255,7 +269,7 @@ static void pile_settle(struct wl_array *pile) {
 				above = items[j].node;
 			}
 		}
-		if (items[i].layer == NULL) {
+		if (items[i].layer == NULL || in_place(items[i].node, above)) {
 			continue;
 		}
 		if (above != NULL) {

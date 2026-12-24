@@ -23,6 +23,7 @@ CASES = {  # the rule of the window beside PLAIN, how the client opens it, setti
 }
 RULES = ''.join('rule("w%d", {%s})\n' % (i, ', '.join(f'{k} = {v}' for k, v in (PLAIN | rule).items()))
                 for i, (rule, _, _) in enumerate(CASES.values()))
+RULES += 'rule("f*", {state = "floating"})\n'
 
 
 with Session(RULES) as session:
@@ -125,5 +126,14 @@ with Session(RULES) as session:
         session.ipc('node', '-f', session.state().listed()[0]['id'])
         if pixels := drawn() - before:
             wrong.append(f'{what}: the focus for the window that has it draws {pixels} pixels')
+    # A window that hides stays between the others, and nobody sees it.
+    for window in 'f1', 'f2', 'f3':
+        client('open', window)
+    ids = {w['app_id']: w['id'] for w in session.state().listed()}
+    session.ipc('node', ids['f2'], '-g', 'hidden=on')
+    before = drawn()
+    session.ipc('node', ids['f3'], '-f')
+    if pixels := drawn() - before:
+        wrong.append(f'below it a window hides: the focus for the window that has it draws {pixels} pixels')
     client.kill()
     assert not wrong, '\n'.join(wrong)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""shale-4cn, shale-u6x: a window that changes its box in a fade still ends the fade, visible or
-hidden, and at its new box."""
+"""shale-4cn, shale-u6x, shale-a84m: a window that changes its box in a fade still ends the fade, visible or
+hidden, and at its new box. So does one that leaves the scratchpad while it still comes in."""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -111,6 +111,32 @@ def result(name):
     return f'{name}: the fade was over before the change, also in 16 s'
 
 
+def leaves_scratchpad(geometry, before):
+    """before: it was a tile already, and comes back to the same place."""
+    config = (f'profile("test", {{show={{duration_ms=1000}}, hide={{duration_ms=0}}, geometry={{duration_ms={geometry}}}}})\n'
+              'config("animation.profile", "test")\nconfig("xwayland.enabled", "false")\nrule("w", {state = "scratch"})\n')
+    with Stage(config, WLR_HEADLESS_OUTPUTS='1') as stage:
+        stage.move(1279, 719)
+        client = stage.start('w')
+        client('open', 'w')
+        client('sync')
+        out = 'ipc scratchpad toggle w; ipc scratchpad move'
+        stage.do(f'{out}; ipc scratchpad move; {out}' if before else out)
+        box, found = stage.windows()['w']['box'], []
+
+        def corners():
+            frame = stage.capture()
+            found.append([pixel(frame, x, y) for x in (box['x'] + 20, box['x'] + box['width'] - 20)
+                          for y in (box['y'] + 20, box['y'] + box['height'] - 20)])
+            return found[-1] == [GREY] * 4
+        assert box['width'] > 1000, box
+        try:
+            stage.until(corners, lambda: f'not drawn in its tile {box}, last {found[-1]}')
+        except AssertionError as error:
+            return f'out of the scratchpad, geometry {geometry} ms, a tile before: {before}: {error}'
+
+
 with ThreadPoolExecutor() as pool:
-    failed = [error for error in pool.map(result, CASES) if error]
+    scratch = [pool.submit(leaves_scratchpad, geometry, before) for geometry in (0, 200) for before in (False, True)]
+    failed = [error for error in [*pool.map(result, CASES), *(row.result() for row in scratch)] if error]
 assert not failed, '\n'.join(failed)

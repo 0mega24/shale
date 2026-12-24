@@ -76,8 +76,8 @@ control flow and `require()` sibling modules. Evaluation is protected by
 `SIGUSR1` reloads only the user path. It compares the file with what the last load applied, and applies
 only what changed: a save without a change does nothing. A config key that `init.lua` no longer sets
 returns to its built-in default. What was set over IPC stays, also for a key that the file sets, until its
-line in the file changes. A new start of shale drops it. `autostart()` runs only at startup: a new entry
-in a reload does not run. The next section lists what a reload does to the live session.
+line in the file changes. A new start of shale drops it. A reload runs the `autostart()` commands that the last
+load did not have; a command whose text changed counts as new. A command that leaves the file runs on. The next section lists what a reload does to the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:
 
@@ -176,7 +176,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `zoom.follow`, `zoom.smoothing`, `tilt` | At once |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
-| `autostart()` | Only at startup; a new entry does not run |
+| `autostart()` | A new or changed command runs at once; the others do not run again |
 
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
 and preselections, scratchpads, an open overview, a window drag, a started key chain, a locked
@@ -228,7 +228,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `workspace` | `workspace(name, {monitor, ...}, ...)` | Declares a workspace and the monitors for each of its subspaces: [workspaces](#workspaces-and-monitors). |
 | `each` | `each("external"[, monitor, ...])` | In place of a list of monitors in `workspace()`: one subspace for each external monitor that no line names. |
-| `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
+| `autostart` | `autostart(command)` or `autostart({command, ...})` | Shell commands that run once after startup. A reload runs those that are new in the file. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](#functions). |
@@ -696,12 +696,13 @@ to no action.
 | `blur.brightness` | number | `0.9` | Blur brightness, clamped to 0–2 |
 | `blur.contrast` | number | `0.9` | Blur contrast, clamped to 0–2 |
 | `blur.saturation` | number | `1.1` | Blur saturation, clamped to 0–2 |
-| `shadow.enabled` | boolean | `false` | Enable window shadows |
+| `shadow.enabled` | boolean | `false` | Enable window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can lie over the next one |
 | `shadow.blur_sigma` | number | `20` | Shadow blur sigma; negative becomes zero |
 | `shadow.offset_x` | integer px | `0` | Horizontal shadow offset |
 | `shadow.offset_y` | integer px | `0` | Vertical shadow offset |
 | `shadow.color` | color | `#0000007F` | Shadow color and alpha |
 | `dim_inactive.default` | number | `0.0` | Unfocused dim strength, clamped to 0–1 |
+| `dim_inactive.fade_ms` | integer ms | `0` | How long the dimming takes to change, for example when the focus goes, 0 to 10000; `0`: at once |
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |

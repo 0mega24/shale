@@ -202,7 +202,7 @@ one for the next X11 program. The main thread does nothing for this. The thread 
 the main thread writes the log line and counts `xwayland_hangs` in the [stream](stream.md#objects). It is the only thread of
 shale itself.
 
-X knows no crop. A column that hangs over the edge lies in X on the next monitor, so shale puts the windows that do not show at
+X knows no crop. A column or a tile that hangs over the edge lies in X on the next monitor, so shale puts the windows that do not show at
 the pointer below those that do, when the pointer enters an X11 window.
 
 A client that asks for no border gets none. Its corners and its shadow stay.

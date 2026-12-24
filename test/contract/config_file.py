@@ -788,7 +788,7 @@ def long_names(monitors):
 
 
 def programs():
-    """What the file starts: autostart only at a start, and the idle stages of the last good list."""
+    """What the file starts: autostart at a start, then only its new lines, and the idle stages of the last good list."""
     with Config(WLR_HEADLESS_OUTPUTS='1') as stage:
         said, fifo = [], stage.path/'said'
         os.mkfifo(fifo)
@@ -804,6 +804,7 @@ def programs():
             says(word)
         stage.load(f'autostart("echo again >{fifo}") idle({{{{timeout_ms=1, action="echo new >{fifo}"}}, {{timeout_ms="x"}}}})',
                    'init.lua:1: idle(): timeout_ms must be a number from 0 to 2147483647')
+        says('again')
         hand = stage.client()
 
         def key(word):
@@ -818,9 +819,15 @@ def programs():
         stage.load(f'idle({{{{timeout_ms=1, action="echo more >{fifo}"}}}}) require("gone")', '*')
         says('more')
         hand.kill()
+        lines = f'"echo one >{fifo}", "echo two >{fifo}"'
+        for text, errors, words in (f'autostart({{{lines}}})', '', ['one', 'two']), (f'autostart({{{lines}, "echo three >{fifo}"}})', '', ['three']), (
+                f'autostart({{{lines}}}) autostart("echo again >{fifo}")', '', ['again']), ('autostart(', '*', []), ('error("no")', '*', []):
+            stage.load(text, errors)
+            for word in words:
+                says(word)
         stage.start(f'autostart("echo last >{fifo}")', '', 'builtin')
         says('last')
-        assert not {'again', 'one', 'two'} & {*said}, said
+        assert not {'again', 'one', 'two', 'three'} & {*said}, said
         os.close(pipe)
 
 
