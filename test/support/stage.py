@@ -210,7 +210,8 @@ class Stage(Session):
             self.env['MONITOR_MEMORY'] = str(self.path)
 
     def shown(self, monitor, x, y, w, h):
-        """The color on the monitor itself."""
+        """The color on the monitor itself. The first frame of a new monitor makes the file: before that there is no answer."""
+        self.until((self.path/monitor).exists, f'the first frame of {monitor}')
         path, *numbers = (self.path/monitor).read_text().split()
         offset, stride, _, _ = map(int, numbers)
         try:
