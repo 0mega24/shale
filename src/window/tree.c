@@ -41,7 +41,6 @@ double subspace_effective_opacity(struct shale_server *server, shale_id d) {
 static void start_floating(struct shale_server *server, struct shale_toplevel *toplevel,
 			   struct wlr_box box) {
 	shale_events_mark_window(toplevel);
-	toplevel->rounded.edges = 0; /* a new place: its client draws in the middle */
 	shale_placement_set_box(toplevel, box);
 	if (!shale_toplevel_is_fullscreen(toplevel)) {
 		shale_toplevel_apply_outer_box(toplevel, box);
@@ -140,6 +139,18 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 }
 
+/* core has the box where it floated before, for the monitor that it was on. */
+static void float_tile(struct shale_server *server, struct shale_toplevel *toplevel, shale_id d) {
+	struct wlr_box box = shale_placement_floating_box(toplevel);
+	if (wlr_box_empty(&box)) {
+		toplevel->rounded.edges = 0; /* its client draws in the middle */
+		box = default_floating_box(server, toplevel, d);
+	}
+	start_floating(server, toplevel, box);
+	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
+	shale_scene_restack(server);
+}
+
 bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
 	shale_id d = shale_toplevel_subspace(toplevel);
 	if (d == 0) {
@@ -150,9 +161,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	}
 	/* It keeps its cell as its place in the tree. */
 	shale_window_set_mode(&server->model, toplevel->id, SHALE_WINDOW_FLOATING);
-	start_floating(server, toplevel, default_floating_box(server, toplevel, d));
-	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
-	shale_scene_restack(server);
+	float_tile(server, toplevel, d);
 	return true;
 }
 
@@ -449,9 +458,7 @@ static void set_sticky(struct shale_toplevel *toplevel, bool sticky) {
 		return;
 	}
 	if (tile && sticky) {
-		start_floating(server, toplevel, default_floating_box(server, toplevel, d));
-		shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
-		shale_scene_restack(server);
+		float_tile(server, toplevel, d);
 	}
 	shale_placement_place(toplevel);
 	refresh_flag_color(toplevel);

@@ -295,7 +295,11 @@ WINDOWS = [
      'a.attach n 0 0; a.damage 0 0 680 432; a.commit; box a 330 144 680 432; node a -t fullscreen; node a -t floating; box a 330 144 680 432'),
     ('a client that always draws the same', 'node a -t floating; buffer s 200 100; a.attach s 0 0; a.damage 0 0 200 100; a.commit; '
      'box a 540 310 200 100; drop; node a -z right 300 0; expect a.top.configure 500 100 *; a.commit; settle; box a 540 310 200 100; '
-     'node a -z right -300 0; a.commit; node a -t tiled; box a 0 0 1280 720; node a -t floating; a.commit; box a 540 310 200 100'),
+     'node a -z right -300 0; a.commit; node a -v 100 0; node a -t tiled; box a 0 0 1280 720; node a -t floating; a.commit; box a 640 310 200 100'),
+    ('a tile that floated before floats there again, also after a visit to a smaller monitor', 'node a -t floating; node a -v 100 40; '
+     'node a -z right -80 0; box a 420 184 560 432; node a -t tiled; box a 0 0 1280 720; node a -t floating; box a 420 184 560 432; '
+     'ipc monitor HEADLESS-2 --mode 640x360; node a -t tiled; node a -m HEADLESS-2; node a -t floating; box a 1350 0 560 360; '
+     'node a -t tiled; node a -m HEADLESS-1; node a -g sticky=on; box a 420 184 560 432; ipc monitor HEADLESS-2 --mode 1280x720'),
     # the space of a monitor
     ('underscan', 'underscan 40 30 45 50; box a 40 30 1195 640; bar bar; box a 40 70 1195 600; bar.xdg.destroy; '
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '

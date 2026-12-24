@@ -202,6 +202,21 @@ def no_buffer(stage):
     stage.same(empty, 'the private window')
     stage.do('float: draw float')
     stage.until(lambda: stage.glass(RIGHT) == before[RIGHT], 'the fullscreen window')
+    # The Overview opens with a card that has no picture, and gets it when the window draws (shale-zh44)
+    paper('close', 'paper')  # it has the color of the windows
+    before = stage.both()
+    stage.reset()
+    stage.do('a: draw a')
+    stage.back()
+    for mode in ('rows', 'workspaces', 'switch'):
+        stage.ipc('overview', 'open', '--mode', mode)
+        stage.ipc('overview', 'close')
+    stage.ipc('overview', 'open')
+    empty = stage.both()
+    stage.do('float: draw float')
+    stage.until(lambda: stage.glass(RIGHT) != empty[RIGHT], 'the picture on the card')
+    stage.ipc('overview', 'close')
+    stage.until(lambda: stage.glass(RIGHT) == before[RIGHT], 'the fullscreen window after the Overview')
 
 
 def lock(stage):

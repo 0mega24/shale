@@ -197,9 +197,9 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
     ('node {b} -w three', {'b': {'subspace': 'three', 'monitor': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),
-    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(1536, 115, 512, 345)}}),
-    ('node {b} -v 5 5', {'b': {'box': box(1541, 120, 512, 345)}}),
-    ('node {b} -z right 16 0', {'b': {'box': box(1541, 120, 528, 345)}}),
+    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(1474, 76, 656, 432)}}),  # as on the other monitor
+    ('node {b} -v 5 5', {'b': {'box': box(1479, 81, 656, 432)}}),
+    ('node {b} -z right 16 0', {'b': {'box': box(1479, 81, 672, 432)}}),
     ('client close b', {'b': None}),
     ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'monitor': 'left', 'order': 2, 'layout': 'tiled',
                               'shown': False}, 'workspace four': {'name': 'four', 'order': 3}, **loads(2)}),

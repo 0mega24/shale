@@ -221,8 +221,15 @@ bool shale_overview_card_capture(struct shale_overview_card *card,
 	card->have_bounds = false;
 	card->capture_failed = false;
 	capture_node(card, &toplevel->scene_tree->node, 0, 0, true);
-	if (card->capture_failed || !card->have_bounds) {
+	if (card->capture_failed) {
 		return false;
+	}
+	card->rest = box_inset(toplevel->box, shale_toplevel_border_width(toplevel));
+	if (!card->have_bounds) { /* no picture yet, as an X11 window after a reset of the GPU */
+		card->min_x = card->rest.x;
+		card->min_y = card->rest.y;
+		card->max_x = card->rest.x + max_int(card->rest.width, 1);
+		card->max_y = card->rest.y + max_int(card->rest.height, 1);
 	}
 	card->source = (struct wlr_box){card->min_x, card->min_y, card->max_x - card->min_x,
 					card->max_y - card->min_y};
@@ -232,7 +239,6 @@ bool shale_overview_card_capture(struct shale_overview_card *card,
 		buffer->y -= card->min_y;
 	}
 	wlr_scene_node_place_below(&card->preview->node, &card->dim->node);
-	card->rest = box_inset(toplevel->box, shale_toplevel_border_width(toplevel));
 	card->placed = (struct wlr_box){0};
 	card->minimized = shale_toplevel_is_hidden(toplevel);
 	card->dirty = false;
