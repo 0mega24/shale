@@ -43,10 +43,16 @@ struct shale_toplevel *shale_overview_card_window(struct shale_server *server,
 	return shale_placement_window(server, card->window_id);
 }
 
+/* A window that is gone has the id 0, and so has a card without one. */
+static bool shows_window(const struct shale_overview_card *card,
+			 const struct shale_toplevel *toplevel) {
+	return toplevel->id != 0 && card->window_id == toplevel->id;
+}
+
 void shale_overview_forget_window(struct shale_toplevel *toplevel) {
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &toplevel->server->overview.cards, link) {
-		if (card->window_id == toplevel->id) {
+		if (shows_window(card, toplevel)) {
 			shale_toplevel_demand(toplevel, -1);
 			card->window_id = 0;
 		}
@@ -338,7 +344,7 @@ void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_to
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->window_id == toplevel->id) {
+		if (shows_window(card, toplevel)) {
 			/* The order is that of a new Overview, also when a card comes back. */
 			wl_list_remove(&card->link);
 			wl_list_insert(server->overview.cards.prev, &card->link);
@@ -366,7 +372,7 @@ void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_to
 void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->window_id == toplevel->id) {
+		if (shows_window(card, toplevel)) {
 			shale_private_mark(&card->private_mark, &card->tree->node,
 					   toplevel->privacy);
 		}

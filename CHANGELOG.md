@@ -86,6 +86,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.
   Before, the monitors stood still for good.

@@ -52,6 +52,7 @@ with Captured(WORKSPACES + 'config("idle.power_fade_duration_ms", 0)\n') as stag
     stage.open('cover')
     window = stage.open('a')
     stage.hand('capture', 'a')
+    stage.do('open gone; ipc overview open; gone: close gone; ipc overview close')  # its card asked for frames too
 
     def frame(what):
         stage.wait(lambda: window.take('frame a'), f'a frame of the window: {what}')
