@@ -725,11 +725,18 @@ class Table:
                 self.red.append(f'RED --check-config {args}: {run.returncode}, {got}')
 
     def docs(self):
-        """The example of the docs loads."""
+        """The example of the docs loads. The file with every setting loads too, and changes nothing."""
         text = (HOME/'docs/configuration-and-features.md').read_text().split('Example covering every Lua API:')[1]
         text = text.split('```lua\n')[1].split('```')[0].replace('DEL:U2720Q:ABC123', '@')
         self.row('the example of the docs', [({'init': text, 'common': 'return {terminal = "foot"}'}, '')])
         assert 'autostart(' in text and 'idle(' in text, text
+        text = (HOME/'contrib/reference-config.lua').read_text() + 'config("scratchpad.default", "loaded")'
+        self.row('the reference config', [({'init': text}, '', 'scratchpad.default=loaded builtin')])
+        model = json.loads(subprocess.check_output([sys.executable, str(HOME/'scripts/gen-reference.py'), '--json', '/dev/stdout']))
+        for key, want in ((entry['key'], entry['default']) for entry in model['config'] if entry['default'] is not None):
+            got = self.stage.setting(key)
+            if got != want and (not got or not want or float(got) != float(want)):
+                self.red.append(f'RED the reference config: {key} is {got!r}, not {want!r}')
 
 
 def long_names(monitors):

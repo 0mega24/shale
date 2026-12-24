@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, pixel  # noqa: E402
+from session import pixel  # noqa: E402
 from overview_stage import GREY, OverviewStage  # noqa: E402
 from stage import MIDDLE  # noqa: E402
 
@@ -249,7 +249,7 @@ def look():
         y = box['y'] + box['height'] // 2
 
         def line():
-            frame = capture(stage.env, 'HEADLESS-1')
+            frame = stage.capture('HEADLESS-1')
             return [pixel(frame, box['x'] - i, y) for i in range(9, 0, -1)]
         want = [(255, 0, 0)] * 4 + [(0, 255, 0)] * 4
         stage.until(lambda: line()[1:] == want, lambda: f'the mark and the border at half size: {line()}')
@@ -306,7 +306,7 @@ def moves():
     with OverviewStage(config=SLOW, animation='slow', arrangement='rows') as stage:
         def boxes():
             """The columns and the brightness of the brightest pixels in the middle row of the monitor."""
-            width, _, data = capture(stage.env, 'HEADLESS-1')
+            width, _, data = stage.capture('HEADLESS-1')
             row = data[360 * width * 3:361 * width * 3:3]
             full = [x for x in range(width) if row[x] == 0x80]
             return (full[-1] - full[0], max(row)) if full else (0, max(row))
@@ -330,7 +330,7 @@ def zoom():
     # So slow that the load of the machine does not matter for the first picture.
     with OverviewStage(config=SLOW.replace('1200', '600000') + 'config("border_width", 6)\n', animation='slow') as stage:
         def desktop():
-            return capture(stage.env, 'HEADLESS-1')[2]
+            return stage.capture('HEADLESS-1')[2]
         before = desktop()
         stage.ipc('overview', 'open')
         first = desktop()

@@ -8,8 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, pixel  # noqa: E402
-from session import Session  # noqa: E402
+from session import Session, pixel  # noqa: E402
 
 CASES = {  # without a border the client fills its place exactly, and only then it has the corners
     'square': 'border = false, corner = 0',
@@ -34,7 +33,7 @@ with Session(CONFIG + RULES, args=['-d']) as session:
         for _ in range(4):  # each buffer of the screen gets it more than once
             client(*(['size', window, '2000', '1200'] if name == 'larger than its place' else ['draw', window]))
             session.wait(lambda: client.take(f'frame {window}'), 'the frame')
-        return capture(session.env)
+        return session.capture()
 
     client('layer', 'wallpaper', 'background', '0')
     for i, name in enumerate(CASES):

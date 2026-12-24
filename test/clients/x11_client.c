@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The X11 client of the tests. client_loop.h describes how a test talks to it.
  *
- * - open NAME [fixed|menu]: a window with this class; fixed: of one size, so it floats; menu:
- * override-redirect. Says mapped NAME.
- * - open NAME child PARENT: a dialog of the window PARENT (WM_TRANSIENT_FOR).
+ * - open NAME [KIND...] [child PARENT]: a window with this class; fixed: of one size, so it floats;
+ * menu: override-redirect; still: a menu that asks for no keyboard, as in Wine; utility: a menu of
+ * that type; bare: without a border (Motif); fullscreen, maximized: it opens so; child: a dialog of
+ * the window PARENT (WM_TRANSIENT_FOR). Says mapped NAME.
+ * - box NAME X Y WIDTH HEIGHT: asks for this place and size.
+ * - color NAME RRGGBB
+ * - maximize NAME: asks for it.
+ * - id NAME: says id NAME ID, for xprop and xdotool.
+ * - stack: says stack NAME X Y WIDTH HEIGHT for each mapped window of this client, the lowest
+ * first.
  * - unmap NAME: takes the window off the monitor; open shows it again.
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
  * - activate NAME: asks for the focus.
@@ -12,9 +19,9 @@
  * middle, so Xwayland locks it. Each new place is then a turn: turn NAME X Y. raw: it reads the raw
  * motion instead: raw DX DY. ungrab ends it.
  *
- * With listen, each event: press|release NAME X Y, focus|unfocus NAME, key NAME
- * CODE STATE. X11 tells the window manager later: after ok the test waits until shale has the
- * window. */
+ * With listen, each event: press|release NAME X Y [MODIFIERS], focus|unfocus NAME, key NAME
+ * CODE STATE; with listen order also above NAME BELOW, when a window goes on top of another. X11
+ * tells the window manager later: after ok the test waits until shale has the window. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +40,7 @@ static xcb_connection_t *connection, *second;
 static xcb_screen_t *monitor;
 static struct window *windows;
 static xcb_atom_t protocols, delete_window, active_window;
-static bool listening, raw;
+static bool listening, says_order, raw;
 
 static xcb_atom_t atom(const char *name) {
 	xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(
@@ -62,7 +69,51 @@ static void window_destroy(struct window **at) {
 	free(w);
 }
 
-static void window_create(const char *name, const xcb_window_t *parent, const char *kind) {
+static void set_property(const struct window *w, xcb_atom_t property, xcb_atom_t type,
+			 uint32_t count, const uint32_t *values) {
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id, property, type, 32, count,
+			    values);
+}
+
+/* What the window is before it is mapped. False: no such kind, or no such parent. */
+static bool window_kind(struct window *w, const char *kind, const struct window *parent) {
+	if (strcmp(kind, "child") == 0) {
+		if (parent != NULL) {
+			set_property(w, XCB_ATOM_WM_TRANSIENT_FOR, XCB_ATOM_WINDOW, 1, &parent->id);
+		}
+		return parent != NULL;
+	}
+	if (strcmp(kind, "fixed") == 0) {
+		/* the minimum and the maximum size */
+		const uint32_t hints[18] = {1u << 4 | 1u << 5, 0, 0, 0, 0, 200, 150, 200, 150};
+		set_property(w, XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 18, hints);
+		return true;
+	}
+	if (strcmp(kind, "bare") == 0) {
+		const uint32_t hints[5] = {2};
+		set_property(w, atom("_MOTIF_WM_HINTS"), atom("_MOTIF_WM_HINTS"), 5, hints);
+		return true;
+	}
+	if (strcmp(kind, "fullscreen") == 0 || strcmp(kind, "maximized") == 0) {
+		const xcb_atom_t state = atom(kind[0] == 'f' ? "_NET_WM_STATE_FULLSCREEN"
+							     : "_NET_WM_STATE_MAXIMIZED_HORZ");
+		set_property(w, atom("_NET_WM_STATE"), XCB_ATOM_ATOM, 1, &state);
+		return true;
+	}
+	if (strcmp(kind, "still") == 0) {
+		const uint32_t hints[9] = {1}; /* the input hint is there, and says no */
+		set_property(w, XCB_ATOM_WM_HINTS, XCB_ATOM_WM_HINTS, 9, hints);
+	} else if (strcmp(kind, "utility") == 0) {
+		const xcb_atom_t type = atom("_NET_WM_WINDOW_TYPE_UTILITY");
+		set_property(w, atom("_NET_WM_WINDOW_TYPE"), XCB_ATOM_ATOM, 1, &type);
+	} else if (strcmp(kind, "menu") != 0) {
+		return false;
+	}
+	xcb_change_window_attributes(connection, w->id, XCB_CW_OVERRIDE_REDIRECT, (uint32_t[]){1});
+	return true;
+}
+
+static struct window *window_create(const char *name) {
 	struct window *w = calloc(1, sizeof(*w));
 	if (w == NULL) {
 		fail("out of memory");
@@ -72,7 +123,7 @@ static void window_create(const char *name, const xcb_window_t *parent, const ch
 	w->next = windows;
 	windows = w;
 	const uint32_t values[] = {
-	    monitor->white_pixel, kind[0] == 'm',
+	    monitor->white_pixel,
 	    XCB_EVENT_MASK_STRUCTURE_NOTIFY |
 		(listening ? XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
 				 XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
@@ -80,7 +131,7 @@ static void window_create(const char *name, const xcb_window_t *parent, const ch
 			   : 0)};
 	xcb_create_window(connection, XCB_COPY_FROM_PARENT, w->id, monitor->root, 40, 50, 200, 150,
 			  0, XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual,
-			  XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT | XCB_CW_EVENT_MASK, values);
+			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
 	/* WM_CLASS is the instance and the class, each with its end. */
 	char class[2 * sizeof(w->name)];
 	size_t length = strlen(w->name) + 1;
@@ -88,37 +139,67 @@ static void window_create(const char *name, const xcb_window_t *parent, const ch
 	memcpy(class + length, w->name, length);
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id, XCB_ATOM_WM_CLASS,
 			    XCB_ATOM_STRING, 8, (uint32_t)(2 * length), class);
-	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id, protocols, XCB_ATOM_ATOM, 32,
-			    1, &delete_window);
-	if (parent != NULL) {
-		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id,
-				    XCB_ATOM_WM_TRANSIENT_FOR, XCB_ATOM_WINDOW, 32, 1, parent);
+	set_property(w, protocols, XCB_ATOM_ATOM, 1, &delete_window);
+	return w;
+}
+
+/* A message to the window manager about this window. */
+static void ask_manager(const struct window *w, xcb_atom_t type, const uint32_t *data) {
+	xcb_client_message_event_t event = {
+	    .response_type = XCB_CLIENT_MESSAGE, .format = 32, .window = w->id, .type = type};
+	memcpy(event.data.data32, data, sizeof(event.data.data32));
+	xcb_send_event(connection, 0, monitor->root,
+		       XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY | XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
+		       (const char *)&event);
+}
+
+static void say_stack(void) {
+	xcb_query_tree_reply_t *tree =
+	    xcb_query_tree_reply(connection, xcb_query_tree(connection, monitor->root), NULL);
+	const xcb_window_t *there = tree != NULL ? xcb_query_tree_children(tree) : NULL;
+	for (int i = 0; tree != NULL && i < xcb_query_tree_children_length(tree); i++) {
+		const struct window *w = *find_window(NULL, there[i]);
+		if (w == NULL) {
+			continue;
+		}
+		xcb_get_window_attributes_reply_t *state = xcb_get_window_attributes_reply(
+		    connection, xcb_get_window_attributes(connection, w->id), NULL);
+		xcb_get_geometry_reply_t *box =
+		    xcb_get_geometry_reply(connection, xcb_get_geometry(connection, w->id), NULL);
+		if (state != NULL && box != NULL && state->map_state == XCB_MAP_STATE_VIEWABLE) {
+			say("stack %s %d %d %u %u", w->name, box->x, box->y, box->width,
+			    box->height);
+		}
+		free(state);
+		free(box);
 	}
-	if (kind[0] == 'f') {
-		uint32_t hints[18] = {[0] = 1u << 4 | 1u << 5, /* minimum and maximum size */
-				      [5] = 200,
-				      [6] = 150,
-				      [7] = 200,
-				      [8] = 150};
-		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, w->id,
-				    XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 32, 18,
-				    hints);
-	}
+	free(tree);
 }
 
 static bool run_command(int argc, char **argv) {
 	if (argc < 2) {
+		if (strcmp(argv[0], "stack") == 0) {
+			say_stack();
+		}
 		listening = listening || strcmp(argv[0], "listen") == 0;
-		return listening || strcmp(argv[0], "sync") == 0;
+		return listening || strcmp(argv[0], "sync") == 0 || strcmp(argv[0], "stack") == 0;
+	}
+	if (strcmp(argv[0], "listen") == 0) {
+		listening = says_order = true;
+		return strcmp(argv[1], "order") == 0;
 	}
 	if (strcmp(argv[0], "open") == 0) {
 		if (*find_window(argv[1], 0) == NULL) {
-			struct window *parent = argc > 3 ? *find_window(argv[3], 0) : NULL;
-			if (argc > 3 && parent == NULL) {
-				return false;
+			struct window *w = window_create(argv[1]);
+			for (int i = 2; i < argc; i++) {
+				bool child = strcmp(argv[i], "child") == 0;
+				if (!window_kind(w, argv[i],
+						 i + 1 < argc ? *find_window(argv[i + 1], 0)
+							      : NULL)) {
+					return false;
+				}
+				i += child;
 			}
-			window_create(argv[1], parent != NULL ? &parent->id : NULL,
-				      argc > 2 ? argv[2] : "");
 		}
 		xcb_map_window(connection, (*find_window(argv[1], 0))->id);
 		return true;
@@ -132,15 +213,24 @@ static bool run_command(int argc, char **argv) {
 	} else if (strcmp(argv[0], "close") == 0) {
 		window_destroy(w);
 	} else if (strcmp(argv[0], "activate") == 0) {
-		xcb_client_message_event_t event = {.response_type = XCB_CLIENT_MESSAGE,
-						    .format = 32,
-						    .window = (*w)->id,
-						    .type = active_window,
-						    .data.data32 = {1}};
-		xcb_send_event(connection, 0, monitor->root,
-			       XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY |
-				   XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
-			       (const char *)&event);
+		ask_manager(*w, active_window, (const uint32_t[5]){1});
+	} else if (strcmp(argv[0], "maximize") == 0) {
+		ask_manager(*w, atom("_NET_WM_STATE"),
+			    (const uint32_t[5]){1, atom("_NET_WM_STATE_MAXIMIZED_HORZ"),
+						atom("_NET_WM_STATE_MAXIMIZED_VERT"), 1});
+	} else if (strcmp(argv[0], "id") == 0) {
+		say("id %s %u", (*w)->name, (*w)->id);
+	} else if (strcmp(argv[0], "color") == 0 && argc > 2) {
+		const uint32_t color = (uint32_t)strtoul(argv[2], NULL, 16);
+		xcb_change_window_attributes(connection, (*w)->id, XCB_CW_BACK_PIXEL, &color);
+		xcb_clear_area(connection, 0, (*w)->id, 0, 0, 0, 0);
+	} else if (strcmp(argv[0], "box") == 0 && argc > 5) {
+		const uint32_t box[] = {(uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]),
+					(uint32_t)atoi(argv[4]), (uint32_t)atoi(argv[5])};
+		xcb_configure_window(connection, (*w)->id,
+				     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
+					 XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
+				     box);
 	} else if (strcmp(argv[0], "grab") == 0) {
 		xcb_grab_pointer(connection, 1, (*w)->id,
 				 XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE,
@@ -225,6 +315,9 @@ static void say_input(int type, xcb_generic_event_t *event) {
 		}
 	} else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
 		say("key %s %u %d", w->name, e->detail - 8, type == XCB_KEY_PRESS);
+	} else if ((e->state & 0xff) != 0) {
+		say("%s %s %d %d %d", names[type], w->name, e->event_x, e->event_y,
+		    e->state & 0xff);
 	} else {
 		say("%s %s %d %d", names[type], w->name, e->event_x, e->event_y);
 	}
@@ -248,6 +341,13 @@ static void prepare(void) {
 			struct window **w = find_window(NULL, message->window);
 			if (*w != NULL && message->data.data32[0] == delete_window) {
 				window_destroy(w);
+			}
+		} else if (type == XCB_CONFIGURE_NOTIFY && says_order) {
+			xcb_configure_notify_event_t *configure = (void *)event;
+			struct window *w = *find_window(NULL, configure->window);
+			struct window *below = *find_window(NULL, configure->above_sibling);
+			if (w != NULL && below != NULL) {
+				say("above %s %s", w->name, below->name);
 			}
 		} else if (type == XCB_GE_GENERIC) {
 			say_raw((void *)event);

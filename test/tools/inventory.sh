@@ -2,7 +2,6 @@
 # Print every file in test/ and its folders with its class. Exit 1 when a file has no class.
 #   registered  named in a meson.build of test/ or src/ (derived, not listed here)
 #   helper      imported or run by a registered test (listed below, with the user)
-#   manual      benchmark, TTY or hardware tool, run by hand (listed below)
 # Retired files are removed with git rm; they have no class.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -10,7 +9,6 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 declare -A CLASS=(
 	[clients/client_loop.h]="helper:included by the test clients"
 	[clients/wayland_client.h]="helper:included by the Wayland test clients"
-	[support/shale-screenshot]="helper:run by screenshot.py"
 	[support/stage.py]="helper:imported by the tables in contract/"
 	[support/overview_stage.py]="helper:imported by the Overview tests"
 	[support/stream.py]="helper:imported by the stream tests"
@@ -18,8 +16,6 @@ declare -A CLASS=(
 	[unit/lines.h]="helper:included by the unit tests"
 	[support/lsan.supp]="helper:LeakSanitizer suppressions for make sanitize (upstream leaks only)"
 	[tools/inventory.sh]="helper:this script (registered as test 'inventory')"
-	[support/desktop_session.py]="helper:imported by screenshot.py and paint_workflow.py"
-	[tools/paint_workflow.py]="manual:optional Paint.NET acceptance with Wine"
 )
 
 # Strip comment lines so a mention in a comment does not count as registered.

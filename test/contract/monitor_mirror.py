@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture  # noqa: E402
 from session import Failed  # noqa: E402
 from stage import Stage  # noqa: E402
 
@@ -92,7 +91,7 @@ class Mirror(Stage):
 
     def one_output(self):
         """No client may get a mirror as an output: wlroots stops when one is not in the layout."""
-        assert capture(self.env)[:2] == (1280, 720)
+        assert self.capture()[:2] == (1280, 720)
 
     def config(self, key, value=''):
         self.ipc('config', key, value)

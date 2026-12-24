@@ -2,9 +2,6 @@
 """A tiled window that was fullscreen or floating returns to its place in the tree (shale-4lg3), whatever
 the other windows did in between. A | B over C on one output. Fullscreen keeps the space of the window,
 floating gives it to the others."""
-import os
-import signal
-import subprocess
 import sys
 from pathlib import Path
 
@@ -23,15 +20,14 @@ def layout():
     return {app: tuple(w['box'].values()) for app, w in windows().items() if w['visible']}
 
 
-def spawn(app, **extra):
-    clients[app] = subprocess.Popen([os.environ['HEADLESS_CLIENT_BIN']], env=session.env | {'SHALE_HEADLESS_APP_ID': app} | extra,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def spawn(app):
+    client('open', app)
     session.wait(lambda: app in windows(), app)
 
 
 def close(app):
-    clients.pop(app).terminate()
-    session.wait(lambda: app not in windows(), app + ' closed')
+    client('close', app)
+    session.wait(lambda: all(w['app_id'] != app for w in session.state().windows.values()), app + ' closed')
 
 
 def node(app, *args):
@@ -80,7 +76,7 @@ def swapped(rects):
 
 def fresh(subspace='one'):
     """A | B over C on the subspace."""
-    for app in list(clients):
+    for app in [w['app_id'] for w in session.state().windows.values()]:  # one can be in the scratchpad
         close(app)
     ipc('subspace', '-f', subspace)
     for app in 'ABC':
@@ -115,9 +111,8 @@ workspace("two", {"HEADLESS-1"})
 workspace("on HEADLESS-2", {"HEADLESS-2"})
 workspace("on HEADLESS-3", {"HEADLESS-3", "HEADLESS-1"})
 '''
-clients = {}
-with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') as session:
-    ipc, pointer = session.ipc, Keyboard(session)  # a client that takes the pointer waits for one
+with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3') as session:
+    ipc, pointer, client = session.ipc, Keyboard(session), session.client()
     ipc('monitor', '-f', 'HEADLESS-1')
     assert [m['box']['x'] for m in session.state().monitors.values()][1] == 1280
     for state in ('fullscreen', 'floating'):
@@ -222,7 +217,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
     # press on B, for the focus and for a resize.
     for state in ('tiled', 'floating'):
         fresh()
-        os.kill(clients['B'].pid, signal.SIGSTOP)
+        client('freeze', 'B')
         node('C', '-t', 'floating')
         node('C', '-v', '0', '200')
         if state == 'floating':
@@ -237,10 +232,10 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
             check(f'a press beside {state} B, focus', windows()['B']['focused'], True)
             pointer(f'move {left + 48} {top + 18} 3840 720', 'button 0', 'modifiers 0')
         check(f'a resize beside {state} B', layout()['B'][0], left + 40)
-        os.kill(clients['B'].pid, signal.SIGCONT)
+        client('thaw', 'B')
 
     # A subspace with only places is empty: a new window gets all of it.
-    for app in list(clients):
+    for app in [w['app_id'] for w in session.state().windows.values()]:  # one can be in the scratchpad
         close(app)
     spawn('A')
     node('A', '-t', 'floating')
@@ -261,9 +256,6 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
     spawn('B')
     node('A', '-t', 'tiled')
     check('a void beside a fullscreen window, a new window', area(layout().values()), MONITOR)
-    for client in clients.values():
-        client.kill()
-        client.wait()
     pointer.close()
     assert 'model:' not in session.log.read_text(), session.tail()
 assert not failures, '\n'.join(failures)

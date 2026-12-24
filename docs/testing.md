@@ -35,9 +35,9 @@ Meson writes its whole environment to `meson-logs/testlog.txt` and `testlog.json
 targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_SECRET` or `_KEY`;
 a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
 
-Every file in `test/` has a class: registered in `test/meson.build`, helper, or
-manual (run by hand: `paint_workflow.py`; the benchmark is [`make bench`](performance.md)). `test/tools/inventory.sh` prints the classes and
-fails on a file with none; it runs as the `inventory` unit test.
+Every file in `test/` has a class: registered in `test/meson.build`, or helper. `test/tools/inventory.sh` prints the
+classes and fails on a file with none; it runs as the `inventory` unit test. The benchmark is
+[`make bench`](performance.md).
 `make run ARGS="--timeout SECONDS"` starts a real session that ends by itself.
 
 ## Pure logic and unit tests

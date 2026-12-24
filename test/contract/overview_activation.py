@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture  # noqa: E402
 from stage import Stage  # noqa: E402
 
 CONFIG = 'for n in ("abc"):gmatch(".") do workspace(n, {"HEADLESS-1"}) end workspace("d", {"HEADLESS-2", "any"})'
@@ -48,5 +47,5 @@ with Stage(CONFIG) as stage:
         stage.open(name)
     for what, steps, *want in ROWS:
         stage.do(steps)
-        capture(stage.env)  # the close ends with a frame, and an open before that turns it around
+        stage.capture()  # the close ends with a frame, and an open before that turns it around
         stage.wait(lambda: ends(stage) == tuple(want), lambda: f'{what}: {ends(stage)}, not {want}')

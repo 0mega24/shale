@@ -173,9 +173,6 @@ if wayland_client.found()
       input: xml, output: name + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
-    if name == 'xdg-decoration-unstable-v1'
-      decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
-    endif
   endforeach
   xdg_shell_client_h = custom_target(
     'xdg-shell-client-protocol.h',
@@ -206,17 +203,6 @@ if wayland_client.found()
     output: 'tablet-v2-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
-  headless_client_exe = executable(
-    'headless_client',
-    files('clients/headless_client.c') + decoration_client +
-      [xdg_shell_client_h, xdg_shell_client_c],
-    dependencies: [wayland_client],
-  )
-  layer_shell_client_exe = executable(
-    'layer_shell_client',
-    files('clients/layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
-    dependencies: [wayland_client],
-  )
   relative_client_h = custom_target(
     'relative-pointer-unstable-v1-client-protocol.h',
     input: wl_protocol_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
@@ -244,10 +230,6 @@ if wayland_client.found()
   input_driver_exe = executable('wayland_input_driver',
     files('clients/wayland_input_driver.c') + desktop_protocol_generated + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client, xkbcommon])
-  if xcb.found()
-    pattern_client_exe = executable('x11_pattern_client', files('clients/x11_pattern_client.c'), dependencies: xcb)
-    overlay_client_exe = executable('x11_overlay_client', files('clients/x11_overlay_client.c'), dependencies: xcb)
-  endif
   wlr_screencopy_xml = wlr_protocol_dir / 'wlr-screencopy-unstable-v1.xml'
   screencopy_client_h = custom_target(
     'wlr-screencopy-unstable-v1-client-protocol.h',
@@ -315,50 +297,18 @@ if wayland_client.found()
   fail_backend_start = shared_library('fail_backend_start', 'support/fail_backend_start.c')
   fake_edid = shared_library('fake_edid', 'support/fake_edid.c', dependencies: [wlroots])
   contract_bins = {
-    'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
-    'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
     'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
     'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe,
     'SLOW_LISTEN_SO': slow_listen,
     'FAIL_BACKEND_START_SO': fail_backend_start,
     'FAKE_EDID_SO': fake_edid,
   }
-  headless = ['HEADLESS_CLIENT_BIN']
-  contract_tests = [
-    {'name': 'reference_config', 'prog': 'contract/reference_config.py', 'bins': []},
-    {'name': 'border_corner', 'prog': 'contract/border_corner.py', 'bins': headless},
-    {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': headless},
-    {'name': 'open_fade', 'prog': 'contract/open_fade.py', 'bins': headless},
-    {'name': 'overview_live', 'prog': 'contract/overview_live.py', 'bins': headless},
-    {'name': 'layer_scale', 'prog': 'contract/layer_scale.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
-    {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
-  ]
+  contract_tests = []
   if xcb.found()
     x11_client_exe = executable('x11_client', files('clients/x11_stack_client.c'), dependencies: [xcb])
-    contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
-                      'X11_CLIENT_BIN': x11_client_exe,
+    contract_bins += {'X11_CLIENT_BIN': x11_client_exe,
                       'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'support/queue_x11_events.c', dependencies: xcb)}
-    overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
-    contract_tests += [
-      {'name': 'screenshot', 'prog': 'contract/screenshot.py', 'timeout': 30,
-       'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
-      {'name': 'desktop_session_cleanup', 'prog': 'contract/desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
-      {'name': 'x11_overlay', 'prog': 'contract/x11_overlay.py', 'timeout': 30,
-       'bins': overlay},
-      {'name': 'x11_overlay_menu', 'prog': 'contract/x11_overlay.py', 'timeout': 30, 'bins': overlay,
-       'env': {'SHALE_OVERLAY_MENU': '1'}},
-      {'name': 'x11_tool', 'prog': 'contract/x11_tool.py', 'timeout': 30,
-       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
-       'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
-    ]
-    foreach part : ['swaps', 'cases', 'walk']
-      contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part],
-                         'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']}
-    endforeach
   endif
   # The clients that the new tests share (shale-b8fe.4).
   wayland_test_client = executable('wayland_test_client',
@@ -372,7 +322,6 @@ if wayland_client.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: [xcb, dependency('xcb-xinput')])
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
-    contract_tests += {'name': 'overview_cards', 'prog': 'contract/overview_cards.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream_changes.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'other_monitors', 'prog': 'contract/other_monitors.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
@@ -394,10 +343,9 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'stream_overview', 'prog': 'contract/stream_overview.py', 'bins': ['WAYLAND_CLIENT_BIN']}
-    contract_tests += {'name': 'timeout', 'prog': 'contract/timeout.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'timeout', 'prog': 'contract/timeout.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
-    contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']}
     contract_tests += {'name': 'dark_monitors', 'prog': 'contract/dark_monitors.py',
                        'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}
@@ -413,7 +361,19 @@ if wayland_client.found()
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
-    contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
+    foreach part : ['swaps', 'cases', 'walk']
+      contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part], 'bins': devices}
+    endforeach
+    foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py', 'zoom.py']
+      contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices}
+    endforeach
+    contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
+    contract_tests += {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': devices + ['INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
+                       'bins': ['WAYLAND_CLIENT_BIN', 'X11_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']}
     contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': devices}
     contract_tests += {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': devices}
     contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}

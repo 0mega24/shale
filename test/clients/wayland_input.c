@@ -6,8 +6,8 @@
  * - button CODE STATE, key CODE STATE, modifiers MASK: of the virtual pointer and keyboard.
  *
  * The windows:
- * - listen pointer|keyboard|touch|pen|relative|gestures|drag|selection|states: says each event from
- * then on.
+ * - listen pointer|keyboard|touch|pen|relative|gestures|drag|selection|states|sizes: says each
+ * event from then on; sizes: size NAME WIDTH HEIGHT for each new size that shale gives a window.
  * - move, resize, maximize, restore NAME: asks for it, with the last press.
  * - drag NAME [WINDOW|bad|own|icon]: starts a drag of a text, or of a window; bad: without a press;
  * own: without a source, so only for this client; icon: with a picture of 40x40 at the pointer.
@@ -615,6 +615,8 @@ static bool cmd_listen(int argc, char **argv) {
 		const char *what = argv[i];
 		if (strcmp(what, "states") == 0) {
 			says_states = true;
+		} else if (strcmp(what, "sizes") == 0) {
+			says_sizes = true;
 		} else if (strcmp(what, "keyboard") == 0) {
 			wl_keyboard_add_listener(wl_seat_get_keyboard(must(seat)),
 						 &keyboard_listener, NULL);

@@ -56,6 +56,7 @@ NODE = [
         f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
     ('an empty cell', 'open a; node -i; tree a|.; picks a newest.window; open b; tree a|b'),
+    ('a preselection goes before an empty cell', 'open a; node -i; node a -f; node a -p west; open b; tree (b|a)|.; open c; tree (b|a)|c'),
     ('--split', 'open a; node --split east 3; tree a|.|.; open b; tree a|b|.; node b --split south 2; tree a|(b/.)|.; '
      'node a --split west 2; tree .|a|(b/.)|.@0.17,0.17,0.33,0.33; node a -E; tree .|a|(b/.)|.'),
     ('three siblings', f'open a; node --split east 3; open b; open c; tree a|b|c; box b 427 0 426 720; node b -r 0.5; '
@@ -275,11 +276,11 @@ MONITORS = [
     ('a monitor gets the focus while a window is resized', f'{AB}; to b 100 100; hand modifiers 64; press 273; ipc monitor -f HEADLESS-2; '
      f'focus b; release 273; hand modifiers 0; focus -; {THERE}'),
     # An X11 menu has the keyboard while its window is on the screen, and is no window for a query.
-    ('a menu, and its window goes to a hidden workspace', 'open a; x11 x; tell x open m menu x; focus -; node a -g marked=on; focus -; '
+    ('a menu, and its window goes to a hidden workspace', 'open a; x11 x; tell x open m menu child x; focus -; node a -g marked=on; focus -; '
      f'node x -w far; focus a; tell x close m; focus a; focused subspace home; {HERE}'),
-    ('a menu, and its window goes to the other monitor', 'open a; x11 x; tell x open m menu x; focus -; node x -w side; focus a; '
+    ('a menu, and its window goes to the other monitor', 'open a; x11 x; tell x open m menu child x; focus -; node x -w side; focus a; '
      f'is x visible True; tell x close m; focus a; {HERE}'),
-    ('a menu, and its window goes to the scratchpad', 'open a; x11 x; ipc scratchpad move S; ipc scratchpad toggle S; tell x open m menu x; '
+    ('a menu, and its window goes to the scratchpad', 'open a; x11 x; ipc scratchpad move S; ipc scratchpad toggle S; tell x open m menu child x; '
      'ipc scratchpad toggle S; focus a; tell x close m; focus a'),
     ('a sticky window has the focus where nothing else is', 'open a; node a -g sticky=on; ipc subspace -f far; focus a; open b; focus b; '
      'node b -w home; focus a; ipc subspace -f home; focus b'),
@@ -293,7 +294,7 @@ MONITORS = [
     ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --pos 5000,0; '
      'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
      'ipc monitor HEADLESS-1 --pos 0,0; middle p HEADLESS-1'),
-    ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu x; focus -; '
+    ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu child x; focus -; '
      f'ipc monitor HEADLESS-2 --enabled false; focus a; tell x close m; focus a; ipc monitor HEADLESS-2 --enabled true; focus a; {HERE}'),
     ('a monitor leaves while the pointer moves an edge on it', 'ipc subspace -f side; open a; node --split east 3; open b; open c; to b 400 100; '
      'hand modifiers 64; press 273; pointer_by -100 0; settle; tree a|b|c@0.33,0.25,0.41; ipc monitor HEADLESS-2 --enabled false; pointer_by 50 0; '

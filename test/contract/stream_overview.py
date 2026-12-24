@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture  # noqa: E402
 from session import HANG, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -120,7 +119,7 @@ def paint(picture, box, color):
 
 def differs(session, stream):
     """The first pixel that is not as the stream says, or None. The round corners of the selection are left out."""
-    width, height, pixels = capture(session.env)
+    width, height, pixels = session.capture()
     assert (width, height) == (WIDTH, HEIGHT), (width, height)
     if stream.overview is None:  # the first window is there again, and not the dark behind the cards
         shown = pixels[(100 * WIDTH + 100) * 3:][:3]
@@ -213,7 +212,7 @@ def main():
             # A window draws at its new size, and the next frame moves the cards for that.
             client('sync')
             client('sync')
-            capture(session.env)
+            session.capture()
             check_picture(session, stream, step)
             if stream.overview is None:
                 places.clear()

@@ -14,7 +14,8 @@ PLACES = [
     ('a line takes the name that a command gave', 'ipc monitor HEADLESS-2 -n desk; lines home:1 a:desk b:desk; by_monitor home a,b; '
      'ipc monitor -f desk; focused subspace a'),
     ('a monitor by its identity', 'ipc monitor -f unknown:unknown:HEADLESS-2; focused monitor HEADLESS-2; '
-     f'ipc monitor -f unknown:unknown:HEADLESS-1; {HERE}; refused no_such_monitor query -m nope:nope:nope -T'),
+     f'ipc monitor -f unknown:unknown:HEADLESS-1; {HERE}; refused no_such_monitor query -m nope:nope:nope -T; '
+     'lines home:1 a:unknown:unknown:HEADLESS-2 b:nope:nope:nope,2; by_monitor home a,b'),
     ('another size and scale, and the window goes along', 'open a; ipc monitor --mode 640x480; box a 0 0 640 480; ipc monitor --mode 1280x720; '
      'box a 0 0 1280 720; refused from_0.5_to_8.0 monitor --scale 0.25; ipc monitor --scale 1.5; box a 0 0 853 480'),
     ('the order is that of the places, also after a replug', 'ipc monitor HEADLESS-1 --pos 1280,0; ipc monitor HEADLESS-2 --pos 0,0; '
@@ -33,7 +34,8 @@ PLACES = [
      f'node a -t fullscreen; box a 0 0 1280 720; node a -t tiled; box a 0 32 1280 688; {SECOND}; tell bar layer beside top 40; open b; '
      'box b 1280 40 1280 680; box a 0 32 1280 688; tell bar close bar; box a 0 0 1280 720; box b 1280 40 1280 680'),
     ('a change shows at once on a monitor without the focus', f'{AB}; node a -w side; node b -w side; {HERE}; box a 1280 0 640 720; '
-     'ipc config window_gap 40; box a 1320 40 600 640; ipc config window_gap 0; box a 1280 0 640 720; node a -r 0.3; box a 1280 0 384 720; '
+     'ipc config window_gap 40; box a 1320 40 600 640; ipc config window_gap 0; box a 1280 0 640 720; '
+     'ipc subspace side -l monocle; box a 1280 0 1280 720; ipc subspace side -l tiled; box a 1280 0 640 720; node a -r 0.3; box a 1280 0 384 720; '
      'node a -t floating; node a -t tiled; at a 2/side; box a 1280 0 384 720'),
 ]
 

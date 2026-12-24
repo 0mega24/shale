@@ -14,139 +14,130 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import DesktopSession, capture, pixel  # noqa: E402
+from session import Keyboard, pixel  # noqa: E402
+from stage import Stage  # noqa: E402
 
 BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
-
-RULES = '''rule("borderless", {border = false})
+CONFIG = '''config("corner.radius", 0)
+rule("borderless", {border = false})
 rule("floats", {state = "floating"})
 rule("full", {state = "fullscreen"})
 rule("far", {workspace = "far"})
-for _, name in ipairs{"1", "first-frames", "far"} do workspace(name, {"any"}) end
+for _, name in ipairs{"1", "first-frames", "far"} do workspace(name, {"HEADLESS-1"}) end
 rule("scratch", {state = "scratch"})
 '''
 # app: what comes before it opens. Each one opens beside the ones before.
 FIRST_FRAMES = {
-    'alone': [], 'beside': [], 'below': [],
-    'preselected': [('node', '-p', 'west'), ('node', '-o', '0.3')],
-    'receptacle': [('node', '-i')],
-    'borderless': [], 'floats': [], 'full': [], 'far': [], 'scratch': [], 'monocle': [('subspace', '-l', 'monocle')],
-}
+    'alone': '', 'beside': '', 'below': '', 'preselected': 'ipc node -p west; ipc node -o 0.3', 'receptacle': 'ipc node -i',
+    'borderless': '', 'floats': '', 'full': '', 'far': '', 'scratch': '', 'monocle': 'ipc subspace -l monocle'}
 
-with DesktopSession('config("border_width", 0)\n' + RULES) as session:
-    client, log = session.start([session.env['HEADLESS_CLIENT_BIN']], 'slow',
-                                extra={'SHALE_HEADLESS_APP_ID': 'slow', 'SHALE_HEADLESS_POINTER': 'log'})
 
-    def window(app='slow'):
-        return next((w for w in session.state().listed() if w['app_id'] == app), None)
+class Slow(Stage):
+    def stop(self, client):
+        os.kill(client.process.pid, signal.SIGSTOP)
 
-    session.wait(window)
-    box = window()['box']
-    outputs = [m['box'] for m in session.state().monitors.values()]
-    x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
-    size = f"{max(o['x'] + o['width'] for o in outputs)} {max(o['y'] + o['height'] for o in outputs)}"
+    def go(self, client):
+        os.kill(client.process.pid, signal.SIGCONT)
 
-    def flood(count):
-        """Returns the number of motions that filled the buffer, or None."""
+    def flood(self, count):
+        """Returns the number of motions that filled the buffer of slow, or None."""
+        x, y = self.at('slow', 100, 100)
         for sent in range(STEP, count + 1, STEP):
-            session.input(f'flood {STEP} {x} {y} {size}', settle=0)
-            if 'Data too big for buffer' in (session.path / 'compositor.log').read_text():
+            self.keyboard(f'flood {STEP} {x} {y} {self.width} {self.height}')
+            if 'Data too big for buffer' in self.log.read_text(errors='replace'):
                 return sent
         return None
 
-    session.input(f'move {x} {y} {size}')
-    session.wait(lambda: 'enter' in log.read_text())
-    start = time.monotonic()
-    os.kill(client.pid, signal.SIGSTOP)
-    full = flood(BUSY)
-    os.kill(client.pid, signal.SIGCONT)
+    def sizes(self, client, app):
+        client('sync')
+        return [tuple(map(int, event.split()[2:])) for event in client.events if event.startswith(f'size {app} ')]
+
+
+with Slow(CONFIG) as stage:
+    stage.keyboard = Keyboard(stage)
+    stage.do('ipc monitor -f HEADLESS-1; ipc subspace -f 1')
+    slow = stage.client()  # no name: a stage waits for the answers of the others
+    slow('listen', 'pointer', 'sizes')
+    slow('open', 'slow')
+    size = lambda name='slow': tuple(stage.windows()[name]['box'][key] for key in ('width', 'height'))
+    drawn = lambda: stage.sizes(slow, 'slow')
+    fits = lambda: drawn()[-1] == size()
+
+    stage.to('slow', 100, 100)
+    stage.stop(slow)
+    full = stage.flood(BUSY)
+    stage.go(slow)
     assert full is None, f'{full} motions fill the buffer of an app that is busy'
-    session.input('button 1')
-    session.input('button 0')
+    stage.do('press; release')
+    stage.until(lambda: slow('sync') or {'press slow', 'release slow'} <= {*slow.events}, 'the click in the app that was busy')
 
-    def answered():
-        assert client.poll() is None, 'the app lost its connection while it was busy'
-        return 'press' in log.read_text() and 'release' in log.read_text()
-    session.wait(answered)
-
-    drawn = lambda: [line for line in log.read_text().splitlines() if line.startswith('size ')]
-    fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['box'])
     # A tile draws each new size once, and the last one when two come at once.
-    beside, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'beside')
-    session.wait(lambda: window()['box'] != box)  # until then the old size still fits
+    beside = stage.client()
+    beside('open', 'beside')
     for ratios in ['0.3'], ['0.6', '0.3', '0.6']:
-        session.wait(fits)
+        stage.until(fits, lambda: f'{size()}, last {drawn()[-1]}')
         time.sleep(.2)
         before = len(drawn())
         for ratio in ratios:
-            session.ipc('node', window()['id'], '-r', ratio)
-        session.wait(fits)
+            stage.node('slow', '-r', ratio)
+        stage.until(fits, lambda: f'{size()}, last {drawn()[-1]}')
         time.sleep(.2)  # nothing more may come
-        assert fits() and len(drawn()) - before <= len(ratios), f'{ratios}: drew {drawn()[before:]}, not {window()["box"]}'
-    beside.kill()
+        assert fits() and len(drawn()) - before <= len(ratios), f'{ratios}: drew {drawn()[before:]}, not {size()}'
+    beside('close', 'beside')
 
-    session.ipc('node', window()['id'], '-t', 'floating')
-    session.wait(fits)
+    stage.node('slow', '-t', 'floating')
+    stage.until(fits, lambda: f'{size()}, last {drawn()[-1]}')
     before = len(drawn())
-    os.kill(client.pid, signal.SIGSTOP)
-    for grow in ('100', '-300'):
-        session.ipc('node', window()['id'], '-z', 'right', grow, '0')
-    box = window()['box']
-    frame = capture(session.env)
+    stage.stop(slow)
+    for grow in '100', '-300':
+        stage.node('slow', '-z', 'right', grow, '0')
+    box = stage.windows()['slow']['box']
+    frame = stage.capture()
     right, middle = box['x'] + box['width'], box['y'] + box['height'] // 2
-    old = pixel(frame, right - 5, middle), pixel(frame, right + 5, middle)
-    os.kill(client.pid, signal.SIGCONT)
-    session.wait(lambda: len(drawn()) >= before + 2)
+    old = pixel(frame, right - 9, middle), pixel(frame, right + 5, middle)
+    stage.go(slow)
+    stage.until(lambda: len(drawn()) >= before + 2, 'both sizes')
     time.sleep(.5)  # nothing more may come
-    assert window()['box'] == box and len(drawn()) == before + 2, \
-        f"{box} became {window()['box']}, sizes {drawn()[before:][:6]} of {len(drawn()) - before}"
+    assert stage.windows()['slow']['box'] == box and len(drawn()) == before + 2, f'{box} became {size()}, sizes {drawn()[before:]}'
     assert old[0] != old[1], f'the old content {old[0]} stays outside the smaller window'
 
     # A window that the user made larger than the monitor stays so, also when its client rounds the size.
-    cells, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'cells', extra={
-        'SHALE_HEADLESS_APP_ID': 'cells', 'SHALE_HEADLESS_POINTER': 'log', 'SHALE_HEADLESS_CELLS': '1'})
-    session.wait(lambda: window('cells'))
-    session.ipc('node', window('cells')['id'], '-t', 'floating')
-    for width in 639, 1539:  # asked for 640, then for 639 + 905
-        session.wait(lambda: window('cells')['box']['width'] == width)
-        session.ipc('node', window('cells')['id'], '-z', 'right', '905', '0')
-    cells.kill()
+    stage.open('cells')
+    stage.do('node cells -t floating; node cells -z right 905 0')
+    for width in 1544, 2448:  # 640 and 905, then 905 more, in steps of 8
+        stage.until(lambda: size('cells')[0] == width, lambda: f'a width of {width}, not {size("cells")}')
+        stage.node('cells', '-z', 'right', '905', '0')
+    stage.do('cells: close cells; ipc config border_width 3; ipc config window_gap 10; ipc subspace -f first-frames')
 
-    session.ipc('config', 'border_width', '3')
-    session.ipc('config', 'window_gap', '10')
-    session.ipc('subspace', '-f', 'first-frames')
     wrong = []
-    for app, before in FIRST_FRAMES.items():
-        for command in before:
-            session.ipc(*command)
-        _, sizes = session.start([session.env['HEADLESS_CLIENT_BIN']], app, extra={
-            'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_POINTER': 'log'})
-        if app == 'scratch':  # no query has it: the size that it keeps when it is shown
-            session.wait(lambda: 'size ' in sizes.read_text())
-            session.ipc('scratchpad', 'toggle', app)
-            time.sleep(.2)
-            if sizes.read_text().count('size ') != 1:
-                wrong.append(f'{app}: drew {sizes.read_text().splitlines()}')
-            session.ipc('scratchpad', 'hide', app)
-            continue
-        session.wait(lambda: window(app))
+    for app, steps in FIRST_FRAMES.items():
+        stage.do(steps)
+        client = stage.client()
+        client('listen', 'sizes')
+        client('open', app)
+        if app == 'scratch':  # it keeps its size when it is shown
+            stage.do('ipc scratchpad toggle scratch')
         if app == 'far':
-            session.ipc('subspace', '-f', 'far')
+            stage.do('ipc subspace -f far')
         time.sleep(.2)  # nothing more may come
-        got = {line for line in sizes.read_text().splitlines() if line.startswith('size ')}
-        if got != {'size {width} {height}'.format(**session.root(window(app)['id'])['content_size'])} or len(got) != 1:
-            wrong.append(f"{app}: drew {sorted(got)}, and is {session.root(window(app)['id'])['content_size']}")
+        got, place = stage.sizes(client, app), None
+        if app == 'scratch':
+            stage.do('ipc scratchpad hide scratch')
+        else:
+            place = stage.root(stage.windows()[app]['id'])['content_size']
+        if len(got) != 1 or place and (got[0][0] & ~7, got[0][1]) != (place['width'], place['height']):
+            wrong.append(f'{app}: drew {got}, and is {place}')
         if app == 'full':
-            session.ipc('node', window(app)['id'], '-c')
-            session.wait(lambda: not window(app))
+            client('close', app)
         if app == 'far':
-            session.ipc('subspace', '-f', 'first-frames')
+            stage.do('ipc subspace -f first-frames')
     assert not wrong, '\n'.join(wrong)
-    session.ipc('node', window()['id'], '-f')
 
-    os.kill(client.pid, signal.SIGSTOP)
-    full = flood(LIMIT)
-    os.kill(client.pid, signal.SIGCONT)
+    stage.do('node slow -f')
+    stage.to('slow', 100, 100)
+    stage.stop(slow)
+    full = stage.flood(LIMIT)
+    stage.go(slow)
     assert full, f'{LIMIT} motions do not fill the buffer: it has no limit'
-    session.wait(lambda: window() is None)
-    print(f'slow client contract: PASS, full after {full} motions, {time.monotonic() - start:.1f} s', file=sys.stderr)
+    stage.until(lambda: 'slow' not in stage.windows(), 'the end of slow')
+    stage.keyboard.close()

@@ -42,7 +42,7 @@ static void run_line(const struct client_loop *loop, char *line) {
 }
 
 void client_loop_run(const struct client_loop *loop) {
-	char line[512];
+	char line[4096];
 	size_t used = 0;
 	for (;;) {
 		loop->prepare();

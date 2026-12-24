@@ -165,13 +165,12 @@
             include-what-you-use
             nixfmt
             shellcheck
-            slurp
             statix
             typos
             xdotool
             xprop
             zizmor
-            # Pillow: the screenshot and X11 render contracts compare pixels.
+            # Pillow: scripts/pictures.py.
             # lizard: function complexity and copies (make complexity, make dupes).
             (python3.withPackages (ps: [
               ps.lizard
