@@ -167,12 +167,14 @@ test-release: build-release ## Unit and contract suites on the release build
 test-render: build ## Blur render tests (needs a GPU render node)
 	$(DEV) $(MESON_TEST) --suite shale:render
 
+# The sanitizers make a test several times slower, so its time limit is longer by this factor.
+SAN_TIME = 3
 sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and a leak check of a whole session
 	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
 	$(DEV) meson compile -C $(B)-asan
-	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:unit
+	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:unit
 	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 \
-	  $(DEV) meson test -C $(B)-asan --print-errorlogs shale:stream_clients_1
+	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs shale:stream_clients_1
 
 # 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
 test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
@@ -188,7 +190,7 @@ sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer b
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
 	status=0; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:verify_asan_link_order=0:log_path=$(SAN_LOGS)/asan \
 	  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \
-	  $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:contract --suite shale:stress \
+	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:contract --suite shale:stress \
 	  || status=$$?; \
 	if [ -n "$$(ls -A $(SAN_LOGS))" ]; then cat $(SAN_LOGS)/*; echo "error: sanitizer reports above"; exit 1; fi; \
 	exit $$status
