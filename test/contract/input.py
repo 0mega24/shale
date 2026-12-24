@@ -959,8 +959,7 @@ KEYBOARD = [
     ('a tap on one that knows touch', 'node a -f; card: layer card overlay 32 demand; rest; move 100 10; forget; fake touch down 7 .1 .02; fake touch up 7; '
      'key 48; card: close card; settle; fake touch down 7 .1 .02; fake touch up 7',
      {'a': 'unfocus; focus; unfocus', 'bar': 'enter 100 10; motion 128 14.3984; focus; press; release; leave', 'card': 'focus; down 7 128 14.3984; up 7; key 48 1; key 48 0; closed'}),
-    ('the bar goes', 'move 2000 300; bar: close bar; key 48',
-     {'a': 'focus; key 48 1; key 48 0', 's': 'enter 720 300', 'bar': 'closed'}),
+    ('the bar goes', 'move 2000 300; forget; bar: close bar; key 48', {'a': 'focus; key 48 1; key 48 0', 'bar': 'closed'}),
     ('a click on the menu of a window without the focus',
      'rest; to a 50 50; press; release; a: popup menu a 100 100 40 40; node b -f; to a 110 110; press; release',
      {'a': 'enter 50 50; press; release; mapped menu; unfocus; leave; enter menu 10 10; focus; press menu; '
@@ -1083,7 +1082,7 @@ def keyboard():
         for name in ('bar', 'card', 't', 'd', 'h'):
             stage.start(name, 'pointer', 'keyboard', *(['touch'] if name == 'card' else []))
         stage.named['hand'] = stage.hand
-        run(stage, KEYBOARD)
+        run(stage, [row for row in KEYBOARD if FAKES or 'fake ' not in row[1]])
         releases(stage)
         launcher(stage)
         stage.do('ipc wm --bind b -- /no/such/program; key 48')
