@@ -184,6 +184,61 @@ bool shale_core_subspace_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
+shale_id shale_core_subspace_find_home(const struct shale_model *model, shale_id id) {
+	const struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+	if (subspace == NULL || subspace->own_monitor != 0) {
+		return subspace != NULL ? subspace->own_monitor : 0;
+	}
+	if (shale_core_subspace_is_any(subspace)) {
+		return subspace->last_monitor;
+	}
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		if (strcmp(monitor->key, subspace->preferences[0]) == 0) {
+			return monitor->id;
+		}
+	}
+	return 0;
+}
+
+struct rank {
+	bool guest;
+	uint32_t order;
+};
+
+static struct rank rank_on(const struct shale_model *model, shale_id monitor,
+			   const struct shale_core_subspace *subspace) {
+	return (struct rank){shale_core_subspace_find_home(model, subspace->id) != monitor,
+			     subspace->order};
+}
+
+static bool is_before(struct rank a, struct rank b) {
+	return a.guest != b.guest ? b.guest : a.order < b.order;
+}
+
+shale_id shale_core_subspace_next_on(const struct shale_model *model, shale_id monitor,
+				     shale_id after, bool forward) {
+	const struct shale_core_subspace *start = shale_core_subspace_find(model, after);
+	struct rank from = start != NULL ? rank_on(model, monitor, start) : (struct rank){0};
+	struct rank best = {0};
+	shale_id next = 0;
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		shale_id place = model->now.subspaces[shale_id_row(subspace->id)].monitor;
+		if (place == 0) {
+			place = shale_core_subspace_find_home(model, subspace->id);
+		}
+		struct rank rank = rank_on(model, monitor, subspace);
+		if (place != monitor ||
+		    (start != NULL && !(forward ? is_before(from, rank) : is_before(rank, from)))) {
+			continue;
+		}
+		if (next == 0 || (forward ? is_before(rank, best) : is_before(best, rank))) {
+			next = subspace->id;
+			best = rank;
+		}
+	}
+	return next;
+}
+
 shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused) {
 	const struct shale_core_subspace *now = shale_core_subspace_find(model, focused);
 	shale_id last = 0;

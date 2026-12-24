@@ -45,7 +45,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 		   ipc_name_of(ipc_node_states, state, "tiled"),
 		   ipc_name_of(ipc_layers, layer, "normal"));
 	/* A cell without a window shows the settings of its subspace. */
-	struct shale_subspace *d = shale_part_subspace(server, part);
+	shale_id d = shale_part_subspace(server, part);
 	const char *animation_profile = "default";
 	double opacity = subspace_effective_opacity(server, d);
 	int corner = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);

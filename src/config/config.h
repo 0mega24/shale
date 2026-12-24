@@ -2,10 +2,10 @@
 #ifndef SHALE_CONFIG_CONFIG_H
 #define SHALE_CONFIG_CONFIG_H
 
+#include "core/model.h"
 #include "render/render.h"
 
 struct shale_binding;
-struct shale_monitor;
 
 /* Small value types that stand in for adjacent same-typed parameters. */
 struct shale_config_kv {
@@ -65,7 +65,7 @@ struct shale_config_device {
 /* config.c */
 void shale_config_init(struct shale_server *server);
 void shale_config_finish(struct shale_server *server);
-const char *shale_config_get(struct shale_server *server, const char *key);
+const char *shale_config_get(const struct shale_server *server, const char *key);
 /* Checks key and value against the config schema. False with a message in err when the key is
  * unknown or the value does not fit its type. Every config write calls it. */
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
@@ -89,33 +89,32 @@ const char *shale_config_get_for_device(struct shale_server *server,
 					struct shale_config_device device, const char *key);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
-const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
+const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,
 					 const char *key);
 /* The setting of its workspace, else of its monitor, else the global one. */
-const char *shale_config_get_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					  const char *key);
+const char *shale_config_get_for_subspace(struct shale_server *server, shale_id d, const char *key);
 /* from_lua marks the entry as owned by the Lua config, so a reload clears it. */
-bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
+bool shale_config_set_for_monitor(struct shale_server *server, shale_id m,
 				  struct shale_config_kv kv, bool from_lua);
 /* For all subspaces of the workspace. */
-bool shale_config_set_for_subspace(struct shale_server *server, struct shale_subspace *d,
+bool shale_config_set_for_subspace(struct shale_server *server, shale_id d,
 				   struct shale_config_kv kv, bool from_lua);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
 void shale_config_get_color(struct shale_server *server, const char *key, float out[4]);
-double shale_config_get_double_for_subspace(struct shale_server *server, struct shale_subspace *d,
+double shale_config_get_double_for_subspace(struct shale_server *server, shale_id d,
 					    const char *key, double fallback);
-int shale_config_get_int_for_subspace(struct shale_server *server, struct shale_subspace *d,
-				      const char *key, int fallback);
+int shale_config_get_int_for_subspace(struct shale_server *server, shale_id d, const char *key,
+				      int fallback);
 /* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
 bool shale_config_parse_bool(const char *text, bool *value);
 /* The border_width setting, never negative. NULL: the global one. */
-int shale_subspace_border_width(struct shale_server *server, struct shale_subspace *d);
-bool shale_config_get_bool_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					const char *key, bool fallback);
-void shale_config_get_color_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					 const char *key, float out[4]);
+int shale_subspace_border_width(struct shale_server *server, shale_id d);
+bool shale_config_get_bool_for_subspace(struct shale_server *server, shale_id d, const char *key,
+					bool fallback);
+void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d, const char *key,
+					 float out[4]);
 
 /* lua_apply.c */
 void shale_autostart_run(struct shale_server *server);

@@ -45,11 +45,11 @@ struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds) {
 
 static struct wlr_box floating_bounds(struct shale_server *server,
 				      struct shale_toplevel *toplevel) {
-	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-	if (m != NULL) {
-		return m->rectangle;
+	shale_id m = shale_toplevel_monitor(server, toplevel);
+	if (m != 0) {
+		return shale_monitor_box(server, m);
 	}
-	return shale_subspace_layout_rect(shale_focused_subspace(server));
+	return shale_subspace_layout_rect(server, shale_focused_subspace(server));
 }
 
 static bool parse_length(const char **text, struct shale_length *length) {
@@ -127,10 +127,10 @@ struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box 
 }
 
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
-				    struct shale_subspace *d) {
+				    shale_id d) {
 	struct wlr_box bounds = floating_bounds(server, toplevel);
-	if (d != NULL) {
-		bounds = shale_subspace_layout_rect(d);
+	if (d != 0) {
+		bounds = shale_subspace_layout_rect(server, d);
 	}
 	double width_ratio = clamp_ratio(
 	    shale_config_get_double_for_subspace(server, d, "floating.width_ratio", 0.5), 0.5);
@@ -143,7 +143,8 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (toplevel == NULL || toplevel->subspace == NULL || toplevel->scene_tree == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0 ||
+	    toplevel->scene_tree == NULL) {
 		return;
 	}
 	if (box.width < 1) {
@@ -231,7 +232,7 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 	if (toplevel->applied_border_width == width) {
 		return;
 	}
-	if (toplevel->subspace == NULL) { /* in the scratchpad */
+	if (shale_toplevel_subspace(toplevel) == 0) { /* in the scratchpad */
 		struct wlr_box content = box_inset(toplevel->scratchpad_box, width);
 		toplevel->applied_border_width = width;
 		shale_toplevel_place_content(toplevel, content);
@@ -244,26 +245,26 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 }
 
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->server == NULL || toplevel->subspace == NULL ||
-	    toplevel->floating_entry == NULL || toplevel->state != NODE_FLOATING) {
+	if (toplevel == NULL || toplevel->server == NULL ||
+	    shale_toplevel_subspace(toplevel) == 0 || toplevel->floating_entry == NULL ||
+	    toplevel->state != NODE_FLOATING) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
 	struct wlr_box box = toplevel->box;
-	struct shale_subspace *there =
-	    shale_subspace_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	struct shale_subspace *d = shale_placement_target(server, there);
-	if (d == NULL || d->monitor != there->monitor) {
+	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
+	shale_id m = shale_monitor_at(server, x, y);
+	shale_id d = shale_subspace_at(server, x, y);
+	d = d != 0 ? d : shale_placement_open_blank(server, m);
+	if (d == 0 || shale_subspace_monitor(server, d) != m) {
 		return;
 	}
 	if (!wlr_box_equal(&box, &toplevel->box)) {
 		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 	}
-	if (toplevel->subspace != d) {
-		toplevel->subspace = d;
-		shale_events_mark_window(toplevel);
-		shale_placement_tell(toplevel);
+	if (shale_toplevel_subspace(toplevel) != d) {
+		shale_placement_move(toplevel, d);
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random steps on a live shale. After each step, for each window of a client that lives:
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
-monitor or on none, a window that somebody records goes on drawing, and a client of the event stream knows
+monitor or on none, a new window is in the focused subspace, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
 get the focus. A scene in which nothing changes draws no frame, also in the overview, under the move hints, with
 a mirror and while it is locked. Many steps run while three fingers pull another workspace in.
@@ -99,6 +99,7 @@ class Walk:
         self.rng = rng
         self.windows = {}
         self.opened = 0
+        self.here = None  # the focused subspace, or the last one while no monitor is here
         self.plugged = [MONITORS[0]]
         self.locker = None
         self.loads = 1  # of the config
@@ -237,6 +238,7 @@ class Walk:
         assert focus['monitor'] in live or not live and focus['monitor'] is None, f'the focus is on {focus}, not on one of {live}'
         subspace = self.stream.subspaces.get(str(focus['subspace']))
         assert not subspace or subspace['monitor'] == focus['monitor'] and subspace['shown'], (focus, subspace)
+        self.here = focus['subspace'] if live else self.here
         window = self.stream.windows.get(str(focus['window']))
         if window and window['mode'] != 'scratch':
             seen = self.stream.subspaces[str(window['subspace'])]
@@ -280,7 +282,29 @@ class Walk:
             client = self.session.client(program)
         client('open', name, *self.rng.choice([[], ['fixed']]))
         self.windows[name] = Window(name, client)
+        # A blank monitor has no subspace, and a reload can take one away.
+        if not self.windows[name].in_scratchpad and str(self.here) in self.stream.subspaces:
+            self.session.wait(lambda: name in self.ids(), f'{name} to open')
+            at = next(w['subspace']['id'] for w in self.listed() if w['app_id'] == name)
+            assert at == self.here, f'{name} is on subspace {at}, and the focus was on {self.here}'
         return name
+
+    def open_away(self):
+        """All monitors go, and the last one shows any subspace then, often a guest. A window opens, and all come back."""
+        if not self.plugged or not self.shown() or len(self.windows) == MAX_WINDOWS:
+            return False
+        gone = [self.unplug() for _ in self.plugged[1:]]
+        self.check()
+        self.focus_window(self.pick()[0])
+        self.check()
+        gone.append(self.unplug())
+        self.check()
+        name = self.open()
+        self.check()
+        for monitor in self.rng.sample(gone, len(gone)):
+            self.plug(monitor)
+            self.check()
+        return name, gone
 
     def close(self):
         if not self.windows:
@@ -665,7 +689,7 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
+STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
                 Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
                 Walk.lock: 1, Walk.record: 3}

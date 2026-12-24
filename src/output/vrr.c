@@ -20,10 +20,10 @@ struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output) {
 }
 
 /* The home of the window counts: one that hangs over from the next monitor is not in front here. */
-static bool has_fullscreen(struct shale_server *server, const struct shale_monitor *m) {
+static bool has_fullscreen(struct shale_server *server, shale_id m) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (toplevel->subspace != NULL && toplevel->state == NODE_FULLSCREEN &&
+		if (shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FULLSCREEN &&
 		    shale_monitor_showing(server, toplevel) == m) {
 			return true;
 		}
@@ -33,13 +33,12 @@ static bool has_fullscreen(struct shale_server *server, const struct shale_monit
 
 static bool is_wanted(const struct shale_output *output) {
 	struct shale_server *server = output->server;
-	const struct shale_monitor *m = output->monitor; /* a mirror has none */
+	shale_id m = output->monitor; /* a mirror has none */
 	if (output->vrr != SHALE_VRR_FULLSCREEN) {
 		return output->vrr == SHALE_VRR_ON;
 	}
-	bool overview =
-	    server->overview.active && m != NULL && server->overview.monitor_id == m->id;
-	return m != NULL && !server->session_locked && !overview && has_fullscreen(server, m);
+	bool overview = server->overview.active && m != 0 && server->overview.monitor_id == m;
+	return m != 0 && !server->session_locked && !overview && has_fullscreen(server, m);
 }
 
 bool shale_vrr_update(struct shale_output *output) {

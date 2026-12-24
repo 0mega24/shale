@@ -291,7 +291,6 @@ int shale_lua_check(const char *path) {
 	/* Only the stores that the loader reads: no display, backend or socket. */
 	static struct shale_server server;
 	wl_list_init(&server.outputs);
-	wl_list_init(&server.known_monitors);
 	wl_list_init(&server.hkd.bindings);
 	shale_config_init(&server);
 	shale_anim_profile_store_init(&server);

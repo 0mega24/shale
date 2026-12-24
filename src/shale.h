@@ -157,24 +157,17 @@ struct shale_server {
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
 	struct wl_list feedbacks; /* shale_feedback.link */
-	struct shale_monitor *mon;
-	struct shale_monitor *mon_head;
-	struct shale_monitor *mon_tail;
-	struct wl_list known_monitors; /* shale_monitor.known, also the ones that are away */
 
-	/* Has the subspaces that are on no monitor and have none to go back to. In mon_head while
-	 * it has some, as the last one, and never in what a client gets. */
-	struct shale_monitor *nowhere;
+	/* The monitor where the user is. In the middle of a command core can be ahead of it. While
+	 * all monitors are away it stays. */
+	shale_id mon;
 
-	struct wl_list subspaces;	 /* shale_subspace.line */
 	struct shale_model model;	 /* only src/window/placement.c and tree.c change it */
 	struct shale_toplevel **windows; /* by the row of the core window; placement.c */
 	uint32_t window_count;
 	struct shale_subspace_line *lines;
 	size_t line_count;
-	bool all_away; /* no monitor was on at the last placement */
 	uint32_t next_line_key;
-	uint32_t next_monitor_id;
 	uint32_t animation_tick_ms;
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
@@ -263,8 +256,8 @@ struct shale_server {
 	struct shale_animation_state tiled_move_preview_fade_anim;
 	struct wlr_box tiled_move_preview_box;
 	float tiled_move_preview_color[4];
-	shale_id tiled_move_target_id; /* a window */
-	uint32_t tiled_move_target_subspace_id;
+	shale_id tiled_move_target_id;	    /* a window */
+	shale_id tiled_move_target_monitor; /* a drop there, where no tile is */
 	enum shale_tiled_drop_zone tiled_move_target_zone;
 
 	struct wlr_output_layout *output_layout;

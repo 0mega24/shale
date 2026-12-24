@@ -71,7 +71,7 @@ static void perf_record_commit(struct shale_server *server, struct commit_sample
 
 static bool wants_tearing(struct shale_output *output) {
 	struct shale_server *s = output->server;
-	struct shale_subspace *subspace = output->monitor ? output->monitor->subspace : NULL;
+	shale_id subspace = shale_monitor_subspace(output->server, output->monitor);
 	if (!s->tearing_manager || !subspace || shale_input_is_modal(s) ||
 	    s->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    !shale_config_get_bool_for_subspace(s, subspace, "render.allow_tearing", false)) {
@@ -79,8 +79,8 @@ static bool wants_tearing(struct shale_output *output) {
 	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
-		if (!toplevel->subspace || toplevel->state != NODE_FULLSCREEN ||
-		    (toplevel->subspace) != subspace) {
+		if (!shale_toplevel_subspace(toplevel) || toplevel->state != NODE_FULLSCREEN ||
+		    (shale_toplevel_subspace(toplevel)) != subspace) {
 			continue;
 		}
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);

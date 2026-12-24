@@ -189,9 +189,9 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	 * (shale_toplevel_apply_outer_box(), src/window/tree_floating.c), which is exactly what
 	 * a smooth fullscreen transition needs -- it must stay exempt, or
 	 * fullscreen can never animate at all. */
-	struct shale_subspace subspace = {0};
-	struct shale_toplevel toplevel = {
-	    .server = server, .subspace = &subspace, .state = NODE_FULLSCREEN};
+	shale_placement_init(server);
+	struct shale_toplevel toplevel = {.server = server, .state = NODE_FULLSCREEN};
+	shale_placement_open_window(&toplevel, shale_focused_subspace(server), SHALE_WINDOW_TILED);
 
 	struct shale_anim_kind_spec geometry =
 	    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, &toplevel);
@@ -199,6 +199,7 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 
 	struct shale_anim_kind_spec open = shale_animation_resolve(SHALE_ANIM_KIND_OPEN, &toplevel);
 	CHECK(!(open.tracks & SHALE_ANIM_TRACK_SCALE));
+	shale_placement_finish(server);
 }
 
 struct swipe_case {

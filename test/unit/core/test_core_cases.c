@@ -56,6 +56,7 @@ static const struct {
     {"renamed", "1:primary 2=9:primary"},
     {"guest", "1:primary,secondary 2:secondary"},
     {"guest-any", "1:primary,secondary 2:any"},
+    {"guest-first", "1.b:secondary,primary 1.c:reference,primary"},
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
@@ -1143,7 +1144,7 @@ static struct shale_display display_for(const char *name) {
 
 static shale_id monitor_named(const struct shale_model *model, const char *name) {
 	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
-		if (strcmp(monitor->name, name) == 0) {
+		if (strcmp(monitor->key, name) == 0) {
 			return monitor->id;
 		}
 	}
@@ -1171,7 +1172,7 @@ static shale_id subspace_named(const struct shale_model *model, const char *path
 		    shale_workspace_find(model, subspace->workspace);
 		const struct shale_core_monitor *own =
 		    shale_core_monitor_find(model, subspace->own_monitor);
-		const char *best = own != NULL ? own->name : subspace->preferences[0];
+		const char *best = own != NULL ? own->key : subspace->preferences[0];
 		if (workspace != NULL &&
 		    strncmp(workspace->name, path, (size_t)(slash - path)) == 0 &&
 		    strcmp(best, slash + 1) == 0) {
@@ -1242,7 +1243,7 @@ static void append_part(const struct world *world, struct shale_part part, char 
 
 static bool plug(struct shale_model *model, struct shale_display display, const char *name) {
 	shale_id id = shale_core_monitor_connect(model, display);
-	return id != 0 && shale_core_monitor_set_name(model, id, name);
+	return id != 0 && shale_core_monitor_set_key(model, id, name);
 }
 
 /* "4.b:secondary,primary" is a line with the key "4.b" for workspace 4. "2=9:primary" has the key 2
@@ -1345,6 +1346,8 @@ static enum shale_window_mode mode_of(const char *word) {
 	}
 	return strcmp(word, "pseudo") == 0 ? SHALE_WINDOW_PSEUDO_TILED : SHALE_WINDOW_TILED;
 }
+
+static bool run_place_step(const struct world *world, char words[5][16], bool *answer);
 
 /* Runs one step. False: the model refused it. */
 static bool run_words(struct world *world, char words[5][16]) {
@@ -1590,6 +1593,10 @@ static bool run_words(struct world *world, char words[5][16]) {
 		    "twin", words[1], {3000, 0, 1000, 600}, {3000, 0, 1000, 600}, true};
 		return plug(model, display, words[2]);
 	}
+	bool answer = false;
+	if (run_place_step(world, words, &answer)) {
+		return answer;
+	}
 	fprintf(stderr, "unknown step: %s\n", verb);
 	exit(1);
 }
@@ -1654,7 +1661,7 @@ static void describe(const struct world *world, char *text, size_t size) {
 		const struct shale_workspace *workspace = shale_workspace_find(
 		    model, model->now.monitors[shale_id_row(monitor->id)].workspace);
 		append(text, size, before);
-		append(text, size, monitor->name);
+		append(text, size, monitor->key);
 		append(text, size, " ");
 		append(text, size, workspace != NULL ? workspace->name : "-");
 		before = ": ";
@@ -1725,8 +1732,8 @@ static bool check_limits(void) {
 	passed = passed && shale_core_monitor_connect(&model, display) != 0;
 	display.identity = text + 2;
 	shale_id monitor = shale_core_monitor_connect(&model, display);
-	passed = passed && monitor != 0 && !shale_core_monitor_set_name(&model, monitor, NULL);
-	passed = passed && !shale_core_monitor_set_name(&model, monitor, "any");
+	passed = passed && monitor != 0 && !shale_core_monitor_set_key(&model, monitor, NULL);
+	passed = passed && !shale_core_monitor_set_key(&model, monitor, "any");
 
 	const char *longest = text + SHALE_IDENTITY_SIZE - 63, *longer = longest - 1;
 	const struct shale_core_subspace_rule good = {longest, longest, {longest}, false};
@@ -1761,14 +1768,188 @@ static bool check_limits(void) {
 	return passed;
 }
 
-int main(void) {
-	int failed = check_limits() ? 0 : 1;
+/* Where things go, and in which order: what is not in the picture of a case. */
+static const struct test_case PLACE_CASES[] = {
+    /* where a window goes that is sent to a monitor */
+    {"to the subspace of the last used window", "desktop",
+     "show 4; open a; open b 4/secondary; unplug secondary; focus b; monitor reference; target "
+     "primary 4/secondary; focus a; monitor reference; target primary 4/primary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; reference 4"},
+    {"or to the one with the focus, also when it is empty", "desktop",
+     "show 4; open a; unplug secondary; go 4/secondary; target primary 4/secondary; monitor "
+     "reference; target primary 4/primary",
+     "primary 4: a 0,0 1000x600; reference 4"},
+    {"without a window at home before a guest", "one",
+     "plug secondary; reload turned; unplug secondary; plug tv; monitor tv; target primary "
+     "4/primary",
+     "primary 4; tv -"},
+    {"then in the order of the config", "one",
+     "reload guest-first; plug tv; monitor tv; target primary 1/secondary", "primary 1; tv -"},
+    {"a sticky window of another workspace does not count", "one",
+     "plug tv; monitor primary; open a; sticky a; show 2; monitor tv; target primary 2/primary",
+     "primary 2: a 250,120 500x360; tv -"},
+    {"it is seen in the subspace that its monitor shows", "one",
+     "open a; seen a 1/primary; sticky a; show 2; seen a 2/primary; show 1; seen a 1/primary",
+     "primary 1: *a 250,120 500x360"},
+    {"a hidden one too, and it stays there when it ends", "one",
+     "open a; sticky a; conceal a; show 2; seen a 2/primary; sticky a off; show 1; seen a "
+     "2/primary",
+     "primary 1; hidden a"},
+    {"it waits at home while its monitor is away", "one",
+     "open a; sticky a; show 2; unplug primary; seen a 1/primary; plug primary; seen a 2/primary",
+     "primary 2: *a 250,120 500x360"},
+    {"another window is where it is, a scratch window nowhere", "one",
+     "open a; show 2; seen a 1/primary; open s - scratch; seen s -", "primary 2; hidden a s"},
+    {"a blank monitor has none", "one", "plug tv; target tv -; target primary 1/primary",
+     "primary 1; tv -"},
+
+    {"while the monitor is away, one that waits for it: the one that it showed last", "desktop",
+     "unplug primary; unplug reference; unplug secondary; target secondary 4/secondary; target "
+     "reference 4/reference; plug secondary; monitor secondary; show 6; unplug secondary; target "
+     "secondary 6/secondary; target primary 1/primary",
+     ""},
+    {"and none when all are on another monitor", "desktop",
+     "unplug secondary; target secondary -; target primary 1/primary", "primary 1; reference 4"},
+    {"it is not at home there", "one",
+     "reload 4b-moves; plug reference; target reference 4/reference; unplug reference; target "
+     "reference 4/reference; target primary 4/primary",
+     "primary 4"},
+    {"while all are away, the last focused one has the focused subspace, also a guest", "desktop",
+     "unplug reference; unplug secondary; show 6; open a; unplug primary; target primary "
+     "6/secondary; open b; "
+     "target primary 6/secondary; plug primary",
+     "primary 6: a 0,0 500x600, *b 500,0 500x600"},
+    {"also when it is empty", "desktop",
+     "unplug reference; unplug secondary; show 6; unplug primary; target primary 6/secondary; open "
+     "b; plug primary",
+     "primary 6: *b 0,0 1000x600"},
+
+    /* the monitor that a subspace goes back to */
+    {"home is the first choice, also while it is away", "desktop",
+     "home 4/secondary secondary; unplug secondary; home 4/secondary secondary; home 4/primary "
+     "primary",
+     "primary 1; reference 4"},
+    {"not one that was never here", "one", "reload tv-line; home 3/tv -; plug tv; home 3/tv tv",
+     "primary 1; tv 3"},
+    {"for any it is where the user opened it", "any",
+     "plug tv; monitor tv; home 2/any -; show 2; home 2/any tv; unplug tv; home 2/any tv",
+     "primary 1"},
+    {"for each it is that monitor", "one",
+     "plug tv; reload only-each; home 1/tv tv; unplug tv; home 1/tv tv", "primary 1"},
+
+    /* on the desk */
+    {"monitors are in order from the left", "desktop",
+     "plug tv; order tv primary secondary reference", "primary 1; secondary 4; reference 4; tv -"},
+    {"also one that is away", "desktop", "unplug secondary; order primary secondary reference",
+     "primary 1; reference 4"},
+    {"the subspaces of a monitor: its own ones, then the guests", "one",
+     "reload turned; has primary 4/primary 4/secondary", "primary 4"},
+    {"guests in the order of the config", "one",
+     "reload guest-first; has primary 1/secondary 1/reference", "primary 1"},
+    {"those that wait for a monitor are still its own", "one",
+     "reload tv-line; plug tv; has tv 3/tv; unplug tv; has tv 3/tv; has primary 1/primary "
+     "2/primary",
+     "primary 1"},
+    {"without a home they are nowhere", "one", "reload tv-line; has - 3/tv; plug tv; has -",
+     "primary 1; tv 3"},
+};
+
+/* The words from the second one on are the keys of all monitors, from both ends. */
+static bool is_order(const struct shale_model *model, char words[5][16]) {
 	int count = 0;
+	shale_id id = 0;
+	while ((id = shale_core_monitor_next(model, id, true)) != 0) {
+		count++;
+		if (count > 4 || monitor_named(model, words[count]) != id) {
+			return false;
+		}
+	}
+	while ((id = shale_core_monitor_next(model, id, false)) != 0) {
+		if (count == 0 || monitor_named(model, words[count]) != id) {
+			return false;
+		}
+		count--;
+	}
+	return count == 0;
+}
+
+/* The words from the third one on are the subspaces of the monitor, from both ends. */
+static bool has_subspaces(const struct shale_model *model, char words[5][16]) {
+	shale_id monitor = monitor_named(model, words[1]), id = 0;
+	int count = 1;
+	while ((id = shale_core_subspace_next_on(model, monitor, id, true)) != 0) {
+		count++;
+		if (count > 4 || subspace_named(model, words[count]) != id) {
+			return false;
+		}
+	}
+	while ((id = shale_core_subspace_next_on(model, monitor, id, false)) != 0) {
+		if (count == 1 || subspace_named(model, words[count]) != id) {
+			return false;
+		}
+		count--;
+	}
+	return count == 1;
+}
+
+/* False: it is not one of these steps. "-" names nothing, which is 0. */
+static bool run_place_step(const struct world *world, char words[5][16], bool *answer) {
+	const struct shale_model *model = &world->model;
+	shale_id monitor = monitor_named(model, words[1]);
+	if (strcmp(words[0], "target") == 0) {
+		*answer = model->now.monitors[shale_id_row(monitor)].subspace ==
+			  subspace_named(model, words[2]);
+	} else if (strcmp(words[0], "home") == 0) {
+		*answer = shale_core_subspace_find_home(model, subspace_named(model, words[1])) ==
+			  monitor_named(model, words[2]);
+	} else if (strcmp(words[0], "seen") == 0) {
+		*answer = shale_window_find_subspace(model, window_named(world, words[1])) ==
+			  subspace_named(model, words[2]);
+	} else if (strcmp(words[0], "has") == 0) {
+		*answer = has_subspaces(model, words);
+	} else if (strcmp(words[0], "order") == 0) {
+		*answer = is_order(model, words);
+	} else {
+		return false;
+	}
+	return true;
+}
+
+/* A monitor goes by the name that the user gave, or by its port. One that is too long is none. */
+static bool check_names(void) {
+	char longer[SHALE_NAME_SIZE + 1];
+	memset(longer, 'x', sizeof(longer) - 1);
+	longer[SHALE_NAME_SIZE] = '\0';
+	struct shale_model model;
+	shale_model_init(&model);
+	shale_id id = shale_core_monitor_connect(&model, DISPLAYS[0]);
+	const struct shale_core_monitor *monitor = shale_core_monitor_find(&model, id);
+	const char *port = DISPLAYS[0].port;
+	bool passed = strcmp(shale_core_monitor_name(monitor), port) == 0;
+	passed = passed && !shale_core_monitor_set_name(&model, id, longer);
+	passed = passed && strcmp(shale_core_monitor_name(monitor), port) == 0;
+	passed = passed && shale_core_monitor_set_name(&model, id, longer + 1);
+	passed = passed && strcmp(shale_core_monitor_name(monitor), longer + 1) == 0;
+	passed = passed && shale_core_monitor_set_name(&model, id, "");
+	passed = passed && strcmp(shale_core_monitor_name(monitor), port) == 0;
+	shale_model_finish(&model);
+	if (!passed) {
+		printf("FAIL names\n");
+	}
+	return passed;
+}
+
+int main(void) {
+	int failed = (check_limits() ? 0 : 1) + (check_names() ? 0 : 1);
+	int count = 1;
 	for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++, count++) {
 		failed += !run_case(&CASES[i]);
 	}
 	for (size_t i = 0; i < sizeof(MONITOR_CASES) / sizeof(MONITOR_CASES[0]); i++, count++) {
 		failed += !run_case(&MONITOR_CASES[i]);
+	}
+	for (size_t i = 0; i < sizeof(PLACE_CASES) / sizeof(PLACE_CASES[0]); i++, count++) {
+		failed += !run_case(&PLACE_CASES[i]);
 	}
 	printf("%d cases, %d failed\n", count + 1, failed);
 	return failed == 0 ? 0 : 1;

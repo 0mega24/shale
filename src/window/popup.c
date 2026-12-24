@@ -60,9 +60,10 @@ static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup
 	struct wlr_output *output = wlr_output_layout_output_at(
 	    s->output_layout, x + root->current.width / 2.0, y + root->current.height / 2.0);
 	if (!output) {
-		struct shale_monitor *m = shale_focused_monitor(s);
-		if (m && m->output) {
-			output = m->output->wlr_output;
+		const struct shale_output *focused =
+		    shale_monitor_output(s, shale_focused_monitor(s));
+		if (focused) {
+			output = focused->wlr_output;
 		}
 	}
 	if (!output) {

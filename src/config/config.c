@@ -499,7 +499,7 @@ static unsigned *scope_counter(struct shale_config *config, const char *key) {
 	return NULL;
 }
 
-static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {
+static struct shale_config_entry *find_entry(const struct shale_server *server, const char *key) {
 	uint32_t h = key_hash(key);
 	for (struct shale_config_entry *e = server->config.buckets[h % SHALE_CONFIG_BUCKETS];
 	     e != NULL; e = e->hash_next) {
@@ -570,7 +570,7 @@ void shale_config_finish(struct shale_server *server) {
 }
 
 /* The result borrows config storage; copy it before changes. */
-const char *shale_config_get(struct shale_server *server, const char *key) {
+const char *shale_config_get(const struct shale_server *server, const char *key) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		return NULL;
@@ -690,13 +690,13 @@ const char *shale_config_get_for_device(struct shale_server *server,
 	return value;
 }
 
-const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
+const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,
 					 const char *key) {
-	if (m != NULL) {
+	if (m != 0) {
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_monitor > 0) {
-			scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+			scoped_key(scoped, sizeof(scoped), "monitor", m, key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -706,40 +706,42 @@ const char *shale_config_get_for_monitor(struct shale_server *server, struct sha
 	return shale_config_get(server, key);
 }
 
-const char *shale_config_get_for_subspace(struct shale_server *server, struct shale_subspace *d,
+const char *shale_config_get_for_subspace(struct shale_server *server, shale_id d,
 					  const char *key) {
-	if (d != NULL) {
+	if (d != 0) {
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_subspace > 0) {
-			scoped_key_name(scoped, sizeof(scoped), "workspace", d->name, key);
+			scoped_key_name(scoped, sizeof(scoped), "workspace",
+					shale_subspace_name(server, d), key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
 			return v;
 		}
-		return shale_config_get_for_monitor(server, d->monitor, key);
+		return shale_config_get_for_monitor(server, shale_subspace_monitor(server, d), key);
 	}
 	return shale_config_get(server, key);
 }
 
-bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
+bool shale_config_set_for_monitor(struct shale_server *server, shale_id m,
 				  struct shale_config_kv kv, bool from_lua) {
-	if (m == NULL) {
+	if (m == 0) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "monitor", m->id, kv.key);
+	scoped_key(scoped, sizeof(scoped), "monitor", m, kv.key);
 	return config_set(server, scoped, from_lua, kv.value);
 }
 
-bool shale_config_set_for_subspace(struct shale_server *server, struct shale_subspace *d,
+bool shale_config_set_for_subspace(struct shale_server *server, shale_id d,
 				   struct shale_config_kv kv, bool from_lua) {
-	if (d == NULL) {
+	if (d == 0) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key_name(scoped, sizeof(scoped), "workspace", d->name, kv.key);
+	scoped_key_name(scoped, sizeof(scoped), "workspace", shale_subspace_name(server, d),
+			kv.key);
 	return config_set(server, scoped, from_lua, kv.value);
 }
 
@@ -759,15 +761,15 @@ bool shale_config_parse_bool(const char *text, bool *value) {
 }
 
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
-	return shale_config_get_double_for_subspace(server, NULL, key, fallback);
+	return shale_config_get_double_for_subspace(server, 0, key, fallback);
 }
 
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback) {
-	return shale_config_get_int_for_subspace(server, NULL, key, fallback);
+	return shale_config_get_int_for_subspace(server, 0, key, fallback);
 }
 
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback) {
-	return shale_config_get_bool_for_subspace(server, NULL, key, fallback);
+	return shale_config_get_bool_for_subspace(server, 0, key, fallback);
 }
 
 static void parse_color_value(const char *value, float out[4]) {
@@ -788,7 +790,7 @@ void shale_config_get_color(struct shale_server *server, const char *key, float 
 	parse_color_value(shale_config_get(server, key), out);
 }
 
-double shale_config_get_double_for_subspace(struct shale_server *server, struct shale_subspace *d,
+double shale_config_get_double_for_subspace(struct shale_server *server, shale_id d,
 					    const char *key, double fallback) {
 	const char *v = shale_config_get_for_subspace(server, d, key);
 	if (v == NULL || v[0] == '\0') {
@@ -797,8 +799,8 @@ double shale_config_get_double_for_subspace(struct shale_server *server, struct 
 	return atof(v);
 }
 
-int shale_config_get_int_for_subspace(struct shale_server *server, struct shale_subspace *d,
-				      const char *key, int fallback) {
+int shale_config_get_int_for_subspace(struct shale_server *server, shale_id d, const char *key,
+				      int fallback) {
 	const char *v = shale_config_get_for_subspace(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -806,8 +808,8 @@ int shale_config_get_int_for_subspace(struct shale_server *server, struct shale_
 	return atoi(v);
 }
 
-bool shale_config_get_bool_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					const char *key, bool fallback) {
+bool shale_config_get_bool_for_subspace(struct shale_server *server, shale_id d, const char *key,
+					bool fallback) {
 	const char *v = shale_config_get_for_subspace(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -817,12 +819,12 @@ bool shale_config_get_bool_for_subspace(struct shale_server *server, struct shal
 	return value;
 }
 
-int shale_subspace_border_width(struct shale_server *server, struct shale_subspace *d) {
+int shale_subspace_border_width(struct shale_server *server, shale_id d) {
 	int width = shale_config_get_int_for_subspace(server, d, "border_width", BORDER_WIDTH);
 	return width > 0 ? width : 0;
 }
 
-void shale_config_get_color_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					 const char *key, float out[4]) {
+void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d, const char *key,
+					 float out[4]) {
 	parse_color_value(shale_config_get_for_subspace(server, d, key), out);
 }

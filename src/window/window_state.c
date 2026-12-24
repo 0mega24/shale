@@ -6,7 +6,7 @@
 #include "shale.h"
 
 void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
-	if (!top || !top->subspace || top->minimized == minimized) {
+	if (!top || !shale_toplevel_subspace(top) || top->minimized == minimized) {
 		return;
 	}
 	top->minimized = minimized;
@@ -33,15 +33,12 @@ void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	shale_output_schedule_all_frames(top->server);
 }
 bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
-	if (!top->subspace) {
-		return false;
-	}
-	struct shale_subspace *d = top->subspace;
-	if (!d || !d->monitor) {
+	shale_id d = shale_toplevel_subspace(top);
+	if (!d) {
 		return false;
 	}
 	bool changed = false;
-	struct wlr_box box = shale_subspace_layout_rect(d);
+	struct wlr_box box = shale_subspace_layout_rect(top->server, d);
 	if (top->maximized && top->state != NODE_FULLSCREEN) {
 		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
@@ -75,11 +72,11 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		return;
 	}
 	shale_events_mark_window(top);
-	if (!top->subspace) {
+	if (!shale_toplevel_subspace(top)) {
 		top->maximized = maximized;
 		return;
 	}
-	struct shale_subspace *d = top->subspace;
+	shale_id d = shale_toplevel_subspace(top);
 	if (top->maximized != maximized) {
 		if (maximized) {
 			top->maximize_restore_state =
@@ -93,7 +90,8 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
 			shale_placement_tell(top);
 			if (d) { /* its place has space again */
-				shale_tree_relayout_monitor(top->server, d->monitor);
+				shale_tree_relayout_monitor(top->server,
+							    shale_subspace_monitor(top->server, d));
 			}
 		} else if (d && (top->maximize_restore_state == NODE_TILED ||
 				 top->maximize_restore_state == NODE_PSEUDO_TILED)) {
@@ -125,7 +123,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 /* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
  * A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
-	if (top->subspace == NULL) { /* asked again at the map */
+	if (shale_toplevel_subspace(top) == 0) { /* asked again at the map */
 		return;
 	}
 	bool floats = top->state == NODE_FLOATING ||
@@ -134,13 +132,14 @@ void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 				       struct wlr_output *output) {
-	if (!top || !top->subspace) {
+	if (!top || !shale_toplevel_subspace(top)) {
 		return;
 	}
 	struct shale_server *s = top->server;
 	if (enabled && output) {
-		for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
-			if (!m->output || m->output->wlr_output != output) {
+		shale_for_each_monitor(m, s) {
+			const struct shale_output *shown = shale_monitor_output(s, m);
+			if (!shown || shown->wlr_output != output) {
 				continue;
 			}
 			shale_tree_move_toplevel_to_subspace(s, top,

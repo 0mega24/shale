@@ -259,7 +259,7 @@ static void follow_held_window(struct shale_server *server) {
 	     shale_toplevel_surface(window) != server->locked_from) ||
 	    wlr_surface_get_root_surface(pointer->focused_surface) !=
 		shale_toplevel_surface(window) ||
-	    shale_monitor_showing(server, window) == NULL) {
+	    shale_monitor_showing(server, window) == 0) {
 		return;
 	}
 	struct wlr_box box = shale_toplevel_rest_box(window);
@@ -271,7 +271,7 @@ static void follow_held_window(struct shale_server *server) {
 void shale_pointer_return(struct shale_server *server) {
 	struct shale_toplevel *window = server->focused_toplevel;
 	if (window != NULL && shale_toplevel_surface(window) == server->locked_from &&
-	    shale_monitor_showing(server, window) != NULL) {
+	    shale_monitor_showing(server, window) != 0) {
 		put_pointer_in(server, window, server->locked_from_place);
 	} else {
 		server->locked_from = NULL;
@@ -357,7 +357,7 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) 
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
 		shale_pointer_geometry_changed(toplevel);
-		if (toplevel->subspace != NULL) {
+		if (shale_toplevel_subspace(toplevel) != 0) {
 			shale_overview_mark_dirty(toplevel->server, toplevel->id);
 		}
 	}
@@ -384,8 +384,8 @@ static void pointer_follow(void *data) {
 	bool by_pointer = server->pointer_follow_by_pointer;
 	server->pointer_follow_by_pointer = false;
 
-	struct shale_monitor *m = server->mon;
-	uint32_t monitor_id = m != NULL ? m->id : 0;
+	shale_id m = server->mon;
+	uint32_t monitor_id = m;
 	bool monitor_changed = monitor_id != server->pointer_follow_monitor_id;
 	server->pointer_follow_monitor_id = monitor_id;
 
@@ -404,9 +404,9 @@ static void pointer_follow(void *data) {
 	if (toplevel != NULL && toplevel_changed &&
 	    shale_config_get_bool(server, "pointer_follows_focus", false)) {
 		box = shale_toplevel_rest_box(toplevel);
-	} else if (monitor_changed && m != NULL && m->output != NULL &&
+	} else if (monitor_changed && shale_monitor_output(server, m) != NULL &&
 		   shale_config_get_bool(server, "pointer_follows_monitor", false)) {
-		box = m->rectangle;
+		box = shale_monitor_box(server, m);
 	} else {
 		return;
 	}
@@ -705,8 +705,8 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	}
 	shale_modifier_from_name(resolved_modname, &want_mod);
 
-	if (toplevel != NULL && toplevel->subspace != NULL && want_mod != 0 && mods == want_mod &&
-	    toplevel->state != NODE_FULLSCREEN) {
+	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0 && want_mod != 0 &&
+	    mods == want_mod && toplevel->state != NODE_FULLSCREEN) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
 		    action == POINTER_ACTION_RESIZE_CORNER) {

@@ -35,11 +35,10 @@ static void test_tiled_configure_request(void) {
 	shale_config_init(&server);
 	shale_rule_init(&server);
 	struct wlr_xwayland_surface surface = {0};
-	struct shale_subspace subspace = {0};
-	struct shale_toplevel top = {.server = &server,
-				     .xwayland_surface = &surface,
-				     .subspace = &subspace,
-				     .box = {100, 50, 300, 200}};
+	shale_placement_init(&server);
+	struct shale_toplevel top = {
+	    .server = &server, .xwayland_surface = &surface, .box = {100, 50, 300, 200}};
+	shale_placement_open_window(&top, shale_focused_subspace(&server), SHALE_WINDOW_TILED);
 	struct wlr_xwayland_surface_configure_event event = {.width = 40, .height = 30};
 	struct wl_signal request;
 	wl_signal_init(&request);
@@ -49,6 +48,7 @@ static void test_tiled_configure_request(void) {
 	int bw = shale_toplevel_border_width(&top);
 	struct wlr_box want = {100 + bw, 50 + bw, 300 - 2 * bw, 200 - 2 * bw};
 	assert(configures == 1 && relayouts == 0 && wlr_box_equal(&configured, &want));
+	shale_placement_finish(&server);
 	shale_rule_remove_all(&server);
 	shale_config_finish(&server);
 }

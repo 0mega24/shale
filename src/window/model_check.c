@@ -3,100 +3,13 @@
 
 #include <wlr/render/egl.h>
 
-/* Each check logs the first broken rule and returns false. The prev/next agreement checks
- * also stop a cycle, so the walks always end. */
+/* Each check logs the first broken rule and returns false. */
 
 static bool check_monitors(struct shale_server *server) {
-	if (server->mon_head != NULL && server->mon_head->prev != NULL) {
-		shale_log_error("model: monitor head %u has a prev", server->mon_head->id);
+	if (server->mon != 0 && !shale_monitor_has_place(server, server->mon)) {
+		shale_log_error("model: focused monitor %u is away and has no subspace",
+				server->mon);
 		return false;
-	}
-	bool mon_found = server->mon == NULL;
-	struct shale_monitor *last = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->next != NULL && m->next->prev != m) {
-			shale_log_error("model: monitor %u next/prev disagree", m->id);
-			return false;
-		}
-		mon_found = mon_found || m == server->mon;
-		last = m;
-	}
-	if (server->mon_tail != last) {
-		shale_log_error("model: monitor tail is not the last monitor");
-		return false;
-	}
-	if (!mon_found) {
-		shale_log_error("model: focused monitor %u is not in the monitor list",
-				server->mon->id);
-		return false;
-	}
-	return true;
-}
-
-static bool check_ring(struct shale_monitor *m) {
-	if (m->subspace_head != NULL && m->subspace_head->prev != NULL) {
-		shale_log_error("model: monitor %u subspace head has a prev", m->id);
-		return false;
-	}
-	bool subspace_found = m->subspace == NULL;
-	struct shale_subspace *last = NULL;
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		if (d->monitor != m) {
-			shale_log_error("model: subspace %u in monitor %u ring has another monitor",
-					d->id, m->id);
-			return false;
-		}
-		if (d->next != NULL && d->next->prev != d) {
-			shale_log_error("model: subspace %u next/prev disagree", d->id);
-			return false;
-		}
-		subspace_found = subspace_found || d == m->subspace;
-		last = d;
-	}
-	if (m->subspace_tail != last) {
-		shale_log_error("model: monitor %u subspace tail is not the last subspace", m->id);
-		return false;
-	}
-	if (!subspace_found) {
-		shale_log_error("model: monitor %u subspace %u is not in its ring", m->id,
-				m->subspace->id);
-		return false;
-	}
-	return true;
-}
-
-static bool check_subspace(struct shale_server *server, const struct shale_subspace *d) {
-	shale_for_each_part(part, server, d) {
-		const struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
-		if (toplevel != NULL && toplevel->subspace != d) {
-			shale_log_error("model: window %u is in the tree of subspace %u, and lives "
-					"in another",
-					toplevel->id, d->id);
-			return false;
-		}
-	}
-	return true;
-}
-
-static bool subspace_in_ring(struct shale_server *server, struct shale_subspace *target) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			if (d == target) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-static bool check_floating(struct shale_server *server) {
-	struct shale_floating_entry *e;
-	wl_list_for_each(e, &server->floating.entries, link) {
-		if (e->toplevel->subspace != NULL &&
-		    !subspace_in_ring(server, e->toplevel->subspace)) {
-			shale_log_error("model: floating entry subspace is not in a ring");
-			return false;
-		}
 	}
 	return true;
 }
@@ -104,9 +17,9 @@ static bool check_floating(struct shale_server *server) {
 /* The keyboard is with the window that core says, or with none: a panel, the lock or an X11 menu
  * can have it. An open Overview and a grab keep it with the window that has it, until they end. */
 static bool check_focus(struct shale_server *server) {
-	const struct shale_monitor *m = shale_placement_focused(server);
-	if (m != NULL && m != server->mon) {
-		shale_log_error("model: the focused monitor is not the one of core, %u", m->id);
+	shale_id m = shale_placement_focused(server);
+	if (m != 0 && m != server->mon) {
+		shale_log_error("model: the focused monitor is not the one of core, %u", m);
 		return false;
 	}
 	const struct shale_toplevel *focused = server->focused_toplevel;
@@ -132,10 +45,9 @@ static bool check_drawn(struct shale_server *server) {
 	struct shale_toplevel *focus = shale_placement_window(server, server->model.now.focus);
 	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
 		const struct wlr_box *box =
-		    focus->subspace != NULL ? &focus->box : &focus->scratchpad_box;
-		struct wlr_box part;
-		if (!is_drawn(focus) ||
-		    !wlr_box_intersection(&part, box, &server->mon->rectangle)) {
+		    shale_toplevel_subspace(focus) != 0 ? &focus->box : &focus->scratchpad_box;
+		struct wlr_box part, on = shale_monitor_box(server, server->mon);
+		if (!is_drawn(focus) || !wlr_box_intersection(&part, box, &on)) {
 			shale_log_error("model: window %u has the focus and is not %s", focus->id,
 					is_drawn(focus) ? "on its monitor" : "drawn");
 			return false;
@@ -162,16 +74,5 @@ bool shale_model_check(struct shale_server *server) {
 	if (!check_monitors(server)) {
 		return false;
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (!check_ring(m)) {
-			return false;
-		}
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			if (!check_subspace(server, d)) {
-				return false;
-			}
-		}
-	}
-	return check_floating(server) && check_focus(server) && check_drawn(server) &&
-	       shale_placement_check(server);
+	return check_focus(server) && check_drawn(server);
 }

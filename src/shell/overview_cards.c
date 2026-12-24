@@ -235,7 +235,8 @@ bool shale_overview_card_capture(struct shale_overview_card *card,
 	card->rest =
 	    box_inset(shale_toplevel_rest_box(toplevel), shale_toplevel_border_width(toplevel));
 	card->placed = (struct wlr_box){0};
-	card->minimized = toplevel->subspace != NULL && (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
+	card->minimized =
+	    shale_toplevel_subspace(toplevel) != 0 && (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
 	card->dirty = false;
 	return true;
 }
@@ -292,12 +293,12 @@ static bool is_found(struct shale_toplevel *toplevel, const char *search) {
 }
 
 /* What can change while there is a card. */
-static void card_update(struct shale_overview_card *card, struct shale_subspace *subspace,
+static void card_update(struct shale_overview_card *card, shale_id subspace,
 			struct shale_toplevel *toplevel, bool found) {
 	card->seen = true;
 	card->found = found;
-	card->subspace_id = subspace->id;
-	card->monitor_id = subspace->monitor->id;
+	card->subspace_id = subspace;
+	card->monitor_id = shale_subspace_monitor(toplevel->server, subspace);
 	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
 	card->source_visible = toplevel->scene_tree->node.enabled;
 	card->minimized = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
@@ -556,7 +557,7 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 		return;
 	}
 	place_content(card, box, place.visible);
-	if (toplevel == NULL || toplevel->subspace == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0) {
 		return; /* it is closed, and the next frame takes the card away */
 	}
 	place.opacity = clamp_double(opacity * shale_toplevel_effective_opacity(toplevel), 0, 1);
@@ -632,13 +633,13 @@ static void arm_previews(struct shale_server *server) {
  */
 void shale_overview_send_frame_done(struct shale_output *output) {
 	struct shale_server *server = output->server;
-	if (!server->overview.active || output->monitor == NULL) {
+	if (!server->overview.active || output->monitor == 0) {
 		return;
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
 		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (card->monitor_id != output->monitor->id || toplevel == NULL ||
+		if (card->monitor_id != output->monitor || toplevel == NULL ||
 		    toplevel->scene_tree == NULL) {
 			continue;
 		}

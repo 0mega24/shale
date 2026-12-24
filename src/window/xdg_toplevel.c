@@ -66,7 +66,8 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 	};
 	/* A window that grows itself gets the limit of its map: the buttons of a dialog are often
 	 * at its edges. A window that the user made larger stays so. */
-	struct wlr_box bounds = shale_subspace_layout_rect(toplevel->subspace);
+	struct wlr_box bounds =
+	    shale_subspace_layout_rect(toplevel->server, shale_toplevel_subspace(toplevel));
 	if (bounds.width > 0 && ((want_w > bounds.width && want_w > toplevel->box.width) ||
 				 (want_h > bounds.height && want_h > toplevel->box.height))) {
 		box = fit_box_to_bounds(box, bounds);
@@ -86,7 +87,7 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
-	if (toplevel->subspace != NULL) {
+	if (shale_toplevel_subspace(toplevel) != 0) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->id);
 	}
 
@@ -110,7 +111,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		shale_toplevel_configure_first(toplevel);
-	} else if (toplevel->subspace != NULL && toplevel->state == NODE_FLOATING &&
+	} else if (shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FLOATING &&
 		   !toplevel->maximized) {
 		resync_floating_box_to_surface_size(toplevel,
 						    answers); /* before content_committed */
@@ -149,14 +150,14 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 		top->parent.id = parent != NULL ? parent->id : 0;
 	}
 	shale_placement_tell_parent(top);
-	if (top->xdg_toplevel->parent != NULL && top->subspace != NULL &&
+	if (top->xdg_toplevel->parent != NULL && shale_toplevel_subspace(top) != 0 &&
 	    top->state == NODE_TILED && !wlr_box_empty(&top->opened.box) &&
 	    wlr_box_equal(&top->box, &top->opened.tile) &&
 	    (server->user_actions == 0 ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
-		struct shale_subspace *d = top->subspace;
+		shale_id d = shale_toplevel_subspace(top);
 		struct wlr_box box =
-		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(d));
+		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(server, d));
 		shale_tree_float_toplevel(server, top);
 		shale_toplevel_apply_outer_box_immediate(top, box);
 		shale_toplevel_ask_dialog_size(top);
@@ -385,7 +386,7 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 	struct activation_evidence *evidence = event->token->data;
 	bool allowed = !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
 		       (!evidence || evidence->allowed);
-	if (!event->surface->mapped || !top->subspace) {
+	if (!event->surface->mapped || !shale_toplevel_subspace(top)) {
 		top->activation_pending = allowed;
 		top->activation_urgent = !allowed;
 	} else {

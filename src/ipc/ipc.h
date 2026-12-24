@@ -275,10 +275,10 @@ struct shale_part ipc_selector_resolve_part(struct shale_server *server,
 /* The same, and never a split. */
 struct shale_part ipc_selector_resolve_node(struct shale_server *server,
 					    const struct ipc_selector *sel);
-struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
-							 const struct ipc_selector *sel);
-struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
-						       const struct ipc_selector *sel);
+shale_id ipc_selector_resolve_subspace_ptr(struct shale_server *server,
+					   const struct ipc_selector *sel);
+shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
+					  const struct ipc_selector *sel);
 struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 						 const struct ipc_selector *sel);
 

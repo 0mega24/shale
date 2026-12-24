@@ -74,10 +74,10 @@ void shale_scratchpad_init(struct shale_server *server) {
 
 struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_subspace *d =
-	    m != NULL && m->subspace == NULL ? &m->blank : shale_focused_subspace(server);
-	struct wlr_box box = shale_subspace_layout_rect(d);
+	shale_id m = shale_focused_monitor(server);
+	shale_id d = shale_monitor_subspace(server, m);
+	struct wlr_box box = d == 0 && m != 0 ? shale_monitor_free_rect(server, m)
+					      : shale_subspace_layout_rect(server, d);
 	double width_ratio =
 	    shale_config_get_double_for_subspace(server, d, "scratch.width_ratio", 0.5);
 	double height_ratio =
@@ -112,7 +112,8 @@ static void hide_dialog(struct shale_toplevel *dialog, struct shale_toplevel *to
 static void hide_dialogs(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_toplevel *dialog;
 	wl_list_for_each(dialog, &server->capture_toplevels, capture_link) {
-		if (dialog->subspace != NULL && shale_toplevel_in_family_of(dialog, toplevel)) {
+		if (shale_toplevel_subspace(dialog) != 0 &&
+		    shale_toplevel_in_family_of(dialog, toplevel)) {
 			hide_dialog(dialog, toplevel);
 		}
 	}
@@ -131,15 +132,14 @@ static void hide_entry(struct shale_server *server, struct shale_toplevel *tople
 }
 
 /* d: where they come back, or NULL for where they were. */
-static void show_dialogs(struct shale_server *server, struct shale_toplevel *toplevel,
-			 struct shale_subspace *d) {
+static void show_dialogs(struct shale_server *server, struct shale_toplevel *toplevel, shale_id d) {
 	struct shale_toplevel *dialog;
 	wl_list_for_each(dialog, &server->capture_toplevels, capture_link) {
 		if (dialog->hidden_with != toplevel->id) {
 			continue;
 		}
 		dialog->hidden_with = 0;
-		if (d != NULL && dialog->subspace != d) {
+		if (d != 0 && shale_toplevel_subspace(dialog) != d) {
 			shale_tree_move_toplevel_to_subspace(server, dialog, d);
 		}
 		shale_tree_set_flag(dialog, NODE_FLAG_HIDDEN, false);
@@ -197,7 +197,7 @@ void shale_scratchpad_remove(struct shale_toplevel *toplevel) {
 	wl_list_remove(&entry->link);
 	free(entry);
 	toplevel->scratchpad_entry = NULL;
-	show_dialogs(toplevel->server, toplevel, NULL);
+	show_dialogs(toplevel->server, toplevel, 0);
 	shale_events_mark_window(toplevel);
 }
 
@@ -358,7 +358,7 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 	 * rather than spawning a second instance. */
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (top->subspace != NULL &&
+		if (shale_toplevel_subspace(top) != 0 &&
 		    strcasecmp(top->scratchpad_profile, effective_profile) == 0 &&
 		    shale_toplevel_activate_visible(top)) {
 			return;
@@ -440,7 +440,7 @@ static bool move_out(struct shale_server *server, struct shale_scratchpad_entry 
 	shale_toplevel_set_visible(toplevel, true);
 	toplevel->flags &= ~NODE_FLAG_HIDDEN; /* only a shown window gets here */
 	shale_tree_insert_toplevel(server, toplevel);
-	if (toplevel->subspace == NULL) {
+	if (shale_toplevel_subspace(toplevel) == 0) {
 		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");
 		return false;
 	}
@@ -454,7 +454,7 @@ static bool move_out(struct shale_server *server, struct shale_scratchpad_entry 
 
 static bool move_in(struct shale_server *server, const char *profile, char *err, size_t errlen) {
 	struct shale_toplevel *toplevel = server->focused_toplevel;
-	if (toplevel == NULL || toplevel->subspace == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0) {
 		snprintf(err, errlen, "no focused window to move");
 		return false;
 	}
@@ -464,8 +464,7 @@ static bool move_in(struct shale_server *server, const char *profile, char *err,
 	if (toplevel->maximized) {
 		shale_toplevel_set_maximized(toplevel, false);
 	}
-	shale_placement_make_scratch(toplevel);
-	shale_tree_remove_toplevel(server, toplevel);
+	shale_tree_remove_toplevel(server, toplevel, true);
 	if (profile == NULL || profile[0] == '\0') {
 		profile = default_profile(toplevel);
 	}

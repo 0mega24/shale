@@ -62,10 +62,12 @@ static bool toplevel_visible(struct shale_toplevel *toplevel) {
 	if (surface == NULL || !surface->mapped || toplevel->scene_tree == NULL) {
 		return false;
 	}
-	struct shale_subspace *subspace = toplevel->subspace;
-	if (subspace != NULL &&
-	    (!shale_subspace_shown(subspace) || subspace->monitor->output == NULL ||
-	     !subspace->monitor->output->wlr_output->enabled)) {
+	struct shale_server *server = toplevel->server;
+	shale_id subspace = shale_toplevel_subspace(toplevel);
+	const struct shale_output *output =
+	    shale_monitor_output(server, shale_subspace_monitor(server, subspace));
+	if (subspace != 0 && (!shale_subspace_shown(server, subspace) || output == NULL ||
+			      !output->wlr_output->enabled)) {
 		return false;
 	}
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;
@@ -107,7 +109,7 @@ static bool rule_inhibits(struct shale_server *server) {
 		}
 		if (strcmp(when, "visible") == 0 ||
 		    (strcmp(when, "focus") == 0 && shale_toplevel_is_focused(server, toplevel)) ||
-		    (strcmp(when, "fullscreen") == 0 && toplevel->subspace != NULL &&
+		    (strcmp(when, "fullscreen") == 0 && shale_toplevel_subspace(toplevel) != 0 &&
 		     toplevel->state == NODE_FULLSCREEN)) {
 			return true;
 		}
@@ -212,7 +214,8 @@ static void ring(struct wl_listener *listener, void *data) {
 	struct wlr_surface *root = wlr_surface_get_root_surface(event->surface);
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (shale_toplevel_surface(toplevel) == root && toplevel->subspace != NULL &&
+		if (shale_toplevel_surface(toplevel) == root &&
+		    shale_toplevel_subspace(toplevel) != 0 &&
 		    !shale_toplevel_is_focused(server, toplevel)) {
 			shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, true);
 			return;
@@ -319,7 +322,7 @@ struct dialog_policy {
 static void dialog_apply_modal(struct dialog_policy *policy) {
 	struct wlr_scene_tree *tree = policy->dialog->xdg_toplevel->base->data;
 	struct shale_toplevel *toplevel = tree ? tree->node.data : NULL;
-	if (toplevel == NULL || toplevel->subspace == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0) {
 		return;
 	}
 	if (policy->dialog->modal && toplevel->state == NODE_TILED) {

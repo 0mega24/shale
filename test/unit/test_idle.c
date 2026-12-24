@@ -53,11 +53,11 @@ int main(void) {
 	output.wlr_output->enabled = true;
 	wlr_output_layout_add(server.output_layout, output.wlr_output, 0, 0);
 	wl_list_insert(&server.outputs, &output.link);
-	struct shale_monitor monitor = {
-	    .output = &output,
-	    .rectangle = {0, 0, 120, 80},
-	};
-	server.mon_head = &monitor;
+	wl_list_init(&server.popups);
+	wl_list_init(&server.floating.entries);
+	shale_scratchpad_init(&server);
+	shale_placement_init(&server);
+	shale_monitor_bind_output(&server, &output, "A", (struct wlr_box){0, 0, 120, 80});
 
 	stage(&server, "dim");
 	REQUIRE(server.idle.dim_overlay != NULL);
@@ -148,6 +148,7 @@ int main(void) {
 	CHECK(!output.wlr_output->enabled);
 
 	shale_idle_finish(&server);
+	shale_placement_finish(&server);
 	shale_config_finish(&server);
 	wl_list_remove(&output.link);
 	wlr_output_layout_destroy(server.output_layout);

@@ -72,15 +72,15 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
 	/* A profile applied by server_new_output also lands here; it restores after the profile. */
-	bool bound_here = output->monitor == NULL;
+	bool bound_here = output->monitor == 0;
 	if (bound_here) {
 		shale_monitor_attach_output(server, output, output->wlr_output->name, rect);
 	}
-	if (output->monitor == NULL) {
+	if (output->monitor == 0) {
 		return;
 	}
 	if (bound_here) {
-		shale_monitor_place(server, output->monitor);
+		shale_monitor_place(server);
 	}
 	shale_output_update_monitor_rect(server, output);
 }
@@ -102,11 +102,11 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 	}
 	if (!enabled) {
 		shale_zoom_off(output);
-		if (output->monitor != NULL) {
-			struct shale_monitor *monitor = output->monitor;
-			snprintf(output->name, sizeof(output->name), "%s", monitor->name);
+		if (output->monitor != 0) {
+			shale_id monitor = output->monitor;
+			snprintf(output->name, sizeof(output->name), "%s",
+				 shale_monitor_name(server, monitor));
 			shale_monitor_unbind_output(server, monitor);
-			output->monitor = NULL;
 		}
 		shale_fx_blur_output_update(output);
 		wlr_output_layout_remove(server->output_layout, output->wlr_output);

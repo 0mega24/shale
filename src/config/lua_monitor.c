@@ -111,7 +111,7 @@ static int monitor_item(lua_State *L) {
 		v.enabled = lua_toboolean(L, 3);
 		break;
 	case MON_PROFILE_NAME:
-		STAGE_STR(L, v.str, lua_tostring(L, 3), "name");
+		STAGE_STR(L, v.name, lua_tostring(L, 3), "name");
 		break;
 	case MON_PROFILE_CONFIG:
 		break;
@@ -301,13 +301,12 @@ static bool is_known_monitor(const struct shale_lua_pending *pending, const char
 	const struct lua_pending_monitor *m;
 	wl_list_for_each(m, &pending->monitors, link) {
 		if (strcmp(m->identity, name) == 0 ||
-		    (m->v.field == MON_PROFILE_NAME && strcmp(m->v.str, name) == 0)) {
+		    (m->v.field == MON_PROFILE_NAME && strcmp(m->v.name, name) == 0)) {
 			return true;
 		}
 	}
-	struct shale_monitor *known;
-	wl_list_for_each(known, &pending->server->known_monitors, known) {
-		if (shale_monitor_matches_name(known, name)) {
+	shale_for_each(struct shale_core_monitor, known, &pending->server->model.monitors) {
+		if (shale_monitor_matches_name(pending->server, known->id, name)) {
 			return true;
 		}
 	}
@@ -350,13 +349,11 @@ int shale_lua_call_monitors(lua_State *L) {
 	struct shale_server *server = pending->server;
 	lua_newtable(L);
 	int idx = 1;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->output == NULL) {
+	shale_for_each_monitor(m, server) {
+		if (shale_monitor_output(server, m) == NULL) {
 			continue;
 		}
-		char identity[SHALE_MONITOR_IDENTITY_SIZE];
-		shale_monitor_identity_string(m, identity, sizeof(identity));
-		lua_pushstring(L, identity);
+		lua_pushstring(L, shale_monitor_identity(server, m));
 		lua_rawseti(L, -2, idx++);
 	}
 	return 1;

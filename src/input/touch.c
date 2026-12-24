@@ -191,8 +191,9 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 static struct wlr_output *touch_output(struct shale_server *server, struct wlr_touch *touch) {
 	struct wlr_output *single = NULL, *internal = NULL;
 	unsigned count = 0, internal_count = 0;
-	for (struct shale_monitor *m = server->mon_head; m; m = m->next) {
-		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
+	shale_for_each_monitor(m, server) {
+		const struct shale_output *shown = shale_monitor_output(server, m);
+		struct wlr_output *output = shown ? shown->wlr_output : NULL;
 		if (!output || !output->enabled) {
 			continue;
 		}

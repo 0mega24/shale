@@ -40,12 +40,11 @@ static void teardown_server(struct shale_server *server) {
 }
 
 /* A tiled window on the subspace m shows. */
-static void add_window(struct shale_server *server, struct shale_toplevel *t,
-		       struct shale_monitor *m) {
+static void add_window(struct shale_server *server, struct shale_toplevel *t, shale_id m) {
 	*t = (struct shale_toplevel){.server = server};
 	t->scene_tree = wlr_scene_tree_create(&server->scene->tree);
 	t->content_tree = wlr_scene_tree_create(t->scene_tree);
-	shale_tree_insert_toplevel_on_subspace(server, t, m->subspace);
+	shale_tree_insert_toplevel_on_subspace(server, t, shale_monitor_subspace(server, m));
 }
 
 /* A change for each kind of state record. Each one goes past the functions that mark. */
@@ -60,17 +59,24 @@ static void change_nothing(struct shale_server *server, struct shale_toplevel *w
 	(void)server;
 	(void)window;
 }
+/* A name that no line has. */
+static void rename_workspace(struct shale_server *server, shale_id subspace, const char *name) {
+	struct shale_workspace *workspace =
+	    shale_workspace_find(&server->model, shale_subspace_workspace(server, subspace));
+	snprintf(workspace->name, sizeof(workspace->name), "%s", name);
+}
+
 static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	snprintf(server->mon->name, sizeof(server->mon->name), "renamed");
+	shale_core_monitor_set_name(&server->model, server->mon, "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	snprintf(server->mon->subspace->name, sizeof(server->mon->subspace->name), "renamed");
+	rename_workspace(server, shale_monitor_subspace(server, server->mon), "renamed");
 }
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_core_subspace_set_layout(&server->model, server->mon->subspace->id,
+	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
 				       SHALE_LAYOUT_MONOCLE);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
@@ -84,7 +90,7 @@ static void change_title(struct shale_server *server, struct shale_toplevel *win
 }
 static void unmap_window(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
-	window->subspace = NULL;
+	shale_placement_close_window(window);
 }
 static void destroy_window(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
@@ -107,15 +113,15 @@ static bool turn_aborts(struct shale_server *server, struct shale_toplevel *wind
 	pid_t child = fork();
 	if (child == 0) {
 		setrlimit(RLIMIT_CORE, &(struct rlimit){0});
-		row->change(server, window);
-		if (mark && row->window) {
+		if (mark && row->window) { /* first: an unmap takes the id */
 			shale_events_mark_window(window);
-			if (row->change == destroy_window) {
-				shale_events_forget_window(window);
-				memset(window, 0xff, sizeof(*window));
-			}
 		} else if (mark) {
 			shale_events_mark(server, row->kinds);
+		}
+		row->change(server, window);
+		if (mark && row->change == destroy_window) {
+			shale_events_forget_window(window);
+			memset(window, 0xff, sizeof(*window));
 		}
 		wl_event_loop_dispatch(wl_display_get_event_loop(server->wl_display), 0);
 		_exit(0);
@@ -130,12 +136,13 @@ int main(void) {
 	struct wlr_output wlr = {.name = "A", .enabled = true, .scale = 1};
 	struct shale_output out = {.server = &s, .wlr_output = &wlr};
 	setup_server(&s);
+	wl_list_insert(&s.outputs, &out.link);
 	shale_monitor_bind_output(&s, &out, wlr.name, (struct wlr_box){0, 0, 400, 300});
 	struct shale_toplevel window;
 	add_window(&s, &window, s.mon);
 	window.xdg_toplevel = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
-	struct wlr_box bounds = shale_subspace_layout_rect(s.mon->subspace);
+	struct wlr_box bounds = shale_subspace_layout_rect(&s, shale_monitor_subspace(&s, s.mon));
 	window.last_bounds_width = bounds.width;
 	window.last_bounds_height = bounds.height;
 	wl_list_init(&s.popups);

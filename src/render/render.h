@@ -9,7 +9,6 @@
 #include "base/geometry.h"
 #include "render/fx/scene.h"
 
-struct shale_subspace;
 struct shale_feedback;
 struct shale_layer_surface;
 struct shale_output;
@@ -241,7 +240,7 @@ bool shale_anim_profile_is_animated(struct shale_server *server, const char *nam
 /* What the scene blurs with now. */
 struct blur_data *shale_fx_blur_kernel(struct shale_server *server);
 void shale_fx_blur_configure(struct shale_server *server);
-float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace);
+float shale_fx_blur_node_strength(struct shale_server *server, shale_id subspace);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
@@ -300,7 +299,7 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 
 /* tree_effects.c */
 /* Where a window takes its settings from; a scratchpad window shows on the focused subspace. */
-struct shale_subspace *shale_toplevel_config_subspace(struct shale_toplevel *toplevel);
+shale_id shale_toplevel_config_subspace(struct shale_toplevel *toplevel);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
@@ -309,6 +308,8 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
+/* The one that it would have there. */
+int shale_toplevel_border_width_on(struct shale_toplevel *toplevel, shale_id d);
 /* Without the opacity of the window. */
 void shale_toplevel_border_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
 				 float color[4]);

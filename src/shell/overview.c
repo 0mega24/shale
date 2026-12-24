@@ -18,19 +18,18 @@ static struct wlr_box centered_scale(struct wlr_box box, double scale) {
 	return (struct wlr_box){box.x + (box.width - w) / 2, box.y + (box.height - h) / 2, w, h};
 }
 
-bool shale_overview_uses_monitor(const struct shale_monitor *monitor) {
-	return monitor != NULL && !monitor->session_suspended && monitor->rectangle.width > 0 &&
-	       monitor->rectangle.height > 0 && monitor->output != NULL;
+bool shale_overview_uses_monitor(const struct shale_server *server, shale_id monitor) {
+	const struct wlr_box box = shale_monitor_box(server, monitor);
+	return !wlr_box_empty(&box) && shale_monitor_output(server, monitor) != NULL;
 }
 
 static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds) {
 	bool have = false;
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
-		if (!shale_overview_uses_monitor(monitor)) {
+	shale_for_each_monitor(monitor, server) {
+		if (!shale_overview_uses_monitor(server, monitor)) {
 			continue;
 		}
-		struct wlr_box box = shale_monitor_content_rect(monitor);
+		struct wlr_box box = shale_monitor_content_rect(server, monitor);
 		if (!have) {
 			*bounds = box;
 			have = true;
@@ -201,13 +200,13 @@ bool shale_overview_arrange(struct shale_server *server, bool animate) {
 			}
 		}
 	} else {
-		for (struct shale_monitor *m = server->mon_head; m != NULL && ok; m = m->next) {
-			if (!shale_overview_uses_monitor(m)) {
+		shale_for_each_monitor(m, server) {
+			if (!ok || !shale_overview_uses_monitor(server, m)) {
 				continue;
 			}
 			i = 0;
 			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id != m->id) {
+				if (card->monitor_id != m) {
 					continue;
 				}
 				items[i++] = (struct shale_overview_layout_item){
@@ -219,14 +218,14 @@ bool shale_overview_arrange(struct shale_server *server, bool animate) {
 			if (i == 0) {
 				continue;
 			}
-			struct wlr_box bounds = shale_monitor_content_rect(m);
+			struct wlr_box bounds = shale_monitor_content_rect(server, m);
 			ok = layout_items(server, items, (size_t)i, bounds);
 			if (!ok) {
 				break;
 			}
 			int j = 0;
 			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id == m->id) {
+				if (card->monitor_id == m) {
 					card_set_target(server, card, items[j++].target, animate);
 				}
 			}
@@ -416,14 +415,12 @@ static bool collect_cards(struct shale_server *server) {
 	    .keep_all = shale_overview_wants_panels(server),
 	};
 	bool only_shown = strcmp(server->overview.filter, "current-workspace") == 0;
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
-		if (!shale_overview_uses_monitor(monitor)) {
+	shale_for_each_monitor(monitor, server) {
+		if (!shale_overview_uses_monitor(server, monitor)) {
 			continue;
 		}
-		for (struct shale_subspace *subspace = monitor->subspace_head; subspace != NULL;
-		     subspace = subspace->next) {
-			if (only_shown && !shale_subspace_shown(subspace)) {
+		shale_for_each_subspace(subspace, server, monitor) {
+			if (only_shown && !shale_subspace_shown(server, subspace)) {
 				continue;
 			}
 			ctx.subspace = subspace;
@@ -433,7 +430,7 @@ static bool collect_cards(struct shale_server *server) {
 			}
 			struct shale_floating_entry *floating;
 			wl_list_for_each(floating, &server->floating.entries, link) {
-				if (floating->toplevel->subspace == subspace) {
+				if (shale_toplevel_subspace(floating->toplevel) == subspace) {
 					shale_overview_card_add(&ctx, floating->toplevel);
 				}
 			}
@@ -498,9 +495,9 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		snprintf(err, errlen, "interactive move or resize is active");
 		return false;
 	}
-	struct shale_monitor *monitor = shale_focused_monitor(server);
+	shale_id monitor = shale_focused_monitor(server);
 	struct wlr_box bounds;
-	if (monitor == NULL || !overview_bounds(server, &bounds)) {
+	if (monitor == 0 || !overview_bounds(server, &bounds)) {
 		snprintf(err, errlen, "no connected monitor has usable geometry");
 		return false;
 	}
@@ -521,7 +518,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		    wlr_scene_blur_create(server->overview.scene_tree, bounds.width, bounds.height);
 		if (server->overview.blur != NULL) {
 			wlr_scene_blur_set_strength(server->overview.blur,
-						    shale_fx_blur_node_strength(server, NULL));
+						    shale_fx_blur_node_strength(server, 0));
 			wlr_scene_blur_set_alpha(server->overview.blur, 0.0f);
 		}
 	}
@@ -555,7 +552,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		return false;
 	}
 	server->overview.active = true;
-	server->overview.monitor_id = monitor->id;
+	server->overview.monitor_id = monitor;
 	shale_fx_raise_shell(server, true);
 	struct shale_overview_card *initial = NULL, *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
@@ -691,7 +688,7 @@ bool shale_overview_is_open(const struct shale_server *server) {
 /* The card of a closed window stays until the next frame. */
 static bool has_window(struct shale_server *server, const struct shale_overview_card *card) {
 	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-	return toplevel != NULL && toplevel->subspace != NULL;
+	return toplevel != NULL && shale_toplevel_subspace(toplevel) != 0;
 }
 
 uint32_t shale_overview_get_selected(struct shale_server *server) {
@@ -805,7 +802,7 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 			continue;
 		}
 		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (toplevel != NULL && toplevel->subspace != NULL &&
+		if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0 &&
 		    toplevel->scene_tree != NULL) {
 			struct wlr_box old = card->source;
 			if (shale_overview_card_refresh(server, card, toplevel)) {

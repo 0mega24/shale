@@ -14,7 +14,8 @@ static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	bool changed = false;
 	struct wlr_foreign_toplevel_handle_v1 *handle = toplevel->foreign_handle;
 	struct wlr_foreign_toplevel_handle_v1_output *entry, *tmp;
-	struct wlr_box box = toplevel->subspace ? toplevel->box : (struct wlr_box){0};
+	struct wlr_box box =
+	    shale_toplevel_subspace(toplevel) ? toplevel->box : (struct wlr_box){0};
 	bool visible = shale_toplevel_is_visible(toplevel);
 	wl_list_for_each_safe(entry, tmp, &handle->outputs, link) {
 		struct wlr_box ob, intersection;
@@ -24,11 +25,12 @@ static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 			changed = true;
 		}
 	}
-	for (struct shale_monitor *m = toplevel->server->mon_head; visible && m; m = m->next) {
-		struct wlr_box intersection;
-		if (m->output && wlr_box_intersection(&intersection, &box, &m->rectangle)) {
+	shale_for_each_monitor(m, toplevel->server) {
+		struct wlr_box intersection, on = shale_monitor_box(toplevel->server, m);
+		const struct shale_output *output = shale_monitor_output(toplevel->server, m);
+		if (visible && output && wlr_box_intersection(&intersection, &box, &on)) {
 			int entered = wl_list_length(&handle->outputs);
-			wlr_foreign_toplevel_handle_v1_output_enter(handle, m->output->wlr_output);
+			wlr_foreign_toplevel_handle_v1_output_enter(handle, output->wlr_output);
 			changed |= wl_list_length(&handle->outputs) != entered;
 		}
 	}
@@ -88,7 +90,7 @@ bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    shale_toplevel_is_focused(toplevel->server, toplevel));
 		wlr_foreign_toplevel_handle_v1_set_fullscreen(
 		    toplevel->foreign_handle,
-		    toplevel->subspace != NULL && toplevel->state == NODE_FULLSCREEN);
+		    shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FULLSCREEN);
 		wlr_foreign_toplevel_handle_v1_set_maximized(toplevel->foreign_handle,
 							     toplevel->maximized);
 		wlr_foreign_toplevel_handle_v1_set_minimized(toplevel->foreign_handle,
