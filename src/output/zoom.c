@@ -37,8 +37,7 @@ struct wlr_fbox shale_zoom_crop(struct shale_output *output) {
 	crop.y *= wo->scale;
 	crop.width *= wo->scale;
 	crop.height *= wo->scale;
-	wlr_fbox_transform(&crop, &crop, wlr_output_transform_invert(wo->transform), width, height);
-	return crop;
+	return shale_box_in_buffer(&crop, wo->transform, width, height);
 }
 
 /* The pointer in the logical pixels of the monitor, or false when it is on another one. */

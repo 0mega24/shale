@@ -219,7 +219,7 @@ static bool region_boxes(struct shale_output *output, struct wlr_texture *textur
 	    .width = (int)lround((overlap.x - to.x + overlap.width) * mx) - x0,
 	    .height = (int)lround((overlap.y - to.y + overlap.height) * my) - y0,
 	};
-	wlr_fbox_transform(src, &upright_src, wlr_output_transform_invert(st), sw, sh);
+	*src = shale_box_in_buffer(&upright_src, st, sw, sh);
 	wlr_box_transform(dst, &upright_dst, wlr_output_transform_invert(mt), mw, mh);
 	return true;
 }
