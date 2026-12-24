@@ -19,6 +19,8 @@ void shale_child_watch(struct shale_child **children, pid_t pid);
 void shale_child_reap(struct shale_child **children);
 void shale_child_terminate_all(struct shale_child **children);
 pid_t shale_spawn_command(struct shale_child **children, const char *cmd);
+/* Whether the process comes from the child: it, or a parent of it, is in its session. */
+bool shale_child_started(pid_t child, pid_t pid);
 
 /* session_environment.c */
 bool shale_session_import_environment(void);

@@ -120,6 +120,7 @@ static const struct default_kv defaults[] = {
     {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
     {"animation.profile", "default", CONFIG_STRING},
+    {"animation.workspace", "none", CONFIG_CHOICE},
     {"scratchpad.default", "", CONFIG_STRING},
     {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
     {"scratch.height_ratio", "0.5", CONFIG_DOUBLE},
@@ -218,6 +219,7 @@ static const struct choice {
     {"input.scroll_method", "none two_finger edge on_button_down"},
     {"input.click_method", "none button_areas clickfinger"},
     {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */
+    {"animation.workspace", "none fade slide"},
     {"blur.tiled_backdrop", "wallpaper exact"},
     {"overview.arrangement", "workspaces rows switch"},
     {"overview.direction", "horizontal vertical"},

@@ -262,6 +262,7 @@ static void init_parts(struct shale_server *server) {
 	shale_bindings_add_defaults(server);
 	shale_overview_init(server);
 	wl_list_init(&server->capture_toplevels);
+	wl_list_init(&server->outputs);
 	shale_scratchpad_init(server);
 	shale_placement_init(server);
 	shale_events_init(server);

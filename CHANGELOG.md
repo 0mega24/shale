@@ -53,6 +53,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
   and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
+- `animation.workspace`: a key or a command slides or fades the old and the new workspace as one picture, on all monitors at once. A
+  second key goes on from what is seen. Off by default.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so
@@ -201,6 +203,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A window that its program hides and shows again starts from nothing: it is not still minimized, a dialog does not slide in from its old place,
   its menus show also when it was a column out of view, and it has no effect of the rule for its old name.
 - A minimized window that `node -g hidden=off` shows can be minimized again, and its program knows that it is seen.
+- Two scratchpads that start at once keep their own names, also when the last one opens first. Before, the first window got the first name.
 - An X11 window in the scratchpad that asks for another place keeps the one that shale shows, so its menus open there.
 - A window that closes, or a workspace that goes or comes in the middle of a fade, goes on from what is seen. It was at full opacity for a moment.
 - `node -k` ends a window whose process is gone or in a container. Before, it stayed, unseen and with the focus.

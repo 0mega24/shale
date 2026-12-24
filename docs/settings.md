@@ -169,6 +169,7 @@ to no action.
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
 | `animation.profile` | profile name | `default` | Default named animation profile |
+| `animation.workspace` | enum | `none` | How a key or a command changes the workspace. `none`: each window by its own profile. `slide`: the old and the new workspace move to the side as one picture. `fade`: one fades into the other. See [a change of the workspace](monitors.md#a-change-of-the-workspace) |
 
 Dynamic key `animation.layer.<namespace-glob>` selects a named animation
 profile for matching layer-shell namespaces. It has no compiled entry because

@@ -274,7 +274,6 @@ static void handle_output_layout_change(struct wl_listener *listener, void *data
 }
 
 void shale_output_init(struct shale_server *server) {
-	wl_list_init(&server->outputs);
 	server->output_layout_change.notify = handle_output_layout_change;
 	wl_signal_add(&server->output_layout->events.change, &server->output_layout_change);
 	server->new_output.notify = server_new_output;

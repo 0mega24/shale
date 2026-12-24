@@ -182,6 +182,11 @@ end is the same call as `subspace -f`. In a row of columns only its tiles get th
 place where the usual animation of the row begins, so there the fingers need no clock of their own. On a canvas the distance has
 two axes, and at the release core moves the view by it, so nothing is left to animate.
 
+**A workspace that slides after a command** (`animation.workspace`) is the same code from the other end. The workspace changes first,
+so the windows that leave are the hidden ones, drawn until the clock ends. `shale_workspace_change_begin()` keeps where each window
+is in the picture, and `shale_workspace_change_end()` gives each one a way from there. So a second change in the middle has no
+jump, and takes the speed along.
+
 ### X11 windows
 
 Xwayland sends a click to the top X window at that point, so X must have the same order. wlroots' own X

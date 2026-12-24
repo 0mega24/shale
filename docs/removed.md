@@ -442,7 +442,7 @@ Names here: `pango` `Pango` `cairo` `fontconfig` `freetype`
 ## 2026-12-22 Settings and options without an effect
 
 Last commit with them: 74e0af8.
-Lost: nothing. `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color` and
+Lost: nothing. `animation.workspace` (since 2026-12-24 there is a setting of this name with an effect), `corner.sdf.enabled`, `corner.mask_color` and
 `bsp.overflow_policy` changed no pixel and no layout, `query --names` changed no output, and no code
 acted on the `private` window flag. The `.scratch` filter of a node selector was always false, because
 a scratchpad window is not in the tree.
@@ -452,7 +452,7 @@ Config change: delete the four settings, the `private` key of `rule()` and each 
 Changed output: `query --effects` has no `corner.visual`, it and `query -T` have no `workspace`
 duration, and `query --roles` has no `collapsed_onto_monitor_id`, which was always empty.
 `query --effects` has no `scenefx_version`: it was a fixed text, not the version in use.
-Names: `animation.workspace` `corner.sdf` `corner.mask_color` `overflow_policy` `-g private` `NODE_FLAG_PRIVATE` `collapsed_onto_monitor_id` `corner_mask` `shale_corner_update` `FILT_SCRATCH` `!scratch"` `scenefx_version`
+Names: `corner.sdf` `corner.mask_color` `overflow_policy` `-g private` `NODE_FLAG_PRIVATE` `collapsed_onto_monitor_id` `corner_mask` `shale_corner_update` `FILT_SCRATCH` `!scratch"` `scenefx_version`
 
 ## 2026-12-22 Settings for xdg-desktop-portal-wlr
 

@@ -605,17 +605,18 @@ void shale_placement_move_monitor(struct shale_server *server, shale_id m, struc
 	}
 }
 
-/* What core says, for the live windows. */
-static void apply(struct shale_server *server) {
+/* What core says, for the live windows. animates: the user changed the workspace. */
+static void apply(struct shale_server *server, bool animates) {
 	shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES |
 				      SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_FOCUS);
 	shale_events_mark_windows(server); /* their monitors */
-	shale_workspace_swipe_stop(server);
+	shale_workspace_change_begin(server, animates);
 	for (int visible = 0; visible < 2 && !all_away(server); visible++) {
 		for_each_window(server, show_window, &(bool){visible});
 	}
 	for_each_window(server, place_window, NULL);
 	shale_tree_relayout(server);
+	shale_workspace_change_end(server);
 }
 
 /* At least one monitor shows a workspace. */
@@ -645,7 +646,7 @@ void shale_placement_update(struct shale_server *server) {
 	 */
 	shale_monitor_set_primary(&server->model, shale_listed_primary(server));
 	open_first(server);
-	apply(server);
+	apply(server, false);
 }
 
 void shale_placement_disconnect(struct shale_server *server, shale_id m) {
@@ -658,7 +659,7 @@ void shale_placement_disconnect(struct shale_server *server, shale_id m) {
 }
 
 static void apply_shown(struct shale_server *server) {
-	apply(server);
+	apply(server, true);
 	shale_protocols_update_idle(server);
 	shale_pointer_rebase(server); /* another window is below it */
 }
@@ -709,7 +710,7 @@ bool shale_placement_show_workspace(struct shale_server *server, const char *nam
 		return false;
 	}
 	shale_workspace_show(&server->model, workspace);
-	apply(server);
+	apply(server, true);
 	return true;
 }
 
@@ -728,7 +729,7 @@ bool shale_placement_is_unopened(const struct shale_server *server, shale_id d) 
 void shale_placement_open(struct shale_server *server, shale_id d) {
 	if (d != 0 && shale_placement_is_unopened(server, d)) {
 		shale_subspace_open(&server->model, d);
-		apply(server);
+		apply(server, true);
 	}
 }
 
@@ -750,7 +751,7 @@ shale_id shale_placement_open_blank(struct shale_server *server, shale_id m) {
 	if (now->focus != window) {
 		shale_window_focus(&server->model, window);
 	}
-	apply(server);
+	apply(server, true);
 	shown = shale_monitor_subspace(server, m);
 	/* No hidden workspace: the window joins one on another monitor. */
 	return shown != 0 ? shown : opened;

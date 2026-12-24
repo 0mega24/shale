@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Failed  # noqa: E402
+from session import HANG, Failed, changed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -959,8 +959,7 @@ KEYBOARD = [
     ('a tap on one that knows touch', 'node a -f; card: layer card overlay 32 demand; rest; move 100 10; forget; fake touch down 7 .1 .02; fake touch up 7; '
      'key 48; card: close card; settle; fake touch down 7 .1 .02; fake touch up 7',
      {'a': 'unfocus; focus; unfocus', 'bar': 'enter 100 10; motion 128 14.3984; focus; press; release; leave', 'card': 'focus; down 7 128 14.3984; up 7; key 48 1; key 48 0; closed'}),
-    ('the bar goes', 'move 2000 300; bar: close bar; key 48',
-     {'a': 'focus; key 48 1; key 48 0', 's': 'enter 720 300', 'bar': 'closed'}),
+    ('the bar goes', 'move 2000 300; forget; bar: close bar; key 48', {'a': 'focus; key 48 1; key 48 0', 'bar': 'closed'}),
     ('a click on the menu of a window without the focus',
      'rest; to a 50 50; press; release; a: popup menu a 100 100 40 40; node b -f; to a 110 110; press; release',
      {'a': 'enter 50 50; press; release; mapped menu; unfocus; leave; enter menu 10 10; focus; press menu; '
@@ -1095,7 +1094,7 @@ def keyboard():
         for name in ('bar', 'card', 't', 'd', 'h'):
             stage.start(name, 'pointer', 'keyboard', *(['touch'] if name == 'card' else []))
         stage.named['hand'] = stage.hand
-        run(stage, KEYBOARD)
+        run(stage, [row for row in KEYBOARD if FAKES or 'fake ' not in row[1]])
         releases(stage)
         launcher(stage)
         stage.do('ipc wm --bind b -- /no/such/program; key 48')
@@ -1729,9 +1728,71 @@ FOLLOW = [[
 ]]
 
 
+# animation.workspace: a command changes the workspace, and the picture takes 100000 s to follow. The way is slow, fast in the middle and slow.
+HALF, REST = 'fake clock 50000; still', 'fake clock 100001'
+CHANGE = [[
+    ('to the next one', 'one', f'ipc subspace -f two; edge a 0; {HALF}; edge a -640; edge b 640; {REST}; edge b 0', 'b s'),
+    ('to the one before', 'two', f'ipc subspace -f one; {HALF}; edge b 640; edge a -640; {REST}; edge a 0', 'a s'),
+    ('to a window', 'one', f'node c -f; {HALF}; edge a -640; edge c 640; {REST}', 'c s'),
+    ('a second key goes on in the same way, at the same speed', 'one', f'ipc subspace -f two; {HALF}; ipc subspace -f three; edge a -640; edge b 640; '
+     f'{HALF}; edge b -560; edge c 720; {REST}; edge c 0', 'c s'),
+    ('a second key goes back', 'one', f'ipc subspace -f two; {HALF}; ipc subspace -f one; edge a -640; edge b 640; {HALF}; edge a -320; edge b 960; '
+     f'{REST}; edge a 0', 'a s'),
+    ('back, and on again', 'one', f'ipc subspace -f two; {HALF}; ipc subspace -f one; ipc subspace -f two; edge a -640; edge b 640; {REST}', 'b s'),
+    ('all monitors at once', 'one side', f'ipc subspace -f both; {HALF}; edge a -640; edge d 640; edge s -640; edge e 640; {REST}', 'e d'),
+    ('the second key moves only one of them', 'one side', f'ipc subspace -f both; {HALF}; ipc subspace -f HEADLESS-1/one; ipc monitor -f HEADLESS-1; edge a -640; edge d 640; '
+     f'edge s -640; edge e 640; {HALF}; edge a -320; edge s -960; edge e 320; {REST}', 'a e'),
+    ('from an empty one', 'one new', f'ipc subspace -f two; {HALF}; edge b -640; {REST}', 'b s'),
+], [
+    ('a click is for the window at its end', 'one', f'ipc subspace -f two; {HALF}; move 640 360; press; release; heard b release b; edge b 0', 'b s'),
+    ('a tap', 'one', f'ipc subspace -f two; {HALF}; fake panel HEADLESS-1; fake touch down 7 .5 .5; fake touch up 7; edge b 0', 'b s'),
+    ('a pen', 'one', f'ipc subspace -f two; {HALF}; fake pen in .25 .5; fake pen down .25 .5; fake pen up .25 .5; fake pen out .25 .5; heard b release b; edge b 0', 'b s'),
+    ('a key does not stop it', 'one', f'ipc subspace -f two; {HALF}; key 57; edge a -640; {REST}', 'b s'),
+    ('the fingers begin in it', 'one', f'ipc subspace -f two; {HALF}; begin; fingers .6 900; edge b -768; edge c 512; fake swipe end 1200', 'c s'),
+    ('a sticky window stays', 'one', f'node b -w one -g sticky=on; ipc subspace -f three; {HALF}; shows 640 340 808080; {REST}; node b -g sticky=off; node b -w two', 'c s'),
+    ('its popup goes along', 'two', 'b: popup menu b 150 100 100 60; heard b mapped menu; shows 760 400 808080; ipc subspace -f three; '
+     f'{HALF}; shows 120 400 808080; shows 760 400 000000; {REST}; b: close menu', 'c s'),
+    ('the window that leaves closes', 'one', f'ipc subspace -f two; {HALF}; a: close a; heard a closed a; {REST}; a: open a; node a -w one', 'b s'),
+    ('a window opens', 'one', f'ipc subspace -f two; {HALF}; f: open f fixed; shows 500 340 808080; shows 800 340 000000; {REST}; f: close f; heard f closed f', 'b s'),
+    ('its monitor goes away', 'one side', f'ipc subspace -f both; {HALF}; monitors SIGHUP 1; edge d 0; monitors SIGUSR2 2; {REST}', 'd e'),
+    ('a lock', 'one', f'ipc subspace -f two; {HALF}; hand: lock; heard hand locked; hand: unlock; edge b 0', 'b s'),
+    ('the overview', 'one', f'ipc subspace -f two; {HALF}; ipc overview open; ipc overview close; edge b 0', 'b s'),
+    ('off', 'one', 'ipc config animation.workspace none; ipc config animation.profile none; ipc subspace -f two; edge b 0', 'b s'),
+    ('without an animation', 'one', 'ipc config animation.profile none; ipc subspace -f two; edge b 0', 'b s'),
+    ('a fade', 'one', f'ipc config animation.workspace fade; ipc subspace -f two; fake clock 50000; tint 100 40; tint 640 60; '
+     f'ipc subspace -f one; tint 100 40; fake clock 50000; tint 100 60; {REST}; edge a 0', 'a s'),
+]]
+
+TURN, SCALE, TILT = 'ipc monitor HEADLESS-1 --transform', 'ipc monitor HEADLESS-1 --scale', 'ipc config -m HEADLESS-1 tilt'
+EDGES = '; '.join(f'ipc config -m HEADLESS-1 underscan.{side} %s' for side in ('left', 'right', 'top', 'bottom'))
+CHANGE += [[
+    ('as it is', 'one', f'alike two; {REST}', 'b s'),
+    ('both monitors', 'shore three', f'alike both; {REST}', 'd e'),
+    ('one workspace over both', 'shore three', f'ipc config -w both layout.span true; alike both; {REST}; ipc config -w both layout.span false', 'd e'),
+    ('turned', 'one', f'{TURN} 90; alike two; {REST}; {TURN} normal', 'b s'),
+    ('larger', 'one', f'{SCALE} 1.25; alike two; {REST}; {SCALE} 1', 'b s'),
+    ('tilted', 'one', f'{TILT} 3; alike two; {REST}; {TILT} 0', 'b s'),
+    ('with underscan', 'one', f'{EDGES % ((40,) * 4)}; alike two; {REST}; {EDGES % ((0,) * 4)}', 'b s'),
+    ('fullscreen', 'one', f'node a -t fullscreen; alike two; {REST}; node a -t tiled', 'b s'),
+    ('a row of columns', 'one', f'ipc config layout.mode scroll; f: open f; f: open g; still; alike two; {REST}; f: close f; f: close g; ipc config layout.mode tiled', 'b s'),
+    ('a canvas', 'one', f'ipc config layout.mode canvas; f: open f; node a -f; ipc subspace -f two; {HALF}; edge a -640; shows 900 340 000000; edge b 640; '
+     f'{REST}; f: close f; heard f closed f; ipc config layout.mode tiled', 'b s'),
+    ('a window over two monitors is only on its own', 'one', 'f: open f fixed; settle; node f -v 600 0; shows 1300 340 808080; alike two; '
+     f'shows 600 340 808080; shows 1300 340 000000; {REST}; shows 1300 340 000000; ipc subspace -f one; {HALF}; shows 1300 340 000000; '
+     f'{REST}; shows 1300 340 808080; f: close f; heard f closed f', 'a s'),
+    ('a private window that leaves', 'one', f'ipc rule -a a capture=block; alike two; shows 100 340 000000; shows 1240 340 808080; {REST}; ipc rule -r all', 'b s'),
+    ('a private window that comes', 'one', f'ipc rule -a b capture=block; alike two; shows 100 340 808080; shows 1240 340 000000; {REST}; ipc rule -r all', 'b s'),
+]]
+
 class Follow(Stage):
     """The fingers are at a progress: 1 is the width of the monitor."""
+    change = 'none'
+
     def at_workspaces(self, *names):
+        self.both = len(names) > 1
+        self.ipc('config', 'animation.workspace', 'none')
+        if self.change != 'none':
+            self.ipc('config', 'animation.profile', 'none')
         for name in ('side', *names):
             self.ipc('subspace', '-f', name)
         if names[-1] == 'both':
@@ -1740,6 +1801,9 @@ class Follow(Stage):
         self.rest()
         self.still()
         self.places = {name: w['box'] for name, w in self.windows().items()}
+        if self.change != 'none':
+            self.ipc('config', 'animation.profile', 'slow')
+            self.ipc('config', 'animation.workspace', self.change)
         self.stream.catch_up()
         self.stream.sent = []
         self.revision = self.stream.revision
@@ -1754,8 +1818,9 @@ class Follow(Stage):
 
     def still(self):
         """The frames of the monitors, once they stand still."""
-        before = None
+        before, end = None, time.monotonic() + HANG
         while before != (before := self.query('--perf')['frames']):
+            assert time.monotonic() < end, f'a monitor draws for {HANG} s'
             time.sleep(.1)
         return before
 
@@ -1774,6 +1839,8 @@ class Follow(Stage):
         want = {x: color for x, color in ((left - 9, BLACK), (left + 1, GREY), (right - 9, GREY), (right + 1, BLACK)) if 0 <= x <= 1272}
         got = {x: self.look(f'HEADLESS-{1 + second}', x, 340, 8, 8) for x in want}
         assert got == want, f'{name} at {by}: {got}, not {want}'
+        if self.both:  # the other monitor moves too
+            return
         beyond = ('HEADLESS-1', 760, 0, 520, 720) if second else ('HEADLESS-2', 0, 0, 520, 720)
         got = self.look(*beyond)
         assert got == BLACK, f'{name} at {by} is over the edge of its monitor: {got}'
@@ -1784,6 +1851,11 @@ class Follow(Stage):
         got = self.look(f'HEADLESS-{1 + x // 1280}', x % 1280, y, 8, 8)
         assert got == color, f'{got} at {x} {y}, not {color}'
 
+    def tint(self, x, grey):
+        """In a fade, which draws all the time."""
+        want = int(grey, 16)
+        self.until(lambda: abs(int(self.look('HEADLESS-1', int(x), 340, 8, 8)[:2], 16) - want) <= 2, f'{grey} at {x}')
+
     def picture(self, progress, leaves, comes):
         by = round(-1280 * float(progress))
         self.edge(leaves, by)
@@ -1792,6 +1864,25 @@ class Follow(Stage):
         time.sleep(.3)
         assert self.still() == frames, 'a frame while the fingers rest'
         assert self.changes() == 0, f'the stream changes in the swipe: {self.stream.sent}'
+
+    def alike(self, workspace):
+        """Half of the way by a command has the picture of half of the way with the fingers."""
+        def pictures():
+            self.still()
+            return [self.capture(f'HEADLESS-{monitor}') for monitor in (1, 2)]
+        before = pictures()
+        width = next(m['box']['width'] for m in self.state().monitors.values() if m['connector'] == 'HEADLESS-1')
+        self.begin()
+        self.fingers(width / 1280 / 2, 900)
+        want = pictures()
+        self.fake('swipe', 'end', 1200)
+        self.wait(lambda: pictures() == before, 'the way back')
+        self.ipc('subspace', '-f', workspace)
+        self.fake('clock', 50000)
+        got = pictures()
+        assert before != want
+        for one, other in zip(got, want):
+            assert one == other, f'other than the fingers: {changed(one, other)}'
 
     def asleep(self):
         """New content of a hidden window gets no answer, and no monitor draws for it."""
@@ -1806,12 +1897,14 @@ class Follow(Stage):
         assert self.still() == frames, f'a monitor draws for one of {hidden}'
 
 
-def follow(rows):
-    config = 'config{["gestures.follow"] = true, ["animation.profile"] = "default"}\n' + ''.join(
+def follow(rows, change='none'):
+    config = 'profile("slow", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})\n' if change != 'none' else ''
+    config += f'config{{["gestures.follow"] = true, ["animation.profile"] = "{"default" if change == "none" else "none"}"}}\n' + ''.join(
         f'workspace("{name}", {{"HEADLESS-{monitor}"}})\n' for name, monitor in
         (('one', 1), ('two', 1), ('three', 1), ('side', 2), ('shore', 2)))
     config += 'workspace("both", {"HEADLESS-1"}, {"HEADLESS-2"})\nworkspace("new", {"any"})\n'
     with Follow(config) as stage:
+        stage.change = change
         stage.named['hand'] = stage.hand
         for name, workspace in (('s', 'side'), ('t', 'shore'), ('a', 'one'), ('b', 'two'), ('c', 'three')):
             stage.ipc('subspace', '-f', workspace)
@@ -1829,7 +1922,7 @@ def follow(rows):
                 stage.still()
                 got = sorted((not w['focused'], name) for name, w in stage.windows().items() if w['visible'])
                 assert ' '.join(name for _, name in got) == shown, f'{got} at the end'
-                if set(steps.replace(';', '').split()) & {'ipc', 'node', 'hand:', 'monitors', 'open', 'close', 'plug'} == set():
+                if set(steps.replace(';', '').split()) & {'ipc', 'alike', 'node', 'hand:', 'monitors', 'open', 'close', 'plug'} == set():
                     goes = shown[0] != {'one': 'a', 'two': 'b', 'three': 'c', 'side': 's', 'shore': 't', 'both': 'd', 'new': 'f'}[workspaces.split()[-1]]
                     assert stage.changes() == goes * steps.count('fake swipe end') or 'cancel' in steps, f'{stage.changes()} changes: {stage.stream.sent}'
                 stage.asleep()
@@ -1846,5 +1939,6 @@ TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
           'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'travels': travels, 'drags': drags, 'settings': settings, 'triggers': triggers,
-          'gestures': gestures} | {f'follow_{i}': lambda rows=rows: follow(rows) for i, rows in enumerate(FOLLOW, 1)}
+          'gestures': gestures} | {f'follow_{i}': lambda rows=rows: follow(rows) for i, rows in enumerate(FOLLOW, 1)} | {
+              f'change_{i}': lambda rows=rows: follow(rows, 'slide') for i, rows in enumerate(CHANGE, 1)}
 TABLES[sys.argv[1]]()

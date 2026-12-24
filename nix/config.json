@@ -7,6 +7,17 @@
    "help": "Default named animation profile"
   },
   {
+   "key": "animation.workspace",
+   "type": "choice",
+   "default": "none",
+   "help": "How a key or a command changes the workspace. `none`: each window by its own profile. `slide`: the old and the new workspace move to the side as one picture. `fade`: one fades into the other. See a change of the workspace",
+   "choices": [
+    "none",
+    "fade",
+    "slide"
+   ]
+  },
+  {
    "key": "bindings.chain_timeout_ms",
    "type": "int",
    "default": "1000",

@@ -39,6 +39,7 @@ struct shale_output {
 	uint64_t blur_frames, blur_cache_rebuilds;
 
 	shale_id monitor; /* 0: it is off, or a mirror */
+	shale_id showed;  /* its subspace after the last change */
 
 	/* The name that the monitor had when a mirror or a disabled output lost it. */
 	char name[SHALE_NAME_SIZE];

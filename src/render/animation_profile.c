@@ -311,6 +311,11 @@ const struct shale_anim_kind_spec *shale_anim_profile_resolve_kind(struct shale_
 	return &def->open;
 }
 
+const struct shale_anim_kind_spec *shale_workspace_show_spec(struct shale_server *server) {
+	const char *profile = shale_config_get(server, "animation.profile");
+	return shale_anim_profile_resolve_kind(server, profile, SHALE_ANIM_KIND_SHOW);
+}
+
 bool shale_anim_profile_is_animated(struct shale_server *server, const char *name) {
 	for (int kind = SHALE_ANIM_KIND_OPEN; kind <= SHALE_ANIM_KIND_GEOMETRY; kind++) {
 		if (shale_anim_profile_resolve_kind(server, name, kind)->duration_ms > 0) {
@@ -340,6 +345,18 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 	/* The Overview moves pictures of the windows. Behind it they are in their place at once. */
 	if (toplevel == NULL || toplevel->server->overview.active) {
 		return (struct shale_anim_kind_spec){0};
+	}
+	bool shows = kind == SHALE_ANIM_KIND_SHOW;
+	if (toplevel->server->workspace_swipe.changes == SHALE_WORKSPACE_FADE &&
+	    (shows || kind == SHALE_ANIM_KIND_HIDE)) {
+		/* All windows by one profile, so that the workspaces fade as a whole. */
+		const struct shale_anim_kind_spec *show =
+		    shale_workspace_show_spec(toplevel->server);
+		return (struct shale_anim_kind_spec){.tracks = SHALE_ANIM_TRACK_OPACITY,
+						     .duration_ms = show->duration_ms,
+						     .curve = show->curve,
+						     .opacity_to = shows ? 1 : 0,
+						     .scale_from = 1};
 	}
 	const char *profile = shale_toplevel_resolved_profile(toplevel);
 	struct shale_anim_kind_spec spec =

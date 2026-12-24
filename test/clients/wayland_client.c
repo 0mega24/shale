@@ -384,14 +384,25 @@ static struct xdg_toplevel *find_toplevel(const char *name) {
 	return must(w->toplevel);
 }
 
-static bool cmd_open(int argc, char **argv) {
-	struct window *w = find_window(argv[1]);
+static struct window *find_or_create(const char *name) {
+	struct window *w = find_window(name);
 	if (w == NULL) {
-		w = window_new(argv[1]);
+		w = window_new(name);
 		window_xdg(w);
 		w->toplevel = xdg_surface_get_toplevel(w->xdg_surface);
 		xdg_toplevel_add_listener(w->toplevel, &toplevel_listener, w);
 	}
+	return w;
+}
+
+/* As a server that opens a window for its caller: the token comes before the first frame. */
+static bool cmd_token(UNUSED int argc, char **argv) {
+	xdg_activation_v1_activate(must(activation), argv[2], find_or_create(argv[1])->surface);
+	return true;
+}
+
+static bool cmd_open(int argc, char **argv) {
+	struct window *w = find_or_create(argv[1]);
 	xdg_toplevel_set_app_id(w->toplevel, w->name); /* an unmap takes it away */
 	if (argc > 3) {
 		struct window *parent = must(find_window(argv[3]));
@@ -1179,10 +1190,10 @@ static const struct command commands[] = {
     {"capture", 2, cmd_capture}, {"look", 6, cmd_look},	      {"watch", 6, cmd_look},
     {"list", 1, cmd_list},	 {"flip", 3, cmd_flip},	      {"title", 3, cmd_title},
     {"parent", 2, cmd_parent},	 {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
-    {"size", 4, cmd_size},	 {"take", 4, cmd_take},	      {"full", 2, cmd_full},
-    {"alpha", 3, cmd_alpha},	 {"gpu", 2, cmd_gpu},	      {"keep", 1, cmd_keep},
-    {"commit", 2, cmd_commit},	 {"place", 4, cmd_place},     {"reach", 3, cmd_reach},
-    {"play", 4, cmd_play},
+    {"token", 3, cmd_token},	 {"size", 4, cmd_size},	      {"take", 4, cmd_take},
+    {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
+    {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
+    {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},
 };
 
 static bool run_command(int argc, char **argv) {

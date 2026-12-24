@@ -35,6 +35,7 @@ static void test_tiled_configure_request(void) {
 	shale_config_init(&server);
 	shale_rule_init(&server);
 	struct wlr_xwayland_surface surface = {0};
+	wl_list_init(&server.outputs);
 	shale_placement_init(&server);
 	struct shale_toplevel top = {
 	    .server = &server, .xwayland_surface = &surface, .box = {100, 50, 300, 200}};

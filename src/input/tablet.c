@@ -317,8 +317,11 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	if (!t) {
 		return;
 	}
-	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 	bool down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
+	if (down) {
+		shale_workspace_swipe_land(s);
+	}
+	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 	if (down) {
 		shale_input_note_user_action(s);
 	}

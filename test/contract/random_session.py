@@ -64,6 +64,9 @@ CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.j
 MOVES = SEED % 3 == 0
 if MOVES:
     CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "%s"}' % ('canvas' if SEED % 2 else 'scroll')
+else:  # The others change the workspace as one picture.
+    CONFIG += '\nprofile("comes", {show = {duration_ms = 150}, hide = {duration_ms = 0}})\n'
+    CONFIG += 'config{["animation.profile"] = "comes", ["animation.workspace"] = "%s"}' % ('slide' if SEED % 3 == 1 else 'fade')
 CONFIG += '''
 -- The first window at the left, the others beside it. Now and then it fails.
 layout("stack", function(area, windows)
@@ -632,7 +635,7 @@ class Walk:
             counts = corner and (w['state'] in ('floating', 'fullscreen')
                                  or w['monitor']['id'] not in full)
             # One that leaves counts as visible until it is off.
-            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], MOVES or w['visible'], counts and box)
+            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], SEED % 3 != 1 or w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.monitors():
             places[m['connector']] = (self.session.state().names(m['name']), sorted(

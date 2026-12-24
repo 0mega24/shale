@@ -285,6 +285,7 @@ previous workspace of the monitor in, one to one:
 - The parts of the workspace on other monitors come in at the same time. Sticky windows and scratchpads stay.
 - The focus, the bars and the event stream change once, at the end. A lock, the overview, an unplug or a command that
   changes the workspace ends the swipe where it began. A key or a click after the release finds the new workspace.
+- `animation.workspace = "slide"` gives a key or a command [the same picture](monitors.md#a-change-of-the-workspace).
 - In the layout `scroll` the fingers move the row of columns, when a column at that side is not whole in view. At the release the
   column that is nearest to where the row would come to rest gets the focus, so a fast or a long swipe passes several. When all
   columns at that side are in view, or a fullscreen window is in front, the swipe pulls the workspace.
@@ -314,6 +315,9 @@ shalec scratchpad move [PROFILE]
   One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
+- Each program gets its own profile, also when two start at once and the last one opens first. shale knows a window by its
+  process, or by the `XDG_ACTIVATION_TOKEN` that the command has in its environment, as with `footclient`. A window that
+  shows neither gets the oldest launch of the last 10 seconds.
 - `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
   front, `move` puts that one in, under the profile that it had, else its app id.
 - `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the

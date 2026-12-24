@@ -2,11 +2,13 @@
 """What shale promises a script: each row is commands, and what they answer and change. A name in a row stands for the id
 of the window, also in `a.parent`. A row starts on the empty subspace `home`; `far` is behind it."""
 import json
+import os
 import re
 import signal
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
@@ -192,6 +194,7 @@ RULES = [
     ('subspace', 'ipc rule -a a workspace=far; open a; on home -; on far a; focused subspace home'),
     ('subspace and follow', 'ipc rule -a a workspace=far follow=on; open a; on far a; focused subspace far; focus a')]
 
+SCRATCH_AB = 'ipc rule -a a state=scratch; ipc rule -a b state=scratch'
 SCRATCHPAD = [
     ('no window', 'ipc config scratchpad.profile_music ; ipc scratchpad toggle; ipc scratchpad toggle music; ipc scratchpad toggle last; '
      'ipc scratchpad hide; ipc scratchpad hide music; ipc scratchpad cycle; refused no_matching_node node -c; '
@@ -202,9 +205,20 @@ SCRATCHPAD = [
      'seen a; ipc scratchpad hide; seen -; focus c; ipc scratchpad toggle a; ipc scratchpad hide a; seen -; ipc scratchpad toggle a; '
      'ipc scratchpad toggle; seen -; ipc scratchpad toggle last; seen a; ipc scratchpad move; tree c|a; ipc scratchpad toggle b; seen b; '
      'ipc scratchpad toggle b; seen -; ipc scratchpad cycle; seen b; ipc scratchpad move; tree c|(a/b)'),
+    *[(f'two launches, the last one opens first: {first} and {last}', f'{SCRATCH_AB}; launch one a {first}; launch two b {last}; tell b open b; '
+       'seen b; tell a open a; seen a; ipc scratchpad toggle two; seen b; ipc scratchpad toggle one; seen a')
+      for first, last in (('direct', 'direct'), ('daemon', 'session'), ('server', 'server'), ('daemon', 'server'), ('direct', 'x11'))],
+    ('a window of nobody before the one that was launched', f'{SCRATCH_AB}; launch one a; scratch b; seen b; tell a open a; seen a; '
+     'ipc scratchpad toggle one; seen -; ipc scratchpad toggle one; seen a'),
+    ('a second window of one launch leaves the other alone', f'{SCRATCH_AB}; ipc rule -a c state=scratch; launch one a; launch two b; '
+     'tell a open a; tell a open c; tell b open b; seen b; ipc scratchpad toggle one; seen a; ipc scratchpad toggle two; seen b'),
+    ('a launch that ended without a window', f'{SCRATCH_AB}; ipc config scratchpad.profile_gone true; ipc scratchpad toggle gone; launch two b; '
+     'tell b open b; seen b; ipc scratchpad toggle two; seen -; scratch a; seen a; ipc scratchpad toggle two; seen b; ipc scratchpad toggle gone; seen a'),
+    ('launched again soon after its window closed', f'{SCRATCH_AB}; launch one a server; tell a open a; seen a; tell a close a; seen -; '
+     'launch one a server; tell a open a; seen a'),
     # A window in front is the one that a user means, not the tile behind it.
     ('close the one in front', 'open c; ipc rule -a a state=scratch; ipc rule -a b state=scratch; ipc rule -a d state=scratch; scratch a; scratch b; '
-     'scratch d; ipc scratchpad toggle a; ipc node -c; heard a closed a; focus c; ipc scratchpad toggle b; ipc scratchpad hide; '
+     'scratch d; ipc scratchpad toggle a; ipc node -c; heard a closed a; settle; focus c; ipc scratchpad toggle b; ipc scratchpad hide; '
      'ipc scratchpad toggle b; ipc node focused -c; heard b closed b; '
      'ipc scratchpad toggle d; refused no_matching_node node focused.floating -c; ipc scratchpad hide; '
      'windows_are c; ipc node -c; heard c closed c'),
@@ -417,6 +431,28 @@ class Commands(Stage):
         """Opens a window that goes to the scratchpad, where no query finds it."""
         self.start(name)('open', name)
 
+    def launch(self, profile, name, how='direct'):
+        """The scratchpad starts the program, which then opens its window with `tell`."""
+        if how == 'server':  # another program, that it only calls
+            self.bound.clear()
+            self.ipc('config', f'scratchpad.profile_{profile}', 'echo "token $XDG_ACTIVATION_TOKEN" >$BOUND')
+            self.ipc('scratchpad', 'toggle', profile)
+            self.wait(lambda: self.bound, 'the token')
+            self.start(name)('token', name, self.bound[0].decode().partition(' ')[2] or '-')
+            return
+        pipes = [self.path/f'{len(self.clients)}.{end}' for end in ('in', 'out')]
+        for pipe in pipes:
+            os.mkfifo(pipe)
+        stdin, stdout = [open(os.open(pipe, os.O_RDWR), mode, buffering=0) for pipe, mode in zip(pipes, ('wb', 'rb'))]
+        program = 'X11_TEST_CLIENT_BIN' if how == 'x11' else 'WAYLAND_CLIENT_BIN'
+        run = f'{os.environ[program]} <{pipes[0]} >{pipes[1]}'
+        self.ipc('config', f'scratchpad.profile_{profile}',
+                 {'session': f'setsid {run}; true', 'daemon': f'({run} &)'}.get(how, f'{run}; true'))
+        self.ipc('scratchpad', 'toggle', profile)
+        # shale ends it with its other children.
+        process = SimpleNamespace(stdin=stdin, stdout=stdout, poll=lambda: None, wait=lambda: None, **dict.fromkeys(('kill', 'send_signal'), lambda *_: None))
+        self.named[name] = self.client(program, process)
+
     def x11(self, name):
         self.x11_display()
         self.start(name, program='X11_TEST_CLIENT_BIN')('open', name)
@@ -534,7 +570,7 @@ class Commands(Stage):
 
     def clean(self, steps):
         """Whether shale is as at the start. A setting has no way back, and an empty leaf stays."""
-        if re.search('ipc config|--[pst]|lines|SIG', steps):
+        if re.search('ipc config|launch|--[pst]|lines|SIG', steps):
             return False
         for client in self.named.values():
             client.kill()

@@ -161,10 +161,13 @@ struct shale_toplevel {
 	struct shale_animation_state anim;
 
 	/* The window moves with its workspace in a swipe, so far to the right of its place and
-	 * below it. One that comes in is hidden for all but the picture. */
+	 * below it. One that comes in is hidden for all but the picture, and after a command one
+	 * that leaves. */
 	struct {
 		int x, y;
 		bool active, comes_in;
+		int from, way;	  /* after a command: x at the start, and what comes to it */
+		bool seen, moved; /* before the command: it was in the picture, in a slide */
 	} slide;
 
 	struct shale_rule_effects rule_effects;
@@ -172,6 +175,8 @@ struct shale_toplevel {
 
 	/* The profile stays outside of the scratchpad, so the window keeps its key. */
 	char scratchpad_profile[64];
+
+	pid_t launch; /* the program of a scratchpad whose token it brought; 0 = none */
 
 	char animation_profile_override[64];
 
@@ -448,6 +453,8 @@ struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
 /* The client draws this when it is asked for a size: the border fits it. */
 void shale_scratchpad_take_answer(struct shale_toplevel *toplevel, struct shale_isize drawn);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
+/* Before the window maps: whether a toggle gave this token to the program that it started. */
+bool shale_scratchpad_take_token(struct shale_toplevel *toplevel, const char *token);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
 void shale_scratchpad_toggle_last(struct shale_server *server);
@@ -511,6 +518,7 @@ void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscr
 bool shale_toplevel_close(struct shale_toplevel *toplevel); /* false: it is locked */
 /* False: an X11 window whose process cannot be reached. */
 bool shale_toplevel_kill(struct shale_toplevel *toplevel);
+pid_t shale_toplevel_pid(struct shale_toplevel *toplevel);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* On the monitor now, also while the animation of its hide runs. */

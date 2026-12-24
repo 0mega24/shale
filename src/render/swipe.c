@@ -12,6 +12,7 @@
 #define GIVE 0.1      /* the most that it goes where nothing is */
 #define SETTLE_MS 250 /* the longest time from the release to the end */
 #define SETTLE_MIN_MS 40
+#define SAMPLE 0.01 /* of the time, to each side: the speed of a curve */
 
 /* Where nothing is it goes slower and slower. */
 static double give(double way) { return GIVE * way / (GIVE + fabs(way)); }
@@ -47,16 +48,13 @@ double shale_swipe_heading(const struct shale_swipe *swipe, uint32_t time) {
 }
 
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now) {
-	double from = fingers_progress(swipe);
-	double speed = last_speed(swipe, time);
-	swipe->goes = swipe->open && (fabs(speed) > FLICK ? speed > 0 : from > 0.5);
-	double left = (swipe->goes ? 1 : 0) - from;
+void shale_swipe_settle(struct shale_swipe *swipe, double speed, uint32_t max_ms, uint32_t now) {
+	double left = (swipe->goes ? 1 : 0) - fingers_progress(swipe);
 	/* The curve has the speed of the fingers at its start and rests at its end. With a slope of
 	 * more than 3 it goes past the end, so a fast swipe takes less time. */
 	double toward =
 	    left != 0 ? fmax(0, speed / left) : 0; /* of the way that is left, in a ms */
-	double ms = toward > 0 ? fmin(SETTLE_MS, 3 / toward) : SETTLE_MS;
+	double ms = toward > 0 ? fmin(max_ms, 3 / toward) : max_ms;
 	double slope = fmin(3, toward * fmax(SETTLE_MIN_MS, ms));
 	struct shale_curve curve = {.kind = SHALE_CURVE_CUBIC_BEZIER,
 				    .x1 = 1.0 / 3,
@@ -68,6 +66,14 @@ void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now)
 					   .start_ms = now,
 					   .duration_ms = (uint32_t)fmax(SETTLE_MIN_MS, ms),
 					   .curve = curve};
+}
+
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
+void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now) {
+	double speed = last_speed(swipe, time);
+	swipe->goes =
+	    swipe->open && (fabs(speed) > FLICK ? speed > 0 : fingers_progress(swipe) > 0.5);
+	shale_swipe_settle(swipe, speed, SETTLE_MS, now);
 }
 
 double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now) {
@@ -82,4 +88,13 @@ double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now) {
 
 bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now) {
 	return swipe->settle.active && shale_animation_progress(&swipe->settle, now) < 1;
+}
+
+double shale_swipe_settle_speed(const struct shale_swipe *swipe, uint32_t now) {
+	double at = shale_animation_progress(&swipe->settle, now);
+	double before = fmax(0, at - SAMPLE), after = fmin(1, at + SAMPLE);
+	double way = shale_curve_eval(swipe->settle.curve, after) -
+		     shale_curve_eval(swipe->settle.curve, before);
+	return ((swipe->goes ? 1 : 0) - fingers_progress(swipe)) * way / (after - before) /
+	       swipe->settle.duration_ms;
 }

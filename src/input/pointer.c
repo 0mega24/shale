@@ -686,6 +686,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_button_event *event = data;
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		shale_input_note_user_action(server);
+		shale_workspace_swipe_land(server);
 		pointer_lookup(server, true);
 	} else {
 		shale_pointer_rebase_if_due(server);

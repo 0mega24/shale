@@ -77,13 +77,13 @@ def changed(before, after):
 class Client:
     """A program of test/clients: `client('open', 'a')` returns when shale has handled the command."""
 
-    def __init__(self, session, program):
+    def __init__(self, session, program, process=None):
         self.session = session
         self.program = program
         self.events = []
         self.buffer = b''
-        self.process = subprocess.Popen([os.environ[program]], env=session.env, stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE)
+        self.process = process or subprocess.Popen([os.environ[program]], env=session.env, stdin=subprocess.PIPE,
+                                                   stdout=subprocess.PIPE)
         os.set_blocking(self.process.stdout.fileno(), False)
         session.watch(self.process.stdout, self.read)
         self.answer('the start')
@@ -260,8 +260,8 @@ class Session:
         for _ in range(2):  # as in signal()
             self.ipc('query', '-T')
 
-    def client(self, program='WAYLAND_CLIENT_BIN'):
-        client = Client(self, program)
+    def client(self, program='WAYLAND_CLIENT_BIN', process=None):
+        client = Client(self, program, process)
         self.clients.append(client)
         return client
 

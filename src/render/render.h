@@ -201,17 +201,32 @@ void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time);
 /* The fingers let go: `goes` says where to, and it settles there from now on.
  * `time` is that of the event: a device can have a clock of its own. */
 void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now);
+/* It goes to its end from now on, with this speed at first, in max_ms at most. */
+void shale_swipe_settle(struct shale_swipe *swipe, double speed, uint32_t max_ms, uint32_t now);
+/* The speed of one that settles. */
+double shale_swipe_settle_speed(const struct shale_swipe *swipe, uint32_t now);
 /* The progress at which it would come to rest by its speed, if the fingers let go now. */
 double shale_swipe_heading(const struct shale_swipe *swipe, uint32_t time);
 /* From 0 to 1, and a little more where it gives. */
 double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now);
 bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
 
-/* workspace_swipe.c: a workspace that the fingers pull in (gestures.follow) */
+/* animation.workspace: how the picture follows a change of the workspace. */
+enum shale_workspace_effect {
+	SHALE_WORKSPACE_PLAIN, /* each window by its own profile */
+	SHALE_WORKSPACE_FADE,
+	SHALE_WORKSPACE_SLIDE,
+};
+
+/* workspace_swipe.c: a workspace that the fingers pull in (gestures.follow), or that slides in
+ * after a command */
 struct shale_workspace_swipe {
 	bool active;
-	bool forward; /* the other one comes in from the right */
-	bool cuts;    /* there are other monitors: a window ends at the edge of its own */
+	bool by_command; /* the workspace changed before, and there is no target */
+	bool lands;	 /* the change is the end of a swipe */
+	enum shale_workspace_effect changes; /* not plain: shale shows and hides the windows now */
+	bool forward;			     /* the other one comes in from the right */
+	bool cuts; /* there are other monitors: a window ends at the edge of its own */
 	uint32_t monitor;
 	uint32_t target; /* a subspace; 0 = there is none, and the picture only gives a little */
 	uint32_t row;	 /* not 0: only the windows of this subspace move, in its view */
@@ -229,6 +244,11 @@ void shale_workspace_swipe_release(struct shale_server *server, uint32_t time);
 void shale_workspace_swipe_stop(struct shale_server *server);
 /* The fingers let go before: it is at its end at once, for what the user does next. */
 void shale_workspace_swipe_finish(struct shale_server *server);
+/* A press is for what stands still: a workspace that slides in after a command is there at once. */
+void shale_workspace_swipe_land(struct shale_server *server);
+/* Around each change of what the monitors show. animates: the user asked for it. */
+void shale_workspace_change_begin(struct shale_server *server, bool animates);
+void shale_workspace_change_end(struct shale_server *server);
 /* True while it moves by the clock. */
 bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now);
 
@@ -247,6 +267,8 @@ const struct shale_anim_kind_spec *shale_anim_profile_resolve_kind(struct shale_
 const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel);
 struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 						    struct shale_toplevel *toplevel);
+/* How long a workspace takes to come. */
+const struct shale_anim_kind_spec *shale_workspace_show_spec(struct shale_server *server);
 /* If a window with this profile moves, fades or grows at all. */
 bool shale_anim_profile_is_animated(struct shale_server *server, const char *name);
 

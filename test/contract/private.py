@@ -20,6 +20,8 @@ LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 PART, KIND = (*sys.argv[1:], 'off')[:2]
 RULE, HIDDEN = ('capture=block', BLACK) if KIND == 'block' else ('capture=off', GREY)  # in a picture, over the grey background
 CONFIG = '''profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
+profile("change", {show = {duration_ms = 300, curve = "linear"}})
+profile("long", {show = {duration_ms = 100000000, curve = "linear"}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
        ["blur.radius"] = 4, ["blur.noise"] = 0, ["zoom.max"] = 8}
 workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2"})
@@ -525,7 +527,49 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, HIDDEN, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends)}
+def changes(stage, x):
+    """The workspace of a private window slides or fades away and comes back, also there and back in the middle. A recorder
+    gets each frame, and none has a pixel of the window."""
+    place = stage.box('x', 100, 75, 1, 1)
+    recorder = stage.client()
+    recorder('watch', LEFT, *map(str, place))
+    stage.wait(lambda: recorder.take(f'watch {LEFT} {HIDDEN}'), 'the recording')
+    got = set()
+    for effect in ('slide', 'fade'):
+        stage.ipc('config', 'animation.workspace', effect)
+        stage.ipc('config', 'animation.profile', 'change')
+        for names in (('away',), ('home',), ('away', 'home'), ('away', 'home', 'away'), ('home',)):
+            for name in names:
+                stage.ipc('subspace', '-f', name)
+                time.sleep(.1)
+            time.sleep(.5)
+            recorder('sync')
+            got |= {event.split()[-1] for event in recorder.events if event.startswith('watch')}
+            assert got <= {HIDDEN, GREY}, f'{effect} to {names}: the recorder gets {got}'
+        if not FAKES:
+            continue
+        # Half of the way. At this place the monitor shows something else before, there and after, so no wait takes an old frame
+        area = (10 if effect == 'slide' else 630, 350, 20, 20)
+        ends = {'away': GREY, 'home': GREY if effect == 'slide' else WHITE}
+        half = [WHITE] if effect == 'slide' else ['bfbfbf', 'c0c0c0']  # over the grey background
+
+        def reaches(colors, what, area=area, effect=effect):
+            stage.until(lambda: stage.shown(LEFT, *area) in colors, lambda: f'{effect} {what}: {stage.shown(LEFT, *area)} on the monitor')
+        stage.until(lambda: stage.shown(LEFT, *place) == WHITE, 'the window at its place')
+        reaches([ends['home']], 'at rest')
+        stage.ipc('config', 'animation.profile', 'long')
+        for name in ('away', 'home'):
+            stage.ipc('subspace', '-f', name)
+            stage.fake('clock', 50000)
+            reaches(half, f'to {name}')
+            pictures = stage.pictures(LEFT, *area)
+            assert set(pictures.values()) == {HIDDEN}, f'{effect} to {name}, half of the way: {pictures}'
+            stage.fake('clock', 100001)
+            reaches([ends[name]], f'to {name}, at the end')
+    recorder.kill()
+
+
+PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends, changes)}
 
 
 def main(stage, part):
