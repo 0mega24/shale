@@ -416,10 +416,6 @@ void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 	if (toplevel->server->pointer_follow_toplevel == toplevel) {
 		toplevel->server->pointer_follow_toplevel = NULL;
 	}
-	if (shale_toplevel_subspace(toplevel) != 0 &&
-	    toplevel->server->move_chord.window == toplevel->id) {
-		shale_move_chord_cancel(toplevel->server);
-	}
 	shale_overview_forget_window(toplevel);
 	shale_placement_tell_parent(toplevel);
 	if (toplevel == toplevel->server->focused_toplevel) {

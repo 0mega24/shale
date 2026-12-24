@@ -3,7 +3,8 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-It has the monitors, workspaces, subspaces and windows, the focus, the stack, the session and the open Overview.
+It has the monitors, workspaces, subspaces and windows, the focus, the stack, the session, the open Overview
+and a [move with the keys](ipc.md#node--windows-and-the-cells-of-the-tree).
 
 ## Socket
 
@@ -32,7 +33,7 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
          "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":65536,"order":0,"layout":"tiled","shown":true},
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tiled","shown":false}},
          "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
-         "stack":{"windows":[]},"overview":null,
+         "stack":{"windows":[]},"overview":null,"move":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
@@ -63,8 +64,8 @@ shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
-  that is gone. So a client only sets and deletes keys. The focus, the stack, the session and the Overview are
-  one object each, and a patch replaces it.
+  that is gone. So a client only sets and deletes keys. The focus, the stack, the session, the Overview and the
+  move are one object each, and a patch replaces it.
 - A field that names another object has its id, or `null` for none.
 - A window has its id from the moment that it opens until it closes, also in the scratchpad, and the commands of
   `shalec` take the same one. A window that hides itself and comes back is a new one. Ids are in no order, and shale
@@ -169,6 +170,16 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `search` | the text that was typed or came with `overview search`, `""` for none |
 | `selected` | the window that Enter takes. `null` when there is no window, or the search finds none |
 | `move` | the ms that a card takes from its old `box` to a new one, from the patch on; 0: it is there at once. Its curve is `3t² - 2t³`, and after the open the one of the [`overview.animation`](configuration-and-features.md#effects-and-animations) profile, which is the same unless you change it |
+
+| Move | A window that [`node --chord`](ipc.md#node--windows-and-the-cells-of-the-tree) moves with the keys. `null` while there is none |
+|---|---|
+| `window` | the window that moves |
+| `step` | `target`: the next key takes the window or the empty monitor to drop it on. `edge`: the next key takes a part of that, and the move is done |
+| `next` | the keys that do something now, each as `{"key","box"}`, in the order `h`, `j`, `k`, `l`, `space`. The box is what the key takes: in the step `target` the whole window, or the free part of the monitor; in the step `edge` the strip along that edge, and for `space` the middle, as a drag with the mouse shows them. An empty monitor has only `space` |
+
+Shale draws no letters: a shell puts them in the boxes. Shale draws the preview, in the step `edge` alone, on the box of
+`space`. These keys work too and are not in `next`: the arrows as `h` to `l`, `Enter` as `space`, `BackSpace` for the step
+`target` again, `Escape` for the end.
 
 ## Rules for a client
 

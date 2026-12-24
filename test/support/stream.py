@@ -4,7 +4,7 @@ import select
 import socket
 
 KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'cards', 'panels')
-SINGLES = ('focus', 'stack', 'session', 'overview')
+SINGLES = ('focus', 'stack', 'session', 'overview', 'move')
 
 
 class Stream:

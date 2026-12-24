@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session  # noqa: E402
+from session import Session, changed  # noqa: E402
 
 PLAIN = {'opacity': '1.0', 'corner': '0', 'border': '"off"'}
 CASES = {  # the rule of the window beside PLAIN, how the client opens it, settings from here on
@@ -23,15 +23,6 @@ CASES = {  # the rule of the window beside PLAIN, how the client opens it, setti
 }
 RULES = ''.join('rule("w%d", {%s})\n' % (i, ', '.join(f'{k} = {v}' for k, v in (PLAIN | rule).items()))
                 for i, (rule, _, _) in enumerate(CASES.values()))
-
-
-def changed(before, after):
-    """The box of the pixels that differ."""
-    width, height, _ = before
-    rows = [(y, a, b) for y in range(height)
-            if (a := before[2][y*width*3:(y + 1)*width*3]) != (b := after[2][y*width*3:(y + 1)*width*3])]
-    columns = {i // 3 for _, a, b in rows for i in range(width*3) if a[i] != b[i]}
-    return (min(columns), rows[0][0], len(columns), len(rows)) if rows else (0, 0, 0, 0)
 
 
 with Session(RULES) as session:

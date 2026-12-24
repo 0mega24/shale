@@ -59,18 +59,18 @@ function that takes the model only changes the model, and one that takes the ser
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each monitor, workspace,
-subspace, window, card and panel of the Overview, and one for the focus, the stack, the session and the open Overview
-(`records.h`), in the words of the [roadmap](roadmap.md#words). A window has the id of core, from its map to its unmap.
+subspace, window, card and panel of the Overview, and one for the focus, the stack, the session, the open Overview
+and a move with the keys (`records.h`), in the words of the [roadmap](roadmap.md#words). A window has the id of core, from its map to its unmap.
 
 - Code that changes something in a record calls `shale_events_mark()` for a monitor, a workspace, a subspace,
-  a card, a panel, the Overview, the focus or the session, or `shale_events_mark_window()`. When a subspace goes
+  a card, a panel, the Overview, a move, the focus or the session, or `shale_events_mark_window()`. When a subspace goes
   to another monitor, the compare step gives its windows the new monitor. A mark costs nothing more until the turn of the event loop
   ends.
 - The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
   gets the full state at the end of the turn, when these are there.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
   sends what changed: one patch to each client of the [stream](stream.md), and the list of `ext-workspace-v1`.
-- Before that it brings along what follows a window: the state that its client and the bars see, popups,
+- Before that it brings along what follows a window: the state that its client and the bars see, popups, a move with the keys,
   the input-method popup, a drag, the focus of a transient seat and the idle inhibitors. No frame does this
   work, so a change that these follow needs a mark too.
 - Each record has the revision of the turn that changed it last. A patch is all records that are newer than

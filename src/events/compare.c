@@ -153,6 +153,7 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 /* What follows the windows and the input. True: something was behind. */
 static bool update_followers(struct shale_server *server) {
 	bool changed = shale_popups_sync(server);
+	changed |= shale_move_chord_update(server);
 	changed |= shale_input_method_update_popups(server);
 	if (shale_input_is_modal(server)) {
 		changed |= shale_dnd_cancel(server);
@@ -191,9 +192,10 @@ static void update_followed(struct shale_events *events) {
 static void take_turn(struct shale_events *events) {
 	update_marked(events);
 	update_followed(events);
-	/* These are few, and any other change can move the focus or change a stack. */
-	unsigned int marked =
-	    events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_STACK | SHALE_EVENTS_MONITORS;
+	/* These are few, and any other change can move the focus, change a stack or change what a
+	 * key of a move takes. */
+	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_STACK |
+			      SHALE_EVENTS_MONITORS | SHALE_EVENTS_MOVE;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {

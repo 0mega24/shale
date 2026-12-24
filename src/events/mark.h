@@ -16,6 +16,7 @@ enum shale_events_kind {
 	SHALE_EVENTS_OVERVIEW = 1 << 7,
 	SHALE_EVENTS_STACK = 1 << 8,
 	SHALE_EVENTS_PANELS = 1 << 9,
+	SHALE_EVENTS_MOVE = 1 << 10,
 };
 
 /* compare.c */

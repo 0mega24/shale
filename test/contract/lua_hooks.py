@@ -12,7 +12,8 @@ from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows',
-         'focus': 'focus', 'stack': 'stack', 'session': 'session', 'card': 'cards', 'overview': 'overview'}
+         'focus': 'focus', 'stack': 'stack', 'session': 'session', 'card': 'cards', 'overview': 'overview',
+         'move': 'move'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
 HEAD = '''
 local function text(v)
@@ -210,6 +211,7 @@ def main():
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
         told = set()
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
+                     lambda: session.ipc('node', 'focused', '--chord'), lambda: (client('key', '1', '1'), client('key', '1', '0')),
                      lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
@@ -221,7 +223,7 @@ def main():
             for call in calls:
                 kind, new, old = call['kind'], call.get('new'), call.get('old')
                 told.add((kind, new is not None, old is not None))
-                if kind in ('focus', 'stack', 'session', 'overview'):
+                if KINDS[kind] == kind:
                     assert old == seen[kind], (old, seen[kind])
                     seen[kind] = new
                 else:
@@ -235,7 +237,8 @@ def main():
             assert last == {kind: seen[kind] for kind in last}, last
         assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
                         ('monitor', True, True), ('focus', True, True), ('stack', True, True), ('overview', True, False), ('overview', True, True),
-                        ('overview', False, True), ('card', True, False), ('card', False, True)}, told
+                        ('overview', False, True), ('card', True, False), ('card', False, True),
+                        ('move', True, False), ('move', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.
         good = 'on("window", function(new) log(new.title) end)'

@@ -300,6 +300,26 @@ static void collect_overview(struct shale_server *server, const struct shale_rec
 	r->move = server->overview.move_ms;
 }
 
+static void collect_move(struct shale_server *server, const struct shale_records *was,
+			 struct shale_records *now) {
+	(void)was;
+	if (!server->move_chord.active) {
+		return;
+	}
+	struct shale_move_record *r = shale_records_add(now, 1);
+	r->window = server->move_chord.window;
+	r->step = shale_move_chord_has_target(server);
+	for (int zone = 0; zone < SHALE_DROP_ZONES; zone++) {
+		r->next[zone] = shale_move_chord_box(server, (enum shale_tiled_drop_zone)zone);
+	}
+}
+
+static const struct ipc_name move_steps[] = {{0, "target"}, {1, "edge"}, {0, NULL}};
+static const struct ipc_name move_keys[] = {
+    {SHALE_DROP_WEST, "h"}, {SHALE_DROP_SOUTH, "j"},	  {SHALE_DROP_NORTH, "k"},
+    {SHALE_DROP_EAST, "l"}, {SHALE_DROP_CENTER, "space"}, {0, NULL},
+};
+
 static const struct ipc_name modes[] = {
     {SHALE_WINDOW_TILED, "tiled"},
     {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
@@ -386,6 +406,12 @@ static const struct shale_record_field overview_fields[] = {
     FIELD(overview, selected, ID), FIELD(overview, move, NUMBER),
 };
 
+static const struct shale_record_field move_fields[] = {
+    FIELD(move, window, ID),
+    WORDS(move, step, WORD, move_steps),
+    WORDS(move, next, NEXT, move_keys),
+};
+
 #define TYPE(word, single, collect)                                                                \
 	{#word,		sizeof(struct shale_##word##_record),                                      \
 	 word##_fields, sizeof(word##_fields) / sizeof(word##_fields[0]),                          \
@@ -402,4 +428,5 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_PANEL] = TYPE(panel, false, collect_panels),
     [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
     [SHALE_RECORD_STACK] = TYPE(stack, true, collect_stack),
+    [SHALE_RECORD_MOVE] = TYPE(move, true, collect_move),
 };

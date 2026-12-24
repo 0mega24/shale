@@ -18,6 +18,7 @@ enum shale_tiled_drop_zone {
 	SHALE_DROP_SOUTH = 1 + SHALE_SOUTH,
 	SHALE_DROP_WEST = 1 + SHALE_WEST,
 };
+#define SHALE_DROP_ZONES 5
 
 enum shale_layer {
 	LAYER_BELOW,
