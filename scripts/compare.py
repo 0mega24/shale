@@ -31,8 +31,11 @@ BELOW = {5: 'w2', 30: 'w15'}  # a tile that the floating window covers in part
 HIDDEN = ('w16', 'w17')  # wholly below it: they get no frame callback
 TURNS = 6  # of each number; the fastest counts
 FRAMES = 30  # in a turn
-SOFTWARE = {'TURNS': 2, 'FRAMES': 6, 'REST_SECONDS': 0}  # there the blur of swayfx takes 300 ms of CPU for a frame, and only the script is tested
+TRIES = 5  # until all windows draw in the same frames
+IN_GROUPS = ', in groups'
+SOFTWARE = {'TURNS': 2, 'FRAMES': 6, 'REST_SECONDS': 0, 'OPENINGS': 6}  # there the blur of swayfx takes 300 ms of CPU for a frame, and only the script is tested
 PRESSES = 6  # in a turn; the median counts
+OPENINGS = 50  # the same; one takes 12 to 31 ms, most of it the client, and the median of 6 was a matter of luck
 REST_SECONDS = 10  # an RTX 5060 takes about 5 to lower the clock of its memory from 14001 to 810 MHz
 STARTS = 4
 IDLE_SECONDS = 60
@@ -155,6 +158,7 @@ class Desk(Session):
             (self.path/'sway.conf').write_text(SWAY.format(**words) + (SWAYFX if effects else ''))
             self.start = [program, '--unsupported-gpu', '--config', self.path/'sway.conf']
         self.shim = str(shim)
+        self.in_groups = set()  # so many windows never draw in the same frames
 
     def __enter__(self):
         started = time.perf_counter()
@@ -287,17 +291,24 @@ class Desk(Session):
         return (after[0] - before[0]) / FRAMES, (after[1] - before[1]) / FRAMES, 100 * missed / (FRAMES + missed)
 
     def gpu(self, names, verb=()):
-        """GPU ms and thousand pixels for each frame. The line of a pass comes with the next one, so that of a first play is
-        left out. With fewer passes than contents the frames of these windows were not real, here and in frames()."""
+        """GPU ms and thousand pixels for each frame, by the end of the name of their row. The line of a pass comes with the next
+        one, so that of a first play is left out. With fewer passes than contents the frames of these windows were not real, here
+        and in frames(). The windows can also fall into groups that draw in turns: the same pixels in more passes, and small ones
+        cost less for each pixel. Such a turn is played again, and where it is never different it has rows of its own."""
         self.passes.touch()
         self.play(names, verb, count=4)
-        seen = len(self.passes.read_text().splitlines())
-        self.play(names, verb)
-        passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:]]
-        assert len(passes) >= FRAMES * .9, f'{self.name}: {len(passes)} render passes in {FRAMES} frames'
-        gpu, pixels = (sum(column) / FRAMES for column in zip(*passes))
-        assert pixels >= 8 * 16, f'{self.name}: {pixels} pixels drawn in a frame'
-        return gpu / 1e6, pixels / 1000
+        for _ in range(1 if len(names) in self.in_groups else TRIES):
+            seen = len(self.passes.read_text().splitlines())
+            self.play(names, verb)
+            passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:]]
+            assert len(passes) >= FRAMES * .9, f'{self.name}: {len(passes)} render passes in {FRAMES} frames'
+            gpu, pixels = (sum(column) / FRAMES for column in zip(*passes))
+            assert pixels >= 8 * 16, f'{self.name}: {pixels} pixels drawn in a frame'
+            if statistics.median(drawn for _, drawn in passes) >= .9 * pixels:
+                return {': GPU, ms per frame': gpu / 1e6, ': pixels drawn, thousand per frame': pixels / 1000}
+        self.in_groups.add(len(names))
+        return {f'{IN_GROUPS}: GPU, ms per frame': gpu / 1e6, f'{IN_GROUPS}: pixels drawn, thousand per frame': pixels / 1000,
+                f'{IN_GROUPS}: render passes per frame': len(passes) / FRAMES}
 
     def presses(self, x, y, there, back):
         """ms from a key to another color of a pixel."""
@@ -327,7 +338,7 @@ class Desk(Session):
         self.show('2')
         watcher = Watcher(self, self.size[0] // 2, self.size[1] // 2)
         times = []
-        for _ in range(PRESSES):
+        for _ in range(OPENINGS):
             time.sleep(.03)
             asked = time.perf_counter()
             self.drawer('open', 'new')
@@ -368,7 +379,7 @@ class Report:
             cells = {name: number(turns) for name, turns in zip(names, columns) if turns}
             print(f'| {text} | {" | ".join(self.cell(cells.get(name)) for name in names)} |', flush=True)
             self.spreads += [spread for best, spread in cells.values() if spread is not None and best >= .05]
-            for ours, theirs in (names[:2], names[2:]):
+            for ours, theirs in (names[:2], names[2:]) if IN_GROUPS not in text else ():  # their groups can differ
                 if ours in cells and theirs in cells:
                     (a, spread), (b, other) = cells[ours], cells[theirs]
                     if a - b > max(spread or 0, other or 0, 3) / 100 * b and a - b > .005:
@@ -432,10 +443,12 @@ def group(kinds, shim, size, count, report, idle):
     rows = {}
 
     def turns(text, work, number=None):
-        """work gives one or more numbers; text has a name for each."""
+        """work gives one or more numbers; text has a name for each, or a start for the names that work gives."""
         for _ in range(number or TURNS):
             for desk in desks:
-                for name, value in zip(text, work(desk)):
+                values = work(desk)
+                named = {text + end: value for end, value in values.items()} if isinstance(values, dict) else dict(zip(text, values))
+                for name, value in named.items():
                     rows.setdefault(name, [[] for _ in desks])[desks.index(desk)].append(value)
 
     try:
@@ -456,8 +469,7 @@ def group(kinds, shim, size, count, report, idle):
                 turns([f'{text}: main thread, ms per frame', f'{text}: all threads, ms per frame', f'{text}: missed at 144 Hz, %'],
                       lambda desk, play=play: desk.frames(*play(desk)))
             for text, play in PLAYS.items():
-                turns([f'{text}: GPU, ms per frame', f'{text}: pixels drawn, thousand per frame'],
-                      lambda desk, play=play: desk.gpu(*play(desk)), min(TURNS, 4))
+                turns(text, lambda desk, play=play: desk.gpu(*play(desk)), min(TURNS, 4))
             if size == MODES[0]:
                 turns(['key to focus, ms', 'open a window, ms', 'key to focus through `shalec`, ms',
                        'key to the Overview, ms (wanted: at most 100)'], Desk.answers, 2)
