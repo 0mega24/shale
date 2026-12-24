@@ -907,7 +907,7 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 	bool ok = wlr_scene_output_build_state(scene_output, state, options);
 	fx_current = NULL;
 	fx_hide_again();
-	if (fx_handover_holds && fx_renderer_from(scene_output->output->renderer)->failed) {
+	if (fx_handover_holds && fx_draw_failed) {
 		fx_handover_give_up(); /* the next frame is right */
 	}
 	if (ok && pixman_region32_not_empty(&output->sampled) &&
@@ -1031,8 +1031,7 @@ bool fx_scene_output_build_picture(struct wlr_scene_output *scene_output,
 	ring->current = current;
 	wl_list_init(&ring->WLR_PRIVATE.buffers);
 	wl_list_insert_list(&ring->WLR_PRIVATE.buffers, &buffers);
-	ok = ok && state->buffer == buffer &&
-	     !fx_renderer_from(scene_output->output->renderer)->failed;
+	ok = ok && state->buffer == buffer && !fx_draw_failed;
 	if (!ok) {
 		output_destroy(output);
 	}
