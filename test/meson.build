@@ -375,8 +375,11 @@ if wayland_client.found()
     foreach part : ['swaps', 'cases', 'walk']
       contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part], 'bins': devices}
     endforeach
-    foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py', 'zoom.py']
+    foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py']
       contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
+    endforeach
+    foreach part : bundled ? ['places'] : ['places', 'moves']
+      contract_tests += {'name': 'zoom_' + part, 'prog': 'contract/zoom.py', 'args': [part], 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
     endforeach
     foreach part : bundled ? ['settings'] : ['corners', 'straight', 'pointers', 'edges', 'settings']
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],

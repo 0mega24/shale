@@ -104,4 +104,30 @@ def main():
         assert stage.blurred() == (0, 0), stage.blurred()
 
 
+def neighbour():
+    """At a scale that does not divide the monitor the next one reaches into its last column. Its background is not taken (shale-ihjz.12)."""
+    with Blur(CONFIG + 'workspace("side", {"HEADLESS-2"}) rule("d", {blur = true, workspace = "side"})\nconfig("blur.noise", 0)\n') as stage:
+        stage.do('ipc monitor HEADLESS-1 --scale 1.1; ipc monitor HEADLESS-1 -f')
+        back = stage.start('back')
+        back('layer', 'back', 'bottom', '0')
+        back('blink', 'back')  # white at 40,40, 8x16
+        a = stage.open('a')
+        stage.do('a: alpha a clear; a: draw a')
+
+        def glass():
+            stage.still()
+            return [stage.look('HEADLESS-1', x, 46, 2, 2) for x in (10, 30, 36, 44, 52)]
+        before = glass()
+        assert len(set(before)) > 2, f'the mark through the glass: {before}'
+        d = stage.start('d')
+        d('open', 'd')
+        d('alpha', 'd', 'clear')
+        d('draw', 'd')
+        for _ in range(2):  # the glass is drawn again
+            back('blink', 'back')
+            stage.still()
+        assert (got := glass()) == before, f'with a glass on the next monitor: {got}, not {before}'
+
+
 main()
+neighbour()

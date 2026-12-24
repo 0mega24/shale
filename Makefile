@@ -276,8 +276,12 @@ check-deps: ## New wlroots versions, and if the patch is still needed (ARGS=--bu
 nix-build: ## Build the Nix package (result/bin/shale)
 	nix build .#default -L
 
-nix-check: ## nix flake check: package build, unit suite and a NixOS login in a virtual machine
-	nix flake check -L
+# What the login in the virtual machine depends on. It takes over a minute, the rest some 15 s.
+LOGIN_FILES := flake.nix flake.lock nix contrib src/config
+nix-check: ## nix flake check, with a NixOS login in a virtual machine (BASE=origin/main: that only if its files changed)
+	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)..." -- $(LOGIN_FILES); then \
+	  nix flake check --no-build && nix build .\#checks.x86_64-linux.config --no-link -L; \
+	else nix flake check -L; fi
 
 nix-update: ## Update flake.lock (then run make check)
 	nix flake update
