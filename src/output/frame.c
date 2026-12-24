@@ -180,7 +180,9 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		pixman_region32_copy(&drawn,
 				     &output->scene_output->WLR_PRIVATE.pending_commit_damage);
 	}
+	shale_session_lock_leave_out_windows(output->server, true);
 	bool committed = commit_scene(output);
+	shale_session_lock_leave_out_windows(output->server, false);
 	if (committed && needs_render) {
 		shale_context_keep(output->server);
 		output->frames_rendered++;

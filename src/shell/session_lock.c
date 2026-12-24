@@ -89,6 +89,8 @@ void shale_session_lock_output_update(struct shale_output *output) {
 	struct wlr_box box;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
 	wlr_output_effective_resolution(output->wlr_output, &box.width, &box.height);
+	box.width++; /* the size is rounded down: the last pixel can be half in the next one */
+	box.height++;
 	if (output->scene_output != NULL) {
 		box.x = output->scene_output->x;
 		box.y = output->scene_output->y;
@@ -204,6 +206,14 @@ void shale_session_lock_restack(struct shale_server *server) {
 	}
 	wlr_scene_node_raise_to_top(&shale_fx_layer(server, SHALE_FX_LOCK)->node);
 	wlr_scene_node_raise_to_top(&server->session_lock_tree->node);
+}
+
+/* For the time of one frame. A live blur would also draw the windows that a cover hides. What else
+ * asks the scene still finds them, as the order of the X11 windows does. */
+void shale_session_lock_leave_out_windows(struct shale_server *server, bool out) {
+	for (int i = 0; i < SHALE_FX_LOCK; i++) {
+		shale_fx_layer(server, i)->node.enabled = !(out && server->session_locked);
+	}
 }
 
 static void configure_lock_surface(struct shale_session_lock_surface *surface) {

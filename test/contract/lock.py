@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """While the session is locked nothing reaches a window, and no picture shows one. Each way in is tried on
 the open session, where the window must get it, and then in each state of the lock."""
+import os
 import signal
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -282,6 +284,84 @@ def asleep():
             see(stage, 'the lock after the sleep', monitor, LOCK)
 
 
+def ends_of(stage, monitor, least=12):
+    """How many pixels of the last row and column on the glass are so red, as only the window is."""
+    path, *numbers = (stage.path/monitor).read_text().split()
+    offset, stride, width, height = map(int, numbers)
+    try:
+        assert 'wlroots' in os.readlink(path)  # else the buffer is gone, and its number belongs to another one
+        with open(path, 'rb') as memory:
+            pixels = os.pread(memory.fileno(), stride * height, offset)
+    except (OSError, AssertionError):
+        return 0
+    places = [(height - 1) * stride + x * 4 for x in range(width)] + [y * stride + (width - 1) * 4 for y in range(height)]
+    return sum(pixels[at + 2] > pixels[at + 1] + least for at in places)
+
+
+class Glass(Stage):
+    def __init__(self, config, **env):
+        super().__init__(config, **env)
+        self.watch_glass()
+
+
+def edge():
+    """A monitor whose scale does not divide it ends in the middle of a logical pixel. No window shows there under the lock, also
+    not while a window with a live blur moves over it (shale-yarw)."""
+    monitor, wrong = 'HEADLESS-1', []
+
+    with Glass('config{["animation.profile"] = "default", ["blur.enabled"] = true, border_width = 0, window_gap = 0}\n'
+               'rule("c", {opacity = 0.3, blur = true, blur_xray = false, state = "floating"})') as stage:
+        stage.x11_display()
+        stage.ipc('monitor', monitor, '-f')
+        x = stage.open('x', program='X11_TEST_CLIENT_BIN')
+        x('color', 'x', 'ff0000')
+        stage.open('c')
+        stage.start('new')
+
+        def watch(what, *command):
+            """The most that shows while a command under the lock is at work."""
+            stage.ipc(*command) if command[0] == 'monitor' else stage.named['new'](*command)
+            most, end = 0, time.monotonic() + .4
+            while time.monotonic() < end:
+                most = max(most, ends_of(stage, monitor))
+            if most:
+                wrong.append(f'{what}: {most} pixels')
+        for scale in '1.25', '1.5', '1.75':
+            for turn in 'normal', '90':
+                stage.ipc('monitor', monitor, '--scale', '1', '--transform', turn)
+                stage.settle()
+                box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == monitor)
+                c = stage.windows()['c']['box']
+                stage.node('c', '-v', *(str(box[at] + box[size] - c[at] - c[size]) for at, size in (('x', 'width'), ('y', 'height'))))
+                stage.until(lambda: ends_of(stage, monitor), 'the window at the edge of the open session')
+                locker = lock(stage)
+                watch(f'scale {scale}, {turn}', 'monitor', monitor, '--scale', scale)
+                watch(f'a window opens at scale {scale}, {turn}', 'open', 'new')
+                watch(f'a window closes at scale {scale}, {turn}', 'close', 'new')
+                locker('unlock')
+                locker.kill()
+    assert not wrong, '\n'.join(['the window shows under the lock', *wrong])
+
+
+def dims():
+    """What darkens all monitors reaches over the last pixel too: no line of a window stays bright there."""
+    for what, rule, start in (('the idle time', 'idle({{timeout_ms = 1000, action = "dim"}})', ()),
+                              ('the switch row', '', ('overview', 'open', '--mode', 'switch'))):
+        with Glass('config{["animation.profile"] = "none", border_width = 0, ["idle.dim_color"] = "#00000080", '
+                   f'["idle.fade_duration_ms"] = 0, ["overview.dim_color"] = "#00000080"}}\n{rule}', WLR_HEADLESS_OUTPUTS='1') as stage:
+            stage.x11_display()
+            stage.ipc('monitor', 'HEADLESS-1', '--scale', '1.75')
+            stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)('color', 'x', 'ff0000')
+            stage.measure()
+            left, top = stage.at('x', 0, 0)
+            stage.node('x', '-v', str(731 - 100 - left), str(411 - 100 - top))
+            stage.until(lambda: ends_of(stage, 'HEADLESS-1', 200), f'the window at the edge, before {what}')
+            if start:
+                stage.ipc(*start)
+            stage.until(lambda: not ends_of(stage, 'HEADLESS-1', 200),
+                        lambda: f'{what}: {ends_of(stage, "HEADLESS-1", 200)} bright pixels at the edge')
+
+
 def main():
     with Stage() as stage:
         # Not in Lua: that runs /bin/sh, which cannot load the shims of the stage where it is not of Nix (CI)
@@ -316,4 +396,4 @@ def main():
     asleep()
 
 
-main()
+{'edge': edge, 'dims': dims}[sys.argv[1]]() if sys.argv[1:] else main()

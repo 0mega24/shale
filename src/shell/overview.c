@@ -155,6 +155,8 @@ static void cover_monitors(struct shale_server *server) {
 	if (!overview_bounds(server, &bounds)) {
 		return;
 	}
+	bounds.width++; /* a scaled monitor can end in the middle of a logical pixel */
+	bounds.height++;
 	wlr_scene_node_set_position(&server->overview.dim->node, bounds.x, bounds.y);
 	wlr_scene_rect_set_size(server->overview.dim, bounds.width, bounds.height);
 	if (server->overview.blur != NULL) {

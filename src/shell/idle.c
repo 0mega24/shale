@@ -91,6 +91,8 @@ static void enter_dim(struct shale_server *server) {
 	if (!have_bounds) {
 		return;
 	}
+	bounds.width++; /* a scaled monitor can end in the middle of a logical pixel */
+	bounds.height++;
 	shale_config_get_color(server, "idle.dim_color", idle->dim_color);
 	if (idle->dim_overlay == NULL) {
 		idle->dim_overlay =
