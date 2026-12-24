@@ -246,7 +246,8 @@ bind("super+w:k", "shalec node -f north")
 bind("super+w:l", "shalec node -f east")
 ```
 
-A chain ends after `bindings.chain_timeout_ms` without the next key. `@` before a chord binds the release of the key, with the
+A chain ends after `bindings.chain_timeout_ms` without the next key. The press of a modifier alone, such as Shift for the next
+key, is no key of the chain: it only starts the time again. `@` before a chord binds the release of the key, with the
 modifiers that are down at that moment. `~` gives the key to the client too; without it the client gets neither the press
 nor the release.
 

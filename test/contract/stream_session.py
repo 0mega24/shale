@@ -18,7 +18,7 @@ bind("super+w;r;s", "true small")
 bind("super+w;r;b", "true big")
 bind("super+m:x", "true again")
 '''
-KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'x': 45, 'm': 50}
+KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'shift': 42, 'x': 45, 'm': 50}
 
 
 def next_keys(*keys):
@@ -31,16 +31,16 @@ RESIZE = {'keys': ['super+w', 'r'], 'next': next_keys(('s', 'true small'), ('b',
 TABLE = {'keys': ['super+m'], 'next': next_keys(('x', 'true again'))}
 # After each step: the chord. A step is a key, or a command for shale.
 CHORDS = [
-    ('super+w', FIRST), ('h', None),
-    ('super+w', FIRST), ('r', RESIZE), ('s', None),
+    ('super+w', FIRST), ('shift', FIRST), ('h', None),
+    ('super+w', FIRST), ('r', RESIZE), ('shift', RESIZE), ('s', None),
     ('super+w', FIRST), ('escape', None),
     ('super+w', FIRST), ('x', None),
-    ('super+m', TABLE), ('x', TABLE), ('escape', None),
+    ('super+m', TABLE), ('shift', TABLE), ('x', TABLE), ('shift', TABLE), ('escape', None),
     # A bind that goes ends the chord that could still reach it: its memory is gone.
     ('super+w', FIRST), ('wm --unbind super+w;h', None),
     ('super+w', {**FIRST, 'next': FIRST['next'][1:]}), ('wm --bind super+w;@l -- true new', None),
     ('super+w', {**FIRST, 'next': [*next_keys(('r', None)), {'key': '@l', 'command': 'true new'}]}), ('config bindings.chain_timeout_ms 1', ...),
-    ('escape', None), ('super+w', None),  # the timeout ends it
+    ('shift', None), ('super+w', None),  # the timeout ends it, and Shift starts the time again
 ]
 
 
@@ -73,7 +73,7 @@ def main():
                 session.ipc(*step.split())
             session.ipc('query', '-T')
             stream.catch_up()
-            if step == 'super+w' and want is None:
+            if want is None:
                 becomes('chord', None)
             assert want is ... or stream.session['chord'] == want, f'{number}, {step}: {stream.session["chord"]}, not {want}'
 

@@ -924,6 +924,7 @@ if FAKES:
 # A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
 # The chord, the steps, what s gets, and how often the command runs
 CHAIN = 'hand: modifiers 64; key 17; hand: modifiers 0'  # super+w
+CTRL_SHIFT_E = 'hand: key 29 1; hand: key 42 1; hand: modifiers 5; key 18; hand: key 42 0; hand: key 29 0; hand: modifiers 0'
 RELEASES = [
     ('@super+e', 'hand: modifiers 64; key 18; hand: modifiers 0', '', 1),
     ('@super+e', 'hand: modifiers 64; hand: key 18 1; hand: modifiers 0; hand: key 18 0', '', 0),  # super goes first
@@ -932,6 +933,12 @@ RELEASES = [
     ('super+w;~@e', f'{CHAIN}; key 18', 'key 18 1; key 18 0; ', 1),
     ('super+w:@e', f'{CHAIN}; key 18; key 18; key 1', '', 2),  # Escape ends the table
     ('super+w:e', f'{CHAIN}; key 18; hand: modifiers 2; key 1; hand: modifiers 0; key 18', 'key 18 1; key 18 0; ', 1),  # also with Caps Lock
+    # A modifier alone is no part of a chain and goes to the window, but where the chain waits for it (shale-izo1).
+    *((chord, f'{CHAIN}; {steps}', 'key 29 1; key 42 1; key 42 0; key 29 0; ' * (times if CTRL_SHIFT_E in steps else 0), times)
+      for chord, steps, times in (
+          ('super+w;ctrl+shift+e', CTRL_SHIFT_E, 1), ('super+w;@ctrl+shift+e', CTRL_SHIFT_E, 1),
+          ('super+w:ctrl+shift+e', f'{CTRL_SHIFT_E}; {CTRL_SHIFT_E}; key 1', 2),
+          ('super+w;shift_l', 'key 42', 1), ('super+w;@shift_l', 'key 42', 1))),
     ('@e', 'node b -f; hand: key 18 1; node s -f; hand: key 18 0', 'unfocus; focus; ', 1)]
 
 
