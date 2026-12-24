@@ -10,7 +10,11 @@ random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_C
 check its own model after each command, and the sanitizer build stops at the first memory error."""
 import os
 import random
+import resource
+import shlex
+import shutil
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -667,6 +671,19 @@ STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.ce
                 Walk.lock: 1, Walk.record: 3}
 
 
+def print_crash(server):
+    """Where shale crashed. The core stays where the system keeps it, or in the folder of the run."""
+    gdb = ['-batch', '-ex', 'set print frame-arguments none', '-ex', 'bt']
+    command = ['coredumpctl', 'debug', str(server.pid), '--debugger-arguments=' + shlex.join(gdb)]
+    if not Path('/proc/sys/kernel/core_pattern').read_text().startswith('|'):
+        core = max(Path.cwd().glob('core*'), key=lambda path: path.stat().st_mtime, default='none')
+        print(f'the core of shale: {core}', file=sys.stderr)
+        command = ['gdb', *gdb, os.environ['SHALE_BIN'], str(core)]
+    if shutil.which(command[0]):
+        said = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout
+        print('\n'.join(line for line in said.splitlines() if line.startswith('#')), file=sys.stderr)
+
+
 def main():
     rng = random.Random(SEED)
     edid = Path(os.environ['TMPDIR'], 'edid')
@@ -674,9 +691,13 @@ def main():
     pipe = Path(os.environ['TMPDIR'], 'input')
     os.mkfifo(pipe)
     done = []
+    session = Session(CONFIG + workspaces(FIRST_LINES), FAKE_EDID=str(edid), FAKE_INPUT=str(pipe), LD_PRELOAD=':'.join(SHIMS),
+                      WLR_HEADLESS_OUTPUTS='1')
     try:
-        with Session(CONFIG + workspaces(FIRST_LINES), FAKE_EDID=str(edid), FAKE_INPUT=str(pipe), LD_PRELOAD=':'.join(SHIMS),
-                     WLR_HEADLESS_OUTPUTS='1') as session:
+        with session:
+            if 'CI' not in os.environ:  # a core has the environment
+                most = resource.getrlimit(resource.RLIMIT_CORE)[1]
+                resource.prlimit(session.server.pid, resource.RLIMIT_CORE, (most, most))
             session.x11_display()
             walk = Walk(session, rng, os.open(pipe, os.O_RDWR))
             while len(done) < STEPS:
@@ -699,6 +720,8 @@ def main():
             walk.finish()
     except BaseException:
         print('\n'.join(f'{i}: {step}' for i, step in enumerate(done)), file=sys.stderr)
+        if session.server.returncode not in (0, -signal.SIGKILL) and 'CI' not in os.environ:
+            print_crash(session.server)
         print(f'seed {SEED}, step {len(done) - 1}. Again: make test-random SEED={SEED}', file=sys.stderr)
         raise
     print(f'seed {SEED}: {len(done)} steps')
