@@ -148,6 +148,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   was left. A new mode, scale or place of a mirror, also from a display tool, no longer makes it half a monitor.
 - `--pos`, `pos` of `monitor()` and a display tool take a place of at most 1000000 px, and `offset_dx`, `offset_dy`, `move_step` and
   `layout.min_window_*` have limits too. A monitor at a place that is too far away was gone.
+- A second shale starts also when the first one hangs, and the start and a restart of Xwayland wait at most 5 s for the
+  session bus.
+- The programs that shale starts no longer have its log file open.
 
 ### Security
 

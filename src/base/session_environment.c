@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,11 +10,16 @@
 #include "log.h"
 #include "process.h"
 
-/* Returns the exit status, or -1. The child gets a clean signal mask: shale blocks SIGTERM. */
+#define LIMIT_S 5
+#define HANGS (-2)
+
+/* Returns the exit status, HANGS or -1. shale waits, and the monitor is black at the start, so a
+ * program that hangs, or its session bus, gets 5 s. The child gets a clean signal mask. */
 static int run(char *argv[]) {
 	pid_t pid = fork();
 	if (pid == 0) {
 		shale_child_reset_signals();
+		alarm(LIMIT_S); /* exec keeps it */
 		execvp(argv[0], argv);
 		_exit(127);
 	}
@@ -22,6 +28,10 @@ static int run(char *argv[]) {
 		if (errno != EINTR) {
 			return -1;
 		}
+	}
+	if (pid > 0 && WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) {
+		shale_log_error("%s did not end in %d s", argv[0], LIMIT_S);
+		return HANGS;
 	}
 	if (pid < 0 || !WIFEXITED(status)) {
 		return -1;
@@ -82,10 +92,10 @@ void shale_session_start(void) {
 	if (!shale_session_import_environment()) {
 		return;
 	}
-	/* Units of an earlier session hold a dead display. The monitor is black until this returns,
-	 * so a unit that hangs gets 5 s: the start below replaces a stop that is still queued. */
-	if (run((char *[]){"timeout", "5", "systemctl", "--user", "stop",
-			   "graphical-session.target", NULL}) == 124) {
+	/* Units of an earlier session hold a dead display. The start below replaces a stop that is
+	 * still queued. */
+	if (run((char *[]){"systemctl", "--user", "stop", "graphical-session.target", NULL}) ==
+	    HANGS) {
 		shale_log_error("graphical-session.target did not stop in 5 s; starting anyway");
 	}
 	/* No wait for the start: a unit of the target can wait for this compositor, which does not

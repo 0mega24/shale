@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,12 +22,14 @@ static bool unix_addr(struct sockaddr_un *addr, const char *path) {
 	return true;
 }
 
-/* A live shale answers connect(); a stale file left by a crash does not. */
+/* A live shale answers connect(); a stale file left by a crash does not. One that hangs does not
+ * accept, and with a full queue connect() would wait for it: that is EAGAIN here. */
 static bool socket_answers(const char *path) {
 	struct sockaddr_un addr;
-	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-	bool answers = fd >= 0 && unix_addr(&addr, path) &&
-		       connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0;
+	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+	bool answers =
+	    fd >= 0 && unix_addr(&addr, path) &&
+	    (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0 || errno == EAGAIN);
 	if (fd >= 0) {
 		close(fd);
 	}

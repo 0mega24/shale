@@ -64,9 +64,10 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     bin_dir.mkdir()
     trace = stage / 'imports.jsonl'
     tool = bin_dir / 'dbus-update-activation-environment'
-    tool.write_text('#!/usr/bin/env python3\nimport os,json,sys\n'
+    imports = ('#!/usr/bin/env python3\nimport os,json,sys\n'
                     'with open(os.environ["IMPORT_TRACE"],"a") as f: f.write(json.dumps({"args":sys.argv[1:],"wayland":os.environ.get("WAYLAND_DISPLAY")})+"\\n")\n'
                     'sys.exit(1 if os.environ.get("FAIL_SYSTEMD") and "--systemd" in sys.argv else 0)\n')
+    tool.write_text(imports)
     tool.chmod(0o755)
     systemctl = bin_dir / 'systemctl'
     systemctl.write_text('#!/bin/sh\necho "{\\"systemctl\\":\\"$*\\"}" >>"$IMPORT_TRACE"\n'
@@ -100,6 +101,12 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     assert 'did not stop in 5 s' in hung.stderr, hung.stderr
     assert started in trace.read_text()
     trace.unlink()
+    # So must a session bus that hangs. Both ways to import are tried, now and as for Xwayland.
+    tool.write_text('#!/bin/sh\nexec sleep 60\n')
+    begin = time.monotonic()
+    hung = subprocess.run(session, env=env, check=True, stderr=subprocess.PIPE, text=True, timeout=40)
+    assert time.monotonic() - begin < 30 and 'session environment import failed' in hung.stderr, hung.stderr
+    tool.write_text(imports)
     env['FAIL_SYSTEMD'] = '1'
     subprocess.run(session, env=env, check=True)
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
