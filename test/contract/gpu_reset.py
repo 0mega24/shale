@@ -2,7 +2,9 @@
 """A reset of the GPU takes the renderer with all textures: shale makes a new one, and each monitor looks as before
 (shale-n3o7)."""
 import os
+import signal
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -167,6 +169,71 @@ def in_between(stage):
     stage.same(before, 'the reset while the monitors sleep')
 
 
+def dark(stage):
+    """A monitor that should light up and cannot, for the GPU was reset while it was dark, or the kernel refuses: it does so with
+    the new renderer, and else with a later input."""
+    wire = Wire(stage)
+    for step in ('bind m zwlr_output_power_manager_v1', 'bind o wl_output', 'bind r wl_output 1', 'm.get_output_power p o', 'm.get_output_power q r'):
+        wire(*step.split(' '))
+    config = stage.path/'config/shale/init.lua'
+    text = config.read_text()
+
+    def idle(action):
+        """A new idle time counts as an input."""
+        config.write_text(text + (f'\nidle({{{{timeout_ms = 1, action = "{action}"}}}})\n' if action else ''))
+        stage.signal(signal.SIGUSR1)
+
+    def power(mode):
+        for monitor in 'pq':
+            wire(f'{monitor}.set_mode', mode)
+        wire.sync()
+
+    def lit(want, what):
+        def on():
+            return [m['on'] for m in sorted(stage.state().monitors.values(), key=lambda m: m['connector']) if m['connected']]
+        stage.until(lambda: on() == want, lambda: f'the monitors to be {want}, not {on()}: {what}')
+
+    stage.move(500, 300)
+    before = stage.both()
+    for what, off, on in (('a power client', lambda: power('0'), lambda: power('1')), ('the idle time', lambda: idle('off'), lambda: idle(''))):
+        off()
+        lit([False, False], what)
+        stage.reset(1)
+        on()
+        lit([True, True], f'{what} after a reset')
+        stage.back()
+        stage.same(before, f'a reset in the dark and {what}')
+    # The user sleeps on: a monitor that failed does not light up by itself, only with the next input
+    idle('off')
+    lit([False, False], 'the idle time')
+    stage.refuse(LEFT)
+    idle('')
+    lit([False, True], 'the left monitor refuses')
+    for x in 510, 520:
+        stage.move(x, 300)
+    lit([False, True], 'it refuses still')
+    stage.refuse()
+    lit([False, True], 'no input')
+    time.sleep(.6)  # it tries twice a second at most
+    stage.move(530, 300)
+    lit([True, True], 'an input after it works again')
+    # Who turned it off in the meantime finds it off
+    power('0')
+    lit([False, False], 'off')
+    stage.refuse(LEFT)
+    power('1')
+    lit([False, True], 'the left monitor refuses the power client')
+    power('0')
+    lit([False, False], 'off again')
+    stage.refuse()
+    time.sleep(.6)
+    stage.move(540, 300)
+    stage.settle()
+    lit([False, False], 'an input after a power client turned them off')
+    power('1')
+    lit([True, True], 'on again')
+
+
 def no_buffer(stage):
     """Clients that destroyed their buffers, as Xwayland does after a second: they have to draw again."""
     paper = stage.start('paper')
@@ -295,4 +362,4 @@ with Card() as stage:
         stage.ipc('monitor', RIGHT, '-f')
         stage.keep('c')
         stage.do('a: blink a')
-        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'lock': lock}[sys.argv[1]](stage)
+        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock}[sys.argv[1]](stage)

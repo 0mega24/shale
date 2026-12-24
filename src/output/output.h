@@ -118,6 +118,8 @@ struct shale_output {
 	bool power_off_pending;
 	bool power_black_committed;
 	bool idle_power_off;
+	bool wake_failed; /* it should be on: the next input tries again, and a new renderer */
+	uint32_t wake_tried_ms;
 
 	/* The mode that a dark output gets when it wakes. Without a width there is none. */
 	int wake_width, wake_height, wake_refresh_mhz;
@@ -329,6 +331,8 @@ void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface
 /* power.c */
 void shale_output_set_power(struct shale_output *output, bool enabled);
 void shale_output_forget_power(struct shale_output *output);
+/* Lights up what should be on and could not, when its last try is so long ago. */
+void shale_output_wake_again(struct shale_server *server, uint32_t pause_ms);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 
 /* private.c */

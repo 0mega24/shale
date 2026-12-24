@@ -123,6 +123,9 @@ static void run_stage(struct shale_server *server, int stage) {
 			if (output->wlr_output->enabled && !output->power_off_pending) {
 				output->idle_power_off = true;
 				shale_output_set_power(output, false);
+			} else if (output->wake_failed) { /* it stays dark until an input */
+				output->wake_failed = false;
+				output->idle_power_off = true;
 			}
 		}
 	} else {
@@ -215,6 +218,7 @@ void shale_idle_notify_activity(struct shale_server *server) {
 		}
 		shale_border_turn_start(server);
 	}
+	shale_output_wake_again(server, 500); /* a mouse moves a thousand times a second */
 	if (idle->timer == NULL) {
 		return;
 	}
