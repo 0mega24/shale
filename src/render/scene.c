@@ -31,6 +31,15 @@ struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx
 	return server->scene != NULL ? &server->scene->tree : NULL;
 }
 
+void shale_fx_raise_shell(struct shale_server *server, bool above_modal) {
+	struct wlr_scene_tree *top = shale_fx_layer(server, SHALE_FX_TOP);
+	struct wlr_scene_tree *overlay = shale_fx_layer(server, SHALE_FX_OVERLAY);
+	enum shale_fx_layer below_top = above_modal ? SHALE_FX_MODAL : SHALE_FX_SCRATCHPAD;
+	enum shale_fx_layer below_overlay = above_modal ? SHALE_FX_TOP : SHALE_FX_FADE;
+	wlr_scene_node_place_above(&top->node, &shale_fx_layer(server, below_top)->node);
+	wlr_scene_node_place_above(&overlay->node, &shale_fx_layer(server, below_overlay)->node);
+}
+
 bool shale_scene_init(struct shale_server *server) {
 	server->scene = wlr_scene_create();
 	if (server->scene == NULL || !shale_fx_scene_init(server)) {

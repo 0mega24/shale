@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <fnmatch.h>
+#include <math.h>
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 #include <stdio.h>
@@ -195,9 +196,40 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 
 /* Parts of shale_border_update_box(); it alone passes bw and radius, in this order. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
-static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_subspace *d,
-				 struct wlr_box r, int bw, int radius) {
+void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct wlr_scene_shadow *shadow,
+				 struct wlr_box outer, int radius, double scale, double opacity) {
 	struct shale_server *server = toplevel->server;
+	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	float sigma = (float)fmax(
+	    shale_config_get_double_for_subspace(server, d, "shadow.blur_sigma", 20.0) * scale,
+	    0.0);
+	int offset_x =
+	    (int)lround(shale_config_get_int_for_subspace(server, d, "shadow.offset_x", 0) * scale);
+	int offset_y =
+	    (int)lround(shale_config_get_int_for_subspace(server, d, "shadow.offset_y", 0) * scale);
+	float color[4];
+	shale_config_get_color_for_subspace(server, d, "shadow.color", color);
+	if (sigma > 0) { /* SceneFX multiplies this one itself */
+		color[3] *= (float)opacity;
+	} else {
+		scene_rect_color_apply_opacity(color, opacity);
+	}
+	int margin = (int)lroundf(sigma);
+	wlr_scene_shadow_set_size(shadow, outer.width + margin * 2, outer.height + margin * 2);
+	wlr_scene_node_set_position(&shadow->node, outer.x + offset_x - margin,
+				    outer.y + offset_y - margin);
+	wlr_scene_shadow_set_blur_sigma(shadow, sigma);
+	wlr_scene_shadow_set_corner_radius(shadow, radius);
+	wlr_scene_shadow_set_color(shadow, color);
+	wlr_scene_shadow_set_clipped_region(
+	    shadow, (struct clipped_region){
+			.corners = corner_radii_all(radius),
+			.area = {margin - offset_x, margin - offset_y, outer.width, outer.height},
+		    });
+}
+
+static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
+				 int radius) {
 	/* Lazily create effects; restack_toplevel_effects() restores their
 	 * order. */
 	if (toplevel->shadow == NULL) {
@@ -211,42 +243,9 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_s
 	bool shadow_enabled = shale_toplevel_effective_shadow(toplevel);
 	wlr_scene_node_set_enabled(&toplevel->shadow->node, shadow_enabled);
 	if (shadow_enabled) {
-		float shadow_blur_sigma = (float)shale_config_get_double_for_subspace(
-		    server, d, "shadow.blur_sigma", 20.0);
-		if (shadow_blur_sigma < 0.0f) {
-			shadow_blur_sigma = 0.0f;
-		}
-		int shadow_offset_x =
-		    shale_config_get_int_for_subspace(server, d, "shadow.offset_x", 0);
-		int shadow_offset_y =
-		    shale_config_get_int_for_subspace(server, d, "shadow.offset_y", 0);
-		float shadow_color[4];
-		shale_config_get_color_for_subspace(server, d, "shadow.color", shadow_color);
-		double opacity = shale_toplevel_render_opacity(toplevel);
-		int sigma_i = (int)lroundf(shadow_blur_sigma);
-		if (shadow_blur_sigma > 0) { /* SceneFX multiplies this one itself */
-			shadow_color[3] *= (float)opacity;
-		} else {
-			scene_rect_color_apply_opacity(shadow_color, opacity);
-		}
-		wlr_scene_shadow_set_size(toplevel->shadow, r.width + sigma_i * 2,
-					  r.height + sigma_i * 2);
-		wlr_scene_node_set_position(&toplevel->shadow->node, shadow_offset_x - sigma_i - bw,
-					    shadow_offset_y - sigma_i - bw);
-		wlr_scene_shadow_set_blur_sigma(toplevel->shadow, shadow_blur_sigma);
-		wlr_scene_shadow_set_corner_radius(toplevel->shadow, radius);
-		wlr_scene_shadow_set_color(toplevel->shadow, shadow_color);
-		wlr_scene_shadow_set_clipped_region(toplevel->shadow,
-						    (struct clipped_region){
-							.corners = corner_radii_all(radius),
-							.area =
-							    {
-								.x = sigma_i - shadow_offset_x,
-								.y = sigma_i - shadow_offset_y,
-								.width = r.width,
-								.height = r.height,
-							    },
-						    });
+		shale_toplevel_place_shadow(toplevel, toplevel->shadow,
+					    (struct wlr_box){-bw, -bw, r.width, r.height}, radius,
+					    1.0, shale_toplevel_render_opacity(toplevel));
 	}
 }
 
@@ -265,9 +264,21 @@ static void border_nodes_create(struct shale_toplevel *toplevel, const float col
 	}
 }
 
-static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_subspace *d,
-			       struct wlr_box r, int bw, int radius, bool focused, bool urgent) {
+void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
+			      float color[4]) {
 	struct shale_server *server = toplevel->server;
+	const char *key = "dim_inactive.unfocused_color";
+	if (urgent) {
+		key = "dim_inactive.urgent_color";
+	}
+	shale_config_get_color_for_subspace(server, shale_toplevel_config_subspace(toplevel), key,
+					    color);
+	scene_rect_color_apply_opacity(color,
+				       focused ? 0.0 : toplevel_effective_dim_inactive(toplevel));
+}
+
+static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
+			       int radius, bool focused, bool urgent) {
 	if (toplevel->dim_overlay == NULL) {
 		float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->dim_overlay =
@@ -275,14 +286,8 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_sub
 		toplevel->dim_overlay->node.data = toplevel;
 		toplevel->dim_overlay->accepts_input = false;
 	}
-	const char *dim_color_key = "dim_inactive.unfocused_color";
-	if (urgent) {
-		dim_color_key = "dim_inactive.urgent_color";
-	}
 	float dim_color[4];
-	shale_config_get_color_for_subspace(server, d, dim_color_key, dim_color);
-	double dim_alpha = focused ? 0.0 : toplevel_effective_dim_inactive(toplevel);
-	scene_rect_color_apply_opacity(dim_color, dim_alpha);
+	shale_toplevel_dim_color(toplevel, focused, urgent, dim_color);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
 	wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
 	wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
@@ -352,19 +357,24 @@ void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
-void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, bool focused,
-			     bool urgent, bool hide) {
+void shale_toplevel_border_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
+				 float color[4]) {
 	struct shale_server *server = toplevel->server;
-	float color[4];
-	const char *color_key = "normal_border_color";
+	const char *key = "normal_border_color";
 	if (urgent) {
-		color_key = "urgent_border_color";
+		key = "urgent_border_color";
 	}
 	if (focused) {
-		color_key = "focused_border_color";
+		key = "focused_border_color";
 	}
 	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
-	shale_config_get_color_for_subspace(server, d, color_key, color);
+	shale_config_get_color_for_subspace(server, d, key, color);
+}
+
+void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, bool focused,
+			     bool urgent, bool hide) {
+	float color[4];
+	shale_toplevel_border_color(toplevel, focused, urgent, color);
 	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
 	int bw = shale_toplevel_border_width(toplevel);
 	hide = hide || bw == 0;
@@ -381,9 +391,9 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 		radius = r.height / 2;
 	}
 
-	border_shadow_update(toplevel, d, r, bw, radius);
+	border_shadow_update(toplevel, r, bw, radius);
 	border_nodes_create(toplevel, color);
-	dim_overlay_update(toplevel, d, r, bw, radius, focused, urgent);
+	dim_overlay_update(toplevel, r, bw, radius, focused, urgent);
 
 	enum shale_rects_op op = SHALE_RECTS_SHOW;
 	if (hide) {

@@ -433,6 +433,7 @@ if wayland_client.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: [xcb, dependency('xcb-xinput')])
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
+    contract_tests += {'name': 'overview_cards', 'prog': 'contract/overview_cards.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream_changes.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'other_monitors', 'prog': 'contract/other_monitors.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
@@ -477,7 +478,13 @@ if wayland_client.found()
     contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': devices}
     contract_tests += {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': devices}
     contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}
-    contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
+    contract_tests += {'name': 'overview_workspaces', 'prog': 'contract/overview_workspaces.py', 'bins': devices}
+    foreach direction : ['horizontal', 'vertical']
+      foreach arrangement : ['workspaces', 'rows']
+        contract_tests += {'name': 'overview_table_@0@_@1@'.format(arrangement, direction), 'prog': 'contract/overview_table.py',
+                           'args': [direction, arrangement], 'bins': devices}
+      endforeach
+    endforeach
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}

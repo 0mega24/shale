@@ -76,7 +76,7 @@ config({
     ["blur.brightness"] = 0.9,
     -- number: Blur contrast, clamped to 0–2
     ["blur.contrast"] = 0.9,
-    -- boolean: Enable SceneFX backdrop blur
+    -- boolean: Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them
     ["blur.enabled"] = false,
     -- pattern list: Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs
     ["blur.exclude"] = "",
@@ -206,32 +206,36 @@ config({
     ["overview.action"] = "node -f {}",
     -- profile: Open, close, and geometry animation profile
     ["overview.animation"] = "skippy",
+    -- enum: `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance))
+    ["overview.arrangement"] = "workspaces",
     -- boolean: SceneFX backdrop blur behind cards
     ["overview.blur"] = false,
-    -- color: Backdrop spanning all connected monitors
+    -- color: What darkens the wallpaper behind the cards; in the switch row, the desktop
     ["overview.dim_color"] = "#000000A0",
+    -- enum: The small workspaces from left to right, or `vertical`: from top to bottom, with the names beside them
+    ["overview.direction"] = "horizontal",
+    -- boolean: Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window
+    ["overview.empty_workspaces"] = false,
     -- enum: `all-workspaces`, `current-workspace`, or `current-app`
     ["overview.filter"] = "all-workspaces",
     -- boolean: Hover changes the stable selection
     ["overview.focus_follows_mouse"] = true,
-    -- integer px: Gap between previews
+    -- integer px: Gap between the windows, where they are not in their own places
     ["overview.inner_gap"] = 20,
-    -- number: Maximum preview scale; positive values cap upscaling
+    -- number: The largest scale of a window in the rows and in the switch row
     ["overview.max_preview_scale"] = 1.0,
-    -- integer px: Preferred readability floor; falls back to 1px to keep every window visible
-    ["overview.min_preview_short_edge"] = 48,
-    -- enum: Global per-monitor mosaic, or centered `switch` filmstrip
-    ["overview.mode"] = "expose",
-    -- integer px: Monitor-edge inset
+    -- number: The least size of a small workspace, as a part of its monitor (0.05 to 1). When all of them fit larger than this they are larger, so one workspace alone is as large as fits. When they do not fit, the ones at the ends are past the edge
+    ["overview.min_scale"] = 0.5,
+    -- integer px: Distance to the edge of the monitor, and to the bar
     ["overview.outer_gap"] = 32,
-    -- color: The mark of the chosen card: an outline, and behind the whole card the same color, which shows through a window with transparent parts. The alpha weakens both together, from `FF`, the strongest, to `00`, which marks nothing
+    -- color: The mark of the chosen card: a ring around its border
     ["overview.selection_color"] = "#5CC4C4FF",
     -- integer px: Selected-card outline width, clamped to 1–32
     ["overview.selection_width"] = 4,
-    -- integer px: Gap between the subspaces
+    -- integer px: Gap between the workspaces
     ["overview.subspace_gap"] = 32,
-    -- integer px: Space for the label of a subspace
-    ["overview.subspace_label_height"] = 0,
+    -- integer px: Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects))
+    ["overview.subspace_label_height"] = 40,
     -- keysym: Release-to-commit key in switch mode
     ["overview.switch_release_key"] = "Super_L",
 

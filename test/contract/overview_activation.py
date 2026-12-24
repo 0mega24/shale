@@ -10,23 +10,23 @@ from desktop_session import capture  # noqa: E402
 from stage import Stage  # noqa: E402
 
 CONFIG = 'for n in ("abc"):gmatch(".") do workspace(n, {"HEADLESS-1"}) end workspace("d", {"HEADLESS-2", "any"})'
-EXPOSE, SWITCH = 'ipc overview open --mode expose', 'ipc overview open --mode switch'
+PANELS, SWITCH = 'ipc overview open --mode workspaces', 'ipc overview open --mode switch'
 TAB, ENTER, ESCAPE = 'key 15', 'key 28', 'key 1'
 # The steps (Stage.do), the focused window, and what each monitor shows: the focused one has the star.
 ROWS = [
-    ('enter takes the next card', f'node A -f; {EXPOSE}; {TAB}; {ENTER}', 'B', '*b d'),
-    ('escape', f'{EXPOSE}; {TAB}; {ESCAPE}', 'B', '*b d'),
-    ('a click beside the cards', f'{EXPOSE}; {TAB}; move 5 5; press; release', 'B', '*b d'),
-    ('enter on an empty subspace', f'ipc subspace -f c; {EXPOSE}; {ENTER}', 'A', '*a d'),
+    ('enter takes the next card', f'node A -f; {PANELS}; {TAB}; {ENTER}', 'B', '*b d'),
+    ('escape', f'{PANELS}; {TAB}; {ESCAPE}', 'B', '*b d'),
+    ('a click beside the cards', f'{PANELS}; {TAB}; move 5 5; press; release', 'B', '*b d'),
+    ('enter on an empty subspace', f'ipc subspace -f c; {PANELS}; {ENTER}', 'A', '*a d'),
     ('a click on the only card of a monitor',
-     f'{EXPOSE} --filter current-workspace; move 1920 360; press; release', 'C', 'a *d'),
+     f'{PANELS} --filter current-workspace; move 1920 360; press; release', 'C', 'a *d'),
     ('the release of super after two steps',
      f'node A -f; hand: key 125 1; {SWITCH}; {SWITCH}; hand: key 125 0', 'C', 'a *d'),
     ('escape from the switch', f'{SWITCH}; {ESCAPE}', 'C', 'a *d'),
-    ('the selected window closes', f'{EXPOSE}; C: close C; look HEADLESS-1 0 0 1 1; {ENTER}', 'A', '*a d'),
-    ('its monitor goes', f'ipc subspace -f d; C: open C; {EXPOSE}; {TAB}; monitors SIGHUP 1; {ESCAPE}', 'A', '*a'),
-    ('after that', f'{EXPOSE}; {TAB}; {ENTER}', 'B', '*b'),
-    ('a monitor comes', f'node A -f; {EXPOSE}; monitors SIGUSR2 2; {TAB}; {ENTER}', 'B', '*b d'),
+    ('the selected window closes', f'{PANELS}; C: close C; look HEADLESS-1 0 0 1 1; {ENTER}', 'A', '*a d'),
+    ('its monitor goes', f'ipc subspace -f d; C: open C; {PANELS}; {TAB}; monitors SIGHUP 1; {ESCAPE}', 'A', '*a'),
+    ('after that', f'{PANELS}; {TAB}; {ENTER}', 'B', '*b'),
+    ('a monitor comes', f'node A -f; {PANELS}; monitors SIGUSR2 2; {TAB}; {ENTER}', 'B', '*b d'),
 ]
 
 

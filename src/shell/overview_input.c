@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <limits.h>
 #include <linux/input-event-codes.h>
 #include <math.h>
 #include <stdio.h>
@@ -8,14 +9,39 @@
 
 #include "overview_cards.h"
 
+#define DRAG_DISTANCE 8 /* px: less is a click */
+#define WHEEL_STEP 120	/* one click of a wheel, in the unit of wl_pointer.axis_value120 */
+#define FINGER_STEP 80	/* px of two fingers */
+
 static void commit_selected(struct shale_server *server, bool by_pointer) {
 	if (server->overview.selected == NULL) {
 		return;
 	}
-	server->overview.action_pending = true;
-	server->overview.pending_by_pointer = by_pointer;
-	server->overview.pending_id = server->overview.selected->window_id;
-	shale_overview_close(server);
+	shale_id window_id = server->overview.selected->window_id;
+	char action[sizeof(server->overview.action)];
+	snprintf(action, sizeof(action), "%s", server->overview.action);
+	server->overview.chosen_id = window_id;
+	shale_overview_leave(server, action, window_id, by_pointer);
+}
+
+/* The order in which an arrow looks: its own workspace, then along the line of the workspaces, then
+ * what the next monitor shows. The panels past the edge of a monitor lie where the next one is, so
+ * the places alone do not tell. Negative: never. */
+static int arrow_rank(struct shale_server *server, const struct shale_overview_card *from,
+		      const struct shale_overview_card *card, bool down) {
+	if (from->panel == NULL || card->panel == NULL || card->panel == from->panel) {
+		return 0;
+	}
+	if (card->monitor_id == from->monitor_id) {
+		bool vertical =
+		    strcmp(shale_config_get(server, "overview.direction"), "vertical") == 0;
+		return down == vertical ? 1 : -1;
+	}
+	return wlr_box_contains_point(&card->panel->limits,
+				      card->target.x + card->target.width / 2.0,
+				      card->target.y + card->target.height / 2.0)
+		   ? 2
+		   : -1;
 }
 
 static void select_direction(struct shale_server *server, int dx, int dy) {
@@ -26,25 +52,28 @@ static void select_direction(struct shale_server *server, int dx, int dy) {
 	double fx = from->target.x + from->target.width / 2.0;
 	double fy = from->target.y + from->target.height / 2.0;
 	double best_score = HUGE_VAL;
+	int best_rank = INT_MAX;
 	struct shale_overview_card *best = NULL, *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card == from) {
+		if (card == from || !card->found) {
 			continue;
 		}
 		double cx = card->target.x + card->target.width / 2.0;
 		double cy = card->target.y + card->target.height / 2.0;
 		double primary = dx != 0 ? (cx - fx) * dx : (cy - fy) * dy;
-		if (primary <= 0) {
+		int rank = arrow_rank(server, from, card, dy != 0);
+		if (primary <= 0 || rank < 0) {
 			continue;
 		}
 		double secondary = dx != 0 ? fabs(cy - fy) : fabs(cx - fx);
 		double score = primary + secondary * 2.0;
-		if (score < best_score) {
+		if (rank < best_rank || (rank == best_rank && score < best_score)) {
+			best_rank = rank;
 			best_score = score;
 			best = card;
 		}
 	}
-	shale_overview_select_card(server, best);
+	shale_overview_show_card(server, best);
 }
 
 /* The cards change now and not in the next frame, so that Enter takes a window that it found. */
@@ -55,7 +84,9 @@ static void change_search(struct shale_server *server, const char *search) {
 	snprintf(server->overview.search, sizeof(server->overview.search), "%s", search);
 	if (!shale_overview_reconcile_cards(server)) {
 		shale_overview_destroy(server);
+		return;
 	}
+	shale_overview_show_card(server, server->overview.selected);
 }
 
 static bool is_switching(const struct shale_server *server) {
@@ -166,6 +197,9 @@ static bool use_key(struct shale_server *server, const struct shale_overview_key
 }
 
 bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key) {
+	if (server->overview.active && shale_layer_takes_keyboard(server)) {
+		return false; /* a launcher that opened above it */
+	}
 	if (!server->overview.active) {
 		if (key->released && server->overview.suppress_release == key->keysym) {
 			server->overview.suppress_release = XKB_KEY_NoSymbol;
@@ -185,53 +219,165 @@ bool shale_overview_handle_key(struct shale_server *server, const struct shale_o
 	return closing || use_key(server, key);
 }
 
-static struct shale_overview_card *card_at(struct shale_server *server, double x, double y) {
-	struct shale_overview_card *card;
-	wl_list_for_each_reverse(card, &server->overview.cards, link) {
-		if (x >= card->current.x && y >= card->current.y &&
-		    x < card->current.x + card->current.width &&
-		    y < card->current.y + card->current.height) {
-			return card;
+static struct shale_overview_card *card_at(struct shale_server *server, bool at_rest) {
+	double x = server->cursor->x, y = server->cursor->y;
+	struct shale_overview_card *card, *found = NULL;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (card->panel != NULL && !wlr_box_contains_point(&card->panel->limits, x, y)) {
+			continue;
+		}
+		if (wlr_box_contains_point(at_rest ? &card->target : &card->current, x, y)) {
+			found = card;
 		}
 	}
-	return NULL;
+	return found;
+}
+
+/* The Overview covers the windows, so a surface at the pointer is a bar, a menu or a notification
+ * above it. While a button is down on one, it keeps the pointer. */
+static bool pointer_is_above(struct shale_server *server) {
+	if (server->seat->pointer_state.button_count > 0) {
+		return true;
+	}
+	double sx, sy;
+	struct wlr_surface *surface = NULL;
+	shale_subspace_toplevel_at(server, server->cursor->x, server->cursor->y, &surface, &sx,
+				   &sy);
+	return surface != NULL;
+}
+
+static void drag(struct shale_server *server) {
+	struct shale_overview *overview = &server->overview;
+	double dx = server->cursor->x - overview->press_point.x;
+	double dy = server->cursor->y - overview->press_point.y;
+	if (!overview->dragging && hypot(dx, dy) >= DRAG_DISTANCE &&
+	    shale_overview_wants_panels(server)) {
+		overview->dragging = true;
+	}
+	if (overview->dragging) {
+		shale_cursor_set_xcursor(server, "grabbing");
+		shale_animation_kick(server);
+	}
+}
+
+/* On another workspace the window moves there, else its card goes back. */
+static void drop(struct shale_server *server, struct shale_overview_card *card) {
+	struct shale_overview_panel *panel =
+	    shale_overview_panel_at(server, server->cursor->x, server->cursor->y);
+	server->overview.dragging = false;
+	shale_cursor_set_xcursor(server, "default");
+	if (panel != NULL && panel->subspace_id != card->subspace_id) {
+		char command[64];
+		snprintf(command, sizeof(command), "node {} -w 0x%x", panel->subspace_id);
+		shale_overview_dispatch_action(server, command, card->window_id);
+		shale_overview_request_rebuild(server);
+	} else if (!shale_overview_arrange(server, true)) {
+		shale_overview_destroy(server);
+	}
 }
 
 bool shale_overview_handle_motion(struct shale_server *server) {
 	if (!server->overview.active) {
 		return false;
 	}
+	if (server->overview.pressed != NULL) {
+		drag(server);
+		return true;
+	}
+	if (pointer_is_above(server)) {
+		return false;
+	}
 	if (server->overview.phase != SHALE_OVERVIEW_CLOSING &&
 	    shale_config_get_bool(server, "overview.focus_follows_mouse", true)) {
-		shale_overview_select_card(server,
-					   card_at(server, server->cursor->x, server->cursor->y));
+		shale_overview_select_card(server, card_at(server, false));
 	}
 	shale_pointer_enter(server, NULL, 0, 0);
 	shale_cursor_set_xcursor(server, "default");
 	return true;
 }
 
+static void press(struct shale_server *server, uint32_t button) {
+	struct shale_overview_card *card = card_at(server, false);
+	if (card != NULL) {
+		shale_overview_select_card(server, card);
+		if (button == BTN_LEFT) {
+			server->overview.pressed = card;
+			server->overview.press_point =
+			    (struct shale_dpoint){server->cursor->x, server->cursor->y};
+			server->overview.press_box = card->current;
+		} else if (button == BTN_MIDDLE) {
+			shale_overview_dispatch_action(server, "node {} -c", card->window_id);
+			card->dirty = true;
+		}
+		return;
+	}
+	if (button != BTN_LEFT) {
+		return;
+	}
+	struct shale_overview_panel *panel =
+	    shale_overview_panel_at(server, server->cursor->x, server->cursor->y);
+	if (panel != NULL) {
+		shale_overview_leave(server, "subspace -f {}", panel->subspace_id, true);
+	} else {
+		shale_overview_close(server);
+	}
+}
+
 /* Only presses are consumed. A release always goes to the seat: wlr_seat
  * drops a release whose press it did not get, and a lost release leaves the
  * button held there, which drops every later press of it. */
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed) {
-	if (!server->overview.active || !pressed) {
+	if (!server->overview.active) {
 		return false;
 	}
-	if (server->overview.phase != SHALE_OVERVIEW_CLOSING) {
-		struct shale_overview_card *card =
-		    card_at(server, server->cursor->x, server->cursor->y);
-		if (card != NULL) {
-			shale_overview_select_card(server, card);
+	bool closing = server->overview.phase == SHALE_OVERVIEW_CLOSING;
+	if (pressed) {
+		if (pointer_is_above(server)) {
+			return false;
 		}
-		if (button == BTN_LEFT && card != NULL) {
-			commit_selected(server, true);
-		} else if (button == BTN_LEFT) {
-			shale_overview_close(server);
-		} else if (button == BTN_MIDDLE && card != NULL) {
-			shale_overview_dispatch_action(server, "node -c {}", card->window_id);
-			card->dirty = true;
+		if (!closing && server->overview.pressed == NULL) {
+			press(server, button);
 		}
+		return true;
+	}
+	struct shale_overview_card *card = server->overview.pressed;
+	if (button != BTN_LEFT || card == NULL) {
+		return false;
+	}
+	server->overview.pressed = NULL;
+	if (server->overview.dragging) {
+		drop(server, card);
+	} else {
+		shale_overview_select_card(server, card);
+		commit_selected(server, true);
+	}
+	return false;
+}
+
+bool shale_overview_handle_axis(struct shale_server *server,
+				const struct wlr_pointer_axis_event *event) {
+	if (!server->overview.active || pointer_is_above(server)) {
+		return false;
+	}
+	if (event->delta == 0) { /* the fingers stopped */
+		server->overview.scroll = 0;
+		return true;
+	}
+	bool wheel = event->delta_discrete != 0;
+	int step = wheel ? WHEEL_STEP : FINGER_STEP;
+	server->overview.scroll += wheel ? event->delta_discrete : event->delta;
+	int steps = (int)(server->overview.scroll / step);
+	server->overview.scroll -= steps * step;
+	const struct shale_monitor *monitor =
+	    shale_monitor_at(server, server->cursor->x, server->cursor->y);
+	if (steps == 0 || monitor == NULL || server->overview.phase == SHALE_OVERVIEW_CLOSING) {
+		return true;
+	}
+	for (int i = 0; i < abs(steps); i++) {
+		shale_overview_step(server, monitor, steps);
+	}
+	if (server->overview.pressed == NULL) {
+		shale_overview_select_card(server, card_at(server, true));
 	}
 	return true;
 }
@@ -251,8 +397,8 @@ bool shale_overview_select(struct shale_server *server, shale_id window_id, char
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (window_id != 0 && card->window_id == window_id) {
-			shale_overview_select_card(server, card);
+		if (card->window_id == window_id) {
+			shale_overview_show_card(server, card);
 			return true;
 		}
 	}

@@ -74,6 +74,19 @@ with Session(RULES) as session:
             wrong.append(f'{case}: the cursor is at {boxes[0][:2]}, not 40, 40')
         client('close', window)
 
+    # Its card in the Overview draws no more than that either.
+    client('open', 'w0')
+    session.ipc('overview', 'open')
+    drawn()
+    for _ in range(2):
+        before = drawn()
+        pixels = change('blink', 'w0') - before
+        print(f'in the Overview: {pixels} pixels', flush=True)
+        if pixels > 10*18:
+            wrong.append(f'in the Overview shale draws {pixels} pixels for a change of 8x16')
+    session.ipc('overview', 'close')
+    client('close', 'w0')
+
     client('open', 'w0')
     client('open', 'w1')
     session.ipc('node', '-f', next(w['id'] for w in session.query('--windows') if w['app_id'] == 'w0'))

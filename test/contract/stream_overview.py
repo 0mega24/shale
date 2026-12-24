@@ -13,7 +13,7 @@ from stream import Stream  # noqa: E402
 WIDTH, HEIGHT, EDGE = 2 * 1280, 720, 4
 # On black no shadow is seen, and each window of the test client is grey.
 CARD, SELECTED = b'\x80\x80\x80', b'\x5c\xc4\xc4'
-CONFIG = r'''config{["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
+CONFIG = r'''config{border_width = 0, ["overview.arrangement"] = "rows", ["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
 profile("slow", {open = {tracks = {"opacity"}, duration_ms = 90, curve = "ease-out"}, close = {tracks = {"opacity"}, duration_ms = 10, curve = "ease-out"}, geometry = {tracks = {"scale"}, duration_ms = 70}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("three", {"HEADLESS-2"})
 rule("hidden", {workspace = "two"})
@@ -33,56 +33,56 @@ ALL = 'apple pear hidden Pineapple'
 # A step for shale or for the client, then the mode, the filter, the search, the cards and the selected window.
 STEPS = [
     # Also without a window, and it stays when the last one closes.
-    ('overview open', 'expose', 'all-workspaces', '', '', None),
-    ('keys enter tab', 'expose', 'all-workspaces', '', '', None),
-    ('client open early', 'expose', 'all-workspaces', '', 'early', 'early'),
-    ('client close early', 'expose', 'all-workspaces', '', '', None),
-    ('client open apple', 'expose', 'all-workspaces', '', 'apple', 'apple'),
-    ('client open hidden', 'expose', 'all-workspaces', '', 'apple hidden', 'apple'),
-    ('client open Pineapple', 'expose', 'all-workspaces', '', 'apple hidden Pineapple', 'apple'),
-    ('client open pear', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('overview open', 'rows', 'all-workspaces', '', '', None),
+    ('keys enter tab', 'rows', 'all-workspaces', '', '', None),
+    ('client open early', 'rows', 'all-workspaces', '', 'early', 'early'),
+    ('client close early', 'rows', 'all-workspaces', '', '', None),
+    ('client open apple', 'rows', 'all-workspaces', '', 'apple', 'apple'),
+    ('client open hidden', 'rows', 'all-workspaces', '', 'apple hidden', 'apple'),
+    ('client open Pineapple', 'rows', 'all-workspaces', '', 'apple hidden Pineapple', 'apple'),
+    ('client open pear', 'rows', 'all-workspaces', '', ALL, 'apple'),
     ('overview close', None, None, None, '', None),
-    ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
-    ('overview select {hidden}', 'expose', 'all-workspaces', '', ALL, 'hidden'),
-    ('overview select {pear}', 'expose', 'all-workspaces', '', ALL, 'pear'),
-    ('overview search APPLE', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'apple'),
-    ('overview select {Pineapple}', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('client title pear an_apple_too', 'expose', 'all-workspaces', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
-    ('client title pear -', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('client title pear Straße_ΌΣΟΣ_Ёж_İ', 'expose', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('overview search STRAẞE_όσος_ёЖ_i', 'expose', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', 'pear', 'pear'),
-    ('client title pear -', 'expose', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', '', None),
-    ('overview search nothing', 'expose', 'all-workspaces', 'nothing', '', None),
-    ('overview search ', 'expose', 'all-workspaces', '', ALL, 'apple'),
-    ('client open late', 'expose', 'all-workspaces', '', f'{ALL} late', 'apple'),
-    ('client close late', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('overview open', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('overview select {hidden}', 'rows', 'all-workspaces', '', ALL, 'hidden'),
+    ('overview select {pear}', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('overview search APPLE', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'apple'),
+    ('overview select {Pineapple}', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('client title pear an_apple_too', 'rows', 'all-workspaces', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
+    ('client title pear -', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('client title pear Straße_ΌΣΟΣ_Ёж_İ', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('overview search STRAẞE_όσος_ёЖ_i', 'rows', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', 'pear', 'pear'),
+    ('client title pear -', 'rows', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', '', None),
+    ('overview search nothing', 'rows', 'all-workspaces', 'nothing', '', None),
+    ('overview search ', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('client open late', 'rows', 'all-workspaces', '', f'{ALL} late', 'apple'),
+    ('client close late', 'rows', 'all-workspaces', '', ALL, 'apple'),
     ('overview close', None, None, None, '', None),
     ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
     ('overview search ear', 'switch', 'current-workspace', 'ear', 'pear', 'pear'),
     ('overview search ', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
     ('overview close', None, None, None, '', None),
-    ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
+    ('overview open', 'rows', 'all-workspaces', '', ALL, 'pear'),
     ('overview close', None, None, None, '', None),
     # The keys. A character goes to the search, and one with ctrl, alt or super does not.
-    ('overview open', 'expose', 'all-workspaces', '', ALL, 'pear'),
-    ('keys shift+a p', 'expose', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys super+p ctrl+p alt+p super+h', 'expose', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys p back', 'expose', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys back back back', 'expose', 'all-workspaces', '', ALL, 'apple'),
-    ('keys ö altgr+e', 'expose', 'all-workspaces', 'ö€', '', None),
-    ('keys enter tab ctrl+l', 'expose', 'all-workspaces', 'ö€', '', None),  # nothing to take
-    ('keys back', 'expose', 'all-workspaces', 'ö', '', None),
-    ('keys ctrl+back', 'expose', 'all-workspaces', '', ALL, 'apple'),
-    ('keys p space', 'expose', 'all-workspaces', 'p ', '', None),
-    ('keys esc', 'expose', 'all-workspaces', '', ALL, 'apple'),  # first the text
-    ('keys tab', 'expose', 'all-workspaces', '', ALL, 'pear'),
-    ('keys shift+tab', 'expose', 'all-workspaces', '', ALL, 'apple'),
-    ('keys ctrl+l', 'expose', 'all-workspaces', '', ALL, 'pear'),
-    ('keys ctrl+h', 'expose', 'all-workspaces', '', ALL, 'apple'),
-    ('keys right', 'expose', 'all-workspaces', '', ALL, 'pear'),
-    ('keys h', 'expose', 'all-workspaces', 'h', 'hidden', 'hidden'),
-    (f'overview search {"x" * 254}', 'expose', 'all-workspaces', 'x' * 254, '', None),
-    ('keys ö', 'expose', 'all-workspaces', 'x' * 254, '', None),  # no room for the whole character
+    ('overview open', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+a p', 'rows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys super+p ctrl+p alt+p super+h', 'rows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys p back', 'rows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys back back back', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ö altgr+e', 'rows', 'all-workspaces', 'ö€', '', None),
+    ('keys enter tab ctrl+l', 'rows', 'all-workspaces', 'ö€', '', None),  # nothing to take
+    ('keys back', 'rows', 'all-workspaces', 'ö', '', None),
+    ('keys ctrl+back', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys p space', 'rows', 'all-workspaces', 'p ', '', None),
+    ('keys esc', 'rows', 'all-workspaces', '', ALL, 'apple'),  # first the text
+    ('keys tab', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+tab', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ctrl+l', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys ctrl+h', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys right', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys h', 'rows', 'all-workspaces', 'h', 'hidden', 'hidden'),
+    (f'overview search {"x" * 254}', 'rows', 'all-workspaces', 'x' * 254, '', None),
+    ('keys ö', 'rows', 'all-workspaces', 'x' * 254, '', None),  # no room for the whole character
     ('keys esc esc', None, None, None, '', None),
     # In the switch mode nothing types, and the letters move.
     ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
@@ -97,7 +97,7 @@ STEPS = [
     ('overview search nothing', 'switch', 'current-workspace', 'nothing', '', None),
     ('keys super_l', None, None, None, '', None),  # its release ends the mode, also with nothing to take
     ('node {hidden} -g hidden=on', None, None, None, '', None),
-    ('overview open', 'expose', 'all-workspaces', '', ALL, 'apple'),
+    ('overview open', 'rows', 'all-workspaces', '', ALL, 'apple'),
     ('keys h i d enter', None, None, None, '', None),
 ]
 CODES = {'a': 30, 'd': 32, 'e': 18, 'h': 35, 'i': 23, 'l': 38, 'p': 25, 'ö': 39, 'space': 57, 'back': 14, 'tab': 15,

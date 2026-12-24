@@ -167,7 +167,7 @@ let
     "a wrong type" = refused { settings.window_gap = "wide"; };
     "a number out of range" = refused { settings.input.accel_speed = 2; };
     "a setting that is not for one input device" = refused { inputs.pen.tablet_output = "DP-1"; };
-    "a word that is no choice of a setting" = refused { settings.overview.mode = "grid"; };
+    "a word that is no choice of a setting" = refused { settings.overview.arrangement = "grid"; };
     "a color without #" = refused { settings.focused_border_color = "112233"; };
     "an unknown rule option" = refused {
       rules = [

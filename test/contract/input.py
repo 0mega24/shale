@@ -382,18 +382,18 @@ FOCUS = [
     ('nor one in the overview', 'ipc overview open; node a -f; ipc overview close',
      {'a': 'focus', 'b': 'leave; enter 60 100', 's': 'unfocus'}),
     ('nor a click in the overview',
-     'ipc overview open --mode expose --filter current-workspace; to s 700 420; press; release',
+     'ipc overview open --mode workspaces --filter current-workspace; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
     ('a button that goes down before the overview and up in it',
-     'press; ipc overview open --mode expose; release; ipc overview close', {'s': 'press; leave; enter 700 420'}),
+     'press; ipc overview open --mode workspaces; release; ipc overview close', {'s': 'press; leave; enter 700 420'}),
     ('holds the pointer no longer', 'press; release; to b 60 100; to s 700 420',
      {'s': 'press; release; leave; enter 700 420', 'b': 'enter 60 100; leave'}),
-    ('nor Escape, after a move of the choice', 'ipc overview open --mode expose; key 15; key 1',
+    ('nor Escape, after a move of the choice', 'ipc overview open --mode workspaces; key 15; key 1',
      {'s': 'leave; enter 700 420'}),
     ('nor a key without a bind, and no window gets it',
-     'ipc overview open --mode expose; hand: modifiers 4; key 25; hand: modifiers 0; ipc overview close',
+     'ipc overview open --mode workspaces; hand: modifiers 4; key 25; hand: modifiers 0; ipc overview close',
      {'s': 'leave; enter 700 420'}),
-    ('a key in the overview does', 'ipc overview open --mode expose; key 15; key 28',
+    ('a key in the overview does', 'ipc overview open --mode workspaces; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
     ('a new window in the place of a closed one, on a subspace of its own',
      'ipc subspace -f reuse; move 10 10; t: open t',
@@ -1417,13 +1417,13 @@ def fades():
         x, y = stage.at('d', 1, 1)
         corner = lambda: stage.look('HEADLESS-2', x - 1280, y, 8, 8)  # noqa: E731
         stage.until(lambda: corner() == BLACK, 'the end of the hide')
-        stage.do('ipc overview open')
+        stage.do('ipc config overview.min_scale .3; ipc overview open')
         stream = Stream(stage)
         stream.apply()
         stream.close()
         card, = [card['box'] for id, card in stream.cards.items() if stream.windows[id]['app_id'] == 'd']
         size = card['width'] / stage.windows()['d']['rectangle']['width']  # 8x16 white pixels are at 40, 40 of the window
-        mark = (*(round(place) for place in (card['x'] - 1280 + 40 * size + 1, card['y'] + 40 * size + 1)), 2, 6)
+        mark = (*(round(place) for place in (card['x'] - 1280 + 40 * size + 1, card['y'] + 40 * size + 1)), 1, 3)
         stage.until(lambda: stage.look('HEADLESS-2', *mark) == WHITE, lambda: f'the card with the whole window, on {card}')
         stage.do('ipc overview close')
         stage.do('ipc subspace -f reuse')

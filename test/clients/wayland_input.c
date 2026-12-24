@@ -12,6 +12,7 @@
  * - drag NAME [WINDOW|bad|own|icon]: starts a drag of a text, or of a window; bad: without a press;
  * own: without a source, so only for this client; icon: with a picture of 40x40 at the pointer.
  * - drop-source: the source of the drag goes away.
+ * - no-cursor: hides the pointer in each window that it enters from then on.
  * - lock-pointer, confine NAME [X Y W H] [once]: inside that part of the window; free ends it. */
 #define _GNU_SOURCE
 #include <linux/input-event-codes.h>
@@ -86,9 +87,14 @@ static void say_at(const char *event, struct wl_surface *surface, wl_fixed_t x, 
 }
 
 /* --- pointer */
-static void pointer_enter(UNUSED void *data, UNUSED struct wl_pointer *p, UNUSED uint32_t serial,
+static bool no_cursor;
+
+static void pointer_enter(UNUSED void *data, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
 	pointed = surface;
+	if (no_cursor) {
+		wl_pointer_set_cursor(p, serial, NULL, 0, 0);
+	}
 	say_at("enter", surface, x, y);
 }
 
@@ -536,6 +542,11 @@ static bool cmd_hint(UNUSED int argc, char **argv) {
 	return true;
 }
 
+static bool cmd_no_cursor(UNUSED int argc, UNUSED char **argv) {
+	no_cursor = true;
+	return true;
+}
+
 static bool cmd_free(UNUSED int argc, UNUSED char **argv) {
 	if (locked != NULL) {
 		zwp_locked_pointer_v1_destroy(locked);
@@ -724,6 +735,7 @@ const struct command input_commands[] = {
     {"confine", 2, cmd_constrain},
     {"hint", 4, cmd_hint},
     {"free", 1, cmd_free},
+    {"no-cursor", 1, cmd_no_cursor},
     {"pointer", 5, cmd_pointer},
     {"pointer-by", 3, cmd_pointer},
     {"button", 3, cmd_pointer},

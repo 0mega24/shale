@@ -53,6 +53,12 @@ apart when it returns. This replaces the two entries of 2026-12-08 (shale-y9w.7)
 Also new: `desktop -f` shows the whole workspace on all its screens, `desktop -s` swaps the windows and not the
 names, an unlisted screen is blank, and `move_to_fallback` is `collapse` until it leaves.
 
+### 2026-12-23: The Overview is the workspaces (owner, shale-40mn)
+
+Each workspace is a small copy of its monitor, as in niri, and the open and the choice are one zoom. The rows of all
+windows stay as a second arrangement. One setting has the three forms, `overview.arrangement`: `workspaces`, `rows` and
+`switch`. This replaces the names of the entry below. The bar is above the Overview and works, without a rule.
+
 ### 2026-12-23: Overview has two modes (shale-8u6h.3)
 
 `expose` and `switch` stay. The workspace carousel and the Activities view leave: 2026-12-08 called both

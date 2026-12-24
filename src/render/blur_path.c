@@ -132,7 +132,6 @@ static const char *shale_fx_layer_name(enum shale_fx_layer layer) {
 	    [SHALE_FX_OVERLAY] = "overlay",
 	    [SHALE_FX_UI] = "ui",
 	    [SHALE_FX_MODAL] = "modal",
-	    [SHALE_FX_ABOVE_MODAL] = "above-modal",
 	    [SHALE_FX_LOCK] = "lock",
 	};
 	return layer >= 0 && layer < SHALE_FX_LAYER_COUNT && names[layer] ? names[layer]
@@ -157,6 +156,16 @@ static bool on_other_output(struct shale_output *output, const struct wlr_box *b
 		}
 	}
 	return false;
+}
+
+/* Its place in fx_layers, which is not the order of the scene while the Overview is open. */
+static int layer_index(const struct shale_server *server, const struct wlr_scene_node *node) {
+	int i = 0;
+	while (i < SHALE_FX_LAYER_COUNT &&
+	       (server->fx_layers[i] == NULL || &server->fx_layers[i]->node != node)) {
+		i++;
+	}
+	return i;
 }
 
 static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct shale_output *output,
@@ -200,11 +209,16 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	wlr_box_intersection(&box, &box, &bounds);
 	/* Only layers above the background cache contribute additional pixels.
 	 * Stop at this window: content above it is not part of its backdrop. */
-	for (int i = SHALE_FX_BLUR_CACHE + 1; i < SHALE_FX_LAYER_COUNT; i++) {
-		struct wlr_scene_tree *layer = output->server->fx_layers[i];
-		if (!layer) {
-			return SHALE_BLUR_PATH_LIVE_NO_CACHE;
+	struct wl_list *layers = &output->server->scene->tree.children;
+	struct wlr_scene_node *layer_node =
+	    &output->server->fx_layers[SHALE_FX_BLUR_CACHE]->node; /* what is above it counts */
+	while (layer_node->link.next != layers) {
+		layer_node = wl_container_of(layer_node->link.next, layer_node, link);
+		int i = layer_index(output->server, layer_node);
+		if (i == SHALE_FX_LAYER_COUNT) {
+			continue; /* a rectangle over the monitor, not a layer */
 		}
+		struct wlr_scene_tree *layer = output->server->fx_layers[i];
 		struct wlr_scene_node *node;
 		wl_list_for_each(node, &layer->children, link) {
 			if (node == &top->scene_tree->node) {
@@ -262,11 +276,16 @@ static enum shale_blur_path layer_backdrop_path(struct shale_layer_surface *self
 	}
 	struct wlr_scene_node *own = &self->scene_layer_surface->tree->node;
 	struct wl_client *client = wl_resource_get_client(self->layer_surface->resource);
-	for (int i = SHALE_FX_BLUR_CACHE + 1; i < SHALE_FX_LAYER_COUNT; i++) {
-		struct wlr_scene_tree *layer = output->server->fx_layers[i];
-		if (!layer) {
-			return SHALE_BLUR_PATH_LIVE_NO_CACHE;
+	struct wl_list *layers = &output->server->scene->tree.children;
+	struct wlr_scene_node *layer_node =
+	    &output->server->fx_layers[SHALE_FX_BLUR_CACHE]->node; /* what is above it counts */
+	while (layer_node->link.next != layers) {
+		layer_node = wl_container_of(layer_node->link.next, layer_node, link);
+		int i = layer_index(output->server, layer_node);
+		if (i == SHALE_FX_LAYER_COUNT) {
+			continue; /* a rectangle over the monitor, not a layer */
 		}
+		struct wlr_scene_tree *layer = output->server->fx_layers[i];
 		if (!layer->node.enabled) {
 			continue;
 		}
@@ -401,6 +420,21 @@ static enum shale_blur_path without_private(struct shale_output *output,
 	return SHALE_BLUR_PATH_XRAY;
 }
 
+bool shale_fx_blur_prepare_picture(struct shale_output *output, struct wlr_scene_blur *blur) {
+	int x, y;
+	struct wlr_box part;
+	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y) ||
+	    !wlr_box_intersection(&part, &(struct wlr_box){x, y, blur->width, blur->height},
+				  &output->monitor->rectangle)) {
+		return false;
+	}
+	struct shale_blur_stats stats = {0};
+	bool background = without_private(output, blur, SHALE_BLUR_PATH_LIVE_BACKDROP, &stats) ==
+			  SHALE_BLUR_PATH_XRAY;
+	wlr_scene_blur_set_should_only_blur_bottom_layer(blur, background);
+	return background;
+}
+
 void shale_fx_blur_prepare_output(struct shale_output *output) {
 	if (!output->monitor) {
 		return;
@@ -476,5 +510,6 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			       &layer->blur_stats, path, old_blocker != layer->blur_stats.blocker);
 		account_blur_frame(output, layer->blur, x, y, &layer->blur_stats);
 	}
+	cache_used |= shale_overview_prepare_blurs(output);
 	enable_cache(output, cache_used);
 }

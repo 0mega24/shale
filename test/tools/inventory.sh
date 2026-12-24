@@ -14,6 +14,7 @@ declare -A CLASS=(
 	[support/exit_fixture.sh]="helper:run by exit_check.sh"
 	[support/shale-screenshot]="helper:run by screenshot.py"
 	[support/stage.py]="helper:imported by the tables in contract/"
+	[support/overview_stage.py]="helper:imported by the Overview tests"
 	[support/stream.py]="helper:imported by the stream tests"
 	[support/wire.py]="helper:imported by the tables in contract/"
 	[unit/lines.h]="helper:included by the unit tests"

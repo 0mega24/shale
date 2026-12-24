@@ -4,3 +4,4 @@ extend-exclude = ["protocol/", "docs/wayland-protocols.md"]
 
 [default.extend-words]
 mis = "mis" # "mis-assign"
+ba = "ba" # commit ba706143

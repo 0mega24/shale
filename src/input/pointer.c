@@ -184,8 +184,8 @@ static void settle_find(struct shale_server *server, struct wlr_seat *seat,
 			return;
 		}
 	}
-	if (server->session_locked) {
-		return;
+	if (server->session_locked || server->overview.active) {
+		return; /* the windows are covered */
 	}
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
@@ -357,6 +357,9 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) 
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
 		shale_pointer_geometry_changed(toplevel);
+		if (toplevel->subspace != NULL) {
+			shale_overview_mark_dirty(toplevel->server, toplevel->id);
+		}
 	}
 }
 
@@ -375,6 +378,9 @@ static bool pointer_focus_allowed(struct shale_server *server) {
 static void pointer_follow(void *data) {
 	struct shale_server *server = data;
 	server->pointer_follow_idle = NULL;
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
+		return; /* the choice shows its window first, and calls this when it ends */
+	}
 	bool by_pointer = server->pointer_follow_by_pointer;
 	server->pointer_follow_by_pointer = false;
 
@@ -749,7 +755,7 @@ void shale_cursor_handle_axis(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
 	shale_input_activity(server, server->seat);
-	if (shale_trigger_axis(server, event)) {
+	if (shale_trigger_axis(server, event) || shale_overview_handle_axis(server, event)) {
 		return;
 	}
 	double speed = shale_input_scroll_speed(server, event->pointer);

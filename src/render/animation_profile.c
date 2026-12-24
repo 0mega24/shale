@@ -337,7 +337,8 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 
 struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 						    struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
+	/* The Overview moves pictures of the windows. Behind it they are in their place at once. */
+	if (toplevel == NULL || toplevel->server->overview.active) {
 		return (struct shale_anim_kind_spec){0};
 	}
 	const char *profile = shale_toplevel_resolved_profile(toplevel);

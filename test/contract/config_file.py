@@ -54,7 +54,7 @@ config("input.accel_speed", 1.5) --> config: 1.5 for input.accel_speed is not fr
 config("input.accel_profile", "fast") --> config: invalid value 'fast' for input.accel_profile, not one of: adaptive flat
 config("blur.tiled_backdrop", "wallpaper exact") --> config: invalid value 'wallpaper exact' for blur.tiled_backdrop, not one of: wallpaper exact
 config("blur.enabled", "maybe") --> config: invalid value 'maybe' for blur.enabled
-config("overview.mode", "") --> config: invalid value '' for overview.mode, not one of: expose switch
+config("overview.arrangement", "") --> config: invalid value '' for overview.arrangement, not one of: workspaces rows switch
 config("overview.filter", "current") --> config: invalid value 'current' for overview.filter, not one of: all-workspaces current-workspace current-app
 config("pointer_modifier", "mod2") --> config: invalid value 'mod2' for pointer_modifier, not one of: super hyper mod4 alt mod1 ctrl control shift mod3 mod5
 config("pointer_action1", "resize") --> config: invalid value 'resize' for pointer_action1, not one of: move resize_side resize_corner focus none
@@ -239,7 +239,7 @@ NO_DESK = "init.lua:2: config_for('desk', ...): no such monitor or workspace"
 FILES = [
     ('what a file sets', [
         ({'init': A + '''rule("Alacritty", {state="floating", opacity="0.9"}) config("border_width", "9")
-          config{window_gap = 12, split_ratio = 0.4, ["overview.mode"] = "switch", pointer_action3 = "none"}
+          config{window_gap = 12, split_ratio = 0.4, ["overview.arrangement"] = "switch", pointer_action3 = "none"}
           config("focused_border_color", "#11223344") config("normal_border_color", "#aabbcc") config("keyboard.layout", "")
           config("animation.layer.dunst", "slide-right") config("mirror.DEL:U2720Q:ABC123", "primary")
           config("input.accel_speed", -0) config("shadow.offset_x", -4) config_for("@", "window_gap", 6)
@@ -247,7 +247,7 @@ FILES = [
           monitor("G:H:I", {enabled=false, mode="1920x1080@59.94"})
           workspace("mail", {"desk"}, {"AUO:B140HAN:0", "desk"}) workspace("web", {"AUO:B140HAN:0"})'''}, '',
          'border_width=9 input.accel_speed=-0 window_gap=12 split_ratio=0.4 focused_border_color=#11223344 '
-         'normal_border_color=#aabbcc shadow.offset_x=-4 overview.mode=switch pointer_action3=none '
+         'normal_border_color=#aabbcc shadow.offset_x=-4 overview.arrangement=switch pointer_action3=none '
          'animation.layer.dunst=slide-right mirror.DEL:U2720Q:ABC123=primary desk:window_gap=6 a '
          'Alacritty{opacity=0.9 state=floating} mail[++] web[-] desk*2~flipped-90@10,20')]),
     ('what the file no longer has goes, what a command set stays', [
@@ -460,7 +460,7 @@ pcall(require, "m{n}")""".splitlines()
 
 # The settings of the pictures, in their order. The last ones have no default. SCOPED can be of one monitor or workspace.
 SETTINGS = ['border_width', 'input.accel_speed', 'keyboard.layout', 'keyboard.variant', 'window_gap', 'window_gap_inner', 'split_ratio',
-            'focused_border_color', 'normal_border_color', 'shadow.offset_x', 'overview.mode', 'pointer_action3', 'scratchpad.default',
+            'focused_border_color', 'normal_border_color', 'shadow.offset_x', 'overview.arrangement', 'pointer_action3', 'scratchpad.default',
             'animation.layer.dunst', 'mirror.DEL:U2720Q:ABC123']
 DEVICES, SCOPED = ('Pad', 'Pad: B'), ('border_width', 'window_gap')
 

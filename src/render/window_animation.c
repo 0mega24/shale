@@ -315,7 +315,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	int relative_y = sy - ctx->origin_y;
 	wlr_scene_node_set_position(&copy->node, relative_x, relative_y);
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
-	shale_scene_buffer_copy_buffer(copy, buffer);
+	shale_scene_buffer_copy_buffer(copy, buffer, NULL);
 	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
 
 	struct shale_close_snapshot_buffer *rec = &snap->buffers[snap->buffer_count++];
@@ -433,6 +433,16 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 		close_snapshot_destroy(snap);
 	} else {
 		*any_active = true;
+	}
+}
+
+void shale_animation_finish(struct shale_server *server) {
+	struct shale_toplevel *top, *tmp;
+	wl_list_for_each_safe(top, tmp, &server->capture_toplevels, capture_link) {
+		if (shale_toplevel_is_managed(top) && top->anim.active) {
+			bool runs = false;
+			animation_apply_one(top, top->anim.start_ms + top->anim.duration_ms, &runs);
+		}
 	}
 }
 

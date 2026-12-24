@@ -192,7 +192,8 @@ static bool content_is_placed(struct shale_toplevel *toplevel) {
 }
 
 static void content_committed(struct wl_listener *listener, void *data) {
-	const struct wlr_surface_state *now = &((struct wlr_surface *)data)->current;
+	const struct wlr_surface *surface = data;
+	const struct wlr_surface_state *now = &surface->current;
 	struct content_surface *content = wl_container_of(listener, content, commit);
 	/* Registered after the scene helper: restore effects after it resets
 	 * the destination size and position, including on desynchronized
@@ -209,7 +210,8 @@ static void content_committed(struct wl_listener *listener, void *data) {
 		shale_effects_apply_toplevel(toplevel);
 	}
 	if (toplevel->subspace != NULL) {
-		shale_overview_mark_dirty(toplevel->server, toplevel->id);
+		shale_overview_mark_drawn(toplevel->server, toplevel->id, content->buffer,
+					  &surface->buffer_damage);
 	}
 	shale_pointer_rebase_if_due(toplevel->server);
 }

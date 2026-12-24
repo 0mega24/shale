@@ -2,6 +2,7 @@
 #ifndef SHALE_RENDER_RENDER_H
 #define SHALE_RENDER_RENDER_H
 
+#include <pixman.h>
 #include <math.h>
 #include <wlr/util/box.h>
 
@@ -16,9 +17,11 @@ struct shale_output;
 struct shale_server;
 struct shale_toplevel;
 struct wlr_output;
+struct wlr_scene_blur;
 struct wlr_scene_buffer;
 struct wlr_scene_node;
 struct wlr_scene_rect;
+struct wlr_scene_shadow;
 struct wlr_scene_tree;
 
 /* box without a border of this width; at least 1x1. */
@@ -76,8 +79,7 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
-	SHALE_FX_MODAL,	      /* overview: above all that maps meanwhile */
-	SHALE_FX_ABOVE_MODAL, /* layer surfaces with the rule above_overview */
+	SHALE_FX_MODAL, /* overview; below TOP and OVERLAY while it is open */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -246,6 +248,13 @@ float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subs
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
+/* For a blur of the Overview, before each frame. True: it shows the background in place of a
+ * private window. */
+bool shale_fx_blur_prepare_picture(struct shale_output *output, struct wlr_scene_blur *blur);
+/* The blur of the window for a picture of it at this scale; content: its copy, or NULL. The caller
+ * gives the box and the corners. */
+void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_toplevel *toplevel,
+				  struct wlr_scene_buffer *content, double scale, double opacity);
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
 void shale_fx_blur_output_create(struct shale_output *output);
 void shale_fx_blur_output_update(struct shale_output *output);
@@ -269,6 +278,8 @@ bool shale_scene_init(struct shale_server *server);
 void shale_scene_finish(struct shale_server *server);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
+/* Puts the bars and other shell surfaces above the Overview, or back. */
+void shale_fx_raise_shell(struct shale_server *server, bool above_modal);
 
 /* scene_effects.c */
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
@@ -287,7 +298,9 @@ bool shale_syncobj_output_allowed(struct shale_server *server, struct wlr_output
 bool shale_syncobj_init(struct shale_server *server);
 void shale_syncobj_finish(struct shale_server *server);
 void shale_syncobj_track_scene(struct shale_server *server);
-void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source);
+/* damage: what is new, in pixels of the buffer; NULL: all. */
+void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source,
+				    const pixman_region32_t *damage);
 
 /* tree_effects.c */
 /* Where a window takes its settings from; a scratchpad window shows on the focused subspace. */
@@ -301,6 +314,15 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
+/* Without the opacity of the window. */
+void shale_toplevel_border_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
+				 float color[4]);
+void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
+			      float color[4]);
+/* The shadow of the window for a picture of it at this scale. outer: with the border, in the tree
+ * of the shadow. */
+void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct wlr_scene_shadow *shadow,
+				 struct wlr_box outer, int radius, double scale, double opacity);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
@@ -316,6 +338,8 @@ void shale_feedback_apply(struct shale_feedback *feedback, enum shale_rects_op o
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
 
 /* window_animation.c */
+/* Each window is at the end of its animation now. */
+void shale_animation_finish(struct shale_server *server);
 struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
 					    const struct shale_anim_kind_spec *spec);
 /* Starts a retained close snapshot before unmap tears down live content. */

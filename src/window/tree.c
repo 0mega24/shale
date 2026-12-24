@@ -352,6 +352,7 @@ void shale_tree_swap(struct shale_server *server, struct shale_part a, struct sh
 			follow_move(server, moved[i], from[i]);
 		}
 	}
+	shale_overview_request_rebuild(server);
 }
 
 bool shale_tree_move_toplevel_next_to(struct shale_server *server, struct shale_toplevel *toplevel,
