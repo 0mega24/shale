@@ -257,8 +257,8 @@ static void check_row(const struct shale_model *model, const struct shale_subspa
 	}
 	const struct shale_node *column = shale_node_find_column(model, newest->node);
 	const struct shale_box box = nodes[shale_id_row(column->id)].box;
-	CHECK(subspace->row_rests == newest->id ? box.x < right && box.x + box.width > left
-						: box.x >= left && box.x + box.width <= right);
+	CHECK(subspace->scroll.rests == newest->id ? box.x < right && box.x + box.width > left
+						   : box.x >= left && box.x + box.width <= right);
 	CHECK(newest->fullscreen != 0 ||
 	      model->now.windows[shale_id_row(newest->id)].visible ==
 		  model->now.subspaces[shale_id_row(subspace->id)].visible);
@@ -782,7 +782,7 @@ static void check_open_behind(struct shale_model *model, shale_id window) {
 	const struct shale_window *newest = shale_window_find(model, window);
 	const struct shale_subspace *subspace = shale_subspace_find(model, newest->subspace);
 	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL || newest->node == 0 ||
-	    newest->node != subspace->row_cell ||
+	    newest->node != subspace->scroll.cell ||
 	    shale_node_find(model, newest->node)->preselected ||
 	    model->now.nodes[shale_id_row(subspace->root)].box.width <
 		model->now.subspaces[shale_id_row(subspace->id)].area.width + 20) {

@@ -142,6 +142,11 @@ void shale_node_unlink(struct shale_model *model, struct shale_window *window);
 shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
 			      bool forward);
 
+/* Moves all, with the box in it, as little as brings the box in view. When it rests, a part
+ * of the box is enough. The box begins at the corner of all. */
+void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
+			 bool rests);
+
 /* Scroll. The top split whose children are the columns. */
 bool shale_node_is_row(const struct shale_node *node);
 /* The column that the node is in, or is. The row gives itself. */

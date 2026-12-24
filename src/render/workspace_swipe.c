@@ -46,7 +46,7 @@ static void slide_by(struct shale_toplevel *top, bool active, bool comes, double
 	top->slide.comes_in = comes;
 	top->slide.active = active;
 	bool forward = top->server->workspace_swipe.forward;
-	shale_toplevel_set_slide(top, active ? (int)lround(forward ? -way : way) : 0);
+	shale_toplevel_set_slide(top, active ? (int)lround(forward ? -way : way) : 0, 0);
 }
 
 /* How far the row of a tile goes to that side until its column is in view. 0: it is, or it lies at
@@ -57,7 +57,7 @@ static int way_to(const struct shale_toplevel *top, bool forward) {
 	shale_id column = shows ? shale_node_column(model, top->id) : 0;
 	struct shale_box row, view;
 	if (column == 0 ||
-	    !shale_subspace_find_row(model, shale_toplevel_subspace(top), &row, &view)) {
+	    !shale_subspace_find_scroll(model, shale_toplevel_subspace(top), &row, &view)) {
 		return 0;
 	}
 	const struct shale_box box = model->now.nodes[shale_id_row(column)].box;

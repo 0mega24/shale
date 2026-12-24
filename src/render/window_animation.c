@@ -99,7 +99,7 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 		height = box.height - bw * 2;
 	}
 	const struct wlr_scene_node *node = &toplevel->scene_tree->node;
-	struct shale_ipoint from = {node->x - toplevel->slide.x, node->y};
+	struct shale_ipoint from = {node->x - toplevel->slide.x, node->y - toplevel->slide.y};
 	struct shale_ipoint to = {box.x + bw, box.y + bw};
 	struct shale_ipoint first = resize_position(&toplevel->anim, from, to);
 	shale_toplevel_set_position(toplevel, first.x, first.y);

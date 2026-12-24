@@ -43,7 +43,8 @@ const struct shale_window *shale_row_newest(const struct shale_model *model,
 		if (window->subspace == subspace->id && window->node != 0 &&
 		    shale_window_has_space(window) && !window->hidden &&
 		    (newest == NULL || window->focused > newest->focused ||
-		     (window->focused == newest->focused && window->node == subspace->row_cell))) {
+		     (window->focused == newest->focused &&
+		      window->node == subspace->scroll.cell))) {
 			newest = window;
 		}
 	}
@@ -58,6 +59,23 @@ static double column_width(const struct shale_subspace *subspace, const struct s
 	return fmin(fmax((width != 0 ? width : 0.5) * view.width, least), view.width);
 }
 
+static int follow_side(int all, int from, int size, int view, int view_size) {
+	int past = all + from + size - view - view_size;
+	all -= past > 0 ? past : 0;
+	return all + from < view ? view - from : all;
+}
+
+void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
+			 bool rests) {
+	int x = all->x + box.x, y = all->y + box.y;
+	bool seen = x < view.x + view.width && x + box.width > view.x && y < view.y + view.height &&
+		    y + box.height > view.y;
+	if (!rests || !seen) {
+		all->x = follow_side(all->x, box.x, box.width, view.x, view.width);
+		all->y = follow_side(all->y, box.y, box.height, view.y, view.height);
+	}
+}
+
 static int round_edge(double edge) { return (int)lround(edge + 1e-6); }
 
 void shale_row_place(const struct shale_model *model, const struct shale_subspace *subspace,
@@ -66,7 +84,7 @@ void shale_row_place(const struct shale_model *model, const struct shale_subspac
 	const struct shale_window *newest = shale_row_newest(model, subspace);
 	const struct shale_node *front =
 	    shale_node_find_column(model, newest != NULL ? newest->node : 0);
-	const struct shale_node *kept = shale_node_find_column(model, subspace->row_cell);
+	const struct shale_node *kept = shale_node_find_column(model, subspace->scroll.cell);
 	double end = 0;
 	int kept_from = 0;
 	for (const struct shale_node *column = first_column(model, subspace); column != NULL;
@@ -77,29 +95,29 @@ void shale_row_place(const struct shale_model *model, const struct shale_subspac
 		if (place->cells > 0) {
 			end += column_width(subspace, column, view, place->cells);
 			place->box =
-			    (struct shale_box){from, view.y, round_edge(end) - from, view.height};
+			    (struct shale_box){from, 0, round_edge(end) - from, view.height};
 		}
 	}
-	int width = round_edge(end);
-	int x = kept != NULL ? (int)lround(subspace->row_x * view.width) - kept_from : 0;
-	if (front != NULL) {
-		struct shale_box box = places[shale_id_row(front->id)].box;
-		bool seen = x + box.x < view.width && x + box.x + box.width > 0;
-		if (subspace->row_rests != newest->id || !seen) {
-			x = x + box.x + box.width > view.width ? view.width - box.x - box.width : x;
-			x = x + box.x < 0 ? -box.x : x;
-		}
+	struct shale_box row = {view.x, view.y, round_edge(end), view.height};
+	if (kept != NULL) {
+		row.x += (int)lround(subspace->scroll.x * view.width) - kept_from;
 	}
-	x = x < view.width - width ? view.width - width : x;
-	x = x > 0 ? 0 : x; /* the row ends at the edges, and a short one is at the left */
+	if (newest != NULL && front != NULL) {
+		shale_scroll_follow(&row, places[shale_id_row(front->id)].box, view,
+				    subspace->scroll.rests == newest->id);
+	}
+	/* The row ends at the edges, and a short one is at the left. */
+	int last = view.x + view.width - row.width;
+	row.x = row.x < last ? last : row.x;
+	row.x = row.x > view.x ? view.x : row.x;
 	for (const struct shale_node *column = first_column(model, subspace); column != NULL;
 	     column = shale_node_find(model, column->next)) {
-		places[shale_id_row(column->id)].box.x += view.x + x;
+		places[shale_id_row(column->id)].box.x += row.x;
+		places[shale_id_row(column->id)].box.y += row.y;
 	}
 	const struct shale_node *root = shale_node_find(model, subspace->root);
 	if (shale_node_is_row(root)) {
-		places[shale_id_row(root->id)].box =
-		    (struct shale_box){view.x + x, view.y, width, view.height};
+		places[shale_id_row(root->id)].box = row;
 	}
 }
 
@@ -126,8 +144,8 @@ void shale_rows_store(struct shale_model *model) {
 		}
 		const struct shale_window *newest = shale_row_newest(model, subspace);
 		if (newest != NULL) {
-			subspace->row_cell = newest->node;
-			subspace->row_x =
+			subspace->scroll.cell = newest->node;
+			subspace->scroll.x =
 			    now_at(model, subspace, shale_node_find_column(model, newest->node));
 		}
 	}
@@ -147,20 +165,20 @@ static shale_id other_cell(const struct shale_model *model, shale_id id, shale_i
 
 void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subspace,
 			  shale_id cell) {
-	if (subspace->row_cell != cell) {
+	if (subspace->scroll.cell != cell) {
 		return;
 	}
 	const struct shale_node *column = shale_node_find_column(model, cell);
-	subspace->row_cell = other_cell(model, column->id, cell);
-	if (subspace->row_cell != 0 || subspace->layout != SHALE_LAYOUT_SCROLL) {
+	subspace->scroll.cell = other_cell(model, column->id, cell);
+	if (subspace->scroll.cell != 0 || subspace->layout != SHALE_LAYOUT_SCROLL) {
 		return;
 	}
 	const struct shale_node *next = shale_node_shown_neighbor(model, column, true);
 	if (next == NULL) { /* else the next one comes to its place */
 		next = shale_node_shown_neighbor(model, column, false);
-		subspace->row_x = next != NULL ? now_at(model, subspace, next) : 0;
+		subspace->scroll.x = next != NULL ? now_at(model, subspace, next) : 0;
 	}
-	subspace->row_cell = next != NULL ? other_cell(model, next->id, 0) : 0;
+	subspace->scroll.cell = next != NULL ? other_cell(model, next->id, 0) : 0;
 }
 
 shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward) {
@@ -198,13 +216,13 @@ double shale_node_column_width(const struct shale_model *model, shale_id id) {
 	return (double)model->now.nodes[shale_id_row(column->id)].box.width / view.width;
 }
 
-bool shale_subspace_find_row(const struct shale_model *model, shale_id id, struct shale_box *row,
-			     struct shale_box *view) {
+bool shale_subspace_find_scroll(const struct shale_model *model, shale_id id, struct shale_box *all,
+				struct shale_box *view) {
 	const struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL || subspace->root == 0) {
 		return false;
 	}
-	*row = model->now.nodes[shale_id_row(subspace->root)].box;
+	*all = model->now.nodes[shale_id_row(subspace->root)].box;
 	*view = view_of(subspace, model->now.subspaces[shale_id_row(id)].area);
 	return true;
 }
@@ -215,7 +233,7 @@ bool shale_node_set_column_width(struct shale_model *model, shale_id id, double 
 		return false;
 	}
 	column->width = width;
-	shale_node_find_subspace(model, column->id)->row_rests = 0;
+	shale_node_find_subspace(model, column->id)->scroll.rests = 0;
 	shale_model_update(model);
 	return true;
 }
@@ -231,10 +249,10 @@ bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, i
 		return false;
 	}
 	/* Its left side stays, also when the window with the focus is in the one beside it. */
-	subspace->row_cell = other_cell(model, column->id, 0);
-	subspace->row_x = now_at(model, subspace, column);
+	subspace->scroll.cell = other_cell(model, column->id, 0);
+	subspace->scroll.x = now_at(model, subspace, column);
 	const struct shale_window *newest = shale_row_newest(model, subspace);
-	subspace->row_rests = newest != NULL ? newest->id : 0;
+	subspace->scroll.rests = newest != NULL ? newest->id : 0;
 	column->width = width / view.width;
 	shale_model_update(model);
 	return true;

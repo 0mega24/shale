@@ -19,10 +19,10 @@ static void enter_subspace(struct shale_model *model, struct shale_window *windo
 	window->subspace = subspace;
 }
 
-static void end_row_rest(struct shale_model *model, const struct shale_window *window) {
+static void end_scroll_rest(struct shale_model *model, const struct shale_window *window) {
 	struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
 	if (subspace != NULL && shale_window_has_space(window)) {
-		subspace->row_rests = 0;
+		subspace->scroll.rests = 0;
 	}
 }
 
@@ -30,9 +30,9 @@ static void end_row_rest(struct shale_model *model, const struct shale_window *w
  * the newest one. `in_place`: its row does not move. */
 static void take_focus(struct shale_model *model, struct shale_window *window, bool in_place) {
 	window->focused = ++model->clock;
-	end_row_rest(model, window);
+	end_scroll_rest(model, window);
 	if (in_place) {
-		shale_subspace_find(model, window->subspace)->row_rests = window->id;
+		shale_subspace_find(model, window->subspace)->scroll.rests = window->id;
 	}
 	if (shale_window_is_tiled(window)) {
 		struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
@@ -556,7 +556,7 @@ static void put_beside(struct shale_model *model, struct shale_window *window, s
 	shale_model_store_focus(model);
 	enter_subspace(model, window, shale_node_find_subspace(model, cell)->id);
 	shale_node_insert_beside(model, window, cell, side);
-	end_row_rest(model, window);
+	end_scroll_rest(model, window);
 	shale_model_update(model);
 	shale_model_store_focus(model);
 }

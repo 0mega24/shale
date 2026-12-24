@@ -57,6 +57,7 @@ static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup
 		shale_toplevel_find_limits(toplevel, &limits);
 		content_origin(toplevel, &x, &y);
 		x -= toplevel->slide.x; /* its client does not place it again for each step */
+		y -= toplevel->slide.y;
 		x -= xdg->geometry.x;
 		y -= xdg->geometry.y;
 	}

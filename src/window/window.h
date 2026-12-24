@@ -160,10 +160,10 @@ struct shale_toplevel {
 
 	struct shale_animation_state anim;
 
-	/* The window moves with its workspace in a swipe, so far to the right of its place. One
-	 * that comes in is hidden for all but the picture. */
+	/* The window moves with its workspace in a swipe, so far to the right of its place and
+	 * below it. One that comes in is hidden for all but the picture. */
 	struct {
-		int x;
+		int x, y;
 		bool active, comes_in;
 	} slide;
 
@@ -285,7 +285,7 @@ bool shale_toplevel_slides_to(struct shale_toplevel *top, double x, double y);
 /* The surface point at x, y once the window has drawn its size. */
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* The place stays, and the picture is so far to the right of it. */
-void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x);
+void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x, int y);
 bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wlr_box *limits);
 /* Whether the window has this point, but is not drawn there. */
 bool shale_toplevel_is_cut_at(const struct shale_toplevel *toplevel, double x, double y);

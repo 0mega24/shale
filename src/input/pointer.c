@@ -359,6 +359,7 @@ void shale_pointer_rebase_if_due(struct shale_server *server) {
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) {
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;
 	x += toplevel->slide.x;
+	y += toplevel->slide.y;
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
 		shale_pointer_geometry_changed(toplevel);

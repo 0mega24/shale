@@ -101,19 +101,21 @@ struct shale_subspace_settings {
 	bool spans;			   /* the monitors of its workspace are one for the user */
 };
 
+/* A layout can be larger than its subspace, which then shows a part of it. What has this cell, in
+ * scroll a column, has its left side at x, a share of the subspace. It moves from there as far as
+ * it must. While `rests` is the newest window, it is enough that it is partly in view. */
+struct shale_scroll {
+	shale_id cell, rests;
+	double x;
+};
+
 struct shale_subspace {
 	shale_id id, workspace;
 	shale_id root; /* node */
 	shale_id cell; /* where the last window came or had the focus, or what the user chose */
 	shale_id chosen_space; /* the user chose the preselected space of this cell */
 
-	/* Scroll. The column with this cell starts at row_x, a share of the subspace from its left
-	 * side. The row moves from there as far as it must. */
-	shale_id row_cell;
-
-	double row_x;
-	/* While this window is the newest one, it is enough that its column is partly in view. */
-	shale_id row_rests;
+	struct shale_scroll scroll;
 	shale_id own_monitor;  /* from an "each" line: this monitor comes before the preferences */
 	shale_id last_monitor; /* where the user opened it: for "any", or on an unlisted monitor */
 	uint32_t order;	       /* as in the config */
@@ -558,10 +560,10 @@ bool shale_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
  */
 double shale_node_column_width(const struct shale_model *model, shale_id id);
 bool shale_node_set_column_width(struct shale_model *model, shale_id id, double width);
-/* The row of all columns as it is now, and the part of the subspace that shows whole ones. False:
- * the subspace has no row. */
-bool shale_subspace_find_row(const struct shale_model *model, shale_id id, struct shale_box *row,
-			     struct shale_box *view);
+/* All of a layout that can be larger than its subspace, as it lies now, and the part of the
+ * subspace that shows whole windows. False: the layout is not one of them. */
+bool shale_subspace_find_scroll(const struct shale_model *model, shale_id id, struct shale_box *all,
+				struct shale_box *view);
 /* The node of that column. */
 shale_id shale_node_column(const struct shale_model *model, shale_id id);
 

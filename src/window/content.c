@@ -162,10 +162,12 @@ static bool apply_limits(struct shale_toplevel *toplevel, struct shale_ipoint po
 	return fx_tree_set_limits(toplevel->scene_tree, limited ? &limits : NULL);
 }
 
-void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x) {
+void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x, int y) {
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;
-	wlr_scene_node_set_position(node, node->x + x - toplevel->slide.x, node->y);
+	wlr_scene_node_set_position(node, node->x + x - toplevel->slide.x,
+				    node->y + y - toplevel->slide.y);
 	toplevel->slide.x = x;
+	toplevel->slide.y = y;
 	if (apply_limits(toplevel, position_of(toplevel))) {
 		const struct wlr_box content = box_inset(shale_toplevel_effect_box(toplevel),
 							 shale_toplevel_border_width(toplevel));
@@ -516,6 +518,7 @@ void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, in
 void shale_toplevel_sync_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
 				     int dest_w, int dest_h) {
 	position.x += toplevel->slide.x;
+	position.y += toplevel->slide.y;
 	sync_content(toplevel, position, dest_w, dest_h, false);
 }
 

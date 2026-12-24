@@ -676,8 +676,8 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 	struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
 	bool shown = d == 0 || shale_subspace_shown(server, d);
-	struct shale_box was, row, view;
-	bool scrolls = shale_subspace_find_row(&server->model, d, &was, &view);
+	struct shale_box was, all, view;
+	bool scrolls = shale_subspace_find_scroll(&server->model, d, &was, &view);
 	shale_placement_tell_parent(toplevel); /* a press ends one that the client took away */
 	if (in_place) {
 		shale_window_focus_in_place(&server->model, toplevel->id);
@@ -686,8 +686,9 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 	}
 	if (!shown) {
 		apply_shown(server);
-	} else if (scrolls && shale_subspace_find_row(&server->model, d, &row, &view) &&
-		   row.x != was.x) { /* also when the window itself is fullscreen and stays */
+	} else if (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
+		   (all.x != was.x ||
+		    all.y != was.y)) { /* also when the window itself is fullscreen and stays */
 		shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 	}
 	shale_focus_sync(server);

@@ -2099,9 +2099,39 @@ static bool check_names(void) {
 	return passed;
 }
 
+/* The view is 1000x600 at 100,50. All that there is begins at the same corner. */
+static bool check_follow(void) {
+	static const struct {
+		const char *name;
+		struct shale_box box;
+		bool rests;
+		int x, y;
+	} FOLLOWS[] = {
+	    {"in view", {500, 300, 500, 300}, false, 100, 50},
+	    {"past the right side", {800, 0, 500, 600}, false, -200, 50},
+	    {"past the lower side", {0, 400, 1000, 500}, false, 100, -250},
+	    {"past the upper left corner", {-300, -200, 500, 300}, false, 400, 250},
+	    {"larger than the view, its left side counts", {200, 0, 1200, 600}, false, -100, 50},
+	    {"a part is in view, and it rests", {800, 400, 500, 500}, true, 100, 50},
+	    {"above the view, also when it rests", {0, -600, 1000, 600}, true, 100, 650},
+	};
+	const struct shale_box view = {100, 50, 1000, 600};
+	bool good = true;
+	for (size_t i = 0; i < sizeof(FOLLOWS) / sizeof(FOLLOWS[0]); i++) {
+		struct shale_box all = view;
+		shale_scroll_follow(&all, FOLLOWS[i].box, view, FOLLOWS[i].rests);
+		if (all.x != FOLLOWS[i].x || all.y != FOLLOWS[i].y) {
+			printf("the view follows, %s: %d,%d and not %d,%d\n", FOLLOWS[i].name,
+			       all.x, all.y, FOLLOWS[i].x, FOLLOWS[i].y);
+			good = false;
+		}
+	}
+	return good;
+}
+
 int main(void) {
-	int failed = (check_limits() ? 0 : 1) + (check_names() ? 0 : 1);
-	int count = 1;
+	int failed = (check_limits() ? 0 : 1) + (check_names() ? 0 : 1) + (check_follow() ? 0 : 1);
+	int count = 2;
 	for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++, count++) {
 		failed += !run_case(&CASES[i]);
 	}
