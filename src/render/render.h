@@ -337,6 +337,8 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 /* The border, the shadow and the dimming of a window that stays where it is, also in the
  * scratchpad. */
 void shale_border_refresh(struct shale_toplevel *toplevel);
+/* The black around a small fullscreen client fades with its window. */
+void shale_toplevel_fade_backdrop(struct shale_toplevel *toplevel);
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      enum shale_rects_op op);
 /* box is the outside of the border, in the coordinates of the parent of the rects. */

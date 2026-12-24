@@ -278,6 +278,16 @@ void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
+void shale_toplevel_fade_backdrop(struct shale_toplevel *toplevel) {
+	if (toplevel->backdrop == NULL) {
+		return;
+	}
+	/* An opacity rule is for the client: the black is opaque at rest. */
+	double rest = shale_toplevel_effective_opacity(toplevel);
+	double fade = rest > 0 ? fmin(shale_toplevel_render_opacity(toplevel) / rest, 1) : 1;
+	wlr_scene_rect_set_color(toplevel->backdrop, (float[4]){0, 0, 0, (float)fade});
+}
+
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, bool focused,
 			     bool urgent, bool hide) {
 	int bw = shale_toplevel_border_width(toplevel);
@@ -301,6 +311,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	border_shadow_update(toplevel, r, bw, radius);
 	border_nodes_create(toplevel);
 	dim_overlay_update(toplevel, r, bw, radius, focused, urgent);
+	shale_toplevel_fade_backdrop(toplevel);
 
 	enum shale_rects_op op = SHALE_RECTS_SHOW;
 	if (hide) {

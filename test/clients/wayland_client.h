@@ -31,6 +31,7 @@ struct window {
 	void *egl_surface;
 	bool suspended;
 	bool mapped;
+	bool vanishes;	 /* it hides itself when it is asked for the next size */
 	bool frozen;	 /* answers no configure until it thaws */
 	uint32_t serial; /* of the configure that waits */
 };

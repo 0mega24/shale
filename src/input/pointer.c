@@ -75,7 +75,10 @@ static struct shale_toplevel *drawn_toplevel_at(struct shale_server *server, str
 		*surface = NULL;
 		return NULL;
 	}
-	if (*surface == NULL && toplevel != NULL) {
+	/* A click on the black around a small fullscreen client focuses it, and it gets no point.
+	 */
+	if (*surface == NULL && toplevel != NULL &&
+	    (toplevel->backdrop == NULL || node != &toplevel->backdrop->node)) {
 		*surface = shale_toplevel_surface(toplevel);
 	}
 
@@ -105,7 +108,7 @@ static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, 
 	struct wlr_surface *surface = NULL;
 	*toplevel = shale_subspace_toplevel_at(server, server->cursor->x, server->cursor->y,
 					       &surface, sx, sy);
-	if (*toplevel == NULL) {
+	if (*toplevel == NULL || surface == NULL) {
 		shale_session_lock_default_cursor(server);
 	}
 	shale_pointer_enter(server, surface, *sx, *sy);

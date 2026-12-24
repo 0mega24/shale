@@ -49,9 +49,10 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   wlroots announces all outputs again, one by one (`scan_drm_connectors` in `backend/drm/drm.c`). If the new one comes first,
   it looks like the first monitor on another port. With two that shale has seen side by side the port tells them apart.
 - **After a reset of the GPU a window can be missing or old** until its program draws: the program lost its own GL
-  context and makes no new one, or it destroyed its last buffer and does not draw for a new size. A popup and a
-  fullscreen Wayland window without a buffer are not asked: what is below them shows. The Overview closes. Tested with a
-  faked loss (`test/support/gpu_reset.c`), not with a crash of a driver.
+  context and makes no new one, or it destroyed its last buffer and does not draw for a new size. A fullscreen Wayland
+  window, the popup of an input method and the menu of a program with `xdg_wm_base` below version 3 are not asked when they
+  have no buffer: what is below them shows. The Overview closes.
+  Tested with a faked loss (`test/support/gpu_reset.c`), not with a crash of a driver.
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button

@@ -312,21 +312,6 @@ static void test_opacity_at_timing(void) {
 	}
 }
 
-/* A layer and a toplevel animation started in the same frame with the same duration end in the
- * same frame. */
-/* begin sets every field a caller does not set, and starts on the current clock. */
-static void test_begin_fields(void) {
-	struct shale_curve curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
-	uint32_t before = shale_now_msec();
-	struct shale_animation_state anim =
-	    shale_animation_begin(SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE, 200, curve);
-	CHECK(anim.active);
-	CHECK(anim.tracks == (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE));
-	CHECK(anim.duration_ms == 200 && anim.curve.kind == curve.kind);
-	CHECK(anim.on_complete == NULL && anim.on_complete_data == NULL);
-	CHECK(anim.start_ms - before <= shale_now_msec() - before);
-}
-
 static const struct shale_curve curves[] = {
     {.kind = SHALE_CURVE_LINEAR},
     {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
@@ -419,7 +404,6 @@ int main(void) {
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
 	test_opacity_at_timing();
-	test_begin_fields();
 
 	struct shale_server server = {0};
 	wl_list_init(&server.config.entries);

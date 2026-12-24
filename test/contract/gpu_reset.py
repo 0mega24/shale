@@ -289,6 +289,70 @@ def no_buffer(stage):
     stage.until(lambda: stage.glass(RIGHT) == before[RIGHT], 'the fullscreen window after the Overview')
 
 
+def menus(stage):
+    """The menu of a bar and the one of a window are asked to draw too, each time."""
+    bar = stage.start('bar')
+    bar('listen', 'sizes')
+    bar('layer', 'bar', 'top', '30')
+    stage.do('bar: popup menu bar 100 20 160 120')
+    stage.open('e')
+    stage.do('e: listen sizes; e: popup more e 50 60 200 90')
+    before = stage.both()
+    for what, refusals in (('one reset', [0]), ('two resets', [0, 0]), ('a reset with a refusal', [1])):
+        for refusal in refusals:
+            stage.reset(refusal)
+            stage.do('c: draw c')
+            stage.until(lambda: stage.log.read_text().count('a new renderer after a reset') == stage.resets, 'the new renderer')
+        stage.back()
+        stage.same(before, f'{what} with open menus')
+    sizes = [event for event in bar.events if event.startswith('size menu')]
+    assert set(sizes) == {'size menu 160 120', 'size menu 160 121'} and sizes[-1] == 'size menu 160 120', sizes
+
+
+def hidden(stage):
+    """A client hides its menu or its window while shale asks it to draw, and keeps the surface: that one takes no size."""
+    def sizes(client, name):
+        client('sync')
+        return [event for event in client.events if event.startswith(f'size {name} ')]
+
+    bar = stage.start('bar')
+    bar('listen', 'sizes')
+    bar('layer', 'bar', 'top', '30')
+    stage.open('e')
+    stage.do('e: listen sizes; e: draw e')
+    # Three times: on a busy machine shale can read too late that it is hidden
+    for client, name, show in 3 * ((bar, 'menu', 'popup menu bar 100 20 160 120'), (stage.named['e'], 'e', 'open e')):
+        client(*show.split())
+        before, known = stage.both(), sizes(client, name)[-1]
+        _, _, width, height = known.split()
+        client('vanish', name)
+        while bar.take('size bar 1280 30'):
+            pass
+        stage.reset()
+        stage.do('c: draw c')
+        stage.until(lambda: client.take(f'vanished {name} {width} {int(height) + 1}'), f'{name} to hide')
+        stage.until(lambda: bar.take('size bar 1280 30'), 'the end of the time to draw')
+        stage.back()
+        client(*show.split())
+        stage.same(before, f'{name} is open again')
+        assert sizes(client, name)[-1] == known, sizes(client, name)
+    # The window is hidden before the reset, and the subsurface in it still has its buffer
+    stage.start('g')('open', 'g', 'gtk')
+    stage.do('g: unmap g')
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    # Before version 3 a popup gets one size only
+    stage.env['OLD_XDG_SHELL'] = '1'
+    stage.open('old')
+    stage.do('old: listen sizes; old: popup list old 50 60 200 90')
+    stage.reset()
+    stage.do('c: draw c')
+    stage.back()
+    old = stage.named['old']
+    assert len(sizes(old, 'old')) == 2 and len(sizes(old, 'list')) == 1, old.events
+
+
 def lock(stage):
     """The desktop never shows behind a lock whose picture shale has not: its client destroys its buffers."""
     def hidden(what):
@@ -362,4 +426,4 @@ with Card() as stage:
         stage.ipc('monitor', RIGHT, '-f')
         stage.keep('c')
         stage.do('a: blink a')
-        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock}[sys.argv[1]](stage)
+        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock, 'menus': menus, 'hidden': hidden}[sys.argv[1]](stage)
