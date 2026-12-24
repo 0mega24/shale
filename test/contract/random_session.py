@@ -487,6 +487,8 @@ class Walk:
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
         def perf():
             return self.session.query('--perf')
+        if MOVES:
+            time.sleep(.3)  # a move takes 200 ms, and can change no pixel in the first half of them
         for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus
             before = {'damage_px': None}
             while before['damage_px'] != (before := perf())['damage_px']:
@@ -726,8 +728,7 @@ class Walk:
                 self.take_out(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
-            if not MOVES:  # one from the scratchpad is drawn late (shale-a84m)
-                self.check_refocus(window)
+            self.check_refocus(window)
         self.check_rest('a subspace')
         source, mirror, *_ = (m['name'] for m in self.monitors())  # a release build has names of its own
         for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
@@ -786,6 +787,7 @@ def main():
                 result = step(walk)
                 if swipes:
                     walk.fingers('swipe end 400')
+                    time.sleep(.3)  # the workspace settles in at most 250 ms, at the end without a frame to wait for
                 walk.check_recorded(drawn)
                 if result is False and not swipes:
                     done.pop()
