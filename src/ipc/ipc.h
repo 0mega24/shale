@@ -253,5 +253,11 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 char *ipc_json_tree(struct shale_server *server, struct shale_part root);
 char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
+char *ipc_json_effects(struct shale_server *server, shale_id d);
+char *ipc_json_perf(struct shale_server *server);
+
+/* node.c */
+bool ipc_exec_node(struct shale_server *server, const struct ipc_action_command *cmd, char *err,
+		   size_t errlen);
 
 #endif /* SHALE_IPC_H */

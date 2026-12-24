@@ -3,18 +3,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
-#include <unistd.h>
-#include <wlr/render/gles2.h>
-#include <wlr/render/pixman.h>
 #include <wlr/types/wlr_output.h>
-#include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
 
 #include "input/input_devices.h"
 #include "ipc.h"
 #include "strbuf.h"
-#include "render/fx/scene.h"
 
 static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){true, payload}; }
 
@@ -29,529 +23,10 @@ static struct ipc_response resp_err(const char *fmt, ...) {
 	return (struct ipc_response){false, buf};
 }
 
-static const char *renderer_name(struct wlr_renderer *renderer) {
-	if (renderer == NULL) {
-		return "none";
-	}
-	if (wlr_renderer_is_pixman(renderer)) {
-		return "pixman";
-	}
-	if (wlr_renderer_is_gles2(renderer)) {
-		return "gles2";
-	}
-	if (fx_get_renderer(renderer) != NULL) {
-		return "gles2";
-	}
-	return "unknown";
-}
-
-static bool is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
-
-struct blur_tally {
-	int active;
-
-	/* Showing the blur of the background instead of one of its
-	 * own. */
-	int cached;
-};
-
-static void tally_blur(struct wlr_scene_blur *blur, struct blur_tally *t) {
-	int x, y;
-	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y)) {
-		return;
-	}
-	t->active++;
-	const struct fx_rect *fx = fx_rect_get(blur);
-	if (fx->background_only && fx->strength >= 1.0f) {
-		t->cached++;
-	}
-}
-
-static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
-	struct blur_tally t = {0};
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (is_managed(toplevel)) {
-			tally_blur(toplevel->blur, &t);
-		}
-	}
-	struct shale_layer_surface *layer;
-	wl_list_for_each(layer, &server->layer_surfaces, link) {
-		tally_blur(layer->blur, &t);
-	}
-	return t;
-}
-
-/* The window stays on its subspace, also on a hidden one, until its center is on another monitor.
- */
-static void place_floating(struct shale_toplevel *window, struct wlr_box box) {
-	shale_floating_set_box(window, shale_floating_keep_reachable(window, box));
-	box = window->box;
-	if (shale_toplevel_monitor(window->server, window) !=
-	    shale_monitor_at(window->server, box.x + box.width / 2.0, box.y + box.height / 2.0)) {
-		shale_floating_update_subspace(window);
-	}
-	shale_border_update(window, shale_toplevel_is_focused(window->server, window));
-}
-
-static void nudge_floating(struct shale_toplevel *window, int dx, int dy) {
-	struct wlr_box box = window->given;
-	box.x += dx;
-	box.y += dy;
-	place_floating(window, box);
-}
-
-/* Why it takes no preselection, or NULL when it does. */
-static const char *presel_refusal(struct shale_part part) {
-	if (part.id == 0) {
-		return "no matching node";
-	}
-	if (part.node == 0) {
-		return "node is not tiled";
-	}
-	if (part.kind == SHALE_PART_SPACE) {
-		return "node is the space of a preselection";
-	}
-	return NULL;
-}
-
-static bool acts_on_split(int kind) {
-	return kind == NACT_RATIO || kind == NACT_FLIP || kind == NACT_EQUALIZE ||
-	       kind == NACT_BALANCE;
-}
-
-/* A scratchpad window in front is in no tree, so no selector finds it. A bind that closes the
- * focused window means it, and not the tile behind it. */
-static struct shale_toplevel *front_window(const struct shale_server *server,
-					   const struct ipc_selector *sel) {
-	struct shale_toplevel *front = server->focused_toplevel;
-	bool plain = sel->ref == SEL_FOCUSED && sel->filter_count == 0 && sel->parents == 0;
-	return plain && front != NULL && shale_placement_is_scratch(front) ? front : NULL;
-}
-
-/* The split of the node, or each part of a workspace that spans its monitors. */
-static bool balance_node(struct shale_server *server, struct shale_part target) {
-	struct shale_model *model = &server->model;
-	shale_id d = shale_part_subspace(server, target);
-	if (d == 0 || !shale_subspace_find(model, d)->settings.spans) {
-		return shale_node_balance(model, target.id);
-	}
-	bool in_split = false;
-	shale_for_each(struct shale_subspace, part, &model->subspaces) {
-		in_split |= shale_subspace_spans_to(model, d, part->id) &&
-			    shale_node_balance(model, part->root);
-	}
-	return in_split;
-}
-
-static struct ipc_response run_node_actions(struct shale_server *server,
-					    const struct ipc_action_command *cmd, bool *moved_any) {
-	struct shale_part target = ipc_selector_resolve_part(server, &cmd->target);
-	const char *refusal;
-
-	for (int i = 0; i < cmd->action_count; i++) {
-		if (i > 0) {
-			target = ipc_find_part(server, target.id); /* the last action can end it */
-		}
-		struct shale_toplevel *window = shale_placement_window(server, target.window);
-		const struct ipc_action *act = &cmd->actions[i];
-		if (i == 0 && (act->kind == NACT_CLOSE || act->kind == NACT_KILL)) {
-			struct shale_toplevel *front = front_window(server, &cmd->target);
-			window = front != NULL ? front : window;
-		}
-		if (target.kind == SHALE_PART_SPLIT && !acts_on_split(act->kind)) {
-			return resp_err("only -r, -F, -E and -B act on a split");
-		}
-		switch ((enum ipc_node_action_kind)act->kind) {
-		case NACT_FOCUS: {
-			shale_workspace_swipe_finish(server); /* its end would undo this */
-			struct shale_part part = ipc_selector_resolve_node(server, &act->sel);
-			if (part.id == 0) {
-				return resp_err("no matching node to focus");
-			}
-			struct shale_toplevel *other = shale_placement_window(server, part.window);
-			if (other != NULL) {
-				if (!shale_toplevel_has_monitor(other)) {
-					return resp_err("monitor has no output");
-				}
-				shale_toplevel_show_for_focus(other);
-				shale_focus_toplevel(other, shale_toplevel_surface(other));
-				break;
-			}
-			if (!shale_focus_subspace(server, shale_part_subspace(server, part))) {
-				return resp_err("monitor has no output");
-			}
-			shale_node_choose(&server->model, part.id);
-			if (part.kind == SHALE_PART_EMPTY) {
-				shale_node_set_waiting(&server->model, part.node, true);
-			}
-			shale_tree_relayout_part(server, part);
-			break;
-		}
-		case NACT_TO_SUBSPACE: {
-			shale_id dest = ipc_selector_resolve_subspace_ptr(server, &act->sel);
-			if (dest == 0) {
-				return resp_err("no such workspace");
-			}
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			if (window == NULL) {
-				return resp_err("target has no client");
-			}
-			if (!shale_tree_move_toplevel_to_subspace(server, window, dest)) {
-				return resp_err("node has no subspace to transfer from");
-			}
-			*moved_any = true;
-			break;
-		}
-		case NACT_TO_MONITOR: {
-			shale_id dest_m = ipc_selector_resolve_monitor_ptr(server, &act->sel);
-			if (dest_m == 0) {
-				return resp_err("no such monitor");
-			}
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			if (window == NULL) {
-				return resp_err("target has no client");
-			}
-			shale_id dest = shale_placement_open_blank(server, dest_m);
-			if (dest == 0) {
-				return resp_err("monitor has no subspace");
-			}
-			if (!shale_tree_move_toplevel_to_subspace(server, window, dest)) {
-				return resp_err("node has no subspace to transfer from");
-			}
-			*moved_any = true;
-			break;
-		}
-		case NACT_TO_NODE: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			struct shale_part other = ipc_selector_resolve_node(server, &act->sel);
-			bool same = other.id == target.id ||
-				    (other.kind == SHALE_PART_SPACE && other.node == target.node);
-			if (other.id == 0 || same) {
-				return resp_err("no matching node to swallow into");
-			}
-			if (window == NULL) {
-				return resp_err("target has no client");
-			}
-			if (target.node == 0 || other.node == 0) {
-				return resp_err("node reinsert requires two tiled nodes");
-			}
-			if (!shale_tree_move_toplevel_next_to(server, window, other)) {
-				return resp_err("no room for two windows there");
-			}
-			*moved_any = true;
-			break;
-		}
-		case NACT_SWAP: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			struct shale_part other = ipc_selector_resolve_node(server, &act->sel);
-			if (other.id == 0 || other.id == target.id) {
-				return resp_err("no matching node to swap with");
-			}
-			if (target.node == 0 || other.node == 0) {
-				return resp_err("node swap requires two tiled nodes");
-			}
-			/* A window takes a preselected space, also when the space is the target. */
-			struct shale_toplevel *moved =
-			    target.kind == SHALE_PART_SPACE
-				? shale_placement_window(server, other.window)
-				: window;
-			shale_tree_swap(server, target, other);
-			if (moved != NULL) {
-				target = shale_toplevel_part(moved);
-				shale_focus_toplevel(moved, shale_toplevel_surface(moved));
-				*moved_any = true;
-			}
-			break;
-		}
-		case NACT_FLAG: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			int flag = 0;
-			ipc_value_of(ipc_node_flags, act->str, &flag);
-			unsigned int bit = (unsigned int)flag;
-			bool new_val;
-			if (act->ivalue == 2) {
-				new_val = window == NULL || !(shale_toplevel_flags(window) & bit);
-			} else {
-				new_val = act->ivalue == 1;
-			}
-			shale_tree_set_flag(window, bit, new_val);
-			break;
-		}
-		case NACT_LAYER: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			shale_tree_set_layer(window, (enum shale_layer)act->ivalue);
-			break;
-		}
-		case NACT_STATE: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			if (window == NULL) {
-				return resp_err("target has no client");
-			}
-			if (window->maximized) {
-				shale_toplevel_set_maximized(window, false);
-			}
-			bool fullscreen = shale_toplevel_is_fullscreen(window);
-			if (fullscreen || act->ivalue == IPC_FULLSCREEN) {
-				shale_tree_set_fullscreen(server, window, !fullscreen);
-			}
-			if (act->ivalue != IPC_FULLSCREEN &&
-			    (int)shale_toplevel_window(window)->mode != act->ivalue) {
-				if (act->ivalue == SHALE_WINDOW_FLOATING) {
-					shale_tree_float_toplevel(server, window);
-				} else {
-					shale_tree_tile_toplevel(
-					    server, window, (enum shale_window_mode)act->ivalue);
-				}
-			}
-			shale_effects_apply_toplevel(window);
-			break;
-		}
-		case NACT_PRESEL_DIR:
-			refusal = presel_refusal(target);
-			if (refusal != NULL) {
-				return resp_err("%s", refusal);
-			}
-			if (act->ivalue == 1) {
-				shale_node_cancel_preselect(&server->model, target.node);
-				shale_tree_relayout_part(server, target);
-			} else {
-				enum shale_direction dir = (enum shale_direction)(int)act->d1;
-				shale_tree_preselect(server, target, &dir, NULL);
-			}
-			break;
-		case NACT_PRESEL_RATIO:
-			refusal = presel_refusal(target);
-			if (refusal != NULL) {
-				return resp_err("%s", refusal);
-			}
-			shale_tree_preselect(server, target, NULL, &act->d1);
-			break;
-		case NACT_WIDTH:
-			if (!shale_tree_step_width(server, target, act->ivalue != 0)) {
-				return resp_err("-r next|prev steps the width of a column: the "
-						"node is in no subspace with the layout scroll");
-			}
-			break;
-		case NACT_RATIO:
-			if (!shale_node_set_ratio(&server->model, target.id, act->d1)) {
-				return resp_err("node is in no split");
-			}
-			shale_tree_relayout_part(server, target);
-			break;
-		case NACT_MOVE:
-			if (window == NULL || !shale_toplevel_is_floating(window)) {
-				return resp_err("-v DX DY only applies to floating nodes; "
-						"use -v west|east|north|south for tiled");
-			}
-			nudge_floating(window, (int)act->d1, (int)act->d2);
-			*moved_any = true;
-			break;
-		case NACT_MOVE_DIR: {
-			if (window == NULL) {
-				return resp_err("no matching node");
-			}
-			enum shale_direction dir = (enum shale_direction)act->ivalue;
-			if (shale_toplevel_is_floating(window)) {
-				int step = shale_config_get_int_for_subspace(
-				    server, shale_toplevel_subspace(window), "move_step", 20);
-				int dx = dir == SHALE_WEST ? -step : dir == SHALE_EAST ? step : 0;
-				int dy = dir == SHALE_NORTH ? -step : dir == SHALE_SOUTH ? step : 0;
-				nudge_floating(window, dx, dy);
-				*moved_any = true;
-				break;
-			}
-			if (!shale_tree_move_toplevel_dir(server, window, dir)) {
-				return resp_err("nothing to move toward in that direction");
-			}
-			shale_focus_moved_toplevel(server, window);
-			break;
-		}
-		case NACT_CHORD: {
-			char err[128];
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			if (!shale_move_chord_begin(server, window, act->ivalue, err,
-						    sizeof(err))) {
-				return resp_err("%s", err);
-			}
-			break;
-		}
-		case NACT_DROP: {
-			if (window == NULL) {
-				return resp_err("no matching node");
-			}
-			struct shale_part other = ipc_selector_resolve_node(server, &act->sel);
-			if (other.id == 0 || other.id == target.id) {
-				return resp_err("no matching node to drop on");
-			}
-			if (!shale_toplevel_is_tiled(window)) {
-				return resp_err("-D/--drop moves tiled nodes");
-			}
-			struct shale_toplevel *beside =
-			    shale_placement_window(server, other.window);
-			if (!shale_tree_drop_toplevel(server, window, beside,
-						      (enum shale_tiled_drop_zone)act->ivalue)) {
-				return resp_err("cannot drop there: target is not tiled, "
-						"the order already holds, or no room");
-			}
-			shale_focus_moved_toplevel(server, window);
-			break;
-		}
-		case NACT_RESIZE: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			if (target.node != 0) {
-				enum shale_direction dir = SHALE_WEST;
-				int delta = (int)act->d1;
-				if (strcmp(act->str, "right") == 0) {
-					dir = SHALE_EAST;
-				} else if (strcmp(act->str, "top") == 0) {
-					dir = SHALE_NORTH;
-					delta = (int)act->d2;
-				} else if (strcmp(act->str, "bottom") == 0) {
-					dir = SHALE_SOUTH;
-					delta = (int)act->d2;
-				}
-				if (shale_subspace_is_monocle(
-					server, shale_part_subspace(server, target))) {
-					return resp_err("monocle shows no split to resize");
-				}
-				if (!shale_tree_resize_tiled(server, dir, target, delta)) {
-					return resp_err("no tiled split "
-							"boundary on %s side",
-							act->str);
-				}
-				break;
-			}
-			if (!shale_toplevel_is_floating(window)) {
-				return resp_err("-z/--resize cannot resize "
-						"this node state");
-			}
-			uint32_t edge = strcmp(act->str, "left") == 0	 ? WLR_EDGE_LEFT
-					: strcmp(act->str, "right") == 0 ? WLR_EDGE_RIGHT
-					: strcmp(act->str, "top") == 0	 ? WLR_EDGE_TOP
-									 : WLR_EDGE_BOTTOM;
-			struct wlr_box box = shale_placement_start_resize(window, edge, false);
-			int dx = (int)act->d1, dy = (int)act->d2;
-			if (edge == WLR_EDGE_LEFT) {
-				box.x += dx;
-				box.width -= dx;
-			} else if (edge == WLR_EDGE_RIGHT) {
-				box.width += dx;
-			} else if (edge == WLR_EDGE_TOP) {
-				box.y += dy;
-				box.height -= dy;
-			} else {
-				box.height += dy;
-			}
-			if (box.width < 1) {
-				box.width = 1;
-			}
-			if (box.height < 1) {
-				box.height = 1;
-			}
-			place_floating(window, box);
-			*moved_any = true;
-			break;
-		}
-		case NACT_FLIP:
-		case NACT_EQUALIZE:
-		case NACT_BALANCE: {
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			struct shale_model *model = &server->model;
-			bool in_split =
-			    act->kind == NACT_EQUALIZE ? shale_node_equalize(model, target.id)
-			    : act->kind == NACT_BALANCE
-				? balance_node(server, target)
-				: shale_node_flip(model, target.id, (enum shale_axis)act->ivalue);
-			if (!in_split) {
-				return resp_err("node is in no split");
-			}
-			shale_tree_relayout(server);
-			break;
-		}
-		case NACT_CIRCULATE: {
-			shale_id d = shale_focused_subspace(server);
-			if (d != 0) {
-				shale_subspace_rotate_windows(&server->model, d, act->ivalue != 0);
-				shale_tree_relayout_subspace(server, d);
-			}
-			break;
-		}
-		case NACT_CLOSE:
-			if (window == NULL) {
-				return resp_err("no matching node");
-			}
-			if (!shale_toplevel_close(window)) {
-				return resp_err(shale_placement_is_scratch(window)
-						    ? "the window is locked: scratchpad move takes "
-						      "it out to unlock it, node -k kills it"
-						    : "the window is locked: node -g locked=off "
-						      "unlocks it, node -k kills it");
-			}
-			break;
-		case NACT_KILL: {
-			if (window == NULL) {
-				return resp_err("no matching node");
-			}
-			if (!shale_toplevel_kill(window)) {
-				return resp_err("the process of the window cannot be reached");
-			}
-			break;
-		}
-		case NACT_INSERT_RECEPTACLE:
-			if (shale_focused_subspace(server) == 0) {
-				return resp_err("no such subspace");
-			}
-			if (!shale_tree_insert_receptacle(server)) {
-				return resp_err("no room for an empty cell beside the focused one");
-			}
-			break;
-		case NACT_SPLIT:
-			if (target.id == 0) {
-				return resp_err("no matching node");
-			}
-			if (!shale_tree_split_leaf_even(server, (enum shale_direction)act->ivalue,
-							target, (int)act->d1)) {
-				return resp_err("cannot split node");
-			}
-			break;
-		}
-	}
-
-	return resp_ok(NULL);
-}
-
-/* The focus settles after the last action: with `-m next -f` the window keeps the keyboard. */
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_action_command *cmd) {
-	bool moved_any = false;
-	struct ipc_response answer = run_node_actions(server, cmd, &moved_any);
-	if (moved_any) {
-		shale_refocus_monitor(server);
-	} else {
-		shale_refocus(server);
-	}
-	return answer;
+	char err[256];
+	return ipc_exec_node(server, cmd, err, sizeof(err)) ? resp_ok(NULL) : resp_err("%s", err);
 }
 
 static struct ipc_response exec_subspace(struct shale_server *server,
@@ -651,144 +126,163 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-static struct ipc_response exec_monitor(struct shale_server *server,
-					const struct ipc_action_command *cmd) {
-	shale_id m = ipc_selector_resolve_monitor_ptr(server, &cmd->target);
-	struct shale_output *output = ipc_selector_resolve_output(server, &cmd->target);
-	struct shale_output_config config = {0};
-	bool has_output_action = false;
-	bool has_logical_action = false;
-	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_action *act = &cmd->actions[i];
+/* shalec monitor, in four steps. A step that refuses ends the command. */
+struct monitor_run {
+	struct shale_server *server;
+	const struct ipc_action_command *cmd;
+	struct shale_output *output;
+	shale_id m;
+	struct shale_output_config config;
+	bool sets_output, acts_on_monitor;
+};
+
+/* The settings of the output are applied together. */
+static struct ipc_response collect_output_config(struct monitor_run *run) {
+	for (int i = 0; i < run->cmd->action_count; i++) {
+		const struct ipc_action *act = &run->cmd->actions[i];
 		switch ((enum ipc_monitor_action_kind)act->kind) {
 		case MACT_MODE:
-			if (!shale_output_parse_mode(act->str, &config)) {
+			if (!shale_output_parse_mode(act->str, &run->config)) {
 				return resp_err("invalid mode '%s'", act->str);
 			}
-			has_output_action = true;
+			run->sets_output = true;
 			break;
 		case MACT_SCALE:
-			config.has_scale = true;
-			config.scale = act->d1;
-			has_output_action = true;
+			run->config.has_scale = true;
+			run->config.scale = act->d1;
+			run->sets_output = true;
 			break;
 		case MACT_POS:
-			config.has_position = true;
-			config.x = (int)act->d1;
-			config.y = (int)act->d2;
-			has_output_action = true;
+			run->config.has_position = true;
+			run->config.x = (int)act->d1;
+			run->config.y = (int)act->d2;
+			run->sets_output = true;
 			break;
 		case MACT_TRANSFORM:
-			config.has_transform = true;
-			config.transform = (enum wl_output_transform)act->ivalue;
-			has_output_action = true;
+			run->config.has_transform = true;
+			run->config.transform = (enum wl_output_transform)act->ivalue;
+			run->sets_output = true;
 			break;
 		case MACT_VRR:
-			config.has_vrr = true;
-			config.vrr = (enum shale_vrr)act->ivalue;
-			has_output_action = true;
+			run->config.has_vrr = true;
+			run->config.vrr = (enum shale_vrr)act->ivalue;
+			run->sets_output = true;
 			break;
 		case MACT_ENABLED:
-			config.has_enabled = true;
-			config.enabled = act->ivalue != 0;
-			has_output_action = true;
+			run->config.has_enabled = true;
+			run->config.enabled = act->ivalue != 0;
+			run->sets_output = true;
 			break;
 		case MACT_PRIMARY:
 		case MACT_MIRROR:
-			break; /* applied after output changes, below */
+			break; /* give_roles does these */
 		default:
-			has_logical_action = true;
+			run->acts_on_monitor = true;
 			break;
 		}
 	}
-	if (config.has_enabled && !config.enabled && has_logical_action) {
+	if (run->config.has_enabled && !run->config.enabled && run->acts_on_monitor) {
 		return resp_err("--enabled false cannot be combined with "
 				"logical monitor actions");
 	}
-	if (config.has_enabled && !config.enabled &&
-	    (config.has_mode || config.has_scale || config.has_transform || config.has_position ||
-	     config.has_vrr)) {
+	if (run->config.has_enabled && !run->config.enabled &&
+	    (run->config.has_mode || run->config.has_scale || run->config.has_transform ||
+	     run->config.has_position || run->config.has_vrr)) {
 		return resp_err("--enabled false cannot be combined with other "
 				"output settings");
 	}
-	if (has_output_action) {
-		if (output == NULL) {
-			return resp_err("no such output");
-		}
-		if (config.has_vrr && config.vrr != SHALE_VRR_OFF &&
-		    !output->wlr_output->adaptive_sync_supported) {
-			return resp_err("%s has no variable refresh rate",
-					output->wlr_output->name);
-		}
-		char err[256];
-		bool was_unbound = output->monitor == 0;
-		if (was_unbound && config.has_enabled && config.enabled) {
-			struct shale_output_config all;
-			shale_lua_output_config(output, &all);
-			all.has_vrr = false; /* it can be set while the output is off */
-			shale_output_config_merge(&all, &config);
-			config = all;
-		}
-		if (!shale_output_configure(server, output, &config, err, sizeof(err))) {
-			return resp_err("%s", err);
-		}
-		if (was_unbound && output->monitor != 0) {
-			shale_lua_output_bound(output);
-		}
-		m = output->monitor;
+	return resp_ok(NULL);
+}
+
+static struct ipc_response configure_output(struct monitor_run *run) {
+	if (!run->sets_output) {
+		return resp_ok(NULL);
 	}
-	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_action *act = &cmd->actions[i];
+	if (run->output == NULL) {
+		return resp_err("no such output");
+	}
+	if (run->config.has_vrr && run->config.vrr != SHALE_VRR_OFF &&
+	    !run->output->wlr_output->adaptive_sync_supported) {
+		return resp_err("%s has no variable refresh rate", run->output->wlr_output->name);
+	}
+	char err[256];
+	bool was_unbound = run->output->monitor == 0;
+	if (was_unbound && run->config.has_enabled && run->config.enabled) {
+		struct shale_output_config all;
+		shale_lua_output_config(run->output, &all);
+		all.has_vrr = false; /* it can be set while the output is off */
+		shale_output_config_merge(&all, &run->config);
+		run->config = all;
+	}
+	if (!shale_output_configure(run->server, run->output, &run->config, err, sizeof(err))) {
+		return resp_err("%s", err);
+	}
+	if (was_unbound && run->output->monitor != 0) {
+		shale_lua_output_bound(run->output);
+	}
+	run->m = run->output->monitor;
+	return resp_ok(NULL);
+}
+
+/* --mirror and --primary */
+static struct ipc_response give_roles(struct monitor_run *run) {
+	for (int i = 0; i < run->cmd->action_count; i++) {
+		const struct ipc_action *act = &run->cmd->actions[i];
 		if (act->kind == MACT_MIRROR) {
 			char err[256];
 			if (act->ivalue == 0) {
-				if (output == NULL) {
+				if (run->output == NULL) {
 					return resp_err("no such output");
 				}
-				shale_output_unmirror(server, output);
+				shale_output_unmirror(run->server, run->output);
 			} else if (!shale_output_mirror(
-				       server, output,
-				       ipc_selector_resolve_output(server, &act->sel), err,
+				       run->server, run->output,
+				       ipc_selector_resolve_output(run->server, &act->sel), err,
 				       sizeof(err))) {
 				return resp_err("%s", err);
 			}
-			m = output != NULL ? output->monitor : 0;
+			run->m = run->output != NULL ? run->output->monitor : 0;
 		} else if (act->kind == MACT_PRIMARY) {
-			output = shale_monitor_output(server, m);
-			if (output == NULL || output->mirror_source != NULL) {
+			run->output = shale_monitor_output(run->server, run->m);
+			if (run->output == NULL || run->output->mirror_source != NULL) {
 				return resp_err("only a connected, unmirrored "
 						"monitor can be primary");
 			}
-			shale_monitor_make_primary(server, m);
+			shale_monitor_make_primary(run->server, run->m);
 		}
 	}
-	if (m == 0 && has_logical_action) {
+	return resp_ok(NULL);
+}
+
+static struct ipc_response act_on_monitor(struct monitor_run *run) {
+	if (run->m == 0 && run->acts_on_monitor) {
 		return resp_err("no such monitor");
 	}
-	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_action *act = &cmd->actions[i];
+	for (int i = 0; i < run->cmd->action_count; i++) {
+		const struct ipc_action *act = &run->cmd->actions[i];
 		switch ((enum ipc_monitor_action_kind)act->kind) {
 		case MACT_FOCUS: {
-			shale_id target = m;
+			shale_id target = run->m;
 			if (act->sel.present) {
-				target = ipc_selector_resolve_monitor_ptr(server, &act->sel);
+				target = ipc_selector_resolve_monitor_ptr(run->server, &act->sel);
 			}
 			if (target == 0) {
 				return resp_err("no such monitor");
 			}
-			shale_workspace_swipe_finish(server); /* its end takes the focus back */
-			if (!shale_focus_monitor(server, target)) {
+			/* The end of a swipe takes the focus back. */
+			shale_workspace_swipe_finish(run->server);
+			if (!shale_focus_monitor(run->server, target)) {
 				return resp_err("monitor has no output");
 			}
-			m = shale_focused_monitor(server);
+			run->m = shale_focused_monitor(run->server);
 			break;
 		}
 		case MACT_RENAME:
-			shale_monitor_rename(server, m, act->str);
-			shale_placement_update(server); /* a line can name it now */
+			shale_monitor_rename(run->server, run->m, act->str);
+			shale_placement_update(run->server); /* a line can name it now */
 			break;
 		case MACT_ZOOM: {
-			struct shale_output *zoomed = shale_monitor_output(server, m);
+			struct shale_output *zoomed = shale_monitor_output(run->server, run->m);
 			if (zoomed == NULL) {
 				return resp_err("monitor has no output");
 			}
@@ -807,10 +301,27 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		case MACT_ENABLED:
 		case MACT_PRIMARY:
 		case MACT_MIRROR:
-			break; /* committed above */
+			break; /* the steps before did these */
 		}
 	}
 	return resp_ok(NULL);
+}
+
+static struct ipc_response exec_monitor(struct shale_server *server,
+					const struct ipc_action_command *cmd) {
+	static struct ipc_response (*const steps[])(struct monitor_run *) = {
+	    collect_output_config, configure_output, give_roles, act_on_monitor};
+	struct monitor_run run = {
+	    .server = server,
+	    .cmd = cmd,
+	    .output = ipc_selector_resolve_output(server, &cmd->target),
+	    .m = ipc_selector_resolve_monitor_ptr(server, &cmd->target),
+	};
+	struct ipc_response answer = resp_ok(NULL);
+	for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]) && answer.ok; i++) {
+		answer = steps[i](&run);
+	}
+	return answer;
 }
 
 static struct ipc_response exec_workspace(struct shale_server *server,
@@ -868,140 +379,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_blur(server));
 	}
 	if (cmd->effects) {
-		const char *rname = renderer_name(server->renderer);
-		shale_id focused_subspace = shale_focused_subspace(server);
-		bool opacity_enabled = shale_config_get_bool_for_subspace(server, focused_subspace,
-									  "opacity.enabled", true);
-		double opacity_default = shale_config_get_double_for_subspace(
-		    server, focused_subspace, "opacity.default", 1.0);
-		if (opacity_default < 0.0) {
-			opacity_default = 0.0;
-		}
-		if (opacity_default > 1.0) {
-			opacity_default = 1.0;
-		}
-		int corner_radius =
-		    shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
-		if (corner_radius < 0) {
-			corner_radius = 0;
-		}
-		bool blur_enabled =
-		    shale_config_get_bool_for_subspace(server, d, "blur.enabled", false);
-		int blur_strength =
-		    shale_config_get_int_for_subspace(server, d, "blur.strength", -1);
-		/* -1 (the default) renders at full strength. */
-		if (blur_strength < 0 || blur_strength > 10) {
-			blur_strength = 10;
-		}
-		const char *animation_profile =
-		    shale_config_get_for_subspace(server, d, "animation.profile");
-		if (animation_profile == NULL || animation_profile[0] == '\0') {
-			animation_profile = "default";
-		}
-		const char *opacity_text = "false";
-		if (opacity_enabled) {
-			opacity_text = "true";
-		}
-		const char *blur_text = "false";
-		if (blur_enabled) {
-			blur_text = "true";
-		}
-		const char *animation_text = "false";
-		if (shale_anim_profile_is_animated(server, animation_profile)) {
-			animation_text = "true";
-		}
-		struct strbuf sb;
-		sb_init(&sb);
-		sb_appendf(&sb,
-			   "{\"version\":5,\"type\":\"effects\",\"renderer\":\"%s\","
-			   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
-			   "\"blur\":{\"enabled\":%s,\"strength\":%d},"
-			   "\"corner\":{\"configured_radius\":%d},"
-			   "\"animation\":{\"enabled\":%s,\"profile\":",
-			   rname, opacity_text, opacity_default, blur_text, blur_strength,
-			   corner_radius, animation_text);
-		json_escape_append(&sb, animation_profile);
-		sb_append(&sb, "}}");
-		return resp_ok(sb.data);
+		return resp_ok(ipc_json_effects(server, d));
 	}
 	if (cmd->perf) {
-		struct timespec now;
-		clock_gettime(CLOCK_MONOTONIC, &now);
-		uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
-		double uptime_s = 0.0;
-		if (server->perf.start_ns != 0) {
-			uptime_s = (double)(now_ns - server->perf.start_ns) / 1e9;
-		}
-		double avg_commit_us = 0.0;
-		if (server->perf.frames != 0) {
-			avg_commit_us = (double)server->perf.commit_ns_total /
-					(double)server->perf.frames / 1e3;
-		}
-		double max_commit_us = (double)server->perf.commit_ns_max / 1e3;
-		double fps = 0.0;
-		if (uptime_s > 0.0) {
-			fps = (double)server->perf.frames / uptime_s;
-		}
-		struct blur_tally blur = count_active_blur_nodes(server);
-		struct strbuf sb;
-		sb_init(&sb);
-		sb_appendf(&sb,
-			   "{\"version\":5,\"type\":\"perf\","
-			   "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
-			   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
-			   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
-			   "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
-			   "\"blur_renderer\":\"shale\",",
-			   uptime_s, (unsigned long long)server->perf.frames, fps,
-			   (unsigned long long)server->perf.frames_rendered,
-			   (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,
-			   blur.active, blur.cached);
-		sb_appendf(&sb,
-			   "\"card_rebuilds\":%llu,\"card_textures\":%llu,\"context_returns\":%llu,"
-			   "\"monitors\":{",
-			   (unsigned long long)server->perf.card_rebuilds,
-			   (unsigned long long)server->perf.card_textures,
-			   (unsigned long long)server->perf.context_returns);
-		struct shale_output *output;
-		wl_list_for_each(output, &server->outputs, link) {
-			if (output->link.prev != &server->outputs) {
-				sb_append(&sb, ",");
-			}
-			json_escape_append(&sb, output->wlr_output->name);
-			sb_appendf(&sb, ":{\"frames_rendered\":%u", output->frames_rendered);
-			if (output->mirror_source != NULL) {
-				sb_append(&sb, ",\"mirror_of\":");
-				json_escape_append(&sb, output->mirror_source->wlr_output->name);
-				sb_appendf(&sb, ",\"mirror_showing\":%s,\"mirror_frames\":%u,",
-					   output->mirror_showing ? "true" : "false",
-					   output->mirror_frames);
-				sb_append(&sb, "\"mirror_region\":");
-				if (output->mirror_region) {
-					int width, height;
-					wlr_output_effective_resolution(output->wlr_output, &width,
-									&height);
-					sb_appendf(
-					    &sb, "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}",
-					    output->mirror_x, output->mirror_y, width, height);
-				} else {
-					sb_append(&sb, "null");
-				}
-			}
-			sb_append(&sb, "}");
-		}
-		sb_append(&sb, "},\"windows\":{");
-		const char *comma = "";
-		struct shale_toplevel *toplevel;
-		wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-			struct wlr_surface *surface = shale_toplevel_surface(toplevel);
-			if (surface != NULL && is_managed(toplevel)) {
-				sb_appendf(&sb, "%s\"%u\":{\"commits\":%u}", comma, toplevel->id,
-					   surface->current.seq);
-				comma = ",";
-			}
-		}
-		sb_append(&sb, "}}");
-		return resp_ok(sb.data);
+		return resp_ok(ipc_json_perf(server));
 	}
 	return resp_err("query requires at least one output flag");
 }
@@ -1060,94 +441,98 @@ static struct ipc_response exec_config_device(struct shale_server *server,
 	return resp_ok(strdup(shale_config_get_for_device(server, device, cmd->key)));
 }
 
+/* A monitor or a subspace that a setting is for; 0 and 0: for all. */
+struct config_scope {
+	shale_id m, d;
+};
+
+static struct ipc_response set_scoped_config(struct shale_server *server,
+					     const struct ipc_config_command *cmd,
+					     struct config_scope scope) {
+	if (strcmp(cmd->key, "xwayland.enabled") == 0) {
+		return resp_err("xwayland.enabled cannot be scoped");
+	}
+	struct shale_config_kv kv = {cmd->key, cmd->value};
+	bool set = scope.m != 0 ? shale_config_set_for_monitor(server, scope.m, kv, false)
+				: shale_config_set_for_subspace(server, scope.d, kv, false);
+	if (!set) {
+		return resp_err("invalid input configuration");
+	}
+	shale_placement_relayout(server); /* a workspace can be on several */
+	if (strncmp(cmd->key, "underscan.", 10) == 0) {
+		shale_layer_configure_all(server);
+	}
+	struct shale_output *output = scope.m != 0 ? shale_monitor_output(server, scope.m) : NULL;
+	if (output != NULL && strcmp(cmd->key, "tilt") == 0) {
+		shale_tilt_configure(output);
+	}
+	if (output != NULL &&
+	    (strcmp(cmd->key, "hdr") == 0 || strcmp(cmd->key, "sdr_brightness") == 0)) {
+		shale_hdr_configure(output);
+	}
+	if (strncmp(cmd->key, "blur.", 5) == 0) {
+		shale_fx_blur_configure(server);
+	}
+	shale_effects_apply_all(server);
+	return resp_ok(NULL);
+}
+
+static struct ipc_response set_config(struct shale_server *server,
+				      const struct ipc_config_command *cmd,
+				      struct config_scope scope) {
+	char err[128];
+	if (!shale_config_check((struct shale_config_kv){cmd->key, cmd->value}, err, sizeof(err))) {
+		return resp_err("%s", err);
+	}
+	int built_in;
+	if (strcmp(cmd->key, "layout.mode") == 0 &&
+	    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
+	    !shale_lua_has_layout(server, cmd->value)) {
+		return resp_err("no layout '%s'", cmd->value);
+	}
+	if (cmd->has_scope) {
+		return set_scoped_config(server, cmd, scope);
+	}
+	if (!shale_config_set(server, cmd->key, cmd->value)) {
+		return resp_err("invalid input configuration");
+	}
+	if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
+		return resp_err("failed to update xwayland");
+	}
+	shale_config_applied(server, cmd->key);
+	return resp_ok(NULL);
+}
+
 static struct ipc_response exec_config(struct shale_server *server,
 				       const struct ipc_config_command *cmd) {
 	if (cmd->device[0] != '\0') {
 		return exec_config_device(server, cmd);
 	}
-	shale_id scope_m = 0;
-	shale_id scope_d = 0;
-	if (cmd->has_scope) {
-		if (cmd->scope_is_monitor) {
-			scope_m = ipc_selector_resolve_monitor_ptr(server, &cmd->scope);
-			if (scope_m == 0) {
-				return resp_err("no such monitor");
-			}
-		} else {
-			scope_d = ipc_selector_resolve_subspace_ptr(server, &cmd->scope);
-			if (scope_d == 0) {
-				return resp_err("no such workspace");
-			}
+	struct config_scope scope = {0};
+	if (cmd->has_scope && cmd->scope_is_monitor) {
+		scope.m = ipc_selector_resolve_monitor_ptr(server, &cmd->scope);
+		if (scope.m == 0) {
+			return resp_err("no such monitor");
+		}
+	} else if (cmd->has_scope) {
+		scope.d = ipc_selector_resolve_subspace_ptr(server, &cmd->scope);
+		if (scope.d == 0) {
+			return resp_err("no such workspace");
 		}
 	}
 	if (cmd->has_value) {
-		char err[128];
-		if (!shale_config_check((struct shale_config_kv){cmd->key, cmd->value}, err,
-					sizeof(err))) {
-			return resp_err("%s", err);
-		}
-		int built_in;
-		if (strcmp(cmd->key, "layout.mode") == 0 &&
-		    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
-		    !shale_lua_has_layout(server, cmd->value)) {
-			return resp_err("no layout '%s'", cmd->value);
-		}
-		if (cmd->has_scope) {
-			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
-				return resp_err("xwayland.enabled cannot be scoped");
-			}
-			struct shale_config_kv kv = {cmd->key, cmd->value};
-			bool set = scope_m != 0
-				       ? shale_config_set_for_monitor(server, scope_m, kv, false)
-				       : shale_config_set_for_subspace(server, scope_d, kv, false);
-			if (!set) {
-				return resp_err("invalid input configuration");
-			}
-			shale_placement_relayout(server); /* a workspace can be on several */
-			if (strncmp(cmd->key, "underscan.", 10) == 0) {
-				shale_layer_configure_all(server);
-			}
-			struct shale_output *output =
-			    scope_m != 0 ? shale_monitor_output(server, scope_m) : NULL;
-			if (output != NULL && strcmp(cmd->key, "tilt") == 0) {
-				shale_tilt_configure(output);
-			}
-			if (output != NULL && (strcmp(cmd->key, "hdr") == 0 ||
-					       strcmp(cmd->key, "sdr_brightness") == 0)) {
-				shale_hdr_configure(output);
-			}
-			if (strncmp(cmd->key, "blur.", 5) == 0) {
-				shale_fx_blur_configure(server);
-			}
-			shale_effects_apply_all(server);
-			return resp_ok(NULL);
-		}
-		if (!shale_config_set(server, cmd->key, cmd->value)) {
-			return resp_err("invalid input configuration");
-		}
-		if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
-			return resp_err("failed to update xwayland");
-		}
-		shale_config_applied(server, cmd->key);
-		return resp_ok(NULL);
+		return set_config(server, cmd, scope);
 	}
-	if (cmd->has_scope) {
-		const char *v;
-		if (scope_m != 0) {
-			v = shale_config_get_for_monitor(server, scope_m, cmd->key);
-		} else {
-			v = shale_config_get_for_subspace(server, scope_d, cmd->key);
-		}
-		if (v == NULL) {
-			return resp_err("unknown config key '%s'", cmd->key);
-		}
-		return resp_ok(strdup(v));
+	const char *value;
+	if (scope.m != 0) {
+		value = shale_config_get_for_monitor(server, scope.m, cmd->key);
+	} else if (scope.d != 0) {
+		value = shale_config_get_for_subspace(server, scope.d, cmd->key);
+	} else {
+		value = shale_config_get(server, cmd->key);
 	}
-	const char *v = shale_config_get(server, cmd->key);
-	if (v == NULL) {
-		return resp_err("unknown config key '%s'", cmd->key);
-	}
-	return resp_ok(strdup(v));
+	return value != NULL ? resp_ok(strdup(value))
+			     : resp_err("unknown config key '%s'", cmd->key);
 }
 
 static struct ipc_response exec_wm(struct shale_server *server, const struct ipc_wm_command *cmd) {
