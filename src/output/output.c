@@ -233,7 +233,6 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_attach_output(server, output, wlr_output->name, rect);
-	shale_tilt_configure(output);
 	struct shale_output_config config;
 	char err[256];
 	if (shale_lua_output_config(output, &config) &&

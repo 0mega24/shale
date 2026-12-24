@@ -2,6 +2,7 @@
 """The tilt of a monitor: the glass shows the picture turned, a finger and a pen reach what is under them there, and each
 picture of the monitor is straight (shale-ihjz.5)."""
 import math
+import signal
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
 SHAPES = ((1, 'normal'), (1.5, 'normal'), (1, '90'), (1.25, '180'), (1.5, '270'), (1, 'flipped-90'))
 CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["input.tablet_output"] = "HEADLESS-1"}
 rule("a", {state = "floating", size = "160x96"}) rule("secret", {state = "floating", size = "160x96", capture = false})
+config_for("unknown:unknown:HEADLESS-3", "tilt", 5)
 '''
 
 
@@ -192,6 +194,15 @@ def settings(stage):
     stage.ipc('config', '-m', MONITOR, 'tilt', '-0.1')
     assert stage.ipc('config', '-m', MONITOR, 'tilt').strip() == '-0.1'
     assert stage.ipc('config', 'tilt').strip() == '0', 'the other monitor stays straight'
+    if FAKES:
+        stage.signal(signal.SIGUSR2)
+        stage.until(lambda: any(m['connector'] == 'HEADLESS-3' for m in stage.state().monitors.values()), 'the third monitor')
+        new = next(m for m in stage.state().monitors.values() if m['connector'] == 'HEADLESS-3')
+        stage.ipc('monitor', 'HEADLESS-3', '-f')
+        stage.start('back')('layer', 'back', 'background', '0')
+        for what, x, y, color in (('the middle', 640, 360, GREY), ('a corner', 3, 716, BLACK)):
+            area = stage.in_buffer('HEADLESS-3', new['box']['x'] + x - 1, new['box']['y'] + y - 1, 2, 2)
+            stage.until(lambda area=area, color=color: stage.shown('HEADLESS-3', *area) == color, f'{what} of a new monitor with a tilt to be {color}')
 
 
 stage = Glass(CONFIG)

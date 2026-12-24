@@ -94,6 +94,7 @@ void shale_lua_output_bound(struct shale_output *output) {
 	if (output->server->lua_applied != NULL) {
 		shale_lua_take_monitor_lines(output->server->lua_applied, output);
 	}
+	shale_tilt_configure(output);
 }
 
 void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
