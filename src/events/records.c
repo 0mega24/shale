@@ -99,7 +99,7 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		struct shale_monitor_record *r = shale_records_add(now, m);
 		r->identity = shale_monitor_identity(server, m);
 		r->connector = shale_monitor_connector(server, m);
-		r->name = shale_monitor_name(server, m);
+		r->name = shale_monitor_label(server, m);
 		r->connected = shale_monitor_live(server, m);
 		r->on = output != NULL && output->wlr_output->enabled;
 		r->primary = m == primary;
@@ -130,9 +130,9 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 
 /* 0: the first one. */
 static shale_id next_in_config(const struct shale_server *server, shale_id after) {
-	const struct shale_core_subspace *last = shale_core_subspace_find(&server->model, after);
-	const struct shale_core_subspace *next = NULL;
-	shale_for_each(struct shale_core_subspace, subspace, &server->model.subspaces) {
+	const struct shale_subspace *last = shale_subspace_find(&server->model, after);
+	const struct shale_subspace *next = NULL;
+	shale_for_each(struct shale_subspace, subspace, &server->model.subspaces) {
 		if ((last == NULL || subspace->order > last->order) &&
 		    (next == NULL || subspace->order < next->order)) {
 			next = subspace;

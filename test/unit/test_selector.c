@@ -324,7 +324,7 @@ static void test_monitor_qualified_subspace_selector(void) {
 	/* .local must disambiguate duplicate names in favor of the focused
 	 * monitor rather than returning the first global match. */
 	rename_workspace(&server, left_three, "2");
-	shale_monitor_focus(&server, right);
+	shale_focus_monitor(&server, right);
 	struct ipc_selector local = {
 	    .present = true,
 	    .ref = SEL_NAME,

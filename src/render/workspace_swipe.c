@@ -72,7 +72,7 @@ static void end(struct shale_server *server, bool goes) {
 	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
 	swipe->active = false;
 	if (goes) {
-		shale_subspace_focus(server, swipe->target);
+		shale_focus_subspace(server, swipe->target);
 	}
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {

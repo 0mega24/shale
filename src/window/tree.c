@@ -106,23 +106,22 @@ struct shale_part shale_toplevel_part(const struct shale_toplevel *toplevel) {
 }
 
 bool shale_subspace_shows_tiles(const struct shale_server *server, shale_id d) {
-	return shale_core_subspace_next_part(&server->model, d, 0).id != 0;
+	return shale_subspace_next_part(&server->model, d, 0).id != 0;
 }
 
 bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d) {
-	const struct shale_core_subspace *subspace = shale_core_subspace_find(&server->model, d);
+	const struct shale_subspace *subspace = shale_subspace_find(&server->model, d);
 	return subspace != NULL && subspace->layout == SHALE_LAYOUT_MONOCLE;
 }
 
 struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				   shale_id d) {
 	struct shale_box next;
-	if (!shale_core_subspace_find_next_box(&server->model, d, &next)) {
+	if (!shale_subspace_find_next_box(&server->model, d, &next)) {
 		return box_inset(default_floating_box(server, toplevel, d),
 				 shale_subspace_border_width(server, d));
 	}
-	const struct shale_core_subspace_place *place =
-	    &server->model.now.subspaces[shale_id_row(d)];
+	const struct shale_subspace_place *place = &server->model.now.subspaces[shale_id_row(d)];
 	struct wlr_box box = {next.x, next.y, next.width, next.height}, area = box;
 	if (shale_subspace_shows_tiles(server, d)) {
 		area = (struct wlr_box){place->area.x, place->area.y, place->area.width,
@@ -200,8 +199,8 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 
 bool shale_tree_insert_receptacle(struct shale_server *server) {
 	shale_id d = shale_focused_subspace(server);
-	shale_id cell = shale_core_subspace_insert_empty_cell(&server->model, d, 0, true);
-	shale_core_node_choose(&server->model, cell);
+	shale_id cell = shale_subspace_insert_empty_cell(&server->model, d, 0, true);
+	shale_node_choose(&server->model, cell);
 	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 	return cell != 0;
 }
@@ -213,7 +212,7 @@ bool shale_tree_insert_void(struct shale_server *server, shale_id d, struct shal
 	if (d == 0) {
 		return false;
 	}
-	shale_id cell = shale_core_subspace_insert_empty_cell(&server->model, d, target.id, false);
+	shale_id cell = shale_subspace_insert_empty_cell(&server->model, d, target.id, false);
 	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 	return cell != 0;
 }
@@ -222,20 +221,20 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 				struct shale_part target, int count) {
 	bool split =
 	    target.node != 0 && target.kind != SHALE_PART_SPLIT &&
-	    shale_core_node_split_even(&server->model, target.id, shale_direction_of(dir), count);
+	    shale_node_split_even(&server->model, target.id, shale_direction_of(dir), count);
 	shale_tree_relayout_part(server, target);
 	return split;
 }
 
 void shale_tree_preselect(struct shale_server *server, struct shale_part target,
 			  const enum shale_dir *dir, const double *ratio) {
-	const struct shale_core_node *cell = shale_core_node_find(&server->model, target.node);
+	const struct shale_node *cell = shale_node_find(&server->model, target.node);
 	bool has = cell->preselected;
 	enum shale_direction side = has ? cell->preselect_direction : SHALE_EAST;
 	double share = has ? cell->preselect_ratio : 0.5;
-	shale_core_node_preselect(&server->model, cell->id,
-				  dir != NULL ? shale_direction_of(*dir) : side,
-				  ratio != NULL ? *ratio : share);
+	shale_node_preselect(&server->model, cell->id,
+			     dir != NULL ? shale_direction_of(*dir) : side,
+			     ratio != NULL ? *ratio : share);
 	shale_tree_relayout_part(server, target);
 }
 
@@ -323,11 +322,11 @@ bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
 bool shale_tree_resize_tiled(struct shale_server *server, enum shale_dir dir,
 			     struct shale_part target, int delta) {
 	shale_id edge =
-	    shale_core_node_find_edge(&server->model, target.node, shale_direction_of(dir), 0);
+	    shale_node_find_edge(&server->model, target.node, shale_direction_of(dir), 0);
 	if (edge == 0) {
 		return false;
 	}
-	shale_core_node_move_edge(&server->model, edge, delta); /* false: it is at the minimum */
+	shale_node_move_edge(&server->model, edge, delta); /* false: it is at the minimum */
 	shale_tree_relayout_part(server, target);
 	return true;
 }
@@ -337,7 +336,7 @@ void shale_tree_swap(struct shale_server *server, struct shale_part a, struct sh
 	struct shale_toplevel *moved[] = {shale_placement_window(server, a.window),
 					  shale_placement_window(server, b.window)};
 	shale_id from[] = {shale_part_subspace(server, a), shale_part_subspace(server, b)};
-	shale_core_node_swap(&server->model, a.id, b.id);
+	shale_node_swap(&server->model, a.id, b.id);
 	for (size_t i = 0; i < 2; i++) {
 		if (moved[i] != NULL) {
 			follow_move(server, moved[i], from[i]);

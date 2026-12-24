@@ -305,7 +305,7 @@ static bool is_known_monitor(const struct shale_lua_pending *pending, const char
 			return true;
 		}
 	}
-	shale_for_each(struct shale_core_monitor, known, &pending->server->model.monitors) {
+	shale_for_each(struct shale_monitor, known, &pending->server->model.monitors) {
 		if (shale_monitor_matches_name(pending->server, known->id, name)) {
 			return true;
 		}

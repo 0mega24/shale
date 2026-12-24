@@ -230,7 +230,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
 		case MON_PROFILE_NAME:
-			shale_monitor_set_name(server, m, a->v.name);
+			shale_monitor_rename(server, m, a->v.name);
 			break;
 		case MON_PROFILE_CONFIG:
 			shale_config_set_for_monitor(
@@ -265,9 +265,9 @@ void shale_monitor_profile_apply_logical(struct shale_server *server, struct sha
 	bool taken = false;
 	shale_for_each_monitor(other, server) {
 		taken = taken || (other != m &&
-				  strcmp(shale_monitor_name(server, other), output->name) == 0);
+				  strcmp(shale_monitor_label(server, other), output->name) == 0);
 	}
 	if (!taken) {
-		shale_monitor_set_name(server, m, output->name);
+		shale_monitor_rename(server, m, output->name);
 	}
 }

@@ -44,7 +44,7 @@ command (`make help`).
 `src/core/` is the window model of [stage 6](roadmap.md#stages): monitors, workspaces, subspaces,
 windows and split trees. It has no wlroots, wayland or Lua, so its tests need no session.
 The rest of shale has no objects of its own for monitors, workspaces and subspaces: it keeps their ids and asks core. A
-function with `core_` in its name only changes the model, and the one without it also does what the user sees.
+function that takes the model only changes the model, and one that takes the server also does what the user sees.
 
 - `src/core/model.h` is the header for users of the library, `src/core/internal.h` for its own files.
 - Flat tables hold what is stored. A record names another one by a checked id, never by a pointer.
@@ -234,7 +234,7 @@ shale, and each question about it goes to core:
 Nothing keeps a history of where a subspace was. So each unplug and replug, in any order, ends at the same place,
 and no step has to return something. Core keeps a monitor for good, with its id, name, box and what it showed last.
 Its output is looked up (`shale_monitor_output`), and one that is away has none. The home of a subspace is the monitor that
-it goes back to (`shale_core_subspace_find_home`). With `SHALE_CHECK_MODEL=1` each turn compares the focus, and what is
+it goes back to (`shale_subspace_find_home`). With `SHALE_CHECK_MODEL=1` each turn compares the focus, and what is
 drawn, with core (`shale_model_check`).
 
 **Only monitors that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody

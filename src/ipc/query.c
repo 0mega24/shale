@@ -108,8 +108,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 			sb_append(sb, "\"client\":null");
 		}
 	} else {
-		const struct shale_core_node *node =
-		    shale_core_node_find(&server->model, part.node);
+		const struct shale_node *node = shale_node_find(&server->model, part.node);
 		bool of_space = node->first == 0; /* the split that a preselected space makes */
 		bool stacked = of_space ? node->preselect_direction == SHALE_NORTH ||
 					      node->preselect_direction == SHALE_SOUTH

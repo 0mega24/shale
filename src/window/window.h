@@ -484,12 +484,12 @@ void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool vi
  * caller that gives it to a window. False: the monitor is away. */
 bool shale_subspace_show(struct shale_server *server, shale_id d);
 /* The same, and the last window of the subspace gets the keyboard. */
-bool shale_subspace_focus(struct shale_server *server, shale_id d);
+bool shale_focus_subspace(struct shale_server *server, shale_id d);
 /* Each monitor that has a subspace of the workspace shows it. The focus stays on its monitor.
  * False: there is no such workspace. */
 bool shale_workspace_show_all(struct shale_server *server, const char *name);
-bool shale_subspace_swap(struct shale_server *server, shale_id a, shale_id b, char *err,
-			 size_t errlen);
+bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, char *err,
+			  size_t errlen);
 
 /* toplevel.c */
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel);
@@ -515,9 +515,8 @@ void shale_toplevel_cancel_close_timeout(struct shale_toplevel *toplevel);
 /* tree.c: what the user does with tiled windows. Core decides, and the rest follows. */
 /* The leaves of the tree of d that show: tiled windows, empty cells and preselected spaces. */
 #define shale_for_each_part(part, server, d)                                                       \
-	for (struct shale_part part = shale_core_subspace_next_part(&(server)->model, d, 0);       \
-	     (part).id != 0;                                                                       \
-	     (part) = shale_core_subspace_next_part(&(server)->model, d, (part).id))
+	for (struct shale_part part = shale_subspace_next_part(&(server)->model, d, 0);            \
+	     (part).id != 0; (part) = shale_subspace_next_part(&(server)->model, d, (part).id))
 struct shale_part shale_toplevel_part(const struct shale_toplevel *toplevel);
 shale_id shale_part_subspace(struct shale_server *server, struct shale_part part);
 /* The box that it has on the screen, with its gaps. That of a split has none. */

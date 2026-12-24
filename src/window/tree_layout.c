@@ -133,7 +133,7 @@ void shale_feedback_update(struct shale_server *server) {
 	}
 	struct wl_list kept;
 	wl_list_init(&kept);
-	shale_for_each(struct shale_core_subspace, subspace, &server->model.subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &server->model.subspaces) {
 		shale_id d = subspace->id;
 		if (!shale_subspace_shown(server, d)) {
 			continue;
@@ -141,7 +141,7 @@ void shale_feedback_update(struct shale_server *server) {
 		shale_for_each_part(part, server, d) {
 			if (part.kind == SHALE_PART_SPACE ||
 			    (part.kind == SHALE_PART_EMPTY &&
-			     shale_core_node_find(&server->model, part.node)->waits)) {
+			     shale_node_find(&server->model, part.node)->waits)) {
 				keep_feedback(server, d, part.id,
 					      shale_part_box(&server->model, part), &kept);
 			}
@@ -251,7 +251,7 @@ static void restack_subspace(struct shale_server *server, shale_id d, struct wl_
 			     enum shale_layer layer) {
 	shale_id front = 0;
 	if (shale_subspace_is_monocle(server, d)) {
-		front = shale_core_subspace_find_chosen(&server->model, d).window;
+		front = shale_subspace_find_chosen(&server->model, d).window;
 	}
 	shale_for_each_part(part, server, d) {
 		if (part.window != front) {

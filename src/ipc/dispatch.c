@@ -164,12 +164,12 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				shale_focus_toplevel(other, shale_toplevel_surface(other));
 				break;
 			}
-			if (!shale_subspace_focus(server, shale_part_subspace(server, part))) {
+			if (!shale_focus_subspace(server, shale_part_subspace(server, part))) {
 				return resp_err("monitor has no output");
 			}
-			shale_core_node_choose(&server->model, part.id);
+			shale_node_choose(&server->model, part.id);
 			if (part.kind == SHALE_PART_EMPTY) {
-				shale_core_node_set_waiting(&server->model, part.node, true);
+				shale_node_set_waiting(&server->model, part.node, true);
 			}
 			shale_tree_relayout_part(server, part);
 			break;
@@ -329,7 +329,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				return resp_err("%s", refusal);
 			}
 			if (act->ivalue == 1) {
-				shale_core_node_cancel_preselect(&server->model, target.node);
+				shale_node_cancel_preselect(&server->model, target.node);
 				shale_tree_relayout_part(server, target);
 			} else {
 				enum shale_dir dir = (enum shale_dir)(int)act->d1;
@@ -344,7 +344,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			shale_tree_preselect(server, target, NULL, &act->d1);
 			break;
 		case NACT_RATIO:
-			if (!shale_core_node_set_ratio(&server->model, target.id, act->d1)) {
+			if (!shale_node_set_ratio(&server->model, target.id, act->d1)) {
 				return resp_err("node is in no split");
 			}
 			shale_tree_relayout_part(server, target);
@@ -470,12 +470,11 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			struct shale_model *model = &server->model;
-			bool in_split = act->kind == NACT_EQUALIZE
-					    ? shale_core_node_equalize(model, target.id)
-					: act->kind == NACT_BALANCE
-					    ? shale_core_node_balance(model, target.id)
-					    : shale_core_node_flip(model, target.id,
-								   (enum shale_axis)act->ivalue);
+			bool in_split =
+			    act->kind == NACT_EQUALIZE ? shale_node_equalize(model, target.id)
+			    : act->kind == NACT_BALANCE
+				? shale_node_balance(model, target.id)
+				: shale_node_flip(model, target.id, (enum shale_axis)act->ivalue);
 			if (!in_split) {
 				return resp_err("node is in no split");
 			}
@@ -485,8 +484,8 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 		case NACT_CIRCULATE: {
 			shale_id d = shale_focused_subspace(server);
 			if (d != 0) {
-				shale_core_subspace_rotate_windows(
-				    &server->model, d, act->ivalue == CIRCULATE_FORWARD);
+				shale_subspace_rotate_windows(&server->model, d,
+							      act->ivalue == CIRCULATE_FORWARD);
 				shale_tree_relayout_monitor(server,
 							    shale_subspace_monitor(server, d));
 			}
@@ -564,7 +563,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			if (target == 0) {
 				return resp_err("no such subspace");
 			}
-			if (!shale_subspace_focus(server, target)) {
+			if (!shale_focus_subspace(server, target)) {
 				return resp_err("monitor has no output");
 			}
 			target = shale_focused_subspace(server);
@@ -573,7 +572,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 		case SACT_SWAP: {
 			shale_id other = ipc_selector_resolve_subspace_ptr(server, &act->sel);
 			char err[256];
-			if (!shale_subspace_swap(server, target, other, err, sizeof(err))) {
+			if (!shale_swap_subspaces(server, target, other, err, sizeof(err))) {
 				return resp_err("%s", err);
 			}
 			break;
@@ -584,8 +583,8 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 					 ? SHALE_LAYOUT_TREE
 					 : SHALE_LAYOUT_MONOCLE;
 			ipc_value_of(ipc_layouts, act->str, &layout);
-			shale_core_subspace_set_layout(&server->model, target,
-						       (enum shale_core_subspace_layout)layout);
+			shale_subspace_set_layout(&server->model, target,
+						  (enum shale_subspace_layout)layout);
 			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
 			shale_tree_relayout_monitor(server, shale_subspace_monitor(server, target));
 			break;
@@ -754,14 +753,14 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			if (target == 0) {
 				return resp_err("no such monitor");
 			}
-			if (!shale_monitor_focus(server, target)) {
+			if (!shale_focus_monitor(server, target)) {
 				return resp_err("monitor has no output");
 			}
 			m = shale_focused_monitor(server);
 			break;
 		}
 		case MACT_RENAME:
-			shale_monitor_set_name(server, m, act->str);
+			shale_monitor_rename(server, m, act->str);
 			shale_placement_update(server); /* a line can name it now */
 			break;
 		case MACT_ZOOM: {
@@ -825,7 +824,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (scope_d != 0) {
 		d = scope_d;
 	}
-	struct shale_part scope_node = shale_core_subspace_find_root(&server->model, d);
+	struct shale_part scope_node = shale_subspace_find_root(&server->model, d);
 	if (cmd->has_n_sel) {
 		scope_node = ipc_selector_resolve_part(server, &cmd->n_sel);
 		shale_id node_d = shale_part_subspace(server, scope_node);

@@ -21,7 +21,7 @@ void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id work
 }
 
 void shale_workspace_touch(struct shale_model *model, shale_id workspace) {
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		shale_id monitor = model->now.subspaces[shale_id_row(subspace->id)].monitor;
 		if (subspace->workspace == workspace && monitor != 0) {
 			shale_view_touch(model, monitor, workspace, ++model->clock);
@@ -31,12 +31,11 @@ void shale_workspace_touch(struct shale_model *model, shale_id workspace) {
 
 /* A monitor that no line lists has only what the user opens there. That stays, as with "any". */
 static void open_on_unlisted(struct shale_model *model, shale_id id) {
-	struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
-	const struct shale_core_subspace_place *place = &model->now.subspaces[shale_id_row(id)];
+	struct shale_subspace *subspace = shale_subspace_find(model, id);
+	const struct shale_subspace_place *place = &model->now.subspaces[shale_id_row(id)];
 	shale_id monitor = model->now.focus_monitor;
 	if (monitor != 0 && monitor != place->monitor && !place->visible &&
-	    !shale_core_subspace_is_any(subspace) &&
-	    !shale_core_monitor_is_listed(model, monitor)) {
+	    !shale_subspace_is_any(subspace) && !shale_monitor_is_listed(model, monitor)) {
 		subspace->last_monitor = monitor;
 		shale_model_update(model);
 	}
@@ -45,18 +44,18 @@ static void open_on_unlisted(struct shale_model *model, shale_id id) {
 /* The first workspace that no monitor shows, if possible one without a window: what is in it could
  * be private, and the monitor a projector. */
 static shale_id find_hidden(const struct shale_model *model) {
-	const struct shale_core_subspace *best = NULL;
+	const struct shale_subspace *best = NULL;
 	bool best_used = false;
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		bool shown = false, used = false;
-		shale_for_each(struct shale_core_subspace, other, &model->subspaces) {
+		shale_for_each(struct shale_subspace, other, &model->subspaces) {
 			if (other->workspace == subspace->workspace) {
 				shown |= model->now.subspaces[shale_id_row(other->id)].visible;
 			}
 		}
 		shale_for_each(struct shale_window, window, &model->windows) {
-			const struct shale_core_subspace *at =
-			    shale_core_subspace_find(model, window->subspace);
+			const struct shale_subspace *at =
+			    shale_subspace_find(model, window->subspace);
 			used |= at != NULL && at->workspace == subspace->workspace;
 		}
 		if (!shown && (best == NULL || used < best_used ||
@@ -71,11 +70,11 @@ static shale_id find_hidden(const struct shale_model *model) {
 void shale_workspace_fill_blank(struct shale_model *model) {
 	shale_id monitor = model->now.focus_monitor;
 	if (monitor != 0 && model->now.monitors[shale_id_row(monitor)].workspace == 0 &&
-	    !shale_core_monitor_is_listed(model, monitor)) {
+	    !shale_monitor_is_listed(model, monitor)) {
 		shale_id workspace = find_hidden(model);
-		struct shale_core_subspace *subspace = shale_core_subspace_find(
-		    model, shale_core_subspace_find_for(model, &model->now, workspace, monitor));
-		if (subspace != NULL && shale_core_subspace_is_any(subspace)) {
+		struct shale_subspace *subspace = shale_subspace_find(
+		    model, shale_subspace_find_for(model, &model->now, workspace, monitor));
+		if (subspace != NULL && shale_subspace_is_any(subspace)) {
 			subspace->last_monitor = monitor; /* also when it was a guest elsewhere */
 			shale_model_update(model);
 		}
@@ -85,14 +84,14 @@ void shale_workspace_fill_blank(struct shale_model *model) {
 
 bool shale_workspace_show(struct shale_model *model, shale_id id) {
 	shale_id subspace =
-	    shale_core_subspace_find_for(model, &model->now, id, model->now.focus_monitor);
+	    shale_subspace_find_for(model, &model->now, id, model->now.focus_monitor);
 	if (id == 0 || subspace == 0) {
 		return false;
 	}
-	shale_core_subspace_open(model, subspace);
+	shale_subspace_open(model, subspace);
 	open_on_unlisted(model, subspace);
-	struct shale_core_monitor *monitor =
-	    shale_core_monitor_find(model, model->now.subspaces[shale_id_row(subspace)].monitor);
+	struct shale_monitor *monitor =
+	    shale_monitor_find(model, model->now.subspaces[shale_id_row(subspace)].monitor);
 	if (monitor == NULL) {
 		return false;
 	}
@@ -105,29 +104,29 @@ bool shale_workspace_show(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-void shale_core_subspace_open(struct shale_model *model, shale_id id) {
-	struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
-	if (subspace != NULL && shale_core_subspace_is_unopened(subspace)) {
-		subspace->last_monitor = shale_core_monitor_find_newest(model);
+void shale_subspace_open(struct shale_model *model, shale_id id) {
+	struct shale_subspace *subspace = shale_subspace_find(model, id);
+	if (subspace != NULL && shale_subspace_is_unopened(subspace)) {
+		subspace->last_monitor = shale_monitor_find_newest(model);
 		shale_model_update(model);
 	}
 }
 
-shale_id shale_core_subspace_find_for(const struct shale_model *model,
-				      const struct shale_arrangement *arrangement,
-				      shale_id workspace, shale_id monitor) {
-	const struct shale_core_subspace *best = NULL;
+shale_id shale_subspace_find_for(const struct shale_model *model,
+				 const struct shale_arrangement *arrangement, shale_id workspace,
+				 shale_id monitor) {
+	const struct shale_subspace *best = NULL;
 	int best_rank = 0;
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		if (workspace != 0 && subspace->workspace != workspace) {
 			continue;
 		}
-		const struct shale_core_subspace_place *place =
+		const struct shale_subspace_place *place =
 		    &arrangement->subspaces[shale_id_row(subspace->id)];
 		int rank = 4;
 		if (place->monitor != 0 && place->monitor == monitor) {
 			rank = 0;
-		} else if (shale_core_subspace_is_unopened(subspace)) {
+		} else if (shale_subspace_is_unopened(subspace)) {
 			rank = monitor != 0 ? 1 : 5; /* it would open here */
 		} else if (place->visible) {
 			rank = 2;
@@ -145,25 +144,25 @@ shale_id shale_core_subspace_find_for(const struct shale_model *model,
 	return best != NULL ? best->id : 0;
 }
 
-void shale_core_subspace_touch(struct shale_model *model, shale_id id) {
-	const struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+void shale_subspace_touch(struct shale_model *model, shale_id id) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace != NULL && model->now.subspaces[shale_id_row(id)].visible) {
 		shale_view_touch(model, model->now.subspaces[shale_id_row(id)].monitor,
 				 subspace->workspace, ++model->clock);
 	}
 }
 
-bool shale_core_subspace_focus(struct shale_model *model, shale_id id) {
-	const struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+bool shale_subspace_focus(struct shale_model *model, shale_id id) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace == NULL) {
 		return false;
 	}
-	shale_core_subspace_open(model, id);
+	shale_subspace_open(model, id);
 	if (model->now.monitors[shale_id_row(model->now.focus_monitor)].workspace == 0) {
 		open_on_unlisted(model, id);
 	}
-	struct shale_core_monitor *monitor =
-	    shale_core_monitor_find(model, model->now.subspaces[shale_id_row(id)].monitor);
+	struct shale_monitor *monitor =
+	    shale_monitor_find(model, model->now.subspaces[shale_id_row(id)].monitor);
 	if (monitor == NULL) {
 		return false;
 	}
@@ -184,15 +183,15 @@ bool shale_core_subspace_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-shale_id shale_core_subspace_find_home(const struct shale_model *model, shale_id id) {
-	const struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+shale_id shale_subspace_find_home(const struct shale_model *model, shale_id id) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace == NULL || subspace->own_monitor != 0) {
 		return subspace != NULL ? subspace->own_monitor : 0;
 	}
-	if (shale_core_subspace_is_any(subspace)) {
+	if (shale_subspace_is_any(subspace)) {
 		return subspace->last_monitor;
 	}
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (strcmp(monitor->key, subspace->preferences[0]) == 0) {
 			return monitor->id;
 		}
@@ -206,8 +205,8 @@ struct rank {
 };
 
 static struct rank rank_on(const struct shale_model *model, shale_id monitor,
-			   const struct shale_core_subspace *subspace) {
-	return (struct rank){shale_core_subspace_find_home(model, subspace->id) != monitor,
+			   const struct shale_subspace *subspace) {
+	return (struct rank){shale_subspace_find_home(model, subspace->id) != monitor,
 			     subspace->order};
 }
 
@@ -215,16 +214,16 @@ static bool is_before(struct rank a, struct rank b) {
 	return a.guest != b.guest ? b.guest : a.order < b.order;
 }
 
-shale_id shale_core_subspace_next_on(const struct shale_model *model, shale_id monitor,
-				     shale_id after, bool forward) {
-	const struct shale_core_subspace *start = shale_core_subspace_find(model, after);
+shale_id shale_subspace_next_on(const struct shale_model *model, shale_id monitor, shale_id after,
+				bool forward) {
+	const struct shale_subspace *start = shale_subspace_find(model, after);
 	struct rank from = start != NULL ? rank_on(model, monitor, start) : (struct rank){0};
 	struct rank best = {0};
 	shale_id next = 0;
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		shale_id place = model->now.subspaces[shale_id_row(subspace->id)].monitor;
 		if (place == 0) {
-			place = shale_core_subspace_find_home(model, subspace->id);
+			place = shale_subspace_find_home(model, subspace->id);
 		}
 		struct rank rank = rank_on(model, monitor, subspace);
 		if (place != monitor ||
@@ -239,13 +238,13 @@ shale_id shale_core_subspace_next_on(const struct shale_model *model, shale_id m
 	return next;
 }
 
-shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused) {
-	const struct shale_core_subspace *now = shale_core_subspace_find(model, focused);
+shale_id shale_subspace_find_last(const struct shale_model *model, shale_id focused) {
+	const struct shale_subspace *now = shale_subspace_find(model, focused);
 	shale_id last = 0;
 	uint64_t newest = 0;
 	shale_for_each(struct shale_view, view, &model->views) {
-		shale_id subspace = shale_core_subspace_find_for(model, &model->now,
-								 view->workspace, view->monitor);
+		shale_id subspace =
+		    shale_subspace_find_for(model, &model->now, view->workspace, view->monitor);
 		if (view->shown > newest && subspace != 0 &&
 		    model->now.subspaces[shale_id_row(subspace)].monitor != 0 &&
 		    (now == NULL || view->workspace != now->workspace)) {
@@ -256,9 +255,9 @@ shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id
 	return last;
 }
 
-bool shale_core_subspace_set_layout(struct shale_model *model, shale_id id,
-				    enum shale_core_subspace_layout layout) {
-	struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
+			       enum shale_subspace_layout layout) {
+	struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace == NULL || subspace->layout == layout) {
 		return false;
 	}
@@ -267,13 +266,13 @@ bool shale_core_subspace_set_layout(struct shale_model *model, shale_id id,
 	return true;
 }
 
-bool shale_core_subspace_set_settings(struct shale_model *model, shale_id id,
-				      struct shale_core_subspace_settings settings) {
-	struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
+				 struct shale_subspace_settings settings) {
+	struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace == NULL) {
 		return false;
 	}
-	const struct shale_core_subspace_settings *now = &subspace->settings;
+	const struct shale_subspace_settings *now = &subspace->settings;
 	if (now->min_width == settings.min_width && now->min_height == settings.min_height &&
 	    now->min_width_ratio == settings.min_width_ratio &&
 	    now->min_height_ratio == settings.min_height_ratio) {
@@ -284,14 +283,14 @@ bool shale_core_subspace_set_settings(struct shale_model *model, shale_id id,
 	return true;
 }
 
-bool shale_core_subspace_swap(struct shale_model *model, shale_id first, shale_id second) {
-	struct shale_core_subspace *a = shale_core_subspace_find(model, first);
-	struct shale_core_subspace *b = shale_core_subspace_find(model, second);
+bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id second) {
+	struct shale_subspace *a = shale_subspace_find(model, first);
+	struct shale_subspace *b = shale_subspace_find(model, second);
 	if (a == NULL || b == NULL || a == b) {
 		return false;
 	}
-	shale_core_subspace_open(model, first);
-	shale_core_subspace_open(model, second);
+	shale_subspace_open(model, first);
+	shale_subspace_open(model, second);
 	shale_model_store_focus(model);
 	shale_id root = a->root, cell = a->cell;
 	a->root = b->root;

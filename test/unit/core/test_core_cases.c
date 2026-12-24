@@ -1143,7 +1143,7 @@ static struct shale_display display_for(const char *name) {
 }
 
 static shale_id monitor_named(const struct shale_model *model, const char *name) {
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (strcmp(monitor->key, name) == 0) {
 			return monitor->id;
 		}
@@ -1167,11 +1167,10 @@ static shale_id subspace_named(const struct shale_model *model, const char *path
 	if (slash == NULL) {
 		return 0;
 	}
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_workspace *workspace =
 		    shale_workspace_find(model, subspace->workspace);
-		const struct shale_core_monitor *own =
-		    shale_core_monitor_find(model, subspace->own_monitor);
+		const struct shale_monitor *own = shale_monitor_find(model, subspace->own_monitor);
 		const char *best = own != NULL ? own->key : subspace->preferences[0];
 		if (workspace != NULL &&
 		    strncmp(workspace->name, path, (size_t)(slash - path)) == 0 &&
@@ -1193,7 +1192,7 @@ static shale_id window_named(const struct world *world, const char *name) {
 
 /* "e2" is the second empty cell below the node, in tree order. */
 static shale_id find_empty(const struct shale_model *model, shale_id id, int *number) {
-	const struct shale_core_node *node = shale_core_node_find(model, id);
+	const struct shale_node *node = shale_node_find(model, id);
 	if (node == NULL || node->window != 0) {
 		return 0;
 	}
@@ -1229,7 +1228,7 @@ static shale_id part_named(const struct world *world, shale_id root, const char 
 
 static void append_part(const struct world *world, struct shale_part part, char *text,
 			size_t size) {
-	const struct shale_core_node *cell = shale_core_node_find(&world->model, part.node);
+	const struct shale_node *cell = shale_node_find(&world->model, part.node);
 	const char *name = "e";
 	for (int i = 0; i < world->window_count; i++) {
 		if (cell != NULL && world->windows[i] == cell->window) {
@@ -1242,8 +1241,8 @@ static void append_part(const struct world *world, struct shale_part part, char 
 }
 
 static bool plug(struct shale_model *model, struct shale_display display, const char *name) {
-	shale_id id = shale_core_monitor_connect(model, display);
-	return id != 0 && shale_core_monitor_set_key(model, id, name);
+	shale_id id = shale_monitor_connect(model, display);
+	return id != 0 && shale_monitor_set_key(model, id, name);
 }
 
 /* "4.b:secondary,primary" is a line with the key "4.b" for workspace 4. "2=9:primary" has the key 2
@@ -1251,7 +1250,7 @@ static bool plug(struct shale_model *model, struct shale_display display, const 
 static bool configure(struct shale_model *model, const char *name) {
 	enum { LINES_MAX = 32 };
 	char text[512], workspaces[LINES_MAX][8];
-	struct shale_core_subspace_rule rules[LINES_MAX] = {0};
+	struct shale_subspace_rule rules[LINES_MAX] = {0};
 	uint32_t count = 0;
 	for (size_t i = 0; i < sizeof(CONFIGS) / sizeof(CONFIGS[0]); i++) {
 		if (strcmp(CONFIGS[i].name, name) == 0) {
@@ -1268,7 +1267,7 @@ static bool configure(struct shale_model *model, const char *name) {
 	for (char *line = strtok_r(text, " ", &rest); line != NULL;
 	     line = strtok_r(NULL, " ", &rest)) {
 		char *names = strchr(line, ':');
-		struct shale_core_subspace_rule *rule = &rules[count];
+		struct shale_subspace_rule *rule = &rules[count];
 		*names++ = '\0';
 		char *workspace = strchr(line, '=');
 		if (workspace != NULL) {
@@ -1356,7 +1355,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 	shale_id window = window_named(world, words[1]);
 	shale_id other = window_named(world, words[2]);
 	shale_id focused = model->now.focus_subspace;
-	struct shale_core_subspace *subspace = shale_core_subspace_find(model, focused);
+	struct shale_subspace *subspace = shale_subspace_find(model, focused);
 	shale_id root = subspace != NULL ? subspace->root : 0;
 
 	const char *cell_name = window != 0 ? words[2] : words[1];
@@ -1368,19 +1367,19 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "empty") == 0) {
 		owner = shale_window_find(model, other);
 		shale_id beside = owner != NULL ? owner->node : 0;
-		return shale_core_subspace_insert_empty_cell(model, focused, beside,
-							     words[1][0] == 'w') != 0;
+		return shale_subspace_insert_empty_cell(model, focused, beside,
+							words[1][0] == 'w') != 0;
 	}
 	if (strcmp(verb, "split") == 0) {
-		return shale_core_node_split_even(model, part_named(world, root, words[1]),
-						  direction_of(words[2]),
-						  (int)strtol(words[3], NULL, 10));
+		return shale_node_split_even(model, part_named(world, root, words[1]),
+					     direction_of(words[2]),
+					     (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "wait") == 0) {
-		return shale_core_node_set_waiting(model, empty, true);
+		return shale_node_set_waiting(model, empty, true);
 	}
 	if (strcmp(verb, "remove") == 0) {
-		return shale_core_node_remove_empty(model, empty);
+		return shale_node_remove_empty(model, empty);
 	}
 	if (strcmp(verb, "open") == 0) {
 		struct shale_opening opening = {.subspace = subspace_named(model, words[2]),
@@ -1415,29 +1414,28 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "preselect") == 0) {
 		if (strcmp(words[2], "cancel") == 0) {
-			return shale_core_node_cancel_preselect(model, cell != 0 ? cell : empty);
+			return shale_node_cancel_preselect(model, cell != 0 ? cell : empty);
 		}
-		return shale_core_node_preselect(model, cell != 0 ? cell : empty,
-						 direction_of(words[2]), strtod(words[3], NULL));
+		return shale_node_preselect(model, cell != 0 ? cell : empty, direction_of(words[2]),
+					    strtod(words[3], NULL));
 	}
 	if (strcmp(verb, "resize") == 0) {
-		return shale_core_node_move_edge(
-		    model,
-		    shale_core_node_find_edge(model, cell != 0 ? cell : empty,
-					      direction_of(words[2]), 0),
-		    (int)strtol(words[3], NULL, 10));
+		return shale_node_move_edge(model,
+					    shale_node_find_edge(model, cell != 0 ? cell : empty,
+								 direction_of(words[2]), 0),
+					    (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "ratio") == 0) {
-		return shale_core_node_set_ratio(model, part_named(world, root, words[1]),
-						 strtod(words[2], NULL));
+		return shale_node_set_ratio(model, part_named(world, root, words[1]),
+					    strtod(words[2], NULL));
 	}
 	if (strcmp(verb, "choose") == 0) {
-		return shale_core_node_choose(model, part_named(world, root, words[1]));
+		return shale_node_choose(model, part_named(world, root, words[1]));
 	}
 	if (strcmp(verb, "parts") == 0) { /* the leaves, in order */
 		char text[64] = "";
 		struct shale_part part = {0};
-		while ((part = shale_core_subspace_next_part(model, focused, part.id)).id != 0) {
+		while ((part = shale_subspace_next_part(model, focused, part.id)).id != 0) {
 			bool found = shale_part_find(model, part.id).kind == part.kind;
 			append_part(world, found ? part : (struct shale_part){0}, text,
 				    sizeof(text));
@@ -1446,24 +1444,23 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "chosen") == 0) {
 		char text[64] = "";
-		append_part(world, shale_core_subspace_find_chosen(model, focused), text,
-			    sizeof(text));
+		append_part(world, shale_subspace_find_chosen(model, focused), text, sizeof(text));
 		return strcmp(text, words[1]) == 0;
 	}
 	if (strcmp(verb, "flip-at") == 0) {
-		return shale_core_node_flip(model, part_named(world, root, words[1]),
-					    words[2][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+		return shale_node_flip(model, part_named(world, root, words[1]),
+				       words[2][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 	}
 	if (subspace != NULL && strcmp(verb, "minimum") == 0) {
-		struct shale_core_subspace_settings settings = subspace->settings;
+		struct shale_subspace_settings settings = subspace->settings;
 		sscanf(words[1], "%dx%d", &settings.min_width, &settings.min_height);
 		sscanf(words[2], "%lfx%lf", &settings.min_width_ratio, &settings.min_height_ratio);
-		return shale_core_subspace_set_settings(model, focused, settings);
+		return shale_subspace_set_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "next-box") == 0) {
 		struct shale_box box;
 		char text[32] = "floats";
-		if (shale_core_subspace_find_next_box(model, focused, &box)) {
+		if (shale_subspace_find_next_box(model, focused, &box)) {
 			snprintf(text, sizeof(text), "%d,%d %dx%d", box.x, box.y, box.width,
 				 box.height);
 		}
@@ -1473,33 +1470,33 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return strcmp(text, want) == 0;
 	}
 	if (strcmp(verb, "rotate") == 0) {
-		return shale_core_node_rotate(model, root, (int)strtol(words[1], NULL, 10));
+		return shale_node_rotate(model, root, (int)strtol(words[1], NULL, 10));
 	}
 	if (strcmp(verb, "flip") == 0) {
-		return shale_core_node_flip(model, root,
-					    words[1][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+		return shale_node_flip(model, root,
+				       words[1][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 	}
 	if (strcmp(verb, "balance") == 0) {
-		return shale_core_node_balance(
+		return shale_node_balance(
 		    model, words[1][0] != 0 ? part_named(world, root, words[1]) : root);
 	}
 	if (strcmp(verb, "equalize") == 0) {
-		return shale_core_node_equalize(
+		return shale_node_equalize(
 		    model, words[1][0] != 0 ? part_named(world, root, words[1]) : root);
 	}
 	if (strcmp(verb, "circulate") == 0) {
-		return shale_core_subspace_rotate_windows(model, focused, words[1][0] == 'f');
+		return shale_subspace_rotate_windows(model, focused, words[1][0] == 'f');
 	}
 	if (strcmp(verb, "swap") == 0 && (other == 0 || window == 0)) {
-		return shale_core_node_swap(model, part_named(world, root, words[1]),
-					    part_named(world, root, words[2]));
+		return shale_node_swap(model, part_named(world, root, words[1]),
+				       part_named(world, root, words[2]));
 	}
 	if (strcmp(verb, "swap") == 0) {
 		return shale_window_swap(model, window, other);
 	}
 	if (strcmp(verb, "swap-subspaces") == 0) {
-		return shale_core_subspace_swap(model, subspace_named(model, words[1]),
-						subspace_named(model, words[2]));
+		return shale_subspace_swap(model, subspace_named(model, words[1]),
+					   subspace_named(model, words[2]));
 	}
 	if (strcmp(verb, "next-to") == 0) {
 		owner = shale_window_find(model, other);
@@ -1515,9 +1512,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "send") == 0) {
 		shale_id target = subspace_named(model, words[2]);
 		if (target == 0) {
-			target = shale_core_subspace_find_for(model, &model->now,
-							      workspace_named(model, words[2]),
-							      model->now.focus_monitor);
+			target = shale_subspace_find_for(model, &model->now,
+							 workspace_named(model, words[2]),
+							 model->now.focus_monitor);
 		}
 		return shale_window_move_to_subspace(model, window, target);
 	}
@@ -1525,7 +1522,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_workspace_show(model, workspace_named(model, words[1]));
 	}
 	if (strcmp(verb, "go") == 0) {
-		return shale_core_subspace_focus(model, subspace_named(model, words[1]));
+		return shale_subspace_focus(model, subspace_named(model, words[1]));
 	}
 	if (strcmp(verb, "last") == 0) {
 		const struct shale_window *focus = shale_window_find(model, model->now.focus);
@@ -1534,7 +1531,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return last != NULL && last->id == window;
 	}
 	if (strcmp(verb, "monitor") == 0) {
-		return shale_core_monitor_focus(model, monitor_named(model, words[1]));
+		return shale_monitor_focus(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "float") == 0 || strcmp(verb, "tile") == 0 ||
 	    strcmp(verb, "pseudo") == 0 || strcmp(verb, "scratch") == 0) {
@@ -1558,13 +1555,13 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_window_set_hidden(model, window, words[2][0] == '\0');
 	}
 	if (strcmp(verb, "primary") == 0) {
-		return shale_core_monitor_set_primary(model, monitor_named(model, words[1]));
+		return shale_monitor_set_primary(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "hide") == 0) {
 		return shale_window_hide_scratch(model, window);
 	}
 	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0) {
-		return shale_core_subspace_set_layout(
+		return shale_subspace_set_layout(
 		    model, focused, verb[0] == 'm' ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
 	}
 	if (strcmp(verb, "box") == 0) {
@@ -1579,7 +1576,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return configure(model, words[1]);
 	}
 	if (strcmp(verb, "unplug") == 0) {
-		return shale_core_monitor_disconnect(model, monitor_named(model, words[1]));
+		return shale_monitor_disconnect(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "plug") == 0) {
 		struct shale_display display = display_for(words[1]);
@@ -1643,8 +1640,8 @@ static const char *list_empty(const struct shale_model *model, shale_id root, co
 		struct shale_box box = model->now.nodes[shale_id_row(id)].box;
 		char part[64];
 		snprintf(part, sizeof(part), "%s%s%d,%d %dx%d", before,
-			 shale_core_node_find(model, id)->waits ? "+" : "-", box.x, box.y,
-			 box.width, box.height);
+			 shale_node_find(model, id)->waits ? "+" : "-", box.x, box.y, box.width,
+			 box.height);
 		append(text, size, part);
 		before = ", ";
 	}
@@ -1654,7 +1651,7 @@ static void describe(const struct world *world, char *text, size_t size) {
 	const struct shale_model *model = &world->model;
 	const char *before = "";
 	text[0] = '\0';
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (!monitor->connected) {
 			continue;
 		}
@@ -1682,8 +1679,8 @@ static void describe(const struct world *world, char *text, size_t size) {
 			append(text, size, part);
 			before = ", ";
 		}
-		shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
-			const struct shale_core_subspace_place *place =
+		shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+			const struct shale_subspace_place *place =
 			    &model->now.subspaces[shale_id_row(subspace->id)];
 			if (place->visible && place->monitor == monitor->id && place->takes_space) {
 				before = list_empty(model, subspace->root, before, text, size);
@@ -1727,17 +1724,17 @@ static bool check_limits(void) {
 	text[SHALE_IDENTITY_SIZE] = '\0';
 	shale_model_init(&model);
 	struct shale_display display = {text, "DP-1", {0, 0, 100, 100}, {0, 0, 100, 100}, true};
-	bool passed = shale_core_monitor_connect(&model, display) == 0;
+	bool passed = shale_monitor_connect(&model, display) == 0;
 	display.identity = text + 1;
-	passed = passed && shale_core_monitor_connect(&model, display) != 0;
+	passed = passed && shale_monitor_connect(&model, display) != 0;
 	display.identity = text + 2;
-	shale_id monitor = shale_core_monitor_connect(&model, display);
-	passed = passed && monitor != 0 && !shale_core_monitor_set_key(&model, monitor, NULL);
-	passed = passed && !shale_core_monitor_set_key(&model, monitor, "any");
+	shale_id monitor = shale_monitor_connect(&model, display);
+	passed = passed && monitor != 0 && !shale_monitor_set_key(&model, monitor, NULL);
+	passed = passed && !shale_monitor_set_key(&model, monitor, "any");
 
 	const char *longest = text + SHALE_IDENTITY_SIZE - 63, *longer = longest - 1;
-	const struct shale_core_subspace_rule good = {longest, longest, {longest}, false};
-	const struct shale_core_subspace_rule wrong[][2] = {
+	const struct shale_subspace_rule good = {longest, longest, {longest}, false};
+	const struct shale_subspace_rule wrong[][2] = {
 	    {good, {longer, "1", {"a"}, false}}, {good, {"1", longer, {"a"}, false}},
 	    {good, {"1", "1", {longer}, false}}, {good, {"1", "1", {NULL}, false}},
 	    {good, {NULL, "1", {"a"}, false}},	 {good, good},
@@ -1748,7 +1745,7 @@ static bool check_limits(void) {
 		passed = passed && !shale_model_configure(&model, wrong[i], 2);
 	}
 	int subspaces = 0;
-	shale_for_each(struct shale_core_subspace, subspace, &model.subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model.subspaces) {
 		subspaces++;
 	}
 	passed = passed && subspaces == 1;
@@ -1760,7 +1757,7 @@ static bool check_limits(void) {
 	passed = passed && shale_table_add(&model.nodes) == NULL;
 	shale_table_remove(&model.nodes, first);
 	passed = passed && shale_table_add(&model.nodes) != NULL;
-	passed = passed && shale_core_node_find(&model, first) == NULL;
+	passed = passed && shale_node_find(&model, first) == NULL;
 	shale_model_finish(&model);
 	if (!passed) {
 		printf("FAIL limits\n");
@@ -1858,13 +1855,13 @@ static const struct test_case PLACE_CASES[] = {
 static bool is_order(const struct shale_model *model, char words[5][16]) {
 	int count = 0;
 	shale_id id = 0;
-	while ((id = shale_core_monitor_next(model, id, true)) != 0) {
+	while ((id = shale_monitor_next(model, id, true)) != 0) {
 		count++;
 		if (count > 4 || monitor_named(model, words[count]) != id) {
 			return false;
 		}
 	}
-	while ((id = shale_core_monitor_next(model, id, false)) != 0) {
+	while ((id = shale_monitor_next(model, id, false)) != 0) {
 		if (count == 0 || monitor_named(model, words[count]) != id) {
 			return false;
 		}
@@ -1877,13 +1874,13 @@ static bool is_order(const struct shale_model *model, char words[5][16]) {
 static bool has_subspaces(const struct shale_model *model, char words[5][16]) {
 	shale_id monitor = monitor_named(model, words[1]), id = 0;
 	int count = 1;
-	while ((id = shale_core_subspace_next_on(model, monitor, id, true)) != 0) {
+	while ((id = shale_subspace_next_on(model, monitor, id, true)) != 0) {
 		count++;
 		if (count > 4 || subspace_named(model, words[count]) != id) {
 			return false;
 		}
 	}
-	while ((id = shale_core_subspace_next_on(model, monitor, id, false)) != 0) {
+	while ((id = shale_subspace_next_on(model, monitor, id, false)) != 0) {
 		if (count == 1 || subspace_named(model, words[count]) != id) {
 			return false;
 		}
@@ -1900,7 +1897,7 @@ static bool run_place_step(const struct world *world, char words[5][16], bool *a
 		*answer = model->now.monitors[shale_id_row(monitor)].subspace ==
 			  subspace_named(model, words[2]);
 	} else if (strcmp(words[0], "home") == 0) {
-		*answer = shale_core_subspace_find_home(model, subspace_named(model, words[1])) ==
+		*answer = shale_subspace_find_home(model, subspace_named(model, words[1])) ==
 			  monitor_named(model, words[2]);
 	} else if (strcmp(words[0], "seen") == 0) {
 		*answer = shale_window_find_subspace(model, window_named(world, words[1])) ==
@@ -1922,16 +1919,16 @@ static bool check_names(void) {
 	longer[SHALE_NAME_SIZE] = '\0';
 	struct shale_model model;
 	shale_model_init(&model);
-	shale_id id = shale_core_monitor_connect(&model, DISPLAYS[0]);
-	const struct shale_core_monitor *monitor = shale_core_monitor_find(&model, id);
+	shale_id id = shale_monitor_connect(&model, DISPLAYS[0]);
+	const struct shale_monitor *monitor = shale_monitor_find(&model, id);
 	const char *port = DISPLAYS[0].port;
-	bool passed = strcmp(shale_core_monitor_name(monitor), port) == 0;
-	passed = passed && !shale_core_monitor_set_name(&model, id, longer);
-	passed = passed && strcmp(shale_core_monitor_name(monitor), port) == 0;
-	passed = passed && shale_core_monitor_set_name(&model, id, longer + 1);
-	passed = passed && strcmp(shale_core_monitor_name(monitor), longer + 1) == 0;
-	passed = passed && shale_core_monitor_set_name(&model, id, "");
-	passed = passed && strcmp(shale_core_monitor_name(monitor), port) == 0;
+	bool passed = strcmp(shale_monitor_name(monitor), port) == 0;
+	passed = passed && !shale_monitor_set_name(&model, id, longer);
+	passed = passed && strcmp(shale_monitor_name(monitor), port) == 0;
+	passed = passed && shale_monitor_set_name(&model, id, longer + 1);
+	passed = passed && strcmp(shale_monitor_name(monitor), longer + 1) == 0;
+	passed = passed && shale_monitor_set_name(&model, id, "");
+	passed = passed && strcmp(shale_monitor_name(monitor), port) == 0;
 	shale_model_finish(&model);
 	if (!passed) {
 		printf("FAIL names\n");

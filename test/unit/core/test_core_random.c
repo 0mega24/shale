@@ -74,10 +74,10 @@ static bool overlap(struct shale_box a, struct shale_box b) {
 }
 
 /* Returns the number of cells in or below the node, and counts the splits. */
-static int check_tree(const struct shale_model *model, const struct shale_core_node *node,
+static int check_tree(const struct shale_model *model, const struct shale_node *node,
 		      shale_id subspace, int *splits) {
 	CHECK(node != NULL && node->share > 0);
-	const struct shale_core_node_place *place = &model->now.nodes[shale_id_row(node->id)];
+	const struct shale_node_place *place = &model->now.nodes[shale_id_row(node->id)];
 	if (node->preselected && place->cells > 0 && place->box.width > 1 &&
 	    place->box.height > 1) {
 		CHECK(place->preselection.width > 0 && place->preselection.height > 0);
@@ -98,8 +98,7 @@ static int check_tree(const struct shale_model *model, const struct shale_core_n
 	int cells = 0, children = 0, end = 0;
 	double shares = 0;
 	shale_for_each_child(child, model, node) {
-		const struct shale_core_node_place *part =
-		    &model->now.nodes[shale_id_row(child->id)];
+		const struct shale_node_place *part = &model->now.nodes[shale_id_row(child->id)];
 		CHECK(child->parent == node->id);
 		cells += check_tree(model, child, subspace, splits);
 		shares += child->share;
@@ -138,7 +137,7 @@ static void check_windows(const struct shale_model *model) {
 		bool has_cell_mode =
 		    window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
 		CHECK(scratch ? window->subspace == 0
-			      : shale_core_subspace_find(model, window->subspace) != NULL);
+			      : shale_subspace_find(model, window->subspace) != NULL);
 		CHECK(!has_cell_mode || window->node != 0);
 		CHECK(!window->sticky || window->mode == SHALE_WINDOW_FLOATING);
 		CHECK(!scratch || (window->node == 0 && window->fullscreen == 0));
@@ -154,8 +153,7 @@ static void check_windows(const struct shale_model *model) {
 			continue;
 		}
 		CHECK(place->box.width > 0 && place->box.height > 0);
-		const struct shale_core_monitor *monitor =
-		    shale_core_monitor_find(model, place->monitor);
+		const struct shale_monitor *monitor = shale_monitor_find(model, place->monitor);
 		shale_id cover = model->now.monitors[shale_id_row(monitor->id)].cover;
 		CHECK(place->covered ==
 		      (cover != 0 && !is_dialog_of(model, window, cover) && !scratch));
@@ -182,21 +180,21 @@ static void check_windows(const struct shale_model *model) {
 }
 
 /* Its line starts with "any", so it has no monitor of its own. */
-static bool is_any(const struct shale_core_subspace *subspace) {
+static bool is_any(const struct shale_subspace *subspace) {
 	return subspace->own_monitor == 0 && strcmp(subspace->preferences[0], "any") == 0;
 }
 
-static bool is_unopened(const struct shale_core_subspace *subspace) {
+static bool is_unopened(const struct shale_subspace *subspace) {
 	return subspace->last_monitor == 0 && is_any(subspace);
 }
 
 /* Does the line of the subspace have a connected monitor? */
-static bool line_fits(const struct shale_model *model, const struct shale_core_subspace *subspace) {
+static bool line_fits(const struct shale_model *model, const struct shale_subspace *subspace) {
 	bool any = false;
 	for (int i = 0; i < subspace->preference_count; i++) {
 		any |= strcmp(subspace->preferences[i], "any") == 0;
 	}
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		bool fits = (any && !is_unopened(subspace)) || subspace->own_monitor == monitor->id;
 		for (int i = 0; i < subspace->preference_count; i++) {
 			fits |= strcmp(monitor->key, subspace->preferences[i]) == 0;
@@ -211,20 +209,20 @@ static bool line_fits(const struct shale_model *model, const struct shale_core_s
 /* Without a line that has a connected monitor, each subspace in use is on some monitor. */
 static void check_places(const struct shale_model *model) {
 	bool connected = false, fits = false, blank = true;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		connected |= monitor->connected;
 		blank &= model->now.monitors[shale_id_row(monitor->id)].workspace == 0;
 	}
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
-		const struct shale_core_monitor *opened =
-		    shale_core_monitor_find(model, subspace->last_monitor);
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		const struct shale_monitor *opened =
+		    shale_monitor_find(model, subspace->last_monitor);
 		bool guest = !is_any(subspace) && opened != NULL && opened->connected;
 		fits |= !guest && line_fits(model, subspace);
 		guests += guest;
 	}
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
-		const struct shale_core_monitor *opened =
-		    shale_core_monitor_find(model, subspace->last_monitor);
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		const struct shale_monitor *opened =
+		    shale_monitor_find(model, subspace->last_monitor);
 		shale_id monitor = model->now.subspaces[shale_id_row(subspace->id)].monitor;
 		bool here = opened != NULL && opened->connected;
 		bool can_show = here || line_fits(model, subspace) ||
@@ -238,14 +236,14 @@ static void check_places(const struct shale_model *model) {
 	}
 }
 
-/* Down from a part, the leaves are those of shale_core_subspace_next_part, in its order. Returns
+/* Down from a part, the leaves are those of shale_subspace_next_part, in its order. Returns
  * the last one. The box of a split goes round those of its sides. */
 static shale_id check_parts(const struct shale_model *model, shale_id subspace,
 			    struct shale_part part, shale_id last) {
 	CHECK(shale_part_find(model, part.id).kind == part.kind);
 	CHECK(shale_part_find_subspace(model, part) == subspace);
 	if (part.kind != SHALE_PART_SPLIT) {
-		CHECK(shale_core_subspace_next_part(model, subspace, last).id == part.id);
+		CHECK(shale_subspace_next_part(model, subspace, last).id == part.id);
 		return part.id;
 	}
 	struct shale_part child;
@@ -264,17 +262,16 @@ static shale_id check_parts(const struct shale_model *model, shale_id subspace,
 static void check_subspaces(const struct shale_model *model) {
 	int cells = 0, windows_with_cell = 0, nodes = 0, splits = 0;
 	long empty_before = empty_cells;
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		CHECK(!is_unopened(subspace) || subspace->root == 0);
 		CHECK(shale_workspace_find(model, subspace->workspace) != NULL);
 		if (step % 4 == 0) { /* it is slow with sanitizers */
-			struct shale_part top = shale_core_subspace_find_root(model, subspace->id);
+			struct shale_part top = shale_subspace_find_root(model, subspace->id);
 			shale_id last = top.id != 0 ? check_parts(model, subspace->id, top, 0) : 0;
-			CHECK(shale_core_subspace_next_part(model, subspace->id, last).id == 0);
+			CHECK(shale_subspace_next_part(model, subspace->id, last).id == 0);
 		}
 		if (subspace->root != 0) {
-			const struct shale_core_node *root =
-			    shale_core_node_find(model, subspace->root);
+			const struct shale_node *root = shale_node_find(model, subspace->root);
 			CHECK(root != NULL && root->parent == 0);
 			cells += check_tree(model, root, subspace->id, &splits);
 		}
@@ -282,7 +279,7 @@ static void check_subspaces(const struct shale_model *model) {
 	shale_for_each(struct shale_window, window, &model->windows) {
 		windows_with_cell += window->node != 0;
 	}
-	shale_for_each(struct shale_core_node, node, &model->nodes) {
+	shale_for_each(struct shale_node, node, &model->nodes) {
 		nodes++;
 	}
 	CHECK(cells == windows_with_cell + empty_cells - empty_before);
@@ -292,19 +289,18 @@ static void check_subspaces(const struct shale_model *model) {
 static void check_focus(const struct shale_model *model) {
 	const struct shale_arrangement *now = &model->now;
 	bool connected = false;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		connected |= monitor->connected;
 		int used = 0;
-		shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
-			const struct shale_core_subspace_place *place =
+		shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+			const struct shale_subspace_place *place =
 			    &now->subspaces[shale_id_row(subspace->id)];
 			used +=
 			    place->visible && place->monitor == monitor->id && subspace->root != 0;
 		}
 		shared_monitors += used > 1;
-		const struct shale_core_monitor_place *shown =
-		    &now->monitors[shale_id_row(monitor->id)];
-		const struct shale_core_subspace_place *target =
+		const struct shale_monitor_place *shown = &now->monitors[shale_id_row(monitor->id)];
+		const struct shale_subspace_place *target =
 		    &now->subspaces[shale_id_row(shown->subspace)];
 		if (monitor->connected) {
 			CHECK((shown->subspace != 0) == (shown->workspace != 0));
@@ -315,8 +311,8 @@ static void check_focus(const struct shale_model *model) {
 		}
 	}
 	CHECK((now->focus_monitor != 0) == connected);
-	const struct shale_core_monitor_place *last =
-	    &now->monitors[shale_id_row(shale_core_monitor_find_newest(model))];
+	const struct shale_monitor_place *last =
+	    &now->monitors[shale_id_row(shale_monitor_find_newest(model))];
 	/* A connected one can be blank. */
 	CHECK(last->subspace == now->focus_subspace || (connected && last->workspace == 0));
 	if (now->focus != 0) {
@@ -399,17 +395,17 @@ static bool same_picture(const struct picture *a, const struct picture *b) {
 	return a->size == b->size && memcmp(a->bytes, b->bytes, a->size) == 0;
 }
 
-static struct shale_display display_of(const struct shale_core_monitor *monitor) {
+static struct shale_display display_of(const struct shale_monitor *monitor) {
 	return (struct shale_display){monitor->identity, monitor->port, monitor->box, monitor->area,
 				      monitor->external};
 }
 
 static void toggle_monitor(struct shale_model *model, shale_id id) {
-	const struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+	const struct shale_monitor *monitor = shale_monitor_find(model, id);
 	if (monitor->connected) {
-		CHECK(shale_core_monitor_disconnect(model, id));
+		CHECK(shale_monitor_disconnect(model, id));
 	} else {
-		CHECK(shale_core_monitor_connect(model, display_of(monitor)) == id);
+		CHECK(shale_monitor_connect(model, display_of(monitor)) == id);
 	}
 }
 
@@ -418,28 +414,28 @@ static void check_round_trip(struct shale_model *model) {
 	static struct picture before, after;
 	bool connected[MONITORS_MAX] = {false};
 	take_picture(model, &before);
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		connected[shale_id_row(monitor->id)] = monitor->connected;
 	}
 	for (int i = 0; i < 12; i++) {
 		toggle_monitor(model, pick(&model->monitors));
 		check_model(model);
 	}
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (monitor->connected) {
 			toggle_monitor(model, monitor->id);
 		}
 	}
 	check_model(model);
 	for (int left = 200; left > 0; left--) {
-		const struct shale_core_monitor *monitor =
-		    shale_core_monitor_find(model, pick(&model->monitors));
+		const struct shale_monitor *monitor =
+		    shale_monitor_find(model, pick(&model->monitors));
 		if (!monitor->connected && connected[shale_id_row(monitor->id)]) {
 			toggle_monitor(model, monitor->id);
 			check_model(model);
 		}
 	}
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (monitor->connected != connected[shale_id_row(monitor->id)]) {
 			toggle_monitor(model, monitor->id);
 		}
@@ -453,13 +449,13 @@ static void add_monitor(struct shale_model *model, const char *name, struct shal
 	struct shale_display display = {name, name, box, box, strcmp(name, "laptop") != 0};
 	display.area.y += 30;
 	display.area.height -= 30;
-	CHECK(shale_core_monitor_set_key(model, shale_core_monitor_connect(model, display), name));
+	CHECK(shale_monitor_set_key(model, shale_monitor_connect(model, display), name));
 }
 
 enum { LINES_MAX = 40 };
 
 struct config {
-	struct shale_core_subspace_rule lines[LINES_MAX];
+	struct shale_subspace_rule lines[LINES_MAX];
 	uint32_t count;
 };
 
@@ -469,7 +465,7 @@ static bool reloaded;
 static void add_line(const char *key, const char *first, const char *second, bool each) {
 	static const char *const names[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
 	config.lines[config.count++] =
-	    (struct shale_core_subspace_rule){key, names[key[0] - '0'], {first, second}, each};
+	    (struct shale_subspace_rule){key, names[key[0] - '0'], {first, second}, each};
 }
 
 /* The two real layouts: workspaces that span the monitors, and workspaces that divide them. */
@@ -521,8 +517,7 @@ static int window_count(const struct shale_model *model) {
 }
 
 static struct shale_box random_box(const struct shale_model *model) {
-	const struct shale_core_monitor *monitor =
-	    shale_core_monitor_find(model, pick(&model->monitors));
+	const struct shale_monitor *monitor = shale_monitor_find(model, pick(&model->monitors));
 	return (struct shale_box){monitor->area.x + below(4000) - 500, below(3000) - 500,
 				  1 + below(5000), 1 + below(3000)};
 }
@@ -532,11 +527,11 @@ static enum shale_window_mode random_mode(void) {
 }
 
 static shale_id node_subspace(const struct shale_model *model, shale_id id) {
-	const struct shale_core_node *node = shale_core_node_find(model, id);
+	const struct shale_node *node = shale_node_find(model, id);
 	while (node != NULL && node->parent != 0) {
-		node = shale_core_node_find(model, node->parent);
+		node = shale_node_find(model, node->parent);
 	}
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		if (node != NULL && subspace->root == node->id) {
 			return subspace->id;
 		}
@@ -549,7 +544,7 @@ static void check_next_box(struct shale_model *model, shale_id subspace) {
 	static struct picture before, after;
 	struct shale_box box;
 	take_picture(model, &before);
-	bool tiled = shale_core_subspace_find_next_box(model, subspace, &box);
+	bool tiled = shale_subspace_find_next_box(model, subspace, &box);
 	take_picture(model, &after);
 	CHECK(same_picture(&before, &after));
 	shale_id id = shale_window_open(
@@ -564,45 +559,45 @@ static void change_cell(struct shale_model *model) {
 	shale_id subspace = pick(&model->subspaces);
 	switch (below(12)) {
 	case 8:
-		CHECK(!shale_core_node_choose(model, node) ||
-		      shale_core_subspace_find_cell(model, node_subspace(model, node)) == node);
+		CHECK(!shale_node_choose(model, node) ||
+		      shale_subspace_find_cell(model, node_subspace(model, node)) == node);
 		break;
 	case 9:
-		shale_core_node_set_ratio(model, node, below(101) / 100.0);
+		shale_node_set_ratio(model, node, below(101) / 100.0);
 		break;
 	case 10:
-		shale_core_subspace_set_settings(
-		    model, subspace,
-		    (struct shale_core_subspace_settings){below(200), below(200), below(40) / 100.0,
-							  below(40) / 100.0});
+		shale_subspace_set_settings(model, subspace,
+					    (struct shale_subspace_settings){below(200), below(200),
+									     below(40) / 100.0,
+									     below(40) / 100.0});
 		break;
 	case 11:
 		check_next_box(model, subspace);
 		break;
 	case 6:
-		shale_core_node_preselect(model, node, (enum shale_direction)below(4),
-					  below(101) / 100.0);
+		shale_node_preselect(model, node, (enum shale_direction)below(4),
+				     below(101) / 100.0);
 		break;
 	case 7:
-		shale_core_node_cancel_preselect(model, node);
+		shale_node_cancel_preselect(model, node);
 		break;
 	case 0:
-		shale_core_subspace_insert_empty_cell(model, subspace, 0, below(2) == 0);
+		shale_subspace_insert_empty_cell(model, subspace, 0, below(2) == 0);
 		break;
 	case 1:
-		shale_core_subspace_insert_empty_cell(model, subspace, node, below(2) == 0);
+		shale_subspace_insert_empty_cell(model, subspace, node, below(2) == 0);
 		break;
 	case 2:
-		shale_core_node_split_even(model, node, (enum shale_direction)below(4), below(5));
+		shale_node_split_even(model, node, (enum shale_direction)below(4), below(5));
 		break;
 	case 3:
-		shale_core_node_set_waiting(model, node, below(2) == 0);
+		shale_node_set_waiting(model, node, below(2) == 0);
 		break;
 	case 4:
-		shale_core_node_swap(model, pick(&model->nodes), node);
+		shale_node_swap(model, pick(&model->nodes), node);
 		break;
 	default:
-		shale_core_node_remove_empty(model, node);
+		shale_node_remove_empty(model, node);
 		break;
 	}
 }
@@ -621,7 +616,7 @@ static void reload(struct shale_model *model) {
 	}
 	struct config changed = {0};
 	for (uint32_t i = 0; i < config.count; i++) {
-		struct shale_core_subspace_rule line = config.lines[i];
+		struct shale_subspace_rule line = config.lines[i];
 		if (below(8) == 0) {
 			line.preferences[below(2)] = names[below(6)];
 		}
@@ -632,7 +627,7 @@ static void reload(struct shale_model *model) {
 		changed.lines[changed.count - 1] = changed.lines[place];
 		changed.lines[place] = line;
 		if (below(4) > 0) { /* most lines stay in order */
-			struct shale_core_subspace_rule other = changed.lines[changed.count - 1];
+			struct shale_subspace_rule other = changed.lines[changed.count - 1];
 			changed.lines[changed.count - 1] = changed.lines[place];
 			changed.lines[place] = other;
 		}
@@ -656,50 +651,50 @@ static void add_unknown_monitor(struct shale_model *model) {
 	static const char *const ports[MONITORS_MAX] = {"P0", "P1", "P2", "P3",
 							"P4", "P5", "P6", "P7"};
 	int count = 0;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		count++;
 	}
 	if (count < MONITORS_MAX) {
 		struct shale_box box = {count * 10000, 0, 1000 + below(2000), 1000 + below(2000)};
-		CHECK(shale_core_monitor_connect(
-		    model,
-		    (struct shale_display){ports[count], ports[count], box, box, below(2) == 0}));
+		CHECK(
+		    shale_monitor_connect(model, (struct shale_display){ports[count], ports[count],
+									box, box, below(2) == 0}));
 	}
 }
 
 static void change_subspace(struct shale_model *model, shale_id window) {
-	const struct shale_core_subspace *subspace =
-	    shale_core_subspace_find(model, shale_window_find(model, window)->subspace);
+	const struct shale_subspace *subspace =
+	    shale_subspace_find(model, shale_window_find(model, window)->subspace);
 	if (subspace == NULL) {
 		return;
 	}
 	switch (below(9)) {
 	case 6:
 	case 7:
-		shale_core_subspace_set_layout(model, subspace->id,
-					       below(3) ? SHALE_LAYOUT_TREE : SHALE_LAYOUT_MONOCLE);
+		shale_subspace_set_layout(model, subspace->id,
+					  below(3) ? SHALE_LAYOUT_TREE : SHALE_LAYOUT_MONOCLE);
 		break;
 	case 0:
-		shale_core_node_rotate(model, subspace->root, 90 * (1 + below(3)));
+		shale_node_rotate(model, subspace->root, 90 * (1 + below(3)));
 		break;
 	case 1:
-		shale_core_node_flip(model, subspace->root,
-				     below(2) ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+		shale_node_flip(model, subspace->root,
+				below(2) ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 		break;
 	case 2:
-		shale_core_node_equalize(model, subspace->root);
+		shale_node_equalize(model, subspace->root);
 		break;
 	case 3:
-		shale_core_node_balance(model, subspace->root);
+		shale_node_balance(model, subspace->root);
 		break;
 	case 4:
-		shale_core_subspace_rotate_windows(model, subspace->id, below(2) == 0);
+		shale_subspace_rotate_windows(model, subspace->id, below(2) == 0);
 		break;
 	case 5:
-		shale_core_subspace_focus(model, pick(&model->subspaces));
+		shale_subspace_focus(model, pick(&model->subspaces));
 		break;
 	default:
-		shale_core_subspace_swap(model, subspace->id, pick(&model->subspaces));
+		shale_subspace_swap(model, subspace->id, pick(&model->subspaces));
 		break;
 	}
 }
@@ -738,11 +733,11 @@ static void change_window(struct shale_model *model, shale_id window) {
 		break;
 	case 5:
 	case 6:
-		shale_core_node_move_edge(
-		    model,
-		    shale_core_node_find_edge(model, shale_window_find(model, window)->node,
-					      direction, 0),
-		    below(800) - 400);
+		shale_node_move_edge(model,
+				     shale_node_find_edge(model,
+							  shale_window_find(model, window)->node,
+							  direction, 0),
+				     below(800) - 400);
 		break;
 	case 7:
 		shale_window_move_next_to(model, window, pick(&model->nodes));
@@ -784,9 +779,9 @@ static int random_step(struct shale_model *model) {
 	} else if (action == 8) {
 		shale_window_focus_toward(model, (enum shale_direction)below(4), below(2) == 0);
 		shale_window_focus_next(model, below(2) == 0);
-		shale_core_monitor_focus(model, pick(&model->monitors));
+		shale_monitor_focus(model, pick(&model->monitors));
 		if (below(8) == 0) {
-			shale_core_monitor_set_primary(model, pick(&model->monitors));
+			shale_monitor_set_primary(model, pick(&model->monitors));
 		}
 	} else if (action < 12) {
 		change_window(model, window);
@@ -811,7 +806,7 @@ static int random_step(struct shale_model *model) {
 static size_t unplugged_views(const struct shale_model *model, struct shale_view *views) {
 	size_t count = 0;
 	shale_for_each(struct shale_view, view, &model->views) {
-		if (!shale_core_monitor_find(model, view->monitor)->connected) {
+		if (!shale_monitor_find(model, view->monitor)->connected) {
 			views[count++] = *view;
 		}
 	}
@@ -820,7 +815,7 @@ static size_t unplugged_views(const struct shale_model *model, struct shale_view
 
 static unsigned connected_monitors(const struct shale_model *model) {
 	unsigned connected = 0;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		connected |= (unsigned)monitor->connected << shale_id_row(monitor->id);
 	}
 	return connected;

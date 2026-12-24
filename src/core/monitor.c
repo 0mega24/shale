@@ -5,14 +5,14 @@
 #include "internal.h"
 
 /* Two connected displays with one identity are told apart by their port from then on. */
-static struct shale_core_monitor *add_monitor(struct shale_model *model,
-					      struct shale_display display, shale_id twin) {
-	struct shale_core_monitor *monitor = shale_table_add(&model->monitors);
+static struct shale_monitor *add_monitor(struct shale_model *model, struct shale_display display,
+					 shale_id twin) {
+	struct shale_monitor *monitor = shale_table_add(&model->monitors);
 	if (monitor == NULL) {
 		return NULL;
 	}
 	shale_text_copy(monitor->identity, sizeof(monitor->identity), display.identity);
-	struct shale_core_monitor *other = shale_core_monitor_find(model, twin);
+	struct shale_monitor *other = shale_monitor_find(model, twin);
 	if (other != NULL) {
 		other->by_port = true;
 		monitor->by_port = true;
@@ -26,17 +26,17 @@ static bool is_area_of(struct shale_box area, struct shale_box box) {
 	       (long)area.y + area.height <= (long)box.y + box.height;
 }
 
-shale_id shale_core_monitor_connect(struct shale_model *model, struct shale_display display) {
+shale_id shale_monitor_connect(struct shale_model *model, struct shale_display display) {
 	char identity[SHALE_IDENTITY_SIZE], port[SHALE_NAME_SIZE];
 	if (!shale_text_copy(identity, sizeof(identity), display.identity) ||
 	    !shale_text_copy(port, sizeof(port), display.port) ||
 	    !is_area_of(display.area, display.box)) {
 		return 0;
 	}
-	struct shale_core_monitor *found = NULL;
+	struct shale_monitor *found = NULL;
 	bool changed = false;
 	shale_id twin = 0;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (strcmp(monitor->identity, identity) != 0) {
 			continue;
 		}
@@ -67,13 +67,13 @@ shale_id shale_core_monitor_connect(struct shale_model *model, struct shale_disp
 	}
 	/* A window can be older than the first monitor. */
 	shale_for_each(struct shale_window, window, &model->windows) {
-		shale_core_subspace_open(model, window->subspace);
+		shale_subspace_open(model, window->subspace);
 	}
 	return id;
 }
 
-bool shale_core_monitor_disconnect(struct shale_model *model, shale_id id) {
-	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+bool shale_monitor_disconnect(struct shale_model *model, shale_id id) {
+	struct shale_monitor *monitor = shale_monitor_find(model, id);
 	if (monitor == NULL || !monitor->connected) {
 		return false;
 	}
@@ -82,14 +82,14 @@ bool shale_core_monitor_disconnect(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-bool shale_core_monitor_set_key(struct shale_model *model, shale_id id, const char *key) {
-	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+bool shale_monitor_set_key(struct shale_model *model, shale_id id, const char *key) {
+	struct shale_monitor *monitor = shale_monitor_find(model, id);
 	char copy[SHALE_NAME_SIZE];
 	if (monitor == NULL || !shale_text_copy(copy, sizeof(copy), key) ||
 	    strcmp(copy, "any") == 0) {
 		return false;
 	}
-	shale_for_each(struct shale_core_monitor, other, &model->monitors) {
+	shale_for_each(struct shale_monitor, other, &model->monitors) {
 		if (other != monitor && strcmp(other->key, copy) == 0) {
 			return false;
 		}
@@ -99,8 +99,8 @@ bool shale_core_monitor_set_key(struct shale_model *model, shale_id id, const ch
 	return true;
 }
 
-bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const char *name) {
-	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+bool shale_monitor_set_name(struct shale_model *model, shale_id id, const char *name) {
+	struct shale_monitor *monitor = shale_monitor_find(model, id);
 	char copy[SHALE_NAME_SIZE] = "";
 	if (monitor == NULL || (name[0] != '\0' && !shale_text_copy(copy, sizeof(copy), name))) {
 		return false;
@@ -109,16 +109,15 @@ bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const c
 	return true;
 }
 
-static bool is_before(const struct shale_core_monitor *monitor,
-		      const struct shale_core_monitor *other) {
+static bool is_before(const struct shale_monitor *monitor, const struct shale_monitor *other) {
 	struct shale_box a = monitor->box, b = other->box;
 	return a.y != b.y ? a.y < b.y : a.x != b.x ? a.x < b.x : monitor->id < other->id;
 }
 
-shale_id shale_core_monitor_next(const struct shale_model *model, shale_id after, bool forward) {
-	const struct shale_core_monitor *start = shale_core_monitor_find(model, after);
-	const struct shale_core_monitor *next = NULL;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+shale_id shale_monitor_next(const struct shale_model *model, shale_id after, bool forward) {
+	const struct shale_monitor *start = shale_monitor_find(model, after);
+	const struct shale_monitor *next = NULL;
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		bool follows = start == NULL ||
 			       (forward ? is_before(start, monitor) : is_before(monitor, start));
 		if (follows && (next == NULL || is_before(monitor, next) == forward)) {
@@ -128,8 +127,8 @@ shale_id shale_core_monitor_next(const struct shale_model *model, shale_id after
 	return next != NULL ? next->id : 0;
 }
 
-bool shale_core_monitor_set_area(struct shale_model *model, shale_id id, struct shale_box area) {
-	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+bool shale_monitor_set_area(struct shale_model *model, shale_id id, struct shale_box area) {
+	struct shale_monitor *monitor = shale_monitor_find(model, id);
 	if (monitor == NULL || !is_area_of(area, monitor->box) ||
 	    memcmp(&area, &monitor->area, sizeof(area)) == 0) {
 		return false;
@@ -139,8 +138,8 @@ bool shale_core_monitor_set_area(struct shale_model *model, shale_id id, struct 
 	return true;
 }
 
-bool shale_core_monitor_focus(struct shale_model *model, shale_id id) {
-	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+bool shale_monitor_focus(struct shale_model *model, shale_id id) {
+	struct shale_monitor *monitor = shale_monitor_find(model, id);
 	if (monitor == NULL || !monitor->connected) {
 		return false;
 	}
@@ -156,9 +155,9 @@ bool shale_core_monitor_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-shale_id shale_core_monitor_find_last(const struct shale_model *model) {
-	const struct shale_core_monitor *last = NULL;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+shale_id shale_monitor_find_last(const struct shale_model *model) {
+	const struct shale_monitor *last = NULL;
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (monitor->connected && monitor->focused != 0 &&
 		    monitor->id != model->now.focus_monitor &&
 		    (last == NULL || monitor->focused > last->focused)) {
@@ -168,8 +167,8 @@ shale_id shale_core_monitor_find_last(const struct shale_model *model) {
 	return last != NULL ? last->id : 0;
 }
 
-bool shale_core_monitor_set_primary(struct shale_model *model, shale_id id) {
-	if (model->primary == id || (id != 0 && shale_core_monitor_find(model, id) == NULL)) {
+bool shale_monitor_set_primary(struct shale_model *model, shale_id id) {
+	if (model->primary == id || (id != 0 && shale_monitor_find(model, id) == NULL)) {
 		return false;
 	}
 	model->primary = id;
@@ -177,13 +176,12 @@ bool shale_core_monitor_set_primary(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-shale_id shale_core_monitor_find_newest(const struct shale_model *model) {
-	const struct shale_core_monitor *newest =
-	    shale_core_monitor_find(model, model->now.focus_monitor);
+shale_id shale_monitor_find_newest(const struct shale_model *model) {
+	const struct shale_monitor *newest = shale_monitor_find(model, model->now.focus_monitor);
 	if (newest != NULL) {
 		return newest->id;
 	}
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (newest == NULL || monitor->focused > newest->focused) {
 			newest = monitor;
 		}
@@ -206,9 +204,9 @@ static long gap_toward(struct shale_box from, struct shale_box to, enum shale_di
 	}
 }
 
-shale_id shale_core_monitor_find_toward(const struct shale_model *model, shale_id from,
-					enum shale_direction direction) {
-	const struct shale_core_monitor *start = shale_core_monitor_find(model, from);
+shale_id shale_monitor_find_toward(const struct shale_model *model, shale_id from,
+				   enum shale_direction direction) {
+	const struct shale_monitor *start = shale_monitor_find(model, from);
 	if (start == NULL) {
 		return 0;
 	}
@@ -216,7 +214,7 @@ shale_id shale_core_monitor_find_toward(const struct shale_model *model, shale_i
 	shale_id best = 0;
 	bool best_beside = false;
 	long best_gap = LONG_MAX;
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		struct shale_box b = monitor->area;
 		long gap = gap_toward(a, b, direction);
 		if (monitor == start || !monitor->connected || gap < 0) {

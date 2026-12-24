@@ -50,7 +50,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	shale_events_mark_window(top);
 	if (cancelled) {
 		shale_id subspace = entry->original_subspace;
-		if (!shale_core_subspace_find(&s->model, subspace)) {
+		if (!shale_subspace_find(&s->model, subspace)) {
 			subspace = 0; /* the config dropped it */
 		}
 		if ((entry->original_state == NODE_TILED ||

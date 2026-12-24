@@ -80,8 +80,8 @@ static struct shale_feedback *find_feedback(struct shale_server *server, shale_i
 }
 
 static void set_monocle(struct shale_server *server, bool monocle) {
-	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
-				       monocle ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
+	shale_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
+				  monocle ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
 }
 
 /* A server with a scene, effect layers and animation profiles. */
@@ -943,7 +943,7 @@ static void test_feedback_marks_free_spaces(void) {
 	CHECK(find_feedback(&server, space) == NULL && wl_list_empty(drawn));
 	shale_placement_focus_subspace(&server, d);
 	CHECK(find_feedback(&server, space) != NULL);
-	shale_core_node_cancel_preselect(&server.model, owner.id);
+	shale_node_cancel_preselect(&server.model, owner.id);
 	shale_tree_relayout(&server);
 	CHECK(find_feedback(&server, space) == NULL && wl_list_empty(drawn));
 
@@ -993,8 +993,8 @@ static void test_session_resume(void) {
 			      shale_monitor_subspace(&server, m[i]) == shown[i]);
 		}
 		shale_output_reconcile_session_resume(&server);
-		CHECK(shale_monitor_next(&server, 0, true) == m[0] &&
-		      shale_monitor_next(&server, 0, false) == m[count - 1]);
+		CHECK(shale_monitor_next_placed(&server, 0, true) == m[0] &&
+		      shale_monitor_next_placed(&server, 0, false) == m[count - 1]);
 		CHECK(shale_monitor_subspace(&server, m[0]) == shown[0] &&
 		      shale_subspace_monitor(&server, shown[1]) == m[count - 1]);
 		teardown_server(&server);
@@ -1018,7 +1018,7 @@ static void test_session_resume_of_twins(void) {
 		wl_list_insert(&server.outputs, &outputs[i].link);
 		m[i] = shale_monitor_bind_output(&server, &outputs[i], wlr[i].name, boxes[i]);
 	}
-	CHECK(m[0] != m[1] && shale_monitor_focus(&server, m[0]));
+	CHECK(m[0] != m[1] && shale_monitor_focus(&server.model, m[0]));
 	wl_list_remove(&outputs[1].link);
 	shale_monitor_unbind_output(&server, m[1]);
 	outputs[0].monitor = 0; /* as output_destroy() while the session is away */

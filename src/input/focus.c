@@ -204,7 +204,7 @@ void shale_focus_sync(struct shale_server *server) {
 	shale_id m = shale_placement_focused(server);
 	if (m == 0) {
 		if (!shale_monitor_has_place(server, server->mon)) {
-			server->mon = shale_monitor_next(server, 0, true);
+			server->mon = shale_monitor_next_placed(server, 0, true);
 		}
 		return;
 	}
@@ -284,7 +284,7 @@ void shale_refocus(struct shale_server *server) {
 void shale_refocus_monitor(struct shale_server *server) {
 	if (shale_monitor_live(server, server->mon) &&
 	    shale_placement_focused(server) != server->mon) {
-		shale_core_monitor_focus(&server->model, server->mon);
+		shale_monitor_focus(&server->model, server->mon);
 	}
 	shale_refocus(server);
 }

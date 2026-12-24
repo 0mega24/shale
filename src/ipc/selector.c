@@ -80,7 +80,7 @@ static bool part_is_visible(struct shale_server *server, struct shale_part part)
 }
 
 static struct shale_part chosen_part(struct shale_server *server) {
-	return shale_core_subspace_find_chosen(&server->model, shale_focused_subspace(server));
+	return shale_subspace_find_chosen(&server->model, shale_focused_subspace(server));
 }
 
 static struct shale_part focused_part(struct shale_server *server) {
@@ -207,7 +207,7 @@ struct shale_part ipc_find_part(struct shale_server *server, shale_id id) {
 /* When it came. A preselected space is no newer than its cell. */
 static uint64_t made(const struct shale_model *model, struct shale_part part) {
 	return part.window != 0 ? shale_window_find(model, part.window)->opened
-				: shale_core_node_find(model, part.node)->made;
+				: shale_node_find(model, part.node)->made;
 }
 
 static struct shale_part find_best(struct shale_server *server, const struct ipc_selector *sel,
@@ -237,9 +237,8 @@ static struct shale_part find_neighbour(struct shale_server *server, bool forwar
 		return chosen;
 	}
 	if (forward) {
-		struct shale_part next =
-		    shale_core_subspace_next_part(&server->model, d, chosen.id);
-		return next.id != 0 ? next : shale_core_subspace_next_part(&server->model, d, 0);
+		struct shale_part next = shale_subspace_next_part(&server->model, d, chosen.id);
+		return next.id != 0 ? next : shale_subspace_next_part(&server->model, d, 0);
 	}
 	shale_for_each_part(part, server, d) {
 		if (part.id == chosen.id) {
@@ -307,8 +306,8 @@ struct shale_part ipc_selector_resolve_node(struct shale_server *server,
 
 /* Round the monitors. */
 static shale_id other_monitor(struct shale_server *server, bool forward) {
-	shale_id m = shale_monitor_next(server, server->mon, forward);
-	return m != 0 ? m : shale_monitor_next(server, 0, forward);
+	shale_id m = shale_monitor_next_placed(server, server->mon, forward);
+	return m != 0 ? m : shale_monitor_next_placed(server, 0, forward);
 }
 
 /* The subspaces of m in a ring, with those that nobody used so far after them: they open on m. */
@@ -349,7 +348,7 @@ shale_id ipc_selector_resolve_subspace_ptr(struct shale_server *server,
 			char *end;
 			unsigned long id = strtoul(sel->name, &end, 0);
 			if (*end == '\0' && id <= UINT32_MAX &&
-			    shale_core_subspace_find(&server->model, (shale_id)id) != NULL) {
+			    shale_subspace_find(&server->model, (shale_id)id) != NULL) {
 				return (shale_id)id;
 			}
 		}
@@ -374,7 +373,7 @@ shale_id ipc_selector_resolve_subspace_ptr(struct shale_server *server,
 				unsigned long index = strtoul(monitor_name + 1, &end, 10);
 				m = 0;
 				for (unsigned long i = 0; *end == '\0' && i < index; i++) {
-					m = shale_monitor_next(server, m, true);
+					m = shale_monitor_next_placed(server, m, true);
 					if (m == 0) {
 						return 0;
 					}
@@ -441,10 +440,10 @@ shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 	case SEL_PREV:
 		return other_monitor(server, false);
 	case SEL_NAME:
-		return shale_monitor_find(server, sel->name);
+		return shale_monitor_by_name(server, sel->name);
 	case SEL_DIR:
-		return shale_core_monitor_find_toward(&server->model, shale_focused_monitor(server),
-						      shale_direction_of(sel->dir));
+		return shale_monitor_find_toward(&server->model, shale_focused_monitor(server),
+						 shale_direction_of(sel->dir));
 	default:
 		return 0;
 	}
@@ -452,7 +451,7 @@ shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 
 static bool output_matches_name(struct shale_output *output, const char *name) {
 	if (output->monitor != 0 &&
-	    strcmp(shale_monitor_name(output->server, output->monitor), name) == 0) {
+	    strcmp(shale_monitor_label(output->server, output->monitor), name) == 0) {
 		return true;
 	}
 	if (output->wlr_output->name != NULL && strcmp(output->wlr_output->name, name) == 0) {
@@ -495,7 +494,7 @@ shale_id shale_ipc_find_subspace(struct shale_server *server, const char *select
 shale_id shale_ipc_find_monitor(struct shale_server *server, const char *selector) {
 	struct ipc_selector sel;
 	char err[256];
-	shale_id named = shale_monitor_find(server, selector);
+	shale_id named = shale_monitor_by_name(server, selector);
 	if (named != 0 || !ipc_parse_selector(selector, &sel, err, sizeof(err))) {
 		return named;
 	}

@@ -382,14 +382,13 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 			}
 		}
 	}
-	shale_for_each(struct shale_core_monitor, monitor, &server->model.monitors) {
+	shale_for_each(struct shale_monitor, monitor, &server->model.monitors) {
 		/* Also one that is away: config_for and workspace() see the new name. */
-		const char *name =
-		    changed_name(pending, (struct monitor_name){monitor->identity,
-								shale_core_monitor_name(monitor),
-								monitor->port});
+		const char *name = changed_name(
+		    pending, (struct monitor_name){monitor->identity, shale_monitor_name(monitor),
+						   monitor->port});
 		if (name != NULL) {
-			shale_monitor_set_name(server, monitor->id, name);
+			shale_monitor_rename(server, monitor->id, name);
 		}
 	}
 }
@@ -477,7 +476,7 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 	}
 	bool focused = strcmp(scope, "focused") == 0;
 	shale_id m = focused ? shale_focused_monitor(pending->server)
-			     : shale_monitor_find(pending->server, scope);
+			     : shale_monitor_by_name(pending->server, scope);
 	if (m != 0) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m, c->key);
 	} else if (shale_placement_has_line(pending->server, scope)) {

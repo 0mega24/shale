@@ -81,7 +81,7 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 		return;
 	}
 	if (bound_here) {
-		shale_monitor_place(server);
+		shale_monitors_place(server);
 	}
 	shale_output_update_monitor_rect(server, output);
 }
@@ -106,7 +106,7 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 		if (output->monitor != 0) {
 			shale_id monitor = output->monitor;
 			snprintf(output->name, sizeof(output->name), "%s",
-				 shale_monitor_name(server, monitor));
+				 shale_monitor_label(server, monitor));
 			shale_monitor_unbind_output(server, monitor);
 		}
 		shale_fx_blur_output_update(output);

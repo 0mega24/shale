@@ -14,9 +14,9 @@ bool shale_monitor_has_place(const struct shale_server *server, shale_id m) {
 	return shale_monitor_live(server, m) || shale_monitor_subspace(server, m) != 0;
 }
 
-shale_id shale_monitor_next(struct shale_server *server, shale_id after, bool forward) {
+shale_id shale_monitor_next_placed(struct shale_server *server, shale_id after, bool forward) {
 	shale_id id = after;
-	while ((id = shale_core_monitor_next(&server->model, id, forward)) != 0 &&
+	while ((id = shale_monitor_next(&server->model, id, forward)) != 0 &&
 	       !shale_monitor_has_place(server, id)) {
 	}
 	return id;
@@ -53,7 +53,7 @@ struct shale_output *shale_monitor_output(const struct shale_server *server, sha
 shale_id shale_focused_monitor(struct shale_server *server) { return server->mon; }
 
 shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m) {
-	return shale_core_monitor_find(&server->model, m) != NULL
+	return shale_monitor_find(&server->model, m) != NULL
 		   ? server->model.now.monitors[shale_id_row(m)].subspace
 		   : 0;
 }
@@ -74,7 +74,7 @@ shale_id shale_monitor_at(struct shale_server *server, double lx, double ly) {
 void shale_monitor_press(struct shale_server *server, double lx, double ly) {
 	shale_id m = shale_monitor_at(server, lx, ly);
 	if (m != 0 && (m != server->mon || !shale_layer_focus_exclusive(server))) {
-		shale_monitor_focus(server, m);
+		shale_focus_monitor(server, m);
 	}
 }
 
@@ -128,7 +128,7 @@ struct wlr_box shale_box_from_core(struct shale_box box) {
 }
 
 struct wlr_box shale_monitor_box(const struct shale_server *server, shale_id m) {
-	const struct shale_core_monitor *monitor = shale_core_monitor_find(&server->model, m);
+	const struct shale_monitor *monitor = shale_monitor_find(&server->model, m);
 	/* An output without a mode has no size, and core has one pixel for it. */
 	if (monitor == NULL || (monitor->box.width == 1 && monitor->box.height == 1)) {
 		return (struct wlr_box){0};
@@ -137,15 +137,15 @@ struct wlr_box shale_monitor_box(const struct shale_server *server, shale_id m) 
 }
 
 struct wlr_box shale_monitor_free_rect(const struct shale_server *server, shale_id m) {
-	return shale_box_from_core(shale_core_monitor_find(&server->model, m)->area);
+	return shale_box_from_core(shale_monitor_find(&server->model, m)->area);
 }
 
-bool shale_monitor_focus(struct shale_server *server, shale_id m) {
+bool shale_focus_monitor(struct shale_server *server, shale_id m) {
 	/* A parked or suspended monitor shows nothing: focus there would hide new windows. */
 	if (shale_monitor_output(server, m) == NULL) {
 		return false;
 	}
-	shale_core_monitor_focus(&server->model, m);
+	shale_monitor_focus(&server->model, m);
 	shale_focus_sync(server);
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
@@ -182,7 +182,7 @@ void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, st
 
 /* Also without an output while the console shows another session: that comes back. */
 bool shale_monitor_live(const struct shale_server *server, shale_id m) {
-	const struct shale_core_monitor *monitor = shale_core_monitor_find(&server->model, m);
+	const struct shale_monitor *monitor = shale_monitor_find(&server->model, m);
 	return monitor != NULL && monitor->connected;
 }
 
@@ -201,7 +201,7 @@ shale_id shale_monitor_showing(struct shale_server *server, struct shale_topleve
 	return shale_monitor_live(server, m) ? m : 0;
 }
 
-void shale_monitor_place(struct shale_server *server) {
+void shale_monitors_place(struct shale_server *server) {
 	shale_placement_update(server);
 	shale_refocus(server);
 }
@@ -209,7 +209,7 @@ void shale_monitor_place(struct shale_server *server) {
 shale_id shale_monitor_bind_output(struct shale_server *server, struct shale_output *output,
 				   const char *name, struct wlr_box rect) {
 	shale_id m = shale_monitor_attach_output(server, output, name, rect);
-	shale_monitor_place(server);
+	shale_monitors_place(server);
 	return m;
 }
 
@@ -221,14 +221,14 @@ void shale_monitor_unbind_output(struct shale_server *server, shale_id m) {
 	shale_refocus(server);
 }
 
-const char *shale_monitor_name(const struct shale_server *server, shale_id m) {
-	return shale_core_monitor_name(shale_core_monitor_find(&server->model, m));
+const char *shale_monitor_label(const struct shale_server *server, shale_id m) {
+	return shale_monitor_name(shale_monitor_find(&server->model, m));
 }
 
 /* One with the name of its port gets the name of its new port when a dock moves it. */
-void shale_monitor_set_name(struct shale_server *server, shale_id m, const char *name) {
+void shale_monitor_rename(struct shale_server *server, shale_id m, const char *name) {
 	bool by_port = strcmp(name, shale_monitor_connector(server, m)) == 0;
-	bool set = shale_core_monitor_set_name(&server->model, m, by_port ? "" : name);
+	bool set = shale_monitor_set_name(&server->model, m, by_port ? "" : name);
 	assert(set); /* the config and the commands refuse one that is too long */
 	(void)set;
 	shale_events_mark(server, SHALE_EVENTS_MONITORS);
@@ -238,16 +238,16 @@ bool shale_monitor_matches_name(const struct shale_server *server, shale_id m, c
 	if (m == 0 || name == NULL || name[0] == '\0') {
 		return false;
 	}
-	return strcmp(name, shale_monitor_name(server, m)) == 0 ||
+	return strcmp(name, shale_monitor_label(server, m)) == 0 ||
 	       strcmp(name, shale_monitor_connector(server, m)) == 0 ||
 	       strcmp(name, shale_monitor_identity(server, m)) == 0;
 }
 
 /* Names win over connectors, so a monitor renamed to another output's connector stays addressable
  * by its name. */
-shale_id shale_monitor_find(struct shale_server *server, const char *name) {
+shale_id shale_monitor_by_name(struct shale_server *server, const char *name) {
 	shale_for_each_monitor(m, server) {
-		if (strcmp(name, shale_monitor_name(server, m)) == 0) {
+		if (strcmp(name, shale_monitor_label(server, m)) == 0) {
 			return m;
 		}
 	}
@@ -312,11 +312,11 @@ void shale_monitor_make_primary(struct shale_server *server, shale_id m) {
 
 /* While it is away, the one that it had. */
 const char *shale_monitor_connector(const struct shale_server *server, shale_id m) {
-	return shale_core_monitor_find(&server->model, m)->port;
+	return shale_monitor_find(&server->model, m)->port;
 }
 
 const char *shale_monitor_identity(const struct shale_server *server, shale_id m) {
-	return shale_core_monitor_find(&server->model, m)->identity;
+	return shale_monitor_find(&server->model, m)->identity;
 }
 
 bool shale_string_is_monitor_identity(const char *s) {
