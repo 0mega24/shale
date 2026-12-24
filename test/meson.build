@@ -65,19 +65,12 @@ test_tree_exe = executable(
 )
 test('tree', test_tree_exe, suite: 'unit')
 
-test_subspace_move_exe = executable(
-  'test_subspace_move',
-  files('unit/test_subspace_move.c') + [xdg_shell_protocol_h],
+test_events_exe = executable(
+  'test_events',
+  files('unit/test_events.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('subspace_move', test_subspace_move_exe, suite: 'unit')
-
-test_unplug_exe = executable(
-  'test_unplug',
-  files('unit/test_unplug.c') + [xdg_shell_protocol_h],
-  dependencies: shale_lib_dep,
-)
-test('unplug', test_unplug_exe, suite: 'unit')
+test('events', test_events_exe, suite: 'unit')
 
 test_animation_exe = executable(
   'test_animation',

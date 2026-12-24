@@ -105,6 +105,9 @@ class Desk(Session):
             return where, '' if window['visible'] else 'hidden'
         self.is_(name, got, (place, hidden))
 
+    def box(self, name, *want):
+        self.is_(f'the box of {name}', lambda: [*self.state().windows[self.ids()[name]]['box'].values()], [*map(int, want)])
+
     def ring(self, name, *want):
         """The subspaces of a monitor in their order."""
         def got():
@@ -161,6 +164,21 @@ class Desk(Session):
     def monitor(self, name):
         self.ipc('monitor', '-f', name)
 
+    def size(self, name, width, height):
+        """The client takes another size by itself."""
+        self.hand('size', name, width, height)
+
+    def drag(self, name, monitor):
+        """The user drags the window to the top left part of the monitor."""
+        box, there = self.state().windows[self.ids()[name]]['box'], next(m['box'] for m in self.stream.monitors.values() if m['name'] == monitor)
+        self.node(name, '-v', *(str(there[axis] + 50 - box[axis]) for axis in 'xy'))
+
+    def maximize(self, name):
+        self.hand('maximize', name)
+
+    def restore(self, name):
+        self.hand('restore', name)
+
     def lock(self):
         self.hand('lock')
         self.wait(lambda: self.hand.take('locked'), 'the lock')
@@ -192,7 +210,7 @@ class Desk(Session):
         """`!` before a step of the user: only with a dock."""
         for step in filter(None, steps.split('; ')):
             word, *args = step.lstrip('!').split()
-            if self.docks or word in ('open', 'close', 'node', 'show', 'lock', 'unlock') and step[0] != '!':
+            if self.docks or word in ('open', 'close', 'node', 'show', 'maximize', 'restore', 'lock', 'unlock') and step[0] != '!':
                 getattr(self, {'with': 'with_'}.get(word, word))(*args)
 
     def says(self):
@@ -255,6 +273,9 @@ ROWS = [
     ('it closes', 'go 3; close n1; come tv side desk'),
     ('a window closes that is away', 'go 3; close b-desk; come desk side tv'),
     ('a tiled one floats and tiles again', 'go 3; node a-desk -t floating; node a-desk -t tiled; come side desk tv'),
+    ('a maximized one', 'maximize f-desk; go 3; at f-desk laptop/web hidden; come desk side tv; node f-desk -w laptop/mail; '
+     'at f-desk laptop/mail; node f-desk -w desk/web'),
+    ('it has its box from before', 'go 3; restore f-desk; at f-desk laptop/web hidden; come desk side tv'),
     ('a window goes to another workspace', 'go 3; node a-tv -w web; come tv desk side'),
     ('a sticky window on another subspace', 'show desk/code laptop/mail; go 3; come desk side tv; show desk/web laptop/mail'),
     ('a sticky one on a workspace with two parts', 'show desk/code laptop/code; go 3; come desk side tv; go 4; ' + ALL),
@@ -271,6 +292,19 @@ ALONE = [
      'focus laptop c2; node s-tv -f; focus laptop s-tv; with s-tv c1; node c2 -f; focus laptop c2; node s-tv -g sticky=off; '
      'with s-tv c1; focus laptop c2; node s-tv -f; focus laptop s-tv; show laptop/mail; at s-tv laptop/code hidden; come desk side tv; '
      'at s-tv laptop/code hidden; at c2 desk/code'),
+    ('a monitor without a name in the config is called as its port',
+     'go 1; come beam; monitor DP-9; focus DP-9; go 1; come beam@DP-8; monitor DP-8; focus DP-8; go 1; come tv'),
+    ('the client takes another size on the other monitor: it keeps that at home, around the same centre',
+     'open n2 web; node n2 -t floating; size n2 952 644; box n2 1762 216 956 648; go 3; size n2 800 600; box n2 397 94 804 604; come desk side tv; '
+     'box n2 1838 238 804 604'),
+    ('also a sticky one', 'node n2 -g sticky=on; go 3; size n2 640 480; come desk side tv; box n2 1918 298 644 484; node n2 -g sticky=off'),
+    ('also when no monitor is left after that',
+     'go 3; size n2 480 400; go 1; come desk laptop side tv; box n2 1998 338 484 404; close n2; go 4; ' + ALL),
+    ('a floating window goes to the part under its centre',
+     'show laptop/code desk/code; go 3; come side; beside c1 c2; drag f-side laptop; with f-side c1; drag f-side side; node f-side -v -2560 0; '
+     'with f-side c2; drag f-side side; go 1; come desk side tv'),
+    ('a window goes to a monitor that now has the place of one that is off',
+     'show desk/web laptop/mail; modes auto; off laptop; drag f-side desk; at f-side desk/web; on laptop; modes here'),
     ('a window that the user drags to another monitor stays there',
      'show desk/web laptop/mail; go 2; node f-desk -v -1280 0; at f-desk laptop/mail; come side tv; at f-desk laptop/mail; go 3; come desk; '
      'at f-desk laptop/mail'),
