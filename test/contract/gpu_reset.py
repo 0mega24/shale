@@ -289,6 +289,26 @@ def no_buffer(stage):
     stage.until(lambda: stage.glass(RIGHT) == before[RIGHT], 'the fullscreen window after the Overview')
 
 
+def menus(stage):
+    """The menu of a bar and the one of a window are asked to draw too, each time."""
+    bar = stage.start('bar')
+    bar('listen', 'sizes')
+    bar('layer', 'bar', 'top', '30')
+    stage.do('bar: popup menu bar 100 20 160 120')
+    stage.open('e')
+    stage.do('e: listen sizes; e: popup more e 50 60 200 90')
+    before = stage.both()
+    for what, refusals in (('one reset', [0]), ('two resets', [0, 0]), ('a reset with a refusal', [1])):
+        for refusal in refusals:
+            stage.reset(refusal)
+            stage.do('c: draw c')
+            stage.until(lambda: stage.log.read_text().count('a new renderer after a reset') == stage.resets, 'the new renderer')
+        stage.back()
+        stage.same(before, f'{what} with open menus')
+    sizes = [event for event in bar.events if event.startswith('size menu')]
+    assert set(sizes) == {'size menu 160 120', 'size menu 160 121'} and sizes[-1] == 'size menu 160 120', sizes
+
+
 def lock(stage):
     """The desktop never shows behind a lock whose picture shale has not: its client destroys its buffers."""
     def hidden(what):
@@ -362,4 +382,4 @@ with Card() as stage:
         stage.ipc('monitor', RIGHT, '-f')
         stage.keep('c')
         stage.do('a: blink a')
-        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock}[sys.argv[1]](stage)
+        {'states': states, 'in_between': in_between, 'no_buffer': no_buffer, 'dark': dark, 'lock': lock, 'menus': menus}[sys.argv[1]](stage)

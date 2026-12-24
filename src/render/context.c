@@ -261,6 +261,11 @@ static void drop_lost_pictures(struct shale_server *server) {
 	}
 }
 
+static void set_popup_height(struct wlr_xdg_popup *popup, int height) {
+	popup->scheduled.geometry.height = height;
+	wlr_xdg_surface_schedule_configure(popup->base);
+}
+
 /* A client that has destroyed its buffer has the only picture. Xwayland does so after a second, and
  * gives it when asked. No Wayland protocol asks for a frame, but a new size does: one pixel more,
  * for ASK_MS. One less would take a row from a terminal. A fullscreen window keeps its size, for a
@@ -274,11 +279,13 @@ static void ask_to_draw(struct uploading_surface *entry) {
 	struct wlr_session_lock_surface_v1 *lock =
 	    wlr_session_lock_surface_v1_try_from_wlr_surface(root);
 	struct wlr_xdg_toplevel *xdg = wlr_xdg_toplevel_try_from_wlr_surface(root);
+	struct wlr_xdg_popup *popup = wlr_xdg_popup_try_from_wlr_surface(root);
 	struct wlr_xwayland_surface *x11 = wlr_xwayland_surface_try_from_wlr_surface(root);
 	if (x11 != NULL) {
 		shale_xwayland_new_buffer(entry->server, x11);
 	}
 	int height = layer != NULL || lock != NULL		 ? root->current.height
+		     : popup != NULL				 ? popup->scheduled.geometry.height
 		     : xdg != NULL && !xdg->scheduled.fullscreen ? xdg->scheduled.height
 								 : 0;
 	struct uploading_surface *asked;
@@ -293,6 +300,8 @@ static void ask_to_draw(struct uploading_surface *entry) {
 		} else if (lock != NULL) {
 			wlr_session_lock_surface_v1_configure(lock, (uint32_t)root->current.width,
 							      (uint32_t)height + 1);
+		} else if (popup != NULL) {
+			set_popup_height(popup, height + 1);
 		} else {
 			wlr_xdg_toplevel_set_size(xdg, xdg->scheduled.width, height + 1);
 		}
@@ -308,6 +317,11 @@ static void right_sizes(struct shale_server *server) {
 		if (entry->asked_height != 0 && xdg != NULL &&
 		    xdg->scheduled.height == entry->asked_height + 1) {
 			wlr_xdg_toplevel_set_size(xdg, xdg->scheduled.width, entry->asked_height);
+		}
+		struct wlr_xdg_popup *popup = wlr_xdg_popup_try_from_wlr_surface(entry->surface);
+		if (entry->asked_height != 0 && popup != NULL &&
+		    popup->scheduled.geometry.height == entry->asked_height + 1) {
+			set_popup_height(popup, entry->asked_height);
 		}
 		entry->asked_height = 0;
 	}
