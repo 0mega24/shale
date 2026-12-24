@@ -143,6 +143,11 @@ ROWS = [
      'w.keymap 1 $map $size; expect r.capabilities 3; r.get_keyboard z; expect z.enter * a *; w.modifiers 4 0 0 0; expect z.modifiers * 4 0 0 0; w.key 4 30 1; '
      'expect z.key * 4 30 1; w.key 5 30 0; expect z.key * 5 30 0; none k.*; none main.*; w.destroy; '
      'expect r.capabilities 1; v.destroy; expect r.capabilities 0; t.destroy; none s.*'),
+    ('ext_transient_seat: relative motion', 'bind m ext_transient_seat_manager_v1; m.create t; expect t.ready *; bind r wl_seat 1; '
+     'bind p zwlr_virtual_pointer_manager_v1; p.create_virtual_pointer r v; expect r.capabilities 1; r.get_pointer q; '
+     'bind g zwp_relative_pointer_manager_v1; g.get_relative_pointer d q; v.motion_absolute 1 600 300 2560 720; v.frame; '
+     'expect q.enter * a * *; v.motion_absolute 2 610 305 2560 720; v.frame; expect d.relative_motion * * 10.0 5.0 10.0 5.0; drop; '
+     'v.motion_absolute 3 610 305 2560 720; v.frame; expect q.frame; none d.*; t.destroy'),
     ('ext_transient_seat: a cursor of its own', 'to a 10 10; ipc config cursor.theme squares; bind s wl_seat; '
      'bind m ext_transient_seat_manager_v1; m.create t; expect t.ready *; bind r wl_seat 1; '
      'bind p zwlr_virtual_pointer_manager_v1; p.create_virtual_pointer r v; r.get_pointer q; middle a $x $y; '

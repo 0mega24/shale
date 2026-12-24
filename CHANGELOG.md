@@ -112,6 +112,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `shalec config -w WORKSPACE KEY VALUE` changes each monitor that shows the workspace at once, not only one.
 - A window that leaves the scratchpad while it still comes in is drawn in its new place. Before, it stayed where the scratchpad had it.
 - A focus does not draw a window again because another one between them is hidden.
+- A game gets the motion of a device that tells places, as the mouse of a VM, VNC or Moonlight: before, its camera stood still.
 - A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.

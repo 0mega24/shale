@@ -242,6 +242,9 @@ struct shale_server {
 
 	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
 	struct shale_dpoint hold_told; /* the place of the pointer that a held surface knows */
+	struct {
+		struct shale_dpoint told, cursor; /* and where the pointer was after it */
+	} absolute;				  /* the last place that a device told */
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
 	bool pointer_was_locked; /* until the next motion or press: the keyboard left the lock */

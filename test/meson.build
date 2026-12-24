@@ -134,6 +134,7 @@ if wayland_client.found()
     wl_protocol_dir / 'staging/tearing-control/tearing-control-v1.xml',
     meson.project_source_root() / 'protocol/input-method-unstable-v2.xml',
     wl_protocol_dir / 'unstable/text-input/text-input-unstable-v3.xml',
+    wl_protocol_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
     wl_protocol_dir / 'staging/color-management/color-management-v1.xml',
     wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml',
     wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
