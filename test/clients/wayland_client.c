@@ -217,10 +217,21 @@ static void window_show(struct window *w) {
 	}
 }
 
+static void window_unmap(struct window *w) {
+	wl_surface_attach(w->surface, NULL, 0, 0);
+	wl_surface_commit(w->surface);
+	w->mapped = false;
+	w->frozen = true; /* a configure from before has no answer any more */
+}
+
 static void xdg_surface_configure(void *data, struct xdg_surface *xdg_surface, uint32_t serial) {
 	struct window *w = data;
 	w->serial = serial;
-	if (!w->frozen) {
+	if (w->vanishes) {
+		w->vanishes = false;
+		window_unmap(w);
+		say("vanished %s %d %d", w->name, w->width, w->height);
+	} else if (!w->frozen) {
 		xdg_surface_ack_configure(xdg_surface, serial);
 		window_show(w);
 	}
@@ -484,11 +495,14 @@ static bool cmd_freeze(UNUSED int argc, char **argv) {
 
 static bool cmd_unmap(UNUSED int argc, char **argv) {
 	struct window *w = must(find_window(argv[1]));
-	wl_surface_attach(w->surface, NULL, 0, 0);
-	wl_surface_commit(w->surface);
-	w->mapped = false;
-	w->frozen = true; /* a configure from before has no answer any more */
+	window_unmap(w);
 	return wl_display_roundtrip(display) >= 0;
+}
+
+static bool cmd_vanish(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	w->vanishes = true;
+	return true;
 }
 
 static bool cmd_close(UNUSED int argc, char **argv) {
@@ -1045,15 +1059,16 @@ static void receive(void) {
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},	{"close", 2, cmd_close},
-    {"popup", 7, cmd_popup},	 {"layer", 4, cmd_layer},	{"freeze", 2, cmd_freeze},
-    {"thaw", 2, cmd_freeze},	 {"draw", 2, cmd_draw},		{"blink", 2, cmd_draw},
-    {"lock", 1, cmd_lock},	 {"unlock", 1, cmd_unlock},	{"capture", 2, cmd_capture},
-    {"look", 6, cmd_look},	 {"watch", 6, cmd_look},	{"list", 1, cmd_list},
-    {"flip", 3, cmd_flip},	 {"title", 3, cmd_title},	{"parent", 2, cmd_parent},
-    {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate}, {"size", 4, cmd_size},
-    {"take", 4, cmd_take},	 {"full", 2, cmd_full},		{"alpha", 3, cmd_alpha},
-    {"gpu", 2, cmd_gpu},	 {"keep", 1, cmd_keep},		{"commit", 2, cmd_commit},
+    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},     {"vanish", 2, cmd_vanish},
+    {"close", 2, cmd_close},	 {"popup", 7, cmd_popup},     {"layer", 4, cmd_layer},
+    {"freeze", 2, cmd_freeze},	 {"thaw", 2, cmd_freeze},     {"draw", 2, cmd_draw},
+    {"blink", 2, cmd_draw},	 {"lock", 1, cmd_lock},	      {"unlock", 1, cmd_unlock},
+    {"capture", 2, cmd_capture}, {"look", 6, cmd_look},	      {"watch", 6, cmd_look},
+    {"list", 1, cmd_list},	 {"flip", 3, cmd_flip},	      {"title", 3, cmd_title},
+    {"parent", 2, cmd_parent},	 {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
+    {"size", 4, cmd_size},	 {"take", 4, cmd_take},	      {"full", 2, cmd_full},
+    {"alpha", 3, cmd_alpha},	 {"gpu", 2, cmd_gpu},	      {"keep", 1, cmd_keep},
+    {"commit", 2, cmd_commit},
 };
 
 static bool run_command(int argc, char **argv) {

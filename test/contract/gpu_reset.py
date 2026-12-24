@@ -320,24 +320,22 @@ def hidden(stage):
     bar('layer', 'bar', 'top', '30')
     stage.open('e')
     stage.do('e: listen sizes; e: draw e')
-    for client, name, show in ((bar, 'menu', 'popup menu bar 100 20 160 120'), (stage.named['e'], 'e', 'open e')):
+    # Three times: on a busy machine shale can read too late that it is hidden
+    for client, name, show in 3 * ((bar, 'menu', 'popup menu bar 100 20 160 120'), (stage.named['e'], 'e', 'open e')):
         client(*show.split())
-        before = stage.both()
-        for _ in range(10):
-            known = sizes(client, name)
-            stage.reset()
-            stage.do('c: draw c')
-            stage.until(lambda: len(sizes(client, name)) > len(known), f'another size for {name}')
-            client('unmap', name)
-            asked = sizes(client, name)[len(known):]
-            stage.back()
-            client(*show.split())
-            stage.same(before, f'{name} is open again')
-            assert sizes(client, name)[-1] == known[-1], sizes(client, name)
-            if len(asked) == 1:
-                break
-        else:
-            raise AssertionError(f'{name} was never hidden before it got its size back')
+        before, known = stage.both(), sizes(client, name)[-1]
+        _, _, width, height = known.split()
+        client('vanish', name)
+        while bar.take('size bar 1280 30'):
+            pass
+        stage.reset()
+        stage.do('c: draw c')
+        stage.until(lambda: client.take(f'vanished {name} {width} {int(height) + 1}'), f'{name} to hide')
+        stage.until(lambda: bar.take('size bar 1280 30'), 'the end of the time to draw')
+        stage.back()
+        client(*show.split())
+        stage.same(before, f'{name} is open again')
+        assert sizes(client, name)[-1] == known, sizes(client, name)
     # The window is hidden before the reset, and the subsurface in it still has its buffer
     stage.start('g')('open', 'g', 'gtk')
     stage.do('g: unmap g')
