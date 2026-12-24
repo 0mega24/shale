@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The window border has one width on the four sides and along each corner arc, at each scale, takes the
+"""The window border has one width on the four sides and along each corner arc, at each scale and on a turned monitor, takes the
 opacity of a rule at once, and gives its room to the content when a rule takes it away. It keeps the
 color of the focus when the window starts to float."""
 import itertools
@@ -91,10 +91,11 @@ with Edges(CONFIG) as stage:
     stage.open('a')
     stage.until(lambda: stage.edges() == [RED] * 4, lambda: f'the window, {stage.edges()}')
     wrong = []
-    for scale, border in itertools.product((1, 1.25, 1.5, 1.75, 2), (1, 2, 3, 5)):
+    turned = '90', '180', '270', 'flipped', 'flipped-90', 'flipped-180', 'flipped-270'
+    for turn, scale, border in [*itertools.product(['normal'], (1, 1.25, 1.5, 1.75, 2), (1, 2, 3, 5)), *itertools.product(turned, (1, 1.5), [3])]:
         # Whole logical pixels at each scale, so grim resizes nothing. The client draws a width in steps of 8: the gap lets it fill its place.
-        stage.border, gap = border, next(gap for gap in range(21, 25) if (1260 / scale - 2 * gap - 2 * border) % 8 == 0)
-        stage.ipc('monitor', 'HEADLESS-1', '--mode', '1260x840', '--scale', scale)
+        stage.border, gap = border, next(gap for gap in range(21, 25) if ((840 if '90' in turn or '270' in turn else 1260) / scale - 2 * gap - 2 * border) % 8 == 0)
+        stage.ipc('monitor', 'HEADLESS-1', '--mode', '1260x840', '--transform', turn, '--scale', scale)
         stage.ipc('config', 'window_gap', gap)
         stage.ipc('config', 'border_width', border)
         stage.rest()
@@ -103,8 +104,8 @@ with Edges(CONFIG) as stage:
             if not uneven:
                 break
         else:
-            wrong.append(f'scale {scale}, border {border}: ' + '; '.join(uneven[:6]))
-    stage.do(f'ipc monitor HEADLESS-1 --mode 1280x720 --scale 1; ipc config window_gap 20; ipc config border_width {BORDER}')
+            wrong.append(f'{turn}, scale {scale}, border {border}: ' + '; '.join(uneven[:6]))
+    stage.do(f'ipc monitor HEADLESS-1 --mode 1280x720 --transform normal --scale 1; ipc config window_gap 20; ipc config border_width {BORDER}')
     stage.border = BORDER
     stage.rest()
     for what, steps, want in ROWS:
