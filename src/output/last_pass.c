@@ -17,7 +17,8 @@
 
 void shale_last_pass_update(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
-	bool holds = output->zoom > 1 || output->tilt != 0 || (output->hdr && !output->hdr_bits);
+	bool holds = output->zoom > 1 || output->tilt != 0 ||
+		     (output->hdr && (!output->hdr_bits || shale_hdr_night_light(output) != NULL));
 	/* The frame that leaves HDR is one of the last pass too. */
 	bool on = holds || output->hdr || wo->image_description != NULL;
 	if (on != output->last_pass) {
@@ -134,7 +135,8 @@ static bool draw(struct shale_output *output, const struct wlr_output_state *sta
 	/* Without our shaders the picture stays straight. */
 	if (pass != NULL &&
 	    (finished == NULL ||
-	     !fx_pass_add_finished(pass, texture, finished, buffer_tilt(output), output->hdr))) {
+	     !fx_pass_add_finished(pass, texture, finished, buffer_tilt(output), output->hdr,
+				   output->hdr ? shale_hdr_night_light(output) : NULL))) {
 		wlr_render_pass_add_texture(
 		    pass, &(struct wlr_render_texture_options){
 			      .texture = texture,
@@ -239,6 +241,13 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	if (!wlr_scene_output_needs_frame(output->scene_output)) {
 		return true;
 	}
+	/* In HDR the scene must not give the table of a night light to the kernel. */
+	bool *new_table = &output->scene_output->WLR_PRIVATE.gamma_lut_changed;
+	bool recolors = output->hdr && *new_table;
+	if (recolors) {
+		*new_table = false;
+		shale_last_pass_update(output);
+	}
 	bool zooms = output->zoom > 1, finishes = output->tilt != 0 || output->hdr;
 	const struct wlr_drm_format *format = output->hdr ? fx_light_format(wo->renderer) : NULL;
 	struct wlr_swapchain **larger = finishes ? &output->straight_swapchain : &wo->swapchain;
@@ -278,6 +287,10 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	} else if (ok && finishes) {
 		output->straight = wlr_buffer_lock(state.buffer);
 		pixman_region32_copy(&output->straight_damage, &state.damage);
+		if (recolors) {
+			pixman_region32_union_rect(&state.damage, &state.damage, 0, 0,
+						   (unsigned)wo->width, (unsigned)wo->height);
+		}
 		if (output->hdr && shale_output_is_captured(output)) {
 			copy_for_capture(output);
 		}
@@ -292,6 +305,7 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	fx_white = FX_WHITE;
 	if (!ok) {
 		pixman_region32_union(waits, waits, &before);
+		*new_table |= recolors;
 	} else if (zooms) {
 		output->zoom_shown = shale_zoom_crop(output);
 	}

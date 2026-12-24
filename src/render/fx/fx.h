@@ -157,7 +157,7 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 /* All of a texture that is as large as the screen. False: the shader for HDR does not work. */
 extern bool fx_draw_hdr_failed;
 bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
-		      double degrees, bool hdr);
+		      double degrees, bool hdr, const struct wlr_gamma_control_v1 *night);
 
 /* A blur of a region of the screen. */
 struct fx_blur_job {

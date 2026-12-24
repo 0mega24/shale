@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim: a headless monitor whose name is in $HDR_MONITORS can show HDR. While the file
  * $HDR_REFUSE is there, the change to it fails. Each frame of such a monitor is a line in the file
- * $HDR_LOG: "NAME hdr|sdr FORMAT WIDTH new|same BITS PASSES", new when the frame brings the change,
- * and with the number of passes since the last line. The
+ * $HDR_LOG: "NAME hdr|sdr FORMAT WIDTH new|same BITS PASSES table|none", new when the frame brings
+ * the change, with the number of passes since the last line, and at the end if the kernel has a
+ * gamma table, which has 4096 steps. The
  * bits per color of the cable come from the buffer of the last commit that may change the mode, as
  * in the DRM backend; one without a buffer gets a black one in the render format. */
 #define _GNU_SOURCE
@@ -30,13 +31,20 @@ wlr_renderer_begin_buffer_pass(struct wlr_renderer *renderer, struct wlr_buffer 
 	return next(renderer, buffer, options);
 }
 
+static bool is_fake(const struct wlr_output *output) {
+	const char *monitors = getenv("HDR_MONITORS");
+	return monitors != NULL && strstr(monitors, output->name) != NULL;
+}
+
+size_t wlr_output_get_gamma_size(struct wlr_output *output) { return is_fake(output) ? 4096 : 0; }
+
 typedef bool (*state_fn)(struct wlr_output *, const struct wlr_output_state *);
 
 static bool run(const char *name, struct wlr_output *output, const struct wlr_output_state *state) {
 	state_fn next;
 	*(void **)&next = dlsym(RTLD_NEXT, name);
-	const char *monitors = getenv("HDR_MONITORS"), *refuse = getenv("HDR_REFUSE");
-	if (monitors == NULL || strstr(monitors, output->name) == NULL) {
+	const char *refuse = getenv("HDR_REFUSE");
+	if (!is_fake(output)) {
 		return next(output, state);
 	}
 	output->supported_primaries = WLR_COLOR_NAMED_PRIMARIES_BT2020;
@@ -46,8 +54,9 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 	    access(refuse, F_OK) == 0) {
 		return false;
 	}
-	struct wlr_output_state rest = *state; /* headless knows no HDR */
-	rest.committed &= ~(uint32_t)WLR_OUTPUT_STATE_IMAGE_DESCRIPTION;
+	struct wlr_output_state rest = *state; /* headless knows no HDR and no table */
+	rest.committed &=
+	    ~(uint32_t)(WLR_OUTPUT_STATE_IMAGE_DESCRIPTION | WLR_OUTPUT_STATE_COLOR_TRANSFORM);
 	bool ok = next(output, &rest);
 	if (!ok || strcmp(name, "wlr_output_commit_state") != 0) {
 		return ok;
@@ -59,7 +68,12 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 			output->image_description = &output->WLR_PRIVATE.image_description_value;
 		}
 	}
-	static uint32_t bits; /* shortcut: of one monitor, more when a test has two in HDR */
+	/* shortcut: of one monitor, more when a test has two in HDR */
+	static uint32_t bits;
+	static bool table;
+	if (state->committed & WLR_OUTPUT_STATE_COLOR_TRANSFORM) {
+		table = state->color_transform != NULL;
+	}
 	struct wlr_dmabuf_attributes dmabuf;
 	struct wlr_shm_attributes shm = {0};
 	uint32_t format = output->render_format;
@@ -75,9 +89,10 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 	FILE *f =
 	    log != NULL && (state->committed & WLR_OUTPUT_STATE_BUFFER) ? fopen(log, "a") : NULL;
 	if (f != NULL) {
-		fprintf(f, "%s %s %.4s %d %s %u %u\n", output->name,
+		fprintf(f, "%s %s %.4s %d %s %u %u %s\n", output->name,
 			output->image_description != NULL ? "hdr" : "sdr", (const char *)&format,
-			state->buffer->width, changes ? "new" : "same", bits, passes);
+			state->buffer->width, changes ? "new" : "same", bits, passes,
+			table ? "table" : "none");
 		passes = 0;
 		fclose(f);
 	}

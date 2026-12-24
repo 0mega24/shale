@@ -943,7 +943,8 @@ config_for("Acme Corporation:Bright 27:0x00010000", "sdr_brightness", 250) -- th
   white is cut there.
 - Any other window with HDR has its real light too, beside and below the rest. A blur over it has nothing brighter than
   white. On a monitor without HDR the window is cut at white.
-- Not done yet: a night light has wrong colors on a monitor in HDR.
+- A night light works as on any monitor, also on the light above white. While one is on, a fullscreen window with HDR
+  is drawn by shale too.
 - Off it costs nothing. On, each frame that shale draws has one more pass on the GPU, and the pointer is drawn into the
   frame.
 - A monitor that refuses HDR stays as it was, with an error in the log.

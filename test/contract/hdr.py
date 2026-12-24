@@ -33,8 +33,8 @@ class Lit(Stage):
         self.ipc('config', '-m', MONITOR, 'hdr', 'true' if on else 'false')
 
     def last(self):
-        """The signal, format and width of the last frame, whether it brought a change, the bits of the cable and
-        how often it was drawn."""
+        """The signal, format and width of the last frame, whether it brought a change, the bits of the cable, how often it
+        was drawn and whether the kernel has a gamma table."""
         lines = self.frames.read_text().splitlines()
         return lines[-1].split()[1:] if lines else []
 
@@ -65,15 +65,17 @@ class Lit(Stage):
                 pass
         return found
 
-    def lit(self, x, y, color):
-        want = signal_of(color)
+    def lit(self, x, y, color, night=None):
+        want = signal_of(color, night=night)
         self.until(lambda: self.last()[:2] == ['hdr', 'XB30'] and self.last()[4] == '10' and all(abs(g - w) <= 1 for g, w in zip(self.ten(x, y), want)),
                    lambda: f'{color} at {x}, {y}: {self.last()} {self.ten(x, y)}, not {want}')
 
 
-def signal_of(color, white=203):
-    """What SMPTE ST 2084 and BT.2087 give for a color of the desktop, whose white has 203 nits."""
-    light = [(int(color[i:i + 2], 16) / 255) ** 2.2 * white / 10000 for i in (0, 2, 4)]
+def signal_of(color, white=203, night=None):
+    """What SMPTE ST 2084 and BT.2087 give for a color of the desktop, whose white has 203 nits. night: the end of the gamma table
+    for each color."""
+    light = [(int(color[i:i + 2], 16) / 255) ** (BEND if night else 1) * end for i, end in zip((0, 2, 4), night or (1, 1, 1))]
+    light = [value ** 2.2 * white / 10000 for value in light]
     wide = [sum(part * value for part, value in zip(row, light)) for row in
             ((.6274, .3293, .0433), (.0691, .9195, .0114), (.0164, .0880, .8956))]
     return tuple(round(1023 * ((.8359375 + 18.8515625 * y ** .1593017578125) / (1 + 18.6875 * y ** .1593017578125)) ** 78.84375) for y in wide)
@@ -92,6 +94,7 @@ def seen_of(color):
                  ((1.6605, -.5876, -.0728), (-.1246, 1.1329, -.0083), (-.0182, -.1006, 1.1187)))
 
 
+BEND = 1.3  # the gamma tables here are no straight lines
 PLACES = ((80, 40, 'ff0000'), (240, 40, '20c040'), (400, 40, 'ffffff'), (700, 340, GREY), (900, 600, BLACK))
 
 
@@ -279,16 +282,10 @@ def changes(stage):
     assert 'HEADLESS-2 has no HDR' in stage.log.read_text()
 
 
-def window(stage):
-    """A session with HDR offers it to windows. A fullscreen one with the signal of the monitor is the frame as it is, until
-    something lies over it."""
-    wire = Wire(stage)
-    wire('bind', 'c', 'wp_color_manager_v1')
-    for function in SDR, PQ:
-        wire('expect', 'c.supported_tf_named', function)
-    for primaries in SRGB, BT2020:
-        wire('expect', 'c.supported_primaries_named', primaries)
+def film(stage, wire):
+    """A fullscreen window with the signal of the monitor, which is the frame as it is. Returns what draws it again."""
     wire.window('film', '1280', '720')
+    wire('compositor.create_region', 'all'), wire('all.add', '0', '0', '1280', '720'), wire('film.set_opaque_region', 'all')
     wire('c.get_surface', 'colors', 'film')
     wire('c.create_parametric_creator', 'making')
     wire('making.set_tf_named', PQ), wire('making.set_primaries_named', BT2020)
@@ -304,6 +301,19 @@ def window(stage):
     stage.move(1500, 700)  # the pointer is a part of the frame
     draw()
     stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
+    return draw
+
+
+def window(stage):
+    """A session with HDR offers it to windows. A fullscreen one with the signal of the monitor is the frame as it is, until
+    something lies over it."""
+    wire = Wire(stage)
+    wire('bind', 'c', 'wp_color_manager_v1')
+    for function in SDR, PQ:
+        wire('expect', 'c.supported_tf_named', function)
+    for primaries in SRGB, BT2020:
+        wire('expect', 'c.supported_primaries_named', primaries)
+    draw = film(stage, wire)
     stage.ipc('monitor', MONITOR, '--mode', '1280x720@75')  # a frame of shale brings the bits of the cable back
     draw()
     stage.until(lambda: stage.last()[1] == 'AR24' and stage.last()[4] == '10', stage.last)
@@ -389,6 +399,91 @@ def inside(stage):
         assert not stage.command('config', '-m', MONITOR, 'sdr_brightness', wrong)['ok'], wrong
 
 
+def night(stage):
+    """A night light. Its gamma table is for the colors of the desktop, so in HDR shale applies it and the kernel, which would do so to the
+    signal, has none. A picture is without it, as on any monitor."""
+    fill(stage)
+    stage.hdr(False)
+    plain(stage)
+    recorder = stage.client()
+    recorder('watch', MONITOR, '80', '40', '20', '20')
+    stage.wait(lambda: recorder.take(f'watch {MONITOR} ff0000'), lambda: recorder.events)
+    wire = Wire(stage)
+    for step in ('bind o wl_output', 'bind m zwlr_gamma_control_manager_v1', 'm.get_gamma_control g o', 'expect g.gamma_size $steps',
+                 'bind c wp_color_manager_v1', 'bind powers zwlr_output_power_manager_v1', 'powers.get_output_power p o'):
+        wire(*step.split())
+    steps = int(wire.kept['$steps'])
+
+    def table(*ends):
+        file = os.memfd_create('table')
+        os.write(file, b''.join(round(65535 * end * (i / (steps - 1)) ** BEND).to_bytes(2, 'little') for end in ends for i in range(steps)))
+        wire('g.set_gamma', str(file))
+
+    def kernel(signal, has):
+        stage.until(lambda: (stage.last()[0], stage.last()[6]) == (signal, has), lambda: f'{signal} {has}: {stage.last()}')
+
+    def lit(ends):
+        kernel('hdr', 'none')
+        for x, y, color in PLACES:
+            stage.lit(x, y, color, ends)
+            assert (seen := stage.look(MONITOR, x, y, 20, 20)) == color, f'the night light in a picture, {color}: {seen}'
+    warm, warmer = (1, .8, .5), (.9, .6, .2)
+    table(*warm)
+    kernel('sdr', 'table')
+    plain(stage)
+    for _ in range(2):
+        stage.hdr(True)
+        lit(warm)
+        table(*warmer)
+        lit(warmer)
+        table(*warm)
+        lit(warm)
+        stage.hdr(False)
+        kernel('sdr', 'table')
+        plain(stage)
+    assert not recorder.events, f'the recording: {recorder.events}'
+    recorder.kill()
+
+    Path(stage.env['HDR_REFUSE']).touch()
+    stage.hdr(True)
+    stage.until(lambda: 'HEADLESS-1 refuses HDR' in stage.log.read_text(), 'the refusal in the log')
+    stage.still()
+    kernel('sdr', 'table')
+    Path(stage.env['HDR_REFUSE']).unlink()
+    stage.hdr(False), stage.hdr(True)
+    lit(warm)
+    for mode in '0', '1':
+        wire('p.set_mode', mode), wire('expect', 'p.mode', mode)
+    lit(warm)
+    wire('g.destroy')
+    lit(None)
+
+    # A fullscreen window goes through the pass too, and its light above white has what the table does to white
+    draw = film(stage, wire)
+    wire('m.get_gamma_control', 'g', 'o')
+    table(*warm)
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'], stage.last)
+    wire.buffer('bright', '1280', '720', 'ffc0c0c0')
+    for step in 'attach bright 0 0', 'damage 0 0 1280 720', 'commit':
+        wire(*f'film.{step}'.split())
+    stage.still()
+    nits = nits_of(770) / 203
+    want = signal_of('ffffff', 203 * nits, warm)
+    stage.until(lambda: all(abs(g - w) <= 3 for g, w in zip(stage.ten(600, 300), want)), lambda: f'light: {stage.ten(600, 300)}, not {want}')
+    wire('g.destroy')
+    draw()
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
+    wire('m.get_gamma_control', 'g', 'o')
+    table(*warm)
+    stage.ipc('monitor', MONITOR, '--mirror', OTHER)
+    kernel('sdr', 'table')
+    stage.ipc('monitor', MONITOR, '--mirror', 'off')
+    kernel('hdr', 'none')
+    wire('g.destroy')
+    stage.hdr(False)
+    kernel('sdr', 'none')
+
+
 def main(part):
     if part == 'window':
         with Lit() as stage:  # what main offers
@@ -396,7 +491,7 @@ def main(part):
             wire('bind', 'c', 'wp_color_manager_v1')
             wire('expect', 'c.done')
             wire('none', 'c.supported_tf_named', PQ), wire('none', 'c.supported_primaries_named', BT2020)
-    with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part in ('window', 'inside') else '')) as stage:
+    with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part in ('window', 'inside', 'night') else '')) as stage:
         globals()[part](stage)
 
 

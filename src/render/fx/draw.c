@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <wlr/render/gles2.h>
+#include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/render/pass.h>
 #include <wlr/util/region.h>
 #include <wlr/util/transform.h>
@@ -214,7 +215,23 @@ static const char turned_source[] =
     /* From gamma 2.2 and the primaries of sRGB to PQ (SMPTE ST 2084) and those of BT.2020
      * (BT.2087). 1 is white. */
     "uniform float white;\n"
+    /* The gamma table of a night light, or 0 steps: a row for each color, of 16 bit in two bytes.
+     * What is brighter than white changes as white does. */
+    "uniform sampler2D table;\n"
+    "uniform float steps;\n"
+    "float entry(float at, float color) {\n"
+    "	vec2 bytes = texture2D(table, vec2((at + 0.5) / steps, (color + 0.5) / 3.0)).ra;\n"
+    "	return dot(bytes, vec2(255.0, 65280.0)) / 65535.0;\n"
+    "}\n"
+    "float bent(float value, float color) {\n"
+    "	float at = min(abs(value), 1.0) * (steps - 1.0), low = min(floor(at), steps - 2.0);\n"
+    "	return sign(value) * max(abs(value), 1.0) *\n"
+    "		mix(entry(low, color), entry(low + 1.0, color), at - low);\n"
+    "}\n"
     "vec3 signal(vec3 seen) {\n"
+    "	if (steps > 0.0) {\n"
+    "		seen = vec3(bent(seen.r, 0.0), bent(seen.g, 1.0), bent(seen.b, 2.0));\n"
+    "	}\n"
     "	vec3 light = sign(seen) * pow(abs(seen), vec3(2.2)) * white;\n"
     "	light = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880,\n"
     "		     0.0433, 0.0114, 0.8956) * light;\n"
@@ -236,7 +253,7 @@ struct program {
 	GLuint id;
 	GLint at, target, color, box, radii, hole, hole_radii, sigma, radius, picture, mask;
 	GLint from_x, from_y, mask_x, mask_y, area, alpha, solid, framed, tint, colors, along;
-	GLint white, pq, wide;
+	GLint white, pq, wide, table, steps;
 };
 enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, LIGHT, LIGHT_EXTERNAL, PICTURES };
 static struct {
@@ -304,6 +321,7 @@ static bool link_program(struct program *program, const char *defines, const cha
 	    {&program->tint, "tint"},	    {&program->colors, "colors"},
 	    {&program->along, "along"},	    {&program->white, "white"},
 	    {&program->pq, "pq"},	    {&program->wide, "wide"},
+	    {&program->table, "table"},	    {&program->steps, "steps"},
 	};
 	for (size_t i = 0; i < sizeof(uniforms) / sizeof(uniforms[0]); i++) {
 		*uniforms[i].place = glGetUniformLocation(id, uniforms[i].name);
@@ -764,8 +782,29 @@ void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region3
 	}
 }
 
+/* The table of a kernel can be longer than a texture: some have 262145 steps. Returns how many. */
+static GLsizei load_table(const struct wlr_gamma_control_v1 *night, GLuint *texture) {
+	enum { MOST = 1024 };
+	uint16_t rows[3 * MOST];
+	const size_t given = night->ramp_size, steps = given < MOST ? given : MOST;
+	for (size_t i = 0; i < 3 * steps; i++) {
+		size_t at = steps > 1 ? i % steps * (given - 1) / (steps - 1) : 0;
+		rows[i] = night->table[i / steps * given + at];
+	}
+	glGenTextures(1, texture);
+	glBindTexture(GL_TEXTURE_2D, *texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE_ALPHA, (GLsizei)steps, 3, 0, GL_LUMINANCE_ALPHA,
+		     GL_UNSIGNED_BYTE, rows);
+	return (GLsizei)steps;
+}
+
 bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
-		      double degrees, bool hdr) {
+		      double degrees, bool hdr, const struct wlr_gamma_control_v1 *night) {
 	if (hdr && programs.hdr.id == 0) {
 		fx_draw_hdr_failed = !link_program(&programs.hdr, "#define HDR\n",
 						   blur_common_source, turned_source);
@@ -789,8 +828,16 @@ bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region3
 	glUniform3fv(program->from_y, 1, from.y);
 	set_box(program->area, &screen);
 	glUniform1f(program->white, fx_white / 10000);
+	GLuint table = 0;
+	if (hdr) {
+		glActiveTexture(GL_TEXTURE1);
+		glUniform1i(program->table, 1);
+		glUniform1f(program->steps, night != NULL ? (GLfloat)load_table(night, &table) : 0);
+	}
 	glDisable(GL_BLEND);
 	draw_region(program, clip);
+	glDeleteTextures(1, &table);
+	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, 0);
 	return true;
 }

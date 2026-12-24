@@ -422,6 +422,8 @@ bool shale_tilt_point(const struct shale_output *output, struct shale_dpoint *at
 /* hdr.c */
 /* Reads the setting. */
 void shale_hdr_configure(struct shale_output *output);
+/* The gamma table that a client set for this monitor, or NULL. */
+struct wlr_gamma_control_v1 *shale_hdr_night_light(const struct shale_output *output);
 /* Puts the change to HDR or back into the state of the next frame. False: there is none. */
 bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state *state);
 /* Makes the buffers of the monitor in 10 bit. The swapchain and the format of the wlr_output stay

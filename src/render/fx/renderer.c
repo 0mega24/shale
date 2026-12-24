@@ -122,7 +122,8 @@ static const struct wlr_render_pass_impl pass_impl = {
 };
 
 bool fx_pass_add_finished(struct wlr_render_pass *base, struct wlr_texture *texture,
-			  const pixman_region32_t *clip, double degrees, bool hdr) {
+			  const pixman_region32_t *clip, double degrees, bool hdr,
+			  const struct wlr_gamma_control_v1 *night) {
 	struct wlr_gles2_texture_attribs attribs;
 	if (base->impl != &pass_impl || !wlr_texture_is_gles2(texture)) {
 		return false;
@@ -133,7 +134,7 @@ bool fx_pass_add_finished(struct wlr_render_pass *base, struct wlr_texture *text
 		return false;
 	}
 	fx_pass_bind(pass);
-	return fx_draw_finished(pass, attribs.tex, clip, degrees, hdr);
+	return fx_draw_finished(pass, attribs.tex, clip, degrees, hdr, night);
 }
 
 void fx_pass_bind(struct fx_pass *pass) {
