@@ -92,10 +92,6 @@ static bool is_external(const char *port) {
 	return true;
 }
 
-static struct wlr_box from_core(struct shale_box box) {
-	return (struct wlr_box){box.x, box.y, box.width, box.height};
-}
-
 /* A part of the box that is not inside it, or empty, is all of it. */
 static struct shale_box part_of(struct wlr_box area, struct wlr_box box) {
 	return to_core(wlr_box_intersection(&area, &area, &box) ? area : box);
@@ -228,7 +224,7 @@ void shale_placement_note(struct shale_toplevel *toplevel, struct wlr_box box) {
 	toplevel->floating_entry->placed = box;
 	toplevel->floating_entry->waits = false;
 	if (monitor != NULL) {
-		toplevel->floating_entry->placed_on = from_core(monitor->box);
+		toplevel->floating_entry->placed_on = shale_box_from_core(monitor->box);
 	}
 }
 
@@ -283,7 +279,7 @@ struct shale_toplevel *shale_placement_window(const struct shale_server *server,
 }
 
 struct wlr_box shale_placement_node_box(const struct shale_server *server, shale_id node) {
-	return from_core(server->model.now.nodes[shale_id_row(node)].box);
+	return shale_box_from_core(server->model.now.nodes[shale_id_row(node)].box);
 }
 
 static const struct shale_window *open_window(struct shale_toplevel *toplevel,
@@ -437,7 +433,7 @@ struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
 	if (shale_window_find(model, toplevel->id) == NULL) {
 		return toplevel->box;
 	}
-	return from_core(model->now.windows[shale_id_row(toplevel->id)].box);
+	return shale_box_from_core(model->now.windows[shale_id_row(toplevel->id)].box);
 }
 
 /* The window takes the box that core gives it. */

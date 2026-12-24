@@ -444,6 +444,39 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 bool shale_scratchpad_move(struct shale_server *server, const char *profile, char *err,
 			   size_t errlen);
 
+/* subspace.c */
+/* Those on m, or that wait for it: first its own ones, then the guests. 0: those that have no
+ * monitor to go back to. */
+shale_id shale_subspace_next(const struct shale_server *server, shale_id m, shale_id after,
+			     bool forward);
+/* NOLINTBEGIN(bugprone-macro-parentheses): a declared name */
+#define shale_for_each_subspace(d, server, m)                                                      \
+	for (shale_id d = shale_subspace_next(server, m, 0, true); (d) != 0;                       \
+	     (d) = shale_subspace_next(server, m, d, true))
+/* NOLINTEND(bugprone-macro-parentheses) */
+shale_id shale_focused_subspace(struct shale_server *server);
+/* A monitor shows it now, maybe beside another one. */
+bool shale_subspace_shown(const struct shale_server *server, shale_id d);
+/* The next or the previous one of its monitor, or 0. After the last one, and after 0, comes
+ * the first one that is not open yet. */
+shale_id shale_subspace_neighbour(struct shale_server *server, shale_id d, bool forward);
+/* The shown subspace at the point, or 0. */
+shale_id shale_subspace_at(struct shale_server *server, double lx, double ly);
+struct wlr_box shale_subspace_layout_rect(const struct shale_server *server, shale_id d);
+struct wlr_box shale_subspace_full_rect(const struct shale_server *server, shale_id d);
+/* The windows of a subspace, not its borders in the tree. */
+void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool visible);
+/* Puts the subspace on its monitor, and new windows go there. The keyboard stays where it is, for a
+ * caller that gives it to a window. False: the monitor is away. */
+bool shale_subspace_show(struct shale_server *server, shale_id d);
+/* The same, and the last window of the subspace gets the keyboard. */
+bool shale_subspace_focus(struct shale_server *server, shale_id d);
+/* Each monitor that has a subspace of the workspace shows it. The focus stays on its monitor.
+ * False: there is no such workspace. */
+bool shale_workspace_show_all(struct shale_server *server, const char *name);
+bool shale_subspace_swap(struct shale_server *server, shale_id a, shale_id b, char *err,
+			 size_t errlen);
+
 /* toplevel.c */
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel);
 const char *shale_toplevel_app_id(struct shale_toplevel *toplevel);
