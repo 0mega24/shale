@@ -173,6 +173,6 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 - Read all the time. A client that stops reading gets one patch later, from the state that it has to the
   newest one. States between them are lost, and shale keeps at most one unsent message for it.
 - Keep both directions open. Shale closes the connection when the client closes the one that it writes to.
-- An `error` comes only when the stream is broken: a line that is not a JSON object, or one longer than
-  65,535 bytes. Shale then closes the connection.
-- Shale takes 64 connections at once. One more gets an `error`.
+- An `error` comes only when the stream is broken: a line that is not a JSON object, one longer than
+  65,535 bytes, or too many clients. Shale then closes the connection.
+- 256 clients can connect at once, and 64 of them can watch. One more gets the `error` `too many clients`.

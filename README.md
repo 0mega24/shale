@@ -7,7 +7,7 @@ Shale is a tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5. You config
 - Several monitors: profiles by EDID identity, workspaces over several monitors, mirroring, and windows that come home after a replug.
 - Blur, shadows, rounded corners, opacity and animations.
 - `init.lua`: binds, rules, hooks, plugins, autostart and idle policy. A reload changes only what changed in the file.
-- A socket for commands and queries, and an event stream with the full state.
+- One socket with the full state, each change, and the commands.
 - Xwayland, session lock, screen sharing, touch, tablets and input methods.
 
 Shale is before its 0.1 release, so expect breaking changes. It is in daily use, but the checks on real hardware are

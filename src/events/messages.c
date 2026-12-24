@@ -132,6 +132,14 @@ char *shale_done_line(yyjson_mut_doc *doc, uint64_t revision, size_t *length) {
 	return finish_message(doc, length);
 }
 
+bool shale_is_text(const char *bytes) {
+	size_t length = 1;
+	for (const char *s = bytes; *s != '\0' && length > 0; s += length) {
+		length = character_length((const unsigned char *)s);
+	}
+	return length > 0;
+}
+
 static yyjson_mut_val *box_value(yyjson_mut_doc *doc, const struct wlr_box *box) {
 	yyjson_mut_val *object = yyjson_mut_obj(doc);
 	yyjson_mut_obj_add_int(doc, object, "x", box->x);

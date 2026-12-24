@@ -28,6 +28,9 @@ void shale_events_mark_window(struct shale_toplevel *toplevel);	  /* NULL: no wi
 void shale_events_mark_windows(struct shale_server *server);	  /* all of them */
 void shale_events_forget_window(struct shale_toplevel *toplevel); /* before its memory is freed */
 
+/* messages.c */
+bool shale_is_text(const char *bytes); /* false when they are not UTF-8 */
+
 /* stream.c */
 bool shale_stream_init(struct shale_server *server); /* finishes with the events */
 

@@ -3,10 +3,11 @@
 import json
 import os
 from pathlib import Path
+import resource
 import socket
 import stat
-import struct
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from desktop_session import DesktopSession  # noqa: E402
@@ -18,15 +19,6 @@ LIMIT = 64 * 1024
 
 def titles(windows):
     return sorted(window['title'] for window in windows.values())
-
-
-def command(session, *args):
-    """shalec without a new process: a stuck reader needs thousands of changes."""
-    payload = b'\0'.join(arg.encode() for arg in args) + b'\0'
-    with socket.socket(socket.AF_UNIX) as s:
-        s.connect(str(session.path/'shale-socket'))
-        s.sendall(struct.pack('<I', len(payload)) + payload)
-        assert s.recv(1) == b'\0', args
 
 
 def memory(session):
@@ -89,25 +81,46 @@ def check_broken(session):
     longest.send(b'"watch"}'.rjust(LIMIT - 9) + b'\n')
     assert longest.apply()['type'] == 'full'
     longest.close()
-    # Connections that say nothing, or stop in a line, have a limit too. It is free again after them.
-    silent = []
-    def full():
-        silent.append(Stream(session, watch=False))
-        silent[-1].send(b'{"ty')
-    for _ in range(70):
-        try:
-            full()
-        except (AssertionError, ConnectionError, BrokenPipeError):
-            break
-    assert 50 < len(silent) < 70, len(silent)
-    for stream in silent:
+    # 64 can watch, of the 256 that can connect, and shale serves them all the time.
+    others = [Stream(session, watch=False) for _ in range(256 - 65)]
+    for number, stream in enumerate(others):
+        stream.send((b'{"ty', b'{"type":"do","args":["query","-T"]}\n', b'')[number % 3])
+    watching = [Stream(session) for _ in range(64)]
+    assert all(stream.apply()['type'] == 'full' for stream in watching)
+    last = Stream(session)
+    assert last.error() == 'too many clients'
+    last.close()
+    session.ipc('query', '-M')
+    last = Stream(session, watch=False)
+    assert Stream(session, watch=False).error() == 'too many clients'
+    others.append(last)
+    # They leave: in a line, with an answer that they did not read, and one makes room for the next.
+    for stream in others:
         stream.close()
-    def free():  # shale can see a new connection before the end of the old ones
-        try:
-            return Stream(session).apply()['type'] == 'full'
-        except (AssertionError, ConnectionError):
-            return False
-    session.wait(free)
+    watching.pop().close()
+    session.ipc('query', '-M')
+    assert Stream(session).apply()['type'] == 'full'
+
+
+def check_no_descriptors(session):
+    """Without a free descriptor shale does not take a client, waits without work, and takes it when it has one."""
+    pid = session.compositor.pid
+    limit = resource.prlimit(pid, resource.RLIMIT_NOFILE)
+    used = {int(fd.name) for fd in Path(f'/proc/{pid}/fd').iterdir()}
+    resource.prlimit(pid, resource.RLIMIT_NOFILE, (min({*range(len(used) + 1)} - used), limit[1]))
+
+    def ticks():
+        return sum(map(int, Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[11:13]))
+    waits = socket.socket(socket.AF_UNIX)
+    waits.settimeout(10)
+    waits.connect(str(session.path/'shale-stream'))
+    before = ticks()
+    time.sleep(.5)
+    spent = (ticks() - before) / os.sysconf('SC_CLK_TCK')
+    resource.prlimit(pid, resource.RLIMIT_NOFILE, limit)
+    assert spent < .25, f'shale worked {spent} s of 0.5 s'
+    assert b'hello' in waits.recv(4096)
+    waits.close()
 
 
 def check_stuck(session, changes):
@@ -118,9 +131,10 @@ def check_stuck(session, changes):
     stuck = Stream(session)
     stuck.apply()
     node = next(w['id'] for w in json.loads(session.ipc('query', '--windows')) if len(w['title']) == 2000)
+    commands = Stream(session, watch=False)
     def change(count):
         for i in range(count):
-            command(session, 'node', node, '-g', 'marked=' + ('on' if i % 2 == 0 else 'off'))
+            assert commands.do('node', node, '-g', 'marked=' + ('on' if i % 2 == 0 else 'off'))['ok']
             reader.apply()
     change(400)  # fills the socket buffer
     before = memory(session)
@@ -143,18 +157,33 @@ def check_stuck(session, changes):
 
 
 def check_socket(session):
-    for name in ('shale-stream', 'shale-socket'):
-        mode = (session.path/name).stat().st_mode
-        assert stat.S_ISSOCK(mode) and stat.S_IMODE(mode) == 0o600, (name, oct(mode))
-    # A second shale in the same runtime folder takes its own name and leaves the first alone.
-    second, _ = session.start([session.env['SHALE_BIN'], '-s', 'echo "$SHALE_STREAM" > "$XDG_RUNTIME_DIR/second"'], 'second')
+    first = (session.path/'shale-stream').stat()
+    assert stat.S_ISSOCK(first.st_mode) and stat.S_IMODE(first.st_mode) == 0o600, oct(first.st_mode)
+    # A second shale in the same runtime folder takes its own name and leaves the first alone. The path is there only
+    # when it listens, and this one is slow to do so.
+    second, _ = session.start([session.env['SHALE_BIN'], '-s', 'echo "$SHALE_STREAM" > "$XDG_RUNTIME_DIR/second"'], 'second',
+                              extra={'LD_PRELOAD': os.environ['SLOW_LISTEN_SO']})
     own = session.path/f'shale-stream-{second.pid}'
+    session.wait(own.exists)
+    session.ipc('query', '-M', extra={'SHALE_STREAM': str(own)})
     session.wait(lambda: (session.path/'second').exists() and (session.path/'second').read_text())
     assert (session.path/'second').read_text().strip() == str(own)
-    second.terminate()
-    second.wait(10)
-    assert not own.exists() and Stream(session).apply()['type'] == 'full'
+    session.ipc('wm', '-q', extra={'SHALE_STREAM': str(own)})
+    assert second.wait(10) == 0 and not own.exists()
+    assert (session.path/'shale-stream').stat().st_ino == first.st_ino and Stream(session).apply()['type'] == 'full'
     assert not list(session.path.glob('shale-stream*.tmp'))
+
+
+def check_start_errors(session):
+    """A start that fails says why and ends with 1."""
+    (session.path/'used/shale-stream.tmp/used').mkdir(parents=True)
+    starts = [('failed to add a Wayland socket', {'XDG_RUNTIME_DIR': str(session.path/'missing')}),
+              ('failed to start the event stream', {'XDG_RUNTIME_DIR': str(session.path/'used')})]
+    if not os.environ['BUNDLED']:
+        starts.append(('failed to start the backend', {'LD_PRELOAD': os.environ['FAIL_BACKEND_START_SO']}))
+    started = [(text, *session.start([session.env['SHALE_BIN']], text.replace(' ', '-'), extra=extra)) for text, extra in starts]
+    for text, process, log in started:
+        assert process.wait(20) == 1 and text in log.read_text(), (text, process.returncode, log.read_text()[-2000:])
 
 
 if __name__ == '__main__':
@@ -164,8 +193,10 @@ if __name__ == '__main__':
     stale.close()
     with session:
         check_socket(session)
+        check_start_errors(session)
         check_state(session)
         check_broken(session)
+        check_no_descriptors(session)
         check_stuck(session, int(os.environ.get('STREAM_CHANGES', 3000)))
         session.compositor.terminate()
         assert session.compositor.wait(10) == 0

@@ -16,6 +16,7 @@ class Stream:
         hello = self.read()
         assert hello['type'] == 'hello' and hello['protocol'] == 2 and hello['version'], hello
         self.windows = None
+        self.revision = 0
         self.asked = 0
         self.sent = []  # the kinds in each patch
         if watch:

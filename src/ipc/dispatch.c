@@ -16,7 +16,7 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){IPC_OK, payload}; }
+static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){true, payload}; }
 
 static struct ipc_response resp_err(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -26,7 +26,7 @@ static struct ipc_response resp_err(const char *fmt, ...) {
 	va_start(ap, fmt);
 	vsnprintf(buf, 256, fmt, ap);
 	va_end(ap);
-	return (struct ipc_response){IPC_EXEC_ERROR, buf};
+	return (struct ipc_response){false, buf};
 }
 
 static const char *renderer_name(struct wlr_renderer *renderer) {
@@ -1420,9 +1420,18 @@ static struct ipc_response exec_subject(struct shale_server *server,
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd) {
 	struct ipc_response response = exec_subject(server, cmd);
-	if (server->ipc.check_model && !shale_model_check(server)) {
+	if (server->check_model && !shale_model_check(server)) {
 		shale_log_error("model: broken after a command");
 		abort();
 	}
 	return response;
+}
+
+struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **argv) {
+	struct ipc_command command;
+	char error[256];
+	if (!ipc_parse(argc, argv, &command, error, sizeof(error))) {
+		return resp_err("%s", error);
+	}
+	return ipc_exec(server, &command);
 }

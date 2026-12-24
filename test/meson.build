@@ -1,7 +1,7 @@
-# A shale session exports SHALE_SOCKET. A test must never reach that live compositor.
+# A shale session exports SHALE_STREAM. A test must never reach that live compositor.
 # Each test runs through isolate.sh, with its own X displays.
 isolate = find_program('support/isolate.sh')
-add_test_setup('default', env: {'SHALE_SOCKET': ''}, exe_wrapper: isolate, is_default: true)
+add_test_setup('default', env: {'SHALE_STREAM': ''}, exe_wrapper: isolate, is_default: true)
 test('isolate', python3, args: [files('support/isolate_check.py'), isolate], suite: 'unit', timeout: 10)
 
 subdir('unit/core')
@@ -349,7 +349,6 @@ if wayland_client.found()
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
     'parts_monitor': ['monitor', 'monitor_hotplug'],
-    'parts_ipc': ['framing', 'client_kill', 'unknown'],
     'parts_workspaces': ['daily_bugs', 'workspace'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
@@ -381,8 +380,6 @@ if wayland_client.found()
     {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'floating_close', 'prog': 'contract/floating_close.sh', 'bins': headless},
     {'name': 'xwayland_toggle', 'prog': 'contract/xwayland_toggle.sh', 'bins': []},
-    {'name': 'ipc_second_instance', 'prog': 'contract/ipc_second_instance.sh',
-     'bins': ['SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
     {'name': 'layer_shell', 'prog': 'contract/layer_shell.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'blur_cache_commits', 'prog': 'contract/blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'capture', 'prog': 'contract/capture.sh',
@@ -405,7 +402,8 @@ if wayland_client.found()
        'env': {'SHALE_OVERLAY_MENU': '1'}},
       {'name': 'x11_tool', 'prog': 'contract/x11_tool.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'stream_connection', 'prog': 'contract/stream_connection.py', 'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
+      {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
+       'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
       {'name': 'xwayland_wake', 'prog': 'contract/xwayland_wake.sh',
        'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
@@ -565,11 +563,9 @@ test('idle', idle_unit, suite: 'unit')
 log_unit = executable('test_log', files('unit/test_log.c'), dependencies: shale_lib_dep)
 test('log', log_unit, suite: 'unit')
 
-fail_read = shared_library('fail_read', 'support/fail_read.c')
-test('cli', find_program('contract/cli.sh'), suite: 'contract', timeout: 30,
-  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path(),
-        'FAIL_READ_SO=' + fail_read.full_path()],
-  depends: [shale_exe, shalec_exe, fail_read])
+test('cli', find_program('contract/cli.py'), suite: 'contract', timeout: 30,
+  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
+  depends: [shale_exe, shalec_exe])
 
 test('inventory', find_program('tools/inventory.sh'), suite: 'unit', timeout: 10)
 test('doc_gates_check', find_program('tools/doc_gates_check.sh'), suite: 'unit', timeout: 60)

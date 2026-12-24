@@ -1,86 +1,28 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <errno.h>
 #include <stdbool.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <yyjson.h>
 
-#include "ipc/socket_path.h"
-#include "ipc/wire.h"
+#include "events/socket_path.h"
 
-static bool write_all(int fd, const void *buf, size_t len) {
-	const char *p = buf;
-	size_t left = len;
-	while (left > 0) {
-		ssize_t n = write(fd, p, left);
-		if (n < 0) {
-			if (errno == EINTR) {
-				continue;
-			}
-			return false;
-		}
-		if (n == 0) {
-			return false;
-		}
-		p += n;
-		left -= (size_t)n;
-	}
-	return true;
-}
-
-static ssize_t read_some(int fd, void *buf, size_t len) {
-	ssize_t n;
-	do {
-		n = read(fd, buf, len);
-	} while (n < 0 && errno == EINTR);
-	return n;
-}
-
-/* On false, errno is 0 when the stream ended. */
-static bool read_all(int fd, void *buf, size_t len) {
-	char *p = buf;
-	size_t left = len;
-	while (left > 0) {
-		ssize_t n = read_some(fd, p, left);
-		if (n < 0) {
-			return false;
-		}
-		if (n == 0) {
-			errno = 0;
-			return false;
-		}
-		p += n;
-		left -= (size_t)n;
-	}
-	return true;
-}
-
-static void report_read_failure(const char *program, const char *at_end) {
-	if (errno == 0) {
-		fprintf(stderr, "%s: %s\n", program, at_end);
-	} else {
-		perror("read");
-	}
-}
-
-/* The event stream or the command socket: where the environment says, else in the runtime folder.
- * -1 when it does not answer. */
-static int connect_to_shale(bool stream) {
-	const char *name = IPC_SOCKET_NAME, *from_env = getenv("SHALE_SOCKET");
-	if (stream) {
-		name = STREAM_SOCKET_NAME;
-		from_env = getenv("SHALE_STREAM");
-	}
+/* Where the environment says, else in the runtime folder. -1 when it does not answer. */
+static int connect_to_shale(void) {
+	const char *from_env = getenv("SHALE_STREAM");
+	const char *folder = getenv("XDG_RUNTIME_DIR");
 	char path[256];
 	int length;
 	if (from_env != NULL && from_env[0] != '\0') {
 		length = snprintf(path, sizeof(path), "%s", from_env);
+	} else if (folder != NULL) {
+		length = snprintf(path, sizeof(path), "%s/%s", folder, STREAM_SOCKET_NAME);
 	} else {
-		length = snprintf(path, sizeof(path), "%s/%s", ipc_runtime_dir(), name);
+		fprintf(stderr, "shalec: XDG_RUNTIME_DIR is not set\n");
+		return -1;
 	}
 	struct sockaddr_un addr = {.sun_family = AF_UNIX};
 	if (length < 0 || (size_t)length >= sizeof(addr.sun_path)) {
@@ -102,15 +44,48 @@ static int connect_to_shale(bool stream) {
 	return fd;
 }
 
-/* Prints each line of the event stream until shale ends. */
-static int watch(void) {
-	static const char request[] = "{\"type\":\"watch\"}\n", error[] = "{\"type\":\"error\"";
-	int fd = connect_to_shale(true);
+static bool has_type(yyjson_val *message, const char *type) {
+	return yyjson_equals_str(yyjson_obj_get(message, "type"), type);
+}
+
+static const char *text_of(yyjson_val *message, const char *key) {
+	const char *text = yyjson_get_str(yyjson_obj_get(message, key));
+	return text != NULL ? text : "";
+}
+
+/* Prints a line of the state. The exit status when it is the last one, else -1. */
+static int print_line(const char *line, yyjson_val *message) {
+	fputs(line, stdout);
+	fflush(stdout);
+	return has_type(message, "error") ? 1 : -1;
+}
+
+/* Prints the answer to the command. The exit status, or -1 when the line is not the answer. */
+static int print_answer(yyjson_val *message) {
+	if (has_type(message, "error")) {
+		fprintf(stderr, "%s\n", text_of(message, "message"));
+		return 1;
+	}
+	if (!has_type(message, "done")) {
+		return -1;
+	}
+	if (yyjson_is_true(yyjson_obj_get(message, "ok"))) {
+		fputs(text_of(message, "output"), stdout);
+		return 0;
+	}
+	fprintf(stderr, "%s\n", text_of(message, "error"));
+	return 1;
+}
+
+/* Sends the request and prints what comes back: each line of a watch until shale ends, or one
+ * answer. Returns the exit status. */
+static int talk(const char *request, size_t length, bool watches) {
+	int fd = connect_to_shale();
 	if (fd < 0) {
 		return 1;
 	}
 	/* When this fails, shale has closed the connection, and the lines below have the reason. */
-	(void)!send(fd, request, sizeof(request) - 1, MSG_NOSIGNAL);
+	(void)!send(fd, request, length, MSG_NOSIGNAL);
 	FILE *stream = fdopen(fd, "r");
 	if (stream == NULL) {
 		perror("fdopen");
@@ -119,20 +94,55 @@ static int watch(void) {
 	}
 	char *line = NULL;
 	size_t capacity = 0;
-	int status = 0;
-	while (getline(&line, &capacity, stream) > 0) {
-		fputs(line, stdout);
-		fflush(stdout);
-		if (strncmp(line, error, sizeof(error) - 1) == 0) {
-			status = 1;
-		}
+	ssize_t n;
+	int status = -1;
+	while (status < 0 && (n = getline(&line, &capacity, stream)) > 0) {
+		yyjson_doc *doc = yyjson_read(line, (size_t)n, 0);
+		yyjson_val *message = yyjson_doc_get_root(doc);
+		status = watches ? print_line(line, message) : print_answer(message);
+		yyjson_doc_free(doc);
 	}
-	if (ferror(stream)) {
+	if (status < 0 && ferror(stream)) {
 		perror("read");
+		status = 1;
+	} else if (status < 0 && !watches) {
+		fprintf(stderr, "shalec: connection closed before the answer\n");
 		status = 1;
 	}
 	free(line);
 	fclose(stream);
+	return status < 0 ? 0 : status;
+}
+
+static int run_command(int argc, char **argv) {
+	if (argc > IPC_MAX_ARGV) {
+		fprintf(stderr, "shalec: a command has at most %d words\n", IPC_MAX_ARGV);
+		return 1;
+	}
+	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
+	yyjson_mut_val *root = yyjson_mut_obj(doc);
+	yyjson_mut_doc_set_root(doc, root);
+	yyjson_mut_obj_add_str(doc, root, "type", "do");
+	yyjson_mut_val *args = yyjson_mut_obj_add_arr(doc, root, "args");
+	for (int i = 0; i < argc; i++) {
+		yyjson_mut_arr_add_str(doc, args, argv[i]);
+	}
+	size_t length;
+	yyjson_write_err error;
+	char *request =
+	    yyjson_mut_write_opts(doc, YYJSON_WRITE_NEWLINE_AT_END, NULL, &length, &error);
+	yyjson_mut_doc_free(doc);
+	int status = 1;
+	if (request == NULL && error.code == YYJSON_WRITE_ERROR_INVALID_STRING) {
+		fprintf(stderr, "shalec: an argument is not valid UTF-8\n");
+	} else if (request == NULL) {
+		fprintf(stderr, "shalec: %s\n", error.msg);
+	} else if (length > STREAM_MAX_LINE) {
+		fprintf(stderr, "shalec: the command is longer than 65535 bytes\n");
+	} else {
+		status = talk(request, length, false);
+	}
+	free(request);
 	return status;
 }
 
@@ -165,93 +175,8 @@ int main(int argc, char **argv) {
 			fprintf(stderr, "%s: watch takes no arguments\n", argv[0]);
 			return 2;
 		}
-		return watch();
+		static const char request[] = "{\"type\":\"watch\"}\n";
+		return talk(request, sizeof(request) - 1, true);
 	}
-
-	int fd = connect_to_shale(false);
-	if (fd < 0) {
-		return 1;
-	}
-
-	size_t payload_len = 0;
-	for (int i = 1; i < argc; i++) {
-		size_t arg_len = strlen(argv[i]) + 1;
-		if (arg_len > IPC_MAX_MESSAGE_SIZE - payload_len) {
-			fprintf(stderr, "%s: request too large\n", argv[0]);
-			close(fd);
-			return 1;
-		}
-		payload_len += arg_len;
-	}
-	char *payload = malloc(payload_len);
-	if (payload == NULL) {
-		fprintf(stderr, "%s: out of memory building request\n", argv[0]);
-		close(fd);
-		return 1;
-	}
-	size_t off = 0;
-	for (int i = 1; i < argc; i++) {
-		size_t l = strlen(argv[i]) + 1;
-		memcpy(payload + off, argv[i], l);
-		off += l;
-	}
-
-	unsigned char len_le[4];
-	ipc_put_le32(len_le, (uint32_t)payload_len);
-	if (!write_all(fd, len_le, sizeof(len_le)) || !write_all(fd, payload, payload_len)) {
-		fprintf(stderr, "%s: failed to send request\n", argv[0]);
-		free(payload);
-		close(fd);
-		return 1;
-	}
-	free(payload);
-
-	uint8_t status;
-	unsigned char resp_len_le[4];
-	if (!read_all(fd, &status, sizeof(status)) ||
-	    !read_all(fd, resp_len_le, sizeof(resp_len_le))) {
-		report_read_failure(argv[0], "connection closed before response");
-		close(fd);
-		return 1;
-	}
-	uint32_t resp_len = ipc_get_le32(resp_len_le);
-	if (resp_len > IPC_MAX_MESSAGE_SIZE) {
-		fprintf(stderr, "%s: response too large\n", argv[0]);
-		close(fd);
-		return 1;
-	}
-
-	char *resp_payload = NULL;
-	if (resp_len > 0) {
-		resp_payload = malloc((size_t)resp_len + 1);
-		if (resp_payload == NULL) {
-			fprintf(stderr, "%s: out of memory reading response\n", argv[0]);
-			close(fd);
-			return 1;
-		}
-		if (!read_all(fd, resp_payload, resp_len)) {
-			report_read_failure(argv[0], "connection closed while reading response");
-			free(resp_payload);
-			close(fd);
-			return 1;
-		}
-		/* Buffer has size + 1 bytes. */
-		/* NOLINTNEXTLINE(clang-analyzer-security.ArrayBound) */
-		resp_payload[resp_len] = '\0';
-	}
-
-	if (status != 0) {
-		fprintf(stderr, "%s\n", resp_payload != NULL ? resp_payload : "error");
-		free(resp_payload);
-		close(fd);
-		return 1;
-	}
-
-	if (resp_payload != NULL) {
-		fputs(resp_payload, stdout);
-	}
-	free(resp_payload);
-
-	close(fd);
-	return 0;
+	return run_command(argc - 1, argv + 1);
 }

@@ -106,7 +106,7 @@ meson test -C build --suite shale:contract --print-errorlogs
 meson test -C build shale:contract --print-errorlogs
 ```
 
-The scripts create disposable runtime/config directories and real IPC sockets.
+The scripts create disposable runtime/config directories and real sockets.
 They start wlroots' headless backend with SceneFX's GLES renderer. A headless
 backend does not eliminate the FX renderer's DRM/EGL requirements; provision a
 working rendering environment. Pixman is not a supported substitute for the
@@ -114,7 +114,7 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `parts_monitor`, `parts_ipc`, `parts_workspaces`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
+- `parts_monitor`, `parts_workspaces`: the subject fragments of `test/contract/parts/`, one compositor process for each family (families in `test/meson.build`);
 - `multimonitor`, `three_monitor`;
 - `replug` (`test/contract/replug.py`): four monitors with windows of each kind go and come back. A second session gets the
   same steps of a user and no dock, and at the end of a row both have the same state in the event stream. With a seed the
@@ -161,7 +161,7 @@ deny device access or local Wayland peer credentials. This is still the SceneFX
 GLES renderer, and does not substitute for DRM or physical-input acceptance.
 
 When XCB is available, `xwayland` is registered; it also needs a usable
-Xwayland executable/runtime. The contract framing fragment invokes Python 3.
+Xwayland executable/runtime.
 Test binaries are supplied through `SHALE_BIN`, `SHALEC_BIN` and the relevant
 client environment variables by Meson.
 

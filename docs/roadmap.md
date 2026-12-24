@@ -7,8 +7,7 @@ environment. What people could want is there, and what is optional is off by def
 
 ## Words
 
-Workspace, section, screen and window: the [style guide](STYLE_GUIDE.md#words) says what each one means. The old
-socket still calls the last three desktop, monitor and node.
+Workspace, section, screen and window: the [style guide](STYLE_GUIDE.md#words) says what each one means.
 
 ## Stages
 

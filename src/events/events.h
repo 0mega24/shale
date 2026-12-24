@@ -70,8 +70,8 @@ void shale_stream_finish(struct shale_server *server);
 /* Sends the last turn to the clients of the stream. */
 void shale_stream_publish(struct shale_events *events);
 
-/* A socket in the runtime folder that listens, or -1. path: where it is; another live shale keeps
- * the plain name. */
-int shale_socket_listen(const char *name, char *path, size_t path_size);
+/* The socket in the runtime folder, or -1. path: where it is; another live shale keeps the plain
+ * name. */
+int shale_stream_listen(char *path, size_t path_size);
 
 #endif

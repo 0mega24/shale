@@ -46,7 +46,6 @@ int main(void) {
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
-	wl_list_init(&server.ipc.connections);
 	shale_config_init(&server);
 	shale_idle_init(&server);
 	struct shale_output output = {.server = &server};

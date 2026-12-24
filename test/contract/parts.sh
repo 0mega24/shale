@@ -1,6 +1,6 @@
 #!/bin/sh
 # Layer 2 contract test (docs/testing.md): a real headless `shale` and the real
-# `shalec` client over the IPC socket. Not every subject/verb pair is covered.
+# `shalec` client over the event stream. Not every subject/verb pair is covered.
 #
 # Usage: parts.sh <fragment>...; test/meson.build registers one meson test
 # per family. Fragments share this script's shell state (FAILURES, SHALEC_BIN, ...).

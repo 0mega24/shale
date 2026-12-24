@@ -25,7 +25,9 @@ def check_answers(session, client):
             (None, LIST), ([], LIST), ('node', LIST), ({'node': 1}, LIST), (['node', 7], LIST), (['wm', 'a\0b'], LIST),
             (['wm'] * 65, LIST),
             (['nonsense'], "unknown subject 'nonsense'"),
-            (['node', '--nonsense'], "unknown node flag '--nonsense'"),
+            *(([subject, '--nonsense'], f"unknown {subject} flag '--nonsense'")
+              for subject in ('node', 'subspace', 'monitor', 'query', 'rule', 'wm')),
+            (['scratchpad', 'nonsense'], "unknown scratchpad verb 'nonsense'"),
             (['node', '4000000000', '-c'], 'no matching node')):
         stream.send(json.dumps({'type': 'do', 'id': 1, 'args': args}).encode() + b'\n')
         done = stream.apply()
@@ -40,7 +42,7 @@ def check_answers(session, client):
     for _ in range(10):
         assert stream.do('rule', '-a', 'x' * 250, 'state=floating')['ok']
     assert stream.do('rule', '-l')['output'].count('x' * 250) == 10
-    # A split has no id: a window of it names it, on both sockets.
+    # A split has no id: a window of it names it.
     tree = session.query('-T')['root']
     split = f"{ids['a']}.parent"
     assert 'id' not in tree

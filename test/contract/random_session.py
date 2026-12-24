@@ -140,12 +140,7 @@ class Walk:
         return self.rng.choice(self.session.query('-M', '--json') or [{'name': 'none'}])['name']
 
     def ipc(self, *args):
-        """Over the old socket, or over the stream. A window has the same id on both."""
         self.stream.catch_up()
-        ids = {hex(w['id']) for w in self.stream.windows.values() if w['mode'] != 'scratch'}
-        by_stream = self.route.random() < 0.5
-        if not by_stream or args[0] == 'node' and args[1] not in ids:  # the stream does not have it yet
-            return self.session.ipc(*args)
         done = self.stream.do(*args)
         if not done['ok']:
             raise Failed(f"{args}: {done['error']}")

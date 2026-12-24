@@ -1,52 +1,28 @@
 # IPC specification
 
-The contract of the `shalec` socket. A client can be written from this page alone. The commands follow bspwm. The
-[event stream](stream.md) is the newer interface: it has the full state and takes the same commands. This socket leaves
-with stage 8 of the [roadmap](roadmap.md#stages).
+The commands of `shalec`, and what they answer. The commands follow bspwm. The [event stream](stream.md) has the socket, the
+messages and the full state: a program can send the same words there with `do`, and does not need `shalec`.
 
 A change of a verb, a flag or a JSON shape changes this page in the same pull request. `make docs-check` compares the
 names here with the code.
 
-## 1. Socket
+## 1. shalec
 
-- `$XDG_RUNTIME_DIR/shale-socket`, a Unix stream socket with mode 0600. When a shale already answers there, a second one
-  (nested) takes `shale-socket-<pid>`. Programs that shale starts have the path in `SHALE_SOCKET`, and `shalec` uses it.
-- Shale removes its own socket at the end, and replaces one that a crash left behind.
-- One request for each connection: send it, read the answer, close.
+`shalec node -f west` sends one command over the stream. `SHALE_STREAM` says where the socket is, else it is the one in
+`$XDG_RUNTIME_DIR`.
 
-## 2. Wire format
+| Exit status | Meaning |
+|---|---|
+| 0 | done. The output has the answer of a query, and is empty for most other commands |
+| 1 | refused, with the reason as one line in the errors. Also when shale does not run or ends before the answer |
+| 2 | wrong use of `shalec` itself, such as no word at all |
 
-### Request framing
+The text of an error is for people. Only the status is part of the contract.
 
-```
-uint32 length   (little-endian, byte count of payload that follows)
-bytes  payload  (argv[0] '\0' argv[1] '\0' ... argv[n] '\0')
-```
+## 2. Limits
 
-`shalec node -f west` is sent as one write: a 4-byte length prefix
-followed by `node\0-f\0west\0`.
-
-### Response framing
-
-```
-uint8  status    (0 = ok, 1 = parse error, 2 = execution error)
-uint32 length    (little-endian, byte count of payload; 0 if none)
-bytes  payload   (present only when length > 0)
-```
-
-- `status = 0`, no payload — command succeeded, nothing to report.
-- `status = 0`, payload present — command succeeded and returned data
-  (`query`, `config get`, `wm --binds`).
-- `status = 1` — the argument grammar didn't parse. Payload is a one-line
-  human-readable error, no trailing newline.
-- `status = 2` — the grammar parsed but execution failed (bad selector, no
-  matching node, etc). Payload is a one-line human-readable error.
-- A malformed frame closes the connection without a status: a cut length, a length over 1 MiB, a payload whose last byte
-  is not `\0`, or invalid UTF-8.
-- `status = 1` also comes for more than 64 arguments, an unknown subject or flag, and an argument or a list that is too
-  long. No value is cut.
-- An answer over 1 MiB becomes `status = 2` with `response too large`.
-- The text of an error is for people. Only the status is part of the contract.
+A command has 1 to 64 words of valid UTF-8, and at most 65535 bytes as a line of the stream. An answer has any length. A
+word or a list that is too long is an error: no value is cut.
 
 | Value | Limit in bytes |
 |---|---|
@@ -61,7 +37,7 @@ At most 16 arguments for `--bind`.
 
 ## 3. Version
 
-Each JSON answer has `version`, now **4**. It goes up when a field, a flag or the framing leaves or changes its meaning. A
+Each JSON answer has `version`, now **4**. It goes up when a field or a flag leaves or changes its meaning. A
 new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
@@ -403,7 +379,7 @@ shalec lua NAME [ARGS...]
 
 Calls the function that `init.lua` or a plugin named with
 [`command(NAME, function)`](configuration-and-features.md#commands). The answer is the text that it returns. An error in it, a
-call that takes more than 100 ms and an unknown `NAME` are errors with status 2. No `ARGS` has a limit of its own.
+call that takes more than 100 ms and an unknown `NAME` are errors. No `ARGS` has a limit of its own.
 
 ## 6. JSON
 

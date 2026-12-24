@@ -9,7 +9,6 @@
 #include "ipc/ipc.h"
 #include "lines.h"
 #include "../support/json_parse.h"
-#include "ipc/wire.h"
 
 #define ROUNDS 20000
 #define MAX_INPUT 4096

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE /* accept4 */
 #include <errno.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -8,16 +9,16 @@
 #include <yyjson.h>
 
 #include "events.h"
-#include "ipc/socket_path.h"
-#include "ipc/wire.h"
+#include "socket_path.h"
 
 /* The event stream: one JSON object on each line, docs/stream.md. A client that does not read has
  * at most one unsent message here. When it reads again, it gets one patch from what it has to the
  * newest state, so its memory does not grow with the number of changes. Nor does it with the number
  * of commands: shale takes the next line only after it wrote the answer to the last one. */
 
-#define MAX_CLIENTS 64
-#define MAX_LINE ((size_t)64 * 1024)
+#define MAX_CLIENTS 256 /* each takes two file descriptors */
+#define MAX_WATCHERS 64
+#define ACCEPT_PAUSE_MS 100
 
 struct stream_client {
 	struct wl_list link;
@@ -38,13 +39,12 @@ struct stream_client {
 struct shale_stream {
 	int fd;
 	struct wl_event_source *source;
+	struct wl_event_source *resume; /* a timer: takes clients again */
 	struct wl_list clients;
-	int client_count;
 	char path[256];
 };
 
 static void close_client(struct stream_client *client) {
-	client->events->stream->client_count--;
 	if (client->watches) {
 		client->events->watchers--;
 		shale_events_mark(client->events->server, 0);
@@ -219,7 +219,7 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	struct shale_server *server = client->events->server;
 	char *argv[IPC_MAX_ARGV];
 	int argc;
-	struct ipc_response response = {IPC_PARSE_ERROR, NULL};
+	struct ipc_response response = {false, NULL};
 	const char *text = "args must be a list of 1 to 64 texts";
 	if (read_words(yyjson_obj_get(root, "args"), argv, &argc)) {
 		response = shale_ipc_run(server, argc, argv);
@@ -228,36 +228,32 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	if (response.payload != NULL) {
 		text = response.payload;
 	}
-	client->done =
-	    shale_done_message(yyjson_obj_get(root, "id"), response.status == IPC_OK, text);
+	client->done = shale_done_message(yyjson_obj_get(root, "id"), response.ok, text);
 	free(response.payload);
 	shale_events_mark(server, 0); /* the turn ends also when nothing changed */
 }
 
-static void start_watching(struct stream_client *client) {
-	if (!client->watches) {
-		client->watches = true;
-		client->events->watchers++;
-		shale_events_mark(client->events->server, 0);
-	}
-}
-
-/* False when the client was closed. */
-static bool handle_line(struct stream_client *client, char *line, size_t length) {
+/* Why the stream of this client ends with the line, or NULL. */
+static const char *handle_line(struct stream_client *client, char *line, size_t length) {
 	yyjson_doc *doc = yyjson_read(line, length, 0);
 	yyjson_val *root = yyjson_doc_get_root(doc);
 	yyjson_val *type = yyjson_obj_get(root, "type");
-	bool valid = yyjson_is_obj(root);
-	if (yyjson_equals_str(type, "watch")) {
-		start_watching(client);
+	const char *error = NULL;
+	if (!yyjson_is_obj(root)) {
+		error = "not a JSON object";
 	} else if (yyjson_equals_str(type, "do")) {
 		run_command(client, root);
+	} else if (yyjson_equals_str(type, "watch") && !client->watches) {
+		if (client->events->watchers == MAX_WATCHERS) {
+			error = "too many clients";
+		} else {
+			client->watches = true;
+			client->events->watchers++;
+			shale_events_mark(client->events->server, 0);
+		}
 	} /* a message of another type is for a later shale */
 	yyjson_doc_free(doc);
-	if (!valid) {
-		fail_client(client, "not a JSON object");
-	}
-	return valid;
+	return error;
 }
 
 /* Takes the lines up to the first command. False when the client was closed. */
@@ -265,14 +261,16 @@ static bool handle_lines(struct stream_client *client) {
 	char *start = client->in, *stop = client->in + client->in_length, *newline;
 	while (client->done == NULL &&
 	       (newline = memchr(start, '\n', (size_t)(stop - start))) != NULL) {
-		if (!handle_line(client, start, (size_t)(newline - start))) {
+		const char *error = handle_line(client, start, (size_t)(newline - start));
+		if (error != NULL) {
+			fail_client(client, error);
 			return false;
 		}
 		start = newline + 1;
 	}
 	client->in_length = (size_t)(stop - start);
 	memmove(client->in, start, client->in_length);
-	if (client->in_length == MAX_LINE && !has_line(client)) {
+	if (client->in_length == STREAM_MAX_LINE && !has_line(client)) {
 		fail_client(client, "a line is longer than 65535 bytes");
 		return false;
 	}
@@ -281,7 +279,7 @@ static bool handle_lines(struct stream_client *client) {
 
 static bool read_input(struct stream_client *client) {
 	char *space = client->in + client->in_length;
-	ssize_t n = read(client->fd, space, MAX_LINE - client->in_length);
+	ssize_t n = read(client->fd, space, STREAM_MAX_LINE - client->in_length);
 	if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
 		return true;
 	}
@@ -318,28 +316,38 @@ static int handle_connection(int fd, uint32_t mask, void *data) {
 	(void)mask;
 	int client_fd = accept4(fd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
 	if (client_fd < 0) {
+		/* The client still waits, so the socket stays readable: without a pause this would
+		 * take a whole core until a file descriptor is free. */
+		wl_event_source_fd_update(events->stream->source, 0);
+		wl_event_source_timer_update(events->stream->resume, ACCEPT_PAUSE_MS);
 		return 0;
 	}
 	struct stream_client *client = shale_xcalloc(1, sizeof(*client));
 	client->events = events;
 	client->fd = client_fd;
 	wl_list_insert(&events->stream->clients, &client->link);
-	if (++events->stream->client_count > MAX_CLIENTS) {
-		fail_client(client, "too many clients");
-		return 0;
-	}
-	client->in = shale_xmalloc(MAX_LINE);
-	client->source = wl_event_loop_add_fd(wl_display_get_event_loop(events->server->wl_display),
-					      client_fd, WL_EVENT_READABLE, handle_client, client);
-	if (client->source == NULL) {
-		close_client(client);
-		return 0;
+	client->in = shale_xmalloc(STREAM_MAX_LINE);
+	if (wl_list_length(&events->stream->clients) <= MAX_CLIENTS) {
+		client->source =
+		    wl_event_loop_add_fd(wl_display_get_event_loop(events->server->wl_display),
+					 client_fd, WL_EVENT_READABLE, handle_client, client);
 	}
 	size_t length;
 	char *hello = shale_hello_message(&length);
-	if (send_message(client, hello, length)) {
+	if (!send_message(client, hello, length)) {
+		return 0;
+	}
+	if (client->source == NULL) {
+		fail_client(client, "too many clients");
+	} else {
 		update_events(client);
 	}
+	return 0;
+}
+
+static int resume_listening(void *data) {
+	struct shale_stream *stream = data;
+	wl_event_source_fd_update(stream->source, WL_EVENT_READABLE);
 	return 0;
 }
 
@@ -347,18 +355,20 @@ bool shale_stream_init(struct shale_server *server) {
 	struct shale_events *events = server->events;
 	struct shale_stream *stream = shale_xcalloc(1, sizeof(*stream));
 	wl_list_init(&stream->clients);
-	stream->fd = shale_socket_listen(STREAM_SOCKET_NAME, stream->path, sizeof(stream->path));
+	stream->fd = shale_stream_listen(stream->path, sizeof(stream->path));
 	if (stream->fd < 0) {
 		free(stream);
 		return false;
 	}
+	signal(SIGPIPE, SIG_IGN); /* a client can leave before its answer */
 	events->stream = stream;
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
 	stream->source =
-	    wl_event_loop_add_fd(wl_display_get_event_loop(server->wl_display), stream->fd,
-				 WL_EVENT_READABLE, handle_connection, events);
+	    wl_event_loop_add_fd(loop, stream->fd, WL_EVENT_READABLE, handle_connection, events);
+	stream->resume = wl_event_loop_add_timer(loop, resume_listening, stream);
 	/* Children and the session find this instance, not the default path. */
 	setenv("SHALE_STREAM", stream->path, true);
-	return stream->source != NULL;
+	return stream->source != NULL && stream->resume != NULL;
 }
 
 void shale_stream_finish(struct shale_server *server) {
@@ -372,6 +382,9 @@ void shale_stream_finish(struct shale_server *server) {
 	}
 	if (stream->source != NULL) {
 		wl_event_source_remove(stream->source);
+	}
+	if (stream->resume != NULL) {
+		wl_event_source_remove(stream->resume);
 	}
 	close(stream->fd);
 	unlink(stream->path);

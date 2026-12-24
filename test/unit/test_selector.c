@@ -37,7 +37,6 @@ static struct shale_part leaf(struct shale_server *server, int number) {
 static void build_grid(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->floating.entries);
-	wl_list_init(&server->ipc.connections);
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->rules.rules);
 	shale_config_init(server);
@@ -342,13 +341,13 @@ static void test_commands_without_monitor(void) {
 	struct {
 		char *argv[3];
 		int argc;
-		enum ipc_status status;
+		bool ok;
 	} cases[] = {
-	    {{"subspace", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
-	    {{"node", "-f", "last"}, 3, IPC_EXEC_ERROR},
-	    {{"node", "-f", "next"}, 3, IPC_EXEC_ERROR},
-	    {{"node", "-f", "prev"}, 3, IPC_EXEC_ERROR},
-	    {{"query", "-T"}, 2, IPC_OK},
+	    {{"subspace", "-l", "monocle"}, 3, false},
+	    {{"node", "-f", "last"}, 3, false},
+	    {{"node", "-f", "next"}, 3, false},
+	    {{"node", "-f", "prev"}, 3, false},
+	    {{"query", "-T"}, 2, true},
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
 		struct ipc_command cmd;
@@ -359,12 +358,12 @@ static void test_commands_without_monitor(void) {
 			continue;
 		}
 		struct ipc_response resp = ipc_exec(&server, &cmd);
-		if (resp.status != cases[i].status) {
-			fprintf(stderr, "FAIL case %zu (%s %s): status %d\n", i, cases[i].argv[0],
-				cases[i].argv[1], resp.status);
+		if (resp.ok != cases[i].ok) {
+			fprintf(stderr, "FAIL case %zu (%s %s): ok %d\n", i, cases[i].argv[0],
+				cases[i].argv[1], resp.ok);
 			failures++;
 		}
-		if (cases[i].status == IPC_OK) {
+		if (cases[i].ok) {
 			CHECK(resp.payload != NULL &&
 			      strstr(resp.payload, "\"root\":null") != NULL);
 		}

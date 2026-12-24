@@ -24,7 +24,7 @@ config("window_gap_inner", os.getenv("DBUS_SESSION_BUS_ADDRESS"):find("outer") a
 os.execute('echo "\$DBUS_SESSION_BUS_ADDRESS" >$tmp/bus')
 idle({{timeout_ms = 200, action = "touch $tmp/idled"}})
 EOF
-unset XDG_CONFIG_HOME DISPLAY SHALE_SOCKET
+unset XDG_CONFIG_HOME DISPLAY SHALE_STREAM
 export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" WAYLAND_DISPLAY=outer
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/outer
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1

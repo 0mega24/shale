@@ -79,7 +79,7 @@ static struct ipc_response refuse_name(const struct shale_lua_pending *config, c
 	sb_appendf(&text, "no command '%s'", name);
 	if (config == NULL || wl_list_empty(&config->commands)) {
 		sb_append(&text, ": no command() in the config");
-		return (struct ipc_response){IPC_EXEC_ERROR, text.data};
+		return (struct ipc_response){false, text.data};
 	}
 	const char *before = ", there are: ";
 	const struct lua_pending_command *command;
@@ -87,7 +87,7 @@ static struct ipc_response refuse_name(const struct shale_lua_pending *config, c
 		sb_appendf(&text, "%s%s", before, command->name);
 		before = ", ";
 	}
-	return (struct ipc_response){IPC_EXEC_ERROR, text.data};
+	return (struct ipc_response){false, text.data};
 }
 
 /* An error goes to the caller, and not into the list of config errors. */
@@ -102,7 +102,7 @@ struct ipc_response shale_lua_run_command(struct shale_server *server, const cha
 		return refuse_name(config, name);
 	}
 	if (config->depth == MAX_DEPTH) {
-		return (struct ipc_response){IPC_EXEC_ERROR,
+		return (struct ipc_response){false,
 					     strdup("commands call each other more than 8 deep")};
 	}
 	struct command_call call = {
@@ -117,13 +117,13 @@ struct ipc_response shale_lua_run_command(struct shale_server *server, const cha
 	config->depth++;
 	int status = lua_cpcall(L, call_command, &call);
 	config->depth--;
-	struct ipc_response response = {IPC_OK, call.answer};
+	struct ipc_response response = {true, call.answer};
 	if (status != LUA_OK) {
 		const char *error = lua_tostring(L, -1);
 		if (error == NULL) {
 			error = "unknown Lua error";
 		}
-		response = (struct ipc_response){IPC_EXEC_ERROR, strdup(error)};
+		response = (struct ipc_response){false, strdup(error)};
 		lua_pop(L, 1);
 	}
 	if (caller == NULL) {

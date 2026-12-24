@@ -69,7 +69,6 @@ shale_lib_sources = files(
   'ipc/parse.c',
   'ipc/query.c',
   'ipc/selector.c',
-  'ipc/server.c',
   'ipc/strbuf.c',
   'output/capture.c',
   'output/configure.c',

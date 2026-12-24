@@ -13,7 +13,7 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 | `src/window/` | Wayland and X11 windows, the split tree, rules, scratchpad |
 | `src/shell/` | layer surfaces, lock, Overview, idle, protocols for bars |
 | `src/render/` | blur, borders, corners, animations |
-| `src/config/`, `src/ipc/`, `src/events/` | `init.lua`; the `shalec` socket; the event stream |
+| `src/config/`, `src/ipc/`, `src/events/` | `init.lua`; the commands of `shalec`; the event stream and its socket |
 | `src/core/` | the window model; includes only itself, `base/log.h` and libc |
 | `src/base/` | log, geometry, child processes |
 | `shalec/` | command line client |

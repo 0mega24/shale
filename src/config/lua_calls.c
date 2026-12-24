@@ -8,7 +8,6 @@
 #include <time.h>
 
 #include "lua_internal.h"
-#include "ipc/wire.h"
 
 #define LIMIT_HOOK_COUNT 10000
 #define CALL_LIMIT_MS 100
@@ -123,7 +122,7 @@ int shale_lua_call_run(lua_State *L) {
 	for (int i = 0; i < argc; i++) {
 		size_t len;
 		argv[i] = (char *)luaL_checklstring(L, i + 1, &len);
-		if (strlen(argv[i]) != len || !ipc_is_valid_utf8((const uint8_t *)argv[i], len)) {
+		if (strlen(argv[i]) != len || !shale_is_text(argv[i])) {
 			return luaL_error(L, "word %d is not UTF-8 text", i + 1);
 		}
 	}
@@ -139,7 +138,7 @@ int shale_lua_call_run(lua_State *L) {
 		lua_pushliteral(L, "");
 	}
 	free(response.payload);
-	if (response.status != IPC_OK) {
+	if (!response.ok) {
 		lua_concat(L, 2);
 		return lua_error(L);
 	}

@@ -204,7 +204,7 @@ def main():
                 client(*words)
             elif program == 'keys':
                 press(client, words)
-            elif number % 2:  # a number is the same window on both sockets
+            elif number % 2:
                 assert (done := stream.do(program, *words))['ok'], (step, done)
                 assert says(stream) == tuple(want), f'{step}: {says(stream)}, not {want}, with the answer'
             else:

@@ -1,6 +1,6 @@
 # Architecture
 
-Shale is one process: it owns the windows, the input, the scene and the sockets. Everything else, a bar,
+Shale is one process: it owns the windows, the input, the scene and the socket. Everything else, a bar,
 a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec` or the event stream.
 
 | Part | From |
@@ -23,7 +23,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `src/core/` | The window model of stage 6 ([below](#the-core-library)) |
 | `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config/config.c` has the key table |
 | `src/events/` | State records and the [event stream](stream.md) ([below](#state-records)) |
-| `src/ipc/` | The `shalec` socket: parser, selectors, commands, queries, events ([ipc](ipc.md)) |
+| `src/ipc/` | The commands of `shalec`: parser, selectors, queries ([ipc](ipc.md)) |
 | `shalec/` | The client |
 | `test/` | Tests and their registration ([testing](testing.md)): `unit/`, `contract/` with a real shale, `clients/`, `support/`, and `tools/` for the scripts |
 | `protocol/` | Protocol XML that the build needs |

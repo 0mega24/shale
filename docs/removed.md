@@ -12,6 +12,19 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The command socket
+
+Last commit with it: f1b4a081.
+Lost: `$XDG_RUNTIME_DIR/shale-socket` and `SHALE_SOCKET`, with a length and bytes for each request and answer. One program
+in C or Python could use it without JSON. The two kinds of error, 1 for the grammar and 2 for the rest, are one now, as they
+were in `shalec`.
+Use instead: `shalec` as before, or the socket of the [event stream](stream.md#commands), `SHALE_STREAM`. The line
+`{"type":"do","args":["node","-f","west"]}` is `shalec node -f west`.
+
+Changed limits: a command has at most 65535 bytes, before 1 MiB. An answer has any length, before at most 1 MiB.
+Config change: none. Update `shalec` together with shale: an old one finds no socket.
+Names: `shale-socket` `SHALE_SOCKET` `shale_ipc_init` `shale_ipc_connection` `IPC_MAX_MESSAGE_SIZE` `ipc_put_le32` `IPC_PARSE_ERROR` `ipc_second_instance`
+
 ## 2026-12-23 A split of two only
 
 Last commit with it: f572733d.

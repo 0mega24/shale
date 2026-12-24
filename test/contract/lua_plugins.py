@@ -62,8 +62,7 @@ def broken():
             wrong.append(f'{name}: {got}')
         if keys(session) != {'F1', 'F3'}:
             wrong.append(f'{name}: the binds are {keys(session)}')
-        connection, _, answer = session.connect('lua', 'bad')
-        connection.close()
+        answer = session.refused('lua', 'bad')
         if answer != "no command 'bad': no command() in the config":
             wrong.append(f'{name}: {answer}')
 
@@ -207,9 +206,8 @@ def focus():
         session.wait(lambda: stream.session['config']['loads'] > loads, 'the reload')
         time.sleep(0.1)  # the plugin looks 10 ms after it
         assert state() == (home, 'work', 0.3), 'a reload brought an old value back'
-        connection, status, answer = session.connect('lua', 'focus', 'long')
-        connection.close()
-        assert status and 'focus takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
+        answer = session.refused('lua', 'focus', 'long')
+        assert 'focus takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
         assert state()[2] == 0.3, state()
 
 

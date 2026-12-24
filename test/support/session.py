@@ -4,7 +4,6 @@ import json
 import os
 import selectors
 import signal
-import socket
 import struct
 import subprocess
 import sys
@@ -128,7 +127,7 @@ class Session:
                     'XDG_STATE_HOME': str(self.path/'state'), 'WAYLAND_DISPLAY': 'wayland-0',
                     'WLR_BACKENDS': 'headless', 'WLR_RENDERER': 'gles2', 'WLR_LIBINPUT_NO_DEVICES': '1',
                     'SHALE_CHECK_MODEL': '1', **env}
-        for name in ('DISPLAY', 'SHALE_SESSION', 'SHALE_SOCKET'):
+        for name in ('DISPLAY', 'SHALE_SESSION', 'SHALE_STREAM'):
             self.env.pop(name, None)
         (self.path/'config/shale').mkdir(parents=True)
         (self.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\n' + config)
@@ -167,27 +166,27 @@ class Session:
                 self.poll(left)
 
     # --- shale
-    def connect(self, *args):
-        """Sends one command and returns the open connection, the status and the answer."""
-        connection = socket.socket(socket.AF_UNIX)
-        connection.settimeout(HANG)
-        connection.connect(str(self.path/'shale-socket'))
-        payload = b''.join(arg.encode() + b'\0' for arg in args)
-        connection.sendall(struct.pack('<I', len(payload)) + payload)
-        stream = connection.makefile('rb')
-        header = stream.read(5)
-        assert len(header) == 5, f'shale closed the connection at {args}'
-        status, length = struct.unpack('<BI', header)
-        return connection, status, stream.read(length).decode()
+    def command(self, *args):
+        """Sends one command as shalec does, on its own connection, and returns the answer."""
+        stream = Stream(self, watch=False)
+        try:
+            return stream.do(*args)
+        finally:
+            stream.close()
 
     def ipc(self, *args):
         """The answer to a command, as shalec prints it."""
         self.poll()  # after a command a test knows what came before it
-        connection, status, answer = self.connect(*args)
-        connection.close()
-        if status:
-            raise Failed(f'{" ".join(args)}: {answer}')
-        return answer
+        done = self.command(*args)
+        if not done['ok']:
+            raise Failed(f"{' '.join(args)}: {done['error']}")
+        return done['output']
+
+    def refused(self, *args):
+        """Why shale refuses the command."""
+        done = self.command(*args)
+        assert not done['ok'], (args, done)
+        return done['error']
 
     def query(self, *args):
         return json.loads(self.ipc('query', *args))
@@ -240,7 +239,7 @@ class Session:
                                            stdout=log, stderr=subprocess.STDOUT)
         try:
             end = time.monotonic() + HANG
-            while not (self.path/'shale-stream').exists():  # the last of its sockets. Nothing tells that it is there
+            while not (self.path/'shale-stream').exists():  # nothing tells that it is there
                 assert self.server.poll() is None and time.monotonic() < end, 'shale does not start'
                 time.sleep(.005)
             self.stream = Stream(self)
