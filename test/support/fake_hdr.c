@@ -43,9 +43,9 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 	}
 	struct wlr_dmabuf_attributes dmabuf;
 	struct wlr_shm_attributes shm = {0};
-	FILE *f = getenv("HDR_LOG") != NULL && (state->committed & WLR_OUTPUT_STATE_BUFFER)
-		      ? fopen(getenv("HDR_LOG"), "a")
-		      : NULL;
+	const char *log = getenv("HDR_LOG");
+	FILE *f =
+	    log != NULL && (state->committed & WLR_OUTPUT_STATE_BUFFER) ? fopen(log, "a") : NULL;
 	if (f != NULL) {
 		uint32_t format = wlr_buffer_get_dmabuf(state->buffer, &dmabuf) ? dmabuf.format
 				  : wlr_buffer_get_shm(state->buffer, &shm)	? shm.format
