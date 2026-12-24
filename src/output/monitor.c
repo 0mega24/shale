@@ -69,65 +69,6 @@ shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m) {
 		   : 0;
 }
 
-/* Adjacent monitor in `dir`: overlapping spans first, then the nearest edge. */
-/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-shale_id shale_monitor_in_direction(struct shale_server *server, shale_id from,
-				    enum shale_dir dir) {
-	if (from == 0) {
-		return 0;
-	}
-	struct wlr_box f = shale_monitor_box(server, from);
-	bool horizontal = dir == DIR_WEST || dir == DIR_EAST;
-	shale_id best = 0;
-	long best_overlap = 0, best_distance = 0;
-	shale_for_each_monitor(m, server) {
-		if (m == from || shale_monitor_output(server, m) == NULL) {
-			continue;
-		}
-		struct wlr_box r = shale_monitor_box(server, m);
-		long distance;
-		switch (dir) {
-		case DIR_WEST:
-			distance = (long)f.x - (r.x + r.width);
-			break;
-		case DIR_EAST:
-			distance = (long)r.x - (f.x + f.width);
-			break;
-		case DIR_NORTH:
-			distance = (long)f.y - (r.y + r.height);
-			break;
-		case DIR_SOUTH:
-		default:
-			distance = (long)r.y - (f.y + f.height);
-			break;
-		}
-		if (distance < 0) {
-			continue;
-		}
-		long a0 = horizontal ? f.y : f.x;
-		long a1 = a0 + (horizontal ? f.height : f.width);
-		long b0 = horizontal ? r.y : r.x;
-		long b1 = b0 + (horizontal ? r.height : r.width);
-		long lo = a0 > b0 ? a0 : b0;
-		long hi = a1 < b1 ? a1 : b1;
-		long overlap = hi > lo ? hi - lo : 0;
-		bool better;
-		if (best == 0) {
-			better = true;
-		} else if ((overlap > 0) != (best_overlap > 0)) {
-			better = overlap > 0;
-		} else {
-			better = distance < best_distance;
-		}
-		if (better) {
-			best = m;
-			best_overlap = overlap;
-			best_distance = distance;
-		}
-	}
-	return best;
-}
-
 shale_id shale_monitor_at(struct shale_server *server, double lx, double ly) {
 	shale_for_each_monitor(m, server) {
 		struct wlr_box box = shale_monitor_box(server, m);

@@ -444,7 +444,8 @@ shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 	case SEL_NAME:
 		return shale_monitor_find(server, sel->name);
 	case SEL_DIR:
-		return shale_monitor_in_direction(server, shale_focused_monitor(server), sel->dir);
+		return shale_core_monitor_find_toward(&server->model, shale_focused_monitor(server),
+						      shale_direction_of(sel->dir));
 	default:
 		return 0;
 	}

@@ -24,6 +24,10 @@ PLACES = [
     ('the order is that of the places, also after a replug', 'ipc monitor HEADLESS-1 --pos 1280,0; ipc monitor HEADLESS-2 --pos 0,0; '
      f'ipc subspace -f ^1/^1; {THERE}; ipc subspace -f ^2/^1; {HERE}; {OFF}; {ON}; monitor HEADLESS-2 box 2560,0,1280,720; '
      f'ipc subspace -f ^1/^1; {HERE}; ipc subspace -f ^2/^1; {THERE}'),
+    ('the monitor in a direction, also with a panel between', f'start bar; {SECOND}; tell bar layer bar top 32; '
+     f'ipc monitor -f west; {HERE}; refused no_such_monitor monitor -f west; refused no_such_monitor monitor -f south; '
+     f'ipc monitor -f east; {THERE}; ipc monitor HEADLESS-1 --pos 0,0; ipc monitor HEADLESS-2 --pos 100,720; ipc monitor -f north; {HERE}; ipc monitor -f south; {THERE}; '
+     f'refused no_such_monitor monitor -f east; {OFF}; refused no_such_monitor monitor -f south'),
     ('one with no place of its own makes room', 'ipc monitor HEADLESS-2 --pos 222,111; monitor HEADLESS-2 box 222,111,1280,720; '
      'monitor HEADLESS-1 box 1502,111,1280,720'),
     ('on again, with a change', 'ipc monitor HEADLESS-2 --enabled false; by_monitor home,far; ipc monitor HEADLESS-2 --enabled true --transform 180; '
