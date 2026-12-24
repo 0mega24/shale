@@ -46,6 +46,8 @@ struct wlr_box fx_view_box(const struct fx_view *view, struct wlr_box box);
 /* Rounded to the outside. */
 void fx_view_region(const struct fx_view *view, pixman_region32_t *region);
 void fx_view_layout(const struct fx_view *view, pixman_region32_t *region);
+/* Its box in the layout, as wlroots makes it: what lies outside is not drawn. */
+struct wlr_box fx_view_logical(const struct fx_view *view);
 /* The last row and column of a screen that the scale does not divide, where no wallpaper ends. */
 void fx_view_rest(const struct fx_view *view, pixman_region32_t *region);
 

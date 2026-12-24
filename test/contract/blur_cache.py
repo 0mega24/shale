@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """The blur of the background is drawn once and kept (shale-9nc.16, shale-tzy.1.21): what changes it draws it again, and
 nothing else does. While no window needs it, it is off (shale-04bn)."""
+import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -127,6 +130,19 @@ def neighbour():
             back('blink', 'back')
             stage.still()
         assert (got := glass()) == before, f'with a glass on the next monitor: {got}, not {before}'
+
+        # No window here has a blur, and the one there is not drawn here, so nothing waits for it: a recorder gets no change
+        stage.do('a: close a; ipc monitor HEADLESS-1 --scale 1.75; node d -t fullscreen')
+        recorder = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], 'HEADLESS-1', '--damage', '--frames', '100000', '0'],
+                                    env=stage.env, stdout=subprocess.PIPE)
+        recorder.stdout.readline()  # its first picture
+        frames = []
+        for _ in range(4):
+            frames.append(stage.query('--perf')['monitors']['HEADLESS-1']['frames_rendered'])
+            time.sleep(.5)
+        recorder.kill()
+        recorder.wait()
+        assert frames[-1] - frames[1] <= 1, f'a monitor at rest draws while it is recorded: {frames} frames, each half second'
 
 
 main()

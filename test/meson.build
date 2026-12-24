@@ -427,7 +427,7 @@ if wayland_client.found()
                          'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endforeach
     contract_tests += {'name': 'capture', 'prog': 'contract/capture.py', 'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']}
-    contract_tests += {'name': 'blur_cache', 'prog': 'contract/blur_cache.py', 'bins': devices,
+    contract_tests += {'name': 'blur_cache', 'prog': 'contract/blur_cache.py', 'bins': devices + ['SCREENCOPY_CLIENT_BIN'],
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'capture_hidden', 'prog': 'contract/capture_hidden.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
