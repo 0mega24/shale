@@ -34,6 +34,6 @@ These problems are security problems:
 
 These are not security problems for this project:
 
-- Problems in wlroots, SceneFX, Xwayland or other dependencies. Report them
+- Problems in wlroots, Xwayland or other dependencies. Report them
   to that project. Tell us too if shale is affected.
 - An attacker who already runs code as the same user as shale.

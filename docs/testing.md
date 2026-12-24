@@ -14,7 +14,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
 | Random walk (`test/contract/random_session.py`): one seed; `make test-contract` runs 6 and `make check-full` 40 more with sanitizers | `make test-random SEED=N` | as contract | 5 s | as contract |
 | Random clients of the [event stream](stream.md) (`test/contract/stream_clients.py`): they come, stall, break and go; `make test-contract` runs one seed and `make check-full` 7 more with sanitizers | `meson test -C build shale:stream_clients_N` | as contract | 15 s | as contract |
-| Unit and contract on the release build, which has wlroots and SceneFX in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
+| Unit and contract on the release build, which has wlroots in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
 | Compile of the release build, which `make promote` installs. `-O3` finds warnings that the debug build does not | `make build-release` | none | 25 s from nothing | yes |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
@@ -59,7 +59,7 @@ not a registered regression suite. TD-05 calls for a direct JSON unit/fuzz targe
 ## Blur rendering regression
 
 `meson test -C build blur_render --print-errorlogs` renders three tiled
-transparent windows with the SceneFX GLES renderer. It compares small updates
+transparent windows with our GLES renderer. It compares small updates
 and layout changes against a full repaint of the same scene, pixel for pixel.
 The reference uses a separate output so full repaints cannot mask incremental
 swapchain damage bugs. Coverage includes cursor blinking, overlapping windows,
@@ -107,10 +107,10 @@ meson test -C build shale:contract --print-errorlogs
 ```
 
 The scripts create disposable runtime/config directories and real sockets.
-They start wlroots' headless backend with SceneFX's GLES renderer. A headless
-backend does not eliminate the FX renderer's DRM/EGL requirements; provision a
-working rendering environment. Pixman is not a supported substitute for the
-SceneFX scene path. Report renderer setup failures explicitly.
+They start wlroots' headless backend with our GLES renderer. A headless
+backend still needs EGL; provision a working rendering environment. Pixman
+does not work: it draws none of our effects. Report renderer setup failures
+explicitly.
 
 When `wayland-client` is available, Meson registers:
 
@@ -154,7 +154,7 @@ changed field, and aborts.
 
 Software GLES can be enabled with
 `WLR_RENDERER_FORCE_SOFTWARE=1` in a provisioned environment; the sandbox may
-deny device access or local Wayland peer credentials. This is still the SceneFX
+deny device access or local Wayland peer credentials. This is still our
 GLES renderer, and does not substitute for DRM or physical-input acceptance.
 
 When XCB is available, `xwayland_PART` is registered; it also needs a usable

@@ -74,15 +74,15 @@ config({
     ["blur.brightness"] = 0.9,
     -- number: Blur contrast, clamped to 0–2
     ["blur.contrast"] = 0.9,
-    -- boolean: Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them
+    -- boolean: Enable the blur behind windows. A window also needs a rule: `rule("*", {blur = true})` for all of them
     ["blur.enabled"] = false,
     -- boolean: Mask transparent client pixels out of blur
     ["blur.ignore_transparent"] = false,
     -- number: Blur noise, clamped to 0–1
     ["blur.noise"] = 0.02,
-    -- integer: Global SceneFX pass count, clamped to 0–10
+    -- integer: Pass count of the blur, for all windows, clamped to 0–10
     ["blur.passes"] = 3,
-    -- integer: Global SceneFX blur radius, clamped to 0–10
+    -- integer: Radius of the blur, for all windows, clamped to 0–10
     ["blur.radius"] = 5,
     -- number: Blur saturation, clamped to 0–2
     ["blur.saturation"] = 1.1,
@@ -202,7 +202,7 @@ config({
     ["overview.animation"] = "skippy",
     -- enum: `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance))
     ["overview.arrangement"] = "workspaces",
-    -- boolean: SceneFX backdrop blur behind cards
+    -- boolean: Blur behind cards
     ["overview.blur"] = false,
     -- color: What darkens the wallpaper behind the cards; in the switch row, the desktop
     ["overview.dim_color"] = "#000000A0",
@@ -260,7 +260,7 @@ config({
     ["shadow.blur_sigma"] = 20,
     -- color: Shadow color and alpha
     ["shadow.color"] = "#0000007F",
-    -- boolean: Enable SceneFX window shadows
+    -- boolean: Enable window shadows
     ["shadow.enabled"] = false,
     -- integer px: Horizontal shadow offset
     ["shadow.offset_x"] = 0,

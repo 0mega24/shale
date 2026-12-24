@@ -32,7 +32,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   and an event stream.
 - LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,
   rules, profiles, autostart and idle policy. Reload with SIGUSR1.
-- SceneFX effects: blur with a background cache, rounded corners, shadows, opacity and
+- Effects of its own renderer: blur with a background cache, rounded corners, shadows, opacity and
   inactive dim. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
@@ -53,9 +53,10 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Changed
 
-- Rendering moved to unpatched upstream SceneFX 0.5 and wlroots 0.20 (pinned to 0.20.3, with one patch).
-- A release build has its own wlroots and SceneFX in the binary.
-- The blur pipeline was rebuilt on SceneFX and the old pipeline was removed.
+- Rendering moved to wlroots 0.20 (pinned to 0.20.3, with one patch) and a renderer of its own for the effects. A border is
+  equally wide on all sides at each scale, and a small change under a blur draws only what is around it.
+- A release build has its own wlroots in the binary.
+- The old blur pipeline was removed.
 - Performance: cached background blur for tiled windows, exact backdrop sampling under monocle,
   hashed config store, and one subscription write per event batch.
 - IPC and state reads go through the monitor graph; monitors and desktops are heap-allocated.
@@ -69,7 +70,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `wm --load-state` (`-l`). It could not restore the tree and repeated `init.lua`. `wm --dump-state` stays.
 - `shale-hkd` and sxhkdrc support. The built-in Lua binding core replaces them.
 - The external rules command.
-- Patched SceneFX and the legacy blur pipeline.
+- SceneFX and the legacy blur pipeline.
 
 ### Fixed
 

@@ -12,6 +12,16 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 SceneFX
+
+Last commit with it: c7dc0fae.
+Lost: nothing that a config or a command names. At scale 1.25, 1.5 and 1.75 the edges are where they belong, so windows look a
+little different there.
+Use instead: nothing to do. Shale draws its effects itself, on the scene of wlroots
+([architecture](architecture.md#our-effects-on-the-scene-of-wlroots)). A package of shale needs no SceneFX, and libdrm to build.
+Config change: none.
+Names: `scenefx` `separate-wlroots.sh` `bundled_symbols`
+
 ## 2026-12-23 Second ways to use the scratchpad
 
 Last commit with it: 26e13527.
@@ -459,7 +469,7 @@ Names: `contrib/quickshell` `contrib/user-config` `shale-flameshot` `shalerc`
 ## 2026-11-04 Patched SceneFX
 
 Last commit with it: 7a66630.
-Use instead: upstream SceneFX, pinned in `subprojects/scenefx.wrap`.
+Use instead: the renderer of shale, since 2026-12-23. Before that it was upstream SceneFX.
 Names: `packagefiles/scenefx` `SceneFX patch` `patched SceneFX`
 
 ## 2026-07-29 shale-hkd and sxhkdrc

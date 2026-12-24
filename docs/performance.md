@@ -47,7 +47,7 @@ the row of `nothing`. The second has no such row: without the zoom a moving poin
 
 | Column | What it is |
 |---|---|
-| GPU, ms per frame | `GL_EXT_disjoint_timer_query` around the render pass of SceneFX, the median frame of a turn. The upload of the new content is not in it |
+| GPU, ms per frame | `GL_EXT_disjoint_timer_query` around our render pass, the median frame of a turn. The upload of the new content is not in it |
 | Pixels damaged | `damage_px` of `query --perf`: what shale asks for |
 | Pixels drawn | The area of all that the pass draws, with each step of the blur. A pixel counts each time |
 | Main thread, ms per frame | As above, but with the work of the timer. For the cost of shale itself take `make bench` |
@@ -81,46 +81,48 @@ instead of 0.9, so that more of the blur comes through.
 
 ### RTX 5060, 2026-12-23
 
-Two runs of #389 with a free clock. The pixels are the same in both. The whole floating window (1280x864) or a whole tile
-(1280x1440) is new:
+Main with SceneFX (26e13527) and the renderer of shale, in turns, two rounds. The monitor has 2560x1440, the floating window
+1280x864 and a tile 1280x1440. Other work used the card at the same time (96 %).
 
-| Effect | Monitor | GPU, ms per frame | Pixels drawn |
+| Effect | What changes | GPU with SceneFX, ms | GPU now, ms | Pixels with SceneFX | Pixels now |
+|---|---|---|---|---|---|
+| nothing | the window | 0.017 and 0.013 | 0.016 and 0.013 | 1105920 | 1105920 |
+| nothing | 8x16 | 0.004 and 0.004 | 0.008 and 0.006 | 128 | 128 |
+| corners | the window | 0.018 and 0.017 | 0.014 and 0.014 | 1106496 | 1106496 |
+| corners | 8x16 | 0.008 and 0.006 | 0.008 and 0.008 | 128 | 128 |
+| opacity | the window | 0.047 and 0.047 | 0.046 and 0.047 | 3317760 | 3317760 |
+| opacity | 8x16 | 0.010 and 0.010 | 0.009 and 0.009 | 384 | 384 |
+| opacity, cached blur | the window | 0.106 and 0.110 | 0.066 and 0.065 | 5529600 | 5529600 |
+| opacity, cached blur | 8x16 | 0.027 and 0.026 | 0.008 and 0.010 | 640 | 640 |
+| opacity, live blur | the window | 0.335 and 0.328 | 0.064 and 0.068 | 11266559 | 5529600 |
+| opacity, live blur | 8x16 | 0.129 and 0.125 | 0.010 and 0.010 | 846658 | 640 |
+| all | the window | 0.378 and 0.367 | 0.086 and 0.086 | 13248835 | 7171792 |
+| all | 8x16 | 0.546 and 0.122 | 0.010 and 0.010 | 910131 | 768 |
+| usual profile | the window | 0.359 and 0.362 | 0.070 and 0.070 | 11183305 | 5461245 |
+| usual profile | 8x16 | 0.129 and 0.129 | 0.010 and 0.010 | 852790 | 640 |
+| usual profile | a tile | 0.288 and 0.286 | 0.164 and 0.158 | 10089245 | 9484706 |
+| usual profile | 8x16 of a tile | 0.017 and 0.017 | 0.010 and 0.010 | 384 | 384 |
+| usual profile, 1280x720 | the window | 0.206 and 0.209 | 0.022 and 0.023 | 3571408 | 1348861 |
+| recorded, 3840x2160 | the window | 0.023 and 0.023 | 0.029 and 0.022 | 2488320 | 2488320 |
+| recorded, a window has `capture = false`, 3840x2160 | the window | 0.053 and 0.054 | 0.053 and 0.051 | 4976640 | 4976640 |
+| zoom 2 | the window | 0.079 and 0.062 | 0.058 and 0.058 | 4792320 | 4792320 |
+| zoom 2 | the pointer moves | 0.060 and 0.044 | 0.044 and 0.041 | 3686400 | 3686400 |
+
+A blur keeps its picture, so new content of the window above it draws none of it again, and that is most of the difference.
+A tile lies under the floating window, whose blur has to follow it. Do not compare rows below 0.02 ms: the timer has steps
+of about 0.004 ms.
+
+### Memory of the blurs
+
+The usual profile takes 27 MiB at 2560x1440 and 61 MiB at 3840x2160, and nothing while its blurs are hidden. The most it can be:
+
+| Monitors | 1 | 2 | 3 |
 |---|---|---|---|
-| nothing | 2560x1440 | 0.012 and 0.012 | 1105920 |
-| opacity | 2560x1440 | 0.044 and 0.043 | 3317760 |
-| opacity, live blur | 2560x1440 | 0.795 and 0.772 | 11266559 |
-| all | 2560x1440 | 0.797 and 0.810 | 13248835 |
-| usual profile | 2560x1440 | 0.694 and 0.747 | 11183305 |
-| usual profile, a tile | 2560x1440 | 0.537 and 0.525 | 10089245 |
-| recorded | 3840x2160 | 0.022 and 0.022 | 2488320 |
-| recorded, a window has `capture = false` (#421) | 3840x2160 | 0.048 and 0.049 | 4976640 |
+| 2560x1440 | 161 MiB | 193 MiB | 226 MiB |
+| 3840x2160 | 202 MiB | 275 MiB | 349 MiB |
 
-The last row was 0.195 ms and 12234240 pixels before #421, when shale copied the whole monitor for each frame.
-
-An 8x16 change of the floating window:
-
-| Effect | GPU, ms per frame | Pixels drawn |
-|---|---|---|
-| opacity | 0.006 and 0.006 | 384 |
-| opacity, live blur | 1.012 and 1.051 | 846658 |
-| usual profile | 0.656 and 0.507 | 852790 |
-| all | 0.536 and 1.086 | 910131 |
-| recorded, 3840x2160 (#421) | 0.004 and 0.004 | 128 |
-| recorded, a window has `capture = false`, 3840x2160 (#421) | 0.010 and 0.010 | 256 |
-
-**Do not compare the small rows with each other.** The GPU goes to a lower clock when it has little to do (P3, 2.0 to
-2.5 GHz and half the memory clock, instead of P0 and 2.86 GHz). So 8x16 pixels under live blur cost 0.5 to 1.1 ms, and
-nothing finer can be said. The small monitor took longer than the big one, 1.5 and 2.1 ms, with a third of the pixels: that
-row does not show that the time follows the area. For small changes, count the pixels.
-
-The [zoom](configuration-and-features.md#zoom), two runs of its own. Level 2 and level 8 cost the same:
-
-| Zoom | What changes | GPU, ms per frame |
-|---|---|---|
-| off | the whole floating window | 0.012 |
-| off | 8x16 pixels of it | 0.004 |
-| 2 or 8 | the whole floating window | 0.047 |
-| 2 or 8 | the pointer moves | 0.035 |
+That is 128 MiB for the blurs of all windows and bars together, which is the limit, and for each monitor its background with and
+without blur and the smaller steps of the blur: 33 MiB or 74 MiB.
 
 ## Compare two builds
 

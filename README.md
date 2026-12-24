@@ -1,6 +1,6 @@
 # shale
 
-Shale is a tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5. You configure it in Lua and control it with
+Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua and control it with
 `shalec`, whose commands follow bspwm.
 
 - Binary space partitioning, with floating, fullscreen, monocle and scratchpad windows.
