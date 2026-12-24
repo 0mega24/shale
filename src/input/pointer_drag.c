@@ -95,6 +95,16 @@ static shale_id window_monitor(const struct shale_server *server, shale_id windo
 	return server->model.now.windows[shale_id_row(window)].monitor;
 }
 
+/* Where that side of a window on a canvas is, without its gap. */
+static int canvas_side(const struct shale_toplevel *toplevel, enum shale_direction side) {
+	const struct shale_box box =
+	    shale_part_box(&toplevel->server->model, shale_toplevel_part(toplevel));
+	return side == SHALE_WEST    ? box.x
+	       : side == SHALE_NORTH ? box.y
+	       : side == SHALE_EAST  ? box.x + box.width
+				     : box.y + box.height;
+}
+
 static void process_tiled_resize(struct shale_server *server) {
 	const struct shale_tiled_resize *resize = &server->tiled_resize;
 	const struct shale_window *window = shale_window_find(&server->model, resize->window);
@@ -106,7 +116,20 @@ static void process_tiled_resize(struct shale_server *server) {
 		server->tiled_resize = (struct shale_tiled_resize){0};
 		return;
 	}
-	for (int i = 0; i < 2; i++) {
+	const struct shale_toplevel *toplevel = shale_placement_window(server, resize->window);
+	bool canvas = shale_subspace_is_canvas(server, window->subspace);
+	for (int i = 0; i < 2 && canvas; i++) {
+		enum shale_direction side = resize->sides[i];
+		if (resize->holds[i]) {
+			double pointer = i == 0 ? server->cursor->x : server->cursor->y;
+			int by =
+			    (int)lround(pointer + resize->offsets[i]) - canvas_side(toplevel, side);
+			shale_window_move_side(&server->model, resize->window, side,
+					       side == SHALE_WEST || side == SHALE_NORTH ? -by
+											 : by);
+		}
+	}
+	for (int i = 0; i < 2 && !canvas; i++) {
 		shale_id edge = resize->holds[i]
 				    ? shale_node_find_edge(&server->model, window->node,
 							   resize->sides[i], resize->splits[i])
@@ -119,7 +142,6 @@ static void process_tiled_resize(struct shale_server *server) {
 						 shale_node_edge(&server->model, edge, i == 1));
 		}
 	}
-	struct shale_toplevel *toplevel = shale_placement_window(server, resize->window);
 	shale_tree_relayout_monitor(
 	    server, shale_subspace_monitor(server, shale_toplevel_subspace(toplevel)));
 }
@@ -211,12 +233,20 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges) {
 		     {WLR_EDGE_BOTTOM, 1, SHALE_SOUTH}};
 	struct shale_tiled_resize resize = {.window = toplevel->id,
 					    .monitor = window_monitor(server, toplevel->id)};
+	bool canvas = shale_subspace_is_canvas(server, shale_toplevel_subspace(toplevel));
 	for (size_t i = 0; i < sizeof(sides) / sizeof(sides[0]); i++) {
+		int axis = sides[i].axis;
+		if (canvas && (edges & sides[i].edge)) {
+			resize.holds[axis] = true;
+			resize.sides[axis] = sides[i].side;
+			resize.offsets[axis] = canvas_side(toplevel, sides[i].side) -
+					       (axis == 0 ? server->cursor->x : server->cursor->y);
+			continue;
+		}
 		shale_id id = edges & sides[i].edge
 				  ? shale_node_find_edge(&server->model, cell, sides[i].side, 0)
 				  : 0;
 		if (id != 0) {
-			int axis = sides[i].axis;
 			resize.holds[axis] = true;
 			resize.splits[axis] = shale_node_find(&server->model, id)->parent;
 			resize.sides[axis] = sides[i].side;

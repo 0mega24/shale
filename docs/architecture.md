@@ -179,7 +179,8 @@ color, or a gradient that stands still, nothing of this runs.
 of the clock, and the release goes on with their speed. The windows of both workspaces get a distance to the side (`slide`)
 on top of their place, in the scene alone: a window that comes in is not visible for the stream, the focus or the input. The
 end is the same call as `subspace -f`. In a row of columns only its tiles get the distance. At the release that becomes the
-place where the usual animation of the row begins, so there the fingers need no clock of their own.
+place where the usual animation of the row begins, so there the fingers need no clock of their own. On a canvas the distance has
+two axes, and at the release core moves the view by it, so nothing is left to animate.
 
 ### X11 windows
 
@@ -224,6 +225,11 @@ its space back.
 **The row.** The layout `scroll` reads the same tree: the children of the top split are the columns, and inside a column the tiles
 are as ever. A subspace keeps one column and the place of its left side, and core moves the row from there as far as the
 window with the newest focus needs. So a change of the layout, an unplug or a move loses nothing.
+
+**The canvas.** With the layout `canvas` each tiled window has a spot of its own (`core/canvas.c`): its place and size on a plane, as
+shares of the view. The subspace keeps where the plane begins, and core moves it as far as the window with the newest focus needs,
+until the user moves the view. No two spots overlap. The tree stays beside it and nothing on the canvas reads its order, so each
+layout finds its own places again.
 
 **A layout of the config.** For a `layout()` the tree has the order of the windows, and `core/function.c` asks a function pointer
 for their boxes, in the middle of the calculation. Core knows no Lua: `config/lua_layout.c` runs the function, checks the answer and

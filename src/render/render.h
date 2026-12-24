@@ -213,12 +213,16 @@ struct shale_workspace_swipe {
 	bool cuts;    /* there are other monitors: a window ends at the edge of its own */
 	uint32_t monitor;
 	uint32_t target; /* a subspace; 0 = there is none, and the picture only gives a little */
-	uint32_t row;	 /* not 0: only the row of columns of this subspace moves */
+	uint32_t row;	 /* not 0: only the windows of this subspace move, in its view */
+	bool pans;	 /* it is a canvas: they go with the fingers, both ways, and stay there */
+	double x, y;	 /* pans: so far to the right and down */
 	struct shale_swipe fingers;
 };
+/* The monitor with the focus shows a canvas with windows, so a swipe goes up and down too. */
+bool shale_workspace_swipe_pans(const struct shale_server *server);
 void shale_workspace_swipe_start(struct shale_server *server, bool forward);
-/* The fingers went so far to the right. */
-void shale_workspace_swipe_move(struct shale_server *server, double dx, uint32_t time);
+/* The fingers went so far to the right and down. */
+void shale_workspace_swipe_move(struct shale_server *server, struct shale_dpoint by, uint32_t time);
 void shale_workspace_swipe_release(struct shale_server *server, uint32_t time);
 /* All goes back to its place at once: something else decides what the monitors show. */
 void shale_workspace_swipe_stop(struct shale_server *server);

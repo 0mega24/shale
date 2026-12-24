@@ -148,6 +148,8 @@ static const struct default_kv defaults[] = {
     {"layout.mode", "tiled", CONFIG_STRING}, /* also the name in a layout() */
     {"scroll.width", "0.5", CONFIG_DOUBLE},
     {"scroll.widths", "1/3 1/2 2/3 1", CONFIG_WIDTHS},
+    {"canvas.width", "0.5", CONFIG_DOUBLE},
+    {"canvas.height", "1", CONFIG_DOUBLE},
     {"layout.min_window_width", "80", CONFIG_INT},
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
@@ -195,6 +197,8 @@ static const struct number_range {
     {"preview.max_fps", 1, 1000},
     {"zoom.max", 1, 8},
     {"scroll.width", 0.05, 1},
+    {"canvas.width", 0.05, 1},
+    {"canvas.height", 0.05, 1},
     {"tilt", -5, 5},
     {"sdr_brightness", 80, 1000},
     {"move_step", 0, 10000},

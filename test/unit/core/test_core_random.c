@@ -890,6 +890,18 @@ static void check_open_on_canvas(struct shale_model *model, shale_id subspace) {
 	CHECK(shale_window_close(model, id));
 }
 
+/* It goes as far as the limit says, which the fingers of a swipe stop at before. */
+static void check_move_view(struct shale_model *model, shale_id subspace) {
+	const struct shale_subspace_place before = model->now.subspaces[shale_id_row(subspace)];
+	int right = below(3000) - 1500, down = below(3000) - 1500;
+	int limit_right = right, limit_down = down;
+	shale_subspace_limit_view(model, subspace, &limit_right, &limit_down);
+	bool moved = shale_subspace_move_view(model, subspace, right, down);
+	const struct shale_subspace_place now = model->now.subspaces[shale_id_row(subspace)];
+	CHECK(!moved || (before.origin_x - now.origin_x == limit_right &&
+			 before.origin_y - now.origin_y == limit_down));
+}
+
 /* The user moves a window or the view of a canvas. */
 static void change_canvas(struct shale_model *model, shale_id window) {
 	enum shale_direction side = (enum shale_direction)below(4);
@@ -900,7 +912,7 @@ static void change_canvas(struct shale_model *model, shale_id window) {
 	switch (below(5)) {
 	case 0:
 	case 1:
-		shale_subspace_move_view(model, subspace, below(3000) - 1500, below(3000) - 1500);
+		check_move_view(model, subspace);
 		break;
 	case 2:
 		shale_window_move_side(model, window, side, below(1200) - 500);

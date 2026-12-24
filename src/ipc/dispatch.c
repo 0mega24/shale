@@ -616,6 +616,20 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			shale_tree_relayout(server);
 			break;
 		}
+		case SACT_MOVE_VIEW: {
+			if (!shale_subspace_is_canvas(server, target)) {
+				return resp_err("only a canvas has a view to move");
+			}
+			const struct wlr_box view = shale_subspace_layout_rect(server, target);
+			if (!shale_tree_move_view(
+				server, target,
+				(struct shale_ipoint){(int)lround(act->right * view.width),
+						      (int)lround(act->down * view.height)},
+				false)) {
+				return resp_err("the view does not move");
+			}
+			break;
+		}
 		case SACT_ADD_VOID: {
 			shale_placement_open(server, target);
 			/* The default is the focused leaf of the target. */

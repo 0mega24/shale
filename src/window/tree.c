@@ -95,7 +95,13 @@ bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d) {
 
 bool shale_subspace_scrolls(const struct shale_server *server, shale_id d) {
 	const struct shale_subspace *subspace = shale_subspace_find(&server->model, d);
-	return subspace != NULL && subspace->layout == SHALE_LAYOUT_SCROLL;
+	return subspace != NULL &&
+	       (subspace->layout == SHALE_LAYOUT_SCROLL || subspace->layout == SHALE_LAYOUT_CANVAS);
+}
+
+bool shale_subspace_is_canvas(const struct shale_server *server, shale_id d) {
+	const struct shale_subspace *subspace = shale_subspace_find(&server->model, d);
+	return subspace != NULL && subspace->layout == SHALE_LAYOUT_CANVAS;
 }
 
 const char *shale_subspace_layout_name(const struct shale_server *server, shale_id d) {
@@ -314,14 +320,23 @@ bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
 
 bool shale_tree_resize_tiled(struct shale_server *server, enum shale_direction dir,
 			     struct shale_part target, int delta) {
-	shale_id edge = shale_node_find_edge(&server->model, target.node, dir, 0);
-	if (edge == 0) {
-		return false;
+	/* False from core: it is at the minimum. */
+	if (shale_subspace_is_canvas(server, shale_part_subspace(server, target))) {
+		if (target.window == 0) {
+			return false;
+		}
+		bool first = dir == SHALE_WEST || dir == SHALE_NORTH;
+		shale_window_move_side(&server->model, target.window, dir, first ? -delta : delta);
+	} else {
+		shale_id edge = shale_node_find_edge(&server->model, target.node, dir, 0);
+		if (edge == 0) {
+			return false;
+		}
+		shale_node_move_edge(&server->model, edge, dir == SHALE_NORTH || dir == SHALE_SOUTH,
+				     delta);
 	}
-	shale_node_move_edge(&server->model, edge, dir == SHALE_NORTH || dir == SHALE_SOUTH,
-			     delta); /* false: it is at the minimum */
 	if (shale_subspace_scrolls(server, shale_part_subspace(server, target))) {
-		/* The pointer holds a row in its place. A command brings the focus in view. */
+		/* The pointer holds the view in its place. A command brings the focus in view. */
 		shale_window_focus(&server->model, server->model.now.focus);
 	}
 	shale_tree_relayout_part(server, target);
@@ -425,6 +440,65 @@ bool shale_tree_drop_toplevel(struct shale_server *server, struct shale_toplevel
 	return true;
 }
 
+static struct shale_box core_box(struct wlr_box box) {
+	return (struct shale_box){box.x, box.y, box.width, box.height};
+}
+
+bool shale_tree_drop_on_canvas(struct shale_server *server, struct shale_toplevel *toplevel,
+			       shale_id d, struct wlr_box box) {
+	shale_id from = shale_toplevel_subspace(toplevel);
+	if (!shale_window_drop(&server->model, toplevel->id, d, core_box(box))) {
+		return false;
+	}
+	follow_move(server, toplevel, from);
+	return true;
+}
+
+bool shale_tree_find_canvas_drop(struct shale_server *server, struct shale_toplevel *toplevel,
+				 shale_id d, struct wlr_box box, struct wlr_box *drop) {
+	struct shale_box at;
+	if (!shale_window_find_drop(&server->model, toplevel->id, d, core_box(box), &at)) {
+		return false;
+	}
+	*drop = (struct wlr_box){at.x, at.y, at.width, at.height};
+	*drop = shale_layout_cell(server, d, *drop, *drop);
+	return true;
+}
+
+void shale_toplevel_shift(struct shale_toplevel *toplevel, struct shale_ipoint by) {
+	struct wlr_box *boxes[] = {&toplevel->box, &toplevel->anim.box_from,
+				   &toplevel->anim.box_to};
+	for (size_t i = 0; i < sizeof(boxes) / sizeof(boxes[0]); i++) {
+		boxes[i]->x += by.x;
+		boxes[i]->y += by.y;
+	}
+}
+
+static struct shale_ipoint plane_origin(const struct shale_server *server, shale_id d) {
+	const struct shale_subspace_place *place = &server->model.now.subspaces[shale_id_row(d)];
+	return (struct shale_ipoint){place->origin_x, place->origin_y};
+}
+
+bool shale_tree_move_view(struct shale_server *server, shale_id d, struct shale_ipoint way,
+			  bool at_once) {
+	const struct shale_ipoint was = plane_origin(server, d);
+	if (!shale_subspace_move_view(&server->model, d, way.x, way.y)) {
+		return false;
+	}
+	const struct shale_ipoint now = plane_origin(server, d);
+	shale_for_each_part(part, server, d) {
+		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
+		if (toplevel != NULL && at_once) {
+			shale_toplevel_shift(toplevel,
+					     (struct shale_ipoint){now.x - was.x, now.y - was.y});
+		}
+	}
+	shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
+	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
+	shale_refocus(server); /* another window can be the one in the middle now */
+	return true;
+}
+
 bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
 				shale_id m) {
 	shale_id d = shale_monitor_subspace(server, m);
@@ -459,6 +533,13 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_topl
 				  enum shale_direction dir) {
 	shale_id empty = 0;
 	shale_id from = shale_toplevel_subspace(toplevel);
+	if (shale_subspace_is_canvas(server, from)) { /* it has no end, so nothing is beyond it */
+		bool moves = shale_window_move_toward(&server->model, toplevel->id, dir);
+		if (moves) {
+			follow_move(server, toplevel, from);
+		}
+		return moves;
+	}
 	struct shale_toplevel *other = shale_tree_drop_target_toward(server, toplevel, dir, &empty);
 	if (empty != 0) {
 		return shale_tree_drop_on_monitor(server, toplevel, empty);

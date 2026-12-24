@@ -462,6 +462,11 @@ bool shale_animation_tick(struct shale_server *server) {
 	    .now = now,
 	    .any_active = false,
 	};
+	/* Before the windows: it moves their places, and one that still animates is drawn from its
+	 * new place then. */
+	if (shale_tiled_move_scroll_tick(server, ctx.now)) {
+		ctx.any_active = true;
+	}
 	struct shale_toplevel *top, *top_tmp;
 	wl_list_for_each_safe(top, top_tmp, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top)) {

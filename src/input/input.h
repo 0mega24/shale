@@ -19,7 +19,7 @@ enum shale_cursor_mode {
 struct shale_tiled_resize {
 	shale_id window;
 	bool holds[2];
-	shale_id splits[2]; /* 0 = a column alone in its row */
+	shale_id splits[2]; /* 0 = a column alone in its row, or a window on a canvas */
 	enum shale_direction sides[2];
 	double offsets[2]; /* from the pointer to the edge */
 	shale_id monitor;
@@ -395,6 +395,8 @@ struct wlr_box shale_tiled_zone_box(struct wlr_box target, enum shale_tiled_drop
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx, double ly,
 						struct wlr_box *preview);
 bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
+/* A tile that the pointer holds at the edge of a canvas moves its view. True while it does. */
+bool shale_tiled_move_scroll_tick(struct shale_server *server, uint32_t now);
 /* The drop-preview rectangle shared by pointer drags and keyboard chords. */
 void shale_tiled_move_preview_begin(struct shale_server *server);
 void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, struct wlr_box box,

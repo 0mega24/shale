@@ -583,6 +583,8 @@ bool shale_subspace_find_scroll(const struct shale_model *model, shale_id id, st
 /* Canvas. Moves the view over the plane, by pixels, as far as there are windows. When the window
  * with the focus is then out of view, the one nearest to the middle gets it. Without one in view
  * none has it. */
+/* How far that would be: a part of the plane with windows stays in view. */
+void shale_subspace_limit_view(const struct shale_model *model, shale_id id, int *right, int *down);
 bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right, int down);
 /* Canvas. Moves one side of a window, outward when delta is positive. The windows in the way go on
  * as far as they must. */

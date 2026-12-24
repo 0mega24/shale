@@ -100,9 +100,10 @@ static struct wlr_box rest_filled_box(struct shale_toplevel *toplevel,
 }
 
 /* What of the monitors the window may be drawn on, in the layout. False: all. A tile ends at the
- * edges of its monitor, with its shadow, and a row of columns at those of its subspace. A floating
- * window has limits only while the fingers move its workspace, or while it moves out of a row. This
- * is the only place that says it, for the picture, the input and the recordings. */
+ * edges of its monitor, with its shadow, a row of columns at the left and right edge of its
+ * subspace, and a canvas at all four. A floating window has limits only while the fingers move its
+ * workspace, or while it moves out of a row. This is the only place that says it, for the picture,
+ * the input and the recordings. */
 bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wlr_box *limits) {
 	const struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
@@ -125,6 +126,12 @@ bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wl
 		int right = min_int(limits->x + limits->width, area.x + area.width);
 		limits->x = left;
 		limits->width = positive_or_zero(right - left);
+		if (shale_subspace_is_canvas(server, d)) {
+			int top = max_int(limits->y, area.y);
+			int bottom = min_int(limits->y + limits->height, area.y + area.height);
+			limits->y = top;
+			limits->height = positive_or_zero(bottom - top);
+		}
 	}
 	return true;
 }

@@ -536,8 +536,9 @@ shale_id shale_part_subspace(struct shale_server *server, struct shale_part part
 struct wlr_box shale_part_rect(struct shale_server *server, struct shale_part part);
 bool shale_subspace_shows_tiles(const struct shale_server *server, shale_id d);
 bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d);
-/* Its columns are in a row that can be wider than the subspace. */
+/* It shows a part of its windows: of a row of columns, or of a canvas. */
 bool shale_subspace_scrolls(const struct shale_server *server, shale_id d);
+bool shale_subspace_is_canvas(const struct shale_server *server, shale_id d);
 /* The word of shale for its layout, or the name in the layout() of the config. */
 const char *shale_subspace_layout_name(const struct shale_server *server, shale_id d);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
@@ -606,6 +607,19 @@ struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server
 						     enum shale_direction dir, shale_id *empty);
 /* The window goes to the subspace that m shows, or to a new one there. When m is away, to the one
  * that waits for it. False: a tile is there now, or m is away and none waits. */
+/* On a canvas: a drop of this box, at the nearest free place. */
+bool shale_tree_drop_on_canvas(struct shale_server *server, struct shale_toplevel *toplevel,
+			       shale_id d, struct wlr_box box);
+/* Where that is, with its gaps. */
+bool shale_tree_find_canvas_drop(struct shale_server *server, struct shale_toplevel *toplevel,
+				 shale_id d, struct wlr_box box, struct wlr_box *drop);
+/* Shows another part of a canvas, in pixels to the right and down. At once: the pointer or the
+ * fingers move it, so it has no animation of its own. False: it does not move. */
+bool shale_tree_move_view(struct shale_server *server, shale_id d, struct shale_ipoint way,
+			  bool at_once);
+/* The window counts as if it stood so far from where it is, and a relayout takes it on from there.
+ */
+void shale_toplevel_shift(struct shale_toplevel *toplevel, struct shale_ipoint by);
 bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
 				shale_id m);
 /* From a color of the config to one for a scene rect, which is premultiplied. Once for a color. */

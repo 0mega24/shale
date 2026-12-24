@@ -257,6 +257,30 @@ static int keep_strip(int origin, int from, int size, int view, int view_size) {
 	return origin + from > view + view_size - strip ? view + view_size - strip - from : origin;
 }
 
+/* Moves the corner of the plane until a part of it with windows is in view. */
+static void keep_in_view(const struct shale_model *model, shale_id subspace, struct shale_box view,
+			 struct shale_box *plane) {
+	struct shale_box extent;
+	if (find_extent(model, subspace, view, &extent)) {
+		plane->x = keep_strip(plane->x, extent.x, extent.width, view.x, view.width);
+		plane->y = keep_strip(plane->y, extent.y, extent.height, view.y, view.height);
+	}
+}
+
+void shale_subspace_limit_view(const struct shale_model *model, shale_id id, int *right,
+			       int *down) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, id);
+	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_CANVAS) {
+		*right = *down = 0;
+		return;
+	}
+	const struct shale_subspace_place *place = &model->now.subspaces[shale_id_row(id)];
+	struct shale_box plane = {place->origin_x - *right, place->origin_y - *down, 0, 0};
+	keep_in_view(model, id, view_now(model, subspace), &plane);
+	*right = place->origin_x - plane.x;
+	*down = place->origin_y - plane.y;
+}
+
 void shale_canvas_place(const struct shale_model *model, const struct shale_subspace *subspace,
 			struct shale_subspace_place *place) {
 	const struct shale_box view = shale_subspace_view(subspace, place->area);
@@ -267,11 +291,7 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_subs
 	if (newest != NULL && newest->spot.width != 0 && subspace->scroll.rests != newest->id) {
 		shale_scroll_follow(&plane, box_on_plane(newest->spot, view), view, false);
 	}
-	struct shale_box extent;
-	if (find_extent(model, subspace->id, view, &extent)) {
-		plane.x = keep_strip(plane.x, extent.x, extent.width, view.x, view.width);
-		plane.y = keep_strip(plane.y, extent.y, extent.height, view.y, view.height);
-	}
+	keep_in_view(model, subspace->id, view, &plane);
 	place->origin_x = plane.x;
 	place->origin_y = plane.y;
 }

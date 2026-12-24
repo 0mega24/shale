@@ -108,12 +108,14 @@ enum ipc_subspace_action_kind {
 	SACT_SWAP,
 	SACT_LAYOUT,
 	SACT_ADD_VOID,
+	SACT_MOVE_VIEW,
 };
 
 struct ipc_subspace_action {
 	enum ipc_subspace_action_kind kind;
 	struct ipc_selector sel;
 	char str[64];
+	double right, down; /* shares of the view */
 };
 
 struct ipc_subspace_command {

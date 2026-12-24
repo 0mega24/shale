@@ -482,7 +482,8 @@ def side_by_side(stage):
     assert not wrong, '\n'.join(wrong)
 
 
-with Row(CONFIG) as stage:
-    {'commands': lambda: table(stage, COMMANDS), 'pointer': lambda: table(stage, POINTER), 'x11': lambda: table(stage, X11),
-     'private': lambda: private(stage), 'side_by_side': lambda: side_by_side(stage), 'overview': lambda: overview(stage), 'swipe': lambda: swipe(stage), 'menus': lambda: menus(stage), 'leaves': lambda: leaves(stage),
-     'edge': lambda: edges(stage, sys.argv[2])}[sys.argv[1]]()
+if __name__ == '__main__':
+    with Row(CONFIG) as stage:
+        {'commands': lambda: table(stage, COMMANDS), 'pointer': lambda: table(stage, POINTER), 'x11': lambda: table(stage, X11),
+         'private': lambda: private(stage), 'side_by_side': lambda: side_by_side(stage), 'overview': lambda: overview(stage), 'swipe': lambda: swipe(stage), 'menus': lambda: menus(stage), 'leaves': lambda: leaves(stage),
+         'edge': lambda: edges(stage, sys.argv[2])}[sys.argv[1]]()

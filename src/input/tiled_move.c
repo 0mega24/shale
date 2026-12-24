@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_cursor.h>
@@ -6,12 +7,17 @@
 #include "base/geometry.h"
 #include "shale.h"
 
-void shale_tiled_move_preview_end(struct shale_server *server) {
+static void forget_target(struct shale_server *server) {
 	server->tiled_move_target_id = 0;
 	server->tiled_move_target_monitor = 0;
+	server->tiled_move_target_canvas = 0;
 	server->tiled_move_target_zone = SHALE_DROP_CENTER;
 	server->tiled_move_preview_anim.active = false;
 	server->tiled_move_preview_fade_anim.active = false;
+}
+
+void shale_tiled_move_preview_end(struct shale_server *server) {
+	forget_target(server);
 	if (server->tiled_move_preview != NULL) {
 		wlr_scene_node_destroy(&server->tiled_move_preview->node);
 		server->tiled_move_preview = NULL;
@@ -19,11 +25,7 @@ void shale_tiled_move_preview_end(struct shale_server *server) {
 }
 
 void shale_tiled_move_preview_hide(struct shale_server *server) {
-	server->tiled_move_target_id = 0;
-	server->tiled_move_target_monitor = 0;
-	server->tiled_move_target_zone = SHALE_DROP_CENTER;
-	server->tiled_move_preview_anim.active = false;
-	server->tiled_move_preview_fade_anim.active = false;
+	forget_target(server);
 	if (server->tiled_move_preview != NULL) {
 		wlr_scene_node_set_enabled(&server->tiled_move_preview->node, false);
 	}
@@ -277,6 +279,58 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx
 	return zone;
 }
 
+/* The canvas below the pointer. One without a tile is a target as a whole, but for its own. */
+static shale_id find_canvas(struct shale_server *server, const struct shale_toplevel *dragged) {
+	shale_id d = shale_subspace_at(server, server->cursor->x, server->cursor->y);
+	bool taken = d != 0 && shale_subspace_shows_tiles(server, d);
+	bool covered =
+	    d != 0 &&
+	    server->model.now.monitors[shale_id_row(shale_subspace_monitor(server, d))].cover != 0;
+	return shale_subspace_is_canvas(server, d) && !covered &&
+		       (taken || d == shale_toplevel_subspace(dragged))
+		   ? d
+		   : 0;
+}
+
+/* The window as if it hung at the pointer, where the press took it. */
+static struct wlr_box held_box(const struct shale_server *server) {
+	struct wlr_box box = server->grabbed_toplevel->box;
+	box.x = (int)lround(server->cursor->x - server->grab_x);
+	box.y = (int)lround(server->cursor->y - server->grab_y);
+	return box;
+}
+
+/* Which way the pointer is at the edge of a canvas: -1, 0 or 1 on each axis. */
+static struct shale_ipoint edge_way(struct shale_server *server, shale_id d) {
+	static const int REACH = 24;
+	const struct wlr_box view = shale_subspace_layout_rect(server, d);
+	const double x = server->cursor->x - view.x, y = server->cursor->y - view.y;
+	return (struct shale_ipoint){(x >= view.width - REACH) - (x < REACH),
+				     (y >= view.height - REACH) - (y < REACH)};
+}
+
+/* The preview shows what of the free place is in view, or all of it at the edge where it is. */
+static void show_on_canvas(struct shale_server *server, shale_id d) {
+	const struct wlr_box view = shale_subspace_layout_rect(server, d);
+	struct wlr_box drop, shown;
+	if (!shale_tree_find_canvas_drop(server, server->grabbed_toplevel, d, held_box(server),
+					 &drop)) {
+		shale_tiled_move_preview_hide(server);
+		return;
+	}
+	if (!wlr_box_intersection(&shown, &drop, &view)) {
+		shown = fit_box_to_bounds(drop, view);
+	}
+	server->tiled_move_target_id = 0;
+	server->tiled_move_target_monitor = 0;
+	server->tiled_move_target_canvas = d;
+	shale_tiled_move_preview_show(server, d, shown, false);
+	const struct shale_ipoint way = edge_way(server, d);
+	if (way.x != 0 || way.y != 0) {
+		shale_animation_kick(server);
+	}
+}
+
 /* Tiled drags preview a target without mutating the BSP tree; release commits
  * the move through the normal animated geometry path. */
 void shale_tiled_move_handle_motion(struct shale_server *server) {
@@ -285,6 +339,13 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 		shale_reset_cursor_mode(server);
 		return;
 	}
+
+	shale_id canvas = find_canvas(server, dragged);
+	if (canvas != 0) {
+		show_on_canvas(server, canvas);
+		return;
+	}
+	server->tiled_move_target_canvas = 0;
 
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
@@ -330,6 +391,41 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 	shale_tiled_move_preview_hide(server);
 }
 
+bool shale_tiled_move_scroll_tick(struct shale_server *server, uint32_t now) {
+	static const double VIEWS_PER_SECOND = 0.8;
+	static const uint32_t LONGEST_STEP_MS = 50; /* a late frame is no jump */
+	shale_id d = server->tiled_move_target_canvas;
+	struct shale_ipoint way = {0};
+	if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED && d != 0) {
+		way = edge_way(server, d);
+	}
+	const uint32_t before = server->tiled_move_scrolled_ms;
+	server->tiled_move_scrolled_ms = way.x != 0 || way.y != 0 ? now : 0;
+	if (server->tiled_move_scrolled_ms == 0 || before == 0) {
+		return server->tiled_move_scrolled_ms != 0;
+	}
+	const struct wlr_box view = shale_subspace_layout_rect(server, d);
+	const uint32_t gone = now - before;
+	const double step = (gone < LONGEST_STEP_MS ? gone : LONGEST_STEP_MS) / 1000.0 *
+			    VIEWS_PER_SECOND * view.width;
+	way.x *= (int)ceil(step);
+	way.y *= (int)ceil(step);
+	if (step == 0) {
+		return true;
+	}
+	if (!shale_tree_move_view(server, d, way, true)) {
+		server->tiled_move_scrolled_ms = 0; /* the next motion can start it again */
+		return false;
+	}
+	/* The place goes along with the view, so the preview does not glide after it. */
+	shale_tiled_move_handle_motion(server);
+	if (server->tiled_move_preview_anim.active) {
+		server->tiled_move_preview_anim.active = false;
+		tiled_move_preview_apply(server, server->tiled_move_preview_anim.box_to, 1.0f);
+	}
+	return true;
+}
+
 void shale_tiled_move_finish(struct shale_server *server) {
 	struct shale_toplevel *dragged = server->grabbed_toplevel;
 	if (dragged == NULL || shale_toplevel_subspace(dragged) == 0) {
@@ -338,7 +434,10 @@ void shale_tiled_move_finish(struct shale_server *server) {
 
 	struct shale_toplevel *target =
 	    shale_placement_window(server, server->tiled_move_target_id);
-	if (target != NULL) {
+	if (server->tiled_move_target_canvas != 0) {
+		shale_tree_drop_on_canvas(server, dragged, server->tiled_move_target_canvas,
+					  held_box(server));
+	} else if (target != NULL) {
 		shale_tree_drop_toplevel(server, dragged, target, server->tiled_move_target_zone);
 	} else {
 		shale_tree_drop_on_monitor(server, dragged, server->tiled_move_target_monitor);

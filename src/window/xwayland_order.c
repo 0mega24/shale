@@ -29,10 +29,10 @@ void shale_xwayland_configure_surface(struct shale_server *server,
 
 void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height) {
 	struct shale_server *server = top->server;
-	/* A column of a long row can be further away than X can count. */
+	/* A window that is out of view can be further away than X can count. */
 	x = clamp_int(x + server->xwayland_dx, INT16_MIN, INT16_MAX - width);
-	shale_xwayland_configure_surface(server, top->xwayland_surface, x, y + server->xwayland_dy,
-					 width, height);
+	y = clamp_int(y + server->xwayland_dy, INT16_MIN, INT16_MAX - height);
+	shale_xwayland_configure_surface(server, top->xwayland_surface, x, y, width, height);
 }
 
 static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
