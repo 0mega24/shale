@@ -647,6 +647,7 @@ bool shale_xwayland_wants_focus(struct shale_toplevel *top);
 void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
 void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
 void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *box);
+void shale_xwayland_constrain_box(struct shale_toplevel *top, struct wlr_box *box);
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border);
 void shale_xwayland_new_surface(struct wl_listener *listener, void *data);
 

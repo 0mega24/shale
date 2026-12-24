@@ -237,6 +237,17 @@ struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
 	return shale_box_from_core(model->now.windows[shale_id_row(toplevel->id)].box);
 }
 
+/* It is on a monitor of the size that its box is for. */
+static bool at_home(const struct shale_toplevel *toplevel) {
+	const struct shale_model *model = &toplevel->server->model;
+	const struct shale_window *window = shale_toplevel_window(toplevel);
+	const struct shale_monitor *monitor =
+	    shale_monitor_find(model, model->now.windows[shale_id_row(toplevel->id)].monitor);
+	return window != NULL && monitor != NULL &&
+	       monitor->box.width == window->box_monitor_width &&
+	       monitor->box.height == window->box_monitor_height;
+}
+
 /* A terminal draws a little less than what it is asked for. */
 static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr_box box) {
 	int borders = 2 * shale_toplevel_border_width(toplevel);
@@ -257,10 +268,12 @@ static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) 
 	if (!wlr_box_equal(&content, &all)) { /* the display does not show its edges */
 		box = fit_box_to_bounds(box, shale_monitor_free_rect(server, m));
 	}
+	shale_xwayland_constrain_box(toplevel, &box); /* it can be smaller here than at home */
 	return shale_placement_resize(toplevel, box, drawn_size(toplevel, box));
 }
 
-/* A window whose monitor is away can be told the box that it has here. The one at home stays. */
+/* A window whose monitor is away can be told the box that it has here. The one at home stays. At
+ * home core learns a size that the hints of an X11 window ask for. */
 static bool has_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 	const struct shale_window *window = shale_toplevel_window(toplevel);
 	shale_id m = toplevel->server->model.now.windows[shale_id_row(toplevel->id)].monitor;
@@ -269,7 +282,11 @@ static bool has_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 		return false;
 	}
 	struct wlr_box now = floating_box(toplevel, m);
-	return wlr_box_equal(&now, &box);
+	const struct wlr_box asked = shale_placement_box(toplevel);
+	struct wlr_box taken = asked;
+	shale_xwayland_constrain_box(toplevel, &taken);
+	bool learns = at_home(toplevel) && !wlr_box_equal(&asked, &taken);
+	return !learns && wlr_box_equal(&now, &box);
 }
 
 void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box) {
@@ -279,17 +296,11 @@ void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box
 }
 
 void shale_placement_take_size(struct shale_toplevel *toplevel, struct wlr_box box) {
-	struct shale_model *model = &toplevel->server->model;
-	const struct shale_window *window = shale_toplevel_window(toplevel);
-	const struct shale_monitor *monitor =
-	    shale_monitor_find(model, model->now.windows[shale_id_row(toplevel->id)].monitor);
-	bool at_home = window != NULL && monitor != NULL &&
-		       monitor->box.width == window->box_monitor_width &&
-		       monitor->box.height == window->box_monitor_height;
-	if (at_home) {
+	if (at_home(toplevel)) {
 		shale_placement_set_box(toplevel, box);
 	} else if (!toplevel->maximized) {
-		shale_window_set_size(model, toplevel->id, box.width, box.height);
+		shale_window_set_size(&toplevel->server->model, toplevel->id, box.width,
+				      box.height);
 	}
 }
 
