@@ -232,14 +232,17 @@ void shale_output_redraw(struct shale_output *output) {
 }
 
 bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
-				  int width, int height) {
-	if (*chain != NULL && (*chain)->width == width && (*chain)->height == height) {
+				  int width, int height, const struct wlr_drm_format *format) {
+	if (format == NULL && output->swapchain != NULL) {
+		format = &output->swapchain->format;
+	}
+	if (*chain != NULL && (*chain)->width == width && (*chain)->height == height &&
+	    (format == NULL || (*chain)->format.format == format->format)) {
 		return true;
 	}
 	wlr_swapchain_destroy(*chain);
-	*chain = output->swapchain != NULL ? wlr_swapchain_create(output->allocator, width, height,
-								  &output->swapchain->format)
-					   : NULL;
+	*chain =
+	    format != NULL ? wlr_swapchain_create(output->allocator, width, height, format) : NULL;
 	return *chain != NULL;
 }
 

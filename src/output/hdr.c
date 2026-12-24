@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: BSD-2-Clause
+/* A monitor in HDR. wlroots tells the kernel, and its GLES2 renderer converts no colors. So the
+ * scene is drawn as always, into a picture that holds more light than white has, and the last pass
+ * (last_pass.c) makes the signal of the monitor from it: PQ, BT.2020, 10 bit. A window that has
+ * this signal already goes to the monitor without a pass. */
+#include <drm_fourcc.h>
+#include <wlr/types/wlr_output.h>
+
+#include "render/fx/scene.h"
+#include "shale.h"
+
+static bool is_able(const struct wlr_output *wo) {
+	return (wo->supported_primaries & WLR_COLOR_NAMED_PRIMARIES_BT2020) != 0 &&
+	       (wo->supported_transfer_functions & WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ) != 0;
+}
+
+void shale_hdr_configure(struct shale_output *output) {
+	const char *value =
+	    output->monitor != 0
+		? shale_config_get_for_monitor(output->server, output->monitor, "hdr")
+		: NULL;
+	bool wanted = false;
+	if (value != NULL) {
+		shale_config_parse_bool(value, &wanted);
+	}
+	if (wanted && !is_able(output->wlr_output)) {
+		shale_log_warn("output %s has no HDR", output->wlr_output->name);
+		wanted = false;
+	}
+	if (wanted != output->hdr) {
+		output->hdr = wanted;
+		shale_output_redraw(output); /* the buffers of the monitor have the old colors */
+		shale_last_pass_update(output);
+	}
+}
+
+/* The signal changes together with the first frame that has it. */
+bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state *state) {
+	bool on = output->hdr && output->mirror_source == NULL;
+	if (on == (output->wlr_output->image_description != NULL)) {
+		return false;
+	}
+	/* What stays 0 is not known: the light of the picture is not that of one film. */
+	const struct wlr_output_image_description signal = {
+	    .primaries = WLR_COLOR_NAMED_PRIMARIES_BT2020,
+	    .transfer_function = WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ,
+	};
+	wlr_output_state_set_render_format(state,
+					   on ? DRM_FORMAT_XBGR2101010 : DRM_FORMAT_XRGB8888);
+	if (!wlr_output_state_set_image_description(state, on ? &signal : NULL)) {
+		return false;
+	}
+	state->allow_reconfiguration = true; /* the cable gets more bits */
+	return true;
+}
+
+void shale_hdr_refuse(struct shale_output *output) {
+	shale_log_error("output %s refuses HDR, and stays as it was", output->wlr_output->name);
+	output->hdr = false;
+	shale_output_redraw(output);
+	shale_last_pass_update(output);
+}

@@ -187,9 +187,11 @@ struct wlr_renderer *fx_renderer_create(struct wlr_backend *backend);
 /* The GLES2 renderer of wlroots inside it, or NULL. */
 struct wlr_renderer *fx_get_renderer(struct wlr_renderer *renderer);
 /* Draws a texture of the size of the frame, turned clockwise around its middle, and black beside
- * it. False: this pass has no shaders of ours. */
-bool fx_pass_add_turned(struct wlr_render_pass *pass, struct wlr_texture *texture,
-			const pixman_region32_t *clip, double degrees);
+ * it. hdr: with the signal of hdr.c. False: this pass has no shaders of ours. */
+bool fx_pass_add_finished(struct wlr_render_pass *pass, struct wlr_texture *texture,
+			  const pixman_region32_t *clip, double degrees, bool hdr);
+/* For a picture that holds more light than white has. NULL: there is none, or no shader for it. */
+const struct wlr_drm_format *fx_light_format(struct wlr_renderer *renderer);
 /* After a reset of the GPU: one of ours works with a new renderer of wlroots, and who has its
  * address keeps it. All textures are gone. False: there is none yet, and it is as it was. */
 bool fx_renderer_replace(struct wlr_renderer *renderer, struct wlr_backend *backend);

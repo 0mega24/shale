@@ -299,6 +299,10 @@ static bool start(struct shale_server *server) {
 	shale_headless_start(server);
 
 	shale_lua_init(server);
+	/* No client has seen the globals yet. */
+	if (!shale_scene_colors_init(server)) {
+		return false;
+	}
 	shale_input_apply_startup_numlock(server);
 	/* The first output to bind took focus; with the config applied, start on the primary. */
 	shale_focus_monitor(server, shale_primary_monitor(server));

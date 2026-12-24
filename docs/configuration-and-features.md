@@ -174,6 +174,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `zoom.max` | At once: a monitor with a higher level goes down to it |
 | `zoom.duration_ms`, `zoom.curve` | Next new level; a move that runs goes on with its old values |
 | `zoom.follow`, `zoom.smoothing`, `tilt` | At once |
+| `hdr` | At once for the monitor; programs see the first one only after the next start of shale |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | A new or changed command runs at once; the others do not run again |
@@ -629,6 +630,7 @@ Ranges are still applied by the consumer through clamping.
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
 | `underscan.left` | integer px | `0` | Left output inset |
 | `tilt` | number | `0` | Turns the picture of a monitor clockwise, -5 to 5 degrees |
+| `hdr` | boolean | `false` | Drives a monitor in HDR, if it can |
 | `window_gap` | integer px | `0` | Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner` |
 | `window_gap_inner` | integer px | `0` | Total gap across a sibling split fence |
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
@@ -922,3 +924,20 @@ Find the angle live with `shalec config -m crt tilt -1.5`.
   that is a mirror itself is not turned.
 - At 0 it costs nothing. At any other angle each frame has one more pass on the GPU. A fullscreen game goes through
   it too, so it is not scanned out, and `render.allow_tearing` does nothing there.
+
+## HDR
+
+`hdr` drives a monitor in HDR: PQ and BT.2020 with 10 bit. This is a first part, and the plan is in `shale-t26a.14`.
+
+```lua
+config_for("Acme Corporation:Bright 27:0x00010000", "hdr", true)
+```
+
+- The desktop is drawn as always and converted at the end. Its white has 203 nits.
+- A fullscreen window that says PQ and BT.2020 goes to the monitor as it is, while no pointer and no other window lies
+  over it.
+- Not done yet: a window with HDR that is not fullscreen has wrong colors, a screenshot or a recording of a monitor in
+  HDR fails, and a night light has wrong colors there.
+- Off it costs nothing. On, each frame that shale draws has one more pass on the GPU, and the pointer is drawn into the
+  frame.
+- A monitor that refuses HDR stays as it was, with an error in the log.

@@ -18,6 +18,8 @@ config({
     ["focused_border_color"] = "#5CC4C4",
     -- boolean: Remove outer gaps in monocle
     ["gapless_monocle"] = true,
+    -- boolean: Drives a monitor in HDR, if it can
+    ["hdr"] = false,
     -- color or none: The same for a locked window
     ["locked_border_color"] = "",
     -- color or none: Shown in the border of a marked window, beside the color of the focus

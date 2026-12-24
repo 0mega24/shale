@@ -219,6 +219,12 @@
    "help": "Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md)"
   },
   {
+   "key": "hdr",
+   "type": "bool",
+   "default": "false",
+   "help": "Drives a monitor in HDR, if it can"
+  },
+  {
    "key": "idle.dim_color",
    "type": "color",
    "default": "#00000090",

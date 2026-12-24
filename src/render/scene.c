@@ -47,30 +47,6 @@ bool shale_scene_init(struct shale_server *server) {
 		return false;
 	}
 	server->scene->restack_xwayland_surfaces = false; /* shale_xwayland_restack does it */
-	/* The GLES2 renderer only draws the default SDR gamma-2.2/sRGB-primary
-	 * space. Do not advertise HDR, ICC or transformations it cannot
-	 * perform. */
-	const enum wp_color_manager_v1_render_intent color_intents[] = {
-	    WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL};
-	const enum wp_color_manager_v1_transfer_function color_tfs[] = {
-	    WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22};
-	const enum wp_color_manager_v1_primaries color_primaries[] = {
-	    WP_COLOR_MANAGER_V1_PRIMARIES_SRGB};
-	struct wlr_color_manager_v1_options color_options = {.features.parametric = true,
-							     .render_intents = color_intents,
-							     .render_intents_len = 1,
-							     .transfer_functions = color_tfs,
-							     .transfer_functions_len = 1,
-							     .primaries = color_primaries,
-							     .primaries_len = 1};
-	struct wlr_color_manager_v1 *color_manager =
-	    wlr_color_manager_v1_create(server->wl_display, 1, &color_options);
-	if (!color_manager) {
-		shale_log_error("failed to initialize SDR color management");
-		return false;
-	}
-	wlr_scene_set_color_manager_v1(server->scene, color_manager);
-
 	if (server->linux_dmabuf != NULL) {
 		wlr_scene_set_linux_dmabuf_v1(server->scene, server->linux_dmabuf);
 	}
@@ -79,6 +55,34 @@ bool shale_scene_init(struct shale_server *server) {
 						       server->gamma_control_manager);
 	}
 	server->scene_layout = wlr_scene_attach_output_layout(server->scene, server->output_layout);
+	return true;
+}
+
+bool shale_scene_colors_init(struct shale_server *server) {
+	/* The renderer draws only gamma 2.2 and the primaries of sRGB. The others are for a window
+	 * that goes to a monitor in HDR as it is, so a session without one does not offer them. */
+	const enum wp_color_manager_v1_render_intent intents[] = {
+	    WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL};
+	const enum wp_color_manager_v1_transfer_function functions[] = {
+	    WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22,
+	    WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ};
+	const enum wp_color_manager_v1_primaries primaries[] = {
+	    WP_COLOR_MANAGER_V1_PRIMARIES_SRGB, WP_COLOR_MANAGER_V1_PRIMARIES_BT2020};
+	size_t count = shale_lua_turns_on(server, "hdr") ? 2 : 1;
+	struct wlr_color_manager_v1 *manager = wlr_color_manager_v1_create(
+	    server->wl_display, 1,
+	    &(struct wlr_color_manager_v1_options){.features.parametric = true,
+						   .render_intents = intents,
+						   .render_intents_len = 1,
+						   .transfer_functions = functions,
+						   .transfer_functions_len = count,
+						   .primaries = primaries,
+						   .primaries_len = count});
+	if (manager == NULL) {
+		shale_log_error("failed to initialize color management");
+		return false;
+	}
+	wlr_scene_set_color_manager_v1(server->scene, manager);
 	return true;
 }
 

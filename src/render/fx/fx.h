@@ -151,9 +151,10 @@ void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region3
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options);
 
-/* All of a texture that is as large as the screen. */
-void fx_draw_turned(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
-		    double degrees);
+/* All of a texture that is as large as the screen. False: the shader for HDR does not work. */
+extern bool fx_draw_hdr_failed;
+bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
+		      double degrees, bool hdr);
 
 /* A blur of a region of the screen. */
 struct fx_blur_job {

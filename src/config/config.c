@@ -72,6 +72,7 @@ static const struct default_kv defaults[] = {
     {"underscan.bottom", "0", CONFIG_INT},
     {"underscan.left", "0", CONFIG_INT},
     {"tilt", "0", CONFIG_DOUBLE},
+    {"hdr", "false", CONFIG_BOOL},
     {"window_gap", "0", CONFIG_INT},
     {"window_gap_inner", "0", CONFIG_INT},
     {"split_ratio", "0.5", CONFIG_DOUBLE},
@@ -718,6 +719,12 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
 			shale_tilt_configure(output);
+		}
+	}
+	if (key == NULL || strcmp(key, "hdr") == 0) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			shale_hdr_configure(output);
 		}
 	}
 	if (key != NULL && strcmp(key, "monitor.primary") == 0) {

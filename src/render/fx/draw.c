@@ -183,15 +183,30 @@ static const char up_source[] =
     "#endif\n";
 static const char copy_source[] = "void main() { gl_FragColor = vec4(look(pixel()).rgb, 1.0); }\n";
 
-/* A whole picture that is turned a little. from_x and from_y give its pixel, area its size; beside
- * it the frame is black, and its edge is soft. */
+/* A whole picture that is turned a little, or has another signal. from_x and from_y give its pixel,
+ * area its size; beside it the frame is black, and its edge is soft. */
 static const char turned_source[] =
     "uniform vec3 from_x, from_y;\n"
+    "#ifdef HDR\n"
+    /* From gamma 2.2 and the primaries of sRGB to PQ (SMPTE ST 2084) and those of BT.2020
+     * (BT.2087). 1 is white, with the 203 nits of BT.2408.
+     * shortcut: always 203, a setting when the owner has seen it. */
+    "vec3 signal(vec3 seen) {\n"
+    "	vec3 light = pow(max(seen, 0.0), vec3(2.2)) * (203.0 / 10000.0);\n"
+    "	light = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880,\n"
+    "		     0.0433, 0.0114, 0.8956) * light;\n"
+    "	vec3 part = pow(min(light, 1.0), vec3(0.1593017578125));\n"
+    "	return pow((0.8359375 + 18.8515625 * part) / (1.0 + 18.6875 * part),\n"
+    "		   vec3(78.84375));\n"
+    "}\n"
+    "#else\n"
+    "vec3 signal(vec3 seen) { return seen; }\n"
+    "#endif\n"
     "void main() {\n"
     "	vec3 at = vec3(pixel(), 1.0);\n"
     "	vec2 from = vec2(dot(from_x, at), dot(from_y, at));\n"
     "	vec2 edge = clamp(min(from, area.zw - from) + 0.5, 0.0, 1.0);\n"
-    "	gl_FragColor = vec4(look(from).rgb * min(edge.x, edge.y), 1.0);\n"
+    "	gl_FragColor = vec4(signal(look(from).rgb * min(edge.x, edge.y)), 1.0);\n"
     "}\n";
 
 struct program {
@@ -201,8 +216,10 @@ struct program {
 };
 enum { PLAIN, EXTERNAL, MASKED, MASKED_EXTERNAL, PICTURES };
 static struct {
-	struct program rect, gradient, shadow, picture[PICTURES], down, up, last, copy, turned;
+	struct program rect, gradient, shadow, picture[PICTURES], down, up, last, copy, turned, hdr;
 } programs;
+
+bool fx_draw_hdr_failed;
 
 /* --- programs */
 static GLuint compile(GLenum type, const char *const parts[], GLsizei count) {
@@ -278,6 +295,8 @@ bool fx_draw_init(void) {
 		  link_program(&programs.last, "#define LAST\n", blur_common_source, up_source) &&
 		  link_program(&programs.copy, "", blur_common_source, copy_source) &&
 		  link_program(&programs.turned, "", blur_common_source, turned_source);
+	programs.hdr = (struct program){0}; /* made when a monitor needs it */
+	fx_draw_hdr_failed = false;
 	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
 	if (ok && extensions != NULL && strstr(extensions, "GL_OES_EGL_image_external") != NULL) {
 #define USE_EXTERNAL "#extension GL_OES_EGL_image_external : require\n"
@@ -673,14 +692,21 @@ void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region3
 	}
 }
 
-void fx_draw_turned(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
-		    double degrees) {
+bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
+		      double degrees, bool hdr) {
+	if (hdr && programs.hdr.id == 0) {
+		fx_draw_hdr_failed = !link_program(&programs.hdr, "#define HDR\n",
+						   blur_common_source, turned_source);
+		if (fx_draw_hdr_failed) {
+			return false;
+		}
+	}
 	const struct wlr_box screen = screen_of(pass);
 	const double angle = degrees * M_PI / 180, c = cos(angle), s = sin(angle);
 	const double x = screen.width / 2.0, y = screen.height / 2.0;
 	const struct from from = {{(float)c, (float)s, (float)(x - x * c - y * s)},
 				  {(float)-s, (float)c, (float)(y + x * s - y * c)}};
-	const struct program *program = &programs.turned;
+	const struct program *program = hdr ? &programs.hdr : &programs.turned;
 	use(program, screen);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture);
@@ -693,6 +719,7 @@ void fx_draw_turned(struct fx_pass *pass, GLuint texture, const pixman_region32_
 	glDisable(GL_BLEND);
 	draw_region(program, clip);
 	glBindTexture(GL_TEXTURE_2D, 0);
+	return true;
 }
 
 /* --- the blur */

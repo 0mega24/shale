@@ -119,8 +119,8 @@ static const struct wlr_render_pass_impl pass_impl = {
     .add_rect = pass_add_rect,
 };
 
-bool fx_pass_add_turned(struct wlr_render_pass *base, struct wlr_texture *texture,
-			const pixman_region32_t *clip, double degrees) {
+bool fx_pass_add_finished(struct wlr_render_pass *base, struct wlr_texture *texture,
+			  const pixman_region32_t *clip, double degrees, bool hdr) {
 	struct wlr_gles2_texture_attribs attribs;
 	if (base->impl != &pass_impl || !wlr_texture_is_gles2(texture)) {
 		return false;
@@ -131,8 +131,7 @@ bool fx_pass_add_turned(struct wlr_render_pass *base, struct wlr_texture *textur
 		return false;
 	}
 	fx_pass_bind(pass);
-	fx_draw_turned(pass, attribs.tex, clip, degrees);
-	return true;
+	return fx_draw_finished(pass, attribs.tex, clip, degrees, hdr);
 }
 
 void fx_pass_bind(struct fx_pass *pass) {
@@ -206,6 +205,14 @@ static const struct wlr_drm_format_set *texture_formats(struct wlr_renderer *bas
 static const struct wlr_drm_format_set *render_formats(struct wlr_renderer *base) {
 	struct wlr_renderer *inner = fx_renderer_from(base)->inner;
 	return inner->WLR_PRIVATE.impl->get_render_formats(inner);
+}
+
+const struct wlr_drm_format *fx_light_format(struct wlr_renderer *base) {
+	struct fx_renderer *renderer = fx_renderer_from(base);
+	if (renderer == NULL || renderer->failed || fx_draw_hdr_failed) {
+		return NULL;
+	}
+	return wlr_drm_format_set_get(render_formats(base), DRM_FORMAT_ABGR16161616F);
 }
 
 static int drm_fd(struct wlr_renderer *base) {

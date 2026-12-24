@@ -95,6 +95,18 @@ void shale_lua_output_bound(struct shale_output *output) {
 		shale_lua_take_monitor_lines(output->server->lua_applied, output);
 	}
 	shale_tilt_configure(output);
+	shale_hdr_configure(output);
+}
+
+bool shale_lua_turns_on(const struct shale_server *server, const char *key) {
+	bool on = false;
+	const struct lua_pending_config *c;
+	wl_list_for_each(c, &server->lua_applied->configs, link) {
+		if (strcmp(c->key, key) == 0 && shale_config_parse_bool(c->value, &on) && on) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,

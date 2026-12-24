@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""A monitor in HDR: the memory of the monitor has PQ and BT.2020 in 10 bit, and a mirror sees the desktop as before (shale-t26a.14).
+Part A: no picture for a recording yet."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from stage import Stage  # noqa: E402
+from wire import Wire  # noqa: E402
+
+GREY, BLACK = '808080', '000000'
+MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
+CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["idle.power_fade_duration_ms"] = 0}
+rule("a", {state = "floating", size = "160x96", position = "640,300"}) rule("red", {state = "floating", size = "160x96", position = "0,0"})
+rule("leaf", {state = "floating", size = "160x96", position = "160,0"}) rule("white", {state = "floating", size = "160x96", position = "320,0"})
+rule("film", {state = "fullscreen"})
+'''
+SDR, PQ, SRGB, BT2020 = '2', '11', '1', '6'  # in color-management-v1
+SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO')
+
+
+class Lit(Stage):
+    def __init__(self, config=CONFIG):
+        super().__init__(config, LD_PRELOAD=':'.join(os.environ[name] for name in SHIMS), HDR_MONITORS=MONITOR)
+        self.env |= {'MONITOR_MEMORY': str(self.path), 'HDR_LOG': str(self.path/'frames'), 'HDR_REFUSE': str(self.path/'no-hdr')}
+        self.frames = self.path/'frames'
+        self.frames.write_text('')
+
+    def hdr(self, on):
+        self.ipc('config', '-m', MONITOR, 'hdr', 'true' if on else 'false')
+
+    def last(self):
+        """The signal, format and width of the last frame, and whether it brought a change."""
+        lines = self.frames.read_text().splitlines()
+        return lines[-1].split()[1:] if lines else []
+
+    def ten(self, x, y):
+        """Red, green and blue in the memory of the monitor, 0 to 1023, at a pixel of it."""
+        path, *numbers = (self.path/MONITOR).read_text().split()
+        offset, stride, _, _ = map(int, numbers)
+        try:
+            with open(path, 'rb') as memory:
+                word = int.from_bytes(os.pread(memory.fileno(), 4, offset + y * stride + x * 4), 'little')
+        except OSError:  # the next frame has other memory
+            return -9, -9, -9
+        return tuple(word >> shift & 1023 for shift in (0, 10, 20))
+
+    def lit(self, x, y, color):
+        want = signal_of(color)
+        self.until(lambda: self.last()[:2] == ['hdr', 'XB30'] and all(abs(g - w) <= 1 for g, w in zip(self.ten(x, y), want)),
+                   lambda: f'{color} at {x}, {y}: {self.last()} {self.ten(x, y)}, not {want}')
+
+
+def signal_of(color):
+    """What SMPTE ST 2084 and BT.2087 give for a color of the desktop, whose white has 203 nits."""
+    light = [(int(color[i:i + 2], 16) / 255) ** 2.2 * 203 / 10000 for i in (0, 2, 4)]
+    wide = [sum(part * value for part, value in zip(row, light)) for row in
+            ((.6274, .3293, .0433), (.0691, .9195, .0114), (.0164, .0880, .8956))]
+    return tuple(round(1023 * ((.8359375 + 18.8515625 * y ** .1593017578125) / (1 + 18.6875 * y ** .1593017578125)) ** 78.84375) for y in wide)
+
+
+PLACES = ((80, 40, 'ff0000'), (240, 40, '20c040'), (400, 40, 'ffffff'), (700, 340, GREY), (900, 600, BLACK))
+
+
+def fill(stage):
+    """Three windows with a color of their own, and a grey one."""
+    wire = Wire(stage)
+    for name, color in ('red', 'ffff0000'), ('leaf', 'ff20c040'), ('white', 'ffffffff'):
+        wire.window(name, '160', '96')
+        wire.buffer(f'{name}.now', '160', '96', color)
+        wire(f'{name}.attach', f'{name}.now', '0', '0')
+        wire(f'{name}.damage', '0', '0', '160', '96')
+        wire(f'{name}.commit')
+    stage.open('a')
+    stage.move(1000, 700)
+    stage.still()
+
+
+def plain(stage):
+    stage.until(lambda: stage.last()[:2] == ['sdr', 'XR24'], lambda: f'no HDR, {stage.last()}')
+    for x, y, color in PLACES:
+        stage.until(lambda: stage.shown(MONITOR, x, y, 2, 2) == color, lambda: f'{color} at {x}, {y}: {stage.shown(MONITOR, x, y, 2, 2)}')
+
+
+def lit(stage):
+    for x, y, color in PLACES:
+        stage.lit(x, y, color)
+
+
+def colors(stage):
+    """What the monitor gets, and that a mirror and the monitor after it are as if there were no HDR."""
+    fill(stage)
+    stage.ipc('monitor', OTHER, '--mirror', MONITOR)
+    stage.measure()
+    stage.move(1000, 700)
+    plain(stage)
+    before = stage.capture(MONITOR)
+    for turn in 1, 2:
+        stage.hdr(True)
+        lit(stage)
+        for x, y, color in PLACES:
+            stage.until(lambda: stage.shown(OTHER, x, y, 2, 2) == color, lambda: f'the mirror, {color}: {stage.shown(OTHER, x, y, 2, 2)}')
+        news = [line for line in stage.frames.read_text().splitlines() if line.endswith('hdr XB30 1280 new')]
+        assert len(news) == turn, f'{len(news)} changes to HDR'
+
+        stage.do('to a 5 5')  # a small change after the first frames
+        stage.do('move 1000 700')
+        lit(stage)
+        stage.ipc('config', '-m', MONITOR, 'tilt', '5')
+        stage.lit(700, 360, GREY)
+        stage.lit(2, 2, BLACK)  # the red window is not at the corner of the glass any more
+        stage.ipc('config', '-m', MONITOR, 'tilt', '0')
+        lit(stage)
+        stage.ipc('monitor', MONITOR, '--zoom', '2')
+        stage.until(lambda: stage.last()[0] == 'hdr', stage.last)
+        stage.ipc('monitor', MONITOR, '--zoom', '1')
+        lit(stage)
+        stage.hdr(False)
+        plain(stage)
+        assert stage.capture(MONITOR) == before, 'another picture after HDR'
+
+
+def changes(stage):
+    """HDR over a dark monitor, another mode, a mirror and a reload; a monitor that refuses it, and one that has none."""
+    fill(stage)
+    wire = Wire(stage)
+    for step in 'bind o wl_output', 'bind m zwlr_output_power_manager_v1', 'm.get_output_power p o':
+        wire(*step.split())
+
+    def power(on):
+        wire('p.set_mode', on), wire('expect', 'p.mode', on)
+
+    stage.hdr(True)
+    lit(stage)
+    power('0'), power('1')
+    lit(stage)
+    power('0'), stage.hdr(False), power('1')
+    plain(stage)
+    power('0'), stage.hdr(True), power('1')
+    lit(stage)
+    stage.ipc('monitor', MONITOR, '--mode', '1920x1080')
+    stage.until(lambda: stage.last()[:3] == ['hdr', 'XB30', '1920'], stage.last)
+    stage.ipc('monitor', MONITOR, '--mode', '1280x720')
+    stage.until(lambda: stage.last()[:3] == ['hdr', 'XB30', '1280'], stage.last)
+    stage.ipc('monitor', MONITOR, '--mirror', OTHER)
+    stage.until(lambda: stage.last()[:2] == ['sdr', 'XR24'], stage.last)
+    stage.ipc('monitor', MONITOR, '--mirror', 'off')
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'], stage.last)
+    stage.hdr(False)
+    stage.until(lambda: stage.last()[:2] == ['sdr', 'XR24'], stage.last)
+
+    Path(stage.env['HDR_REFUSE']).touch()
+    stage.hdr(True)
+    stage.until(lambda: 'HEADLESS-1 refuses HDR' in stage.log.read_text(), 'the refusal in the log')
+    stage.still()
+    assert stage.last()[:2] == ['sdr', 'XR24'], stage.last()
+    Path(stage.env['HDR_REFUSE']).unlink()
+    stage.hdr(False), stage.hdr(True)
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'], stage.last)
+    stage.ipc('config', '-m', OTHER, 'hdr', 'true')
+    assert 'HEADLESS-2 has no HDR' in stage.log.read_text()
+
+
+def window(stage):
+    """A session with HDR offers it to windows. A fullscreen one with the signal of the monitor is the frame as it is, until
+    something lies over it."""
+    wire = Wire(stage)
+    wire('bind', 'c', 'wp_color_manager_v1')
+    for function in SDR, PQ:
+        wire('expect', 'c.supported_tf_named', function)
+    for primaries in SRGB, BT2020:
+        wire('expect', 'c.supported_primaries_named', primaries)
+    wire.window('film', '1280', '720')
+    wire('c.get_surface', 'colors', 'film')
+    wire('c.create_parametric_creator', 'making')
+    wire('making.set_tf_named', PQ), wire('making.set_primaries_named', BT2020)
+    wire('making.create', 'signal')
+    wire('expect', 'signal.ready', '*')
+    wire('colors.set_image_description', 'signal', '0')
+
+    def draw():
+        wire('film.attach', 'film.buffer', '0', '0')
+        wire('film.damage', '0', '0', '1280', '720')
+        wire('film.commit')
+    draw()
+    stage.move(1500, 700)  # the pointer is a part of the frame
+    draw()
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
+    stage.hand('layer', 'bar', 'overlay', '40')
+    draw()
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'], stage.last)
+    stage.hand('close', 'bar')
+    draw()
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
+
+
+def main(part):
+    if part == 'window':
+        with Lit() as stage:  # what main offers
+            wire = Wire(stage)
+            wire('bind', 'c', 'wp_color_manager_v1')
+            wire('expect', 'c.done')
+            wire('none', 'c.supported_tf_named', PQ), wire('none', 'c.supported_primaries_named', BT2020)
+    with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part == 'window' else '')) as stage:
+        globals()[part](stage)
+
+
+main(sys.argv[1])

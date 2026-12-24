@@ -335,6 +335,7 @@ if wayland_client.found()
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_VRR_SO': shared_library('fake_vrr', 'support/fake_vrr.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_HDR_SO': shared_library('fake_hdr', 'support/fake_hdr.c', dependencies: [wlroots, wayland_server]),
                         'KERNEL_MODES_SO': shared_library('kernel_modes', 'support/kernel_modes.c', dependencies: [wlroots, wayland_server]),
                         'LINEAR_CURSOR_SO': shared_library('linear_cursor', 'support/linear_cursor.c', dependencies: [wlroots, wayland_server, libdrm, egl.partial_dependency(compile_args: true, includes: true)]),
                         'GPU_RESET_SO': shared_library('gpu_reset', 'support/gpu_reset.c', dependencies: [wlroots, wayland_server, dependency('egl'), dependency('glesv2')]),
@@ -381,6 +382,10 @@ if wayland_client.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     if not bundled
+      foreach part : ['colors', 'changes', 'window']
+        contract_tests += {'name': 'hdr_' + part, 'prog': 'contract/hdr.py', 'args': [part], 'bins': devices + ['MONITOR_MEMORY_SO', 'FAKE_HDR_SO'],
+                           'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+      endforeach
       contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO']}
     endif

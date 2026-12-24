@@ -254,6 +254,7 @@ void shale_mirror_render(struct shale_output *output) {
 	wlr_output_state_init(&state);
 	struct wlr_buffer *buffer = NULL;
 	struct wlr_texture *texture = NULL;
+	shale_hdr_switch(output, &state);
 	bool ok = wlr_output_configure_primary_swapchain(wo, &state, &wo->swapchain) &&
 		  (buffer = wlr_swapchain_acquire(wo->swapchain)) != NULL;
 	struct wlr_render_pass *pass =

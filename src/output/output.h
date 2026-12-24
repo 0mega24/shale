@@ -94,11 +94,13 @@ struct shale_output {
 	pixman_region32_t zoom_damage; /* of the frame before it was made larger */
 
 	double tilt;				   /* degrees, clockwise on the glass */
-	bool last_pass;				   /* the zoom or the tilt is on */
+	bool hdr;				   /* the setting, if the monitor can */
+	bool last_pass;				   /* the zoom, the tilt or HDR is on */
+	bool last_pass_holds;			   /* its lock: no window goes around it */
 	struct wlr_swapchain *last_pass_swapchain; /* the picture before the pass */
-	struct wlr_swapchain *straight_swapchain;  /* larger, and not turned yet */
-	struct wlr_damage_ring tilt_ring;	   /* what each turned frame lacks */
-	struct wlr_buffer *straight; /* while a turned frame is committed, what others get */
+	struct wlr_swapchain *straight_swapchain;  /* larger, and not finished yet */
+	struct wlr_damage_ring tilt_ring;	   /* what each finished frame lacks */
+	struct wlr_buffer *straight; /* while a finished frame is committed, what others get */
 	pixman_region32_t straight_damage;
 	struct wlr_output_state straight_state;
 	struct wl_listener last_pass_commit;
@@ -232,7 +234,7 @@ void shale_output_commit_succeeded(struct shale_output *output);
 void shale_output_redraw(struct shale_output *output);
 /* A swapchain of this size with buffers like those of the monitor. */
 bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
-				  int width, int height);
+				  int width, int height, const struct wlr_drm_format *format);
 
 /* headless.c */
 void shale_headless_init(struct shale_server *server);
@@ -403,7 +405,7 @@ void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
 /* last_pass.c */
 void shale_last_pass_init(struct shale_output *output);
 void shale_last_pass_finish(struct shale_output *output);
-/* The zoom or the tilt changed. */
+/* The zoom, the tilt or HDR changed. */
 void shale_last_pass_update(struct shale_output *output);
 bool shale_last_pass_commit(struct shale_output *output);
 /* Reads the setting. */
@@ -411,5 +413,13 @@ void shale_tilt_configure(struct shale_output *output);
 /* From a place on the glass to the one in the straight picture, both in the logical pixels of the
  * monitor. False: a black corner is there. */
 bool shale_tilt_point(const struct shale_output *output, struct shale_dpoint *at);
+
+/* hdr.c */
+/* Reads the setting. */
+void shale_hdr_configure(struct shale_output *output);
+/* Puts the change to HDR or back into the state of the next frame. False: there is none. */
+bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state *state);
+/* Off until the setting is read again. */
+void shale_hdr_refuse(struct shale_output *output);
 
 #endif /* SHALE_OUTPUT_OUTPUT_H */
