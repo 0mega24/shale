@@ -761,8 +761,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			break;
 		}
 		case MACT_RENAME:
-			snprintf(m->name, sizeof(m->name), "%s", act->str);
-			shale_events_mark(server, SHALE_EVENTS_MONITORS);
+			shale_monitor_set_name(m, act->str);
 			shale_placement_update(server); /* a line can name it now */
 			break;
 		case MACT_ZOOM: {

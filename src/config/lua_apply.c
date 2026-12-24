@@ -18,7 +18,7 @@ static const char *config_scope(struct shale_lua_pending *pending,
 				const struct lua_pending_config *c) {
 	struct lua_pending_monitor *mp;
 	wl_list_for_each(mp, &pending->monitors, link) {
-		if (mp->v.field == MON_PROFILE_NAME && strcmp(mp->v.str, c->scope_name) == 0) {
+		if (mp->v.field == MON_PROFILE_NAME && strcmp(mp->v.name, c->scope_name) == 0) {
 			return mp->identity;
 		}
 	}
@@ -346,9 +346,9 @@ static const char *changed_name(const struct shale_lua_pending *pending, struct 
 	const struct lua_pending_monitor *live =
 	    shale_lua_find_monitor(pending->live, name.identity, MON_PROFILE_NAME);
 	if (want != NULL && !is_live_monitor(pending, want)) {
-		return want->v.str;
+		return want->v.name;
 	}
-	if (want == NULL && live != NULL && strcmp(live->v.str, name.now) == 0) {
+	if (want == NULL && live != NULL && strcmp(live->v.name, name.now) == 0) {
 		return name.connector;
 	}
 	return NULL;
@@ -385,11 +385,11 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 	struct shale_monitor *m;
 	wl_list_for_each(m, &server->known_monitors, known) {
 		/* Also one that is away: config_for and workspace() see the new name. */
-		const char *name = changed_name(
-		    pending, (struct monitor_name){m->identity, m->name, m->connector});
+		const char *name =
+		    changed_name(pending, (struct monitor_name){m->identity, shale_monitor_name(m),
+								m->connector});
 		if (name != NULL) {
-			snprintf(m->name, sizeof(m->name), "%s", name);
-			shale_events_mark(server, SHALE_EVENTS_MONITORS);
+			shale_monitor_set_name(m, name);
 		}
 	}
 }

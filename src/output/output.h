@@ -26,7 +26,6 @@ struct shale_spring {
 struct shale_monitor {
 	struct shale_server *server;
 	shale_id id; /* of core */
-	char name[128];
 	char connector[64];
 	char make[64];
 	char model[64];
@@ -59,7 +58,7 @@ struct shale_output {
 	struct shale_monitor *monitor;
 
 	/* The name that the monitor had when a mirror or a disabled output lost it. */
-	char name[128];
+	char name[SHALE_NAME_SIZE];
 
 	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
 	 * its latest committed buffer while anything mirrors it. */
@@ -191,7 +190,7 @@ struct shale_monitor_profile_value {
 	enum wl_output_transform transform;
 	enum shale_vrr vrr;
 	bool enabled;
-	char str[128];
+	char name[SHALE_NAME_SIZE];
 	char key[128];
 	char value[256];
 };
@@ -332,6 +331,9 @@ struct shale_monitor *shale_listed_primary(struct shale_server *server);
 /* That one, else the top-left one. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
 void shale_monitor_make_primary(struct shale_server *server, struct shale_monitor *m);
+/* What the user calls it, or its port. */
+const char *shale_monitor_name(const struct shale_monitor *m);
+void shale_monitor_set_name(struct shale_monitor *m, const char *name);
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
 struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
