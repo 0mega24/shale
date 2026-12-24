@@ -214,6 +214,7 @@ static void drop_subspace(struct shale_model *model, struct shale_subspace *subs
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == subspace->id) {
 			window->subspace = heir->id;
+			window->spot.width = 0;
 			used = moved = true;
 		}
 	}

@@ -813,7 +813,7 @@ shale_id shale_node_find_edge(const struct shale_model *model, shale_id cell,
 	const struct shale_subspace *subspace = shale_node_find_subspace(model, cell);
 	bool forward = !shale_direction_is_first(side);
 	if (subspace == NULL || subspace->layout == SHALE_LAYOUT_MONOCLE ||
-	    !shale_node_is_open_cell(model, node)) {
+	    subspace->layout == SHALE_LAYOUT_CANVAS || !shale_node_is_open_cell(model, node)) {
 		return 0;
 	}
 	if (model->now.subspaces[shale_id_row(subspace->id)].arranged) {
@@ -956,6 +956,9 @@ bool shale_node_set_ratio(struct shale_model *model, shale_id id, double ratio) 
 		return true;
 	}
 	const struct shale_node *sharing = shale_node_sharing(model, node);
+	if (shale_node_find_subspace(model, node->id)->layout == SHALE_LAYOUT_CANVAS) {
+		return shale_node_set_column_width(model, id, ratio);
+	}
 	if (sharing == NULL || shale_node_is_row(shale_node_find(model, sharing->parent))) {
 		if (shale_node_set_column_width(model, id, ratio)) {
 			return true;

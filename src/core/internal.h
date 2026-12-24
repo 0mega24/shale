@@ -30,6 +30,9 @@ void shale_rules_apply(struct shale_model *model);
 /* The monitor with the focus. While all are away, the last one that had it. */
 shale_id shale_monitor_find_newest(const struct shale_model *model);
 
+/* After shale_model_store_focus. `in_place`: the view does not follow it. */
+void shale_window_take_focus(struct shale_model *model, struct shale_window *window, bool in_place);
+
 /* The window, or the parent of a parent of it. */
 bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
 			       shale_id ancestor);
@@ -146,6 +149,42 @@ shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, sh
  * of the box is enough. The box begins at the corner of all. */
 void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
 			 bool rests);
+
+/* The part of the subspace that shows whole windows. */
+struct shale_box shale_subspace_view(const struct shale_subspace *subspace, struct shale_box area);
+
+/* Canvas. The windows of the subspace that have no spot yet get one. False: none did. */
+bool shale_canvas_settle(struct shale_model *model);
+/* Before the layout changes to canvas: the first time each window gets a spot where it is now. */
+void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspace);
+/* Where the plane is, so that the newest window is in view. */
+void shale_canvas_place(const struct shale_model *model, const struct shale_subspace *subspace,
+			struct shale_subspace_place *place);
+struct shale_box shale_canvas_box(const struct shale_subspace *subspace,
+				  const struct shale_subspace_place *place, struct shale_spot spot);
+void shale_canvas_store(struct shale_model *model);
+/* The window becomes the newest one and is in view already: a view that rests goes on resting. */
+void shale_canvas_pass_rest(struct shale_model *model, const struct shale_window *window);
+/* The box around all its windows, and the view. */
+bool shale_canvas_find_extent(const struct shale_model *model,
+			      const struct shale_subspace *subspace, struct shale_box *all,
+			      struct shale_box *view);
+/* For a new window: a free side of the other one, first in view. NULL: the corner of the view. */
+struct shale_spot shale_canvas_find_spot(const struct shale_model *model,
+					 const struct shale_window *window,
+					 const struct shale_window *beside);
+/* The first free one from that side of the other window on. */
+struct shale_spot shale_canvas_find_spot_at(const struct shale_model *model,
+					    const struct shale_window *window,
+					    const struct shale_window *other,
+					    enum shale_direction side);
+bool shale_canvas_is_at(struct shale_spot a, struct shale_spot b);
+/* It comes back to its spot, unless another one is there now. */
+void shale_canvas_free_spot(struct shale_model *model, struct shale_window *window);
+/* Its left side stays. */
+bool shale_canvas_set_width(struct shale_model *model, struct shale_window *window, double width);
+bool shale_canvas_move_toward(struct shale_model *model, struct shale_window *window,
+			      enum shale_direction direction);
 
 /* Scroll. The top split whose children are the columns. */
 bool shale_node_is_row(const struct shale_node *node);

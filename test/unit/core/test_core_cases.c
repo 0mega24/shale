@@ -1568,12 +1568,35 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_window_hide_scratch(model, window);
 	}
 	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0 ||
-	    strcmp(verb, "scroll") == 0) {
+	    strcmp(verb, "scroll") == 0 || strcmp(verb, "canvas") == 0) {
 		return shale_subspace_set_layout(model, focused,
 						 verb[0] == 'm'	  ? SHALE_LAYOUT_MONOCLE
 						 : verb[0] == 's' ? SHALE_LAYOUT_SCROLL
+						 : verb[0] == 'c' ? SHALE_LAYOUT_CANVAS
 								  : SHALE_LAYOUT_TREE,
 						 NULL);
+	}
+	if (subspace != NULL && strcmp(verb, "new-size") == 0) { /* of windows on a canvas */
+		struct shale_subspace_settings settings = subspace->settings;
+		settings.canvas_width = strtod(words[1], NULL);
+		settings.canvas_height = strtod(words[2], NULL);
+		return shale_subspace_set_settings(model, focused, settings);
+	}
+	if (strcmp(verb, "view") == 0) {
+		return shale_subspace_move_view(model, focused, (int)strtol(words[1], NULL, 10),
+						(int)strtol(words[2], NULL, 10));
+	}
+	if (strcmp(verb, "side") == 0) {
+		return shale_window_move_side(model, window, direction_of(words[2]),
+					      (int)strtol(words[3], NULL, 10));
+	}
+	if (strcmp(verb, "drop") == 0) {
+		struct shale_box box = {0};
+		sscanf(words[2], "%d,%d", &box.x, &box.y);
+		if (sscanf(words[3], "%dx%d", &box.width, &box.height) != 2) {
+			return false;
+		}
+		return shale_window_drop(model, window, focused, box);
 	}
 	if (strcmp(verb, "hover") == 0) {
 		return shale_window_focus_in_place(model, window);
@@ -2014,6 +2037,154 @@ static const struct test_case SCROLL_CASES[] = {
      "primary 1: a 0,0 500x600, *b 500,0 500x600; hidden c d"},
 };
 
+/* A subspace as a part of a plane without an end. Its view is 1000x600. */
+static const struct test_case CANVAS_CASES[] = {
+    /* what opens and closes */
+    {"the first window is at the upper left", "one", "canvas; open a", "primary 1: *a 0,0 500x600"},
+    {"the next one is at its right", "one", "canvas; open a; open b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"nothing moves for the third one but the view", "one", "canvas; open a; open b; open c",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"a free side in view comes first: below", "one",
+     "new-size 0.5 0.5; canvas; open a; open b; open c",
+     "primary 1: a 0,0 500x300, b 500,0 500x300, *c 500,300 500x300"},
+    {"then the left side", "one", "new-size 0.5 0.5; canvas; open a; open b; open c; open d",
+     "primary 1: a 0,0 500x300, b 500,0 500x300, c 500,300 500x300, *d 0,300 500x300"},
+    {"and then one out of view", "one",
+     "new-size 0.5 0.5; canvas; open a; open b; open c; open d; open e",
+     "primary 1: c 500,0 500x300, d 0,0 500x300, *e 0,300 500x300; hidden a b"},
+    {"with four neighbours it goes along the line", "one",
+     "new-size 0.5 0.5; canvas; open a; open b; focus a; open c; focus a; open d; focus a; open e; "
+     "focus a; open f",
+     "primary 1: b 0,300 500x300, *f 500,300 500x300; hidden a c d e"},
+    {"without the focus it moves nothing", "one", "canvas; open a; open b; open c - - behind",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600; hidden c"},
+    {"it never floats for want of room", "small", "canvas; open a; open b; open c; open d",
+     "primary 1: c 0,0 100x200, *d 100,0 100x200; hidden a b"},
+    {"a closed one leaves a hole", "one",
+     "canvas; open a; open b; open c; focus a; close b; view 300 0",
+     "primary 1: *a -300,0 500x600, c 700,0 500x600"},
+    {"which the next one takes", "one",
+     "canvas; open a; open b; open c; focus a; close b; open d; view 500 0",
+     "primary 1: c 500,0 500x600, *d 0,0 500x600; hidden a"},
+    {"a dialog floats, and the view stands still", "one",
+     "canvas; open a; open b; open c; open d - float of-a",
+     "primary 1: b 0,0 500x600, c 500,0 500x600, *d 250,120 500x360; hidden a"},
+    /* the focus and the view */
+    {"one out of view comes in", "one", "canvas; open a; open b; open c; focus a",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
+    {"on both axes", "one", "canvas; open a; open b; drop b 0,600 500x600; focus a; focus b",
+     "primary 1: *b 0,0 500x600; hidden a"},
+    {"the pointer moves no view", "one",
+     "canvas; open a; open b; open c; view -250 0; hover a; hover b",
+     "primary 1: a -250,0 500x600, *b 250,0 500x600, c 750,0 500x600"},
+    {"until the user means the window", "one",
+     "canvas; open a; open b; open c; view -250 0; hover a; focus a",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
+    {"the view goes any way and stays there", "one", "canvas; open a; open b; view 100 200",
+     "primary 1: a -100,-200 500x600, *b 400,-200 500x600"},
+    {"the window nearest to the middle gets the focus", "one",
+     "canvas; open a; open b; open c; open d; view -900 0",
+     "primary 1: a -100,0 500x600, *b 400,0 500x600, c 900,0 500x600; hidden d"},
+    {"the one with the focus keeps it while it is in view", "one",
+     "canvas; open a; open b; open c; view -400 0",
+     "primary 1: a -100,0 500x600, b 400,0 500x600, *c 900,0 500x600"},
+    {"without a window in view none has the focus", "one",
+     "canvas; open a; open b; move-toward b south; move-toward b south; move-toward b south; focus "
+     "a; view 0 700",
+     "primary 1; hidden a b"},
+    {"until one is in view again", "one",
+     "canvas; open a; open b; move-toward b south; move-toward b south; move-toward b south; focus "
+     "a; view 0 700; view 0 -400",
+     "primary 1: *a 0,-300 500x600; hidden b"},
+    {"or the user means one", "one",
+     "canvas; open a; open b; move-toward b south; move-toward b south; move-toward b south; focus "
+     "a; view 0 700; focus a",
+     "primary 1: *a 0,0 500x600; hidden b"},
+    {"the view stops where the last window would leave it", "one",
+     "canvas; open a; view 5000 5000; refused view 10 10", "primary 1: *a -450,-570 500x600"},
+    {"a new window opens where the user looks", "one",
+     "canvas; open a; open b; move-toward b south; move-toward b south; move-toward b south; focus "
+     "a; view 0 700; open c",
+     "primary 1: *c 0,0 500x600; hidden a b"},
+    /* moves */
+    {"to the next free place, over a window", "one",
+     "canvas; open a; open b; open c; move-toward a east",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"with nothing at that side it goes on by its own size", "one",
+     "canvas; open a; open b; move-toward b south", "primary 1: *b 500,0 500x600; hidden a"},
+    {"up to the next one when there is a gap", "one",
+     "canvas; open a; open b; open c; close b; move-toward c west; focus a",
+     "primary 1: *a 0,0 500x600, c 500,0 500x600"},
+    {"two change places, and each takes the size of the other", "one",
+     "canvas; open a; open b; width a 0.3; swap a b", "primary 1: a 500,0 500x600, *b 0,0 300x600"},
+    {"beside another one", "one", "canvas; open a; open b; open c; beside c a south; view 0 -300",
+     "primary 1: a 0,-300 500x600, b 500,-300 500x600, *c 0,300 500x600"},
+    {"a drop goes to the nearest free place", "one",
+     "new-size 0.5 0.5; canvas; open a; open b; drop b 40,350 500x300",
+     "primary 1: a 0,0 500x300, *b 0,300 500x300"},
+    {"the nearest one can be its own", "one",
+     "new-size 0.5 0.5; canvas; open a; open b; open c; refused drop c 480,20 500x300; drop c "
+     "20,20 500x300",
+     "primary 1: a 0,0 500x300, b 500,0 500x300, *c 0,300 500x300"},
+    /* sizes */
+    {"a larger window pushes what is in the way", "one",
+     "canvas; open a; open b; open c; focus a; side a east 100; view 500 0",
+     "primary 1: *a -500,0 600x600, b 100,0 500x600, c 600,0 500x600"},
+    {"and a smaller one pulls nothing back", "one",
+     "canvas; open a; open b; focus a; side a east 100; side a east -200",
+     "primary 1: *a 0,0 400x600, b 600,0 500x600"},
+    {"only what is on its line", "one",
+     "new-size 0.5 0.5; canvas; open a; open b; open c; side c west 100; side b south 50",
+     "primary 1: a 0,0 500x300, b 500,0 500x350, *c 400,350 600x300"},
+    {"to the left and up too", "one", "canvas; open a; open b; side b west 100",
+     "primary 1: a -100,0 500x600, *b 400,0 600x600"},
+    {"down to the minimum, and up to the view", "one",
+     "canvas; open a; side a east -1000; refused side a east -1; side a east 5000; refused side a "
+     "east 1",
+     "primary 1: *a 0,0 1000x600"},
+    {"a ratio is the width", "one", "canvas; open a; open b; ratio a 0.3",
+     "primary 1: a 0,0 300x600, *b 500,0 500x600"},
+    {"the sides stay free for the gaps", "one", "inset 10; canvas; open a; open b; open c",
+     "primary 1: b 10,10 490x580, *c 500,10 490x580; hidden a"},
+    /* other layouts */
+    {"at first each window has the box that it had", "one", "open a; open b; open c; canvas",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"also after scroll", "one", "scroll; open a; open b; open c; canvas",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"the view goes to the window that a hover chose in a row", "one",
+     "canvas; open a; open b; move-toward b south; move-toward b south; focus a; scroll; hover b; "
+     "canvas",
+     "primary 1: *b 500,0 500x600; hidden a"},
+    {"after monocle that of the tree", "one", "open a; open b; monocle; canvas",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"the tree is as before", "one", "open a; open b; open c; canvas; move-toward c east; tree",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"and back on the canvas the places", "one",
+     "open a; open b; open c; canvas; move-toward c south; tree; swap a b; canvas; view 0 -100",
+     "primary 1: a 0,-200 500x600, b 500,-200 500x300, *c 500,400 500x300"},
+    {"a window that is new since then gets a free place", "one",
+     "canvas; open a; tree; open b; canvas", "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"also when only a hidden one was there before", "one",
+     "canvas; open a; conceal a; tree; open b; open c; canvas; focus a",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
+    {"one that floats leaves a hole and comes back to it", "one",
+     "canvas; open a; open b; open c; focus b; float b; tile b",
+     "primary 1: *b 0,0 500x600, c 500,0 500x600; hidden a"},
+    {"or to another place when the hole is gone", "one",
+     "canvas; open a; open b; float a; focus b; open c; tile a",
+     "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
+    {"fullscreen covers the canvas and keeps the place", "one",
+     "canvas; open a; open b; fullscreen b; fullscreen b off",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"to another subspace and back", "one", "canvas; open a; open b; send b 2; send b 1; focus b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"an unplug and back change nothing", "desktop",
+     "canvas; open a; open b; open c; view -250 100; hover b; unplug primary; plug primary",
+     "primary 1: a -250,-100 500x600, *b 250,-100 500x600, c 750,-100 500x600; secondary 4; "
+     "reference 4"},
+};
+
 /* The words from the second one on are the keys of all monitors, from both ends. */
 static bool is_order(const struct shale_model *model, char words[5][16]) {
 	int count = 0;
@@ -2143,6 +2314,9 @@ int main(void) {
 	}
 	for (size_t i = 0; i < sizeof(SCROLL_CASES) / sizeof(SCROLL_CASES[0]); i++, count++) {
 		failed += !run_case(&SCROLL_CASES[i]);
+	}
+	for (size_t i = 0; i < sizeof(CANVAS_CASES) / sizeof(CANVAS_CASES[0]); i++, count++) {
+		failed += !run_case(&CANVAS_CASES[i]);
 	}
 	printf("%d cases, %d failed\n", count + 1, failed);
 	return failed == 0 ? 0 : 1;
