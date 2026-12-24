@@ -11,7 +11,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Static analyzer | `make analyze` | a build | 1 min | yes |
 | Unit | `make test-unit` | none | 5 s | yes |
 | Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
-| Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
+| Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | yes |
 | Random walk (`test/contract/random_session.py`): one seed; `make test-contract` runs 6 and `make check-full` 40 more with sanitizers | `make test-random SEED=N` | as contract | 5 s | as contract |
 | Random clients of the [event stream](stream.md) (`test/contract/stream_clients.py`): they come, stall, break and go; `make test-contract` runs one seed and `make check-full` 7 more with sanitizers | `meson test -C build shale:stream_clients_N` | as contract | 15 s | as contract |
 | Unit and contract on the release build, which has wlroots in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
@@ -20,6 +20,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan): the unit suite, and one run of random stream clients that finds what shale does not free at its exit | `make sanitize` | none | 1 min | yes |
 | Contracts and the stress suite on the sanitizer build: 40 random walks and 7 runs of random stream clients; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
+| Nix: the modules, the example config, and a login in a virtual machine | `make nix-check` | Nix, and KVM for the login | 15 s, with the login 100 s | yes; the login on main, nightly, and when `nix/`, `contrib/` or `src/config/` changes |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 
@@ -196,9 +197,9 @@ lint results must be recorded honestly when tools are missing.
 
 ## CI and hardware
 
-CI runs three jobs on the host toolchain (`DEV=`): `make quick lint analyze
-test-unit`, `make test-contract` and `make sanitize`. The contract job cannot run
-on hosted runners yet: their kernel has no `udmabuf` (shale-bf9.17).
+CI runs four jobs in the Nix shell on our own runners: `make check analyze`, `make test-contract`,
+`make build-release nix-check` and `make sanitize`. The contract job cannot run on the runners of GitHub:
+their kernel has no `udmabuf` (shale-bf9.17).
 
 Real lock clients, physical input, monitor identities/reconnect, VT resume,
 portal/PipeWire/OBS/DMA-BUF, effect fidelity and full-workday soak are tracked in
