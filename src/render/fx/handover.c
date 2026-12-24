@@ -20,12 +20,19 @@
  *    gets another color or turns damages only its own pixels. Told of a color, the scene draws all
  *    that the border goes around.
  *
+ * 7. The buffers of wlr_damage_ring, private. The scene clears its background where nothing opaque
+ *    lies, but it rounds what is opaque to the outside, and a window at its edges. So our pass
+ *    clears it, and has to know what the frame draws: the same as wlr_damage_ring_rotate_buffer
+ *    says right after.
+ *
  * Private too: the texture and the size of a buffer that the scene has let go, what a client waits
  * for, and which outputs show a buffer (nodes.c, draw.c, frame.c).
  *
- * fx_handover_check() tries 1 and 2 before the first frame. When they do not hold, or the shaders
- * do not compile, the log says it once and the windows are drawn without these parts.
- * test/unit/test_fx.c checks the first four, test/contract/private.py the fifth and
+ * fx_handover_check() tries 1, 2 and 7 before the first frame. When 1 or 2 does not hold, or the
+ * shaders do not compile, the log says it once and the windows are drawn without these parts.
+ * Without 7 our pass clears only what it looked at itself: old pixels can stay at an uneven scale,
+ * but it never clears what the scene does not draw again.
+ * test/unit/test_fx.c checks the first four and 7, test/contract/private.py the fifth and
  * test/contract/border_colors.py the last. */
 #include <drm_fourcc.h>
 #include <stdlib.h>
@@ -39,7 +46,7 @@
 #define MARK 4096.0f
 #define SERIALS (1u << 20) /* a float holds each of them */
 
-bool fx_handover_holds = true;
+bool fx_handover_holds = true, fx_damage_holds = true;
 static bool checked;
 static struct wl_array slots; /* struct fx_rect *; NULL: free */
 
@@ -363,6 +370,32 @@ void fx_rect_repaint(struct fx_rect *fx) {
 	pixman_region32_fini(&pixels);
 }
 
+/* --- 7. what a frame draws */
+void fx_frame_damage(const struct wlr_damage_ring *ring, const struct wlr_buffer *buffer,
+		     pixman_region32_t *damage) {
+	const int most = 20; /* WLR_DAMAGE_RING_MAX_RECTS */
+	pixman_region32_copy(damage, &ring->current);
+	const struct wlr_damage_ring_buffer *entry;
+	wl_list_for_each(entry, &ring->WLR_PRIVATE.buffers, link) {
+		if (entry->buffer != buffer) {
+			pixman_region32_union(damage, damage, &entry->damage);
+			continue;
+		}
+		pixman_region32_intersect_rect(damage, damage, 0, 0, (unsigned)buffer->width,
+					       (unsigned)buffer->height);
+		if (pixman_region32_n_rects(damage) > most) {
+			const pixman_box32_t all = *pixman_region32_extents(damage);
+			pixman_region32_union_rect(damage, damage, all.x1, all.y1,
+						   (unsigned)(all.x2 - all.x1),
+						   (unsigned)(all.y2 - all.y1));
+		}
+		return;
+	}
+	pixman_region32_clear(damage);
+	pixman_region32_union_rect(damage, damage, 0, 0, (unsigned)buffer->width,
+				   (unsigned)buffer->height);
+}
+
 /* --- the check */
 void fx_handover_give_up(void) {
 	fx_handover_holds = false;
@@ -381,8 +414,9 @@ struct check_pass {
 	struct wlr_render_pass base;
 	const struct fx_rect *rect;
 	const struct wlr_scene_buffer *buffer;
+	const struct wlr_damage_ring *ring;
 	struct wlr_box place;
-	bool rect_arrived, buffer_arrived;
+	bool rect_arrived, buffer_arrived, damage_comes;
 };
 static struct check_pass *checking;
 
@@ -411,7 +445,13 @@ static const struct wlr_render_pass_impl check_impl = {
     .add_rect = check_rect,
 };
 
-struct wlr_render_pass *fx_handover_pass(void) { return checking != NULL ? &checking->base : NULL; }
+struct wlr_render_pass *fx_handover_pass(void) {
+	if (checking == NULL) {
+		return NULL;
+	}
+	checking->damage_comes = wl_list_empty(&checking->ring->WLR_PRIVATE.buffers);
+	return &checking->base;
+}
 
 struct check_buffer {
 	struct wlr_buffer base;
@@ -441,6 +481,39 @@ static const struct wlr_buffer_impl check_buffer_impl = {
     .end_data_ptr_access = check_buffer_access_end,
 };
 
+/* Buffers that come new, again, at once and late, with little damage, with much and outside. */
+static bool same_damage(void) {
+	static const int order[] = {0, 1, 0, 0, 2, 1, 2, 0, 1, 1, 2};
+	static const struct wlr_buffer_impl impl = {.destroy = wlr_buffer_finish};
+	struct wlr_buffer buffers[3];
+	for (int i = 0; i < 3; i++) {
+		wlr_buffer_init(&buffers[i], &impl, 64, 64);
+	}
+	struct wlr_damage_ring ring;
+	wlr_damage_ring_init(&ring);
+	pixman_region32_t ours, theirs;
+	pixman_region32_init(&ours);
+	pixman_region32_init(&theirs);
+	bool same = true;
+	for (int turn = 0; turn < (int)(sizeof(order) / sizeof(order[0])); turn++) {
+		for (int i = turn == 6 ? 30 : 1; i > 0; i--) {
+			wlr_damage_ring_add_box(
+			    &ring, &(struct wlr_box){6 * turn - 4 + 2 * i, 2 * i, 1, 1});
+		}
+		struct wlr_buffer *next = &buffers[order[turn]];
+		fx_frame_damage(&ring, next, &ours);
+		wlr_damage_ring_rotate_buffer(&ring, next, &theirs);
+		same = same && pixman_region32_equal(&ours, &theirs);
+	}
+	pixman_region32_fini(&ours);
+	pixman_region32_fini(&theirs);
+	wlr_damage_ring_finish(&ring);
+	for (int i = 0; i < 3; i++) {
+		wlr_buffer_drop(&buffers[i]);
+	}
+	return same;
+}
+
 void fx_handover_forget_check(void) { checked = false; }
 
 /* A scene of its own, with one part of each kind, goes to a pass that only looks. */
@@ -457,7 +530,8 @@ void fx_handover_check(struct wlr_scene_output *output) {
 	wlr_scene_rect_set_corner_radius(rect, 4);
 	struct wlr_scene_buffer *node = wlr_scene_buffer_create(&scene->tree, &buffer->base);
 	struct wlr_scene_output *view = wlr_scene_output_create(scene, output->output);
-	struct check_pass check = {.rect = fx_rect_get(rect), .buffer = node};
+	struct check_pass check = {
+	    .rect = fx_rect_get(rect), .buffer = node, .ring = &view->damage_ring};
 	const struct fx_view scale = {.scale = output->output->scale};
 	check.place = fx_view_box(&scale, (struct wlr_box){0, 0, 16, 16});
 	if (output->output->transform % 2 != 0) {
@@ -469,12 +543,19 @@ void fx_handover_check(struct wlr_scene_output *output) {
 	checking = &check;
 	bool built = wlr_scene_output_build_state(view, &state, NULL);
 	checking = NULL;
+	fx_damage_holds = check.damage_comes &&
+			  !wl_list_empty(&view->damage_ring.WLR_PRIVATE.buffers) && same_damage();
 	wlr_output_state_finish(&state);
 	wlr_scene_node_destroy(&scene->tree.node);
 	wlr_buffer_drop(&buffer->base);
 	if (!built) {
 		checked = false; /* the output cannot show anything now: look at the next frame */
 		return;
+	}
+	if (!fx_damage_holds) {
+		shale_log_error(
+		    "this wlroots draws other parts of a frame than expected: at an uneven "
+		    "scale old pixels can stay at the edge of a window");
 	}
 	if (check.rect_arrived && check.buffer_arrived) {
 		return;

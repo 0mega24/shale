@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The handover from the scene of wlroots to our render pass (src/render/fx/handover.c): what it
  * takes from inside wlroots is still so, and without it the windows are drawn plain. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
 #include <drm_fourcc.h>
 #include <math.h>
 #include <stdlib.h>
@@ -138,6 +140,23 @@ static const struct wlr_renderer_impl other_impl = {
     .begin_buffer_pass = other_begin,
     .destroy = other_destroy,
 };
+
+/* --- a wlroots that draws only the left half of what we expect. Weak: a release build has the
+ * function of wlroots in the same file, and takes that. */
+static bool draws_half;
+
+static void *next_rotate(void) { return dlsym(RTLD_NEXT, "wlr_damage_ring_rotate_buffer"); }
+
+__attribute__((weak)) void wlr_damage_ring_rotate_buffer(struct wlr_damage_ring *ring,
+							 struct wlr_buffer *buffer,
+							 pixman_region32_t *damage) {
+	__typeof__(wlr_damage_ring_rotate_buffer) *next;
+	*(void **)&next = next_rotate();
+	next(ring, buffer, damage);
+	if (draws_half) {
+		pixman_region32_intersect_rect(damage, damage, 0, 0, SIZE / 2, SIZE);
+	}
+}
 
 /* --- frames */
 static uint32_t frame[SIZE * SIZE];
@@ -479,7 +498,71 @@ static struct wlr_output *add_output(struct wlr_backend *backend, struct wlr_all
 	return output;
 }
 
+/* Our pass clears what the scene draws, so both have to agree on that in each frame. */
+static void test_damage(void) {
+	struct wlr_buffer *buffers[4];
+	for (int i = 0; i < 4; i++) {
+		buffers[i] = color_buffer(0, true);
+	}
+	struct wlr_damage_ring ring;
+	wlr_damage_ring_init(&ring);
+	pixman_region32_t ours, theirs;
+	pixman_region32_init(&ours);
+	pixman_region32_init(&theirs);
+	srand(1);
+	bool many = false;
+	for (int turn = 0; turn < 2000; turn++) {
+		for (int i = rand() % (turn % 10 == 0 ? 40 : 4); i > 0; i--) {
+			const struct wlr_box box = {rand() % SIZE, rand() % SIZE, 1 + rand() % 9,
+						    1 + rand() % 9};
+			wlr_damage_ring_add_box(&ring, &box);
+		}
+		many |= pixman_region32_n_rects(&ring.current) > 20;
+		const struct wlr_buffer *next = buffers[rand() % (turn < 1000 ? 3 : 4)];
+		fx_frame_damage(&ring, next, &ours);
+		wlr_damage_ring_rotate_buffer(&ring, (struct wlr_buffer *)next, &theirs);
+		CHECK(pixman_region32_equal(&ours, &theirs));
+	}
+	CHECK(many);
+	pixman_region32_fini(&ours);
+	pixman_region32_fini(&theirs);
+	wlr_damage_ring_finish(&ring);
+	for (int i = 0; i < 4; i++) {
+		wlr_buffer_drop(buffers[i]);
+	}
+}
+
+/* Then nothing is cleared that the scene does not draw again. */
+static void test_other_damage(struct wlr_scene_output *output, struct wlr_scene *scene) {
+	if (next_rotate() == NULL) {
+		puts("wlroots is in this file: no test with another one");
+		return;
+	}
+	set_scale(output->output, 1.25f); /* at a whole one our pass clears next to nothing */
+	struct wlr_scene_rect *glass =
+	    wlr_scene_rect_create(&scene->tree, SIZE, SIZE, (float[4]){0, .5f, 0, .5f});
+	for (int i = 0; i < 4; i++) {
+		draw(output); /* into each buffer */
+	}
+	const uint32_t color = at(0, 0);
+	CHECK(color != 0);
+	draws_half = true;
+	fx_handover_forget_check();
+	draw(output);
+	CHECK(!fx_damage_holds && fx_handover_holds);
+	for (int i = 0; i < SIZE * SIZE; i++) {
+		CHECK(at(i % SIZE, i / SIZE) == color);
+	}
+	draws_half = false;
+	fx_handover_forget_check();
+	draw(output);
+	CHECK(fx_damage_holds && fx_handover_holds && at(0, 0) == color);
+	wlr_scene_node_destroy(&glass->node);
+	set_scale(output->output, 1);
+}
+
 int main(void) {
+	test_damage();
 	struct wl_display *display = wl_display_create();
 	struct wlr_backend *backend =
 	    wlr_headless_backend_create(wl_display_get_event_loop(display));
@@ -506,6 +589,7 @@ int main(void) {
 	test_below_background(output, scene);
 	test_edge(output, scene);
 	test_noise(output, scene);
+	test_other_damage(output, scene);
 	test_without(output, scene, changed, true);
 	test_without(output, scene, changed, false);
 	wlr_scene_node_destroy(&scene->tree.node);

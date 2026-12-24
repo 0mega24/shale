@@ -149,3 +149,5 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Session lock keeps outputs covered and input confined until unlock, also when the locker dies.
 - Privileged globals are hidden from sandboxed clients through security-context.
 - Activation tokens need recent input; capture is revoked while locked.
+- At a scale that is not whole, no pixel of what was there before stays at the edge of a window. After a switch it could
+  show the color of the last window, in a recording also that of a window with `capture = false`.

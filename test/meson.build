@@ -382,6 +382,12 @@ if wayland_client.found()
       contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO']}
     endif
+    if not bundled
+      foreach scales : ['0.75', '1', '1.1', '1.25', '1.333', '1.5', '1.75', '2']
+        contract_tests += {'name': 'old_pixels_' + scales.underscorify(), 'prog': 'contract/old_pixels.py', 'args': [scales],
+                           'timeout': 180, 'bins': devices + ['MONITOR_MEMORY_SO']}
+      endforeach
+    endif
     foreach part : ['swaps', 'cases', 'walk']
       contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part], 'bins': devices}
     endforeach
