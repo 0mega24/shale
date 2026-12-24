@@ -2,24 +2,19 @@
 # line, also while a monitor is away. The windows of a dropped subspace go to one that stays.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
-	# rd_reload <lua> [moves]: without "moves" the focus history stays.
-	rd_reload() {
-		rd_history=$("$SHALEC_BIN" query -H)
+	rd_reload() { # rd_reload <lua>
 		workspaces 'profile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, geometry = {duration_ms = 0}}) '"$1"
-		[ -n "${2:-}" ] || [ "$("$SHALEC_BIN" query -H)" = "$rd_history" ] ||
-			fail "reload_subspaces: '$1' changed the focus history"
 	}
 	# rd_is <desc> <state>: "focused workspace: first monitor / second monitor / windows", a window as
 	# app@workspace-monitor, + visible, * focused.
 	rd_is() {
-		rd_got="$("$SHALEC_BIN" query --subspaces -w focused): $("$SHALEC_BIN" query --subspaces -m HEADLESS-1 2>/dev/null | tr '\n' ' ')/ $(
-			"$SHALEC_BIN" query --subspaces -m HEADLESS-2 2>/dev/null | tr '\n' ' ')/ $(
-			"$SHALEC_BIN" query --windows | python3 -c '
-import json, sys
-print(*sorted(w["app_id"] + "@" + w["subspace"]["name"] + w["monitor"]["name"][-2:] + "+" * w["visible"] + "*" * w["focused"]
-              for w in json.load(sys.stdin)))
-')"
+		rd_got=$(state '
+print(s.focused("subspace") + ":", *s.names("HEADLESS-1"), "/", *s.names("HEADLESS-2"), "/", *sorted(
+    w["app_id"] + "@" + w["subspace"]["name"] + (w["monitor"]["name"] or "")[-2:] + "+" * w["visible"] + "*" * w["focused"] for w in windows))')
 		[ "$rd_got" = "$2" ] || fail "reload_subspaces: $1: got '$rd_got', want '$2'"
+	}
+	rd_id() { # rd_id <app_id>
+		state 'print(*[w["id"] for w in windows if w["app_id"] == args[0]])' "$1"
 	}
 	# rd_client <app_id> <workspace> <log>
 	rd_client() {
@@ -54,13 +49,10 @@ print(*sorted(w["app_id"] + "@" + w["subspace"]["name"] + w["monitor"]["name"][-
 	"$SHALEC_BIN" subspace -f HEADLESS-1/3 || fail "reload_subspaces: focus 3 failed"
 	rd_is "and back" "3: 1 2 3 / s1 s2 / A@2-1 F@3-1+* S@s2-2+"
 
-	A=$("$SHALEC_BIN" query --windows | python3 -c '
-import json, sys
-print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
+	A=$(rd_id A)
 	rd_reload 'workspace("1", {"HEADLESS-1"}) workspace("3", {"HEADLESS-1"}) '"$rd_side"
 	"$SHALEC_BIN" query -T -n "$A" | grep -q '"flags":\["marked"\]' ||
 		fail "reload_subspaces: A is not marked any more"
-	"$SHALEC_BIN" query --windows | grep -c '"app_id":"[AFS]"' >/dev/null || fail "reload_subspaces: a window is lost"
 	"$SHALEC_BIN" node "$A" -w HEADLESS-1/1 || fail "reload_subspaces: move A to 1 failed"
 	rd_is "a dropped workspace" "3: 1 3 / s1 s2 / A@1-1 F@3-1+* S@s2-2+"
 
@@ -79,10 +71,8 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
 	# The workspaces of both monitors have the same names: a dock, and a laptop below it.
 	rd_dock='monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}}) monitor("unknown:unknown:HEADLESS-2", {pos = {1280, 0}})
 for n in ("1234"):gmatch(".") do workspace(n, {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"}) end'
-	S=$("$SHALEC_BIN" query --windows | python3 -c '
-import json, sys
-print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["S"])')
-	rd_reload "$rd_dock" moves
+	S=$(rd_id S)
+	rd_reload "$rd_dock"
 	"$SHALEC_BIN" node "$S" -w HEADLESS-2/4 || fail "reload_subspaces: move S failed"
 	"$SHALEC_BIN" node "$A" -w HEADLESS-1/1 || fail "reload_subspaces: move A failed"
 	"$SHALEC_BIN" subspace -f HEADLESS-1/3 || fail "reload_subspaces: focus 3 failed"
@@ -94,23 +84,17 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["S"])')
 	rd_is "dock after a reload" "3: 1 2 3 4 / 1 2 3 4 / A@1-1 F@3-1+* S@4-2"
 
 	# Lid closed, dock off: no output is left. Dock on: all is as it was.
-	rd_enabled_is() {
-		"$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-print(sum(m["enabled"] for m in json.load(sys.stdin)))
-' | grep -qx "$1"
-	}
 	"$SHALEC_BIN" subspace -f HEADLESS-2/4 || fail "reload_subspaces: focus side/4 failed"
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled false || fail "reload_subspaces: disable failed"
-	wait_until "reload_subspaces: lid closed" 5 rd_enabled_is 1
+	wait_for_monitor_count 1 "reload_subspaces: lid closed"
 	kill -HUP "$SHALE_PID"
-	wait_until "reload_subspaces: dock off" 5 rd_enabled_is 0
+	wait_for_monitor_count 0 "reload_subspaces: dock off"
 	rd_reload "$rd_dock"
 	kill -USR2 "$SHALE_PID"
-	wait_until "reload_subspaces: dock on" 5 rd_enabled_is 1
-	rd_is "dock on" "4: 1 2 3 4 / 1 2 3 4 / A@1-1 F@3-1 S@4-2+*"
+	wait_for_monitor_count 1 "reload_subspaces: dock on"
+	rd_is "dock on" "4: / 1 2 3 4 / A@1 F@3 S@4-2+*"
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "reload_subspaces: enable failed"
-	wait_until "reload_subspaces: lid open" 5 rd_enabled_is 2
+	wait_for_monitor_count 2 "reload_subspaces: lid open"
 	rd_is "lid open" "4: 1 2 3 4 / 1 2 3 4 / A@1-1 F@3-1 S@4-2+*"
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null

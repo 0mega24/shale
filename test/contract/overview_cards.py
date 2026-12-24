@@ -28,7 +28,7 @@ def main():
         session.watch(stream.socket, stream.catch_up)
         for shown in ('one', 'two'):
             session.ipc('subspace', '-f', shown)
-            session.wait(lambda: session.query('--windows')[0]['visible'] == (shown == 'one'), f'workspace {shown}')
+            session.wait(lambda: session.state().listed()[0]['visible'] == (shown == 'one'), f'workspace {shown}')
             session.ipc('overview', 'open')
             session.wait(lambda: stream.cards, 'the card')
 

@@ -3,17 +3,8 @@
 "$SHALEC_BIN" monitor -n eDP-1 || fail "monitor -n eDP-1 before bspwm subspace ring failed"
 # A line takes the name that a command gave.
 workspaces 'for n in ("1234567890"):gmatch(".") do workspace(n, {"eDP-1"}) end'
-out=$("$SHALEC_BIN" query --subspaces)
-[ "$out" = "1
-2
-3
-4
-5
-6
-7
-8
-9
-0" ] || fail "query --subspaces after bspwm subspace ring expected 1..0, got '$out'"
+out=$(state 'print(*s.names())')
+[ "$out" = "1 2 3 4 5 6 7 8 9 0" ] || fail "the subspaces after bspwm subspace ring expected 1..0, got '$out'"
 workspace_1_tree=$("$SHALEC_BIN" query -T)
 "$SHALEC_BIN" subspace -f 2 || fail "subspace -f 2 failed"
 out=$("$SHALEC_BIN" query -T)
@@ -27,8 +18,11 @@ workspaces 'workspace("phase3", {"any"})'
 "$SHALEC_BIN" subspace --add-void || fail "subspace --add-void (for the sizes) failed"
 
 "$SHALEC_BIN" monitor -n mon0 || fail "monitor -n mon0 failed"
-out=$("$SHALEC_BIN" query -M)
-[ "$out" = "mon0" ] || fail "query -M after monitor -n expected 'mon0', got '$out'"
+mon_is() { # mon_is <python>: the only monitor is so
+	state 'm, = monitors
+assert eval(args[0]), m' "$1" || fail "monitor: not $1"
+}
+mon_is 'm["name"] == "mon0"'
 
 # Regression coverage: a monitor's rectangle used to be a second,
 # independently-maintained copy of a single global layout box that only
@@ -59,24 +53,12 @@ EXPECT_FAIL_CONTAINS="from 0.5 to 8.0"
 expect_fail "monitor --scale 0.25 (below the supported range)" \
 	"$SHALEC_BIN" monitor --scale 0.25
 "$SHALEC_BIN" monitor --scale 1.5 || fail "monitor --scale 1.5 failed"
-out=$("$SHALEC_BIN" query -M --json)
-case "$out" in
-	*'"scale":1.5000'*'"width":853,"height":480'*) ;;
-	*) fail "monitor --scale 1.5 should give a 853x480 logical output, got '$out'" ;;
-esac
+mon_is '(m["scale"], m["box"]["width"], m["box"]["height"]) == (1.5, 853, 480)'
 "$SHALEC_BIN" monitor --scale 2 || fail "monitor --scale 2 failed"
 "$SHALEC_BIN" monitor --pos 0,0 || fail "monitor --pos 0,0 failed"
-out=$("$SHALEC_BIN" query -M --json)
-case "$out" in
-	*'"scale":2.0000'*'"enabled":true'*) ;;
-	*) fail "monitor JSON should expose scale/enabled state, got '$out'" ;;
-esac
+mon_is 'm["scale"] == 2 and m["on"]'
 "$SHALEC_BIN" monitor --transform 90 || fail "monitor --transform 90 failed"
-out=$("$SHALEC_BIN" query -M --json)
-case "$out" in
-	*'"transform":"90"'*) ;;
-	*) fail "monitor JSON should expose transform 90, got '$out'" ;;
-esac
+mon_is 'm["transform"] == "90"'
 "$SHALEC_BIN" monitor --transform normal --scale 1 \
 	|| fail "monitor transform/scale restore failed"
 EXPECT_FAIL_CONTAINS="last enabled output"

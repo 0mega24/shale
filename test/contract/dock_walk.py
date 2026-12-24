@@ -49,11 +49,11 @@ class Walk:
         self.parked = False  # the laptop is off and no output has taken its windows
         self.clients, self.home = [], dict(HOME)
 
-    def query(self, what):
-        return self.session.query(what, '--json')
+    def state(self):
+        return self.session.state()
 
     def live(self):
-        return {int(m['connector'][-1]): m for m in self.query('-M') if m['enabled']}
+        return {int(m['connector'][-1]): m for m in self.state().monitors.values() if m['on']}
 
     def outputs(self, now):
         self.session.wait(lambda: set(self.live()) == now, f'outputs {now}')
@@ -86,11 +86,11 @@ class Walk:
 
     def shared(self, state='tiled'):
         """Windows in this state on the focused subspace, when it is on a monitor."""
-        windows = [w for w in self.query('--windows') if w['visible'] and w['state'] == state]
+        windows = [w for w in self.state().listed() if w['visible'] and w['state'] == state]
         return [w for w in windows if self.on and w['monitor']['name'] == self.focused()]
 
     def focused(self):
-        return self.ipc('query', '-M', '-m', 'focused').strip()
+        return self.state().focused('monitor')
 
     def swap(self):
         if len(windows := self.shared()) > 1:
@@ -112,16 +112,16 @@ class Walk:
             self.steps[-1] += f' {w["app_id"]} {to}'
             if state == 'tiled':
                 self.ipc('node', w['id'], '-p', '~west')  # it ends when the window leaves the tree
-                before = {w['app_id']: w['rectangle'] for w in self.shared()}
+                before = {w['app_id']: w['box'] for w in self.shared()}
                 self.ipc('node', w['id'], '-t', to)
                 self.ipc('node', w['id'], '-t', 'tiled')
-                after = {w['app_id']: w['rectangle'] for w in self.shared()}
+                after = {w['app_id']: w['box'] for w in self.shared()}
                 assert after == before, f'{w["app_id"]} {to} and back: {after}, was {before}'
             self.ipc('node', w['id'], '-t', to)
 
     def send(self):
         """The subspace it goes to is its home from now on."""
-        there = [w for w in self.query('--windows') if self.on and w['monitor']['name'] == self.focused() and
+        there = [w for w in self.state().listed() if self.on and w['monitor']['name'] == self.focused() and
                  not w['visible'] and w['state'] == 'tiled']
         if there and (here := self.shared()):
             w, to = self.random.choice(here), self.random.choice(there)
@@ -142,7 +142,7 @@ class Walk:
             n = next(n for n, m in self.live().items() if m['name'] == self.focused())
             self.home[app] = (n, self.shown)
             self.open(app)
-            at = {w['app_id']: w['subspace']['id'] for w in self.query('--windows')}
+            at = {w['app_id']: w['subspace']['id'] for w in self.state().listed()}
             for other in at:  # the subspace of another monitor can be here too
                 if other != app and at[other] == at[app]:
                     self.home[app] = self.home[other]
@@ -150,7 +150,7 @@ class Walk:
     def open(self, app):
         self.clients.append(subprocess.Popen([os.environ['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
                                              env=self.session.env | {'SHALE_HEADLESS_APP_ID': app}))
-        self.session.wait(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused'] or
+        self.session.wait(lambda: app in [w['app_id'] for w in self.state().listed() if w['focused'] or
                                           self.shared('fullscreen')], app)
 
     def step(self):
@@ -174,7 +174,7 @@ class Walk:
     def check(self):
         live, want = self.live(), [str(n + 1) for n in range(self.count)]
         for n, monitor in live.items():
-            ring = self.ipc('query', '--subspaces', '-m', monitor['name']).split()
+            ring = self.state().names(monitor['name'])
             own = ring if len(self.on) == 3 else ring[:len(want)]
             assert own == want, f'ring of {NAMES[n - 1]}: {ring}'
         self.check_windows(None)
@@ -187,7 +187,7 @@ class Walk:
                 self.check_windows(number)
 
     def check_windows(self, shown):
-        windows, live = {w['app_id']: w for w in self.query('--windows')}, self.live()
+        windows, live = {w['app_id']: w for w in self.state().listed()}, self.live()
         assert windows.keys() == self.home.keys(), f'windows {sorted(windows)}'
         names = [m['name'] for m in live.values()]
         for app, (n, subspace) in self.home.items():
@@ -196,8 +196,8 @@ class Walk:
             if n in live:
                 assert (w['monitor']['name'], w['subspace']['name']) == (live[n]['name'], subspace), where
             if (w['visible'] or w['state'] == 'tiled') and w['monitor']['name'] in names:
-                x, y, width, height = (w['rectangle'][k] for k in ('x', 'y', 'width', 'height'))
-                monitor = next(m['rectangle'] for m in live.values() if m['name'] == w['monitor']['name'])
+                x, y, width, height = (w['box'][k] for k in ('x', 'y', 'width', 'height'))
+                monitor = next(m['box'] for m in live.values() if m['name'] == w['monitor']['name'])
                 assert monitor['x'] <= x + width / 2 < monitor['x'] + monitor['width'] and \
                     monitor['y'] <= y + height / 2 < monitor['y'] + monitor['height'], \
                     f'{where}, at {x},{y}, its monitor starts at {monitor["x"]},{monitor["y"]}'
@@ -208,7 +208,7 @@ class Walk:
         focused = [w for w in windows.values() if w['focused']]
         assert len(focused) <= 1 and all(w['visible'] for w in focused), f'focus {focused}'
         if live:
-            name = self.ipc('query', '-M', '-m', 'focused').strip()
+            name = self.state().focused('monitor')
             assert name in names, f'focused monitor {name}'
             on_screen = [w for w in windows.values() if w['visible'] and w['monitor']['name'] == name]
             assert bool(focused) == bool(on_screen), f'focus {focused}, on screen {on_screen}'
@@ -217,7 +217,7 @@ class Walk:
         """A reload while an output is away. Then every output is back, and every window at home."""
         if len(self.on) == 3 or not self.on:
             (self.unplug if self.on else self.plug)()
-        for w in self.query('--windows'):
+        for w in self.state().listed():
             if w['state'] == 'fullscreen':
                 self.ipc('node', w['id'], '-t', 'tiled')
             if w['state'] == 'tiled':
@@ -236,10 +236,10 @@ class Walk:
     def check_full(self):
         """The tiled windows of each monitor fill it."""
         for m in self.live().values():
-            tiled = [w['rectangle'] for w in self.query('--windows') if w['visible'] and w['state'] == 'tiled' and
+            tiled = [w['box'] for w in self.state().listed() if w['visible'] and w['state'] == 'tiled' and
                      w['monitor']['name'] == m['name']]
             area = sum(r['width'] * r['height'] for r in tiled)
-            assert not tiled or area == m['rectangle']['width'] * m['rectangle']['height'], \
+            assert not tiled or area == m['box']['width'] * m['box']['height'], \
                 f'{m["name"]} is not full: {tiled}'
 
     def run(self):
@@ -253,7 +253,7 @@ class Walk:
         for x in (7100, 7040):  # a floating window keeps its place on an output that moves, a hidden tile too
             before = self.offset('F2', 3)
             self.ipc('monitor', 'HEADLESS-3', '--pos', f'{x},0')
-            assert self.live()[3]['rectangle']['x'] == x and self.offset('F2', 3) == before, \
+            assert self.live()[3]['box']['x'] == x and self.offset('F2', 3) == before, \
                 f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
             assert self.offset('S4', 3) == 0, f'S4, on a hidden workspace, is at {self.offset("S4", 3)} of its output'
         before = self.offset('F2', 3)  # and on one that goes and comes back (shale-fhom)
@@ -261,11 +261,11 @@ class Walk:
         self.plug()
         assert self.offset('F2', 3) == before, f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
         if self.dock:  # a fullscreen window that merges covers the focused one, so it gets the focus
-            ids = {w['app_id']: w['id'] for w in self.query('--windows')}
+            ids = {w['app_id']: w['id'] for w in self.state().listed()}
             self.ipc('node', ids['F2'], '-t', 'fullscreen')
             self.ipc('node', ids['FP'], '-f')
             self.unplug()
-            assert [w['app_id'] for w in self.query('--windows') if w['focused']] == ['F2'], 'F2 has no focus'
+            assert [w['app_id'] for w in self.state().listed() if w['focused']] == ['F2'], 'F2 has no focus'
             self.ipc('node', '-t', 'floating')
             self.plug()
         self.check()
@@ -275,8 +275,8 @@ class Walk:
             self.finish()
 
     def offset(self, app, n):
-        w = next(w for w in self.query('--windows') if w['app_id'] == app)
-        return w['rectangle']['x'] - self.live()[n]['rectangle']['x']
+        w = next(w for w in self.state().listed() if w['app_id'] == app)
+        return w['box']['x'] - self.live()[n]['box']['x']
 
 
 def walk(seed, dock=True):

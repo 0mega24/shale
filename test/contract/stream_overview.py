@@ -204,7 +204,7 @@ def main():
                 client(*words)
             elif program == 'keys':
                 press(client, words)
-            elif number % 2:  # a number is the same window on both sockets
+            elif number % 2:
                 assert (done := stream.do(program, *words))['ok'], (step, done)
                 assert says(stream) == tuple(want), f'{step}: {says(stream)}, not {want}, with the answer'
             else:
@@ -278,7 +278,7 @@ def main():
         session.ipc('overview', 'select', 'focused')
         client('title', 'pear', 'tell')
         for _ in range(2):  # the second one comes after the end of the turn
-            session.ipc('query', '-M')
+            session.ipc('query', '-T')
         assert (session.path/'told').read_text() == f'{ids["pear"]} 4', (session.path/'told').read_text()
 
         # The first client that comes has them in its full state.

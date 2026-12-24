@@ -163,9 +163,7 @@ struct ipc_workspace_command {
 };
 
 struct ipc_query_command {
-	bool nodes, subspaces, monitors, tree, history, stack, windows, effects, perf, blur;
-	bool workspaces, devices;
-	bool json;
+	bool tree, effects, perf, blur, devices;
 	bool has_m_sel, has_w_sel, has_n_sel;
 	struct ipc_selector m_sel, w_sel, n_sel;
 };
@@ -292,13 +290,6 @@ struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd);
 
 char *ipc_json_tree(struct shale_server *server, struct shale_part root);
-char *ipc_json_history(struct shale_server *server);
-char *ipc_json_stack(struct shale_server *server);
-char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
-		       struct shale_subspace *scope_d, shale_id only);
-char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
-			struct shale_subspace *scope_d);
-char *ipc_json_workspaces(struct shale_server *server);
 char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 

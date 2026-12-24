@@ -22,8 +22,8 @@ class Glass(Stage):
 
     def tap(self, x, y, monitor=MONITOR):
         """A finger on a pixel of the glass, given in the layout as if nothing was larger."""
-        found = next(m for m in self.query('-M', '--json') if m['connector'] == monitor)
-        width, height = (round(found['rectangle'][k] * found['scale']) for k in ('width', 'height'))
+        found = next(m for m in self.state().monitors.values() if m['connector'] == monitor)
+        width, height = (round(found['box'][k] * found['scale']) for k in ('width', 'height'))
         if found['transform'] in ('90', '270'):
             width, height = height, width
         px, py, *_ = self.in_buffer(monitor, x, y, 0, 0)

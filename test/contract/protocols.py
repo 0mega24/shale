@@ -342,12 +342,12 @@ class Table(Stage):
 
     def around(self, name, color):
         """The shadow that a client draws around its window is cut off."""
-        box = self.windows()[name]['rectangle']
+        box = self.windows()[name]['box']
         for at in ((-9, 20), (box['width'] + 1, 20), (20, -9), (20, box['height'] + 1)):
             assert self.look('HEADLESS-1', *self.at(name, *at), 8, 8) != color, f'the shadow of {name} at {at}'
 
     def size(self, name, *want):
-        box = self.windows()[name]['rectangle']
+        box = self.windows()[name]['box']
         assert [box['width'], box['height']] == [*map(int, want)], f'{name} has {box}'
 
     def underscan(self, *sizes):
@@ -385,7 +385,7 @@ class Table(Stage):
 
     def middle(self, wire, name, *keys):
         """The middle of a window, for a request."""
-        box = self.windows()[name]['rectangle']
+        box = self.windows()[name]['box']
         wire.kept |= dict(zip(keys, (box['x'] + box['width'] // 2, box['y'] + box['height'] // 2)))
 
     def configure(self, wire, name, scale, serial='$serial'):
@@ -399,19 +399,22 @@ class Table(Stage):
         wire(f'{name}.0.set_scale', scale)
 
     def keep(self, name):
-        self.kept = self.windows()[name]
+        window = self.windows()[name]
+        self.kept = window | {'monitor': window['monitor']['id']}  # the stack of the monitor can differ
 
     def back(self, name):
-        assert self.windows()[name] == self.kept, f'{self.windows()[name]}, not {self.kept}'
+        kept = self.kept
+        self.keep(name)
+        assert self.kept == kept, f'{self.kept}, not {kept}'
 
     def moved(self, name):
-        assert self.windows()[name]['rectangle'] != self.kept['rectangle'], self.kept
+        assert self.windows()[name]['box'] != self.kept['box'], self.kept
 
     def on(self, name, output):
         """The window is on the monitor of this wl_output of the client."""
         monitor = [e.split(' ')[1] for e in self.outputs if e.startswith(f'{output}.name ')][-1]
-        box, = [m['rectangle'] for m in self.query('-M', '--json') if m['connector'] == monitor]
-        assert self.windows()[name]['rectangle'] == box, f'{self.windows()[name]}, not on {monitor}: {box}'
+        box, = [m['box'] for m in self.state().monitors.values() if m['connector'] == monitor]
+        assert self.windows()[name]['box'] == box, f'{self.windows()[name]}, not on {monitor}: {box}'
 
 
 def main():

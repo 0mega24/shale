@@ -36,14 +36,14 @@ def settled(session, name, shows):
 with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as session:
     root = Path(__file__).resolve().parents[2]
     _, log = session.start([os.environ.get('PATTERN_CLIENT_BIN', str(root/'build/test/x11_pattern_client')), str(session.path/'pattern-go')], 'pattern')
-    session.wait(lambda: 'DesktopPattern' in session.ipc('query', '--windows'))
+    session.wait(lambda: any('DesktopPattern' in w['app_id'] for w in session.state().listed()))
     (session.path/'pattern-go').touch()
     session.wait(lambda: 'pattern-ready' in log.read_text())
     session.input('move 3000 600 3840 720')  # else the cursor shows on the pattern
     # Exclude slurp's selection border; the selected desktop must remain sharp.
     box = (140,140,220,180)
     before = settled(session, 'desktop', lambda image: len(image.crop(box).getcolors(80*40)) > 1)
-    print('pattern windows', session.ipc('query', '--windows'))
+    print('pattern windows', session.state().listed())
     assert before.size == (3840, 720)
     env = {'HOME':str(session.path/'home'), 'WAYLAND_DEBUG':'client'}
     process, log = session.start([str(root/'test/support/shale-screenshot')], 'selection', extra=env)

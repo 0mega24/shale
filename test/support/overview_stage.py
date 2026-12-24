@@ -1,6 +1,5 @@
 """The Overview as its user has it: windows on some workspaces, the event stream, and the devices of the stage."""
 from stage import Stage
-from stream import Stream
 
 GREY = '808080'
 KEYS = {'left': 105, 'right': 106, 'up': 103, 'down': 108, 'enter': 28, 'esc': 1, 'tab': 15}
@@ -30,9 +29,6 @@ class OverviewStage(Stage):
             if space in self.spaces:
                 self.open(name)
         self.ipc('subspace', '-f', self.first)
-        self.stream = Stream(self)
-        self.stream.apply()
-        self.watch(self.stream.socket, self.stream.catch_up)
         return self
 
     def overview(self, *words):

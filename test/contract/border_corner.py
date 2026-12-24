@@ -2,9 +2,7 @@
 """The window border keeps its width along the whole corner arc, on all four corners, takes the
 opacity of a rule at once, and gives its room to the content when a rule takes it away. It keeps the
 color of the focus when the window starts to float."""
-import json
 import math
-import os
 import signal
 from pathlib import Path
 import subprocess
@@ -12,7 +10,7 @@ import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config  # noqa: E402
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config, read_state  # noqa: E402
 
 BORDER, RADIUS, GAP = 2, 14, 20
 CONFIG = f'''
@@ -49,12 +47,12 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
     client = None
     try:
         def windows():
-            return json.loads(subprocess.check_output([env['SHALEC_BIN'], 'query', '--windows'], env=env))
+            return read_state(env).listed()
         # The default 1920x1080 buffer is larger than the tile, so the content reaches every corner.
         client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
                                   stdout=subprocess.DEVNULL)
         wait_until(windows, desc='the window')
-        box = windows()[0]['rectangle']
+        box = windows()[0]['box']
         left, top = box['x'], box['y']
         right, bottom = left + box['width'] - 1, top + box['height'] - 1
 
@@ -92,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
             """The outer pixel in the middle of each edge."""
             def check():
                 frame = capture(env)
-                box = windows()[0]['rectangle']
+                box = windows()[0]['box']
                 left, top = box['x'], box['y']
                 right, bottom = left + box['width'] - 1, top + box['height'] - 1
                 x, y = (left + right) // 2, (top + bottom) // 2

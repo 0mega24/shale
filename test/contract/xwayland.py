@@ -52,13 +52,14 @@ def probed(stage):
 
 
 def corner(stage, x, y):
-    stage.until(lambda: [stage.windows()['XStep']['rectangle'][side] for side in 'xy'] == [x, y],
-                lambda: f"{x} {y}, not {stage.windows()['XStep']['rectangle']}")
+    stage.until(lambda: [stage.windows()['XStep']['box'][side] for side in 'xy'] == [x, y],
+                lambda: f"{x} {y}, not {stage.windows()['XStep']['box']}")
 
 
 def fills(stage):
     window = stage.windows()['XStep']
-    return all(window['rectangle'][side] == window['content_size'][side] + 2 * BORDER for side in ('width', 'height'))
+    drawn = stage.root(window['id'])['content_size']
+    return all(window['box'][side] == drawn[side] + 2 * BORDER for side in ('width', 'height'))
 
 
 BORDERS = f'config("border_width", {BORDER})\n'

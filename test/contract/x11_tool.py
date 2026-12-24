@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Render and click a Wine-style undecorated palette; test rule precedence."""
-import json
 import re
 import subprocess
 import sys
@@ -63,7 +62,7 @@ with s:
     # shale-bf9.16: the client sets no cursor, so Xwayland shows the one of the root window.
     green_pixels('pointer', lambda n: 0 < n < 200 * 120)
     def ipc(*args):
-        return subprocess.check_output([env['SHALEC_BIN'], *args], env=env, text=True)
+        return subprocess.check_output([env['SHALEC_BIN'], *map(str, args)], env=env, text=True)
     # The root cursor follows the config. Until Xwayland sets it, the compositor shows its own new
     # cursor: enter the window again and wait for the click, which comes after that.
     for clicks, (key, value, size) in enumerate((('theme', 'squares', 24), ('size', '48', 48)), 1):
@@ -79,7 +78,7 @@ with s:
     def xdotool_geometry(xid):
         return subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', xid], env=env, text=True)
     def probe():
-        return next((w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'XProbe'), None)
+        return next((w for w in s.state().listed() if w['app_id'] == 'XProbe'), None)
     # The compositor manages XProbe at its own pace: under load the tool window can come first.
     wait(probe)
     parent = probe()
@@ -92,10 +91,10 @@ with s:
     # ext-foreign-toplevel client) below still connects only if shale cuts the protocol copy.
     title = ''.join(map(chr, range(1, 32))) + '"q\\b' + 'x' * 5000
     subprocess.run(['xdotool', 'set_window', '--name', title, parent_xid], env=env, check=True)
-    wait(lambda: probe()['title'] == title)
+    wait(lambda: s.root(parent['id'])['client']['title'] == title)
     # The X geometry changes before Xwayland delivers the resized buffer: wait until the
     # compositor has the 1000x600 buffer, so the capture below is not a stale frame.
-    wait(lambda: probe()['content_size'] == {'width': 1000, 'height': 600})
+    wait(lambda: s.root(parent['id'])['content_size'] == {'width': 1000, 'height': 600})
     ipc('node','-f',parent['id'])
     green_pixels('parent-focused', lambda n: n == 200 * 120)  # else the parent obscured its tool palette
     tool_xid = re.search(r'tool-ready (\d+)', overlay_log.read_text())[1]
@@ -110,14 +109,14 @@ with s:
                     and [int(v) for v in extents.split(',')] == [border] * 4)
         wait_until(frame_is_ready, desc=lambda: 'client frame %s, last %s' % (border, state))
     assert_client_frame(0)
-    tool_window = next(w for w in json.loads(ipc('query', '--windows')) if w['id'] != parent['id'])
+    tool_window = next(w for w in s.state().listed() if w['id'] != parent['id'])
     owner = tool_window['monitor']['name'] + '/' + tool_window['subspace']['name']
     ipc('subspace', '-f', '2')
-    assert ipc('query', '-w', 'focused', '--subspaces').strip() == '2', ipc('query', '--windows')
+    assert s.state().focused('subspace') == '2', s.state().listed()
     subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
     time.sleep(.15)  # nothing happens: the activation must not steal focus, so there is no state to wait for
-    assert ipc('query', '-w', 'focused', '--subspaces').strip() == '2', ('background X11 activation stole focus', ipc('query', '--windows'))
-    assert 'urgent' in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags']
+    assert s.state().focused('subspace') == '2', ('background X11 activation stole focus', s.state().listed())
+    assert 'urgent' in s.root(tool_window['id'])['flags']
     # A subspace switch rebases pointer focus, so the cursor now shows; keep it off the palette.
     command('move 600 400 3840 720')
     ipc('subspace', '-f', owner)
@@ -126,10 +125,10 @@ with s:
     command('move 90 100 3840 720')
     command('button 1')
     command('button 0')
-    assert 'urgent' not in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags'], ipc('query', '--windows')
+    assert 'urgent' not in s.root(tool_window['id'])['flags'], s.state().listed()
     subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
     time.sleep(.1)  # nothing happens: activation must not clear urgent, so there is no state to wait for
-    assert 'urgent' not in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags'], ipc('query', '--windows')
+    assert 'urgent' not in s.root(tool_window['id'])['flags'], s.state().listed()
     command('move 600 400 3840 720')
     # Dynamic explicit rules override Motif and can be removed again.
     ipc('rule', '-a', '*', 'border=on')
@@ -149,8 +148,8 @@ with s:
     # The window stays put on screen; only its X coordinates take the offset.
     wait_x(1360)
     # Only Xwayland sees the shifted layout; other clients see the real one.
-    mons = json.loads(ipc('query', '-M', '--json'))
-    assert next(m for m in mons if m['connector'] == 'HEADLESS-3')['rectangle']['x'] == -1280, mons
+    mons = s.state().monitors.values()
+    assert next(m for m in mons if m['connector'] == 'HEADLESS-3')['box']['x'] == -1280, mons
     ipc('node', tool_window['id'], '-v', '-1280', '0')
     wait_x(80)
     command('move 90 100 3840 720')
@@ -163,7 +162,7 @@ with s:
     ipc('node', tool_window['id'], '-v', '1280', '0')
     wait_x(1360)
     ipc('monitor', 'HEADLESS-3', '--pos', '0,0')
-    wait_until(lambda: json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['rectangle']['x'] == 1360,
+    wait_until(lambda: s.root(tool_window['id'])['rectangle']['x'] == 1360,
                desc='the palette on its moved output')
     ipc('node', tool_window['id'], '-v', '-1280', '0')
     wait_x(80)

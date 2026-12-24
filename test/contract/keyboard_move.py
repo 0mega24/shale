@@ -58,7 +58,7 @@ class Moves(Stage):
 
     def badge(self, letter):
         """The cells that are lit in the middle of A, or None without the dark ground of a badge."""
-        box = self.windows()['A']['rectangle']
+        box = self.windows()['A']['box']
         left, top = box['x'] + box['width'] // 2 - 5, box['y'] + box['height'] // 2 - 7
 
         def lit():

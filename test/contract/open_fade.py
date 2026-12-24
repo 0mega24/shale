@@ -2,15 +2,13 @@
 """shale-4cn, shale-u6x: a window that changes its box in a fade still ends the fade, visible or
 hidden, and at its new box."""
 from concurrent.futures import ThreadPoolExecutor
-import json
-import os
 from pathlib import Path
 import subprocess
 import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config  # noqa: E402
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config, read_state  # noqa: E402
 
 # Slow and linear: the change comes in the fade. A run that misses it runs again, four times as slow.
 SLOW = 'duration_ms=4000, curve="linear"'
@@ -60,13 +58,13 @@ def run(slower, name, profile, state, change, late, owner):
                 return subprocess.check_output([env['SHALEC_BIN'], *args], env=env)
 
             def window():
-                return json.loads(shalec('query', '--windows'))[0]
+                return read_state(env).listed()[0]
 
             def shown():
                 """The color in the center of the window and 10 px left of it."""
-                box = window()['rectangle']
+                box = window()['box']
                 frame = capture(env)
-                scale = frame[0] / json.loads(shalec('query', '-M', '--json'))[0]['rectangle']['width']
+                scale = frame[0] / next(iter(read_state(env).monitors.values()))['box']['width']
                 y = int((box['y'] + box['height'] / 2) * scale)
                 return [pixel(frame, int(x * scale), y) for x in (box['x'] + box['width'] / 2, max(box['x'] - 10, 0))]
 
@@ -80,7 +78,7 @@ def run(slower, name, profile, state, change, late, owner):
 
             client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
                                       stdout=subprocess.DEVNULL)
-            wait_until(lambda: json.loads(shalec('query', '--windows')), desc='the window')
+            wait_until(lambda: read_state(env).listed(), desc='the window')
             if change:
                 in_fade(wait_until(lambda: shown()[0][1], desc='the fade'))
                 act(change)

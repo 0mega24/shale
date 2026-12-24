@@ -41,7 +41,7 @@ def nodes(tree):
 
 with DesktopSession(CONFIG, input_first=False) as session:
     def windows():
-        return {w['app_id']: w for w in json.loads(session.ipc('query', '--windows'))}
+        return {w['app_id']: w for w in session.state().listed()}
 
     def traits():
         found = {}

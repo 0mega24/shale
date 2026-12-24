@@ -107,7 +107,7 @@ void shale_overview_dispatch_action(struct shale_server *server, const char *tmp
 	char *argv[64];
 	int argc = split_words(action, argv, 64);
 	struct ipc_response response = shale_ipc_run(server, argc, argv);
-	if (response.status != IPC_OK) {
+	if (!response.ok) {
 		shale_log_error("overview action failed: %s",
 				response.payload != NULL ? response.payload : "error");
 	}

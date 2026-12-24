@@ -56,7 +56,7 @@ class Stage(Session):
         return client
 
     def windows(self):
-        return {w['app_id']: w for w in self.query('--windows')}
+        return {w['app_id']: w for w in self.state().listed()}
 
     def node(self, name, *args):
         return self.ipc('node', self.windows()[name]['id'], *args)
@@ -64,13 +64,13 @@ class Stage(Session):
     # --- the devices; a place is in the layout
     def measure(self):
         """After a change of the monitors."""
-        boxes = [m['rectangle'] for m in self.query('-M', '--json') if m['enabled']]
+        boxes = [m['box'] for m in self.state().monitors.values() if m['on']]
         self.width = max(box['x'] + box['width'] for box in boxes)
         self.height = max(box['y'] + box['height'] for box in boxes)
 
     def at(self, name, x=10, y=10):
         """The place of a point in a window."""
-        box = self.windows()[name]['rectangle']
+        box = self.windows()[name]['box']
         return box['x'] + x, box['y'] + y
 
     def move(self, x, y):
@@ -89,7 +89,7 @@ class Stage(Session):
     def fake(self, *words):
         """To fake_input.so. shale reads the line before it answers."""
         os.write(self.pipe, (' '.join(map(str, words)) + '\n').encode())
-        self.ipc('query', '-M')
+        self.ipc('query', '-T')
 
     def refuse(self, monitor=''):
         """No frame reaches this monitor, or every monitor works again (fail_commit.so)."""
@@ -98,7 +98,8 @@ class Stage(Session):
     def monitors(self, name, count):
         """SIGHUP takes the last monitor away, SIGUSR2 brings one."""
         self.signal(getattr(signal, name))
-        self.until(lambda: sum(m['enabled'] for m in self.query('-M', '--json')) == int(count), f'{count} monitors')
+        self.until(lambda: sum(m['connected'] for m in self.state().monitors.values()) +
+                   sum('mirror_of' in m for m in self.query('--perf')['monitors'].values()) == int(count), f'{count} monitors')
 
     def x(self, what):
         """The X server does nothing from 'stop' to 'go'."""
@@ -107,7 +108,7 @@ class Stage(Session):
 
     # --- what the clients say
     def settle(self):
-        """What shale did so far has arrived. Twice: Xwayland reads its display between two answers."""
+        """What shale did so far has arrived, and what a client did then too."""
         for _ in range(2):
             for client in [self.hand, *self.named.values()]:
                 if client.process.poll() is None:
@@ -137,10 +138,10 @@ class Stage(Session):
         """Each window has drawn at the size of its box; the client draws a width in steps of 8."""
         def drawn(w):
             edges = 0 if w['state'] == 'fullscreen' else 2 * self.border
-            width, height = (w['rectangle'][k] - edges for k in ('width', 'height'))
-            return (w['content_size']['width'], w['content_size']['height']) == (width & ~7, height)
+            width, height = (w['box'][k] - edges for k in ('width', 'height'))
+            return self.root(w['id'])['content_size'] == {'width': width & ~7, 'height': height}
         self.until(lambda: all(drawn(w) for w in self.windows().values() if w['visible']), lambda: 'the size of ' + str(
-            {name: (w['rectangle'], w['content_size']) for name, w in self.windows().items() if not drawn(w)}))
+            {name: (w['box'], self.root(w['id'])['content_size']) for name, w in self.windows().items() if not drawn(w)}))
 
     def forget(self):
         self.settle()
@@ -165,8 +166,8 @@ class Stage(Session):
 
     def in_buffer(self, monitor, x, y, w, h):
         """An area of the layout in the memory of the monitor."""
-        found = next(m for m in self.query('-M', '--json') if m['connector'] == monitor)
-        box, scale = found['rectangle'], found['scale']
+        found = next(m for m in self.state().monitors.values() if m['connector'] == monitor)
+        box, scale = found['box'], found['scale']
         x, y, w, h = ((round(n * scale)) for n in (x - box['x'], y - box['y'], w, h))
         width, height = round(box['width'] * scale), round(box['height'] * scale)
         return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
@@ -200,14 +201,14 @@ class Stage(Session):
                 getattr(self, word)(*args)
 
     def box(self, name, *want):
-        self.until(lambda: list(self.windows()[name]['rectangle'].values()) == [*map(int, want)],
-                   lambda: f'{name} at {want}, not {self.windows()[name]["rectangle"]}')
+        self.until(lambda: list(self.windows()[name]['box'].values()) == [*map(int, want)],
+                   lambda: f'{name} at {want}, not {self.windows()[name]["box"]}')
 
     def is_(self, name, key, want):
         self.until(lambda: str(self.windows()[name][key]) == want, lambda: f'{name} to be {key} {want}: {self.windows()[name]}')
 
     def flags(self, name, *want):
-        got = self.query('-T', '-n', self.windows()[name]['id'])['root']['flags']
+        got = self.windows()[name]['flags']
         assert got == list(want), f'{name} has the flags {got}, not {want}'
 
     def heard(self, name, *event):
@@ -230,9 +231,9 @@ class Stage(Session):
         """down, motion, up or cancel; the place is a window and a point in it."""
         if place:
             x, y = self.at(place[0], int(place[1]), int(place[2]))
-            monitor = next(m for m in self.query('-M', '--json') if m['enabled'] and
-                          0 <= x - m['rectangle']['x'] < m['rectangle']['width'])
-            box = monitor['rectangle']
+            monitor = next(m for m in self.state().monitors.values() if m['on'] and
+                          0 <= x - m['box']['x'] < m['box']['width'])
+            box = monitor['box']
             self.fake('panel', monitor['connector'])
             place = (x - box['x']) / box['width'], (y - box['y']) / box['height']
         self.fake('touch', what, finger, *place)

@@ -9,7 +9,6 @@ To count clicks that go to the wrong window, before and after a change: the part
 runs so many, SHALE_STACK_STOP=0.03 stops X in each of them until just after the click (22 ms and up to 0.03 s more).
 """
 import contextlib
-import json
 import os
 import random
 import re
@@ -49,7 +48,7 @@ def ipc(*args):
 
 
 def windows():
-    return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
+    return {w['title']: w for w in session.state().listed()}
 
 
 def spawn(name, presses=9, steps=(), late=False):
@@ -136,13 +135,13 @@ def swaps(rounds):
             stop_x(.022 + random.random() * STOP, server)
         ipc('node', nodes['P'], '-s', nodes['Q'])
         time.sleep(.02)
-        name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
+        name = next(n for n, w in windows().items() if w['box']['x'] == 0)
         got = still_click(clients)
         if got != [name]:
             wrong += 1
             stack = subprocess.check_output([session.env['X11_CLIENT_BIN'], 'stack'], env=session.env, text=True)
             print(f'FAIL: swap {i} of {rounds} (X stopped: {i >= rounds - 5}): the click at 300,300 went to {got}, not to {name}.',
-                  *(f'{n}: shale {windows()[n]["rectangle"]}, log {logs[n].read_text().splitlines()[-3:]}.' for n in clients),
+                  *(f'{n}: shale {windows()[n]["box"]}, log {logs[n].read_text().splitlines()[-3:]}.' for n in clients),
                   f'X ids {xids}, X order and boxes {stack.splitlines()}', file=sys.stderr)
     close(clients)
     print(f'swaps: {wrong} of {rounds} clicks went to the wrong window', file=sys.stderr)
@@ -232,7 +231,7 @@ def behind(dies=False):
     clients, good = {name: spawn(name) for name in 'PQ'}, True
 
     def click_at(name):
-        box = windows()[name]['rectangle']
+        box = windows()[name]['box']
         session.input(f"move {box['x'] + 50} {box['y'] + 50} {WIDTH} {HEIGHT}", settle=0)
         session.input('button 1', settle=0)
         session.input('button 0', settle=0)
@@ -318,7 +317,7 @@ def maximizes():
          'maximized-is', 'off', 'press'], 'Q')
 
     def box():
-        return tuple(windows()['Q2']['rectangle'].values())
+        return tuple(windows()['Q2']['box'].values())
     try:
         session.wait(lambda: 'Q2' in windows())  # it is after the requests
         tile = (640, 0, 640, 720)
@@ -358,7 +357,7 @@ def menu_gone():
 def place(name, x, y, width, height):
     """Makes the window a float with this content box."""
     ipc('node', nodes[name], '-t', 'floating')
-    box = windows()[name]['rectangle']
+    box = windows()[name]['box']
     ipc('node', nodes[name], '-v', x - box['x'], y - box['y'])
     ipc('node', nodes[name], '-z', 'right', width - box['width'], 0)
     ipc('node', nodes[name], '-z', 'bottom', 0, height - box['height'])
@@ -410,7 +409,7 @@ def step(rng):
     name = rng.choice(list(nodes))
     node = ('node', nodes[name])
     # hidden=off also shows a window of a hidden subspace, with an old buffer: not for this test.
-    shown = windows()[name]['subspace']['name'] == session.ipc('query', '-w', 'focused', '--subspaces').strip()
+    shown = windows()[name]['subspace']['name'] == session.state().focused('subspace')
     return rng.choice((
         (*node, '-f'), (*node, '-f'),
         (*node, '-v', rng.randrange(-200, 200), rng.randrange(-150, 150)),

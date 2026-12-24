@@ -53,7 +53,7 @@ def main():
             lines.update(changed)
             init = session.path/'config/shale/init.lua'
             init.write_text('config("animation.profile", "none")\n' + '\n'.join(filter(None, lines.values())))
-            session.ipc('query', '-M')
+            session.ipc('query', '-T')
             stream.catch_up()
             start = Stream(session)
             start.apply()
@@ -96,7 +96,7 @@ def main():
                                lambda: session.ipc('config', '-m', MONITOR, 'window_gap') == '8'),
             'a scale': (ipc('monitor', '--scale', '2'), lambda: monitor()['scale'] == 2),
             'a name': (ipc('monitor', '-n', 'mine'), lambda: monitor()['name'] == 'mine'),
-            'a workspace': (ipc('subspace', '-f', 'side'), lambda: session.ipc('query', '--subspaces', '-w', 'focused').strip() == 'side'),
+            'a workspace': (ipc('subspace', '-f', 'side'), lambda: session.state().focused('subspace') == 'side'),
             'a bind': (ipc('wm', '--bind', 'super+t', '--', 'mine'), lambda: binds()['super+t'] == 'mine'),
             'no bind': (ipc('wm', '--unbind', 'super+g'), lambda: 'super+g' not in binds()),
             'no rule': (ipc('rule', '-r', 'all'), lambda: 'calm-rule' not in session.ipc('rule', '-l')),
@@ -110,7 +110,7 @@ def main():
                 save(**dict.fromkeys(LINES))
                 save(**LINES)
                 enter()
-                session.ipc('query', '-M')
+                session.ipc('query', '-T')
                 stream.catch_up()
                 assert holds(), f'{name}: not there before the save'
                 patches = save(**changed)
@@ -134,7 +134,7 @@ def main():
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['5', '6'], values
         assert (monitor()['scale'], monitor()['name']) == (1.25, 'new'), monitor()
-        assert session.ipc('query', '--subspaces').split() == ['side', 'other']
+        assert session.state().names() == ['side', 'other']
         assert binds()['super+t'] == '/bin/sh -c file'
         assert 'state=tiled' in session.ipc('rule', '-l')
         # A dropped line goes to the default, but not over the value of a command.
@@ -142,7 +142,7 @@ def main():
         save(border=None, scoped=None, taken=None, rule=None, workspaces=None)
         values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
         assert values == ['9', '0'], values
-        assert session.ipc('query', '--subspaces').split() == list('1234567890')
+        assert session.state().names() == list('1234567890')
         assert 'super+t' not in binds() and 'calm-rule' not in session.ipc('rule', '-l')
 
         send.close()
@@ -156,9 +156,9 @@ def dropped_monitor_fields():
             line = f'monitor("{side}", {{{fields}}})\n' if fields else ''
             (session.path/'config/shale/init.lua').write_text(line)
             session.signal(signal.SIGUSR1)
-            for monitor in json.loads(session.ipc('query', '-M', '--json')):
+            for monitor in session.state().monitors.values():
                 if monitor['connector'] == 'HEADLESS-2':
-                    return {key: monitor[key] for key in ('name', 'scale', 'transform', 'mirror_of', 'rectangle')}
+                    return {key: monitor[key] for key in ('name', 'scale', 'transform', 'mirror_of', 'box')}
 
         start = save()
         lost = []
@@ -182,7 +182,7 @@ def dropped_monitor_fields():
         session.ipc('monitor', 'side', '-n', 'mine')
         session.ipc('monitor', 'mine', '--scale', '1.5', '--pos', '0,800')
         got = save()
-        assert (got['name'], got['scale'], got['rectangle']['y']) == ('mine', 1.5, 800), got
+        assert (got['name'], got['scale'], got['box']['y']) == ('mine', 1.5, 800), got
         assert got['transform'] == 'normal', got
 
 

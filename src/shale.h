@@ -61,7 +61,8 @@ struct shale_server {
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
-	bool hooks_off; /* --no-hooks */
+	bool hooks_off;	  /* --no-hooks */
+	bool check_model; /* SHALE_CHECK_MODEL=1: abort on a broken model after each command */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
 	struct wlr_session *session;
@@ -187,7 +188,6 @@ struct shale_server {
 	struct shale_rule_store rules;
 	bool private_rules; /* a rule has the option capture */
 	struct wl_event_source *private_timer;
-	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
 	struct shale_move_chord move_chord;
 	struct shale_overview overview;

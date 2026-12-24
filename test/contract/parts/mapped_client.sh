@@ -9,6 +9,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	) &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
-	"$SHALEC_BIN" query --windows | grep -q '"app_id":"StaleLogProbe"' ||
+	keyboard_on StaleLogProbe ||
 		fail "mapped_client: helper returned on a stale log before StaleLogProbe mapped"
 fi

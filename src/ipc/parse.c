@@ -738,32 +738,16 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 	memset(out, 0, sizeof(*out));
 	for (int i = 0; i < argc; i++) {
 		const char *a = argv[i];
-		if (flag_is(a, "-N", "--nodes")) {
-			out->nodes = true;
-		} else if (strcmp(a, "--subspaces") == 0) {
-			out->subspaces = true;
-		} else if (flag_is(a, "-M", "--monitors")) {
-			out->monitors = true;
-		} else if (flag_is(a, "-T", "--tree")) {
+		if (flag_is(a, "-T", "--tree")) {
 			out->tree = true;
-		} else if (flag_is(a, "-H", "--history")) {
-			out->history = true;
-		} else if (flag_is(a, "-S", "--stack")) {
-			out->stack = true;
-		} else if (strcmp(a, "--windows") == 0) {
-			out->windows = true;
 		} else if (strcmp(a, "--effects") == 0) {
 			out->effects = true;
 		} else if (strcmp(a, "--perf") == 0) {
 			out->perf = true;
 		} else if (strcmp(a, "--blur") == 0) {
 			out->blur = true;
-		} else if (flag_is(a, "-W", "--workspaces")) {
-			out->workspaces = true;
 		} else if (strcmp(a, "--devices") == 0) {
 			out->devices = true;
-		} else if (strcmp(a, "--json") == 0) {
-			out->json = true;
 		} else if (strcmp(a, "-m") == 0) {
 			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
 				return false;
@@ -793,13 +777,8 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 			return false;
 		}
 	}
-	if (!out->nodes && !out->subspaces && !out->monitors && !out->tree && !out->history &&
-	    !out->stack && !out->windows && !out->effects && !out->perf && !out->blur &&
-	    !out->workspaces && !out->devices) {
-		snprintf(err, errlen,
-			 "query requires at least one of "
-			 "-N/-M/-T/-H/-S/-W/--subspaces/--windows/--effects/--perf/"
-			 "--blur/--devices");
+	if (!out->tree && !out->effects && !out->perf && !out->blur && !out->devices) {
+		snprintf(err, errlen, "query requires one of -T/--devices/--effects/--perf/--blur");
 		return false;
 	}
 	return true;

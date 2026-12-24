@@ -61,7 +61,7 @@ reload_and_spawn() {
 	printf '%s\nconfig("scratchpad.profile_%s", [[echo "DISPLAY=${DISPLAY:-}" >%s]])\n' "$1" "$3" "$SPAWN_LOG" \
 		>"$XDG_CONFIG_HOME/shale/init.lua"
 	kill -USR1 "$SHALE_PID"
-	"$SHALEC_BIN" query -M >/dev/null || fail "reload: shale stopped answering"
+	"$SHALEC_BIN" query -T >/dev/null || fail "reload: shale stopped answering"
 	"$SHALEC_BIN" scratchpad toggle "$3" || fail "scratchpad toggle $3 failed"
 	wait_until "reload with '$1': no program" 5 grep -q . "$SPAWN_LOG"
 	grep -qx "DISPLAY=$2" "$SPAWN_LOG" || fail "reload with '$1': program saw $(cat "$SPAWN_LOG")"

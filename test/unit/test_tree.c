@@ -286,7 +286,6 @@ static void setup_no_monitor(struct shale_server *server) {
 	wl_list_init(&server->popups);
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->floating.entries);
-	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
 	shale_anim_profile_store_init(server);
 	shale_placement_init(server);

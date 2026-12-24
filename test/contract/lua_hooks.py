@@ -107,8 +107,8 @@ class Hooks:
 
     def lines(self):
         """What the hooks logged since the last call. A second command comes after the end of the turn."""
-        self.session.ipc('query', '-M')
-        self.session.ipc('query', '-M')
+        self.session.ipc('query', '-T')
+        self.session.ipc('query', '-T')
         lines = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.log.write_text('')
         return lines
@@ -186,7 +186,7 @@ def main():
                      lambda: session.ipc('overview', 'close')):
             step()
             calls = hooks.lines()
-            stream.do('query', '-M')
+            stream.do('query', '-T')
             assert calls
             for call in calls:
                 kind, new, old = call['kind'], call.get('new'), call.get('old')
@@ -234,7 +234,7 @@ def main():
             assert hooks.lines() == [title] * (title != 'never'), title
         errors = hooks.errors()
         assert len(errors) == 2 and 'three times in a row' in errors[1] and 'init.lua:' in errors[1], errors
-        stream.do('query', '-M')
+        stream.do('query', '-T')
         assert errors == stream.session['config']['errors'], stream.session
 
         # The windows of one change share the time: a loop costs 100 ms, not that for each window.

@@ -24,79 +24,38 @@ trap cleanup EXIT INT TERM
 
 shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=1 "$SHALE_BIN"
 
-out=$("$SHALEC_BIN" query -M)
-mon_count=$(printf '%s\n' "$out" | grep -c .)
-[ "$mon_count" -eq 2 ] || fail "expected 2 headless monitors, got $mon_count: $out"
-
 # docs/ipc.md §4 identity selector "<MAKE>:<MODEL>:<SERIAL>". Headless outputs have no
 # EDID, so they fall back to "unknown:unknown:<connector>", which is still distinct per
 # output. Only the selector for a connected monitor is tested here.
-mon_json=$("$SHALEC_BIN" query -M --json)
-identities=$(printf '%s' "$mon_json" | python3 -c '
-import json, sys
-for m in json.load(sys.stdin):
-	ident = m["identity"]
-	print("%s:%s:%s|%s" % (ident["make"], ident["model"], ident["serial"], m["connector"]))
-')
-first_identity=$(printf '%s\n' "$identities" | sed -n '1p' | cut -d'|' -f1)
-first_connector=$(printf '%s\n' "$identities" | sed -n '1p' | cut -d'|' -f2)
-second_identity=$(printf '%s\n' "$identities" | sed -n '2p' | cut -d'|' -f1)
-second_connector=$(printf '%s\n' "$identities" | sed -n '2p' | cut -d'|' -f2)
-[ -n "$first_identity" ] && [ -n "$second_identity" ] ||
-	fail "could not extract two monitor identities from query -M --json: $mon_json"
-[ "$first_identity" != "$second_identity" ] ||
-	fail "expected distinct identities for two headless monitors, got '$first_identity' twice"
-
-out=$("$SHALEC_BIN" query -m "$first_identity" -M --json)
-case "$out" in
-	*"\"connector\":\"$first_connector\""*) ;;
-	*) fail "query -m <identity selector> -M --json should resolve the matching monitor ($first_identity -> $first_connector), got '$out'" ;;
-esac
-out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
-case "$out" in
-	*"\"connector\":\"$second_connector\""*) ;;
-	*) fail "query -m <identity selector> -M --json should resolve the matching monitor ($second_identity -> $second_connector), got '$out'" ;;
-esac
+first_identity=unknown:unknown:HEADLESS-1
+second_identity=unknown:unknown:HEADLESS-2
+out=$(state 'print(*[m["identity"] for m in monitors])')
+[ "$out" = "$first_identity $second_identity" ] || fail "expected two monitors, got '$out'"
+for identity in "$second_identity" "$first_identity"; do
+	"$SHALEC_BIN" monitor -f "$identity" || fail "monitor -f $identity failed"
+	[ "$(focused monitor)" = "${identity##*:}" ] || fail "monitor -f $identity gave the focus to $(focused monitor)"
+done
 
 EXPECT_FAIL_CONTAINS="no such monitor"
-expect_fail "query -m <bogus identity selector> -N" "$SHALEC_BIN" query -m "nope:nope:nope" -N
+expect_fail "query -m <bogus identity selector> -T" "$SHALEC_BIN" query -m "nope:nope:nope" -T
 
 mm_lines='workspace("left", {"HEADLESS-1"}) workspace("move", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2", "any"})'
 workspaces "$mm_lines"
 "$SHALEC_BIN" monitor -f "$first_identity" || fail "monitor -f of the first monitor failed"
 "$SHALEC_BIN" subspace -f left || fail "subspace -f left before node tests failed"
+sides() { # the subspaces of each monitor
+	state 'print(*s.names("HEADLESS-1"), "/", *s.names("HEADLESS-2"))'
+}
 # A swap exchanges the windows. The subspaces stay on their monitors.
 "$SHALEC_BIN" subspace -s right || fail "subspace -s right failed"
-out=$("$SHALEC_BIN" query --subspaces)
-[ "$out" = "left
-move
-right" ] || fail "query --subspaces after cross-monitor subspace swap expected left/move/right, got '$out'"
+[ "$(sides)" = "left move / right" ] || fail "the subspaces after cross-monitor subspace swap expected left move / right, got '$(sides)'"
 "$SHALEC_BIN" subspace left -s right || fail "subspace -s restore failed"
 "$SHALEC_BIN" subspace -f left || fail "subspace -f left after the swaps failed"
-out=$("$SHALEC_BIN" query --subspaces)
-[ "$out" = "left
-move
-right" ] || fail "query --subspaces after cross-monitor subspace swap restore expected left/move/right, got '$out'"
+[ "$(sides)" = "left move / right" ] || fail "the subspaces after cross-monitor subspace swap restore expected left move / right, got '$(sides)'"
 # The same by the number of the monitor, as the bind in docs/ipc.md.
 "$SHALEC_BIN" subspace '^2/right' -s '^1/left' || fail "subspace ^2/right -s ^1/left failed"
 "$SHALEC_BIN" subspace '^1/left' -s '^2/right' || fail "subspace ^1/left -s ^2/right failed"
 "$SHALEC_BIN" subspace -f left || fail "subspace -f left after the swap by number failed"
-out=$("$SHALEC_BIN" query -m focused --subspaces)
-[ "$out" = "left
-move" ] || fail "query -m focused --subspaces expected left/move, got '$out'"
-out=$("$SHALEC_BIN" query -m next --subspaces)
-[ "$out" = "right" ] || fail "query -m next --subspaces expected right, got '$out'"
-out=$("$SHALEC_BIN" query -w right --subspaces)
-[ "$out" = "right" ] || fail "query -w right --subspaces expected right, got '$out'"
-out=$("$SHALEC_BIN" query -m focused -M)
-left_mon="$out"
-left_mon_count=$(printf '%s\n' "$left_mon" | grep -c .)
-[ "$left_mon_count" -eq 1 ] || fail "query -m focused -M expected one monitor, got '$left_mon'"
-out=$("$SHALEC_BIN" query -w right -M)
-right_mon="$out"
-right_mon_count=$(printf '%s\n' "$right_mon" | grep -c .)
-[ "$right_mon_count" -eq 1 ] || fail "query -w right -M expected one monitor, got '$right_mon'"
-[ "$left_mon" != "$right_mon" ] || fail "query -w right -M should resolve the other monitor, got '$right_mon'"
 
 SHALE_HEADLESS_APP_ID=MonFollow "$SHALEC_BIN" rule -a MonFollow monitor=next follow=on \
 	|| fail "rule -a MonFollow monitor=next follow=on failed"
@@ -243,10 +202,7 @@ esac
 
 # shale-l8mv: a change shows at once on a monitor without the focus.
 sizes() { # of the two windows there
-	"$SHALEC_BIN" query --windows | python3 -c '
-import json, sys
-print(*sorted("%dx%d" % (w["rectangle"]["width"], w["rectangle"]["height"]) for w in json.load(sys.stdin)))
-'
+	state 'print(*sorted("%dx%d" % (w["box"]["width"], w["box"]["height"]) for w in windows))'
 }
 start=$(sizes)
 "$SHALEC_BIN" config window_gap 40 || fail "config window_gap 40 failed"
@@ -274,16 +230,14 @@ esac
 
 # shale-jf1n: a reload shows what was shown. When that workspace goes, the one before is shown.
 nid_shows() { # FOCUSED
-	"$SHALEC_BIN" query --windows | python3 -c '
-import json, sys
-w = next(w for w in json.load(sys.stdin) if w["id"] == sys.argv[1])
-sys.exit(not (w["visible"] and str(w["focused"]) == sys.argv[2]))
-' "$nid" "$1"
+	state '
+w = s.windows[str(int(args[0], 16))]
+assert w["visible"] and str(w["id"] == s.focus["window"]) == args[1], w' "$nid" "$1"
 }
 "$SHALEC_BIN" node "$nid" -w move || fail "node -w move before the reload failed"
 "$SHALEC_BIN" subspace -f move || fail "subspace -f move before the reload failed"
 workspaces "$mm_lines"
-[ "$("$SHALEC_BIN" query --subspaces -w focused)" = move ] && nid_shows True ||
+[ "$(focused subspace)" = move ] && nid_shows True ||
 	fail "a reload changed the subspace that the monitor shows"
 for focused in True False; do
 	[ "$focused" = True ] && state=tiled || state=floating
@@ -301,33 +255,21 @@ done
 
 "$SHALEC_BIN" monitor "$second_identity" --pos 222,111 \
 	|| fail "targeted monitor position failed"
-out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
-case "$out" in
-	*'"rectangle":{"x":222,"y":111'*) ;;
-	*) fail "targeted output configuration hit the wrong monitor: '$out'" ;;
-esac
-
 # wlroots re-places the auto-positioned first output; its monitor rect must follow (shale-60v).
-"$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-a, b = (m["rectangle"] for m in json.load(sys.stdin))
-apart = (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or
-         a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
-sys.exit(0 if apart else "monitor rects overlap: %s %s" % (a, b))
-' || fail "auto-positioned monitor kept a stale rect after a fixed position"
+state '
+a, b = (m["box"] for m in sorted(monitors, key=lambda m: m["connector"]))
+assert (b["x"], b["y"]) == (222, 111), b
+assert (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or
+        a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"]), (a, b)
+' || fail "the monitors after a fixed position of the second one"
 
 "$SHALEC_BIN" monitor "$second_identity" --enabled false \
 	|| fail "disabling non-final output by identity failed"
-out=$("$SHALEC_BIN" query -M)
-[ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] \
-	|| fail "expected one live monitor after disable, got '$out'"
+monitor_count_is 1 || fail "expected one live monitor after disable, got $(monitor_count)"
 "$SHALEC_BIN" monitor "$second_identity" --enabled true --transform 180 \
 	|| fail "re-enabling disabled output by identity failed"
-out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
-case "$out" in
-	*'"transform":"180"'*'"enabled":true'*) ;;
-	*) fail "re-enabled output did not report configured state: '$out'" ;;
-esac
+state 'assert [m["transform"] for m in monitors if m["connector"] == "HEADLESS-2"] == ["180"], s.monitors' ||
+	fail "re-enabled output did not report configured state"
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
@@ -338,12 +280,10 @@ SHALE_PID=""
 # shale-y9w.3.1: a dock gives its monitors other connectors after a replug. Two monitors of one model
 # leave and swap connectors; each takes back its subspace, window and focus. The line of S1 names only that one.
 FAKE_EDID="$XDG_RUNTIME_DIR/edid"
-plugged_are() { # each SERIAL@CONNECTOR with an output; a parked monitor has none
-	"$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-got = sorted(m["identity"]["serial"] + "@" + m["connector"] for m in json.load(sys.stdin) if m["enabled"])
-assert got == sorted(sys.argv[1:]), got
-' "$@"
+plugged_are() { # each SERIAL@CONNECTOR that is connected
+	state '
+got = sorted(m["identity"].split(":")[2] + "@" + m["connector"] for m in monitors)
+assert got == sorted(args), got' "$@"
 }
 plug_as() { # CONNECTOR SERIAL
 	echo "$1 DEL U2720Q $2" >"$FAKE_EDID"
@@ -379,7 +319,7 @@ for back in "DP-4 S1" "DP-3 S2"; do
 	serial=${back#* }
 	"$SHALEC_BIN" monitor -f "${back% *}" || fail "monitor -f ${back% *} after the replug failed"
 	wait_until "the window of $serial has no focus on ${back% *} after the replug" 3 keyboard_on "Dock$serial"
-	out=$("$SHALEC_BIN" query --subspaces -w focused)
+	out=$(focused subspace)
 	[ "$out" = "work-$serial" ] || fail "${back% *} shows subspace '$out' after the replug, not work-$serial"
 done
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"

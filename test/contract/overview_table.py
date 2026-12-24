@@ -41,7 +41,7 @@ def check_cards(stage):
 def misplaced(stage):
     panels, cards = stage.panels(), stage.cards()
     for window, box in cards.items():
-        panel, real = panels[stage.home(window)], dict(stage.windows()[window]['rectangle'])
+        panel, real = panels[stage.home(window)], dict(stage.windows()[window]['box'])
         real['x'] -= WIDTH if stage.home(window)[0] == 'b' else 0
         scale = panel['width'] / WIDTH
         want = (panel['x'] + real['x'] * scale, panel['y'] + real['y'] * scale, real['width'] * scale, real['height'] * scale)
@@ -103,7 +103,7 @@ def check_workspaces(stage, vertical, monitors, empty):
     assert stage.home('w3') == 'a2', 'it moved before the button was up'
     stage.release()
     stage.until(lambda: stage.home('w3') == 'a1', lambda: f'w3 on a1, not {stage.home("w3")}')
-    stage.until(lambda: all(near(stage.windows()[w]['rectangle']['width'], WIDTH / 2, 1) for w in ('w2', 'w3')), 'room for w3')
+    stage.until(lambda: all(near(stage.windows()[w]['box']['width'], WIDTH / 2, 1) for w in ('w2', 'w3')), 'room for w3')
     stage.wait(lambda: stage.panels()['a1']['x'] <= stage.cards()['w3']['x'], 'the card on a1')
     check_cards(stage)
     assert stage.shown() == ['a2'] and stage.stream.overview, 'the drop changed what is shown'

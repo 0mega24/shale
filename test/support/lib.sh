@@ -54,8 +54,25 @@ wait_for_mapped_client() {
 	}
 }
 
+# state <python> [arg...]: runs it with the state of shale: `s` is a Stream (test/support/stream.py), `windows` are its
+# windows outside the scratchpad, `monitors` its connected monitors from left to right, and `args` the arguments.
+state() {
+	PYTHONPATH="$SCRIPT_DIR/../support" python3 -c '
+import os, pathlib, stream, sys, types
+s = stream.Stream(types.SimpleNamespace(path=pathlib.Path(os.environ["XDG_RUNTIME_DIR"])))
+s.apply()
+windows, args = s.listed(), sys.argv[2:]
+monitors = sorted((m for m in s.monitors.values() if m["connected"]), key=lambda m: m["box"]["x"])
+exec(sys.argv[1])' "$@"
+}
+
+# focused <monitor|subspace>: its name. focused window: the id.
+focused() {
+	state 'print(s.focus["window"] if args[0] == "window" else s.focused(args[0]))' "$1"
+}
+
 monitor_count() {
-	printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .
+	state 'print(len(monitors))'
 }
 
 monitor_count_is() {
@@ -90,12 +107,9 @@ windowed_count_is() {
 # keyboard_on <app_id|none>: the only focused window is this one and it is visible, or no window
 # has focus.
 keyboard_on() {
-	"$SHALEC_BIN" query --windows | WANT="$1" python3 -c '
-import json, os, sys
-got = [(w["app_id"], w["visible"]) for w in json.load(sys.stdin) if w["focused"]]
-want = os.environ["WANT"]
-assert got == ([] if want == "none" else [(want, True)]), (want, got)
-'
+	state '
+got = [(w["app_id"], w["visible"]) for w in windows if w["focused"]]
+assert got == ([] if args[0] == "none" else [(args[0], True)]), got' "$1"
 }
 
 node_gone() {
@@ -110,20 +124,15 @@ count_matches() {
 # focus_valid: the focused monitor has an output, and the keyboard is on a window it shows, or on
 # none when it shows none. With no output at all, no window has focus.
 focus_valid() {
-	"$SHALEC_BIN" query -M --json >"$XDG_RUNTIME_DIR/fv_monitors.json" &&
-		"$SHALEC_BIN" query --windows | FV_MON="$("$SHALEC_BIN" query -M -m focused)" python3 -c '
-import json, os, sys
-mon = os.environ["FV_MON"]
-live = [m["name"] for m in json.load(open(sys.argv[1])) if m["enabled"]]
-wins = json.load(sys.stdin)
-focused = [w for w in wins if w["focused"]]
-shown = [w for w in wins if w["visible"] and w["monitor"]["name"] == mon]
-if live:
-    assert mon in live, (mon, live)
-    assert len(focused) == (1 if shown else 0) and all(w in shown for w in focused), (mon, wins)
+	state '
+mon = s.focused("monitor")
+focused = [w for w in windows if w["focused"]]
+shown = [w for w in windows if w["visible"] and w["monitor"]["name"] == mon]
+if monitors:
+    assert mon in [m["name"] for m in monitors], (mon, monitors)
+    assert len(focused) == (1 if shown else 0) and all(w in shown for w in focused), (mon, windows)
 else:
-    assert not focused, focused
-' "$XDG_RUNTIME_DIR/fv_monitors.json"
+    assert not focused, focused'
 }
 
 # workspaces <lua>: init.lua is only this from now on. The outputs are HEADLESS-1, -2 and so on.
@@ -131,16 +140,12 @@ workspaces() {
 	mkdir -p "$XDG_CONFIG_HOME/shale"
 	printf '%s\n' "$1" >"$XDG_CONFIG_HOME/shale/init.lua"
 	kill -USR1 "$SHALE_PID"
-	"$SHALEC_BIN" query -M >/dev/null || fail "workspaces: no answer after the reload"
+	"$SHALEC_BIN" query -T >/dev/null || fail "workspaces: no answer after the reload"
 	[ -z "$(config_errors)" ] || fail "workspaces: $(config_errors)"
 }
 
 config_errors() {
-	PYTHONPATH="$SCRIPT_DIR/../support" python3 -c '
-import os, pathlib, stream, types
-state = stream.Stream(types.SimpleNamespace(path=pathlib.Path(os.environ["XDG_RUNTIME_DIR"])))
-state.apply()
-print(*state.session["config"]["errors"])'
+	state 'print(*s.session["config"]["errors"])'
 }
 
 # Headless hotplug: SIGUSR2 adds an output, SIGHUP removes the newest one (src/main.c).
@@ -160,7 +165,7 @@ remove_monitor() {
 
 # Extracts the hex ids of windowed (client != null) leaves from a query -T JSON blob.
 # Each chunk split on "{"id": holds only that node's own fields, so the grep cannot
-# match a child's "rectangle". Unlike `query -N`, empty receptacles are skipped.
+# match a child's "rectangle". Empty receptacles are skipped.
 window_ids_of() {
 	printf '%s' "$1" | sed 's/{"id":"/\n{"id":"/g' |
 		grep '"type":"leaf"' | grep -v '"client":null' |
@@ -174,7 +179,7 @@ shale_env() {
 	XDG_RUNTIME_DIR="$(mktemp -d)"
 	export XDG_RUNTIME_DIR
 	export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-	SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+	SOCKET="$XDG_RUNTIME_DIR/shale-stream"
 	SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
 	SHALE_PID=""
 }

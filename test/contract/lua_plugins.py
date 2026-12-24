@@ -62,8 +62,7 @@ def broken():
             wrong.append(f'{name}: {got}')
         if keys(session) != {'F1', 'F3'}:
             wrong.append(f'{name}: the binds are {keys(session)}')
-        connection, _, answer = session.connect('lua', 'bad')
-        connection.close()
+        answer = session.refused('lua', 'bad')
         if answer != "no command 'bad': no command() in the config":
             wrong.append(f'{name}: {answer}')
 
@@ -115,9 +114,9 @@ def smart_gaps():
     """contrib/plugins/smart_gaps."""
     with with_plugins('plugin("smart_gaps", {gap = 20})\n') as session:
         def boxes():
-            session.ipc('query', '-M')  # the hook runs at the end of a turn
-            return sorted((w['rectangle']['x'], w['rectangle']['width'])
-                          for w in session.query('--windows'))
+            session.ipc('query', '-T')  # the hook runs at the end of a turn
+            return sorted((w['box']['x'], w['box']['width'])
+                          for w in session.state().listed())
         client = session.client()
         client('open', 'one')
         alone = boxes()
@@ -161,7 +160,7 @@ def focus():
             while ended() == before:  # no event tells of a file
                 assert time.monotonic() < last, 'nothing tells of the end'
                 time.sleep(0.01)
-            session.ipc('query', '-M')  # the stream has it before this answer
+            session.ipc('query', '-T')  # the stream has it before this answer
             session.poll()
 
         def edit():
@@ -207,9 +206,8 @@ def focus():
         session.wait(lambda: stream.session['config']['loads'] > loads, 'the reload')
         time.sleep(0.1)  # the plugin looks 10 ms after it
         assert state() == (home, 'work', 0.3), 'a reload brought an old value back'
-        connection, status, answer = session.connect('lua', 'focus', 'long')
-        connection.close()
-        assert status and 'focus takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
+        answer = session.refused('lua', 'focus', 'long')
+        assert 'focus takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
         assert state()[2] == 0.3, state()
 
 

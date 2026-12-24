@@ -1,4 +1,5 @@
 """Isolated compositor, input and capture helpers; never use the outer display."""
+import json
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
+
+from stream import Stream
 
 
 # Meson ends a test with SIGTERM: leave through __exit__, which stops the programs.
@@ -31,7 +35,8 @@ def headless_env(runtime, **extra):
     env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(Path(runtime, 'config')),
                WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless', WLR_RENDERER='gles2',
                WLR_LIBINPUT_NO_DEVICES='1', SHALE_CHECK_MODEL='1')
-    env.pop('DISPLAY', None)
+    for name in ('DISPLAY', 'SHALE_STREAM'):
+        env.pop(name, None)
     env.update(extra)
     return env
 
@@ -44,10 +49,18 @@ def write_config(env, text):
     return path
 
 
+def read_state(env):
+    """The state of the shale of this environment."""
+    stream = Stream(SimpleNamespace(path=Path(env['XDG_RUNTIME_DIR'])))
+    stream.apply()
+    stream.close()
+    return stream
+
+
 def wait_answer(env):
     """Wait until shale answers. After its start it draws the first frames, which takes seconds with the
     software renderer on a busy machine, and a client that starts then uses up its own timeout (shale-rzt)."""
-    subprocess.run([env['SHALEC_BIN'], 'query', '-M'], env=env, check=True, stdout=subprocess.DEVNULL, timeout=20)
+    subprocess.run([env['SHALEC_BIN'], 'query', '-T'], env=env, check=True, stdout=subprocess.DEVNULL, timeout=20)
 
 
 def start_shale(env, log, args=()):
@@ -57,9 +70,9 @@ def start_shale(env, log, args=()):
                                   stdout=stream, stderr=subprocess.STDOUT)
     def up():
         assert server.poll() is None, Path(log).read_text()[-4000:]
-        return Path(env['XDG_RUNTIME_DIR'], 'shale-socket').exists()
+        return Path(env['XDG_RUNTIME_DIR'], 'shale-stream').exists()
     try:
-        wait_until(up, 10, 'shale-socket')
+        wait_until(up, 10, 'shale-stream')
         wait_answer(env)
     except BaseException:
         server.kill()
@@ -146,7 +159,7 @@ class DesktopSession:
         assert select.select([bus.stdout], [], [], 5)[0]
         self.env['DBUS_SESSION_BUS_ADDRESS'] = bus.stdout.readline().strip()
         self.compositor, log = self.start([self.env['SHALE_BIN']], 'compositor')
-        self.wait(lambda: (self.path/'shale-socket').exists() and re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text()))
+        self.wait(lambda: (self.path/'shale-stream').exists() and re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text()))
         self.env['DISPLAY'] = re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text())[1]
         wait_answer(self.env)
         if self.input_first:
@@ -166,8 +179,15 @@ class DesktopSession:
         assert self.driver.stdout.readline().strip()=='done '+command
         time.sleep(settle)  # injected input has no completion signal; 0 when the caller waits on a result
 
-    def ipc(self, *args):
-        return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env, text=True)
+    def ipc(self, *args, extra=None):
+        return subprocess.check_output([self.env['SHALEC_BIN'], *map(str, args)], env=self.env | (extra or {}), text=True)
+
+    def state(self):
+        return read_state(self.env)
+
+    def root(self, window):
+        """What `query -T` has of a window, which is more than the stream."""
+        return json.loads(self.ipc('query', '-T', '-n', window))['root']
 
     def capture(self, name):
         """The whole desktop as a Pillow RGB image; the frame is kept as name.ppm."""

@@ -315,7 +315,7 @@ def moves():
         time.sleep(1.4)  # the end of the open has no sign
         stage.ipc('overview', 'select', stage.windows()['w4']['id'])
         stage.settle()
-        home = stage.windows()['w4']['rectangle']
+        home = stage.windows()['w4']['box']
         stage.key(28)
         end, seen = time.monotonic() + 1.0, []
         while time.monotonic() < end:
@@ -403,7 +403,7 @@ def band():
             stage.start('wall')('layer', 'wall', 'background', '0')
             stage.overview()
             stage.wait(lambda: 'w2' in stage.cards(), 'the cards')
-            boxes = stage.cards() if extra else {name: window['rectangle'] for name, window in stage.windows().items()}
+            boxes = stage.cards() if extra else {name: window['box'] for name, window in stage.windows().items()}
             private, box = boxes['w1'], boxes['w2']
             y = box['y'] + box['height'] // 2 if extra else 8
             step = 1 if box['x'] > private['x'] else -1

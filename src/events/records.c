@@ -77,6 +77,18 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 	}
 }
 
+/* The monitor whose picture the output of this port shows, 0 for none. */
+static uint32_t mirrored_monitor(const struct shale_server *server, const char *connector) {
+	const struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->mirror_source != NULL && output->mirror_source->monitor != NULL &&
+		    strcmp(output->wlr_output->name, connector) == 0) {
+			return output->mirror_source->monitor->id;
+		}
+	}
+	return 0;
+}
+
 static void collect_monitors(struct shale_server *server, const struct shale_records *was,
 			     struct shale_records *now) {
 	const struct shale_monitor *primary = shale_primary_monitor(server);
@@ -108,6 +120,7 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 			r->vrr = shale_vrr_get_state(m->output);
 			continue;
 		}
+		r->mirror_of = mirrored_monitor(server, m->connector);
 		const struct shale_monitor_record *old = was->rows;
 		for (size_t i = 0; i < was->count; i++) {
 			if (old[i].head.id == m->id) {
@@ -123,9 +136,15 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 static void collect_workspaces(struct shale_server *server, const struct shale_records *was,
 			       struct shale_records *now) {
 	(void)was;
-	shale_for_each(struct shale_workspace, workspace, &server->model.workspaces) {
-		struct shale_workspace_record *r = shale_records_add(now, workspace->id);
-		r->name = workspace->name;
+	struct shale_subspace *d;
+	wl_list_for_each(d, &server->subspaces, line) {
+		uint32_t id = shale_subspace_workspace(server, d);
+		size_t next = 0;
+		if (shale_records_find(now, id, &next) == NULL) {
+			struct shale_workspace_record *r = shale_records_add(now, id);
+			r->order = (uint32_t)now->count - 1;
+			r->name = d->name;
+		}
 	}
 }
 
@@ -299,22 +318,17 @@ static const struct ipc_name modes[] = {
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
 static const struct shale_record_field monitor_fields[] = {
-    FIELD(monitor, identity, TEXT),
-    FIELD(monitor, connector, TEXT),
-    FIELD(monitor, name, TEXT),
-    FIELD(monitor, stack, IDS),
-    FIELD(monitor, connected, BOOL),
-    FIELD(monitor, on, BOOL),
-    FIELD(monitor, primary, BOOL),
-    FIELD(monitor, box, BOX),
-    FIELD(monitor, area, BOX),
-    FIELD(monitor, scale, SCALE),
-    FIELD(monitor, transform, TRANSFORM),
-    FIELD(monitor, vrr, VRR),
-    FIELD(monitor, zoom, SCALE),
+    FIELD(monitor, identity, TEXT),  FIELD(monitor, connector, TEXT),
+    FIELD(monitor, name, TEXT),	     FIELD(monitor, stack, IDS),
+    FIELD(monitor, connected, BOOL), FIELD(monitor, mirror_of, ID),
+    FIELD(monitor, on, BOOL),	     FIELD(monitor, primary, BOOL),
+    FIELD(monitor, box, BOX),	     FIELD(monitor, area, BOX),
+    FIELD(monitor, scale, SCALE),    FIELD(monitor, transform, TRANSFORM),
+    FIELD(monitor, vrr, VRR),	     FIELD(monitor, zoom, SCALE),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),
+    FIELD(workspace, order, NUMBER),
 };
 static const struct shale_record_field subspace_fields[] = {
     FIELD(subspace, name, TEXT),

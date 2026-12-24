@@ -69,7 +69,7 @@ class Mirror(Stage):
     frames = 0
 
     def all(self):
-        return {m['connector']: m for m in self.query('-M', '--json')}
+        return self.query('--perf')['monitors']
 
     def draws(self):
         """The mirror draws a new frame of its source."""
@@ -102,8 +102,7 @@ class Mirror(Stage):
         self.signal(signal.SIGUSR1)
 
     def gone(self):
-        monitor = self.all().get('HEADLESS-2')  # one that is off stays while a subspace waits for it
-        assert not (monitor and monitor['id'] and monitor['enabled']), monitor
+        assert all(m['connector'] != 'HEADLESS-2' or not m['connected'] for m in self.state().monitors.values()), self.stream.monitors
 
     def refused(self, *args):
         try:
@@ -113,12 +112,19 @@ class Mirror(Stage):
         raise AssertionError(f'{args} is no error')
 
     def says(self):
-        found = sorted(self.all().values(), key=lambda m: m['connector'])
-        assert self.ipc('query', '-M').split() == [m['name'] for m in found if m['id'] is not None], found
-        names = {m['connector']: m['name'] for m in found}
-        text = ' '.join('*' * m['primary'] + m['name'] + (('~' if m.get('mirror_region') else '=') + names[m['mirror_of']] if m['mirror_of'] else '') +
-                        ('' if m['mirror_of'] and not m.get('mirror_region') else '@{x},{y}'.format(**m['rectangle'])) for m in found)
         state = self.state()
+        found = {m['connector']: m for m in state.monitors.values()}
+        text = []
+        for connector, output in sorted(self.all().items()):
+            monitor, source = found.get(connector), output.get('mirror_of')
+            if source:
+                part = output['mirror_region']
+                text.append(connector + ('~' if part else '=') + found[source]['name'] + ('@{x},{y}'.format(**part) if part else ''))
+                assert not monitor or not monitor['connected'] and monitor['mirror_of'] == found[source]['id'], (monitor, output)
+            elif monitor and monitor['connected']:
+                text.append('*' * monitor['primary'] + monitor['name'] + '@{x},{y}'.format(**monitor['box']))
+                assert monitor['mirror_of'] is None, monitor
+        text = ' '.join(text)
         for window in state.windows.values():
             spaces = sorted((s for s in state.subspaces.values() if s['monitor'] == window['monitor']), key=lambda s: s['order'])
             text += f', a on {state.monitors[str(window["monitor"])]["name"]}: ' + ' '.join(

@@ -24,24 +24,14 @@ workspace("gamma", {"HEADLESS-3"}) workspace("gamma-extra", {"HEADLESS-3"})
 EOF
 shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=2 "$SHALE_BIN"
 
-out=$("$SHALEC_BIN" query -M)
-mon_count=$(printf '%s\n' "$out" | grep -c .)
-[ "$mon_count" -eq 3 ] || fail "expected 3 headless monitors, got $mon_count: $out"
-third=$(printf '%s\n' "$out" | sed -n 3p)
-focused=$("$SHALEC_BIN" query -M -m focused)
-[ "$focused" = "$third" ] || fail "startup focus expected primary $third, got '$focused'"
-"$SHALEC_BIN" monitor -f "$(printf '%s\n' "$out" | sed -n 1p)" || fail "monitor -f first failed"
-
-"$SHALEC_BIN" monitor -f next || fail "monitor -f next to second monitor failed"
-"$SHALEC_BIN" monitor -f next || fail "monitor -f next to third monitor failed"
-
-out=$("$SHALEC_BIN" query -m focused --subspaces)
-[ "$out" = "gamma
-gamma-extra" ] || fail "third monitor subspace ring expected gamma/gamma-extra, got '$out'"
-out=$("$SHALEC_BIN" query -m prev --subspaces)
-[ "$out" = "beta" ] || fail "second monitor subspace ring expected beta, got '$out'"
-out=$("$SHALEC_BIN" query -m next --subspaces)
-[ "$out" = "alpha" ] || fail "wrapped first monitor subspace ring expected alpha, got '$out'"
+monitor_count_is 3 || fail "expected 3 headless monitors, got $(monitor_count)"
+[ "$(focused monitor)" = HEADLESS-3 ] || fail "startup focus expected primary HEADLESS-3, got '$(focused monitor)'"
+"$SHALEC_BIN" monitor -f HEADLESS-1 || fail "monitor -f first failed"
+for row in "next HEADLESS-2 beta" "next HEADLESS-3 gamma gamma-extra" "next HEADLESS-1 alpha" "prev HEADLESS-3 gamma gamma-extra"; do
+	"$SHALEC_BIN" monitor -f "${row%% *}" || fail "monitor -f ${row%% *} failed"
+	out=$(state 'print(s.focused("monitor"), *s.names(s.focused("monitor")))')
+	[ "$out" = "${row#* }" ] || fail "monitor -f ${row%% *} expected '${row#* }', got '$out'"
+done
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

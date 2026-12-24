@@ -37,14 +37,14 @@ def draw(name, scale, folder):
     # Each frame is a whole one: live blur depends a little on the parts that were drawn before.
     with Session(config, WLR_HEADLESS_OUTPUTS='1', SHALE_CHECK_MODEL='0', WLR_SCENE_DEBUG_DAMAGE='rerender') as session:
         session.ipc('monitor', 'HEADLESS-1', '--mode', f'{WIDTH}x{HEIGHT}@60', '--scale', str(scale))
-        assert session.query('-M', '--json')[0]['scale'] == scale
+        assert next(iter(session.state().monitors.values()))['scale'] == scale
         client = session.client()
         names = [f'w{i}' for i in range(8)] + ['top', 'over']
         for window in names:
             client('open', window)
 
         def windows():
-            return {w['app_id']: w for w in session.query('--windows')}
+            return {w['app_id']: w for w in session.state().listed()}
         session.wait(lambda: len(windows()) == len(names), 'the windows')
         client('blink', 'w0')  # a white cursor
         session.ipc('node', windows()['w0']['id'], '-f')

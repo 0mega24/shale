@@ -30,7 +30,7 @@ With a prefix other than `/usr` and `/usr/local`, link these files to where thei
 
 1. `shale-session` puts its own folder first on `PATH`, sets the desktop name `shale`, starts a D-Bus session if there is
    none, and logs to `~/.local/state/shale/shale.log` unless `-l` or `SHALE_LOG_FILE` names another file.
-2. Shale makes its sockets, then gives the display variables to D-Bus and the systemd user manager. Do not repeat this in
+2. Shale makes its socket, then gives the display variables to D-Bus and the systemd user manager. Do not repeat this in
    `autostart()`.
 3. With systemd it stops the units of an earlier session and starts `shale-session.target`, which brings
    `graphical-session.target`.

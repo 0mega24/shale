@@ -154,7 +154,7 @@ blur_back() {
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled false failed"
 blur_back "bottom layer without blur" config blur.enabled true
 # A floating window blurs live only over another window.
-win=$("$SHALEC_BIN" query -N -n focused)
+win=$(focused window)
 "$SHALEC_BIN" node -t floating || fail "node -t floating failed"
 SHALE_HEADLESS_APP_ID=blur-below "$HEADLESS_CLIENT_BIN" >"$XDG_RUNTIME_DIR/below.log" 2>&1 &
 BELOW_PID=$!

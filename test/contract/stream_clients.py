@@ -139,7 +139,7 @@ class Walk:
         self.session.wait(done, 'the answers')
         for watcher in self.watchers:
             self.session.unwatch(watcher.socket)
-        self.session.query('--windows')
+        self.session.state().listed()
         fresh = Stream(self.session)
         fresh.apply()
         for watcher in self.watchers:
@@ -175,7 +175,7 @@ def main():
     with Session('workspace("one", {"any"}) workspace("two", {"any"})', ASAN_OPTIONS=options,
                  LSAN_OPTIONS='exitcode=0') as session:
         walk = Walk(session, rng)
-        assert session.ipc('query', '--subspaces').split() == ['one', 'two']
+        assert session.state().names() == ['one', 'two']
         before = sockets(session)
         try:
             for _ in range(3):
@@ -192,7 +192,7 @@ def main():
                 end = time.monotonic() + HANG
                 while sockets(session) > before:  # no event tells that shale closed one
                     assert time.monotonic() < end, f'{before} sockets, not {sockets(session)}'
-                    session.ipc('query', '-M')
+                    session.ipc('query', '-T')
         except BaseException:
             print(f'seed {SEED}, step {len(done)}: {done[-20:]}', file=sys.stderr)
             print(*(file.read_text() for file in folder.glob('leaks.*')), file=sys.stderr)  # why shale ended

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -8,7 +9,7 @@
 #include <unistd.h>
 
 #include "events.h"
-#include "ipc/socket_path.h"
+#include "socket_path.h"
 
 static bool unix_addr(struct sockaddr_un *addr, const char *path) {
 	*addr = (struct sockaddr_un){.sun_family = AF_UNIX};
@@ -53,11 +54,15 @@ static bool listen_at(int fd, const char *path) {
 	return true;
 }
 
-int shale_socket_listen(const char *name, char *path, size_t path_size) {
-	snprintf(path, path_size, "%s/%s", ipc_runtime_dir(), name);
+int shale_stream_listen(char *path, size_t path_size) {
+	const char *folder = getenv("XDG_RUNTIME_DIR");
+	if (folder == NULL) {
+		return -1;
+	}
+	snprintf(path, path_size, "%s/%s", folder, STREAM_SOCKET_NAME);
 	/* Another shale (a nested 'make run') owns the default path: never take it. */
 	if (socket_answers(path)) {
-		snprintf(path, path_size, "%s/%s-%d", ipc_runtime_dir(), name, (int)getpid());
+		snprintf(path, path_size, "%s/%s-%d", folder, STREAM_SOCKET_NAME, (int)getpid());
 	}
 	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 	if (fd >= 0 && !listen_at(fd, path)) {

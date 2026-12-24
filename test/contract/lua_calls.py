@@ -61,12 +61,11 @@ ANSWERS = [
     (['words'], '0:'),
     (['words', 'one word', '', 'é', '-f'], '4:one word||é|-f'),
     (['words', *'x' * 62], '62:' + '|'.join('x' * 62)),
-    (['words', *'x' * 63], '!too many arguments'),
+    (['words', *'x' * 63], '!args must be a list of 1 to 64 texts'),
     (['nothing'], ''),
     (['table'], "!command('table') returned a table, not a text"),
     (['zero'], "!command('zero') returned a text with a zero byte"),
-    (['big', '1048576'], 'x' * 1048576),
-    (['big', '1048577'], '!response too large'),
+    (['big', '1048577'], 'x' * 1048577),
     (['add', 'x', '1'], '!init.lua:LINE: attempt to'),
     (['outer', 'add', '3', '4'], '<7>'),
     (['outer', 'nothing'], '<>'),
@@ -104,12 +103,6 @@ def main():
             session.signal(signal.SIGUSR1)
             assert session.config_errors() == [], session.config_errors()
 
-        def refused(*words):
-            connection, status, answer = session.connect(*words)
-            connection.close()
-            assert status, answer
-            return answer
-
         def width():
             return session.ipc('config', 'border_width')
 
@@ -129,26 +122,23 @@ def main():
                 wrong.append(f'{name}: {got}')
             if int(width()) != before + 1:
                 wrong.append(f'{name}: the next key does not work')
-            told = refused('lua', 'bad')  # the caller gets the error, and the list does not
+            told = session.refused('lua', 'bad')  # the caller gets the error, and the list does not
             if want not in told or session.config_errors() != got:
                 wrong.append(f'{name}, as a command: {told}, {session.config_errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
 
-        # shalec lua NAME: the function gets the words as a list, and its text is the answer. Both sockets have it.
+        # shalec lua NAME: the function gets the words as a list, and its text is the answer.
         save()
-        assert "no command 'add': no command() in the config" in refused('lua', 'add')
+        assert "no command 'add': no command() in the config" in session.refused('lua', 'add')
         save(COMMANDS)
         stream = Stream(session)
         stream.apply()
         for words, want in ANSWERS:
             want = want.replace('LINE', str(head.count('\n') + 2))
-            done = stream.do('lua', *words) if len(words) < 64 else {'ok': False, 'error': want}
-            text = session.ipc('lua', *words) if not want.startswith('!') else refused('lua', *words)
+            done = stream.do('lua', *words)
             answer = done['output'] if done['ok'] else '!' + done['error']
-            if 'too' not in want and not (answer == want or want.startswith('!') and want[1:] in answer):
-                wrong.append(f'{words} over the stream: {answer[:200]}')
-            if not (text == want or want.startswith('!') and want[1:] in text):
-                wrong.append(f'{words}: {text[:200]}')
+            if not (answer == want or want.startswith('!') and want[1:] in answer):
+                wrong.append(f'{words}: {answer[:200]}')
         assert not wrong and session.config_errors() == [], '\n' + '\n'.join([*wrong, *session.config_errors()])
         session.watch(stream.socket, stream.catch_up)
 
@@ -166,7 +156,7 @@ def main():
             if len(session.config_errors()) != 1 or want not in session.config_errors()[0] or session.ipc('lua', 'ok') != 'first':
                 wrong.append(f'{code}: {session.config_errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
-        assert refused('lua', 'call').endswith("no command 'call', there are: ok")
+        assert session.refused('lua', 'call').endswith("no command 'call', there are: ok")
 
         # A call can take away the bind that calls it, also in a chain and while the key repeats.
         repeat = '{repeat_delay_ms = 1, repeat_interval_ms = 1}'

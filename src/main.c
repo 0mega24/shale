@@ -305,10 +305,6 @@ static bool start(struct shale_server *server) {
 	/* The first output to bind took focus; with the config applied, start on the primary. */
 	shale_monitor_focus(server, shale_primary_monitor(server));
 	shale_output_put_primary_first(server);
-	if (!shale_ipc_init(server)) {
-		shale_log_error("failed to start IPC socket");
-		return false;
-	}
 	if (!shale_stream_init(server)) {
 		shale_log_error("failed to start the event stream socket");
 		return false;
@@ -322,7 +318,6 @@ static void finish(struct shale_server *server) {
 	shale_events_finish(server);
 	shale_lua_finish(server);
 	shale_idle_finish(server);
-	shale_ipc_finish(server);
 	shale_overview_finish(server);
 	shale_bindings_finish(server);
 	shale_xwayland_finish(server);
@@ -370,9 +365,8 @@ int main(int argc, char *argv[]) {
 	}
 
 	struct shale_server server = {.hooks_off = options.hooks_off};
-	/* Hotplug can emit IPC events before shale_ipc_init(). */
-	wl_list_init(&server.ipc.connections);
-	server.ipc.listen_fd = -1;
+	const char *check_model = getenv("SHALE_CHECK_MODEL");
+	server.check_model = check_model != NULL && strcmp(check_model, "1") == 0;
 
 	create_display(&server);
 	if (!create_renderer(&server) || !create_globals(&server) || !shale_scene_init(&server)) {

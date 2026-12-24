@@ -58,7 +58,7 @@ class Desk(Session):
         """The newest ones go, without a look in between."""
         for _ in range(int(count)):
             self.server.send_signal(signal.SIGHUP)
-            self.ipc('query', '-M')
+            self.ipc('query', '-T')
             self.plugged.pop()
 
     def come(self, *names):

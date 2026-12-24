@@ -759,7 +759,7 @@ bind("super+z", "shalec monitor --zoom off")
 They can be for a monitor, not for a workspace, and a pair that is too large leaves one pixel.
 
 ```lua
-local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000" -- from shalec query -M --json
+local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000" -- `identity` in shalec watch --once
 for _, edge in ipairs({"top", "right", "bottom", "left"}) do
     config_for(CRT, "underscan." .. edge, 40)
 end
@@ -767,4 +767,4 @@ end
 
 Try one edge live with `shalec config -m crt underscan.left 48`. Windows, also maximized and fullscreen ones, and layer
 surfaces stay inside. The pointer and the lock use the whole monitor. The picture is not scaled.
-`query -M --json` has the inner area as `content_rectangle`.
+The [event stream](stream.md#objects) has the inner area of a monitor as `area`.

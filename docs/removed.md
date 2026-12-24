@@ -12,6 +12,45 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The queries that the event stream has
+
+Last commit with it: ec417896.
+Lost: `shalec query` for windows, monitors, subspaces, workspaces, the stacking order and the focus history. The same state
+had two formats, and one of them could not tell a change.
+Use instead: `shalec watch --once`, one line with the state of the [event stream](stream.md#objects), or `shalec watch` for
+the changes too. Its ids are numbers, as `node` takes them. For a subspace write the id in hex, as `subspace -f 0x1000a`.
+
+| Before | Now, in the line of `shalec watch --once` |
+|---|---|
+| `query -M`, `query -M --json` | `monitors`. `identity` is one text, `rectangle` is `box`, `content_rectangle` is `area`, `enabled` is `on`. A monitor that sleeps is still `connected` |
+| `mirror_of` of a monitor | `monitors` with `mirror_of` while a subspace waits for it, else `query --perf`, which has `mirror_region` too. Lost for a mirror that no subspace waits for: `identity`, `scale`, `transform` and `vrr` |
+| `query -M -m focused` | `focus.monitor`, and its `name` in `monitors` |
+| `query --subspaces` | `subspaces`, sorted by `monitor` and `order`. `monitor` is `null` for one that waits |
+| `query --subspaces -w focused` | `focus.subspace`, and its `name` in `subspaces` |
+| `query -W` | `workspaces` by their `order`, and the `subspaces` with that `workspace` |
+| `query -N`, `query --windows` | `windows`. `rectangle` is `box`, `state` is `mode` with `fullscreen`, `focused` is `focus.window`, and `monitor` and `subspace` are ids. The windows in the scratchpad are there too, with the `mode` `scratch` |
+| `content_size` of a window | `query -T -n ID` |
+| `query -N -n SEL` | `root.id` of `query -T -n SEL`, or `focus.window` for the focused one |
+| `query -S` | `stack.windows`, the front one first, and `stack` of each monitor |
+| `query -H` | none. `focus` says each change, and `last` is a selector as before |
+| `status` of a subspace, `live`, `parked` or `unopened` | `monitor` of the subspace, `null` for the last two |
+
+Config change: none. `--json` did nothing for the queries that stay: they are JSON.
+Names: `query -M` `query -N` `query -W` `query -S` `query -H` `query --json` `query --windows` `query --subspaces` `query --monitors` `query --nodes` `query --history` `query --stack` `query --workspaces` `content_rectangle` `ipc_json_monitors` `ipc_json_windows` `ipc_json_stack` `ipc_json_history` `ipc_json_workspaces`
+
+## 2026-12-23 The command socket
+
+Last commit with it: f1b4a081.
+Lost: `$XDG_RUNTIME_DIR/shale-socket` and `SHALE_SOCKET`, with a length and bytes for each request and answer. One program
+in C or Python could use it without JSON. The two kinds of error, 1 for the grammar and 2 for the rest, are one now, as they
+were in `shalec`.
+Use instead: `shalec` as before, or the socket of the [event stream](stream.md#commands), `SHALE_STREAM`. The line
+`{"type":"do","args":["node","-f","west"]}` is `shalec node -f west`.
+
+Changed limits: a command has at most 65535 bytes, before 1 MiB. An answer has any length, before at most 1 MiB.
+Config change: none. Update `shalec` together with shale: an old one finds no socket.
+Names: `shale-socket` `SHALE_SOCKET` `shale_ipc_init` `shale_ipc_connection` `IPC_MAX_MESSAGE_SIZE` `ipc_put_le32` `IPC_PARSE_ERROR` `ipc_second_instance`
+
 ## 2026-12-23 A split of two only
 
 Last commit with it: f572733d.
@@ -124,8 +163,8 @@ Use instead:
 | `shalec desktop`, or `shalec workspace` with `-f`, `-s`, `-l`, `--add-void` | `shalec subspace` |
 | `shalec group -a NAME` | `shalec workspace -a NAME` |
 | `node -d`, `--to-desktop` | `node -w`, `--to-workspace` |
-| `query -D`, `--desktops` | `query --subspaces` |
-| `query -G`, `--groups` | `query -W`, `--workspaces` |
+| `query -D`, `--desktops` | `subspaces` of `shalec watch --once` |
+| `query -G`, `--groups` | `workspaces` of `shalec watch --once` |
 | `query -d SEL`, `config -d SEL` | `query -w SEL`, `config -w SEL` |
 | `all-desktops`, `current-desktop` of `overview --filter` and `overview.filter` | `all-workspaces`, `current-workspace` |
 | `overview.section_gap`, `overview.section_label_height` | `overview.subspace_gap`, `overview.subspace_label_height` |
@@ -135,8 +174,7 @@ Use instead:
 | the kinds `screen` and `section` of `on()` and `shale.get()` | `monitor`, `subspace` |
 | `screens`, `sections`, `screen`, `section` in the stream | `monitors`, `subspaces`, `monitor`, `subspace` |
 | `role` of a screen in the stream, always empty | nothing |
-| `desktop` in `query --windows` and in the members of `query -G` | `subspace` |
-| `"type":"group"` in `query -G` | `"type":"workspace"` |
+| `desktop` of a window and of the members of a group | `subspace` |
 | `screens` in `query --perf` | `monitors` |
 | `config.desktops`, and `desktops` of a monitor, in `wm -d` | `config.workspaces`, `subspaces` |
 
@@ -191,7 +229,7 @@ reload.
 | `shalec group -m ROLE MONITOR`, `monitor -s`, `desktop -m` | change the lists and reload. `subspace A -s B` swaps the windows of two |
 | `shalec monitor -d`, `-a`, `-o`, `desktop -n`, `-r` | add, order, name or delete `workspace()` lines and reload |
 | `shalec desktop -R` | close the windows; an empty desktop has no layout to reset |
-| `shalec query -R` | `query -G`, which has the screen and the status of each section |
+| `shalec query -R` | `subspaces` of `shalec watch --once`, with the monitor of each |
 
 A setting of a desktop is now for the workspace with that name, so all its sections share it.
 With Nix: `workspaces` in place of `roles`, `groups` and `monitors.<id>.desktop`.
@@ -200,7 +238,7 @@ Example 1, a laptop with a dock. The panel had `park`, the other screens `collap
 old television `park`. Each group had a desktop on each screen:
 
 ```lua
-monitor("AUO:PANEL:0", {name = "laptop"}) -- and so on for each screen, with the identity from query -M --json
+monitor("AUO:PANEL:0", {name = "laptop"}) -- and so on for each screen, with the identity from shalec watch --once
 for _, name in ipairs({"1", "2", "3", "4", "5", "6", "7", "8"}) do
     workspace(name, {"laptop"}, {"primary", "laptop"}, {"secondary", "laptop"}, {"denon", "laptop"}, {"tv", "laptop"})
 end

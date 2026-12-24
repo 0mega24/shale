@@ -25,22 +25,24 @@ def check_answers(session, client):
             (None, LIST), ([], LIST), ('node', LIST), ({'node': 1}, LIST), (['node', 7], LIST), (['wm', 'a\0b'], LIST),
             (['wm'] * 65, LIST),
             (['nonsense'], "unknown subject 'nonsense'"),
-            (['node', '--nonsense'], "unknown node flag '--nonsense'"),
+            *(([subject, '--nonsense'], f"unknown {subject} flag '--nonsense'")
+              for subject in ('node', 'subspace', 'monitor', 'query', 'rule', 'wm')),
+            (['scratchpad', 'nonsense'], "unknown scratchpad verb 'nonsense'"),
             (['node', '4000000000', '-c'], 'no matching node')):
         stream.send(json.dumps({'type': 'do', 'id': 1, 'args': args}).encode() + b'\n')
         done = stream.apply()
         assert done == {'type': 'done', 'id': 1, 'ok': False, 'error': error, 'revision': stream.revision}, (args, done)
     # The id is any JSON value of the client, and one that is missing is null.
     for sent, back in (('"id":"a",', 'a'), ('"id":{"b":[1.5]},', {'b': [1.5]}), ('', None)):
-        stream.send(b'{"type":"do",%s"args":["query","--subspaces"]}\n' % sent.encode())
+        stream.send(b'{"type":"do",%s"args":["query","--effects"]}\n' % sent.encode())
         done = stream.apply()
-        assert done == {'type': 'done', 'id': back, 'ok': True, 'output': session.ipc('query', '--subspaces'),
+        assert done == {'type': 'done', 'id': back, 'ok': True, 'output': session.ipc('query', '--effects'),
                         'revision': stream.revision}, done
     # A long output comes whole. A field of the state is cut at 2048 bytes.
     for _ in range(10):
         assert stream.do('rule', '-a', 'x' * 250, 'state=floating')['ok']
     assert stream.do('rule', '-l')['output'].count('x' * 250) == 10
-    # A split has no id: a window of it names it, on both sockets.
+    # A split has no id: a window of it names it.
     tree = session.query('-T')['root']
     split = f"{ids['a']}.parent"
     assert 'id' not in tree
@@ -149,7 +151,7 @@ def check_many(session):
             assert pauses < 10, f'shale has room for answers and takes no command after {sent}'
         assert sent < 200000, 'shale takes commands without end'
     shale.close()
-    session.query('--windows')  # shale serves the others
+    session.ipc('query', '-T')  # shale serves the others
     stream.socket.settimeout(10)
     other = Stream(session)
     other.apply()

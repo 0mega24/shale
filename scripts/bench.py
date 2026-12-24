@@ -63,7 +63,7 @@ class Scene(Session):
         self.drawer = self.client()
         for i in range(self.windows):
             self.drawer('open', f'w{i}')
-        shown = sum(w['visible'] for w in self.query('--windows'))
+        shown = sum(w['visible'] for w in self.state().listed())
         assert shown == sum(subspace == 1 for _, subspace in self.places), f'{shown} windows are shown'
         frames = None
         while frames != (frames := self.query('--perf')['frames']):  # until nothing draws
@@ -105,7 +105,7 @@ class EffectScene(Scene):
         self.ipc('monitor', 'HEADLESS-1', '--mode', self.mode)
         super().fill()
         self.drawer('open', 'top')
-        self.ipc('node', next(w['id'] for w in self.query('--windows') if w['app_id'] == 'w0'), '-f')
+        self.ipc('node', next(w['id'] for w in self.state().listed() if w['app_id'] == 'w0'), '-f')
         if self.recorded:
             self.client()('watch', 'HEADLESS-1', '0', '0', '1', '1')
         if self.zoom > 1:

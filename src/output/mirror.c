@@ -42,6 +42,7 @@ static void release_frame(struct shale_output *source) {
 static void set_source(struct shale_output *output, struct shale_output *source) {
 	struct shale_output *old = output->mirror_source;
 	output->mirror_source = source;
+	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
 	if (source != NULL) {
 		wlr_output_lock_attach_render(source->wlr_output, true);
 	}

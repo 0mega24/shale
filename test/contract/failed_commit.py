@@ -26,7 +26,7 @@ with Session(WLR_HEADLESS_OUTPUTS='1', FAIL_COMMIT=str(refused), LD_PRELOAD=os.e
         lines = [line for line in session.tail().splitlines() if 'commit failed' in line]
         return int(lines[-1].split('commit failed ')[1].split()[0]) if lines else 0
     while failures() < 4:  # shale answers between them
-        session.query('--windows')
+        session.state().listed()
     assert 'frame a' not in client.events, 'a frame came through'
     refused.write_text('')
     session.wait(lambda: client.take('frame a'), 'a frame after the monitor works again')

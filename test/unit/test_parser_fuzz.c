@@ -9,7 +9,6 @@
 #include "ipc/ipc.h"
 #include "lines.h"
 #include "../support/json_parse.h"
-#include "ipc/wire.h"
 
 #define ROUNDS 20000
 #define MAX_INPUT 4096
@@ -29,7 +28,7 @@ static const char *const commands[] = {
     "monitor DEL:U2720Q:ABC123 --enabled false --mirror off --mirror HDMI-A-1",
     "monitor --zoom + --zoom - --zoom 2.5 --zoom off",
     "workspace -a work -a mail",
-    "query -N --subspaces -M -T -H -S -W --windows --effects --perf --blur --json",
+    "query -T --devices --effects --perf --blur",
     "query -T -m focused -w ^1 -n newest.window",
     "rule -a firefox state=floating workspace=^2 opacity=0.9",
     "rule -r 3",

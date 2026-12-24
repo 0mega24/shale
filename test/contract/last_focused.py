@@ -45,7 +45,7 @@ def walk(kind, changed, steps, expected):
     lines = LINES | changed
     with Session(NAMES + ''.join(lines.values()), WLR_HEADLESS_OUTPUTS='3') as session:
         def focused():
-            return session.ipc('query', '--subspaces' if kind == 'subspace' else '-M', '-w' if kind == 'subspace' else '-m', 'focused').strip()
+            return session.state().focused(kind)
 
         for step in filter(None, steps.split(', ')):
             verb, *name = step.split()

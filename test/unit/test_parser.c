@@ -293,7 +293,7 @@ static void test_removed_options(void) {
 	    {{"query", "--desktops"}, "unknown query flag '--desktops'"},
 	    {{"query", "-G"}, "unknown query flag '-G'"},
 	    {{"query", "--groups"}, "unknown query flag '--groups'"},
-	    {{"query", "-N", "-d", "1"}, "unknown query flag '-d'"},
+	    {{"query", "-T", "-d", "1"}, "unknown query flag '-d'"},
 	    {{"config", "-d", "1", "window_gap"}, "unexpected trailing arguments to config"},
 	    {{"workspace", "-r", "laptop", "a:b:c"}, "unknown workspace flag '-r'"},
 	    {{"workspace", "--role", "laptop", "a:b:c"}, "unknown workspace flag '--role'"},
@@ -367,15 +367,6 @@ static void test_query_tree_with_scope(void) {
 	CHECK(cmd.u.query.tree == true);
 	CHECK(cmd.u.query.has_n_sel == true);
 	CHECK(cmd.u.query.n_sel.ref == SEL_FOCUSED);
-}
-
-static void test_query_windows(void) {
-	char *argv[] = {"query", "--windows", "-m", "focused"};
-	struct ipc_command cmd;
-	CHECK(parse(argv, 4, &cmd));
-	CHECK(cmd.u.query.windows == true);
-	CHECK(cmd.u.query.has_m_sel == true);
-	CHECK(cmd.u.query.m_sel.ref == SEL_FOCUSED);
 }
 
 static void test_rule_add(void) {
@@ -778,7 +769,6 @@ int main(void) {
 	test_workspace_unknown_flag();
 	test_query_requires_flag();
 	test_query_tree_with_scope();
-	test_query_windows();
 	test_rule_add();
 	test_rule_remove_all();
 	test_config_get_set();

@@ -75,18 +75,14 @@ id_c=$(printf '%s\n' "$ids" | sed -n '3p')
 "$SHALEC_BIN" node "$id_b" -f || fail "node -f on floating client failed"
 "$SHALEC_BIN" node "$id_b" -c || fail "node -c on focused floating client failed"
 wait_until "$id_b remained after node -c" 5 node_gone "$id_b"
-case "$("$SHALEC_BIN" query --windows)" in
-	*'"focused":true'*) ;;
-	*) fail "closing the focused floating window left no window keyboard-focused" ;;
-esac
+[ "$(focused window)" != None ] || fail "closing the focused floating window left no window keyboard-focused"
 
 for id in "$id_a" "$id_c"; do
 	"$SHALEC_BIN" node "$id" -c || fail "node -c $id failed"
 	wait_until "$id remained after node -c" 5 node_gone "$id"
 done
 
-out=$("$SHALEC_BIN" query -N)
-[ -z "$out" ] || fail "all clients closed but query -N returned '$out'"
+windowed_count_is 0 || fail "all clients closed but a window stays"
 kill -0 "$SHALE_PID" 2>/dev/null || fail "shale exited during mixed tiled/floating/fullscreen close"
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
