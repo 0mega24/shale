@@ -111,8 +111,14 @@ test('lua_config', test_lua_config_exe, suite: 'unit')
 wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
 
-if wayland_client.found()
-  wlr_protocol_dir = dependency('wlr-protocols').get_variable('pkgdatadir') / 'unstable'
+# Debian has no package of it, and an install does not need the tests.
+wlr_protocols = dependency('wlr-protocols', required: false)
+if not wlr_protocols.found()
+  warning('without wlr-protocols the contract tests are left out (docs/building.md)')
+endif
+
+if wayland_client.found() and wlr_protocols.found()
+  wlr_protocol_dir = wlr_protocols.get_variable('pkgdatadir') / 'unstable'
   # wire.py reads the XML itself.
   wire_xml = [
     dependency('wayland-scanner', native: true).get_variable('pkgdatadir') / 'wayland.xml',

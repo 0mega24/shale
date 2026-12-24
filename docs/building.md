@@ -39,7 +39,7 @@ host tools. They need `clang-format` and `clang-tidy` too.
 | Distribution | wlroots of a debug build | For the tests |
 | --- | --- | --- |
 | Arch | `wlroots0.20` | nothing more. In a new container: `pacman -Sy` first |
-| Debian testing | `libwlroots-0.20-dev` | wlr-protocols from source |
+| Debian testing | `libwlroots-0.20-dev` | wlr-protocols from source, else the contracts are left out |
 | Ubuntu 24.04 | from the wrap: the package is 0.17 | as Debian |
 
 ```sh
