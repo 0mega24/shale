@@ -16,7 +16,7 @@ monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 # A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
 # monitors are left and right, and a window and a subspace go by their name. The workspaces do not change here.
 OPENS = {'title': '', 'mode': 'tiled', 'fullscreen': False, 'maximized': False, 'layer': 'normal', 'flags': [],
-         'private': False, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
+         'private': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
 SCRATCH = {'mode': 'scratch', 'subspace': None, 'monitor': None, 'visible': False}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
@@ -110,6 +110,13 @@ ROWS = [
     ('signal SIGUSR2', {'left': {'connected': True, 'on': True, 'primary': True}, 'one': {'monitor': 'left'},
                         'two': {'monitor': 'left', 'shown': True}, 'b': {'visible': True},
                         'e': {'monitor': 'left', 'visible': True}, 'focus': {'window': 'b', 'monitor': 'left', 'subspace': 'two'}}),
+    ('client open f', {'f': {'app_id': 'f', **OPENS, 'subspace': 'two'}, 'b': {'visible': False}, 'focus': {'window': 'f'}}),
+    ('client open g dialog f', {'g': {'app_id': 'g', **OPENS, 'mode': 'floating', 'subspace': 'two', 'parent': 'f'}, 'focus': {'window': 'g'}}),
+    ('client open h dialog g', {'h': {'app_id': 'h', **OPENS, 'mode': 'floating', 'subspace': 'two', 'parent': 'g'}, 'focus': {'window': 'h'}}),
+    ('client close g', {'g': None, 'h': {'parent': 'f'}}),
+    ('client close f', {'f': None, 'h': {'parent': None}}),
+    ('client open i', {'i': {'app_id': 'i', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'i'}}),
+    ('client parent h i', {'h': {'parent': 'i'}}),
 ]
 # The windows of the left monitor after a step, the front one first.
 STACKS = [
@@ -217,7 +224,7 @@ def state(stream, boxes):
     objects |= {monitors[s['id']]: s for s in stream.monitors.values()}
     windows = {w['id']: w['app_id'] for w in stream.windows.values()}
     workspaces = {w['id']: w['name'] for w in stream.workspaces.values()}
-    names = {'monitor': monitors, 'workspace': workspaces, 'subspace': subspaces, 'window': windows}
+    names = {'monitor': monitors, 'workspace': workspaces, 'subspace': subspaces, 'window': windows, 'parent': windows}
 
     def named(value):
         return {key: names[key].get(field) if key in names else field for key, field in value.items()

@@ -49,6 +49,7 @@ struct shale_window_record {
 	struct shale_record head;
 	uint32_t subspace; /* 0 = scratch */
 	uint32_t monitor;  /* 0 = scratch, or its subspace is parked */
+	uint32_t parent;   /* the window that it is a dialog of, or 0 */
 	const char *title, *app_id, *identifier;
 	enum shale_window_mode mode;
 	bool fullscreen, maximized;

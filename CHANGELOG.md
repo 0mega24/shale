@@ -43,6 +43,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so
   on), and turn slowly around the focused window (`border.turn_ms`). All of it is off until it is set.
 - `tilt`: turns the picture of a monitor by up to 5 degrees, for a tube that stands crooked.
+- `parent` of a window in the event stream: the window that a dialog belongs to.
 - Wayland protocols: including session lock, screencopy,
   image-copy capture, DMA-BUF export, security context, xdg-activation, foreign toplevel,
   ext-workspace, tablet, pointer constraints, input methods, DRM lease, tearing control,

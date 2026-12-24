@@ -41,13 +41,13 @@ shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
          "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
@@ -127,6 +127,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `title`, `app_id` | of an X11 window: its class |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
 | `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while its subspace is parked |
+| `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
 | `fullscreen`, `maximized` | |
 | `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it |

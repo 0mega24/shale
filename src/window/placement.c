@@ -431,6 +431,12 @@ bool shale_placement_open_window(struct shale_toplevel *toplevel, shale_id d,
 void shale_placement_close_window(struct shale_toplevel *toplevel) {
 	if (shale_placement_window(toplevel->server, toplevel->id) == toplevel) {
 		toplevel->server->windows[shale_id_row(toplevel->id)] = NULL;
+		shale_for_each(struct shale_window, dialog, &toplevel->server->model.windows) {
+			if (dialog->parent == toplevel->id) { /* it gets another parent */
+				shale_events_mark_window(
+				    shale_placement_window(toplevel->server, dialog->id));
+			}
+		}
 		shale_window_close(&toplevel->server->model, toplevel->id);
 	}
 	toplevel->id = 0;
@@ -438,8 +444,10 @@ void shale_placement_close_window(struct shale_toplevel *toplevel) {
 
 void shale_placement_tell_parent(struct shale_toplevel *toplevel) {
 	const struct shale_toplevel *parent = shale_toplevel_parent(toplevel);
-	shale_window_set_parent(&toplevel->server->model, toplevel->id,
-				parent != NULL ? parent->id : 0);
+	if (shale_window_set_parent(&toplevel->server->model, toplevel->id,
+				    parent != NULL ? parent->id : 0)) {
+		shale_events_mark_window(toplevel);
+	}
 }
 
 bool shale_placement_is_scratch(const struct shale_toplevel *toplevel) {

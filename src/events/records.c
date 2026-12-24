@@ -201,6 +201,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->flags = shale_toplevel_flags(toplevel);
 	r->private = toplevel->privacy != SHALE_PUBLIC;
 	r->mode = window->mode;
+	r->parent = window->parent;
 	r->fullscreen = window->fullscreen != 0;
 	r->box = toplevel->box;
 	if (d == 0) {
@@ -345,6 +346,7 @@ static const struct shale_record_field window_fields[] = {
     FIELD(window, identifier, TEXT),
     FIELD(window, subspace, ID),
     FIELD(window, monitor, ID),
+    FIELD(window, parent, ID),
     WORDS(window, mode, WORD, modes),
     FIELD(window, fullscreen, BOOL),
     FIELD(window, maximized, BOOL),
