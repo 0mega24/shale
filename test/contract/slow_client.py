@@ -6,9 +6,11 @@ motion. The buffer still has a limit: an app that never reads is dropped, so sha
 A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
 A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
 One of the user that is larger than the monitor stays so when its client rounds the size.
-One that is a tile for a moment has the size that its client draws. So has one after each small resize.
+One that is a tile for a moment has the size that its client draws. So has one after each small resize,
+and its box does not tremble while the user makes it larger.
 """
 import os
+import select
 import signal
 import sys
 import time
@@ -17,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Keyboard, pixel  # noqa: E402
 from stage import Stage  # noqa: E402
+from stream import Stream  # noqa: E402
 
 BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
 CONFIG = '''config("corner.radius", 0)
@@ -90,8 +93,11 @@ with Slow(CONFIG) as stage:
     stage.until(fits, lambda: f'{size()}, last {drawn()[-1]}')
     before = len(drawn())
     stage.stop(slow)
-    for grow in '100', '-300':
-        stage.node('slow', '-z', 'right', grow, '0')
+    wide = size()[0]
+    for grow in 100, -300:
+        stage.node('slow', '-z', 'right', str(grow), '0')
+        wide += grow
+        assert size()[0] == wide, f'the box of a client that fills it waits: {size()}, not {wide}'
     box = stage.windows()['slow']['box']
     frame = stage.capture()
     right, middle = box['x'] + box['width'], box['y'] + box['height'] // 2
@@ -119,7 +125,45 @@ with Slow(CONFIG) as stage:
             stage.until(lambda: size('steps')[0] == width, lambda: f'{side}: a width of {width}, not {size("steps")}')
             box = stage.windows()['steps']['box']
             assert box['x'] == old['x'] + (old['width'] - width if side == 'left' else 0), f'{side}: {old} became {box}'
-    stage.do('steps: close steps; ipc config border_width 3')
+    # The user pulls an edge out: the box never goes back to the whole cells, and the other edge stays.
+    for x, step in (640, 3), (20, -3):
+        stage.do(f'steps: sync; steps: sync; hand modifiers 64; to steps {x} 200; press 273; rest')  # at rest: it has answered
+        watch = Stream(stage)
+        for _ in range(40):
+            stage.do(f'pointer_by {step} 0')
+            time.sleep(.016)
+        stage.do('release 273; hand modifiers 0; steps: sync')
+        time.sleep(.2)
+        boxes = []
+        while select.select([watch.socket], [], [], 0)[0] or b'\n' in watch.buffer:
+            boxes += [w['box'] for w in watch.read().get('windows', {}).values() if w['app_id'] == 'steps']
+        watch.close()
+        widths, still = [box['width'] for box in boxes], {box['x'] + (box['width'] if step < 0 else 0) for box in boxes}
+        assert widths == sorted(widths) and widths[-1] >= widths[0] + 112 and len(still) == 1, f'{step}: {widths}, {still}'
+    stage.do('steps: close steps')
+
+    # Two resizes with other edges, before the client answers the first one: both count, and the left top corner stays.
+    lazy = stage.client()  # no name: a stage waits for the answers of the others
+    lazy('open', 'lazy')
+    stage.wait(lambda: 'lazy' in stage.windows(), 'the window lazy')
+    stage.do('node lazy -t floating; node lazy -z right 3 0')
+    lazy('sync')
+    stage.do('node lazy -z bottom 0 3')
+    lazy('sync')
+    place = lambda: tuple(stage.windows()['lazy']['box'].values())
+    stage.until(lambda: place()[2:] == (640, 435), lambda: f'lazy: {place()}')
+    corner = place()[:2]
+    DRAGS = ('hand modifiers 64; to lazy 630 200; press 273; pointer_by 100 0; release 273; '
+             'to lazy 630 {below}; press 273; pointer_by 0 40; release 273; hand modifiers 0')
+    for steps, want in ('node lazy -z right 200 0; node lazy -z bottom 0 100', (840, 535)), (DRAGS, (936, 575)):
+        stage.stop(lazy)
+        for step in steps.format(below=place()[3] - 10).split('; '):
+            stage.do(step)
+            assert place()[:2] == corner, f'{step}: the corner went from {corner} to {place()}'
+        stage.go(lazy)
+        stage.until(lambda: place() == corner + want, lambda: f'{steps}: {place()}, not {corner + want}')
+    lazy('close', 'lazy')
+    stage.do('ipc config border_width 3')
 
     # In the scratchpad it stays in the middle, as it opens, comes again, and on another scale.
     in_front = lambda: next(tuple(w['box'].values()) for w in stage.state().windows.values() if w['app_id'] == 'steps')

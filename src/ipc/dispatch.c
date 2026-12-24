@@ -426,7 +426,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 					: strcmp(act->str, "right") == 0 ? WLR_EDGE_RIGHT
 					: strcmp(act->str, "top") == 0	 ? WLR_EDGE_TOP
 									 : WLR_EDGE_BOTTOM;
-			struct wlr_box box = shale_placement_start_resize(window, edge);
+			struct wlr_box box = shale_placement_start_resize(window, edge, false);
 			int dx = (int)act->d1, dy = (int)act->d2;
 			if (edge == WLR_EDGE_LEFT) {
 				box.x += dx;

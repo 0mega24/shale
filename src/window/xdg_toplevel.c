@@ -32,11 +32,28 @@ static bool toplevel_content_size(struct shale_toplevel *toplevel, struct shale_
 	return true;
 }
 
+/* The box of its picture. A resize of the user moves it at once, and so does the answer to it. */
+static void fit_box(struct shale_toplevel *toplevel, struct wlr_box given) {
+	const struct wlr_box drawn = shale_placement_drawn_box(toplevel, given);
+	if (wlr_box_equal(&drawn, &toplevel->box)) {
+		return;
+	}
+	if (toplevel->anim.active) {
+		shale_toplevel_apply_outer_box(toplevel, given);
+	} else {
+		shale_toplevel_apply_outer_box_immediate(toplevel, given);
+	}
+	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
+}
+
 static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel, bool answers) {
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
 	/* An answer to an old size is no wish of the client: the next one is on its way. */
 	if (xdg->scheduled.width != xdg->current.width ||
 	    xdg->scheduled.height != xdg->current.height) {
+		if (toplevel->rounded.cells) {
+			fit_box(toplevel, toplevel->given);
+		}
 		return;
 	}
 	struct shale_isize current;
@@ -56,13 +73,10 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		shale_placement_learn_drawn(toplevel, current);
 		const struct wlr_box given =
 		    shale_floating_keep_reachable(toplevel, toplevel->given);
-		const struct wlr_box drawn = shale_placement_drawn_box(toplevel, given);
-		if (!wlr_box_equal(&drawn, &toplevel->box)) {
+		if (!wlr_box_equal(&given, &toplevel->given)) {
 			shale_placement_set_box(toplevel, given);
-			shale_toplevel_apply_outer_box(toplevel, given);
-			shale_border_update(toplevel,
-					    shale_toplevel_is_focused(toplevel->server, toplevel));
 		}
+		fit_box(toplevel, given);
 		return;
 	}
 	int bw = shale_toplevel_border_width(toplevel);

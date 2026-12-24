@@ -258,12 +258,24 @@ static int drawn_length(int asked, int got, int length) {
 /* A terminal draws a little less than what it is asked for. */
 static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr_box box) {
 	int borders = 2 * shale_toplevel_border_width(toplevel);
-	const struct shale_isize asked = toplevel->rounded.asked, got = toplevel->rounded.got;
-	int width = drawn_length(asked.width, got.width, box.width - borders);
-	int height = drawn_length(asked.height, got.height, box.height - borders);
+	const struct shale_isize most = toplevel->rounded.asked, got = toplevel->rounded.got;
+	const struct shale_isize asked = {box.width - borders, box.height - borders};
+	int width = drawn_length(most.width, got.width, asked.width);
+	int height = drawn_length(most.height, got.height, asked.height);
 	if (toplevel->xdg_toplevel != NULL) {
-		width = max_int(width, toplevel->xdg_toplevel->current.min_width);
-		height = max_int(height, toplevel->xdg_toplevel->current.min_height);
+		const struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+		const struct wlr_box *picture = &xdg->base->geometry;
+		/* While the user makes a terminal larger, its box waits for the picture: it draws
+		 * whole cells, so the box of the asked size would go back with each answer. */
+		bool waits = toplevel->rounded.cells && toplevel->rounded.edges != 0;
+		if (waits && width == asked.width && picture->width > 0) {
+			width = min_int(width, picture->width);
+		}
+		if (waits && height == asked.height && picture->height > 0) {
+			height = min_int(height, picture->height);
+		}
+		width = max_int(width, xdg->current.min_width);
+		height = max_int(height, xdg->current.min_height);
 	}
 	return (struct shale_isize){width + borders, height + borders};
 }
@@ -295,10 +307,32 @@ struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct
 	return drawn;
 }
 
-struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges) {
-	bool goes_on = toplevel->rounded.edges == edges;
-	toplevel->rounded.edges = edges;
-	return goes_on ? toplevel->given : toplevel->box;
+struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges,
+					    bool grab) {
+	const uint32_t across = WLR_EDGE_LEFT | WLR_EDGE_RIGHT,
+		       down = WLR_EDGE_TOP | WLR_EDGE_BOTTOM;
+	const struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	uint32_t *held = &toplevel->rounded.edges;
+	if (xdg != NULL && (xdg->scheduled.width != xdg->current.width ||
+			    xdg->scheduled.height != xdg->current.height)) {
+		/* The client has yet to answer the resize before, which counts too. An axis that
+		 * these edges do not move keeps the edge that stays. */
+		*held = (edges & across ? edges & across : *held & across) |
+			(edges & down ? edges & down : *held & down);
+		return toplevel->given;
+	}
+	if (*held == edges && !grab) {
+		return toplevel->given;
+	}
+	if (xdg != NULL && (xdg->base->geometry.width < xdg->current.width ||
+			    xdg->base->geometry.height < xdg->current.height)) {
+		toplevel->rounded.cells = true;
+	}
+	/* It starts from what the user sees. */
+	*held = edges;
+	toplevel->given = toplevel->box;
+	shale_placement_set_box(toplevel, toplevel->box);
+	return toplevel->box;
 }
 
 struct wlr_box shale_placement_move(const struct shale_toplevel *toplevel, struct wlr_box corner) {
