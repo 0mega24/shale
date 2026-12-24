@@ -84,8 +84,6 @@ struct shale_subspace {
 	struct wl_list line; /* server->subspaces, in the order of the config */
 	uint32_t order;
 	struct shale_monitor *monitor; /* where it is, or else its home */
-	struct shale_subspace *prev;
-	struct shale_subspace *next;
 };
 
 /* One subspace, from a workspace() line of the config. */

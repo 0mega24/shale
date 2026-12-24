@@ -37,15 +37,9 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output; /* NULL: it is away, or the console shows another session */
 
-	shale_id core_monitor;		 /* of core; 0 = server->nowhere */
-	struct wl_list known;		 /* server->known_monitors */
-	bool listed;			 /* in server->mon_head: it is live, or has subspaces */
-	struct shale_subspace *subspace; /* the one of core, for src/render/ */
-	struct shale_subspace blank;	 /* then this is the target of a drop there */
-	struct shale_subspace *subspace_head;
-	struct shale_subspace *subspace_tail;
-	struct shale_monitor *prev;
-	struct shale_monitor *next;
+	shale_id core_monitor;	     /* of core; 0 = server->nowhere */
+	struct wl_list known;	     /* server->known_monitors */
+	struct shale_subspace blank; /* then this is the target of a drop there */
 };
 
 enum shale_vrr {
@@ -274,8 +268,24 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_subspace *shale_focused_subspace(struct shale_server *server);
 struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 						 struct shale_monitor *from, enum shale_dir dir);
-/* In server->mon_head, top left first, or not. Also after its position changed. */
-void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed);
+/* It is connected, or a subspace waits for it. */
+bool shale_monitor_has_place(const struct shale_monitor *m);
+/* The ones that have a place, from the top left one on. server->nowhere is
+ * the last one, while it has a subspace. After NULL comes the first one, or the last one on the way
+ * back. */
+struct shale_monitor *shale_monitor_next(struct shale_server *server,
+					 const struct shale_monitor *after, bool forward);
+/* Those on m, or that wait for it: first its own ones, then the guests. */
+struct shale_subspace *shale_subspace_next(const struct shale_monitor *m,
+					   const struct shale_subspace *after, bool forward);
+/* NOLINTBEGIN(bugprone-macro-parentheses): a declared name */
+#define shale_for_each_monitor(m, server)                                                          \
+	for (struct shale_monitor *m = shale_monitor_next(server, NULL, true); (m) != NULL;        \
+	     (m) = shale_monitor_next(server, m, true))
+#define shale_for_each_subspace(d, m)                                                              \
+	for (struct shale_subspace *d = shale_subspace_next(m, NULL, true); (d) != NULL;           \
+	     (d) = shale_subspace_next(m, d, true))
+/* NOLINTEND(bugprone-macro-parentheses) */
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 void shale_monitor_press(struct shale_server *server, double lx, double ly);
 /* A box with no part on a monitor moves onto home. */

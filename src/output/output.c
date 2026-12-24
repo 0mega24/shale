@@ -18,9 +18,9 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 	server->session_resume_idle = NULL;
 
 	/* A connected monitor without an output now left while another console was active. */
-	struct shale_monitor *monitor = server->mon_head;
+	struct shale_monitor *monitor = shale_monitor_next(server, NULL, true);
 	while (monitor != NULL) {
-		struct shale_monitor *next = monitor->next;
+		struct shale_monitor *next = shale_monitor_next(server, monitor, true);
 		if (monitor->output == NULL && shale_monitor_live(monitor)) {
 			shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_info("session resume: monitor %s did not "
@@ -82,7 +82,7 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
 	shale_monitor_set_rect(server, output->monitor, rect);
-	shale_monitor_set_listed(server, output->monitor, true);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
 	shale_monitor_set_usable(output->monitor, output->monitor->rectangle);

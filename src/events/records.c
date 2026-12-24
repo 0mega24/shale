@@ -93,11 +93,11 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 			     struct shale_records *now) {
 	const struct shale_monitor *primary = shale_primary_monitor(server);
 	size_t size, monitors = 0;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		monitors++;
 	}
 	char *stack = stack_space(server, monitors + 1, &size);
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (m == server->nowhere) {
 			continue;
 		}
@@ -151,9 +151,9 @@ static void collect_workspaces(struct shale_server *server, const struct shale_r
 static void collect_subspaces(struct shale_server *server, const struct shale_records *was,
 			      struct shale_records *now) {
 	(void)was;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		uint32_t order = 0;
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		shale_for_each_subspace(d, m) {
 			struct shale_subspace_record *r = shale_records_add(now, d->id);
 			r->workspace = shale_subspace_workspace(server, d);
 			r->monitor = live_monitor(m);

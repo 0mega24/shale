@@ -61,7 +61,7 @@ static void enter_dim(struct shale_server *server) {
 	}
 	struct wlr_box bounds = {0};
 	bool have_bounds = false;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (m->output == NULL) {
 			continue;
 		}

@@ -139,7 +139,7 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 	}
 	struct shale_server *s = top->server;
 	if (enabled && output) {
-		for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
+		shale_for_each_monitor(m, s) {
 			if (!m->output || m->output->wlr_output != output) {
 				continue;
 			}

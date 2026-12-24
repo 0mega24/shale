@@ -372,6 +372,11 @@ bool shale_core_subspace_focus(struct shale_model *model, shale_id id);
 /* The monitor that the subspace goes back to, also while that is away. 0 = it was never here, or
  * nobody opened the subspace so far. */
 shale_id shale_core_subspace_find_home(const struct shale_model *model, shale_id id);
+/* Those that are on the monitor, or wait for it: first its own ones and then the guests, each in
+ * the order of the config. After 0 comes the first one, or the last one on the way back. Monitor 0
+ * has those that are nowhere and have no home. */
+shale_id shale_core_subspace_next_on(const struct shale_model *model, shale_id monitor,
+				     shale_id after, bool forward);
 /* The subspace that had the focus before `focused`, or 0. Those of one workspace count as one, and
  * a parked one does not count. */
 shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused);

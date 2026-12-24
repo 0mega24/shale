@@ -1842,6 +1842,16 @@ static const struct test_case PLACE_CASES[] = {
      "plug tv; order tv primary secondary reference", "primary 1; secondary 4; reference 4; tv -"},
     {"also one that is away", "desktop", "unplug secondary; order primary secondary reference",
      "primary 1; reference 4"},
+    {"the subspaces of a monitor: its own ones, then the guests", "one",
+     "reload turned; has primary 4/primary 4/secondary", "primary 4"},
+    {"guests in the order of the config", "one",
+     "reload guest-first; has primary 1/secondary 1/reference", "primary 1"},
+    {"those that wait for a monitor are still its own", "one",
+     "reload tv-line; plug tv; has tv 3/tv; unplug tv; has tv 3/tv; has primary 1/primary "
+     "2/primary",
+     "primary 1"},
+    {"without a home they are nowhere", "one", "reload tv-line; has - 3/tv; plug tv; has -",
+     "primary 1; tv 3"},
 };
 
 /* The words from the second one on are the keys of all monitors, from both ends. */
@@ -1863,6 +1873,25 @@ static bool is_order(const struct shale_model *model, char words[5][16]) {
 	return count == 0;
 }
 
+/* The words from the third one on are the subspaces of the monitor, from both ends. */
+static bool has_subspaces(const struct shale_model *model, char words[5][16]) {
+	shale_id monitor = monitor_named(model, words[1]), id = 0;
+	int count = 1;
+	while ((id = shale_core_subspace_next_on(model, monitor, id, true)) != 0) {
+		count++;
+		if (count > 4 || subspace_named(model, words[count]) != id) {
+			return false;
+		}
+	}
+	while ((id = shale_core_subspace_next_on(model, monitor, id, false)) != 0) {
+		if (count == 1 || subspace_named(model, words[count]) != id) {
+			return false;
+		}
+		count--;
+	}
+	return count == 1;
+}
+
 /* False: it is not one of these steps. "-" names nothing, which is 0. */
 static bool run_place_step(const struct world *world, char words[5][16], bool *answer) {
 	const struct shale_model *model = &world->model;
@@ -1876,6 +1905,8 @@ static bool run_place_step(const struct world *world, char words[5][16], bool *a
 	} else if (strcmp(words[0], "seen") == 0) {
 		*answer = shale_window_find_subspace(model, window_named(world, words[1])) ==
 			  subspace_named(model, words[2]);
+	} else if (strcmp(words[0], "has") == 0) {
+		*answer = has_subspaces(model, words);
 	} else if (strcmp(words[0], "order") == 0) {
 		*answer = is_order(model, words);
 	} else {

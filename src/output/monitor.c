@@ -8,62 +8,33 @@
 
 #include "shale.h"
 
-static void insert_monitor_sorted(struct shale_server *server, struct shale_monitor *m) {
-	struct shale_monitor *cur = m == server->nowhere ? NULL : server->mon_head;
-	while (cur != NULL && cur != server->nowhere) {
-		bool before =
-		    m->rectangle.y < cur->rectangle.y ||
-		    (m->rectangle.y == cur->rectangle.y && m->rectangle.x < cur->rectangle.x);
-		if (before) {
-			break;
-		}
-		cur = cur->next;
-	}
-	if (cur == NULL) { /* server->nowhere is always the last one */
-		m->prev = server->mon_tail;
-		m->next = NULL;
-		if (server->mon_tail != NULL) {
-			server->mon_tail->next = m;
-		} else {
-			server->mon_head = m;
-		}
-		server->mon_tail = m;
-	} else {
-		m->next = cur;
-		m->prev = cur->prev;
-		if (cur->prev != NULL) {
-			cur->prev->next = m;
-		} else {
-			server->mon_head = m;
-		}
-		cur->prev = m;
-	}
+bool shale_monitor_has_place(const struct shale_monitor *m) {
+	return m != NULL && (shale_monitor_live(m) || shale_subspace_next(m, NULL, true) != NULL);
 }
 
-static void unlink_monitor(struct shale_server *server, struct shale_monitor *m) {
-	if (m->prev != NULL) {
-		m->prev->next = m->next;
-	} else {
-		server->mon_head = m->next;
+struct shale_monitor *shale_monitor_next(struct shale_server *server,
+					 const struct shale_monitor *after, bool forward) {
+	shale_id id = after != NULL ? after->core_monitor : 0;
+	if (after != NULL && id == 0 && forward) {
+		return NULL; /* server->nowhere is the last one */
 	}
-	if (m->next != NULL) {
-		m->next->prev = m->prev;
-	} else {
-		server->mon_tail = m->prev;
+	if (after == NULL && !forward && shale_monitor_has_place(server->nowhere)) {
+		return server->nowhere;
 	}
-	m->prev = NULL;
-	m->next = NULL;
+	while ((id = shale_core_monitor_next(&server->model, id, forward)) != 0) {
+		struct shale_monitor *m = shale_placement_monitor(server, id);
+		if (m != NULL && shale_monitor_has_place(m)) {
+			return m;
+		}
+	}
+	return forward && shale_monitor_has_place(server->nowhere) ? server->nowhere : NULL;
 }
 
-void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed) {
-	shale_events_mark(server, SHALE_EVENTS_MONITORS);
-	if (m->listed) {
-		unlink_monitor(server, m);
-	}
-	m->listed = listed;
-	if (listed) {
-		insert_monitor_sorted(server, m);
-	}
+struct shale_subspace *shale_subspace_next(const struct shale_monitor *m,
+					   const struct shale_subspace *after, bool forward) {
+	return shale_placement_subspace(
+	    m->server, shale_core_subspace_next_on(&m->server->model, m->core_monitor,
+						   after != NULL ? after->id : 0, forward));
 }
 
 static void cache_output_identity(struct shale_monitor *m, const struct wlr_output *output) {
@@ -104,19 +75,14 @@ struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
 	}
 	m->output = output;
 	output->monitor = m;
-	shale_monitor_set_listed(server, m, true);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	if (server->mon == NULL || server->mon == server->nowhere) {
 		server->mon = m;
 	}
 	return m;
 }
 
-struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
-	if (server->mon != NULL) {
-		return server->mon;
-	}
-	return server->mon_head;
-}
+struct shale_monitor *shale_focused_monitor(struct shale_server *server) { return server->mon; }
 
 struct shale_subspace *shale_focused_subspace(struct shale_server *server) {
 	if (server->model.now.focus_monitor == 0) { /* no monitor is here */
@@ -152,7 +118,7 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 	bool horizontal = dir == DIR_WEST || dir == DIR_EAST;
 	struct shale_monitor *best = NULL;
 	long best_overlap = 0, best_distance = 0;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (m == from || m->output == NULL) {
 			continue;
 		}
@@ -201,7 +167,7 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 }
 
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		/* One that is away keeps its rectangle, and a live one can be there now. */
 		if (shale_monitor_live(m) && wlr_box_contains_point(&m->rectangle, lx, ly)) {
 			return m;
@@ -227,15 +193,17 @@ bool shale_subspace_shown(const struct shale_subspace *d) {
 
 struct shale_subspace *shale_subspace_neighbour(struct shale_server *server,
 						struct shale_subspace *d, bool forward) {
-	struct shale_subspace *next = d == NULL ? NULL : forward ? d->next : d->prev;
+	struct shale_subspace *next =
+	    d != NULL ? shale_subspace_next(d->monitor, d, forward) : NULL;
 	if (next != NULL || !forward || (d != NULL && d->monitor == server->nowhere)) {
 		return next;
 	}
-	next = server->nowhere->subspace_head;
-	while (next != NULL && !shale_placement_is_unopened(server, next)) {
-		next = next->next;
+	shale_for_each_subspace(other, server->nowhere) {
+		if (shale_placement_is_unopened(server, other)) {
+			return other;
+		}
 	}
-	return next;
+	return NULL;
 }
 
 struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx, double ly) {
@@ -246,7 +214,7 @@ struct shale_subspace *shale_subspace_at(struct shale_server *server, double lx,
 	}
 	struct wlr_box best_area = shale_subspace_layout_rect(best);
 	/* The area of one without a tiled window is the whole monitor, below the other ones. */
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+	shale_for_each_subspace(d, m) {
 		struct wlr_box area = shale_subspace_layout_rect(d);
 		if (shale_subspace_shown(d) && wlr_box_contains_point(&area, lx, ly) &&
 		    (!wlr_box_contains_point(&best_area, lx, ly) ||
@@ -383,7 +351,7 @@ static int clamp_axis(int pos, int size, int min, int max) {
 
 void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
 				  struct wlr_box *box) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		struct wlr_box part;
 		if (m->output != NULL && wlr_box_intersection(&part, box, &m->rectangle)) {
 			return;
@@ -529,12 +497,12 @@ bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
 /* Names win over connectors, so a monitor renamed to another output's connector stays addressable
  * by its name. */
 struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (strcmp(name, m->name) == 0) {
 			return m;
 		}
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		if (shale_monitor_matches_name(m, name)) {
 			return m;
 		}
@@ -546,7 +514,7 @@ struct shale_monitor *shale_listed_primary(struct shale_server *server) {
 	const char *list = shale_config_get(server, "monitor.primary");
 	char name[SHALE_MONITOR_IDENTITY_SIZE];
 	while (shale_config_list_next(&list, name, sizeof(name))) {
-		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		shale_for_each_monitor(m, server) {
 			if (m->output != NULL && shale_monitor_matches_name(m, name)) {
 				return m;
 			}
@@ -560,11 +528,12 @@ struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
 	if (m != NULL) {
 		return m;
 	}
-	m = server->mon_head;
-	while (m != NULL && m->output == NULL) { /* also a mirror and a disabled one */
-		m = m->next;
+	shale_for_each_monitor(first, server) {
+		if (first->output != NULL) { /* not a mirror and not a disabled one */
+			return first;
+		}
 	}
-	return m;
+	return NULL;
 }
 
 /* It comes first in the list, and is there once. What no longer fits falls off the end. */

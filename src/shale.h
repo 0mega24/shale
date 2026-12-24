@@ -158,12 +158,10 @@ struct shale_server {
 	struct shale_floating floating;
 	struct wl_list feedbacks; /* shale_feedback.link */
 	struct shale_monitor *mon;
-	struct shale_monitor *mon_head;
-	struct shale_monitor *mon_tail;
 	struct wl_list known_monitors; /* shale_monitor.known, also the ones that are away */
 
-	/* Has the subspaces that are on no monitor and have none to go back to. In mon_head while
-	 * it has some, as the last one, and never in what a client gets. */
+	/* Has the subspaces that are on no monitor and have none to go back to. The last monitor
+	 * while it has some, and never in what a client gets. */
 	struct shale_monitor *nowhere;
 
 	struct wl_list subspaces;	 /* shale_subspace.line */

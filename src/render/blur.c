@@ -72,8 +72,8 @@ float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subs
 
 static float strongest_configured_strength(struct shale_server *server) {
 	float strongest = configured_strength(server, NULL);
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+	shale_for_each_monitor(m, server) {
+		shale_for_each_subspace(d, m) {
 			float s = configured_strength(server, d);
 			if (s > strongest) {
 				strongest = s;

@@ -25,8 +25,7 @@ bool shale_overview_uses_monitor(const struct shale_monitor *monitor) {
 
 static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds) {
 	bool have = false;
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
+	shale_for_each_monitor(monitor, server) {
 		if (!shale_overview_uses_monitor(monitor)) {
 			continue;
 		}
@@ -201,8 +200,8 @@ bool shale_overview_arrange(struct shale_server *server, bool animate) {
 			}
 		}
 	} else {
-		for (struct shale_monitor *m = server->mon_head; m != NULL && ok; m = m->next) {
-			if (!shale_overview_uses_monitor(m)) {
+		shale_for_each_monitor(m, server) {
+			if (!ok || !shale_overview_uses_monitor(m)) {
 				continue;
 			}
 			i = 0;
@@ -416,13 +415,11 @@ static bool collect_cards(struct shale_server *server) {
 	    .keep_all = shale_overview_wants_panels(server),
 	};
 	bool only_shown = strcmp(server->overview.filter, "current-workspace") == 0;
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
+	shale_for_each_monitor(monitor, server) {
 		if (!shale_overview_uses_monitor(monitor)) {
 			continue;
 		}
-		for (struct shale_subspace *subspace = monitor->subspace_head; subspace != NULL;
-		     subspace = subspace->next) {
+		shale_for_each_subspace(subspace, monitor) {
 			if (only_shown && !shale_subspace_shown(subspace)) {
 				continue;
 			}

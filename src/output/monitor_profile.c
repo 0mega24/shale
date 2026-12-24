@@ -264,7 +264,7 @@ void shale_monitor_profile_apply_logical(struct shale_server *server, struct sha
 	/* Back from a mirror or from off, with the name it had, unless another monitor took that.
 	 */
 	bool taken = false;
-	for (struct shale_monitor *other = server->mon_head; other != NULL; other = other->next) {
+	shale_for_each_monitor(other, server) {
 		taken = taken || (other != m && strcmp(other->name, output->name) == 0);
 	}
 	if (!taken) {

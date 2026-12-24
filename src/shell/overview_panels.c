@@ -159,8 +159,7 @@ static const struct shale_subspace *find_free(struct shale_server *server,
 					      const struct shale_monitor *monitor) {
 	const struct shale_subspace *found = NULL;
 	bool after_window = true;
-	for (struct shale_subspace *subspace = monitor->subspace_head; subspace != NULL;
-	     subspace = subspace->next) {
+	shale_for_each_subspace(subspace, monitor) {
 		bool empty = !has_card(server, subspace);
 		if (empty && after_window) {
 			found = subspace;
@@ -182,8 +181,7 @@ static bool sync_monitor(struct shale_server *server, const struct shale_monitor
 	if (!shale_overview_wants_panels(server)) {
 		return true; /* the cards are in rows, on the wallpaper alone */
 	}
-	for (struct shale_subspace *subspace = monitor->subspace_head; subspace != NULL;
-	     subspace = subspace->next) {
+	shale_for_each_subspace(subspace, monitor) {
 		bool wanted =
 		    shale_subspace_shown(subspace) ||
 		    (!only_shown && (all || subspace == free_one || has_card(server, subspace))) ||
@@ -201,9 +199,9 @@ bool shale_overview_panels_sync(struct shale_server *server) {
 		panel->seen = false;
 	}
 	bool wanted = strcmp(server->overview.mode, "switch") != 0;
-	for (struct shale_monitor *monitor = server->mon_head; wanted && monitor != NULL;
-	     monitor = monitor->next) {
-		if (shale_overview_uses_monitor(monitor) && !sync_monitor(server, monitor)) {
+	shale_for_each_monitor(monitor, server) {
+		if (wanted && shale_overview_uses_monitor(monitor) &&
+		    !sync_monitor(server, monitor)) {
 			return false;
 		}
 	}
@@ -395,8 +393,7 @@ void shale_overview_panels_arrange(struct shale_server *server) {
 	wl_list_for_each(card, &server->overview.cards, link) {
 		card->panel = NULL;
 	}
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
+	shale_for_each_monitor(monitor, server) {
 		if (shale_overview_uses_monitor(monitor)) {
 			arrange_monitor(server, monitor);
 		}
@@ -410,7 +407,7 @@ static void update_limits(struct shale_server *server, struct shale_overview_pan
 	gap = panel->subspace_id == 0 ? 0 : (int)lround(gap * server->overview.shown);
 	int left = 0, top = 0, right = 0, bottom = 0;
 	panel->touches = false;
-	for (struct shale_monitor *other = server->mon_head; other != NULL; other = other->next) {
+	shale_for_each_monitor(other, server) {
 		const struct wlr_box *next = &other->rectangle;
 		if (other->id == panel->monitor_id || !shale_overview_uses_monitor(other)) {
 			continue;

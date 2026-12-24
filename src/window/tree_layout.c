@@ -264,8 +264,8 @@ static void restack_subspace(struct shale_server *server, struct wl_array *pile,
 
 static void restack_tiled(struct shale_server *server, struct wl_array *pile,
 			  enum shale_layer layer) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+	shale_for_each_monitor(m, server) {
+		shale_for_each_subspace(d, m) {
 			if (shale_subspace_shown(d)) {
 				restack_subspace(server, pile, d, layer);
 			}
@@ -421,7 +421,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 		shale_scratchpad_place(server); /* a blank monitor can have one */
 		return;
 	}
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+	shale_for_each_subspace(d, m) {
 		shale_for_each_part(part, server, d) {
 			struct shale_toplevel *toplevel =
 			    shale_placement_window(server, part.window);
@@ -441,7 +441,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 }
 
 void shale_tree_relayout(struct shale_server *server) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	shale_for_each_monitor(m, server) {
 		shale_tree_relayout_monitor(server, m);
 	}
 }
