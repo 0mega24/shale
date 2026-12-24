@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """What shale promises a client, one row for each protocol: requests and the events that must come (wire.py). Each row
 is a new client with one window a. Afterwards the client dies with its objects, and no window may be left."""
+import os
+import socket
 import sys
 import time
 from pathlib import Path
@@ -17,6 +19,12 @@ PRESS = 'bind s wl_seat; s.get_pointer p; to a 640 360; press; release; expect p
 TOKEN = 'x.get_activation_token {0}; {0}.set_serial $press s; {0}.set_surface a; {0}.commit; expect {0}.done $token'
 NEW = 'surface b; wm.get_xdg_surface b.xdg b; b.xdg.get_toplevel b.top; b.top.set_app_id b'
 TOPLEVEL = 'bind s wl_seat; bind m zwlr_foreign_toplevel_manager_v1; expect m.toplevel $t'
+PRIVILEGED = ('ext_data_control_manager_v1', 'ext_foreign_toplevel_image_capture_source_manager_v1', 'ext_image_copy_capture_manager_v1',
+              'ext_output_image_capture_source_manager_v1', 'ext_session_lock_manager_v1', 'ext_transient_seat_manager_v1',
+              'ext_workspace_manager_v1', 'wp_security_context_manager_v1', 'zwlr_data_control_manager_v1',
+              'zwlr_foreign_toplevel_manager_v1', 'zwlr_gamma_control_manager_v1', 'zwlr_layer_shell_v1', 'zwlr_output_manager_v1',
+              'zwlr_output_power_manager_v1', 'zwlr_screencopy_manager_v1', 'zwlr_virtual_pointer_manager_v1',
+              'zwp_input_method_manager_v2', 'zwp_virtual_keyboard_manager_v1')
 DIALOG = 'bind m xdg_wm_dialog_v1; m.get_xdg_dialog d a.top'
 EDGE = ('wm.create_positioner q; q.set_size 240 160; q.set_anchor_rect 1268 708 8 8; q.set_anchor 8; q.set_gravity 8; '
         'q.set_constraint_adjustment 15')
@@ -165,6 +173,10 @@ MISUSES = [
     ('wp_cursor_shape: no such shape', 'bind s wl_seat; s.get_pointer p; bind m wp_cursor_shape_manager_v1; '
      'm.get_pointer c p; to a 640 360; expect p.enter $enter a * *; c.set_shape $enter 99; '
      'error wp_cursor_shape_device_v1 1'),
+    ('zwlr_layer_shell: a popup of a bar (shale-bf9.15)', 'bar b; surface p; wm.get_xdg_surface p.xdg p; wm.create_positioner k; k.set_size 40 40; '
+     'k.set_anchor_rect 0 0 10 10; p.xdg.get_popup p.pop null k; b.xdg.get_popup p.pop; show p 40 40; expect p.pop.configure * * 40 40; '
+     'none p.pop.popup_done'),
+    ('wp_security_context: what a sandbox does not get', 'sandbox ' + ' '.join(PRIVILEGED)),
     ('zwlr_layer_shell: no such layer', 'surface b; bind m zwlr_layer_shell_v1; m.get_layer_surface l b null 9 x; '
      'error zwlr_layer_shell_v1 1'),
     ('xdg_positioner: no size', 'wm.create_positioner q; q.set_size 0 5; error xdg_positioner 0'),
@@ -374,6 +386,25 @@ class Table(Stage):
         gap = int(wire.kept[second]) - int(wire.kept[first])
         assert gap >= int(least), f'{gap} ms between two contents'
 
+    def sandbox(self, wire, *hidden):
+        """A client in a security context sees all but these globals, and cannot bind one that it does not see."""
+        path = self.path/'sandbox'
+        with socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(str(path))
+            listener.listen()
+            wire.pipe('end', 'keep')
+            wire('bind', 'm', 'wp_security_context_manager_v1')
+            wire('m.create_listener', 'x', str(os.dup(listener.fileno())), '$end')
+        for step in ('set_sandbox_engine org.flatpak', 'set_app_id a', 'set_instance_id 1', 'commit'):
+            wire(*f'x.{step}'.split(' '))
+        inside = Wire(self, path)
+        got = sorted(wire.globals.keys() - inside.globals.keys())
+        assert got == sorted(hidden), f'hidden: {got}, not {sorted(hidden)}'
+        inside.globals = wire.globals
+        inside('bind', 'd', 'ext_data_control_manager_v1')
+        inside('error', 'wl_registry', '0')
+        os.close(int(wire.kept['$keep']))
+
     def unrule(self):
         """The last rule goes."""
         self.ipc('rule', '-r', self.ipc('rule', '-l').splitlines()[-1].split(':')[0])
@@ -439,7 +470,7 @@ def main():
                     stage.outputs = getattr(stage, 'outputs', []) + wire.events
                     if '.' in word or hasattr(Wire, word) or word in ('error', 'read'):
                         wire(*step.split(' '))
-                    elif word in ('middle', 'configure', 'soon', 'apart'):
+                    elif word in ('middle', 'configure', 'soon', 'apart', 'sandbox'):
                         getattr(stage, word)(wire, *step.split(' ')[1:])
                     else:
                         assert not wire.error, wire.error

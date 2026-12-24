@@ -145,6 +145,7 @@ if wayland_client.found()
     wl_protocol_dir / 'unstable/xdg-foreign/xdg-foreign-unstable-v2.xml',
     wl_protocol_dir / 'staging/xdg-system-bell/xdg-system-bell-v1.xml',
     wl_protocol_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml',
+    wl_protocol_dir / 'staging/security-context/security-context-v1.xml',
   ]
   desktop_protocol_generated = []
   foreach name, xml : {  # the clients in C use these too
@@ -296,27 +297,6 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
 
-  security_context_xml = wl_protocol_dir / 'staging/security-context/security-context-v1.xml'
-  security_context_client_h = custom_target(
-    'security-context-v1-client-protocol.h',
-    input: security_context_xml,
-    output: 'security-context-v1-client-protocol.h',
-    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
-  )
-  security_context_client_c = custom_target(
-    'security-context-v1-protocol-client.c',
-    input: security_context_xml,
-    output: 'security-context-v1-protocol-client.c',
-    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
-  )
-  security_context_client_exe = executable(
-    'security_context_client',
-    files('clients/security_context_client.c') + [
-      security_context_client_h,
-      security_context_client_c,
-    ],
-    dependencies: [wayland_client],
-  )
 
   session_lock_xml = wl_protocol_dir / 'staging/ext-session-lock/ext-session-lock-v1.xml'
   session_lock_client_h = custom_target(
@@ -331,7 +311,6 @@ if wayland_client.found()
     output: 'ext-session-lock-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
-  # A contract_* family shares one compositor, so it names every fragment it needs.
   slow_listen = shared_library('slow_listen', 'support/slow_listen.c')
   fail_backend_start = shared_library('fail_backend_start', 'support/fail_backend_start.c')
   fake_edid = shared_library('fake_edid', 'support/fake_edid.c', dependencies: [wlroots])
@@ -341,34 +320,12 @@ if wayland_client.found()
     'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
     'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
     'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe,
-    'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe,
     'SLOW_LISTEN_SO': slow_listen,
     'FAIL_BACKEND_START_SO': fail_backend_start,
     'FAKE_EDID_SO': fake_edid,
   }
   headless = ['HEADLESS_CLIENT_BIN']
-  contract_families = {
-    'parts_monitor': ['monitor', 'monitor_hotplug'],
-    'parts_workspaces': ['daily_bugs', 'workspace'],
-    'focus_close_history': ['focus_close_history'],
-    'focus_background_close': ['focus_background_close'],
-    'focus_monitor_switch': ['focus_monitor_switch'],
-    'subspace_leaves': ['subspace_leaves'],
-    'reload_subspaces': ['reload_subspaces'],
-    'last_output': ['last_output'],
-    'workspace_activate_focus': ['workspace_activate_focus'],
-    'monitor_order': ['monitor_order'],
-    'mapped_client': ['mapped_client'],
-    'cursor_settings': ['cursor'],
-  }
-  contract_tests = []
-  foreach name, fragments : contract_families
-    contract_tests += {'name': name, 'prog': 'contract/parts.sh', 'args': fragments, 'bins': headless + ['INPUT_DRIVER_BIN']}
-  endforeach
-  contract_tests += [
-    {'name': 'exit_check', 'prog': 'contract/exit_check.sh', 'bins': []},
-    {'name': 'multimonitor', 'prog': 'contract/multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
-    {'name': 'three_monitor', 'prog': 'contract/three_monitor.sh', 'bins': headless},
+  contract_tests = [
     {'name': 'reference_config', 'prog': 'contract/reference_config.py', 'bins': []},
     {'name': 'border_corner', 'prog': 'contract/border_corner.py', 'bins': headless},
     {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': headless},
@@ -378,13 +335,6 @@ if wayland_client.found()
     {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
     {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'floating_close', 'prog': 'contract/floating_close.sh', 'bins': headless},
-    {'name': 'xwayland_toggle', 'prog': 'contract/xwayland_toggle.sh', 'bins': []},
-    {'name': 'layer_shell', 'prog': 'contract/layer_shell.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
-    {'name': 'blur_cache_commits', 'prog': 'contract/blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
-    {'name': 'capture', 'prog': 'contract/capture.sh',
-     'bins': headless + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'security_context', 'prog': 'contract/security_context.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
   if xcb.found()
     x11_client_exe = executable('x11_client', files('clients/x11_stack_client.c'), dependencies: [xcb])
@@ -404,8 +354,6 @@ if wayland_client.found()
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
        'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
-      {'name': 'xwayland_wake', 'prog': 'contract/xwayland_wake.sh',
-       'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
     foreach part : ['swaps', 'cases', 'walk']
       contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part],
@@ -480,14 +428,20 @@ if wayland_client.found()
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
-    contract_tests += {'name': 'xwayland', 'prog': 'contract/xwayland.py',
-                       'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN'],
+    foreach part : ['life', 'wake', 'display']
+      contract_tests += {'name': 'xwayland_' + part, 'prog': 'contract/xwayland.py', 'args': [part],
+                         'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO'],
+                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    endforeach
+    contract_tests += {'name': 'capture', 'prog': 'contract/capture.py', 'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']}
+    contract_tests += {'name': 'blur_cache', 'prog': 'contract/blur_cache.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'capture_hidden', 'prog': 'contract/capture_hidden.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'commands', 'prog': 'contract/commands.py', 'bins': devices, 'timeout': 120}
+    contract_tests += {'name': 'monitors', 'prog': 'contract/monitors.py', 'bins': devices, 'timeout': 120}
     foreach part : ['lines', 'files', 'random']
       contract_tests += {'name': 'config_' + part, 'prog': 'contract/config_file.py', 'args': [part], 'bins': devices, 'timeout': 120}
     endforeach

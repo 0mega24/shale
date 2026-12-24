@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Print every file in test/ and its folders with its class. Exit 1 when a file has no class.
 #   registered  named in a meson.build of test/ or src/ (derived, not listed here)
-#   helper      sourced, imported or run by a registered test (listed below, with the user)
+#   helper      imported or run by a registered test (listed below, with the user)
 #   manual      benchmark, TTY or hardware tool, run by hand (listed below)
 # Retired files are removed with git rm; they have no class.
 set -eu
@@ -10,8 +10,6 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 declare -A CLASS=(
 	[clients/client_loop.h]="helper:included by the test clients"
 	[clients/wayland_client.h]="helper:included by the Wayland test clients"
-	[support/lib.sh]="helper:sourced by the contract scripts"
-	[support/exit_fixture.sh]="helper:run by exit_check.sh"
 	[support/shale-screenshot]="helper:run by screenshot.py"
 	[support/stage.py]="helper:imported by the tables in contract/"
 	[support/overview_stage.py]="helper:imported by the Overview tests"
@@ -33,8 +31,7 @@ while read -r f; do
 		c=${CLASS[$f]}
 	elif [ "$name" = meson.build ]; then
 		c="helper:build file"
-	# A family of contract scripts names them without the suffix.
-	elif [[ $meson_text == *"$name"* || $meson_text == *"'${name%.sh}'"* ]]; then
+	elif [[ $meson_text == *"$name"* ]]; then
 		c="registered:in a meson.build"
 	else
 		c="NONE:no class"

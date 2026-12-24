@@ -13,8 +13,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed, Session  # noqa: E402
 
-# As fake_edid.so reads them: port, make, model, serial.
-MONITORS = {'laptop': 'eDP-1 Acme Panel 1', 'desk': 'DP-1 Acme Desk 2', 'side': 'DP-2 Acme Side 3', 'tv': 'HDMI-A-1 Acme Wall 4',
+# As fake_edid.so reads them: port, make, model, serial. Two are of one model.
+MONITORS = {'laptop': 'eDP-1 Acme Panel 1', 'desk': 'DP-1 Acme Desk 2', 'side': 'DP-2 Acme Desk 3', 'tv': 'HDMI-A-1 Acme Wall 4',
             'beam': 'DP-9 Acme Beam 5'}  # no line names the last one, so it is blank
 HERE = {'laptop': '1280x720 1 0,0', 'desk': '1920x1080 1 1280,0', 'side': '1280x720 1.25 3200,0', 'tv': '1920x1080 1.5 0,720'}
 OTHER = {'laptop': '1280x720 1 0,0', 'desk': '1280x720 1 1280,0', 'side': '1920x1200 1 2560,0', 'tv': '1280x1024 1 0,720'}

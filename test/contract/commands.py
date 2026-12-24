@@ -3,6 +3,7 @@
 of the window, also in `a.parent`. A row starts on the empty subspace `home`; `far` is behind it."""
 import json
 import re
+import signal
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -141,10 +142,10 @@ NODE = [
 CLOSED = 'refused the_overview_is_not_open overview select newest'
 SUBSPACE = [
     ('subspaces', 'spaces home,far; focused subspace home; ipc subspace -f far; focused subspace far; '
-     'ipc subspace -f last; focused subspace home; ipc subspace -f focused; focused subspace home; '
+     'ipc subspace -f last; focused subspace home; ipc subspace -f focused; focused subspace home; ipc subspace focused/far -f; focused subspace far; '
      'refused no_such_subspace subspace -f none'),
-    ('layouts', 'open a; layout tiled; ipc subspace -l monocle; layout monocle; ipc subspace -l next; layout tiled; ipc subspace -l prev; '
-     'layout monocle; ipc subspace -l tiled; layout tiled'),
+    ('layouts', 'open a; layouts tiled; ipc subspace -l monocle; layouts monocle; ipc subspace -l next; layouts tiled; ipc subspace -l prev; '
+     'layouts monocle; ipc subspace -l tiled; layouts tiled'),
     ('empty leaves', 'ipc subspace --add-void; tree .; ipc subspace --add-void focused; tree .|.; open a; tree (./a)|.; node a -c; gone a; '
      'tree .|.'),
     ('swap', f'{AB}; ipc subspace home -s far; spaces home,far; tree -; on far a,b; ipc subspace -s far; tree a|b; '
@@ -235,6 +236,8 @@ CONFIG = [
      'says 9 config -m focused border_width; says 7 config border_width; says 9 config -w focused border_width; '
      'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; '
      'refused cannot_be_scoped config -m focused xwayland.enabled false'),
+    ('the cursor of a program', 'says 24 config cursor.size; refused invalid_value config cursor.size 7; ipc config cursor.theme Adwaita; '
+     'ipc config cursor.size 48; says 48 config cursor.size; prints Adwaita_48 echo $XCURSOR_THEME $XCURSOR_SIZE'),
     ('a mistake', 'ipc config border_width 7; ' + '; '.join(
         [f"refused unknown_config_key_'{key}' config {scope}{key}{value}" for scope, key, value in (
             ('', 'overview.section_gap', ' 5'), ('', 'no_such.key', ''), ('', 'foo:border_width', ' 5'), ('-m focused ', 'no_such.key', ' 5'))] +
@@ -383,12 +386,10 @@ class Commands(Stage):
         got = draw(root, False) if root else '-'
         assert got == want, f'the tree is {got}, not {want}'
 
-    def layout(self, want):
-        stream = Stream(self)
-        stream.apply()
-        stream.close()
-        got = [subspace['layout'] for subspace in stream.subspaces.values() if subspace['shown']]
-        assert got == [want], f'the layout is {got}, not {want}'
+    def layouts(self, *want):
+        """Of the subspace that each monitor shows."""
+        got = [subspace['layout'] for subspace in self.state().subspaces.values() if subspace['shown']]
+        assert got == [*want], f'the layouts are {got}, not {want}'
 
     def focus(self, want):
         got = [name + ('' if w['visible'] else ' (hidden)') for name, w in self.windows().items() if w['focused']]
@@ -439,6 +440,53 @@ class Commands(Stage):
         got = ','.join(sorted(name for name, w in self.windows().items() if w['subspace']['name'] == subspace)) or '-'
         assert got == want, f'{got} on {subspace}, not {want}'
 
+    def lines(self, *workspaces):
+        """A new init.lua. home:1 is a workspace of HEADLESS-1; :1,any names a next choice, and :1+2 has two subspaces."""
+        def names(part):
+            return '{' + ', '.join(f'"HEADLESS-{name}"' if name.isdigit() else f'"{name}"' for name in part.split(',')) + '}'
+        file = self.path/'config/shale/init.lua'
+        lines = file.read_text().splitlines()[:2]  # those of the harness
+        for workspace in workspaces:
+            name, _, parts = workspace.partition(':')
+            lines.append(f'workspace("{name}", {", ".join(map(names, parts.split("+")))})')
+        file.write_text('\n'.join(lines))
+        self.signal(signal.SIGUSR1)
+        assert not self.config_errors(), self.config_errors()
+
+    def by_monitor(self, *want, shown=False):
+        """The subspaces of each monitor that is on, as home,far, in the order of the monitors."""
+        state = self.state()
+        got = [','.join(s['name'] for s in sorted(state.subspaces.values(), key=lambda s: s['order'])
+                        if s['monitor'] == m['id'] and (s['shown'] or not shown)) or '-'
+               for m in sorted(state.monitors.values(), key=lambda m: m['connector']) if m['on']]
+        assert got == [*want], f'the monitors have {got}, not {want}'
+
+    def shows(self, *want):
+        self.by_monitor(*want, shown=True)
+
+    def monitor(self, connector, key, want):
+        got = next(m[key] for m in self.state().monitors.values() if m['connector'] == connector)
+        got = ','.join(map(str, got.values())) if isinstance(got, dict) else str(got)
+        assert got == want, f'{key} of {connector} is {got}, not {want}'
+
+    def at(self, name, *place):
+        """`at a 2/far`: the monitor and the subspace of a window. Or, for the devices, a point in it."""
+        if len(place) != 1:
+            return super().at(name, *place)
+        w = self.windows()[name]
+        got = f'{(w["monitor"] or {"connector": "-"})["connector"][-1]}/{w["subspace"]["name"]}'
+        assert got == place[0], f'{name} is at {got}, not {place[0]}'
+
+    def prints(self, want, *command):
+        """A program that shale starts, with its environment."""
+        self.bound.clear()
+        profile = f'p{len(want)}{self.reads}'
+        self.ipc('config', f'scratchpad.profile_{profile}', ' '.join(command) + ' >$BOUND')
+        self.ipc('scratchpad', 'toggle', profile)
+        self.wait(lambda: self.bound, f'the output of {command}')
+        got = self.bound[0].decode().replace(' ', '_')
+        assert fnmatchcase(got, want), f'{command} prints {got}, not {want}'
+
     def step(self, step):
         word, *args = step.split(' ')
         if word in ('node', 'ipc'):
@@ -453,25 +501,32 @@ class Commands(Stage):
                 self.step(step)
         except (AssertionError, KeyError, ValueError, Failed) as error:
             return f'{step}: {type(error).__name__} {error}'
+        except Exception as error:  # shale is gone or hangs
+            raise RuntimeError(f'{step}: {type(error).__name__} {error}') from error
 
     def lists(self):
         return self.ipc('rule', '-l'), self.ipc('wm', '--binds')
 
     def clean(self, steps):
         """Whether shale is as at the start. A setting has no way back, and an empty leaf stays."""
+        if re.search('ipc config|--[pst]|lines|SIG', steps):
+            return False
         for client in self.named.values():
             client.kill()
         self.named.clear()
         self.wait(lambda: not self.windows(), 'the windows to go')
         self.ipc('rule', '-r', 'all')
         self.ipc('subspace', '-f', 'home')  # and its monitor
-        return not self.query('-T')['root'] and self.lists() == self.first and not re.search('ipc config|--primary', steps)
+        return not self.query('-T')['root'] and self.lists() == self.first
 
 
-def main():
+def check(tables):
+    """tables: the lines of init.lua, how many monitors, and the rows."""
     failed = 0
-    one, two = NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM, MONITORS
-    for lines, monitors, rows in (LINES, '1', one), (LINES + SIDE, '3', two), (LINES.replace('}', '}, {"HEADLESS-2"}', 1) + SIDE, '2', SHARED):
+    for word in sys.argv[1:]:
+        if not any(word in row[0] for _, _, rows in tables for row in rows):
+            sys.exit(f'no row has the name {word}')
+    for lines, monitors, rows in tables:
         rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
         while rows:
             with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:
@@ -479,13 +534,16 @@ def main():
                 clean = True
                 while rows and clean:
                     what, steps = rows.pop(0)
-                    error = stage.run(steps)
-                    clean = stage.clean(steps)
-                    if error:
-                        failed += 1
-                        print(f'RED {what}: {error}'[:900], file=sys.stderr)
+                    try:
+                        if error := stage.run(steps):
+                            failed += 1
+                            print(f'RED {what}: {error}'[:900], file=sys.stderr)
+                        clean = stage.clean(steps)
+                    except Exception as error:
+                        raise AssertionError(f'{what}: {type(error).__name__} {error}') from error
     assert not failed, f'{failed} rows are red'
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    check([(LINES, '1', NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM), (LINES + SIDE, '3', MONITORS),
+           (LINES.replace('}', '}, {"HEADLESS-2"}', 1) + SIDE, '2', SHARED)])
