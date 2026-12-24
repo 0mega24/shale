@@ -370,6 +370,11 @@ static void collect(const struct fx_view *view, struct wlr_scene_node *node, int
 		memcpy(seen.color, rect->color, sizeof(seen.color));
 		seen.blur =
 		    fx != NULL && (fx->kind == FX_BLUR || fx->kind == FX_BACKGROUND) ? fx : NULL;
+		/* At a scale that does not divide this monitor the next one reaches into it. */
+		if (seen.blur != NULL && fx->kind == FX_BACKGROUND &&
+		    (x != view->x || y != view->y)) {
+			return;
+		}
 	} else {
 		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
 		if (fx_buffer_is_empty(buffer) || buffer->opacity == 0) {
