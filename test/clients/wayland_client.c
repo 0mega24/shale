@@ -27,8 +27,8 @@
  * - commit NAME: a commit with nothing new.
  * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
  * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
- * - alpha NAME opaque|clear: from the next draw on the pixels have a color and alpha 0, and the
- * opaque region is the whole window or empty.
+ * - alpha NAME opaque|part|clear: from the next draw on the pixels have a color and alpha 0, and
+ * the opaque region is the whole window, its upper 300 rows, or empty.
  * - gpu NAME [linear]: from the next draw on EGL draws the window, with alpha 0; linear: it is a
  * linear dmabuf in the memory of the CPU. Says no-dmabuf NAME when the server takes none.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
@@ -688,6 +688,8 @@ static bool cmd_alpha(UNUSED int argc, char **argv) {
 	struct wl_region *region = wl_compositor_create_region(compositor);
 	if (strcmp(argv[2], "opaque") == 0) {
 		wl_region_add(region, 0, 0, INT32_MAX, INT32_MAX);
+	} else if (strcmp(argv[2], "part") == 0) {
+		wl_region_add(region, 0, 0, INT32_MAX, 300);
 	}
 	wl_surface_set_opaque_region(drawn_surface(w), region);
 	wl_region_destroy(region);

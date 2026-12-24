@@ -621,6 +621,44 @@ bool fx_has_light(const struct wlr_render_texture_options *options) {
 	return is_pq(options) || is_wide(options);
 }
 
+/* The pixels of a window that is not opaque as a whole, but that its client calls so. Nothing is
+ * drawn below them, so they go there as they are: one that the client has not drawn yet would show
+ * the frame before. */
+static void find_opaque(const struct fx_view *view, struct fx_buffer *fx,
+			pixman_region32_t *opaque) {
+	struct seen_place seen = {0};
+	struct wlr_scene_node *node = &fx->buffer->node;
+	wlr_scene_node_coords(node, &seen.place.x, &seen.place.y);
+	fx_node_size(node, &seen.place.width, &seen.place.height);
+	seen.box = fx_view_box(view, seen.place);
+	fx_node_opaque(node, seen.place.x, seen.place.y, opaque);
+	fx_view_covered(view, &seen, opaque);
+}
+
+void fx_draw_plain(struct fx_pass *pass, struct fx_buffer *fx,
+		   const struct wlr_render_texture_options *options) {
+	struct wlr_render_texture_options part = *options;
+	pixman_region32_t opaque, rest;
+	pixman_region32_init(&opaque);
+	pixman_region32_init(&rest);
+	if (fx != NULL && options->clip != NULL &&
+	    options->blend_mode != WLR_RENDER_BLEND_MODE_NONE) {
+		find_opaque(&pass->output->view, fx, &opaque);
+		pixman_region32_intersect(&opaque, &opaque, options->clip);
+	}
+	if (pixman_region32_not_empty(&opaque)) {
+		part.clip = &opaque;
+		part.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
+		wlr_render_pass_add_texture(pass->inner, &part);
+		pixman_region32_subtract(&rest, options->clip, &opaque);
+		part.clip = &rest;
+		part.blend_mode = options->blend_mode;
+	}
+	wlr_render_pass_add_texture(pass->inner, &part);
+	pixman_region32_fini(&opaque);
+	pixman_region32_fini(&rest);
+}
+
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options) {
 	struct wlr_gles2_texture_attribs texture;
@@ -670,7 +708,7 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		inner.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
 	}
 	/* It waits for the client too, so it comes first, also when it draws nothing. */
-	wlr_render_pass_add_texture(pass->inner, &inner);
+	fx_draw_plain(pass, fx, &inner);
 
 	if (pixman_region32_not_empty(&edges) && use(program, screen_of(pass))) {
 		set_shape(program, &shape);
@@ -694,6 +732,17 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		glUniform1i(program->pq, is_pq(options));
 		glUniform1i(program->wide, is_wide(options));
 		glEnable(GL_BLEND);
+		if (fx != NULL && !all_opaque) {
+			pixman_region32_t opaque;
+			pixman_region32_init(&opaque);
+			find_opaque(&pass->output->view, fx, &opaque);
+			pixman_region32_intersect(&opaque, &opaque, &edges);
+			pixman_region32_subtract(&edges, &edges, &opaque);
+			draw_region(program, &edges);
+			glUniform1f(program->solid, 1);
+			pixman_region32_copy(&edges, &opaque);
+			pixman_region32_fini(&opaque);
+		}
 		draw_region(program, &edges);
 		glBindTexture(texture.target, 0);
 	}

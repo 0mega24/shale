@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A client says that its window is opaque and leaves alpha at 0 in its pixels, as Minecraft does. The screen shows
 its colors, the same as without alpha, up to the edge of the corners and after any number of frames (shale-n7aa). A
-window that does not say so stays transparent. On a GPU a row draws with EGL, and with SHALE_LINEAR=1 one more has a
+window that does not say so stays transparent, and one can say it of a part. On a GPU a row draws with EGL, and with SHALE_LINEAR=1 one more has a
 linear buffer from outside of the GPU. Without a GPU they skip."""
 import os
 import sys
@@ -63,5 +63,13 @@ with Session(CONFIG + RULES, args=['-d']) as session:
                 wrong.append(f'{name}, {what}: {differ} values differ from the window without alpha')
         if middle[2][0] <= middle[0][0]:
             wrong.append(f'{name}: the transparent window is not transparent')
+    # Firefox says so for its new size before it has drawn all of it: what was there before must not stay (shale-bf9.10).
+    client('open', 'w0')
+    want = pixel(picture('w0', 'in part'), 600, 100)
+    client('alpha', 'w0', 'part')
+    got = pixel(picture('w0', 'in part'), 600, 100)
+    print(f'opaque in part: {got}, not {want}', flush=True)
+    if got != want:
+        wrong.append(f'opaque in part: {got}, not {want}')
 assert not wrong, '\n'.join(wrong)
 print('opaque alpha OK')

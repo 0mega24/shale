@@ -100,7 +100,7 @@ static void pass_add_texture(struct wlr_render_pass *base,
 	} else if (!fx_draw_failed && fx_has_light(options)) {
 		fx_draw_buffer(pass, NULL, options);
 	} else {
-		wlr_render_pass_add_texture(pass->inner, options);
+		fx_draw_plain(pass, fx, options);
 	}
 }
 
