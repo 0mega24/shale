@@ -11,8 +11,7 @@
 #include "shale.h"
 
 bool shale_monitor_has_place(const struct shale_server *server, shale_id m) {
-	return m != 0 &&
-	       (shale_monitor_live(server, m) || shale_subspace_next(server, m, 0, true) != 0);
+	return shale_monitor_live(server, m) || shale_monitor_subspace(server, m) != 0;
 }
 
 shale_id shale_monitor_next(struct shale_server *server, shale_id after, bool forward) {

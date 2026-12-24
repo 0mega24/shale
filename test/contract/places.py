@@ -87,8 +87,9 @@ UNOPENED = [('a window goes to a subspace that nobody opened, while no monitor i
 # The monitor of m goes, so m is a guest on HEADLESS-1. That one goes too, and comes back.
 GUEST = 'open a; ipc monitor -f HEADLESS-{0}; open m; monitors SIGHUP {1}; node m -f; lies m {2} 0,0; focus m'
 AWAY = 'monitors SIGHUP 0; open n; lies n {0} away; monitors SIGUSR2 1; lies n {0} 640,0; lies m {0} 0,0; focus n; lies a {1} hidden'
-JOINS = 'a window opens in the focused subspace, a guest, while no monitor is here'
+JOINS = 'a window opens in the focused subspace of the last monitor, a guest, while none is here'
 MAIL = 'workspace("home", {"HEADLESS-1"}) workspace("mail", {"HEADLESS-2", "any"})'
+GUESTS_ONLY = 'workspace("mail", {"HEADLESS-2", "any"}) workspace("other", {"HEADLESS-2", "any"})'
 GUESTS = [
     (JOINS, f'{GUEST.format(2, 1, 2)}; {AWAY.format(2, 1)}'),
     ('also one that floats, and the next one', f'ipc rule -a f state=floating; {GUEST.format(2, 1, 2)}; monitors SIGHUP 0; open f; lies f 2 away; open n; '
@@ -103,4 +104,6 @@ GUESTS = [
 if __name__ == '__main__':
     check([(LINES + SIDE, '3', PLACES), (LINES + NEW, '1', UNOPENED), ('', '2', GUESTS),
            ('', '3', [(f'{JOINS}: of three', f'{GUEST.format(3, 2, 2)}; monitors SIGHUP 1; {AWAY.format(2, 1)}')]),
-           (MAIL, '2', [(f'{JOINS}: by a line', f'{GUEST.format(2, 1, "mail")}; {AWAY.format("mail", "home")}')])])
+           (MAIL, '2', [(f'{JOINS}: by a line', f'{GUEST.format(2, 1, "mail")}; {AWAY.format("mail", "home")}')]),
+           (GUESTS_ONLY, '2', [(f'{JOINS}, and that has only guests', 'ipc monitor -f HEADLESS-2; open m; monitors SIGHUP 1; ipc subspace -f other; '
+                                'monitors SIGHUP 0; open n; lies n other away; monitors SIGUSR2 1; lies n other 0,0; focus n; lies m mail hidden')])])

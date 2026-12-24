@@ -295,7 +295,7 @@ class Walk:
             return False
         gone = [self.unplug() for _ in self.plugged[1:]]
         self.check()
-        self.try_ipc('node', self.pick()[1], '-f')
+        self.focus_window(self.pick()[0])
         self.check()
         gone.append(self.unplug())
         self.check()
