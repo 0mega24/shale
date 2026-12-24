@@ -2,6 +2,8 @@
 """The layout scroll: the windows of a subspace are columns in a row that is wider than its monitor (shale-t26a.17).
 
 scroll_layout.py commands|pointer|x11|private|side_by_side|overview|swipe|menus|leaves|edge left|edge right"""
+import os
+import signal
 import sys
 import threading
 import time
@@ -435,6 +437,17 @@ def menus(stage):
         # The menu of b lies over the edge while a has the focus. The first picture can be of the time before.
         if any(seen[1:-1]) or bool(rest) != (what == 'back'):
             wrong.append(f'{what}: pixels of a menu on the next monitor: {seen}, and at rest {rest}')
+    # One that has to slide at the edge, and its client answers late: the row is at rest before the menu is at its new place
+    stage.do('w: close low; w: close menu; node c -f; still; w: popup late b 600 100 200 60 slides; still')
+    client = stage.named['w'].process
+    os.kill(client.pid, signal.SIGSTOP)
+    stage.do('node a -f; still')
+    over = pixels_of(stage.capture(RIGHT), '808080')
+    os.kill(client.pid, signal.SIGCONT)
+    stage.still()
+    after = pixels_of(stage.capture(RIGHT), '808080')
+    if over or after:
+        wrong.append(f'a late client: pixels of a menu on the next monitor: {over} before its answer, {after} after it')
     assert not wrong, '\n'.join(wrong)
 
 

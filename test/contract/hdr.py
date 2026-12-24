@@ -4,6 +4,7 @@ desktop as before (shale-t26a.14)."""
 import os
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -18,14 +19,16 @@ rule("a", {state = "floating", size = "160x96", position = "640,300"}) rule("red
 rule("leaf", {state = "floating", size = "160x96", position = "160,0"}) rule("white", {state = "floating", size = "160x96", position = "320,0"})
 rule("film", {state = "fullscreen"}) rule("bright", {state = "floating", size = "400x200", position = "100,300"})
 '''
+CORNERS = 'config{["animation.profile"] = "none", ["corner.radius"] = 12, ["zoom.max"] = 8}'
 SDR, PQ, SRGB, BT2020, MASTERING = '2', '11', '1', '6', '5'  # in color-management-v1
-SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO')
+SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO', 'GPU_RESET_SO')
 
 
 class Lit(Stage):
     def __init__(self, config=CONFIG):
         super().__init__(config, LD_PRELOAD=':'.join(os.environ[name] for name in SHIMS), HDR_MONITORS=MONITOR)
-        self.env |= {'MONITOR_MEMORY': str(self.path), 'HDR_LOG': str(self.path/'frames'), 'HDR_REFUSE': str(self.path/'no-hdr')}
+        self.env |= {'MONITOR_MEMORY': str(self.path), 'HDR_LOG': str(self.path/'frames'), 'HDR_REFUSE': str(self.path/'no-hdr'),
+                     'GPU_RESET': str(self.path/'reset')}
         self.frames = self.path/'frames'
         self.frames.write_text('')
 
@@ -508,6 +511,49 @@ def night(stage):
     kernel('sdr', 'none')
 
 
+def fresh(stage):
+    """New memory for light holds no numbers, and an edge that is drawn over it with a blend would be none either: all of the monitor is
+    grey, also at the round corners, when HDR starts, with a new mode, with the zoom, which has a second picture, and after a reset."""
+    stage.start('back')('layer', 'back', 'background', '0')
+    stage.open('one'), stage.open('two')
+    stage.move(1500, 700)
+    want = signal_of(GREY)
+
+    def other():
+        """How many pixels of the monitor have another color."""
+        path, *numbers = (stage.path/MONITOR).read_text().split()
+        offset, stride, _, height = map(int, numbers)
+        try:
+            with open(path, 'rb') as memory:
+                words = Counter(memoryview(os.pread(memory.fileno(), stride * height, offset)).cast('I'))
+        except (OSError, TypeError):  # the next frame has other memory
+            return -1
+        return sum(count for word, count in words.items() if any(abs((word >> shift & 1023) - w) > 1 for shift, w in zip((0, 10, 20), want)))
+
+    def grey(what):
+        for _ in range(3):  # more than one buffer
+            stage.named['one']('draw', 'one')
+            stage.still()
+            stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'], stage.last)
+            assert (count := other()) == 0, f'{what}: {count} pixels are not grey'
+            _, _, pixels = stage.capture(MONITOR)
+            assert pixels == bytes.fromhex(GREY) * (len(pixels) // 3), f'{what}: a picture is not grey'
+    stage.hdr(True)
+    grey('HDR on')
+    stage.ipc('monitor', MONITOR, '--mode', '1920x1080')
+    stage.move(2500, 700)  # the other monitor is there now
+    grey('a new mode')
+    stage.ipc('monitor', MONITOR, '--zoom', '2')
+    grey('the zoom')
+    for zoom in '2', '1':
+        stage.ipc('monitor', MONITOR, '--zoom', zoom)
+        resets = stage.log.read_text().count('a new renderer after a reset')
+        Path(stage.env['GPU_RESET']).write_text('0')
+        stage.named['one']('draw', 'one')
+        stage.until(lambda: stage.log.read_text().count('a new renderer after a reset') == resets + 1, 'the new renderer')
+        grey(f'a reset with zoom {zoom}')
+
+
 def main(part):
     if part == 'window':
         with Lit() as stage:  # what main offers
@@ -515,7 +561,7 @@ def main(part):
             wire('bind', 'c', 'wp_color_manager_v1')
             wire('expect', 'c.done')
             wire('none', 'c.supported_tf_named', PQ), wire('none', 'c.supported_primaries_named', BT2020), wire('none', 'c.supported_feature', MASTERING)
-    with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part in ('window', 'inside', 'night') else '')) as stage:
+    with Lit(CORNERS if part == 'fresh' else CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part in ('window', 'inside', 'night') else '')) as stage:
         globals()[part](stage)
 
 
