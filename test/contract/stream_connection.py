@@ -50,7 +50,7 @@ def check_state(session):
     assert (window['title'], window['app_id']) == ('one', 'app'), window
     # A title of X11 can have any bytes: a lone one, a cut character, a surrogate, a too long form.
     bad = b'a\xff b\xe2\x82 c\xed\xa0\x80 d\xc0\xaf \xf0\x9f\x98\x80'
-    valid = 'a\ufffd b\ufffd\ufffd c\ufffd\ufffd\ufffd d\ufffd\ufffd \U0001f600'
+    valid = 'a\ufffd b\ufffd c\ufffd\ufffd\ufffd d\ufffd\ufffd \U0001f600'
     session.x11_display()
     x11, _ = start(session, 'bad', os.environ['X11_CLIENT_BIN'], 'name', bad, 'map', 'sleep', '60000')
     stream.until(lambda windows: valid in titles(windows))
