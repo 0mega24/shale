@@ -398,6 +398,10 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 	if (!top) {
 		return;
 	}
+	if (!event->surface->mapped &&
+	    shale_scratchpad_take_token(top, wlr_xdg_activation_token_v1_get_name(event->token))) {
+		return; /* the map shows it */
+	}
 	/* Tokens created through the compositor-side API have no client
 	 * evidence. Client tokens always pass through activation_new_token
 	 * above. */

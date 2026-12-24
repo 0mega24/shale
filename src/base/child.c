@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <errno.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -28,6 +30,29 @@ pid_t shale_spawn_command(struct shale_child **children, const char *cmd) {
 		shale_child_watch(children, pid);
 	}
 	return pid;
+}
+
+static pid_t find_parent(pid_t pid) {
+	char path[32], line[256] = "";
+	snprintf(path, sizeof(path), "/proc/%d/stat", (int)pid);
+	FILE *file = fopen(path, "re");
+	if (file == NULL) {
+		return 0;
+	}
+	bool read = fgets(line, sizeof(line), file) != NULL;
+	fclose(file);
+	/* "PID (NAME) STATE PARENT …", and a name can hold ") " too. */
+	const char *end = read ? strrchr(line, ')') : NULL;
+	return end != NULL && strlen(end) > 4 ? (pid_t)strtol(end + 4, NULL, 10) : 0;
+}
+
+bool shale_child_started(pid_t child, pid_t pid) {
+	for (; pid > 1; pid = find_parent(pid)) {
+		if (getsid(pid) == child) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void shale_child_watch(struct shale_child **children, pid_t pid) {

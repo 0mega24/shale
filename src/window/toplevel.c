@@ -119,7 +119,7 @@ static void shale_toplevel_send_close_now(struct shale_toplevel *toplevel) {
 	}
 }
 
-static pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
+pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
 	if (toplevel->xdg_toplevel != NULL) {
 		pid_t pid = 0;
 		struct wl_client *client =

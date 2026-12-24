@@ -5,15 +5,21 @@
 #include <unistd.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/util/log.h>
 
 #include "base/geometry.h"
 #include "shale.h"
 #include "render/fx/scene.h"
 
+/* A program that a toggle started. It stays in the list when it has its window: a second window of
+ * the same program must not take the launch of another one. */
 struct shale_scratchpad_pending {
 	char profile[64];
 	uint32_t spawned_ms;
+	pid_t pid;
+	char token[64];	    /* what XDG_ACTIVATION_TOKEN was for it */
+	bool guessed, done; /* a window has it that may be another one, or its own window */
 	struct wl_list link;
 };
 
@@ -25,45 +31,109 @@ static bool is_shown(struct shale_toplevel *toplevel) {
 	return toplevel->scene_tree->node.enabled && !shale_toplevel_hiding(toplevel);
 }
 
+static bool is_fresh(const struct shale_scratchpad_pending *p) {
+	return shale_now_msec() - p->spawned_ms <= SCRATCHPAD_PENDING_TIMEOUT_MS;
+}
+
+static bool waits_for_window(const struct shale_scratchpad_pending *p) {
+	return !p->guessed && !p->done && is_fresh(p);
+}
+
 static void purge_stale_pending(struct shale_server *server) {
 	struct shale_scratchpad_pending *p, *tmp;
 	wl_list_for_each_safe(p, tmp, &server->scratchpad.pending, link) {
-		if (shale_now_msec() - p->spawned_ms > SCRATCHPAD_PENDING_TIMEOUT_MS) {
+		if (!is_fresh(p)) {
 			wl_list_remove(&p->link);
 			free(p);
 		}
 	}
 }
 
-static struct shale_scratchpad_pending *find_pending_by_profile(struct shale_server *server,
-								const char *profile) {
-	purge_stale_pending(server);
+static bool is_starting(struct shale_server *server, const char *profile) {
 	struct shale_scratchpad_pending *p;
-	/* The list unlink in the loop body is invisible to the analyzer. */
-	/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
 	wl_list_for_each(p, &server->scratchpad.pending, link) {
-		if (strcmp(p->profile, profile) == 0) {
-			/* The list unlink in the loop body is invisible to the
-			 * analyzer. */
-			/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
+		if (waits_for_window(p) && strcmp(p->profile, profile) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* The launch that a window surely belongs to: by its token, else by its process. */
+static struct shale_scratchpad_pending *find_own_launch(struct shale_toplevel *toplevel) {
+	pid_t pid = shale_toplevel_pid(toplevel);
+	struct shale_scratchpad_pending *p;
+	wl_list_for_each(p, &toplevel->server->scratchpad.pending, link) {
+		if (toplevel->launch != 0 ? p->pid == toplevel->launch
+					  : shale_child_started(p->pid, pid)) {
 			return p;
 		}
 	}
 	return NULL;
 }
 
-static bool pop_oldest_pending(struct shale_server *server, char *out_profile,
-			       size_t out_profile_len) {
-	purge_stale_pending(server);
-	if (wl_list_empty(&server->scratchpad.pending)) {
-		return false;
+/* A window that says nothing gets the oldest launch. Its real window still gets it later. */
+static struct shale_scratchpad_pending *guess_launch(struct shale_server *server) {
+	struct shale_scratchpad_pending *p;
+	wl_list_for_each(p, &server->scratchpad.pending, link) {
+		if (waits_for_window(p)) {
+			return p;
+		}
 	}
-	struct shale_scratchpad_pending *p =
-	    wl_container_of(server->scratchpad.pending.next, p, link);
-	snprintf(out_profile, out_profile_len, "%s", p->profile);
-	wl_list_remove(&p->link);
-	free(p);
-	return true;
+	return NULL;
+}
+
+/* The profile that a toggle promised to this new window, or NULL. */
+static const char *take_launch(struct shale_toplevel *toplevel) {
+	struct shale_scratchpad_pending *own = find_own_launch(toplevel);
+	if (own != NULL) {
+		bool first = !own->done && is_fresh(own);
+		own->done = true;
+		return first ? own->profile : NULL;
+	}
+	struct shale_scratchpad_pending *guess = guess_launch(toplevel->server);
+	if (guess == NULL) {
+		return NULL;
+	}
+	guess->guessed = true;
+	return guess->profile;
+}
+
+bool shale_scratchpad_take_token(struct shale_toplevel *toplevel, const char *token) {
+	struct shale_scratchpad_pending *p;
+	wl_list_for_each(p, &toplevel->server->scratchpad.pending, link) {
+		if (strcmp(p->token, token) == 0) {
+			toplevel->launch = p->pid;
+			return true;
+		}
+	}
+	return false;
+}
+
+/* The token names the launch when a server opens the window, as with footclient. */
+static void launch_profile(struct shale_server *server, const char *profile) {
+	char key[128];
+	snprintf(key, sizeof(key), "scratchpad.profile_%s", profile);
+	const char *cmd = shale_config_get(server, key);
+	if (cmd == NULL || cmd[0] == '\0') {
+		return;
+	}
+	struct wlr_xdg_activation_token_v1 *token =
+	    wlr_xdg_activation_token_v1_create(server->xdg_activation);
+	const char *name = token != NULL ? wlr_xdg_activation_token_v1_get_name(token) : "";
+	setenv("XDG_ACTIVATION_TOKEN", name, true);
+	pid_t pid = shale_spawn_command(&server->children, cmd);
+	unsetenv("XDG_ACTIVATION_TOKEN");
+	if (pid <= 0) {
+		return;
+	}
+	purge_stale_pending(server);
+	struct shale_scratchpad_pending *p = shale_xcalloc(1, sizeof(*p));
+	snprintf(p->profile, sizeof(p->profile), "%s", profile);
+	snprintf(p->token, sizeof(p->token), "%s", name);
+	p->spawned_ms = shale_now_msec();
+	p->pid = pid;
+	wl_list_insert(server->scratchpad.pending.prev, &p->link); /* the oldest one first */
 }
 
 void shale_scratchpad_init(struct shale_server *server) {
@@ -179,18 +249,13 @@ static void add_entry(struct shale_server *server, struct shale_toplevel *toplev
 }
 
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel) {
-	char pending_profile[64] = "";
-	const char *profile = default_profile(toplevel);
-	bool requested = pop_oldest_pending(server, pending_profile, sizeof(pending_profile));
-	if (requested) {
-		profile = pending_profile;
-	}
+	const char *launched = take_launch(toplevel);
 	/* A newly mapped scratchpad has never been shown. Hiding it with a
 	 * fade exposes its initial client geometry for the duration of the
 	 * fade. */
 	shale_toplevel_set_enabled(toplevel, false);
-	add_entry(server, toplevel, profile);
-	if (requested) {
+	add_entry(server, toplevel, launched != NULL ? launched : default_profile(toplevel));
+	if (launched != NULL) {
 		show_and_focus(server, toplevel);
 	}
 }
@@ -370,23 +435,8 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		}
 	}
 
-	if (find_pending_by_profile(server, effective_profile) != NULL) {
-		return;
-	}
-
-	char key[128];
-	snprintf(key, sizeof(key), "scratchpad.profile_%s", effective_profile);
-	const char *cmd = shale_config_get(server, key);
-	if (cmd == NULL || cmd[0] == '\0') {
-		return;
-	}
-	if (shale_spawn_command(&server->children, cmd) > 0) {
-		struct shale_scratchpad_pending *pend = shale_xcalloc(1, sizeof(*pend));
-		snprintf(pend->profile, sizeof(pend->profile), "%s", effective_profile);
-		pend->spawned_ms = shale_now_msec();
-		/* tail-insert: pop_oldest_pending() reads from the head (FIFO).
-		 */
-		wl_list_insert(server->scratchpad.pending.prev, &pend->link);
+	if (!is_starting(server, effective_profile)) {
+		launch_profile(server, effective_profile);
 	}
 }
 

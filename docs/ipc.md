@@ -311,6 +311,9 @@ shalec scratchpad move [PROFILE]
   One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
+- Each program gets its own profile, also when two start at once and the last one opens first. shale knows a window by its
+  process, or by the `XDG_ACTIVATION_TOKEN` that the command has in its environment, as with `footclient`. A window that
+  shows neither gets the oldest launch of the last 10 seconds.
 - `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
   front, `move` puts that one in, under the profile that it had, else its app id.
 - `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the
