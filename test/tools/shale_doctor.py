@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """contrib/shale-doctor against stub busctl and systemctl: each fault gives its line and exit status."""
-import os
 from pathlib import Path
 import socket
 import subprocess

@@ -495,6 +495,7 @@ def pen_lock():
                 locker = stage.start('HEADLESS-1', 'pointer', known)  # noqa: B023
                 locker('lock')
                 stage.wait(lambda: locker.take('locked'), 'the lock')  # noqa: B023
+                stage.settle()  # it can say so before it sends its surface
                 return locker
 
             stage.move(128, 72)

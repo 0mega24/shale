@@ -47,6 +47,7 @@ export WLR_RENDERER_FORCE_SOFTWARE ?= 1
 run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
+SHELL_FILES = git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor
 MESON_TEST  = meson test -C $(B) --print-errorlogs
 LSAN_SUPP   = suppressions=$(CURDIR)/test/support/lsan.supp
 
@@ -90,7 +91,7 @@ clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
-.PHONY: fmt fmt-check comments names includes lint lint-nix lint-actions typos analyze docs-check shell-check
+.PHONY: fmt fmt-check comments names includes lint lint-nix lint-actions lint-scripts typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
 	$(DEV) nixfmt flake.nix nix/*.nix
@@ -116,11 +117,12 @@ includes: ## core and base without wlroots, and ipc.h, Lua and private wlroots f
 	  git grep -n WLR_PRIVATE -- src ':!src/render' ':!src/output'; \
 	  true; } | grep .
 
-lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
+lint: build lint-nix lint-actions lint-scripts ## clang-tidy without the analyzer, and the linters of Nix, workflows and scripts
 	$(call need,clang-tidy)
 	$(DEV) scripts/clang-tidy.sh $(B) --checks=-clang-analyzer-*
 
-# BASE (CI sets it on pull requests) limits the run to the .c files changed since that ref.
+# BASE (CI sets it on pull requests) limits the run to the .c files changed since that ref, and those
+# that include a changed header.
 BASE ?=
 analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: changed files only)
 	$(call need,clang-tidy)
@@ -135,6 +137,10 @@ lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 	$(DEV) actionlint
 	$(DEV) zizmor --offline --quiet .github/workflows
 
+lint-scripts: ## shellcheck and ruff, for bugs only (.shellcheckrc, ruff.toml)
+	$(SHELL_FILES) | xargs -0 $(DEV) shellcheck
+	$(DEV) ruff check --no-cache --quiet .
+
 typos: ## Spelling in code and docs
 	$(DEV) typos
 
@@ -145,7 +151,7 @@ docs-check: ## Doc links, code and docs name the same things, no removed name (U
 	$(DEV) bash scripts/check-removed.sh $(USERS)
 
 shell-check: ## bash -n on every shell script
-	git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor | xargs -0 -n1 $(DEV) bash -n
+	$(SHELL_FILES) | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
 .PHONY: test test-unit test-core test-contract test-random test-release test-render sanitize sanitize-contract
@@ -169,8 +175,10 @@ test-render: build ## Blur render tests (needs a GPU render node)
 
 # The sanitizers make a test several times slower, so its time limit is longer by this factor.
 SAN_TIME = 3
+# The shared UBSan beside ASan ignores log_path, which sanitize-contract needs.
+SAN_OPTIONS = -Db_sanitize=address,undefined -Db_lundef=false -Dc_link_args=-static-libubsan
 sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and a leak check of a whole session
-	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan
 	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:unit
 	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 \
@@ -178,13 +186,13 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and
 
 # 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
 test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
-	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan test_core_cases test_core_random
 	$(B)-asan/test/unit/core/test_core_cases
 	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
 
-# An ASan report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a
-# test does not check (a client, or a shale that a test kills). UBSan beside ASan writes to stderr only.
+# A report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a test
+# does not check (a client, or a shale that a test kills).
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
 sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer build
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)

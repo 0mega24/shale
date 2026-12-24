@@ -44,9 +44,11 @@ class Glass(Stage):
     def soon(self, right):
         """right() within a second. A frame takes some ms."""
         end = time.monotonic() + 1
-        while not (is_right := right()) and time.monotonic() < end:
+        while not right():
             self.settle()
-        return is_right
+            if time.monotonic() > end:
+                return right()  # one look can take that second
+        return True
 
     def new_buffers(self):
         """The same picture, drawn into memory that has nothing."""

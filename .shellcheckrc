@@ -1,0 +1,3 @@
+# Bugs only (make lint-scripts). Off, because the scripts do it on purpose:
+# SC1007: CDPATH= cd. SC2015: check && check || fail. SC2016: text for awk, grep and other shells in single quotes.
+disable=SC1007,SC2015,SC2016

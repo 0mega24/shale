@@ -426,7 +426,7 @@ class Walk:
         windows = {w['app_id']: w for w in self.sessions[1].state().windows.values() if w['mode'] != 'scratch'}
         calm = sorted(name for name, w in windows.items() if 'sticky' not in w['flags'] and name != 'a-laptop')
         there = [name for name, monitor in self.HOMES.items() if monitor in self.plugged or name == 'chat']  # it waits
-        a, kind = choice(calm), windows[choice(calm)]['mode']
+        a = choice(calm)
         tiled = [name for name in calm if windows[name]['mode'] == 'tiled' and not windows[name]['fullscreen']]
         steps = [f'node {a} -w {choice(there)}', f'node {a} -l {choice(("above", "normal", "below"))}', f'node {a} -t fullscreen',
                  f'node {a} -g {choice(("marked", "locked", "hidden"))}={choice(("on", "off"))}',

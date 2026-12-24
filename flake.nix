@@ -146,6 +146,7 @@
             grim
             include-what-you-use
             nixfmt
+            ruff
             shellcheck
             statix
             typos

@@ -6,7 +6,6 @@ config: all that is not as in an empty session. `shale --check-config` gives the
 import json
 import os
 import random
-import re
 import signal
 import subprocess
 import sys
