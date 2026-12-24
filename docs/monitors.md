@@ -2,7 +2,12 @@
 
 ## The settings of a monitor
 
-`monitor(identity, options)` accepts:
+```lua
+monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, pos = {0, 0}})
+```
+
+The first word is the identity of the monitor, `MAKE:MODEL:SERIAL`, which is the same on each port. `shalec watch --once` has that
+of each connected one. The `name` is yours, and all other lines and commands can use it. The options:
 
 | Field | Type | Values |
 | --- | --- | --- |
@@ -56,18 +61,17 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 
 ## Mirrors
 
-Dynamic key `mirror.<CONNECTOR|MAKE:MODEL:SERIAL>` clones a source onto that
-output whenever both are connected: `primary` or a monitor name, connector or
-identity. Clearing the key restores the output; mirrors started with
-`monitor --mirror` are not affected by these keys. Example:
-`config("mirror.HDMI-A-1", "primary")` for a projector.
+```lua
+config("mirror.HDMI-A-1", "primary")   -- a projector shows what the primary monitor shows
+```
 
-Placing an output so it overlaps another (with `monitor(... {pos = ...})`,
-`monitor --pos` or output-management) makes it a region mirror: it leaves the
-logical layout like any mirror and shows only the part of the larger output
-it covers, black where it hangs past the edge. Equal sizes keep the primary,
-then the earlier-connected output, as the source. Moving it clear restores
-it as a normal monitor at the new position.
+`mirror.<MONITOR>` takes a connector or an identity, and its value is `primary` or a monitor by name, connector or identity.
+It holds whenever both are connected. Without the line the monitor is a normal one again. The mirrors of
+[`monitor --mirror`](ipc.md) are apart from these.
+
+**A part of a monitor.** A monitor that you place over another one (`pos`, `monitor --pos` or a program such as kanshi) becomes a mirror
+of the part that it covers, and is black where it is past the edge. The larger one is the source; of two equal ones
+it is the primary, then the one that was connected first. Move it away, and it is a normal monitor again.
 
 ## Zoom
 

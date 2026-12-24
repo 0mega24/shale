@@ -8,7 +8,7 @@ problem in private, as [SECURITY.md](SECURITY.md) says.
 - A bug or a new feature starts with an issue, and its form asks for what is needed. Agree on a feature before you write
   code: much of what a desktop needs belongs in a shell ([out of scope](README.md#out-of-scope)).
 - [AGENTS.md](AGENTS.md) has the commands, the map and the page to read for each topic. It is for people too.
-- Without Nix, see [building](docs/building.md#without-nix). `make hooks`, once for each clone, runs `make check` before
+- Without Nix, see [building](docs/building.md#work-on-shale). `make hooks`, once for each clone, runs `make check` before
   each push. `SHALE_SKIP_PREPUSH=1` skips it once.
 
 ## Pull requests

@@ -1,27 +1,45 @@
 # Build and install
 
-`make help` lists every command.
-
-## With Nix
-
-`nix build` makes `result/bin/shale`. To work on shale use `make`: it enters `nix develop` by itself, and that shell has
-every tool and library.
+Three ways lead to a login entry **Shale**: the [NixOS module](#nixos), an install [for all users](#without-nix), and one [for your own
+login](#install-for-your-own-login) that you can roll back. After that, read the [first steps](first-steps.md).
 
 ## Without Nix
 
+On Arch and Debian testing, in a clone of the repo:
+
 ```sh
 scripts/install-deps.sh      # pacman or apt; --dry-run prints the commands
-meson setup build
+meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
 meson compile -C build
+sudo meson install -C build --skip-subprojects
 ```
 
-The first `meson setup` needs the network when a pin comes from its wrap. `make check DEV=` runs the make targets on the
+This goes to `/usr/local`; `meson setup --prefix` takes another folder ([what to link then](session-integration.md#what-it-needs)).
+`sudo ninja -C build uninstall` takes it away again. `meson setup` needs the network once: wlroots comes in its pinned
+version and goes into the binary, so an update of the system does not change an installed shale.
+
+| Installed | What it is |
+|---|---|
+| `bin/shale`, `bin/shalec` | The compositor and its command line |
+| `bin/shale-session`, `share/wayland-sessions/shale.desktop` | The start from a console and from a login manager |
+| `bin/shale-doctor` | Says what a session misses |
+| `share/shale/` | The first config, a file with every setting, and the plugins |
+| `share/xdg-desktop-portal/`, `lib/systemd/user/` | Which portals the session uses, and its target for systemd |
+
+## With Nix
+
+`nix build` makes `result/bin/shale`. To log in to it, use the [NixOS module](#nixos).
+
+## Work on shale
+
+Use `make`: it enters `nix develop` by itself, and that shell has every tool and library. `make help` lists the commands. Without Nix,
+`meson setup build` and `meson compile -C build` make a debug build, and `make check DEV=` runs the make targets on the
 host tools. They need `clang-format` and `clang-tidy` too.
 
-| Distribution | wlroots | Extra step |
+| Distribution | wlroots of a debug build | For the tests |
 | --- | --- | --- |
-| Arch | `wlroots0.20` | In a new container: `pacman -Sy` first |
-| Debian testing | `libwlroots-0.20-dev` | wlr-protocols from source, for the tests |
+| Arch | `wlroots0.20` | nothing more. In a new container: `pacman -Sy` first |
+| Debian testing | `libwlroots-0.20-dev` | wlr-protocols from source |
 | Ubuntu 24.04 | from the wrap: the package is 0.17 | as Debian |
 
 ```sh
@@ -70,13 +88,20 @@ Remove an older `shale` from `/usr/local/bin`, because it comes first on `PATH`.
 
 ## NixOS
 
-The module adds the login entry, `shale-session.target`, the portals with their routes, PipeWire, Xwayland, polkit, dconf
-and gnome-keyring:
+Add the flake to your inputs:
 
 ```nix
-{
+inputs.shale.url = "github:0mega24/shale";
+```
+
+The module adds the login entry, `shale-session.target`, the portals with their routes, PipeWire, Xwayland, polkit, dconf
+and gnome-keyring. A terminal and a launcher are yours to choose:
+
+```nix
+{ pkgs, inputs, ... }: {
   imports = [ inputs.shale.nixosModules.default ];
   programs.shale.enable = true;
+  environment.systemPackages = [ pkgs.foot pkgs.fuzzel ];
   # Runs before the session, for example to choose the GPU:
   programs.shale.extraSessionCommands = "export WLR_DRM_DEVICES=/dev/dri/card1";
 }
@@ -150,4 +175,4 @@ them and lists every error. The nightly does that too.
 2. `make check`, then `make test-release`, and [compare the pictures](performance.md#what-each-effect-costs-the-gpu).
 3. `make run` for the look, `make promote`, and log in again.
 
-Tests that replace a function of wlroots with `LD_PRELOAD` cannot run on a release build, so two contracts skip that part.
+Tests that replace a function of wlroots with `LD_PRELOAD` cannot run on a release build, so those contracts skip that part.

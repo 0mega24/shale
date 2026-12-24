@@ -9,7 +9,7 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 |---|---|
 | `src/` | compositor: `main.c`, and `shale.h` with the server; each folder has a header for the others |
 | `src/input/` | seat, keyboard, binds, gestures, touch, pen, drags, input methods |
-| `src/output/` | monitors and their roles, frames, mirrors, what a recording gets |
+| `src/output/` | monitors, frames, mirrors, what a recording gets |
 | `src/window/` | Wayland and X11 windows, the split tree, rules, scratchpad |
 | `src/shell/` | layer surfaces, lock, Overview, idle, protocols for bars |
 | `src/render/` | blur, borders, corners, animations |
@@ -20,7 +20,7 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 | `protocol/` | protocol XML |
 | `test/` | `unit/`; `contract/` runs a real shale headless; `clients/` and `support/` for both; `tools/` checks scripts |
 | `nix/` | package, NixOS and home modules, login test |
-| `contrib/` | session files and Lua plugins |
+| `contrib/` | session files, Lua plugins, and `init.lua`: the config that is built in and installed |
 | `subprojects/` | pinned dependencies, wraps only |
 
 | Topic | Page |

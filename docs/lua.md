@@ -22,7 +22,7 @@ everything else until it returns. These rules keep a mistake from costing the se
   (`config.errors` of the [event stream](stream.md)) until the next load.
 - **Waiting:** what waits for a program or a pipe is an error in a call: `os.execute`, `io.popen`, `io.read`, and to read
   or write a file that is no plain file. `os.exit` too. `shale.spawn` starts a program.
-- **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
+- **Loading:** `bind`, `config` and the other [calls](configuration.md#the-calls), and a first `require` of a module, work only
   while the config loads.
 - **Reading:** `shale.get` has the windows, monitors and workspaces. The tree, the input devices and the effects are in
   `shalec query`, as JSON: Lua has no reader for it, so a program is the better place for them.
@@ -199,7 +199,7 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-Six come with shale, in `contrib/plugins` and installed in `/usr/share/shale/plugins`. Copy a folder to
+Six come with shale, in `contrib/plugins` and installed in `/usr/local/share/shale/plugins`. Copy a folder to
 `~/.config/shale/plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
 `src`, `options` and `enable`.
 

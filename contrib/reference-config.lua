@@ -210,6 +210,7 @@ config({
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
+    -- `tiled`, `monocle`, `scroll`, `canvas` or a name: The layout of a subspace: a tree of tiles, one window at a time, a row of columns, a plane without an end, or a `layout()` of the config
     ["layout.mode"] = "tiled",
     -- boolean: The monitors of a workspace are one: a new window takes an empty one
     ["layout.span"] = false,

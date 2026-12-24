@@ -449,7 +449,7 @@
    "key": "layout.mode",
    "type": "string",
    "default": "tiled",
-   "help": ""
+   "help": "The layout of a subspace: a tree of tiles, one window at a time, a row of columns, a plane without an end, or a `layout()` of the config"
   },
   {
    "key": "layout.span",

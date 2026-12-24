@@ -59,7 +59,7 @@ static int handle_headless_output_remove(int signal_number, void *data) {
 	(void)signal_number;
 	struct shale_server *server = data;
 	if (wl_list_empty(&runtime_headless_outputs)) {
-		/* Then a startup output, so a test can remove the last output (shale-y9w.6). */
+		/* Then a startup output, so a test can remove the last output. */
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
 			if (wlr_output_is_headless(output->wlr_output)) {

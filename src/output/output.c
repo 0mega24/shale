@@ -103,8 +103,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, destroy);
 	(void)data;
 	/* First: each step below can show a window. A surface that enters the output now would keep
-	 * its listeners on it, because this signal does not reach listeners added while it runs
-	 * (shale-ib0). */
+	 * its listeners on it, because this signal does not reach listeners added while it runs. */
 	if (output->scene_output != NULL) {
 		wlr_scene_output_destroy(output->scene_output);
 		output->scene_output = NULL;

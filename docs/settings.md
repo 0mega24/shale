@@ -5,10 +5,8 @@ Every key of `config()`, with its default. `config_for()` sets one for a monitor
 
 ## Types
 
-Every key has a compiled default and a type in one schema (`src/config/config.c`). Lua `config()`,
-`config_for()`, monitor profiles and IPC `config` check each write against it. A write with an
-unknown key or a value that does not fit the type fails and changes nothing: in Lua the write is
-reported and skipped, over IPC the command returns an error.
+Every key has a type and a default. An unknown key, or a value that does not fit the type, changes nothing: in `init.lua` the
+line is reported and skipped, and `shalec config` returns an error.
 
 | Type | Accepted values |
 |---|---|
@@ -21,9 +19,9 @@ reported and skipped, over IPC the command returns an error.
 | list of monitors | `{"desk", "laptop"}` in Lua, a list in Nix, and one text with `;` between the names over IPC |
 | text | any value |
 
-An empty number or boolean makes the reader use its built-in fallback. Keys with a runtime name
-part (`mirror.<output>`, `scratchpad.profile_<name>`, `animation.layer.<namespace>`) take text.
-Ranges are still applied by the consumer through clamping.
+An empty number or boolean is the default. The keys with a name of yours in them (`mirror.<monitor>`, `scratchpad.profile_<name>`,
+`animation.layer.<namespace>`) take text. "Clamped" in the tables below means that a value outside the range counts as the
+nearest one in it.
 
 ## Keyboard and input devices
 
@@ -109,7 +107,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `presel_feedback_fill_alpha` | number | `0.12` | Preselection fill alpha |
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
-| `layout.mode` | At once, where the value changes. A subspace whose layout a command set keeps it until then |
+| `layout.mode` | `tiled`, `monocle`, `scroll`, `canvas` or a name | `tiled` | The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](windows.md#the-scrolling-layout), [a plane without an end](windows.md#the-canvas), or a [`layout()`](lua.md#layouts) of the config |
 | `layout.span` | boolean | `false` | The monitors of a workspace [are one](monitors.md#workspaces-and-monitors): a new window takes an empty one |
 | `scroll.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |
 | `scroll.widths` | widths | `1/3 1/2 2/3 1` | The steps of `node -r next` and `prev` |
