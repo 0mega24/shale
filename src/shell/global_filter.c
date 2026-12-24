@@ -21,6 +21,7 @@ static bool is_privileged(struct shale_server *server, const struct wl_global *g
 	    "zwlr_virtual_pointer_manager_v1", "zwp_input_method_manager_v2",
 	    "ext_transient_seat_manager_v1",   "wp_drm_lease_device_v1",
 	    "ext_workspace_manager_v1",	       "zwlr_foreign_toplevel_manager_v1",
+	    "ext_foreign_toplevel_list_v1",
 	};
 	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]); i++) {
 		if (strcmp(name, privileged[i]) == 0) {

@@ -183,8 +183,8 @@ static void test_randomized_invariants(void) {
 }
 
 static void test_hundred_card_stress(void) {
-	struct shale_overview_layout_item items[100] = {0};
-	for (size_t i = 0; i < 100; i++) {
+	struct shale_overview_layout_item items[200] = {0};
+	for (size_t i = 0; i < 200; i++) {
 		items[i].id = (uint32_t)i + 1;
 		items[i].subspace_id = 1 + (uint32_t)(i % 3);
 		items[i].source = (struct shale_overview_rect){
@@ -197,6 +197,10 @@ static void test_hundred_card_stress(void) {
 	struct shale_overview_layout_options options = base_options;
 	assert(shale_overview_layout_rows(items, 100, &options));
 	assert_valid(items, 100, &options, false);
+	/* The gaps alone are wider than the monitor. */
+	assert(shale_overview_layout_filmstrip(items, 200, &options));
+	options.inner_gap = 0;
+	assert_valid(items, 200, &options, false);
 }
 
 int main(void) {

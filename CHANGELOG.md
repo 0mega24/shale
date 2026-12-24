@@ -90,6 +90,17 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A tap in the Overview does what a click does. A tap or a pen on a bar that takes the keyboard on demand gives it the keyboard.
+- A pen press that goes on over another window keeps its coordinates, and a drag by finger starts at the finger.
+- A window that is moved away from under a confined pointer lets it go. Before, the pointer stood still.
+- Another button does not end the move of a window. A button that is pressed on the lock screen is released there too.
+- A reload keeps the keyboard layout that you chose.
+- A dialog that turns modal takes the keyboard from its own window only, and never brings a workspace. Elsewhere it is urgent.
+- A second seat of a remote desktop keeps the pointer in a press, and has the keyboard again after the Overview.
+- The switch row of the Overview opens with any number of windows.
+- A bar that starts while no monitor is there stays on the first one that comes.
+- A bind to a program that does not exist says so in the log.
+- The session locks at once while another console is shown, and the lock screen can choose the shape of the pointer.
 - A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.
@@ -159,6 +170,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Security
 
+- A sandboxed program does not see the list of all windows (`ext_foreign_toplevel_list_v1`).
 - Session lock keeps outputs covered and input confined until unlock, also when the locker dies.
 - Privileged globals are hidden from sandboxed clients through security-context.
 - Activation tokens need recent input; capture is revoked while locked.

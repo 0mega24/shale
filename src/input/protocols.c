@@ -329,7 +329,13 @@ static void dialog_apply_modal(struct dialog_policy *policy) {
 		shale_tree_float_toplevel(policy->server, toplevel);
 	}
 	if (policy->dialog->modal && toplevel->xdg_toplevel->base->surface->mapped) {
-		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
+		/* The keyboard stays with its own window: no other one loses it, and no workspace
+		 * comes. */
+		struct shale_toplevel *focused = policy->server->focused_toplevel;
+		bool allowed = focused != NULL && shale_toplevel_drawn(toplevel) &&
+			       (focused == toplevel || focused == shale_toplevel_parent(toplevel));
+		shale_toplevel_apply_activation(
+		    toplevel, shale_toplevel_find_activation(toplevel, allowed), "modal dialog");
 	}
 }
 
@@ -372,7 +378,6 @@ static void set_icon(struct wl_listener *listener, void *data) {
 	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
 	toplevel->icon = icon;
 	shale_overview_request_rebuild(p->server);
-	shale_output_schedule_all_frames(p->server);
 }
 
 static void new_virtual_keyboard(struct wl_listener *listener, void *data) {

@@ -263,7 +263,7 @@ def focus_behind():
 def asleep():
     """The monitors go to sleep before the frame with the cover shows, as with `swaylock & wlopm --off`: then no window shows
     either (shale-ihjz.21)."""
-    with Stage('config("idle.power_fade_duration_ms", 0)') as stage:
+    with Stage('config("idle.power_fade_duration_ms", 0)', FAKE_SESSION='1') as stage:
         stage.open('a')
         stage.move(*HOME)
         wire = Wire(stage)
@@ -282,6 +282,20 @@ def asleep():
             wire('expect', f'{power}.mode', '1')
         for monitor in ('HEADLESS-1', 'HEADLESS-2'):
             see(stage, 'the lock after the sleep', monitor, LOCK)
+        locker('unlock')
+        locker.kill()
+        see(stage, 'the open session', 'HEADLESS-1', WINDOW)
+        # Another console is on the monitors: no frame reaches them, and no window shows there
+        stage.fake('session off')
+        stage.refuse('HEADLESS-1')
+        locker = new_locker(stage)
+        stage.wait(lambda: locker.take('locked'), 'the lock behind another console')
+        stage.refuse()
+        stage.fake('session on')
+        for on in '01':  # the way back makes the monitors anew, which this session does not
+            wire('p.set_mode', on)
+            wire('expect', 'p.mode', on)
+        assert (seen := stage.look('HEADLESS-1', *AREA)) in (LOCK, BLACK), f'{seen} after the way back'
 
 
 def ends_of(stage, monitor, least=12):
