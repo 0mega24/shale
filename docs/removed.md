@@ -12,6 +12,15 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-24 The letters of a move with the keys
+
+Last commit with it: 80767d12.
+Lost: shale drew the letters of `node --chord` on the windows and edges that a key takes, and a tint and bars below them. It
+still has the mode with all its keys, and draws the preview that a drag with the mouse has.
+Use instead: a shell that draws them, from [`move`](stream.md#objects) in the event stream.
+Config change: none.
+Names: `draw_glyph` `edge_bar` `hint_fill` `show_targets` `show_zones`
+
 ## 2026-12-23 The small numbers of the monitors
 
 Last commit with it: b0f369d4.
@@ -421,8 +430,7 @@ Names: `overview.workspace_gap` `overview.workspace_strip_height` `overview.work
 ## 2026-12-23 EasyMotion, cairo and pango
 
 Decision: roadmap.md, 2026-12-08, point 1. Last commit with it: e2c9c55.
-Lost: the window labels inside shale, their style settings and the default bind `super+space`. The hints of
-`node --chord` keep their letters, now built in, with a fixed look. shale no longer uses cairo, pango,
+Lost: the window labels inside shale, their style settings and the default bind `super+space`. shale no longer uses cairo, pango,
 fontconfig, freetype and gobject.
 Use instead: `latticectl labels [ACTION]`, with the same action. Another shell can do it with `stack` of a
 screen in the event stream.

@@ -10,7 +10,7 @@
 static const enum shale_record_kind sent_kinds[] = {
     SHALE_RECORD_MONITOR,  SHALE_RECORD_WORKSPACE, SHALE_RECORD_SUBSPACE, SHALE_RECORD_WINDOW,
     SHALE_RECORD_CARD,	   SHALE_RECORD_FOCUS,	   SHALE_RECORD_PANEL,	  SHALE_RECORD_STACK,
-    SHALE_RECORD_OVERVIEW, SHALE_RECORD_SESSION};
+    SHALE_RECORD_OVERVIEW, SHALE_RECORD_MOVE,	   SHALE_RECORD_SESSION};
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
 
@@ -179,6 +179,20 @@ static yyjson_mut_val *ids_value(yyjson_mut_doc *doc, const char *ids) {
 	return list;
 }
 
+static yyjson_mut_val *next_value(yyjson_mut_doc *doc, const struct ipc_name *keys,
+				  const struct wlr_box *boxes) {
+	yyjson_mut_val *list = yyjson_mut_arr(doc);
+	for (const struct ipc_name *key = keys; key->name != NULL; key++) {
+		if (!wlr_box_empty(&boxes[key->value])) {
+			yyjson_mut_val *entry = yyjson_mut_arr_add_obj(doc, list);
+			yyjson_mut_obj_add_str(doc, entry, "key", key->name);
+			yyjson_mut_obj_add_val(doc, entry, "box",
+					       box_value(doc, &boxes[key->value]));
+		}
+	}
+	return list;
+}
+
 static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_events *events,
 				   const struct shale_record_field *field, const void *at) {
 	switch (field->kind) {
@@ -199,6 +213,8 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_event
 		return yyjson_mut_bool(doc, *(const bool *)at);
 	case SHALE_FIELD_BOX:
 		return box_value(doc, at);
+	case SHALE_FIELD_NEXT:
+		return next_value(doc, field->words, at);
 	case SHALE_FIELD_TRANSFORM:
 		return yyjson_mut_str(
 		    doc, shale_output_transform_name(*(const enum wl_output_transform *)at));

@@ -213,7 +213,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session`, the `overview` or the `move`: [hooks](#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -228,7 +228,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](#functions). |
-| `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `stack`, `session` and `overview`, which is `nil` while that is closed. They are as at the end of the last change, so without what the running function did. Only in a function. |
+| `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `stack`, `session`, `overview` and `move`. The last two are `nil` while there is none. They are as at the end of the last change, so without what the running function did. Only in a function. |
 | `shale.after` | `shale.after(ms, function() ... end)` | Calls the function once, after 10 ms to a day, and returns a function that stops it: [later](#later). |
 | `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function. |
 

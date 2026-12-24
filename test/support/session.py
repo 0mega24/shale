@@ -65,6 +65,15 @@ def pixels_of(frame, color):
     return (reds & greens & blues).bit_count()
 
 
+def changed(before, after):
+    """The box of the pixels that differ."""
+    width, height, _ = before
+    rows = [(y, a, b) for y in range(height)
+            if (a := before[2][y*width*3:(y + 1)*width*3]) != (b := after[2][y*width*3:(y + 1)*width*3])]
+    columns = {i // 3 for _, a, b in rows for i in range(width*3) if a[i] != b[i]}
+    return (min(columns), rows[0][0], len(columns), len(rows)) if rows else (0, 0, 0, 0)
+
+
 class Client:
     """A program of test/clients: `client('open', 'a')` returns when shale has handled the command."""
 

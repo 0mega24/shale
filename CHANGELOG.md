@@ -83,6 +83,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `shale-hkd` and sxhkdrc support. The built-in Lua binding core replaces them.
 - The external rules command.
 - SceneFX and the legacy blur pipeline.
+- The letters of `node --chord`. A shell draws them, from `move` in the event stream: the window that moves, the step, and
+  the box of each key that works. The preview of the place stays.
 
 ### Fixed
 
@@ -131,6 +133,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A floating window made smaller than its client can be has the size that the client draws, also after the first such resize.
 - `restore` plugin: a reload of the config in the first seconds of a login no longer means that no program starts.
 - The border of a floating terminal no longer trembles while the user makes it larger by an edge: it moves with each whole cell.
+- A move with the keys ends when its window closes, leaves the tree or goes away with its monitor. When its target does, the
+  mode is back at the choice of a target, and the preview follows a target that gets another box.
 
 ### Security
 

@@ -187,12 +187,15 @@ void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, stru
 	}
 }
 
-struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale) {
+struct wlr_box shale_tiled_empty_drop_box(struct shale_server *server, shale_id m) {
+	double scale = shale_config_get_double_for_subspace(
+	    server, shale_monitor_subspace(server, m), "pointer_move_preview_empty_scale", 0.72);
 	if (scale < 0.1) {
 		scale = 0.1;
 	} else if (scale > 1.0) {
 		scale = 1.0;
 	}
+	struct wlr_box box = shale_monitor_free_rect(server, m);
 	int width = (int)(box.width * scale);
 	int height = (int)(box.height * scale);
 	if (width < 1) {
@@ -209,14 +212,47 @@ struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale) {
 	};
 }
 
+static int edge_thickness(struct wlr_box target) {
+	int thickness = (target.width < target.height ? target.width : target.height) * 3 / 10;
+	return thickness < 1 ? 1 : thickness;
+}
+
+struct wlr_box shale_tiled_zone_box(struct wlr_box target, enum shale_tiled_drop_zone zone) {
+	int thickness = edge_thickness(target);
+	struct wlr_box box = target;
+	switch (zone) {
+	case SHALE_DROP_NORTH:
+		box.height = thickness;
+		break;
+	case SHALE_DROP_EAST:
+		box.x += box.width - thickness;
+		box.width = thickness;
+		break;
+	case SHALE_DROP_SOUTH:
+		box.y += box.height - thickness;
+		box.height = thickness;
+		break;
+	case SHALE_DROP_WEST:
+		box.width = thickness;
+		break;
+	case SHALE_DROP_CENTER:
+		box.x += thickness;
+		box.y += thickness;
+		box.width -= thickness * 2;
+		box.height -= thickness * 2;
+		if (box.width < 1) {
+			box.width = 1;
+		}
+		if (box.height < 1) {
+			box.height = 1;
+		}
+		break;
+	}
+	return box;
+}
+
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx, double ly,
 						struct wlr_box *preview) {
-	int thickness = target.width < target.height ? target.width : target.height;
-	thickness = thickness * 3 / 10;
-	if (thickness < 1) {
-		thickness = 1;
-	}
-
 	double distances[4] = {
 	    ly - target.y,
 	    lx - target.x,
@@ -236,39 +272,8 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx
 		}
 	}
 	enum shale_tiled_drop_zone zone =
-	    distances[closest] <= thickness ? zones[closest] : SHALE_DROP_CENTER;
-	if (preview == NULL) {
-		return zone;
-	}
-	*preview = target;
-	switch (zone) {
-	case SHALE_DROP_NORTH:
-		preview->height = thickness;
-		break;
-	case SHALE_DROP_EAST:
-		preview->x += preview->width - thickness;
-		preview->width = thickness;
-		break;
-	case SHALE_DROP_SOUTH:
-		preview->y += preview->height - thickness;
-		preview->height = thickness;
-		break;
-	case SHALE_DROP_WEST:
-		preview->width = thickness;
-		break;
-	case SHALE_DROP_CENTER:
-		preview->x += thickness;
-		preview->y += thickness;
-		preview->width -= thickness * 2;
-		preview->height -= thickness * 2;
-		if (preview->width < 1) {
-			preview->width = 1;
-		}
-		if (preview->height < 1) {
-			preview->height = 1;
-		}
-		break;
-	}
+	    distances[closest] <= edge_thickness(target) ? zones[closest] : SHALE_DROP_CENTER;
+	*preview = shale_tiled_zone_box(target, zone);
 	return zone;
 }
 
@@ -310,11 +315,8 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 		server->tiled_move_target_id = 0;
 		server->tiled_move_target_monitor = m;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
-		double scale = shale_config_get_double_for_subspace(
-		    server, dest, "pointer_move_preview_empty_scale", 0.72);
-		struct wlr_box preview =
-		    shale_tiled_empty_drop_box(shale_monitor_free_rect(server, m), scale);
-		shale_tiled_move_preview_show(server, dest, preview, true);
+		shale_tiled_move_preview_show(server, dest, shale_tiled_empty_drop_box(server, m),
+					      true);
 		return;
 	}
 

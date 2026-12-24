@@ -6,8 +6,8 @@
 
 /* What shale tells others about its state, in the words of docs/roadmap.md: one record for each
  * monitor, workspace, subspace, window and card of the Overview, and one for the focus, the stack,
- * the session and the open Overview. The strings of a new record are borrowed from the live state.
- */
+ * the session, the open Overview and a move with the keys. The strings of a new record are borrowed
+ * from the live state. */
 
 /* Each record starts with it. */
 struct shale_record {
@@ -102,6 +102,14 @@ struct shale_overview_record {
 	uint32_t move;	   /* ms that a card takes to a new box */
 };
 
+/* None while no key moves a window (move_chord.c). Its id is 1. */
+struct shale_move_record {
+	struct shale_record head;
+	uint32_t window;
+	int step;			       /* 0: the keys take a target; 1: a part of it */
+	struct wlr_box next[SHALE_DROP_ZONES]; /* by the zone; empty: its key does nothing */
+};
+
 enum shale_record_kind {
 	SHALE_RECORD_MONITOR,
 	SHALE_RECORD_WORKSPACE,
@@ -113,6 +121,7 @@ enum shale_record_kind {
 	SHALE_RECORD_OVERVIEW,
 	SHALE_RECORD_STACK,
 	SHALE_RECORD_PANEL,
+	SHALE_RECORD_MOVE,
 	SHALE_RECORD_KINDS,
 };
 
@@ -130,6 +139,7 @@ enum shale_field_kind {
 	SHALE_FIELD_SCALE,
 	SHALE_FIELD_BOOL,
 	SHALE_FIELD_BOX,
+	SHALE_FIELD_NEXT, /* a box for each key: the words are the keys, a value is an index */
 	SHALE_FIELD_TRANSFORM,
 	SHALE_FIELD_VRR,
 	SHALE_FIELD_WORD,  /* an enum */
@@ -143,7 +153,7 @@ struct shale_record_field {
 	const char *name;
 	size_t offset, size;
 	enum shale_field_kind kind;
-	const struct ipc_name *words; /* of WORD and FLAGS */
+	const struct ipc_name *words; /* of WORD, FLAGS and NEXT */
 };
 
 struct shale_record_type {

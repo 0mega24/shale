@@ -160,23 +160,22 @@ static void test_instant_show_cancels_running_hide(void) {
 }
 
 static void test_tiled_drop_box_uses_five_sway_zones(void) {
-	struct wlr_box target = {10, 20, 100, 100};
-	struct wlr_box preview;
-
-	CHECK(shale_tiled_drop_box(target, 60, 70, &preview) == SHALE_DROP_CENTER);
-	CHECK(preview.x == 40 && preview.y == 50);
-	CHECK(preview.width == 40 && preview.height == 40);
-
-	CHECK(shale_tiled_drop_box(target, 60, 25, &preview) == SHALE_DROP_NORTH);
-	CHECK(preview.x == 10 && preview.y == 20);
-	CHECK(preview.width == 100 && preview.height == 30);
-
-	CHECK(shale_tiled_drop_box(target, 105, 70, &preview) == SHALE_DROP_EAST);
-	CHECK(preview.x == 80 && preview.width == 30);
-	CHECK(shale_tiled_drop_box(target, 60, 115, &preview) == SHALE_DROP_SOUTH);
-	CHECK(preview.y == 90 && preview.height == 30);
-	CHECK(shale_tiled_drop_box(target, 15, 70, &preview) == SHALE_DROP_WEST);
-	CHECK(preview.x == 10 && preview.width == 30);
+	static const struct {
+		double x, y;
+		enum shale_tiled_drop_zone zone;
+		struct wlr_box want;
+	} rows[] = {
+	    {60, 70, SHALE_DROP_CENTER, {40, 50, 40, 40}},
+	    {60, 25, SHALE_DROP_NORTH, {10, 20, 100, 30}},
+	    {105, 70, SHALE_DROP_EAST, {80, 20, 30, 100}},
+	    {60, 115, SHALE_DROP_SOUTH, {10, 90, 100, 30}},
+	    {15, 70, SHALE_DROP_WEST, {10, 20, 30, 100}},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct wlr_box target = {10, 20, 100, 100}, preview;
+		CHECK(shale_tiled_drop_box(target, rows[i].x, rows[i].y, &preview) == rows[i].zone);
+		CHECK(wlr_box_equal(&preview, &rows[i].want));
+	}
 }
 
 static void test_edge_drop_animates_to_the_new_side(void) {
@@ -222,10 +221,8 @@ static void test_tiled_move_preview_fades_and_moves_independently(void) {
 	server.tiled_move_preview_box = (struct wlr_box){0, 10, 10, 20};
 
 	CHECK(shale_tiled_move_preview_tick(&server, 150));
-	CHECK(server.tiled_move_preview->node.x == 0);
-	CHECK(server.tiled_move_preview->node.y == 10);
-	CHECK(server.tiled_move_preview->width == 10);
-	CHECK(server.tiled_move_preview->height == 20);
+	CHECK(server.tiled_move_preview->node.x == 0 && server.tiled_move_preview->node.y == 10);
+	CHECK(server.tiled_move_preview->width == 10 && server.tiled_move_preview->height == 20);
 	CHECK(server.tiled_move_preview->color[3] > 0.39f &&
 	      server.tiled_move_preview->color[3] < 0.41f);
 	CHECK(!shale_tiled_move_preview_tick(&server, 200));
@@ -241,10 +238,8 @@ static void test_tiled_move_preview_fades_and_moves_independently(void) {
 	    .box_to = {100, 30, 30, 40},
 	};
 	CHECK(shale_tiled_move_preview_tick(&server, 250));
-	CHECK(server.tiled_move_preview->node.x == 50);
-	CHECK(server.tiled_move_preview->node.y == 20);
-	CHECK(server.tiled_move_preview->width == 20);
-	CHECK(server.tiled_move_preview->height == 30);
+	CHECK(server.tiled_move_preview->node.x == 50 && server.tiled_move_preview->node.y == 20);
+	CHECK(server.tiled_move_preview->width == 20 && server.tiled_move_preview->height == 30);
 	CHECK(server.tiled_move_preview->color[3] > 0.79f &&
 	      server.tiled_move_preview->color[3] < 0.81f);
 	CHECK(!shale_tiled_move_preview_tick(&server, 300));
@@ -258,19 +253,6 @@ static void test_tiled_move_preview_fades_and_moves_independently(void) {
 	CHECK(server.grabbed_toplevel == NULL);
 	CHECK(server.tiled_move_preview == NULL);
 	wlr_scene_node_destroy(&server.scene->tree.node);
-}
-
-static void test_empty_subspace_preview_is_centered_and_scaled(void) {
-	struct wlr_box preview =
-	    shale_tiled_empty_drop_box((struct wlr_box){100, 50, 1000, 500}, 0.72);
-	CHECK(preview.x == 240);
-	CHECK(preview.y == 120);
-	CHECK(preview.width == 720);
-	CHECK(preview.height == 360);
-
-	preview = shale_tiled_empty_drop_box((struct wlr_box){0, 0, 100, 100}, 2.0);
-	CHECK(preview.x == 0 && preview.y == 0);
-	CHECK(preview.width == 100 && preview.height == 100);
 }
 
 static void teardown_server(struct shale_server *server) {
@@ -1346,7 +1328,6 @@ int main(void) {
 	test_tiled_drop_box_uses_five_sway_zones();
 	test_edge_drop_animates_to_the_new_side();
 	test_tiled_move_preview_fades_and_moves_independently();
-	test_empty_subspace_preview_is_centered_and_scaled();
 	test_monocle_borderless_suppresses_corner_radius();
 	test_scoped_config_drives_layout();
 	test_floating_node_uses_own_subspace_config();

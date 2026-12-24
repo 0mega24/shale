@@ -3,7 +3,7 @@
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
 monitor or on none, a new window is in the focused subspace, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
-get the focus. A scene in which nothing changes draws no frame, also in the overview, under the move hints, with
+get the focus. A scene in which nothing changes draws no frame, also in the overview, in the move mode, with
 a mirror and while it is locked. Many steps run while three fingers pull another workspace in.
 
 random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
@@ -686,7 +686,7 @@ class Walk:
             self.check_rest(scene)
             self.session.ipc(*end)
         if self.shown() and self.try_ipc('node', 'focused', '--chord'):
-            self.check_rest('the move hints')
+            self.check_rest('the move mode')
         self.lock()  # ends the move
         self.check_rest('a lock')
         self.lock()

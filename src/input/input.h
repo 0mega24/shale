@@ -91,7 +91,7 @@ struct shale_move_chord {
 	/* chosen empty subspace on another monitor */
 	shale_id target_monitor; /* it shows no tile */
 
-	struct wlr_scene_tree *hints; /* key badges for the possible motions */
+	struct wlr_box preview; /* the place that shows, once there is a target */
 };
 
 struct shale_keyboard {
@@ -285,6 +285,11 @@ bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *
 			    int first_dir, char *err, size_t errlen);
 bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
 void shale_move_chord_cancel(struct shale_server *server);
+bool shale_move_chord_has_target(const struct shale_server *server);
+/* What the key of this zone takes now: a target, then a part of it. Empty: the key does nothing. */
+struct wlr_box shale_move_chord_box(struct shale_server *server, enum shale_tiled_drop_zone zone);
+/* After a change of the windows or the monitors. True: the mode was behind them. */
+bool shale_move_chord_update(struct shale_server *server);
 
 /* pointer.c */
 /* The session was locked while a window had a pointer lock: it gets the pointer back where it had
@@ -378,6 +383,8 @@ struct wl_signal *shale_text_input_signal(struct shale_server *server);
 void shale_text_input_refresh(struct shale_server *server);
 
 /* tiled_move.c */
+/* The strip along an edge of the target, or its middle. */
+struct wlr_box shale_tiled_zone_box(struct wlr_box target, enum shale_tiled_drop_zone zone);
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx, double ly,
 						struct wlr_box *preview);
 bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
@@ -390,7 +397,7 @@ void shale_tiled_move_preview_end(struct shale_server *server);
 /* Ends a move like a pointer drop: the moved window keeps focus and its
  * monitor becomes the focused one. */
 void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved);
-struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
+struct wlr_box shale_tiled_empty_drop_box(struct shale_server *server, shale_id m);
 void shale_tiled_move_handle_motion(struct shale_server *server);
 void shale_tiled_move_finish(struct shale_server *server);
 
