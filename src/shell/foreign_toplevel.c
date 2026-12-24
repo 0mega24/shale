@@ -26,11 +26,11 @@ static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 		}
 	}
 	shale_for_each_monitor(m, toplevel->server) {
-		struct wlr_box intersection;
-		if (visible && m->output &&
-		    wlr_box_intersection(&intersection, &box, &m->rectangle)) {
+		struct wlr_box intersection, on = shale_monitor_box(toplevel->server, m);
+		const struct shale_output *output = shale_monitor_output(toplevel->server, m);
+		if (visible && output && wlr_box_intersection(&intersection, &box, &on)) {
 			int entered = wl_list_length(&handle->outputs);
-			wlr_foreign_toplevel_handle_v1_output_enter(handle, m->output->wlr_output);
+			wlr_foreign_toplevel_handle_v1_output_enter(handle, output->wlr_output);
 			changed |= wl_list_length(&handle->outputs) != entered;
 		}
 	}

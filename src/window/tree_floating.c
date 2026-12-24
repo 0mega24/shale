@@ -45,9 +45,9 @@ struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds) {
 
 static struct wlr_box floating_bounds(struct shale_server *server,
 				      struct shale_toplevel *toplevel) {
-	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-	if (m != NULL) {
-		return m->rectangle;
+	shale_id m = shale_toplevel_monitor(server, toplevel);
+	if (m != 0) {
+		return shale_monitor_box(server, m);
 	}
 	return shale_subspace_layout_rect(server, shale_focused_subspace(server));
 }
@@ -253,7 +253,7 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct wlr_box box = toplevel->box;
 	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
-	struct shale_monitor *m = shale_monitor_at(server, x, y);
+	shale_id m = shale_monitor_at(server, x, y);
 	shale_id d = shale_subspace_at(server, x, y);
 	d = d != 0 ? d : shale_placement_open_blank(server, m);
 	if (d == 0 || shale_subspace_monitor(server, d) != m) {

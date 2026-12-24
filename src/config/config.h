@@ -6,7 +6,6 @@
 #include "render/render.h"
 
 struct shale_binding;
-struct shale_monitor;
 
 /* Small value types that stand in for adjacent same-typed parameters. */
 struct shale_config_kv {
@@ -66,7 +65,7 @@ struct shale_config_device {
 /* config.c */
 void shale_config_init(struct shale_server *server);
 void shale_config_finish(struct shale_server *server);
-const char *shale_config_get(struct shale_server *server, const char *key);
+const char *shale_config_get(const struct shale_server *server, const char *key);
 /* Checks key and value against the config schema. False with a message in err when the key is
  * unknown or the value does not fit its type. Every config write calls it. */
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
@@ -90,12 +89,12 @@ const char *shale_config_get_for_device(struct shale_server *server,
 					struct shale_config_device device, const char *key);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
-const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
+const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,
 					 const char *key);
 /* The setting of its workspace, else of its monitor, else the global one. */
 const char *shale_config_get_for_subspace(struct shale_server *server, shale_id d, const char *key);
 /* from_lua marks the entry as owned by the Lua config, so a reload clears it. */
-bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
+bool shale_config_set_for_monitor(struct shale_server *server, shale_id m,
 				  struct shale_config_kv kv, bool from_lua);
 /* For all subspaces of the workspace. */
 bool shale_config_set_for_subspace(struct shale_server *server, shale_id d,

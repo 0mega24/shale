@@ -499,7 +499,7 @@ static unsigned *scope_counter(struct shale_config *config, const char *key) {
 	return NULL;
 }
 
-static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {
+static struct shale_config_entry *find_entry(const struct shale_server *server, const char *key) {
 	uint32_t h = key_hash(key);
 	for (struct shale_config_entry *e = server->config.buckets[h % SHALE_CONFIG_BUCKETS];
 	     e != NULL; e = e->hash_next) {
@@ -570,7 +570,7 @@ void shale_config_finish(struct shale_server *server) {
 }
 
 /* The result borrows config storage; copy it before changes. */
-const char *shale_config_get(struct shale_server *server, const char *key) {
+const char *shale_config_get(const struct shale_server *server, const char *key) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		return NULL;
@@ -690,13 +690,13 @@ const char *shale_config_get_for_device(struct shale_server *server,
 	return value;
 }
 
-const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
+const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,
 					 const char *key) {
-	if (m != NULL) {
+	if (m != 0) {
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_monitor > 0) {
-			scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+			scoped_key(scoped, sizeof(scoped), "monitor", m, key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -724,13 +724,13 @@ const char *shale_config_get_for_subspace(struct shale_server *server, shale_id 
 	return shale_config_get(server, key);
 }
 
-bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
+bool shale_config_set_for_monitor(struct shale_server *server, shale_id m,
 				  struct shale_config_kv kv, bool from_lua) {
-	if (m == NULL) {
+	if (m == 0) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "monitor", m->id, kv.key);
+	scoped_key(scoped, sizeof(scoped), "monitor", m, kv.key);
 	return config_set(server, scoped, from_lua, kv.value);
 }
 

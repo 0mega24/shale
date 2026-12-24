@@ -68,7 +68,7 @@ bool shale_overview_arrange(struct shale_server *server, bool animate);
  * where it is after that. NULL: the focus stays. */
 void shale_overview_leave(struct shale_server *server, const char *subject, shale_id id,
 			  bool by_pointer);
-bool shale_overview_uses_monitor(const struct shale_monitor *monitor);
+bool shale_overview_uses_monitor(const struct shale_server *server, shale_id monitor);
 bool shale_overview_card_refresh(struct shale_server *server, struct shale_overview_card *card,
 				 struct shale_toplevel *toplevel);
 bool shale_overview_card_capture(struct shale_overview_card *card, struct shale_toplevel *toplevel);
@@ -95,8 +95,7 @@ struct shale_overview_panel *shale_overview_panel_at(struct shale_server *server
 /* Brings the workspace to the middle. False: it is there, or there are no panels. */
 bool shale_overview_center(struct shale_server *server, uint32_t subspace_id);
 /* The next one on this monitor, or the one before. */
-bool shale_overview_step(struct shale_server *server, const struct shale_monitor *monitor,
-			 int direction);
+bool shale_overview_step(struct shale_server *server, shale_id monitor, int direction);
 
 /* The corners of the box that are not cut off at the limits have this radius. */
 struct fx_corner_radii shale_overview_corners(struct wlr_box box, struct wlr_box limits,

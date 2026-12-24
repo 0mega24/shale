@@ -287,13 +287,12 @@ static struct shale_output *output_for_layer_surface(struct shale_server *server
 			}
 		}
 	}
-	struct shale_monitor *focused = shale_focused_monitor(server);
-	if (focused != NULL && focused->output != NULL) {
-		return focused->output;
+	output = shale_monitor_output(server, shale_focused_monitor(server));
+	if (output == NULL) {
+		output = shale_monitor_output(server, shale_primary_monitor(server));
 	}
-	struct shale_monitor *primary = shale_primary_monitor(server);
-	if (primary != NULL) {
-		return primary->output;
+	if (output != NULL) {
+		return output;
 	}
 	if (!wl_list_empty(&server->outputs)) {
 		return wl_container_of(server->outputs.next, output, link);
@@ -349,10 +348,10 @@ void shale_layer_configure_all(struct shale_server *server) {
 	}
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->monitor == NULL) {
+		if (output->monitor == 0) {
 			continue;
 		}
-		struct wlr_box full_area = shale_monitor_content_rect(output->monitor);
+		struct wlr_box full_area = shale_monitor_content_rect(server, output->monitor);
 		struct wlr_box usable_area = full_area;
 		const enum zwlr_layer_shell_v1_layer layers[] = {
 		    ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, ZWLR_LAYER_SHELL_V1_LAYER_TOP,
@@ -363,7 +362,7 @@ void shale_layer_configure_all(struct shale_server *server) {
 							   &usable_area, pass == 0);
 			}
 		}
-		shale_monitor_set_usable(output->monitor, usable_area);
+		shale_placement_set_area(server, output->monitor, usable_area);
 		struct shale_floating_entry *entry;
 		wl_list_for_each(entry, &server->floating.entries, link) {
 			if (shale_toplevel_monitor(server, entry->toplevel) != output->monitor) {

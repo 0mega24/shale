@@ -18,15 +18,16 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 	server->session_resume_idle = NULL;
 
 	/* A connected monitor without an output now left while another console was active. */
-	struct shale_monitor *monitor = shale_monitor_next(server, NULL, true);
-	while (monitor != NULL) {
-		struct shale_monitor *next = shale_monitor_next(server, monitor, true);
-		if (monitor->output == NULL && shale_monitor_live(monitor)) {
+	shale_id monitor = shale_monitor_next(server, 0, true);
+	while (monitor != 0) {
+		shale_id next = shale_monitor_next(server, monitor, true);
+		if (shale_monitor_output(server, monitor) == NULL &&
+		    shale_monitor_live(server, monitor)) {
 			shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_info("session resume: monitor %s did not "
 				       "return; applying "
 				       "disconnect policy",
-				       monitor->identity);
+				       shale_monitor_identity(server, monitor));
 			shale_monitor_unbind_output(server, monitor);
 		}
 		monitor = next;
@@ -71,21 +72,20 @@ struct shale_output *shale_output_from_wlr(struct shale_server *server,
 /* Also while it is dark, by idle or by a power client: then it keeps its monitor and its windows.
  */
 bool shale_output_in_use(const struct shale_output *output) {
-	return output->wlr_output->enabled || output->monitor != NULL ||
-	       output->mirror_source != NULL;
+	return output->wlr_output->enabled || output->monitor != 0 || output->mirror_source != NULL;
 }
 
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
-	if (output == NULL || output->monitor == NULL) {
+	if (output == NULL || output->monitor == 0) {
 		return;
 	}
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
-	shale_monitor_set_rect(server, output->monitor, rect);
+	shale_placement_move_monitor(server, output->monitor, rect);
 	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
-	shale_monitor_set_usable(output->monitor, output->monitor->rectangle);
+	shale_placement_set_area(server, output->monitor, rect);
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_output_management_update(server);
@@ -118,21 +118,22 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	shale_private_output_finish(output);
 	wlr_swapchain_destroy(output->zoom_swapchain);
 
-	if (output->monitor != NULL && output->monitor->output == output) {
-		struct shale_monitor *monitor = output->monitor;
+	if (output->monitor != 0 &&
+	    shale_monitor_output(output->server, output->monitor) == output) {
+		shale_id monitor = output->monitor;
 		if (output->server->session != NULL && !output->server->session->active) {
 			/* VT suspension destroys wlr_output objects but not
 			 * logical monitors; resume reconciliation handles
 			 * missing connectors. */
-			monitor->output = NULL;
+			output->monitor = 0;
 			shale_events_mark(output->server,
 					  SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_debug("output %s suspended; preserving monitor %s",
-					output->wlr_output->name, monitor->identity);
+					output->wlr_output->name,
+					shale_monitor_identity(output->server, monitor));
 		} else {
 			shale_monitor_unbind_output(output->server, monitor);
 		}
-		output->monitor = NULL;
 	}
 	shale_output_frame_finish(output);
 	wl_list_remove(&output->request_state.link);
@@ -237,7 +238,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	}
 	shale_fx_blur_output_create(output);
 
-	if (output->monitor != NULL) {
+	if (output->monitor != 0) {
 		shale_monitor_place(server);
 	}
 
@@ -256,13 +257,13 @@ static void handle_output_layout_change(struct wl_listener *listener, void *data
 	struct shale_server *server = wl_container_of(listener, server, output_layout_change);
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->monitor == NULL ||
+		if (output->monitor == 0 ||
 		    wlr_output_layout_get(server->output_layout, output->wlr_output) == NULL) {
 			continue;
 		}
-		struct wlr_box box;
+		struct wlr_box box, old = shale_monitor_box(server, output->monitor);
 		wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
-		if (!wlr_box_equal(&box, &output->monitor->rectangle)) {
+		if (!wlr_box_equal(&box, &old)) {
 			shale_output_update_monitor_rect(server, output);
 		}
 	}
@@ -282,7 +283,7 @@ void shale_output_init(struct shale_server *server) {
 }
 
 void shale_output_put_primary_first(struct shale_server *server) {
-	const struct shale_monitor *primary = shale_primary_monitor(server);
+	shale_id primary = shale_primary_monitor(server);
 	struct shale_output *output;
 	wl_list_for_each_reverse(output, &server->outputs, link) { /* the oldest one first */
 		if (output->monitor != primary && output->wlr_output->global != NULL) {

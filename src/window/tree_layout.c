@@ -411,9 +411,9 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_xwayland_restack(server);
 }
 
-void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
+void shale_tree_relayout_monitor(struct shale_server *server, shale_id m) {
 	shale_placement_measure(server, m);
-	if (m == NULL || shale_monitor_subspace(m) == 0) {
+	if (m == 0 || shale_monitor_subspace(server, m) == 0) {
 		shale_feedback_update(server);
 		shale_scratchpad_place(server); /* a blank monitor can have one */
 		return;
@@ -441,10 +441,10 @@ void shale_tree_relayout(struct shale_server *server) {
 	shale_for_each_monitor(m, server) {
 		shale_tree_relayout_monitor(server, m);
 	}
-	shale_tree_relayout_monitor(server, NULL);
+	shale_tree_relayout_monitor(server, 0);
 }
 
 void shale_tree_relayout_part(struct shale_server *server, struct shale_part part) {
 	shale_id d = shale_part_subspace(server, part);
-	shale_tree_relayout_monitor(server, d != 0 ? shale_subspace_monitor(server, d) : NULL);
+	shale_tree_relayout_monitor(server, d != 0 ? shale_subspace_monitor(server, d) : 0);
 }

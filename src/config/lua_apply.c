@@ -358,7 +358,7 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->monitor != NULL) {
+		if (output->monitor != 0) {
 			output->name[0] = '\0'; /* set again only while it is off or a mirror */
 		}
 	}
@@ -367,10 +367,10 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 	shale_monitor_profile_store_clear(server);
 	stage_monitor_profiles(pending);
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->monitor != NULL && output->name[0] != '\0') {
+		if (output->monitor != 0 && output->name[0] != '\0') {
 			/* This reload turned it on. */
 			shale_monitor_profile_apply_logical(server, output);
-		} else if (output->monitor == NULL) {
+		} else if (output->monitor == 0) {
 			char identity[SHALE_MONITOR_IDENTITY_SIZE];
 			shale_output_identity_string(output->wlr_output, identity,
 						     sizeof(identity));
@@ -382,14 +382,14 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 			}
 		}
 	}
-	struct shale_monitor *m;
-	wl_list_for_each(m, &server->known_monitors, known) {
+	shale_for_each(struct shale_core_monitor, monitor, &server->model.monitors) {
 		/* Also one that is away: config_for and workspace() see the new name. */
 		const char *name =
-		    changed_name(pending, (struct monitor_name){m->identity, shale_monitor_name(m),
-								m->connector});
+		    changed_name(pending, (struct monitor_name){monitor->identity,
+								shale_core_monitor_name(monitor),
+								monitor->port});
 		if (name != NULL) {
-			shale_monitor_set_name(m, name);
+			shale_monitor_set_name(server, monitor->id, name);
 		}
 	}
 }
@@ -476,10 +476,10 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 		return;
 	}
 	bool focused = strcmp(scope, "focused") == 0;
-	const struct shale_monitor *m = focused ? shale_focused_monitor(pending->server)
-						: shale_monitor_find(pending->server, scope);
-	if (m != NULL) {
-		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
+	shale_id m = focused ? shale_focused_monitor(pending->server)
+			     : shale_monitor_find(pending->server, scope);
+	if (m != 0) {
+		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m, c->key);
 	} else if (shale_placement_has_line(pending->server, scope)) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "workspace:%s:%s", scope, c->key);
 	} else if (c->where[0] != '\0' && !focused && !shale_string_is_monitor_identity(scope)) {

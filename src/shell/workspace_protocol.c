@@ -85,7 +85,7 @@ static bool urgent(struct shale_server *s, shale_id d) {
 	return false;
 }
 /* Those that are on no monitor have no group. */
-static void update_workspaces(struct shale_workspaces *state, const struct shale_monitor *m,
+static void update_workspaces(struct shale_workspaces *state, shale_id m,
 			      struct workspace_group *group) {
 	uint32_t index = 0;
 	shale_for_each_subspace(d, state->server, m) {
@@ -116,11 +116,12 @@ static void update(void *data) {
 		entry->seen = false;
 	}
 	shale_for_each_monitor(m, state->server) {
-		group = get_group(state, m->id);
+		group = get_group(state, m);
 		if (!group) {
 			continue;
 		}
-		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
+		const struct shale_output *shown = shale_monitor_output(state->server, m);
+		struct wlr_output *output = shown ? shown->wlr_output : NULL;
 		group->seen = true;
 		if (output != group->output) {
 			if (group->output) {
@@ -138,7 +139,7 @@ static void update(void *data) {
 		}
 		update_workspaces(state, m, group);
 	}
-	update_workspaces(state, NULL, NULL);
+	update_workspaces(state, 0, NULL);
 	wl_list_for_each_safe(entry, tmp, &state->workspaces, link) {
 		if (entry->seen) {
 			continue;

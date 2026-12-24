@@ -128,8 +128,8 @@ static bool on_other_output(struct shale_output *output, const struct wlr_box *b
 	struct shale_output *other;
 	struct wlr_box part;
 	wl_list_for_each(other, &output->server->outputs, link) {
-		if (other != output && other->monitor != NULL &&
-		    wlr_box_intersection(&part, box, &other->monitor->rectangle)) {
+		const struct wlr_box bounds = shale_monitor_box(output->server, other->monitor);
+		if (other != output && wlr_box_intersection(&part, box, &bounds)) {
 			return true;
 		}
 	}
@@ -157,7 +157,7 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 		return SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT;
 	}
 	struct wlr_box box = {x, y, top->blur->width, top->blur->height};
-	struct wlr_box bounds = output->monitor->rectangle, intersection;
+	struct wlr_box bounds = shale_monitor_box(output->server, output->monitor), intersection;
 	wlr_box_intersection(&intersection, &box, &bounds);
 	if (!wlr_box_equal(&intersection, &box) && on_other_output(output, &box)) {
 		return SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT;
@@ -400,9 +400,10 @@ static enum shale_blur_path without_private(struct shale_output *output,
 bool shale_fx_blur_prepare_picture(struct shale_output *output, struct wlr_scene_blur *blur) {
 	int x, y;
 	struct wlr_box part;
+	const struct wlr_box bounds = shale_monitor_box(output->server, output->monitor);
 	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y) ||
 	    !wlr_box_intersection(&part, &(struct wlr_box){x, y, blur->width, blur->height},
-				  &output->monitor->rectangle)) {
+				  &bounds)) {
 		return false;
 	}
 	struct shale_blur_stats stats = {0};
@@ -418,6 +419,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 	}
 	output->blur_frames++;
 	bool cache_used = false;
+	const struct wlr_box bounds = shale_monitor_box(output->server, output->monitor);
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &output->server->capture_toplevels, capture_link) {
 		if (!top->blur || !top->blur->node.enabled) {
@@ -430,7 +432,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		}
 		struct wlr_box box = {x, y, top->blur->width, top->blur->height};
 		struct wlr_box intersection;
-		if (!wlr_box_intersection(&intersection, &box, &output->monitor->rectangle)) {
+		if (!wlr_box_intersection(&intersection, &box, &bounds)) {
 			continue;
 		}
 		bool xray = shale_toplevel_effective_blur_xray(top);
@@ -465,7 +467,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		}
 		struct wlr_box box = {x, y, layer->blur->width, layer->blur->height};
 		struct wlr_box intersection;
-		if (!wlr_box_intersection(&intersection, &box, &output->monitor->rectangle)) {
+		if (!wlr_box_intersection(&intersection, &box, &bounds)) {
 			continue;
 		}
 		const void *old_blocker = layer->blur_stats.blocker;

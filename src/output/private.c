@@ -227,7 +227,7 @@ bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *
 	wlr_scene_node_coords(&blur->node, &x, &y);
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->monitor == NULL || !takes_picture(output)) {
+		if (output->monitor == 0 || !takes_picture(output)) {
 			continue;
 		}
 		/* Without the blurs below it: each that a private pixel reaches changes too. */
@@ -238,9 +238,9 @@ bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *
 		/* All of the blur: another one can look at what a window hides of it. */
 		pixman_region32_intersect_rect(&pixels.below, &pixels.below, x, y,
 					       (unsigned)blur->width, (unsigned)blur->height);
-		const struct wlr_box *box = &output->monitor->rectangle;
-		pixman_region32_intersect_rect(&pixels.below, &pixels.below, box->x, box->y,
-					       (unsigned)box->width, (unsigned)box->height);
+		const struct wlr_box box = shale_monitor_box(server, output->monitor);
+		pixman_region32_intersect_rect(&pixels.below, &pixels.below, box.x, box.y,
+					       (unsigned)box.width, (unsigned)box.height);
 		reaches = reaches || pixman_region32_not_empty(&pixels.below);
 		finish_pixels(&pixels);
 	}

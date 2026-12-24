@@ -43,7 +43,8 @@ command (`make help`).
 
 `src/core/` is the window model of [stage 6](roadmap.md#stages): monitors, workspaces, subspaces,
 windows and split trees. It has no wlroots, wayland or Lua, so its tests need no session.
-In a name `core_` is the model, and without it is the live object: `struct shale_core_monitor` and `struct shale_monitor`.
+The rest of shale has no objects of its own for monitors, workspaces and subspaces: it keeps their ids and asks core. A
+function with `core_` in its name only changes the model, and the one without it also does what the user sees.
 
 - `src/core/model.h` is the header for users of the library, `src/core/internal.h` for its own files.
 - Flat tables hold what is stored. A record names another one by a checked id, never by a pointer.
@@ -223,17 +224,18 @@ every backend has looked again. Only a monitor that is still absent then counts 
 shale, and each question about it goes to core:
 
 - A subspace goes to the first monitor of its list that is here. With none it waits.
-- One whose list starts with `any` has no monitor until somebody opens it (`shale_subspace_monitor` gives NULL).
-- The parts of the shown workspace that are on one monitor are side by side, each with its own tree (`beside`, `area`).
+- One whose list starts with `any` has no monitor until somebody opens it (`shale_subspace_monitor` gives 0).
+- The parts of the shown workspace that are on one monitor are side by side, each with its own tree.
   An empty one takes no space.
 - A line keeps its subspace in a reload when its workspace and the text of its first monitor are the same (`key`).
 - A monitor on which nobody opened anything shows the first workspace that is at home there, and a guest only
   without one.
 
 Nothing keeps a history of where a subspace was. So each unplug and replug, in any order, ends at the same place,
-and no step has to return something. A monitor stays in memory for good (`server->known_monitors`) with its id,
-subspaces and what it showed last. `home` is the monitor that a subspace goes back to. With
-`SHALE_CHECK_MODEL=1` each turn compares the monitors and the trees with core (`shale_model_check`).
+and no step has to return something. Core keeps a monitor for good, with its id, name, box and what it showed last.
+Its output is looked up (`shale_monitor_output`), and one that is away has none. The home of a subspace is the monitor that
+it goes back to (`shale_core_subspace_find_home`). With `SHALE_CHECK_MODEL=1` each turn compares the focus, and what is
+drawn, with core (`shale_model_check`).
 
 **Only monitors that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody
 would see the windows of a laptop with a closed lid.
@@ -248,13 +250,13 @@ user or the client chose it, and core gets it before the next change of a monito
 its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
 and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.
 
-A sticky window belongs to one subspace in core. While its monitor shows another one, its floating entry is on that subspace
-(`visits`), so each part of the shell sees it there, and core keeps the old subspace until the window stops being sticky.
+A sticky window belongs to one subspace in core. While its monitor shows another one, `shale_toplevel_subspace` gives that
+one, so each part of the shell sees it there, and core keeps the old subspace until the window stops being sticky.
 When two subspaces share the monitor, it is the one at home there, also after a replug. With the focus on the window, that
 one is the focused subspace, and it keeps the window when `sticky` goes off.
 
-**Last output.** When the last output goes away, each subspace stays on the monitor that it is on, with every
-window. The next output decides as each other one.
+**Last output.** When the last output goes away, each subspace waits for its home, with every window. The next output
+decides as each other one.
 
 An output that goes away leaves the scene first, before its lock cover, its mirrors and its subspaces go
 (`output_destroy`). wlroots drops what a surface holds on an output only through the destroy signal of the

@@ -339,9 +339,9 @@ void shale_placement_set_lines(struct shale_server *server, const struct shale_s
 bool shale_subspace_line_same(const struct shale_subspace_line *a,
 			      const struct shale_subspace_line *b);
 bool shale_placement_has_line(const struct shale_server *server, const char *workspace);
-/* The monitor for an output with the identity, connector and box of `seen`: its old one, or new. */
-struct shale_monitor *shale_placement_connect(struct shale_server *server,
-					      struct shale_monitor *seen);
+/* The monitor of the output: its old one, or a new one. */
+shale_id shale_placement_connect(struct shale_server *server, const struct wlr_output *output,
+				 struct wlr_box rect);
 /* Before a change of its subspace or its state: core keeps the box that a floating window has. */
 void shale_placement_tell(struct shale_toplevel *toplevel);
 /* After it: the window takes the box that core gives it there. */
@@ -359,17 +359,14 @@ void shale_placement_close_window(struct shale_toplevel *toplevel);
 shale_id shale_toplevel_subspace(const struct shale_toplevel *toplevel);
 /* NULL for no window or an old id. */
 struct shale_toplevel *shale_placement_window(const struct shale_server *server, shale_id id);
-struct shale_monitor *shale_placement_monitor(const struct shale_server *server,
-					      shale_id core_monitor);
-/* Where the subspace is, or else its home. NULL: it has none. */
-struct shale_monitor *shale_subspace_monitor(const struct shale_server *server, shale_id d);
+/* Where the subspace is, or else its home. 0: it has none. */
+shale_id shale_subspace_monitor(const struct shale_server *server, shale_id d);
 /* That of its workspace. */
 const char *shale_subspace_name(const struct shale_server *server, shale_id d);
 /* A pseudo-tiled window has its own size, in the middle of its cell. */
 struct wlr_box shale_placement_fit(struct shale_toplevel *toplevel, struct wlr_box cell);
-void shale_placement_move_monitor(struct shale_server *server, struct shale_monitor *m,
-				  struct wlr_box rect);
-void shale_placement_disconnect(struct shale_server *server, struct shale_monitor *m);
+void shale_placement_move_monitor(struct shale_server *server, shale_id m, struct wlr_box rect);
+void shale_placement_disconnect(struct shale_server *server, shale_id m);
 /* After a change of the lines, or of the names or places of monitors. */
 void shale_placement_update(struct shale_server *server);
 /* False: there is no such workspace. */
@@ -382,15 +379,16 @@ bool shale_placement_is_unopened(const struct shale_server *server, shale_id d);
 void shale_placement_open(struct shale_server *server, shale_id d);
 uint32_t shale_subspace_workspace(const struct shale_server *server, shale_id d);
 /* The subspace for a new window on m. A blank one opens a workspace that no monitor shows. */
-shale_id shale_placement_open_blank(struct shale_server *server, struct shale_monitor *m);
-/* Before a layout: core gets the free part of m and the settings of its subspaces, and those that m
- * shows side by side get their part of it. */
-void shale_placement_measure(struct shale_server *server, struct shale_monitor *m);
-/* The ones that had the focus before, or NULL and 0. */
-struct shale_monitor *shale_placement_last_monitor(struct shale_server *server);
+shale_id shale_placement_open_blank(struct shale_server *server, shale_id m);
+/* What panels leave free of m. */
+void shale_placement_set_area(struct shale_server *server, shale_id m, struct wlr_box area);
+/* Before a layout: core gets the settings of the subspaces of m. */
+void shale_placement_measure(struct shale_server *server, shale_id m);
+/* The ones that had the focus before, or 0. */
+shale_id shale_placement_last_monitor(struct shale_server *server);
 shale_id shale_placement_last_subspace(struct shale_server *server);
-/* The monitor that has the focus in core. NULL: no monitor has an output. */
-struct shale_monitor *shale_placement_focused(struct shale_server *server);
+/* The monitor that has the focus in core. 0: no monitor has an output. */
+shale_id shale_placement_focused(struct shale_server *server);
 /* Core gives the focus to it, and it shows. The keyboard comes after that, in focus.c. */
 void shale_placement_focus_subspace(struct shale_server *server, shale_id d);
 void shale_placement_focus_window(struct shale_toplevel *toplevel);
@@ -538,12 +536,11 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_topl
  */
 struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server,
 						     struct shale_toplevel *toplevel,
-						     enum shale_dir dir,
-						     struct shale_monitor **empty);
+						     enum shale_dir dir, shale_id *empty);
 /* The window goes to the subspace that m shows, or to a new one there. False: m has a tile now, or
  * is away. */
 bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
-				struct shale_monitor *m);
+				shale_id m);
 /* From a color of the config to one for a scene rect, which is premultiplied. Once for a color. */
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double subspace_effective_opacity(struct shale_server *server, shale_id d);
@@ -568,7 +565,7 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 /* tree_layout.c */
 /* Every monitor, for a global change. A change of one node or subspace takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
-void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
+void shale_tree_relayout_monitor(struct shale_server *server, shale_id m);
 void shale_tree_relayout_part(struct shale_server *server, struct shale_part part);
 void shale_scene_restack(struct shale_server *server);
 /* The fullscreen window in front of toplevel on its subspace, or NULL. */
