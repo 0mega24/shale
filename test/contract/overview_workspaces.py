@@ -380,10 +380,11 @@ def zoom():
 
 
 def again():
-    """An open that comes while the Overview closes is a new one: no search, no old choice, and the switch row stays."""
+    """An open that comes while the Overview closes is a new one: no search, no old choice, no old places, and the switch row stays."""
     slow = 'profile("slow", {open = {duration_ms = 0}, close = {duration_ms = 3000, curve = "linear"}, geometry = {duration_ms = 600000}})\n'
     with OverviewStage(config=slow, arrangement='rows', animation='slow') as stage:
         stage.overview()
+        new = stage.selected(), stage.cards()
         stage.overview('search', 'w4')
         stage.press_key('enter')
         assert stage.stream.overview is None and stage.shown() == ['a4'], 'Enter takes the window'
@@ -397,6 +398,10 @@ def again():
         def light():
             return int(stage.look('HEADLESS-1', box['x'] + 60, box['y'] + 60, 9, 9)[:2], 16)
         stage.until(lambda: 0 < light() < 0x60, lambda: f'the window that was the last choice to fade as the others: {light():x}')
+        stage.ipc('subspace', '-f', 'a2')
+        stage.overview()
+        found = stage.selected(), stage.cards()
+        assert found == new, f'the focus changed in the fade: {new}, not {found}'
     with OverviewStage(config=slow, animation='slow', arrangement='switch') as stage:
         stage.overview()
         stage.press_key('enter')
