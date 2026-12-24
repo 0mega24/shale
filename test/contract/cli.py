@@ -29,6 +29,9 @@ LINES = [
     ([SHALEC, 'watch', '--once', 'more'], 2, '$', '.*watch takes only --once'),
     ([SHALEC, 'query', '-M'], 1, '$', 'connect: '),  # nobody listens yet
     (['env', '-u', 'SHALE_STREAM', '-u', 'XDG_RUNTIME_DIR', SHALEC, 'query', '-M'], 1, '$', '.*XDG_RUNTIME_DIR is not set'),
+    # No output: the socket would get its number, and a watch would never end
+    (['sh', '-c', 'exec "$0" "$@" >&-', SHALEC, 'query', '-M'], 1, '$', '.*stdout is closed'),
+    (['sh', '-c', 'exec "$0" "$@" >&-', SHALEC, 'watch'], 1, '$', '.*stdout is closed'),
 ]
 
 
@@ -102,6 +105,25 @@ def main():
                 want = None
             if (run.returncode, run.stdout.decode(), sent) != (status, output, want) or errors not in run.stderr.decode() or run.stderr and not errors:
                 wrong.append(f'{str(words)[:60]} with {str(answer)[-60:]!r}: {run.returncode}, {run.stdout[-60:]}, {run.stderr[:200]}, sent {str(sent)[:80]}')
+        # Nobody reads the output any more: it ends, without a change of shale and also where SIGPIPE is ignored, as in
+        # a systemd unit. Else it would keep its place for ever.
+        for words in ['watch'], ['query', '-T']:
+            run = subprocess.Popen([SHALEC, *words], env=env, stdout=subprocess.PIPE, restore_signals=False)
+            with server.accept()[0] as connection:
+                connection.recv(4096)
+                if words == ['watch']:
+                    connection.sendall(HELLO.encode())
+                    run.stdout.readline()
+                run.stdout.close()
+                if words != ['watch']:
+                    connection.sendall(done(ok=True, output='answer').encode())
+                try:
+                    status = run.wait(5)
+                except subprocess.TimeoutExpired:
+                    status = 'still there'
+                    run.kill()
+            if status != 1:
+                wrong.append(f'{words} without a reader: {status}')
     assert not wrong, '\n' + '\n'.join(wrong)
 
 

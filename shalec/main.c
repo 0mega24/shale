@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <fcntl.h>
+#include <poll.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,14 +58,13 @@ static const char *text_of(yyjson_val *message, const char *key) {
 enum request { COMMAND, WATCH, WATCH_ONCE };
 
 /* Prints a line of the state. The exit status when it is the last one, else -1. */
-static int print_line(const char *line, yyjson_val *message, enum request request) {
+static int print_line(const char *line, size_t length, yyjson_val *message, enum request request) {
 	bool failed = has_type(message, "error");
 	if (request == WATCH_ONCE && !failed && !has_type(message, "full")) {
 		return -1;
 	}
-	fputs(line, stdout);
-	fflush(stdout);
-	if (failed) {
+	fwrite(line, 1, length, stdout);
+	if (fflush(stdout) != 0 || failed) {
 		return 1;
 	}
 	return request == WATCH_ONCE ? 0 : -1;
@@ -80,47 +81,71 @@ static int print_answer(yyjson_val *message) {
 	}
 	if (yyjson_is_true(yyjson_obj_get(message, "ok"))) {
 		fputs(text_of(message, "output"), stdout);
-		return 0;
+		return fflush(stdout) == 0 ? 0 : 1;
 	}
 	fprintf(stderr, "%s\n", text_of(message, "error"));
 	return 1;
 }
 
+/* Waits for more of shale. False when nobody reads the output any more: a watch would not see that
+ * before the next change, and it would keep its place at shale. */
+static bool wait_with_reader(int fd) {
+	struct pollfd ends[] = {{.fd = fd, .events = POLLIN}, {.fd = STDOUT_FILENO}};
+	return poll(ends, 2, -1) > 0 && ends[1].revents == 0;
+}
+
 /* Sends the request and prints what comes back: each line of a watch until shale ends, or one
  * answer. Returns the exit status. */
-static int talk(const char *text, size_t length, enum request request) {
+static int talk(enum request request, const char *text, size_t length) {
 	int fd = connect_to_shale();
 	if (fd < 0) {
 		return 1;
 	}
 	/* When this fails, shale has closed the connection, and the lines below have the reason. */
 	(void)!send(fd, text, length, MSG_NOSIGNAL);
-	FILE *stream = fdopen(fd, "r");
-	if (stream == NULL) {
-		perror("fdopen");
-		close(fd);
-		return 1;
-	}
-	char *line = NULL;
-	size_t capacity = 0;
-	ssize_t n;
+	char *buffer = NULL;
+	size_t used = 0, capacity = 0;
+	ssize_t n = 1;
 	int status = -1;
-	while (status < 0 && (n = getline(&line, &capacity, stream)) > 0) {
-		yyjson_doc *doc = yyjson_read(line, (size_t)n, 0);
+	while (status < 0 && n > 0) {
+		char *newline = used > 0 ? memchr(buffer, '\n', used) : NULL;
+		if (newline == NULL) {
+			if (capacity - used < 4096) {
+				capacity = 2 * capacity + STREAM_MAX_LINE;
+				char *larger = realloc(buffer, capacity);
+				if (larger == NULL) {
+					perror("realloc");
+					status = 1;
+					break;
+				}
+				buffer = larger;
+			}
+			if (request == WATCH && !wait_with_reader(fd)) {
+				status = 1;
+				break;
+			}
+			n = read(fd, buffer + used, capacity - used);
+			used += n > 0 ? (size_t)n : 0;
+			continue;
+		}
+		size_t line = (size_t)(newline + 1 - buffer);
+		yyjson_doc *doc = yyjson_read(buffer, line, 0);
 		yyjson_val *message = yyjson_doc_get_root(doc);
-		status =
-		    request == COMMAND ? print_answer(message) : print_line(line, message, request);
+		status = request == COMMAND ? print_answer(message)
+					    : print_line(buffer, line, message, request);
 		yyjson_doc_free(doc);
+		used -= line;
+		memmove(buffer, newline + 1, used);
 	}
-	if (status < 0 && ferror(stream)) {
+	if (status < 0 && n < 0) {
 		perror("read");
 		status = 1;
 	} else if (status < 0 && request != WATCH) {
 		fprintf(stderr, "shalec: connection closed before the answer\n");
 		status = 1;
 	}
-	free(line);
-	fclose(stream);
+	free(buffer);
+	close(fd);
 	return status < 0 ? 0 : status;
 }
 
@@ -150,13 +175,17 @@ static int run_command(int argc, char **argv) {
 	} else if (length > STREAM_MAX_LINE) {
 		fprintf(stderr, "shalec: the command is longer than 65535 bytes\n");
 	} else {
-		status = talk(request, length, COMMAND);
+		status = talk(COMMAND, request, length);
 	}
 	free(request);
 	return status;
 }
 
 int main(int argc, char **argv) {
+	if (fcntl(STDOUT_FILENO, F_GETFD) < 0) { /* the socket would get its number */
+		fprintf(stderr, "shalec: stdout is closed\n");
+		return 1;
+	}
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s SUBJECT [ARGS...]\n", argv[0]);
 		return 2;
@@ -188,7 +217,7 @@ int main(int argc, char **argv) {
 			return 2;
 		}
 		static const char request[] = "{\"type\":\"watch\"}\n";
-		return talk(request, sizeof(request) - 1, once ? WATCH_ONCE : WATCH);
+		return talk(once ? WATCH_ONCE : WATCH, request, sizeof(request) - 1);
 	}
 	return run_command(argc - 1, argv + 1);
 }
