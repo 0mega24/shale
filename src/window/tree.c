@@ -335,7 +335,9 @@ bool shale_tree_resize_tiled(struct shale_server *server, enum shale_direction d
 		shale_node_move_edge(&server->model, edge, dir == SHALE_NORTH || dir == SHALE_SOUTH,
 				     delta);
 	}
-	if (shale_subspace_scrolls(server, shale_part_subspace(server, target))) {
+	shale_id changed = shale_part_subspace(server, target);
+	if (shale_subspace_scrolls(server, changed) &&
+	    server->model.now.focus_subspace == changed) {
 		/* The pointer holds the view in its place. A command brings the focus in view. */
 		shale_window_focus(&server->model, server->model.now.focus);
 	}

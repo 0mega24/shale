@@ -61,6 +61,9 @@ COMMANDS = [
      'node -f east; focus d; node -f west; focus b; ipc config navigation.cross_monitor false'),
     ('the monitor goes and comes back', f'ipc subspace -f side; {THREE.split("; plane")[0]}; ipc subspace -v -0.25 0.25; monitors SIGHUP 1; monitors SIGUSR2 2; '
      'ipc subspace -f side; plane a 960 -180 640 720, b 1600 -180 640 720, c 2240 -180 640 720'),
+    ('a resize on the other monitor leaves the view, and the focus brings its window in', f'ipc subspace -f side; open d; ipc subspace -f one; {THREE}; '
+     'ipc subspace -v -0.25 0.25; node d -z right -100 0; plane a -320 -180 640 720, b 320 -180 640 720, c 960 -180 640 720; node c -f; '
+     'plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'),
     ('move mode', f'{THREE}; node a -f; node a --chord east; key 36; plane (b 640 -720 640 720), a 640 0 640 720, (c 1280 -720 640 720)'),
     ('a window comes back while it still moves out of view', f'{THREE}; node b -v south; ipc config animation.profile slow; node a -f; node b -f; focus b; '
      'is_ b visible True; node a -f; ipc config animation.profile none; still; plane a 0 0 640 720, (b 640 720 640 720), (c 1280 0 640 720)'),
