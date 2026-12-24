@@ -208,7 +208,6 @@ struct shale_toplevel {
 		bool active, comes_in;
 	} slide;
 
-	struct shale_curve animation_curve_override;
 	struct shale_rule_effects rule_effects;
 	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
@@ -255,7 +254,6 @@ struct shale_toplevel {
 	bool xwayland_frame_extents_set;
 	bool close_pending;
 	bool close_snapshot_started;
-	bool animation_curve_override_set;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;

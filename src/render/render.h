@@ -305,7 +305,6 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 /* tree_effects.c */
 /* Where a window takes its settings from; a scratchpad window shows on the focused subspace. */
 struct shale_subspace *shale_toplevel_config_subspace(struct shale_toplevel *toplevel);
-bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);

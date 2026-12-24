@@ -157,18 +157,16 @@ SUBSPACE = [
      f'{CLOSED}; ipc overview open --mode switch --reverse; ipc overview select newest; ipc overview close; {CLOSED}')]
 
 QUERY = [
-    ('nothing there', 'says {"version":4,"type":"tree","root":null} query -T; says {"version":4,"type":"tree","root":null} query -T -m focused -w focused; '
+    ('nothing there', 'says {"version":5,"type":"tree","root":null} query -T; says {"version":5,"type":"tree","root":null} query -T -m focused -w focused; '
      'windows_are -; refused no_such_monitor query -m none -T; refused no_such_workspace query -w none -T; refused no_such_node query -n focused -T; '
      'refused query_requires_one_of query -m focused'),
-    ('the effects', 'get query --effects; has version 4; has type effects; has renderer gles2; has opacity.enabled true; '
-     'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; has blur.exclude ; has blur.excluded 0; '
+    ('the effects', 'get query --effects; has version 5; has type effects; has renderer gles2; has opacity.enabled true; '
+     'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; '
      'has corner.configured_radius 0; has animation.enabled false; ipc config opacity.default 0.75; ipc config corner.radius 8; '
-     'ipc config blur.enabled true; ipc config blur.strength 5; ipc config blur.exclude app_id=a; ipc config animation.profile slide-up; '
-     'ipc rule -a a blur=on; open a; '
-     'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; has blur.exclude app_id=a; '
-     'has blur.excluded 1; has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
-    ('text in JSON', 'open a; ipc config blur.exclude a"\\\x01; ipc config animation.profile x"y; get query --effects; '
-     'has blur.exclude a"\\\x01; has animation.profile x"y; get query -T')]
+     'ipc config blur.enabled true; ipc config blur.strength 5; ipc config animation.profile slide-up; '
+     'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; '
+     'has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
+    ('text in JSON', 'ipc config animation.profile x"\\\x01y; get query --effects; has animation.profile x"\\\x01y; get query -T')]
 
 RULES = [
     ('the list', 'ipc rule -a a state=floating; says *a*state=floating rule -l; refused no_such_rule rule -r last+wide; '
@@ -184,7 +182,8 @@ RULES = [
     ('the effects of all', 'ipc config opacity.default 0.6; ipc config corner.radius 9; open a; effects a 0.6 9 False'),
     ('the effects of one', 'ipc config opacity.default 0.6; ipc config corner.radius 9; ipc config blur.enabled true; '
      'ipc rule -a a opacity=0.8 corner=0 blur=on; open a; effects a 0.8 0 True'),
-    ('blur.exclude', 'ipc rule -a a blur=on; ipc config blur.enabled true; ipc config blur.exclude app_id=a; open a; effects a 1.0 0 False'),
+    ('blur for all but one', 'ipc rule -a a blur=off; ipc rule -a * blur=on; ipc config blur.enabled true; open a; open b; effects a 1.0 0 False; '
+     'effects b 1.0 0 True'),
     ('effects of a window that is there', 'open a; effects a 1.0 0 False; ipc rule -a a opacity=0.7 corner=5 blur=on; effects a 0.7 5 False; '
      'ipc config blur.enabled true; effects a 0.7 5 True; ipc rule -r all; effects a 1.0 0 False'),
     ('subspace', 'ipc rule -a a workspace=far; open a; on home -; on far a; focused subspace home'),
@@ -224,7 +223,7 @@ KEYS = """border_width 0 7 bindings.chain_timeout_ms 1000 250 bindings.repeat_de
 scratchpad.default - term idle.dim_color #00000090 #202020CC layout.min_window_width 80 120
 layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.min_window_height_ratio 0.10 0.20 session.vt_switching true false xwayland.enabled true false pointer_modifier super alt
 pointer_action1 move focus pointer_action2 resize_side focus pointer_action3 resize_corner focus opacity.enabled true false
-opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 blur.exclude - app_id=a floating.width_ratio 0.5 0.4
+opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
 LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace
 CONFIG = [

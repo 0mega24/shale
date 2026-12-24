@@ -143,20 +143,11 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 		snprintf(toplevel->animation_profile_override,
 			 sizeof(toplevel->animation_profile_override), "%s", value);
 	}
-	if (shale_rule_match_option(toplevel->server, toplevel, "animation_curve", value,
-				    sizeof(value))) {
-		struct shale_curve curve;
-		if (shale_curve_parse(value, &curve)) {
-			toplevel->animation_curve_override = curve;
-			toplevel->animation_curve_override_set = true;
-		}
-	}
 	shale_effects_apply_toplevel(toplevel);
 }
 
 static void toplevel_reset_animation_rule_overrides(struct shale_toplevel *toplevel) {
 	toplevel->animation_profile_override[0] = '\0';
-	toplevel->animation_curve_override_set = false;
 }
 
 static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {

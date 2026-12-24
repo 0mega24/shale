@@ -132,7 +132,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 char *ipc_json_tree(struct shale_server *server, struct shale_part root) {
 	struct strbuf sb;
 	sb_init(&sb);
-	sb_append(&sb, "{\"version\":4,\"type\":\"tree\",\"root\":");
+	sb_append(&sb, "{\"version\":5,\"type\":\"tree\",\"root\":");
 	append_part(&sb, server, root, NULL);
 	sb_append(&sb, "}");
 	return sb.data;
@@ -211,7 +211,7 @@ char *ipc_json_blur(struct shale_server *server) {
 	sb_init(&sb);
 	struct blur_data *k = shale_fx_blur_kernel(server);
 	sb_appendf(&sb,
-		   "{\"version\":4,\"type\":\"blur\",\"kernel\":{"
+		   "{\"version\":5,\"type\":\"blur\",\"kernel\":{"
 		   "\"folded_strength\":%.3f,\"passes\":%d,\"radius\":%.3f,"
 		   "\"reach_px\":%d,\"noise\":%.4f,\"brightness\":%.4f,"
 		   "\"contrast\":%.4f,\"saturation\":%.4f},\"outputs\":[",

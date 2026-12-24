@@ -1,12 +1,6 @@
 {
  "settings": [
   {
-   "key": "animation.curve",
-   "type": "curve",
-   "default": "",
-   "help": "Global override: `linear`, `ease-out`, or cubic Bezier syntax"
-  },
-  {
    "key": "animation.profile",
    "type": "string",
    "default": "default",
@@ -47,12 +41,6 @@
    "type": "bool",
    "default": "false",
    "help": "Enable SceneFX backdrop blur. A window also needs a rule: `rule(\"*\", {blur = true})` for all of them"
-  },
-  {
-   "key": "blur.exclude",
-   "type": "string",
-   "default": "",
-   "help": "Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs"
   },
   {
    "key": "blur.ignore_transparent",
@@ -800,7 +788,7 @@
    "key": "zoom.curve",
    "type": "curve",
    "default": "ease-out",
-   "help": "How the zoom goes to a new level, with the values of `animation.curve`"
+   "help": "How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of a `profile()`"
   },
   {
    "key": "zoom.duration_ms",
@@ -990,11 +978,6 @@
    "key": "animation",
    "type": "string",
    "help": "Per-window profile override"
-  },
-  {
-   "key": "animation_curve",
-   "type": "curve",
-   "help": "Per-window curve override"
   }
  ],
  "dynamic": [

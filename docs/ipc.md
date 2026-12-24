@@ -37,7 +37,7 @@ At most 16 arguments for `--bind`.
 
 ## 3. Version
 
-Each JSON answer has `version`, now **4**. It goes up when a field or a flag leaves or changes its meaning. A
+Each JSON answer has `version`, now **5**. It goes up when a field or a flag leaves or changes its meaning. A
 new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
@@ -380,7 +380,7 @@ Each answer has `version` and `type` at its root.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "type": "tree",
   "root": {
     "id": "0x1c",
@@ -411,11 +411,11 @@ centre when it is smaller, cut at the right and the bottom when it is larger.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "type": "effects",
   "renderer": "gles2",
   "opacity": {"enabled": true, "default": 0.82},
-  "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
+  "blur": {"enabled": true, "strength": 7},
   "corner": {"configured_radius": 8},
   "animation": {"enabled": true, "profile": "default"}
 }

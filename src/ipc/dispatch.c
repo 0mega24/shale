@@ -49,15 +49,6 @@ static bool is_managed(const struct shale_toplevel *toplevel) {
 	return toplevel->subspace != NULL || toplevel->scratchpad_entry != NULL;
 }
 
-static int count_blur_excluded(struct shale_server *server) {
-	int count = 0;
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		count += is_managed(toplevel) && shale_toplevel_blur_excluded(toplevel);
-	}
-	return count;
-}
-
 struct blur_tally {
 	int active;
 
@@ -879,11 +870,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (blur_strength < 0 || blur_strength > 10) {
 			blur_strength = 10;
 		}
-		const char *blur_exclude = shale_config_get_for_subspace(server, d, "blur.exclude");
-		if (blur_exclude == NULL) {
-			blur_exclude = "";
-		}
-		int blur_excluded = count_blur_excluded(server);
 		const char *animation_profile =
 		    shale_config_get_for_subspace(server, d, "animation.profile");
 		if (animation_profile == NULL || animation_profile[0] == '\0') {
@@ -904,16 +890,13 @@ static struct ipc_response exec_query(struct shale_server *server,
 		struct strbuf sb;
 		sb_init(&sb);
 		sb_appendf(&sb,
-			   "{\"version\":4,\"type\":\"effects\",\"renderer\":\"%s\","
+			   "{\"version\":5,\"type\":\"effects\",\"renderer\":\"%s\","
 			   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
-			   "\"blur\":{\"enabled\":%s,\"strength\":%d,\"exclude\":",
-			   rname, opacity_text, opacity_default, blur_text, blur_strength);
-		json_escape_append(&sb, blur_exclude);
-		sb_appendf(&sb,
-			   ",\"excluded\":%d},"
+			   "\"blur\":{\"enabled\":%s,\"strength\":%d},"
 			   "\"corner\":{\"configured_radius\":%d},"
 			   "\"animation\":{\"enabled\":%s,\"profile\":",
-			   blur_excluded, corner_radius, animation_text);
+			   rname, opacity_text, opacity_default, blur_text, blur_strength,
+			   corner_radius, animation_text);
 		json_escape_append(&sb, animation_profile);
 		sb_append(&sb, "}}");
 		return resp_ok(sb.data);
@@ -940,7 +923,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		struct strbuf sb;
 		sb_init(&sb);
 		sb_appendf(&sb,
-			   "{\"version\":4,\"type\":\"perf\","
+			   "{\"version\":5,\"type\":\"perf\","
 			   "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
 			   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
 			   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"

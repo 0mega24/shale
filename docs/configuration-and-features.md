@@ -521,7 +521,7 @@ Ranges are still applied by the consumer through clamping.
 | `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
 | `zoom.max` | number | `1` | The largest level of the zoom, 1 to 8; with 1 there is none |
 | `zoom.duration_ms` | integer ms | `0` | How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once |
-| `zoom.curve` | curve | `ease-out` | How the zoom goes to a new level, with the values of `animation.curve` |
+| `zoom.curve` | curve | `ease-out` | How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of a `profile()` |
 | `zoom.follow` | `edge`, `center` | `edge` | What the zoom shows: it moves when the pointer is near its edge, or keeps the pointer in the middle |
 | `zoom.smoothing` | integer ms | `0` | How long the zoom takes to come after the pointer, 0 to 10000; `0`: it moves with it |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
@@ -576,7 +576,6 @@ to no action.
 | `opacity.default` | number | `1.0` | Window opacity, clamped to 0–1 |
 | `blur.enabled` | boolean | `false` | Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them |
 | `blur.strength` | number | `-1` | `-1` means full/default; otherwise 0–10 mapped to 0–1 |
-| `blur.exclude` | pattern list | empty | Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs |
 | `blur.xray` | boolean | `false` | Use optimized bottom-layer blur sampling |
 | `blur.tiled_backdrop` | enum | `wallpaper` | `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path |
 | `blur.ignore_transparent` | boolean | `false` | Mask transparent client pixels out of blur |
@@ -596,7 +595,6 @@ to no action.
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
 | `animation.profile` | profile name | `default` | Default named animation profile |
-| `animation.curve` | curve | empty | Global override: `linear`, `ease-out`, or cubic Bezier syntax |
 
 Dynamic key `animation.layer.<namespace-glob>` selects a named animation
 profile for matching layer-shell namespaces. It has no compiled entry because
@@ -688,7 +686,6 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |
-| `animation_curve` | curve string | Per-window curve override |
 
 For `capture` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
 

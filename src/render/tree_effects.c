@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <fnmatch.h>
 #include <math.h>
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
@@ -103,52 +102,11 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
 	    shale_config_get_int_for_subspace(toplevel->server, d, "corner.radius", 0));
 }
 
-static bool blur_wanted(struct shale_toplevel *toplevel) {
+bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel) {
 	return toplevel != NULL && toplevel->rule_effects.blur &&
 	       shale_config_get_bool_for_subspace(toplevel->server,
 						  shale_toplevel_config_subspace(toplevel),
 						  "blur.enabled", false);
-}
-
-bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel) {
-	/* A scratchpad window has no node, and the list does not count for it. */
-	if (!blur_wanted(toplevel) || toplevel->subspace == NULL) {
-		return false;
-	}
-	const char *exclude = shale_config_get_for_subspace(
-	    toplevel->server, shale_toplevel_config_subspace(toplevel), "blur.exclude");
-	if (exclude == NULL || exclude[0] == '\0') {
-		return false;
-	}
-	char buf[256];
-	snprintf(buf, sizeof(buf), "%s", exclude);
-	for (char *tok = strtok(buf, ", \t"); tok != NULL; tok = strtok(NULL, ", \t")) {
-		char *value = strchr(tok, '=');
-		const char *subject = shale_toplevel_app_id(toplevel);
-		if (value != NULL) {
-			*value++ = '\0';
-			if (strcmp(tok, "instance") == 0) {
-				subject = shale_toplevel_instance(toplevel);
-			} else if (strcmp(tok, "title") == 0) {
-				subject = shale_toplevel_title(toplevel);
-			} else if (strcmp(tok, "app_id") != 0 && strcmp(tok, "class") != 0) {
-				continue;
-			}
-		} else {
-			value = tok;
-		}
-		if (subject == NULL) {
-			subject = "";
-		}
-		if (fnmatch(value, subject, 0) == 0) {
-			return true;
-		}
-	}
-	return false;
-}
-
-bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel) {
-	return blur_wanted(toplevel) && !shale_toplevel_blur_excluded(toplevel);
 }
 
 bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel) {

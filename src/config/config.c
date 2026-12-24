@@ -82,7 +82,6 @@ static const struct default_kv defaults[] = {
     {"blur.enabled", "false", CONFIG_BOOL},
     {"blur.strength", "-1",
      CONFIG_DOUBLE}, /* -1 = unset, use full strength; 0-10 = explicit level */
-    {"blur.exclude", "", CONFIG_STRING},
     {"blur.xray", "false", CONFIG_BOOL},
     /* "wallpaper": tiled windows sample only the cached, preblurred
      * background (as SwayFX does), so neighbouring tiles never force a
@@ -107,7 +106,6 @@ static const struct default_kv defaults[] = {
     {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
     {"animation.profile", "default", CONFIG_STRING},
-    {"animation.curve", "", CONFIG_CURVE},
     {"scratchpad.default", "", CONFIG_STRING},
     {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
     {"scratch.height_ratio", "0.5", CONFIG_DOUBLE},
@@ -233,7 +231,6 @@ static const struct rule_option {
     {"blur_ignore_transparent", CONFIG_BOOL},
     {"dim_inactive", CONFIG_DOUBLE},
     {"animation", CONFIG_STRING},
-    {"animation_curve", CONFIG_CURVE},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */

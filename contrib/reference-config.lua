@@ -58,8 +58,6 @@ config({
     ["window_gap_inner"] = 0,
 
     -- animation
-    -- curve: Global override: `linear`, `ease-out`, or cubic Bezier syntax
-    ["animation.curve"] = "",
     -- profile name: Default named animation profile
     ["animation.profile"] = "default",
 
@@ -78,8 +76,6 @@ config({
     ["blur.contrast"] = 0.9,
     -- boolean: Enable SceneFX backdrop blur. A window also needs a rule: `rule("*", {blur = true})` for all of them
     ["blur.enabled"] = false,
-    -- pattern list: Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs
-    ["blur.exclude"] = "",
     -- boolean: Mask transparent client pixels out of blur
     ["blur.ignore_transparent"] = false,
     -- number: Blur noise, clamped to 0–1
@@ -286,7 +282,7 @@ config({
     ["xwayland.enabled"] = true,
 
     -- zoom
-    -- curve: How the zoom goes to a new level, with the values of `animation.curve`
+    -- curve: How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of a `profile()`
     ["zoom.curve"] = "ease-out",
     -- integer ms: How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once
     ["zoom.duration_ms"] = 0,
