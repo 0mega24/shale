@@ -135,6 +135,7 @@ struct ipc_response shale_lua_run_command(struct shale_server *server, const cha
 /* Calls the functions of on() for what changed in the last turn. call = false: only takes note of
  * it. */
 void shale_lua_run_hooks(struct shale_server *server, bool call);
+void shale_lua_run_exit(struct shale_server *server); /* on("exit"), while the windows are there */
 bool shale_lua_has_hook(struct shale_server *server, unsigned int kinds); /* shale_events_kind */
 
 /* lua_load.c */

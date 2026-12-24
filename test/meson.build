@@ -358,6 +358,10 @@ if wayland_client.found()
     contract_tests += {'name': 'timeout', 'prog': 'contract/timeout.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    foreach part : ['places', 'starts', 'files', 'ends', 'early']
+      contract_tests += {'name': 'restore_plugin_' + part, 'prog': 'contract/restore_plugin.py', 'args': [part],
+                         'bins': ['WAYLAND_CLIENT_BIN'], 'timeout': 120}
+    endforeach
     contract_tests += {'name': 'dark_monitors', 'prog': 'contract/dark_monitors.py',
                        'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}

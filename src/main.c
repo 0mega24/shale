@@ -382,6 +382,7 @@ int main(int argc, char *argv[]) {
 
 		shale_log_info("Running shale on WAYLAND_DISPLAY=%s", getenv("WAYLAND_DISPLAY"));
 		wl_display_run(server.wl_display);
+		shale_lua_run_exit(&server);
 	}
 	finish(&server);
 	return started ? 0 : 1;

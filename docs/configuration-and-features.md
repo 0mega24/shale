@@ -213,7 +213,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -333,6 +333,9 @@ field that is `null` in the stream is `nil`, and a text ends after 200 bytes. Al
 - **Start and reload:** what is there when the config loads calls no hook. A reload takes the old hooks away.
 - **Time:** the 100 ms are for all calls of one hook after a change; the calls that are left do not run. A hook that is
   too slow three times in a row is off until the next load, with an error that says so.
+- **The end:** `on("exit", function() ... end)` runs once when shale ends by `shalec wm -q`, SIGTERM or SIGINT, before it closes the
+  windows. It has the time and the limits of each other hook, and its errors are only in the log. A program that it starts ends with
+  shale, and `shale.after` comes too late. A crash or a SIGKILL calls nothing, and neither does a reload.
 - `shale --no-hooks` starts a session that calls none of them, and none of `shale.after`.
 
 ### Later
@@ -381,7 +384,7 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
+Three are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
 `src`, `options` and `enable`.
 
 - `smart_gaps`: no gap around a window that is alone on its subspace. It uses `on`.
@@ -390,6 +393,21 @@ Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. Wi
   a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `workspace` (`"later"`, the name of that workspace) and
   `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
   brings the windows back.
+- `restore`: after a login the programs of the last session start again, and each window goes back to its workspace, with its mode
+  and, when it floats, its box. What a program had open is its own job. The splits and the ratios of the tiles do not come
+  back: the programs start in the order that the windows had in the tree, and the faster one is there first.
+  - Options: `programs = {["app-id"] = "command"}` for a program without a file `APP-ID.desktop`, or one that runs in a
+    terminal; `skip = {"app-id"}` for what `autostart` or systemd starts: it gets its place and no second copy; `wait` (3), the
+    seconds in which what comes by itself takes its place first; `give_up` (60), the seconds until it no longer waits
+    for a program that does not come.
+  - A program starts once, and again only when 5 s after its window a place is still free. A browser opens all of its windows itself.
+    When its first window closes and another one comes, that one gets the place. So does a window that you open yourself in the first minute.
+  - It writes 2 s after a change to `$XDG_STATE_HOME/shale/restore`, for each window the app id, the workspace, the monitor, the mode
+    and the box, no title. Only you can read it. Dialogs and the scratchpad are left out.
+  - When the last session crashed during its restore or less than a minute after it, no program starts, so that one that brings
+    shale down does not do it at each login. The log says so. A logout is no crash. It saves nothing, so a change of the last 2 s is
+    lost. One that closes the windows itself and then takes over 2 s saves the shorter list.
+  - A reload starts nothing: during a restore it goes on with the places. A shale in a window of another session does nothing.
 
 ### Workspaces and monitors
 

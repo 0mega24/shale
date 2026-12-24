@@ -4,6 +4,7 @@ or would block costs only itself, and what a hook changes calls no hook. shale.a
 import json
 import signal
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -165,8 +166,37 @@ def timers():
         assert run('shale.after(10, function() log("new") end)') == (['new'], [])
 
 
+def exits():
+    """on("exit"): once at each usual end, while the windows are there. No function of it holds the end up."""
+    lines = ['on("exit", function() log("slow") while true do end end)', 'on("exit", function() error("boom") end)',
+             'on("exit", function() os.execute("sleep 60") end)', 'on("exit", function() shale.after(10, function() log("late") end) end)',
+             'on("exit", function(new, old) for _, w in pairs(shale.get("window")) do log({w.app_id, new == nil, old == nil}) end end)']
+    for name, end in (('wm -q', lambda s: s.ipc('wm', '-q')), ('SIGTERM', lambda s: s.server.send_signal(signal.SIGTERM)),
+                      ('SIGINT', lambda s: s.server.send_signal(signal.SIGINT)), ('--no-hooks', lambda s: s.server.send_signal(signal.SIGTERM))):
+        session = Session(args=[name] if name == '--no-hooks' else [])
+        session.__enter__()
+        try:
+            hooks = Hooks(session)
+            session.client()('open', 'first')
+            hooks.save(*lines)
+            hooks.save(*lines)
+            assert hooks.lines() == [], f'{name}: a reload is no end'
+            start = time.monotonic()
+            end(session)
+            status = session.server.wait(20)
+            took, got = time.monotonic() - start, [json.loads(line) for line in hooks.log.read_text().splitlines()]
+            log = session.log.read_text(errors='replace')
+            assert status == 0 and took < 10, f'{name}: {status} after {took:.1f} s'
+            assert got == ([] if name == '--no-hooks' else ['slow', ['first', True, True]]), f'{name}: {got}'
+            for want in 'exceeded 100 ms', ': boom', 'execute would stop shale':
+                assert log.count(want) == (name != '--no-hooks'), f'{name}: {want}: {log[-2000:]}'
+        finally:
+            session.__exit__(True, None, None)  # it ended already
+
+
 def main():
     timers()
+    exits()
     with Session() as session:
         hooks = Hooks(session)
         client = session.client()

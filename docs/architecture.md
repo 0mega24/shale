@@ -81,6 +81,7 @@ subspace, window, card and panel of the Overview, and one for the focus, the sta
 - Last, `end_turn()` calls the hooks of the config with what changed. Their own changes are compared and sent at
   once, as one more turn that calls no hook: two hooks that answer each other would never end. Without a hook
   this costs one look at an empty list.
+- The functions of `on("exit")` run in `main()`, between the event loop and the first thing that shale takes down.
 - With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
   that nobody marked, or when a follower is not where it belongs. The log names the record and the field.
 - A new field needs a line in the struct, a line in its field table, and a mark where it changes.
