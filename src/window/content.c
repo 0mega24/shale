@@ -445,6 +445,10 @@ static bool backdrop_update(struct shale_toplevel *toplevel, struct wlr_surface 
 		toplevel->backdrop =
 		    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, (float[4]){0});
 		wlr_scene_node_lower_to_bottom(&toplevel->backdrop->node);
+		if (toplevel->content_tree != NULL) { /* over the blur and the shadow */
+			wlr_scene_node_place_below(&toplevel->backdrop->node,
+						   &toplevel->content_tree->node);
+		}
 		shale_toplevel_fade_backdrop(toplevel);
 	}
 	if (toplevel->backdrop != NULL) {
