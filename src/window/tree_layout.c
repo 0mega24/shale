@@ -16,9 +16,12 @@ struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct
 		box = area;
 		outer = gapless ? 0 : outer;
 	}
-	int left = box.x == area.x ? outer : inner;
+	/* In a row of columns core leaves the rest of the outer gap at the ends of the row, so a
+	 * column has one width wherever the row stands. */
+	bool row = shale_subspace_scrolls(server, d);
+	int left = box.x == area.x && !row ? outer : inner;
 	int top = box.y == area.y ? outer : inner;
-	int right = box.x + box.width == area.x + area.width ? outer : inner;
+	int right = box.x + box.width == area.x + area.width && !row ? outer : inner;
 	int bottom = box.y + box.height == area.y + area.height ? outer : inner;
 	return (struct wlr_box){box.x + left, box.y + top,
 				positive_or_one(box.width - left - right),
@@ -45,9 +48,47 @@ struct wlr_box shale_part_rect(struct shale_server *server, struct shale_part pa
 		   : gapped(server, d, box);
 }
 
+/* How far a row that still moves is from its place. A column that comes in starts so far from its
+ * own place too, else it would lie over the one beside it. */
+static int row_lag(struct shale_server *server, shale_id d) {
+	if (!shale_subspace_scrolls(server, d)) {
+		return 0;
+	}
+	shale_for_each_part(part, server, d) {
+		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
+		if (toplevel != NULL && toplevel->scene_tree != NULL &&
+		    toplevel->scene_tree->node.enabled &&
+		    shale_toplevel_scale_animating(toplevel)) {
+			return shale_toplevel_effect_box(toplevel).x - toplevel->last_outer_box.x;
+		}
+	}
+	return 0;
+}
+
+/* A column moves in and out of view with its row, and draws nothing while it is out. */
+static void place_in_row(struct shale_toplevel *toplevel, struct wlr_box box, int lag) {
+	toplevel->in_row = true;
+	bool on = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+	if (shale_toplevel_drawn(toplevel)) {
+		if (toplevel->scrolled_out && !on) {
+			toplevel->last_outer_box.x += lag;
+		}
+		shale_toplevel_come_in_view(toplevel);
+		shale_toplevel_apply_outer_box(toplevel, box);
+		return;
+	}
+	if (on && toplevel->has_outer_box) {
+		shale_toplevel_come_in_view(toplevel); /* it goes on from where it is */
+		shale_toplevel_apply_outer_box(toplevel, box);
+	} else if (!wlr_box_equal(&box, &toplevel->last_outer_box) || !toplevel->has_outer_box) {
+		shale_toplevel_apply_outer_box_immediate(toplevel, box);
+	}
+	shale_toplevel_leave_view(toplevel);
+}
+
 /* A hidden window gets a new box at once. Without a monitor a window keeps the box that it has. */
 static void place_window(struct shale_server *server, shale_id d, struct shale_toplevel *toplevel,
-			 struct shale_part part) {
+			 struct shale_part part, int lag) {
 	if (server->model.now.subspaces[shale_id_row(d)].monitor == 0 &&
 	    !wlr_box_empty(&toplevel->box)) {
 		return;
@@ -58,7 +99,11 @@ static void place_window(struct shale_server *server, shale_id d, struct shale_t
 	}
 	bool same = wlr_box_equal(&box, &toplevel->given);
 	toplevel->given = toplevel->box = box;
-	if (shale_subspace_shown(server, d)) {
+	if (shale_subspace_scrolls(server, d) && shale_subspace_shown(server, d) &&
+	    !shale_toplevel_is_hidden(toplevel)) {
+		place_in_row(toplevel, box, lag);
+	} else if (shale_subspace_shown(server, d)) {
+		shale_toplevel_leave_row(toplevel);
 		shale_toplevel_apply_outer_box(toplevel, box);
 	} else if (!same) {
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
@@ -114,6 +159,12 @@ static void draw_feedback(struct shale_server *server, shale_id d, struct shale_
 static void keep_feedback(struct shale_server *server, shale_id d, shale_id id,
 			  struct shale_box box, struct wl_list *kept) {
 	struct shale_feedback *feedback, *found = NULL;
+	const struct wlr_box cell = gapped(server, d, box),
+			     area = shale_subspace_layout_rect(server, d);
+	struct wlr_box shown = cell;
+	if (shale_subspace_scrolls(server, d) && !wlr_box_intersection(&shown, &cell, &area)) {
+		return; /* out of view */
+	}
 	wl_list_for_each(feedback, &server->feedbacks, link) {
 		if (feedback->id == id) {
 			found = feedback;
@@ -126,7 +177,7 @@ static void keep_feedback(struct shale_server *server, shale_id d, shale_id id,
 		wl_list_remove(&found->link);
 	}
 	wl_list_insert(kept->prev, &found->link);
-	draw_feedback(server, d, found, gapped(server, d, box));
+	draw_feedback(server, d, found, shown);
 }
 
 void shale_feedback_update(struct shale_server *server) {
@@ -425,13 +476,14 @@ void shale_tree_relayout_monitor(struct shale_server *server, shale_id m) {
 		return;
 	}
 	shale_for_each_subspace(d, server, m) {
+		const int lag = row_lag(server, d);
 		shale_for_each_part(part, server, d) {
 			struct shale_toplevel *toplevel =
 			    shale_placement_window(server, part.window);
 			if (toplevel == NULL) {
 				continue;
 			}
-			place_window(server, d, toplevel, part);
+			place_window(server, d, toplevel, part, lag);
 			if (shale_subspace_shown(server, d)) {
 				shale_border_update(toplevel,
 						    shale_toplevel_is_focused(server, toplevel));

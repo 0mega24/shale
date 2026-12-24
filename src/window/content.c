@@ -19,9 +19,9 @@ struct content_surface {
 	wlr_scene_buffer_point_accepts_input_func_t accepts_input;
 	double scale_x, scale_y;
 	int radius;
-	bool transform_valid;
-	struct wlr_box transform_box, clip;
-	struct shale_ipoint placed; /* the node, after the crop */
+	bool transform_valid, limited;
+	struct wlr_box transform_box, clip, limits; /* no limits: an empty box */
+	struct shale_ipoint placed;		    /* the node, after the crop */
 	struct wlr_fbox source;
 	enum wl_output_transform transform;
 };
@@ -99,6 +99,72 @@ static struct wlr_box rest_filled_box(struct shale_toplevel *toplevel,
 	};
 }
 
+/* What of the monitors the window may be drawn on, in the layout. False: all. A row of columns ends
+ * at the edges of its subspace. A workspace that the fingers move, and a window that moves out of a
+ * row, end at those of their monitor. This is the only place that says it, for the picture, the
+ * input and the recordings. */
+bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wlr_box *limits) {
+	const struct shale_server *server = toplevel->server;
+	shale_id d = shale_toplevel_subspace(toplevel);
+	bool row = shale_subspace_scrolls(server, d) && !shale_toplevel_is_floating(toplevel);
+	bool slides = toplevel->slide.active && server->workspace_swipe.cuts;
+	bool leaves = toplevel->leaves_row && shale_toplevel_scale_animating(toplevel);
+	if (!row && !slides && !leaves) {
+		return false;
+	}
+	*limits = shale_monitor_box(server, shale_subspace_monitor(server, d));
+	if (wlr_box_empty(limits)) {
+		return false; /* no monitor shows it */
+	}
+	if (row && !shale_toplevel_is_fullscreen(toplevel)) {
+		const struct wlr_box area = shale_subspace_layout_rect(server, d);
+		int left = max_int(limits->x, area.x + toplevel->slide.x);
+		int right =
+		    min_int(limits->x + limits->width, area.x + toplevel->slide.x + area.width);
+		limits->x = left;
+		limits->width = positive_or_zero(right - left);
+	}
+	return true;
+}
+
+bool shale_toplevel_is_cut_at(const struct shale_toplevel *toplevel, double x, double y) {
+	struct wlr_box limits;
+	return shale_toplevel_find_limits(toplevel, &limits) &&
+	       !wlr_box_contains_point(&limits, x, y);
+}
+
+struct wlr_box shale_toplevel_shown_box(const struct shale_toplevel *toplevel) {
+	struct wlr_box box = toplevel->box, limits;
+	if (shale_toplevel_find_limits(toplevel, &limits)) {
+		wlr_box_intersection(&box, &box, &limits);
+	}
+	return box;
+}
+
+/* False: they are as they were. */
+static bool apply_limits(struct shale_toplevel *toplevel) {
+	struct wlr_box limits;
+	bool limited = shale_toplevel_find_limits(toplevel, &limits);
+	if (limited) {
+		int x, y;
+		wlr_scene_node_coords(&toplevel->scene_tree->node, &x, &y);
+		limits.x -= x;
+		limits.y -= y;
+	}
+	return fx_tree_set_limits(toplevel->scene_tree, limited ? &limits : NULL);
+}
+
+void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x) {
+	struct wlr_scene_node *node = &toplevel->scene_tree->node;
+	wlr_scene_node_set_position(node, node->x + x - toplevel->slide.x, node->y);
+	toplevel->slide.x = x;
+	if (apply_limits(toplevel)) {
+		const struct wlr_box content = box_inset(shale_toplevel_effect_box(toplevel),
+							 shale_toplevel_border_width(toplevel));
+		shale_toplevel_sync_content(toplevel, content.width, content.height, true);
+	}
+}
+
 /* A scale animation stretches the buffer over the moving tile. Accept only points the content
  * covers at rest, so a pointer that enters now still hits it when the animation ends. */
 static bool rest_contains(struct shale_toplevel *toplevel, double x, double y) {
@@ -110,7 +176,7 @@ static bool rest_contains(struct shale_toplevel *toplevel, double x, double y) {
 	struct wlr_box dest = rest_content_box(toplevel);
 	int radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					 (struct shale_isize){dest.width, dest.height});
-	return wlr_box_contains_point(&filled, x, y) &&
+	return wlr_box_contains_point(&filled, x, y) && !shale_toplevel_is_cut_at(toplevel, x, y) &&
 	       rounded_box_contains(dest, radius, (struct shale_dpoint){x, y});
 }
 
@@ -162,6 +228,7 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
 	struct wlr_surface *surface = shale_toplevel_surface(top);
 	struct wlr_box box = rest_content_box(top);
 	return surface != NULL && wlr_box_contains_point(&box, x, y) &&
+	       !shale_toplevel_is_cut_at(top, x, y) &&
 	       (shale_toplevel_scale_animating(top) || awaits_size(top, surface));
 }
 
@@ -226,6 +293,8 @@ struct content_transform_ctx {
 	int pad_x, pad_y;
 	double scale_x, scale_y;
 	int radius;
+	bool limited;
+	struct wlr_box limits; /* from the corner of the tree of the window */
 };
 
 static struct content_surface *content_surface_get(struct shale_toplevel *toplevel,
@@ -279,7 +348,11 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	wlr_scene_node_coords(&buffer->node.parent->node, &parent_x, &parent_y);
 	struct wlr_box box = {ctx->origin_x + x - parent_x, ctx->origin_y + y - parent_y, width,
 			      height};
-	struct wlr_box clip = {-x, -y, ctx->dest_w, ctx->dest_h};
+	struct wlr_box clip = {-x, -y, ctx->dest_w, ctx->dest_h}, limits = {0};
+	if (ctx->limited) {
+		limits = (struct wlr_box){ctx->limits.x - x, ctx->limits.y - y, ctx->limits.width,
+					  ctx->limits.height};
+	}
 	struct wlr_fbox source;
 	wlr_surface_get_buffer_source_box(surface, &source);
 	/* Focus and animation updates also visit unchanged siblings. Restoring
@@ -289,18 +362,21 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	 */
 	if (content->transform_valid && buffer->node.x == content->placed.x &&
 	    buffer->node.y == content->placed.y && wlr_box_equal(&content->transform_box, &box) &&
-	    wlr_box_equal(&content->clip, &clip) && wlr_fbox_equal(&content->source, &source) &&
+	    wlr_box_equal(&content->clip, &clip) && wlr_box_equal(&content->limits, &limits) &&
+	    content->limited == ctx->limited && wlr_fbox_equal(&content->source, &source) &&
 	    content->transform == surface->current.transform && content->radius == ctx->radius) {
 		return;
 	}
 	if (!wlr_box_equal(&content->transform_box, &box) ||
-	    !wlr_box_equal(&content->clip, &clip)) {
+	    !wlr_box_equal(&content->clip, &clip) || !wlr_box_equal(&content->limits, &limits)) {
 		shale_pointer_geometry_changed(ctx->toplevel);
 	}
 	shale_scene_buffer_restore_clip(buffer);
 	content->transform_valid = true;
 	content->transform_box = box;
 	content->clip = clip;
+	content->limits = limits;
+	content->limited = ctx->limited;
 	content->source = source;
 	content->transform = surface->current.transform;
 	content->radius = ctx->radius;
@@ -314,7 +390,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 			    (float)content->scale_y);
 	fx_buffer_set_opaque(buffer, &opaque);
 	pixman_region32_fini(&opaque);
-	shale_scene_buffer_set_corner_clip(buffer, &clip, corner_radii_all(ctx->radius));
+	shale_scene_buffer_set_corner_clip(buffer, &clip, ctx->limited ? &limits : NULL,
+					   corner_radii_all(ctx->radius));
 	content->placed = (struct shale_ipoint){buffer->node.x, buffer->node.y};
 }
 
@@ -355,7 +432,7 @@ static bool backdrop_update(struct shale_toplevel *toplevel, struct wlr_surface 
 	}
 	if (toplevel->backdrop != NULL) {
 		struct wlr_scene_node *node = &toplevel->backdrop->node;
-		wlr_scene_rect_set_size(toplevel->backdrop, box.width, box.height);
+		fx_rect_place(toplevel->backdrop, (struct wlr_box){0, 0, box.width, box.height});
 		wlr_scene_node_set_enabled(node, small && (!waits || node->enabled));
 	}
 	return waits;
@@ -367,6 +444,7 @@ void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, in
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
+	apply_limits(toplevel);
 	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 	if (surface == NULL) {
 		return;
@@ -392,6 +470,7 @@ void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, in
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					  (struct shale_isize){dest_w, dest_h}),
 	};
+	ctx.limited = fx_tree_get_limits(toplevel->scene_tree, &ctx.limits);
 	bool held = false;
 	if (keep_pad && ctx.pad_x > toplevel->content_pad_x) {
 		ctx.pad_x = toplevel->content_pad_x;

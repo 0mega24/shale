@@ -209,7 +209,8 @@ shale_id shale_monitor_showing(struct shale_server *server, struct shale_topleve
 	if (shale_placement_is_scratch(t)) {
 		struct wlr_box box = t->box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (shale_subspace_shown(server, d) && !shale_toplevel_is_hidden(t)) {
+	} else if (shale_subspace_shown(server, d) && !shale_toplevel_is_hidden(t) &&
+		   !shale_toplevel_is_scrolled_out(t)) {
 		m = shale_subspace_monitor(server, d);
 	}
 	return shale_monitor_live(server, m) ? m : 0;

@@ -347,7 +347,7 @@ static void take_middle(pixman_region32_t *region, const struct fx_shape *shape)
 static void corners_of(pixman_region32_t *out, const pixman_region32_t *clip,
 		       const struct fx_shape *shape) {
 	pixman_region32_copy(out, clip);
-	clip_to(out, shape->box);
+	clip_to(out, shape->part);
 	take_middle(out, shape);
 }
 
@@ -418,7 +418,7 @@ static struct from from_box(struct wlr_box to, struct wlr_fbox src, struct wlr_f
 void fx_draw_keep_box(const struct fx_view *view, const struct fx_rect *fx,
 		      pixman_region32_t *region) {
 	struct fx_shape shape = fx_rect_shape(view, fx), hole;
-	clip_to(region, shape.box);
+	clip_to(region, shape.part);
 	if (fx_rect_hole(view, fx, &hole)) {
 		take_middle(region, &hole);
 	}
@@ -494,7 +494,7 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 	corners_of(&edges, options->clip, &shape);
 	/* All else in the box goes to wlroots, which waits for the client and draws it. */
 	pixman_region32_copy(&middle, options->clip);
-	clip_to(&middle, shape.box);
+	clip_to(&middle, shape.part);
 	pixman_region32_subtract(&middle, &middle, &edges);
 	pixman_region32_t strip;
 	pixman_region32_init(&strip);
@@ -604,7 +604,7 @@ static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
 		enum wl_output_transform turn = wlr_output_transform_compose(
 		    wlr_output_transform_invert(fx->mask->transform), pass->output->view.transform);
 		struct from from =
-		    from_box(fx_rect_shape(&pass->output->view, fx).box, src, size_of(mask), turn);
+		    from_box(fx_rect_shape(&pass->output->view, fx).part, src, size_of(mask), turn);
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(mask_attribs.target, mask_attribs.tex);
 		/* Nobody has drawn it yet, perhaps: without these it reads as opaque. */
@@ -630,7 +630,7 @@ static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
 	pixman_region32_init(&region);
 	pixman_region32_init(&corners);
 	pixman_region32_copy(&region, clip);
-	clip_to(&region, shape.box);
+	clip_to(&region, shape.part);
 	clip_to(&region, kept->box);
 	if (fx->alpha == 1) {
 		corners_of(&corners, &region, &shape);

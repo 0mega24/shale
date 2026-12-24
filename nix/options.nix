@@ -42,6 +42,8 @@ let
       color_or_none = types.strMatching "(${hex})?";
       # shale --check-config reads the angle.
       colors = types.strMatching "${hex}( *, *${hex}){0,7}( *, *[0-9.]+deg)?";
+      # shale --check-config reads the shares.
+      widths = types.strMatching "[0-9./ ]+";
       # shale --check-config reads the curve.
       curve = types.str;
       string = types.str;

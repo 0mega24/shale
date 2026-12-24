@@ -380,7 +380,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	    (owner == 0 || shale_subspace_shown(toplevel->server, owner)) &&
 	    !shale_layer_defer_activation(toplevel)) {
 		if (toplevel->server->session_locked) {
-			shale_placement_focus_window(toplevel);
+			shale_placement_focus_window(toplevel, false);
 		}
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}

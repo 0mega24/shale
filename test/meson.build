@@ -404,6 +404,10 @@ if wayland_client.found()
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
+    foreach part : ['commands', 'pointer', 'x11', 'side_by_side', 'edge left', 'edge right'] + (bundled ? [] : ['private'])
+      contract_tests += {'name': 'scroll_layout_' + part.underscorify(), 'prog': 'contract/scroll_layout.py', 'args': part.split(),
+                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
+    endforeach
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     contract_tests += {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': devices + ['INPUT_DRIVER_BIN']}

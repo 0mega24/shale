@@ -322,11 +322,14 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-r", "--ratio")) {
-			if (!take_arg(argc, &i, "-r requires a ratio", err, errlen)) {
+			if (!take_arg(argc, &i, "-r requires a ratio, next or prev", err, errlen)) {
 				return false;
 			}
-			act->kind = NACT_RATIO;
-			if (!parse_double("-r", argv[i], 0.0, 1.0, &act->d1, err, errlen)) {
+			bool next = strcmp(argv[i], "next") == 0;
+			act->kind = next || strcmp(argv[i], "prev") == 0 ? NACT_WIDTH : NACT_RATIO;
+			act->ivalue = next;
+			if (act->kind == NACT_RATIO &&
+			    !parse_double("-r", argv[i], 0.0, 1.0, &act->d1, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -524,7 +527,7 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 			}
 			i++;
 		} else if (flag_is(a, "-l", "--layout")) {
-			if (!take_arg(argc, &i, "-l requires tiled|monocle|next|prev", err,
+			if (!take_arg(argc, &i, "-l requires tiled|monocle|scroll|next|prev", err,
 				      errlen)) {
 				return false;
 			}

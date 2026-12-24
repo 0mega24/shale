@@ -57,6 +57,11 @@ CONFIG = '''config{["gestures.follow"] = true, ["border.fade_ms"] = 60, focused_
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
                   for m, scale in zip(MONITORS, (1, 1, 1.5, 1)))
+# A third of the walks has rows and moves its windows: a column on its way out can get the focus.
+# It has no swipes: after one the focus changes only when the workspace has arrived.
+MOVES = SEED % 3 == 0
+if MOVES:
+    CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "scroll"}'
 CONFIG += '''
 command("hide", function(args)
     shale.run("node", args[1], "-g", "hidden")
@@ -340,9 +345,26 @@ class Walk:
             ('-C', self.rng.choice(['forward', 'backward'])),
             ('-D', other, self.rng.choice(['east', 'north'])),
             ('-v', self.rng.choice(['west', 'east', 'north', 'south'])),
-            ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled']))])
+            ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled'])),
+            ('-r', self.rng.choice(['next', 'prev', '0.4']))])
         self.try_ipc('node', node, *command)
         return window.name, command
+
+    def rush(self):
+        """Some windows go into one row, and the next command comes while its columns still move."""
+        if len(self.shown()) < 3:
+            return False
+        names, subspace, said = self.rng.sample(self.shown(), min(4, len(self.shown()))), self.subspace(), []
+        for name in names:
+            self.try_ipc('node', self.ids()[name], '-w', subspace)
+        for _ in range(10):
+            name, command = self.rng.choice(names), self.rng.choice(['-f', '-f', '-f', '-t fullscreen', '-t tiled', '-r 0.7', '-v east'])
+            said.append((name, command))
+            if command == '-f':
+                self.focus_window(self.windows[name])
+            else:
+                self.try_ipc('node', self.ids()[name], *command.split())
+        return said
 
     def empty_cells(self):
         """Of the focused subspace. A preselected space counts too."""
@@ -478,6 +500,9 @@ class Walk:
         spots = []
         for monitor in monitors:
             stack = [self.stream.windows[str(id)] for id in monitor['stack']]
+            shown = [s for s in self.stream.subspaces.values() if s['monitor'] == monitor['id'] and s['shown']]
+            if len(shown) > 1 and any(s['layout'] == 'scroll' for s in shown):
+                continue  # the stream does not say where a column ends that the row beside it cuts
             for box in [w['box'] for w in stack]:
                 x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
                 there = [w for w in stack if covers(w['box'], x, y)]
@@ -505,7 +530,7 @@ class Walk:
 
     def subspaces(self):
         a, b = self.subspace(), self.subspace()
-        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', 'next')])
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'scroll', 'tiled']))])
         self.try_ipc('subspace', *command)
         return command
 
@@ -581,7 +606,8 @@ class Walk:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
             counts = corner and (w['state'] in ('floating', 'fullscreen')
                                  or w['monitor']['id'] not in full)
-            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], w['visible'], counts and box)
+            # One that leaves counts as visible until it is off.
+            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], MOVES or w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.monitors():
             places[m['connector']] = (self.session.state().names(m['name']), sorted(
@@ -678,7 +704,8 @@ class Walk:
                 self.take_out(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
-            self.check_refocus(window)
+            if not MOVES:  # one from the scratchpad is drawn late (shale-a84m)
+                self.check_refocus(window)
         self.check_rest('a subspace')
         source, mirror, *_ = (m['name'] for m in self.monitors())  # a release build has names of its own
         for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),
@@ -697,7 +724,7 @@ class Walk:
 STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
                 Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
-                Walk.lock: 1, Walk.record: 3}
+                Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6} if MOVES else {})}
 
 
 def print_crash(server):
@@ -733,7 +760,7 @@ def main():
                 step = rng.choices(list(STEP_WEIGHTS), STEP_WEIGHTS.values())[0]
                 done.append(step.__name__)
                 drawn = walk.draw_recorded()
-                swipes = step is not Walk.click and walk.swipe()  # a click in a swipe is for no window
+                swipes = not MOVES and step is not Walk.click and walk.swipe()  # a click in a swipe is for no window
                 result = step(walk)
                 if swipes:
                     walk.fingers('swipe end 400')

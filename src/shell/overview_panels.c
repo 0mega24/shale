@@ -454,7 +454,7 @@ static void place(struct shale_overview_panel *panel) {
 		wlr_scene_node_set_position(&picture->copy->node, x, y);
 		wlr_scene_buffer_set_dest_size(picture->copy, box.width, box.height);
 		shale_scene_buffer_set_corner_clip(
-		    picture->copy, &(struct wlr_box){-x, -y, visible.width, visible.height},
+		    picture->copy, &(struct wlr_box){-x, -y, visible.width, visible.height}, NULL,
 		    corners);
 	}
 }

@@ -80,13 +80,6 @@ static void end(struct shale_server *server, bool goes) {
 			shale_toplevel_set_enabled(top, is_drawn(top));
 		}
 	}
-	if (swipe->cuts) {
-		server->scene->WLR_PRIVATE.calculate_visibility = swipe->hides_covered;
-		struct shale_output *output;
-		wl_list_for_each(output, &server->outputs, link) {
-			shale_output_redraw(output); /* each node is calculated again */
-		}
-	}
 	shale_scene_restack(server);
 	shale_pointer_rebase(server);
 }
@@ -117,16 +110,10 @@ void shale_workspace_swipe_start(struct shale_server *server, bool forward) {
 	    .active = true,
 	    .forward = forward,
 	    .cuts = wl_list_length(&server->outputs) > 1,
-	    .hides_covered = server->scene->WLR_PRIVATE.calculate_visibility,
 	    .monitor = m,
 	    .target = target,
 	    .fingers = {.distance = shale_monitor_box(server, m).width, .open = target != 0},
 	};
-	/* A window that slides over the edge would hide what is below it on the next monitor too,
-	 * where shale_workspace_swipe_cut takes it away. */
-	if (swipe->cuts) {
-		server->scene->WLR_PRIVATE.calculate_visibility = false;
-	}
 	slide(server, 0);
 	shale_scene_restack(server);
 }
@@ -166,32 +153,4 @@ bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now) {
 		slide(server, shale_swipe_progress(&swipe->fingers, now));
 	}
 	return settles;
-}
-
-static void cut(struct wlr_scene_node *node, const struct wlr_box *box) {
-	if (node->type != WLR_SCENE_NODE_TREE) {
-		pixman_region32_t *visible = &node->WLR_PRIVATE.visible;
-		pixman_region32_intersect_rect(visible, visible, box->x, box->y,
-					       (unsigned)box->width, (unsigned)box->height);
-		return;
-	}
-	struct wlr_scene_node *child;
-	wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-		cut(child, box);
-	}
-}
-
-void shale_workspace_swipe_cut(struct shale_server *server) {
-	if (!server->workspace_swipe.active || !server->workspace_swipe.cuts) {
-		return;
-	}
-	struct shale_toplevel *top;
-	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (top->slide.active && top->scene_tree != NULL &&
-		    shale_toplevel_subspace(top) != 0) {
-			const struct wlr_box box = shale_monitor_box(
-			    server, shale_subspace_monitor(server, shale_toplevel_subspace(top)));
-			cut(&top->scene_tree->node, &box);
-		}
-	}
 }

@@ -12,9 +12,12 @@
 
 struct wl_list fx_buffers = {&fx_buffers, &fx_buffers};
 
+/* Of a tree. */
 struct fx_frame {
 	struct wlr_addon addon;
-	struct fx_rect *rect; /* NULL: it is gone */
+	struct fx_rect *rect; /* NULL: it is gone, or there was none */
+	bool limited;
+	struct wlr_box limits;
 };
 
 /* --- rectangles */
@@ -172,10 +175,6 @@ struct wlr_scene_shadow *wlr_scene_shadow_create(struct wlr_scene_tree *parent, 
 	return shadow;
 }
 
-void wlr_scene_shadow_set_size(struct wlr_scene_shadow *shadow, int width, int height) {
-	wlr_scene_rect_set_size(shadow, width, height);
-}
-
 void wlr_scene_shadow_set_corner_radius(struct wlr_scene_shadow *shadow, int radius) {
 	wlr_scene_rect_set_corner_radius(shadow, radius);
 }
@@ -305,15 +304,23 @@ static const struct wlr_addon_interface frame_impl = {
     .destroy = frame_destroyed,
 };
 
-void fx_tree_set_frame(struct wlr_scene_tree *tree, struct wlr_scene_rect *rect) {
+static struct fx_frame *frame_find(struct wlr_scene_tree *tree) {
 	struct wlr_addon *addon = wlr_addon_find(&tree->node.addons, NULL, &frame_impl);
 	struct fx_frame *frame = NULL;
-	if (addon != NULL) {
-		frame = wl_container_of(addon, frame, addon);
-	} else {
+	return addon != NULL ? wl_container_of(addon, frame, addon) : NULL;
+}
+
+static struct fx_frame *frame_take(struct wlr_scene_tree *tree) {
+	struct fx_frame *frame = frame_find(tree);
+	if (frame == NULL) {
 		frame = shale_xcalloc(1, sizeof(*frame));
 		wlr_addon_init(&frame->addon, &tree->node.addons, NULL, &frame_impl);
 	}
+	return frame;
+}
+
+void fx_tree_set_frame(struct wlr_scene_tree *tree, struct wlr_scene_rect *rect) {
+	struct fx_frame *frame = frame_take(tree);
 	if (frame->rect != NULL) {
 		frame->rect->frame = NULL;
 	}
@@ -321,14 +328,72 @@ void fx_tree_set_frame(struct wlr_scene_tree *tree, struct wlr_scene_rect *rect)
 	frame->rect->frame = frame;
 }
 
+bool fx_tree_get_limits(struct wlr_scene_tree *tree, struct wlr_box *limits) {
+	const struct fx_frame *frame = frame_find(tree);
+	if (frame == NULL || !frame->limited) {
+		return false;
+	}
+	*limits = frame->limits;
+	return true;
+}
+
+static bool same_sides(struct fx_sides a, struct fx_sides b) {
+	return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+}
+
+static struct wlr_box grow(struct wlr_box box, struct fx_sides sides) {
+	return (struct wlr_box){box.x - sides.left, box.y - sides.top,
+				box.width + sides.left + sides.right,
+				box.height + sides.top + sides.bottom};
+}
+
+void fx_rect_place(struct wlr_scene_rect *rect, struct wlr_box box) {
+	struct wlr_box limits, part = box;
+	if (fx_tree_get_limits(rect->node.parent, &limits) &&
+	    !wlr_box_intersection(&part, &box, &limits)) {
+		part = (struct wlr_box){box.x, box.y, 0, 0};
+	}
+	struct fx_rect *fx = rect_take(rect);
+	const struct fx_sides outside = {part.x - box.x, part.y - box.y,
+					 box.x + box.width - part.x - part.width,
+					 box.y + box.height - part.y - part.height};
+	if (!same_sides(fx->outside, outside)) {
+		fx->outside = outside;
+		fx_rect_hand_over(fx); /* its form is at another place in the node */
+	}
+	wlr_scene_node_set_position(&rect->node, part.x, part.y);
+	wlr_scene_rect_set_size(rect, part.width, part.height);
+}
+
+bool fx_tree_set_limits(struct wlr_scene_tree *tree, const struct wlr_box *limits) {
+	struct wlr_box old;
+	bool limited = fx_tree_get_limits(tree, &old);
+	if (limits == NULL ? !limited : limited && wlr_box_equal(&old, limits)) {
+		return false;
+	}
+	struct fx_frame *frame = frame_take(tree);
+	frame->limited = limits != NULL;
+	frame->limits = limits != NULL ? *limits : (struct wlr_box){0};
+	struct wlr_scene_node *node;
+	wl_list_for_each(node, &tree->children, link) {
+		if (node->type != WLR_SCENE_NODE_RECT) {
+			continue;
+		}
+		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
+		const struct wlr_box part = {node->x, node->y, rect->width, rect->height};
+		const struct fx_rect *fx = fx_rect_get(rect);
+		fx_rect_place(rect, fx != NULL ? grow(part, fx->outside) : part);
+	}
+	return true;
+}
+
 /* The border that is drawn around this node, or NULL. */
 static const struct fx_rect *frame_of(const struct wlr_scene_node *node) {
 	for (struct wlr_scene_tree *tree = node->parent; tree != NULL; tree = tree->node.parent) {
-		struct wlr_addon *addon = wlr_addon_find(&tree->node.addons, NULL, &frame_impl);
-		if (addon == NULL) {
+		const struct fx_frame *frame = frame_find(tree);
+		if (frame == NULL) {
 			continue;
 		}
-		const struct fx_frame *frame = wl_container_of(addon, frame, addon);
 		const struct fx_rect *fx = frame->rect;
 		bool drawn = fx != NULL && fx->rect->node.enabled && fx->color[3] > 0 &&
 			     !wlr_box_empty(&fx->hole.area) && fx_handover_holds;
@@ -384,6 +449,19 @@ void wlr_scene_buffer_set_corner_radii(struct wlr_scene_buffer *buffer,
 struct fx_corner_radii fx_buffer_corners(struct wlr_scene_buffer *buffer) {
 	const struct fx_buffer *fx = buffer_get(buffer);
 	return fx != NULL ? fx->corners : (struct fx_corner_radii){0};
+}
+
+void fx_buffer_set_outside(struct wlr_scene_buffer *buffer, struct fx_sides outside) {
+	struct fx_buffer *fx = buffer_get(buffer);
+	if (fx != NULL && !same_sides(fx->outside, outside)) {
+		fx->outside = outside;
+		fx_buffer_cut_corners(fx, NULL);
+	}
+}
+
+struct fx_sides fx_buffer_outside(struct wlr_scene_buffer *buffer) {
+	const struct fx_buffer *fx = buffer_get(buffer);
+	return fx != NULL ? fx->outside : (struct fx_sides){0};
 }
 
 void fx_buffer_set_opaque(struct wlr_scene_buffer *buffer, const pixman_region32_t *opaque) {
@@ -499,6 +577,7 @@ void fx_view_covered(const struct fx_view *view, const struct seen_place *seen,
 static struct fx_shape turn_shape(const struct fx_view *view, struct wlr_box box,
 				  const float radii[4]) {
 	struct fx_shape shape = {.box = turn_box(view, box)};
+	shape.part = shape.box;
 	const struct wlr_box corners[4] = {
 	    {box.x, box.y, 1, 1},
 	    {box.x + box.width - 1, box.y, 1, 1},
@@ -520,6 +599,23 @@ static struct wlr_box layout_box(struct wlr_scene_node *node) {
 	return box;
 }
 
+static struct wlr_box whole_box(const struct fx_rect *fx) {
+	return grow(layout_box(&fx->rect->node), fx->outside);
+}
+
+/* What of a box on the screen is inside of the limits. On a side without them the box can end a
+ * pixel beside the node, as the border around it wants it. */
+static struct wlr_box inside_of(const struct fx_view *view, struct wlr_scene_node *node,
+				struct fx_sides outside, struct wlr_box box) {
+	const struct wlr_box shown = scale_box(view, layout_box(node));
+	int x1 = box.x, y1 = box.y, x2 = box.x + box.width, y2 = box.y + box.height;
+	x1 = outside.left > 0 ? max_int(x1, shown.x) : x1;
+	y1 = outside.top > 0 ? max_int(y1, shown.y) : y1;
+	x2 = outside.right > 0 ? min_int(x2, shown.x + shown.width) : x2;
+	y2 = outside.bottom > 0 ? min_int(y2, shown.y + shown.height) : y2;
+	return (struct wlr_box){x1, y1, positive_or_zero(x2 - x1), positive_or_zero(y2 - y1)};
+}
+
 static void scale_radii(struct fx_corner_radii corners, float scale, float out[4]) {
 	out[0] = (float)corners.top_left * scale;
 	out[1] = (float)corners.top_right * scale;
@@ -530,7 +626,10 @@ static void scale_radii(struct fx_corner_radii corners, float scale, float out[4
 struct fx_shape fx_rect_shape(const struct fx_view *view, const struct fx_rect *fx) {
 	float radii[4];
 	scale_radii(fx->corners, view->scale, radii);
-	return turn_shape(view, scale_box(view, layout_box(&fx->rect->node)), radii);
+	const struct wlr_box box = scale_box(view, whole_box(fx));
+	struct fx_shape shape = turn_shape(view, box, radii);
+	shape.part = turn_box(view, inside_of(view, &fx->rect->node, fx->outside, box));
+	return shape;
 }
 
 /* What a border leaves free, not turned yet. Its sides are rounded and not its edges: then the
@@ -538,7 +637,7 @@ struct fx_shape fx_rect_shape(const struct fx_view *view, const struct fx_rect *
  * one outside. */
 static struct wlr_box frame_hole(const struct fx_view *view, const struct fx_rect *fx,
 				 float radii[4]) {
-	struct wlr_box outer = layout_box(&fx->rect->node), box = scale_box(view, outer);
+	struct wlr_box outer = whole_box(fx), box = scale_box(view, outer);
 	const struct wlr_box *area = &fx->hole.area;
 	const int sides[4] = {area->x, area->y, outer.width - area->x - area->width,
 			      outer.height - area->y - area->height};
@@ -566,7 +665,7 @@ bool fx_rect_hole(const struct fx_view *view, const struct fx_rect *fx, struct f
 	float radii[4];
 	struct wlr_box box;
 	if (fx->kind == FX_SHADOW) { /* the window has a place of its own */
-		struct wlr_box area = fx->hole.area, outer = layout_box(&fx->rect->node);
+		struct wlr_box area = fx->hole.area, outer = whole_box(fx);
 		area.x += outer.x;
 		area.y += outer.y;
 		box = scale_box(view, area);
@@ -582,14 +681,14 @@ bool fx_rect_hole(const struct fx_view *view, const struct fx_rect *fx, struct f
 
 /* Where the node touches the border around it, it ends at the pixel where that begins. */
 static struct fx_shape framed_shape(const struct fx_view *view, struct wlr_scene_node *node,
-				    struct fx_corner_radii corners) {
-	struct wlr_box place = layout_box(node), box = scale_box(view, place);
+				    struct fx_sides outside, struct fx_corner_radii corners) {
+	struct wlr_box place = grow(layout_box(node), outside), box = scale_box(view, place);
 	float radii[4];
 	scale_radii(corners, view->scale, radii);
 	const struct fx_rect *frame = frame_of(node);
 	float framed = 0;
 	if (frame != NULL) {
-		struct wlr_box hole = frame->hole.area, outer = layout_box(&frame->rect->node);
+		struct wlr_box hole = frame->hole.area, outer = whole_box(frame);
 		hole.x += outer.x;
 		hole.y += outer.y;
 		float hole_radii[4];
@@ -613,16 +712,17 @@ static struct fx_shape framed_shape(const struct fx_view *view, struct wlr_scene
 		}
 	}
 	struct fx_shape shape = turn_shape(view, box, radii);
+	shape.part = turn_box(view, inside_of(view, node, outside, box));
 	shape.framed = framed;
 	return shape;
 }
 
 struct fx_shape fx_buffer_shape(const struct fx_view *view, const struct fx_buffer *fx) {
-	return framed_shape(view, &fx->buffer->node, fx->corners);
+	return framed_shape(view, &fx->buffer->node, fx->outside, fx->corners);
 }
 
 struct fx_shape fx_blur_shape(const struct fx_view *view, const struct fx_rect *fx) {
-	return framed_shape(view, &fx->rect->node, fx->corners);
+	return framed_shape(view, &fx->rect->node, fx->outside, fx->corners);
 }
 
 /* The scene can leave out what is black: the background is it already. */
@@ -663,7 +763,7 @@ static void take_covered(const struct fx_view *view, struct wlr_scene_node *node
 					 ? buffer_get(wlr_scene_buffer_from_node(node))
 					 : NULL;
 	seen.box =
-	    fx != NULL && fx->cut ? fx_buffer_shape(view, fx).box : fx_view_box(view, seen.place);
+	    fx != NULL && fx->cut ? fx_buffer_shape(view, fx).part : fx_view_box(view, seen.place);
 	const struct wlr_box *box = &seen.box;
 	const pixman_box32_t area = {box->x, box->y, box->x + box->width, box->y + box->height};
 	if (wlr_box_empty(box) ||

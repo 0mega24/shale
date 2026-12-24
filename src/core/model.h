@@ -89,6 +89,7 @@ struct shale_subspace_settings {
 	double min_width_ratio, min_height_ratio; /* of the subspace; the larger minimum counts */
 	double column_width;			  /* scroll: share of the subspace; 0 = a half */
 	int row_inset; /* scroll: pixels at its left and right side without a column */
+	enum shale_subspace_layout layout; /* when it changes, the subspace takes it */
 };
 
 struct shale_subspace {
@@ -504,6 +505,12 @@ bool shale_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
  */
 double shale_node_column_width(const struct shale_model *model, shale_id id);
 bool shale_node_set_column_width(struct shale_model *model, shale_id id, double width);
+/* The row of all columns as it is now, and the part of the subspace that shows whole ones. False:
+ * the subspace has no row. */
+bool shale_subspace_find_row(const struct shale_model *model, shale_id id, struct shale_box *row,
+			     struct shale_box *view);
+/* The node of that column. */
+shale_id shale_node_column(const struct shale_model *model, shale_id id);
 
 /* A split and all splits below it: the one of the id, or the one that a window or a cell is in. */
 bool shale_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis);

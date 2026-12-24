@@ -157,10 +157,12 @@ void fx_buffer_cut_corners(struct fx_buffer *fx, const pixman_region32_t *opaque
 	pixman_region32_init(&rest);
 	pixman_region32_copy(&rest, &fx->opaque);
 	if (fx->cut) {
-		subtract(&rest, 0, 0, r->top_left);
-		subtract(&rest, width - r->top_right, 0, r->top_right);
-		subtract(&rest, width - r->bottom_right, height - r->bottom_right, r->bottom_right);
-		subtract(&rest, 0, height - r->bottom_left, r->bottom_left);
+		int left = -fx->outside.left, right = width + fx->outside.right;
+		int top = -fx->outside.top, bottom = height + fx->outside.bottom;
+		subtract(&rest, left, top, r->top_left);
+		subtract(&rest, right - r->top_right, top, r->top_right);
+		subtract(&rest, right - r->bottom_right, bottom - r->bottom_right, r->bottom_right);
+		subtract(&rest, left, bottom - r->bottom_left, r->bottom_left);
 		/* wlroots would draw a buffer of one pixel as a rectangle of its own. */
 		buffer->WLR_PRIVATE.is_single_pixel_buffer = false;
 		if (!was_cut && buffer->WLR_PRIVATE.buffer_is_opaque &&

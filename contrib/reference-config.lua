@@ -62,7 +62,7 @@ config({
     ["tilt"] = 0,
     -- colors: Urgent window border
     ["urgent_border_color"] = "#E5533D",
-    -- integer px: Outer edge gap
+    -- integer px: Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`
     ["window_gap"] = 0,
     -- integer px: Total gap across a sibling split fence
     ["window_gap_inner"] = 0,
@@ -198,6 +198,8 @@ config({
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
+    -- `tiled`, `monocle`, `scroll`: The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout)
+    ["layout.mode"] = "tiled",
 
     -- monitor
     -- list of monitors: Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{"desk", "laptop"}`, and over IPC `"desk; laptop"`. The first connected one is primary. When none is connected, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen
@@ -266,6 +268,12 @@ config({
     -- scratchpad
     -- profile name: Default named scratchpad profile
     ["scratchpad.default"] = "",
+
+    -- scroll
+    -- number: Width of a new column as a share of the subspace, 0.05 to 1
+    ["scroll.width"] = 0.5,
+    -- widths: The steps of `node -r next` and `prev`
+    ["scroll.widths"] = "1/3 1/2 2/3 1",
 
     -- session
     -- boolean: Permit compositor-handled VT switching

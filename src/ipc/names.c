@@ -30,8 +30,10 @@ const struct ipc_name ipc_dirs[] = {{SHALE_WEST, "west"},
 				    {SHALE_SOUTH, "south"},
 				    {0, NULL}};
 
-const struct ipc_name ipc_layouts[] = {
-    {SHALE_LAYOUT_TREE, "tiled"}, {SHALE_LAYOUT_MONOCLE, "monocle"}, {0, NULL}};
+const struct ipc_name ipc_layouts[] = {{SHALE_LAYOUT_TREE, "tiled"},
+				       {SHALE_LAYOUT_MONOCLE, "monocle"},
+				       {SHALE_LAYOUT_SCROLL, "scroll"},
+				       {0, NULL}};
 
 const struct ipc_name ipc_vrr_settings[] = {
     {SHALE_VRR_OFF, "off"}, {SHALE_VRR_ON, "on"}, {SHALE_VRR_FULLSCREEN, "fullscreen"}, {0, NULL}};

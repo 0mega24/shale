@@ -288,10 +288,12 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
 		shale_toplevel_apply_outer_box_immediate(toplevel, given);
 	}
-	if (shale_toplevel_subspace(toplevel) != d) {
+	shale_id from = shale_toplevel_subspace(toplevel);
+	if (from != d) {
 		shale_events_mark_window(toplevel);
 		shale_window_move_to_subspace(&server->model, toplevel->id, d);
 		shale_placement_set_box(toplevel, given); /* on this monitor now */
+		shale_tree_relayout_rows(server, from, d);
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_hidden(toplevel));
 	}

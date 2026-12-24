@@ -95,7 +95,6 @@ static bool wants_tearing(struct shale_output *output) {
 }
 
 static bool commit_scene(struct shale_output *output) {
-	shale_workspace_swipe_cut(output->server);
 	if (output->last_pass) {
 		return shale_last_pass_commit(output);
 	}

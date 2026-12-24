@@ -123,6 +123,12 @@ it, and Firefox draws the window in subsurfaces. `scene_effects.c` crops each co
 multiplies the opacity of the client with that of shale. Shale can round a buffer, but not a window: a
 subsurface that covers part of a corner can stay square there.
 
+**Limits of a window.** A window can hang over the edge of its subspace: a column of the row, or a workspace that a swipe pulls.
+`shale_toplevel_find_limits` alone says where its picture ends. Each buffer, border, shadow and blur of it is then cropped as a
+node of the scene, when the window gets its place and not in a frame. So input, damage, frame callbacks, private windows
+and recordings of a monitor need no rule for it. The renderer still knows the whole form (`struct fx_sides`), or a cut window would
+get round corners at the cut.
+
 **Close animations.** After an unmap the buffers belong to the client. Shale copies the scene of the window
 first, on its own close request and on an early unmap listener, and animates the copy.
 
@@ -195,6 +201,9 @@ one for the next X11 program. The main thread does nothing for this. The thread 
 the main thread writes the log line and counts `xwayland_hangs` in the [stream](stream.md#objects). It is the only thread of
 shale itself.
 
+X knows no crop. A column that hangs over the edge lies in X on the next monitor, so shale puts the windows that do not show at
+the pointer below those that do, when the pointer enters an X11 window.
+
 A client that asks for no border gets none. Its corners and its shadow stay.
 
 ## Windows
@@ -210,6 +219,10 @@ window splits one cell in two; `--split` adds children to a split. When one clos
 proportion, and an edge that moves changes only the two sizes beside it. A split can lie in one of the same direction,
 after a new window or when a split between them ends: the two are not joined, so when one of a pair closes, the other gets
 its space back.
+
+**The row.** The layout `scroll` reads the same tree: the children of the top split are the columns, and inside a column the tiles
+are as ever. A subspace keeps one column and the place of its left side, and core moves the row from there as far as the
+window with the newest focus needs. So a change of the layout, an unplug or a move loses nothing.
 
 **Parts.** What the user sees of a tree is a `shale_part`: a tiled window, an empty cell, a preselected space or a split.
 Queries, selectors and commands name one by its id. A window has the id of the window, not that of its cell, so it keeps

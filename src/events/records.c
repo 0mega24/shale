@@ -166,8 +166,7 @@ static void collect_subspaces_on(struct shale_server *server, shale_id m,
 		r->monitor = live_monitor(server, m);
 		r->order = order++;
 		r->name = shale_subspace_name(server, d);
-		r->layout =
-		    shale_subspace_is_monocle(server, d) ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE;
+		r->layout = shale_subspace_find(&server->model, d)->layout;
 		r->shown = shale_subspace_shown(server, d) && r->monitor != 0;
 	}
 }

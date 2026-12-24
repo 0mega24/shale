@@ -92,6 +92,7 @@ void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surfac
 	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
 	if (surface != server->seat->pointer_state.focused_surface) {
 		server->pointer_was_locked = false;
+		shale_xwayland_order_for_pointer(server);
 	}
 	if (surface == NULL) {
 		shale_xwayland_end_hold(server);
@@ -238,7 +239,8 @@ static void put_pointer_in(struct shale_server *server, struct shale_toplevel *w
 	struct wlr_box box = window->box;
 	box = (struct wlr_box){box.x + border, box.y + border, box.width - 2 * border,
 			       box.height - 2 * border};
-	if (wlr_box_empty(&box)) {
+	const struct wlr_box shown = shale_toplevel_shown_box(window);
+	if (!wlr_box_intersection(&box, &box, &shown)) {
 		return;
 	}
 	double x = box.x + box.width / 2.0, y = box.y + box.height / 2.0;
@@ -364,12 +366,6 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) 
 			shale_overview_mark_dirty(toplevel->server, toplevel->id);
 		}
 	}
-}
-
-void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x) {
-	struct wlr_scene_node *node = &toplevel->scene_tree->node;
-	wlr_scene_node_set_position(node, node->x + x - toplevel->slide.x, node->y);
-	toplevel->slide.x = x;
 }
 
 /* Whether the pointer may change the focus, or the focus the pointer. */
@@ -533,7 +529,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
 	    shale_window_at(server, from.x, from.y, &from_surface, &sx, &sy) != toplevel) {
 		shale_pointer_follow(server, true);
-		shale_focus_toplevel(toplevel, surface);
+		shale_focus_toplevel_in_place(toplevel, surface);
 	}
 }
 

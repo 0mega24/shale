@@ -74,10 +74,20 @@ static int gather_candidates(struct shale_server *server, struct shale_part *out
 	return n;
 }
 
-static bool part_is_visible(struct shale_server *server, struct shale_part part) {
+/* What of a part shows: the edge of its subspace cuts a column. False: nothing. */
+static bool find_shown_box(struct shale_server *server, struct shale_part part,
+			   struct shale_box *shown) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
-	return window != NULL ? shale_toplevel_drawn(window)
-			      : shale_subspace_shown(server, shale_part_subspace(server, part));
+	shale_id d = shale_part_subspace(server, part);
+	struct wlr_box box = shale_part_rect(server, part);
+	bool shows =
+	    window != NULL ? shale_toplevel_drawn(window) : shale_subspace_shown(server, d);
+	if (shale_node_column(&server->model, part.id) != 0) {
+		const struct wlr_box area = shale_subspace_layout_rect(server, d);
+		shows = shows && wlr_box_intersection(&box, &box, &area);
+	}
+	*shown = (struct shale_box){box.x, box.y, box.width, box.height};
+	return shows;
 }
 
 static struct shale_part chosen_part(struct shale_server *server) {
@@ -96,6 +106,35 @@ static struct shale_box part_box(struct shale_server *server, struct shale_part 
 	return (struct shale_box){box.x, box.y, box.width, box.height};
 }
 
+/* In a row of columns: a part of the row on that side, in view or not. North and south stay in the
+ * column. */
+static struct shale_part find_in_row(struct shale_server *server, const struct ipc_selector *sel,
+				     struct shale_part focus, const struct shale_part *candidates,
+				     int candidate_count) {
+	const struct shale_model *model = &server->model;
+	shale_id own = shale_node_column(model, focus.id);
+	const struct shale_box from = part_box(server, focus);
+	struct shale_part best = {0};
+	struct shale_box best_box = {0};
+	for (int i = 0; i < candidate_count && own != 0; i++) {
+		struct shale_part candidate = candidates[i];
+		shale_id column = shale_node_column(model, candidate.id);
+		if (candidate.id == focus.id || column == 0 ||
+		    shale_part_subspace(server, candidate) != shale_part_subspace(server, focus) ||
+		    ((sel->dir == SHALE_NORTH || sel->dir == SHALE_SOUTH) && column != own) ||
+		    !part_matches(server, candidate, sel)) {
+			continue;
+		}
+		struct shale_box to = part_box(server, candidate);
+		if (shale_box_is_toward(from, sel->dir, to) &&
+		    (best.id == 0 || shale_box_is_nearer(from, sel->dir, to, best_box))) {
+			best = candidate;
+			best_box = to;
+		}
+	}
+	return best;
+}
+
 static struct shale_part resolve_direction(struct shale_server *server,
 					   const struct ipc_selector *sel,
 					   const struct shale_part *candidates,
@@ -105,17 +144,24 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		return focus;
 	}
 	shale_id focus_subspace = shale_part_subspace(server, focus);
-	struct shale_box from = part_box(server, focus);
+	struct shale_part best = find_in_row(server, sel, focus, candidates, candidate_count);
+	if (best.id != 0) {
+		return best;
+	}
+	bool in_row = shale_node_column(&server->model, focus.id) != 0;
+	struct shale_box from;
+	if (!find_shown_box(server, focus, &from)) {
+		from = part_box(server, focus);
+	}
 	shale_id focus_monitor =
 	    focus_subspace != 0 ? shale_subspace_monitor(server, focus_subspace) : 0;
 	bool cross_monitor = shale_config_get_bool_for_subspace(server, focus_subspace,
 								"navigation.cross_monitor", false);
 
-	struct shale_part best = {0};
-	struct shale_box best_box = {0};
+	struct shale_box best_box = {0}, to;
 	for (int i = 0; i < candidate_count; i++) {
 		struct shale_part candidate = candidates[i];
-		if (candidate.id == focus.id || !part_is_visible(server, candidate) ||
+		if (candidate.id == focus.id || !find_shown_box(server, candidate, &to) ||
 		    !part_matches(server, candidate, sel)) {
 			continue;
 		}
@@ -123,11 +169,14 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		if (sel->local && candidate_subspace != focus_subspace) {
 			continue;
 		}
+		if (in_row && candidate_subspace == focus_subspace &&
+		    shale_node_column(&server->model, candidate.id) != 0) {
+			continue;
+		}
 		if (!cross_monitor && candidate_subspace != 0 &&
 		    shale_subspace_monitor(server, candidate_subspace) != focus_monitor) {
 			continue;
 		}
-		struct shale_box to = part_box(server, candidate);
 		if (shale_box_is_toward(from, sel->dir, to) &&
 		    (best.id == 0 || shale_box_is_nearer(from, sel->dir, to, best_box))) {
 			best = candidate;

@@ -6,6 +6,7 @@
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/util/transform.h>
+#include "base/geometry.h"
 #include "render/fx/scene.h"
 #include "shale.h"
 
@@ -38,7 +39,8 @@ struct buffer_effects {
 	struct wlr_fbox source;
 	struct fx_corner_radii corners;
 	pixman_region32_t opaque;
-	bool cropped, hidden;
+	struct shale_whole_buffer whole;
+	bool cropped, hidden, limited;
 };
 
 static void effects_destroy(struct wlr_addon *addon) {
@@ -106,7 +108,8 @@ static void before_commit(struct wl_listener *listener, void *data) {
 	if (effects->cropped) {
 		uncropped = effects->original_box;
 	}
-	/* A scaled window is in an animation and is drawn again anyway. */
+	/* A scaled window is in an animation and is drawn again anyway. A hidden buffer gets its
+	 * crop again: wlroots enables it at each commit. */
 	effects->kept = same && !effects->hidden && buffer->buffer != NULL &&
 			surface->buffer != NULL && uncropped.width == form->width &&
 			uncropped.height == form->height;
@@ -217,10 +220,12 @@ void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct sha
 
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer) {
 	struct buffer_effects *effects = get_effects(buffer);
+	effects->limited = false;
 	if (effects->hidden) {
 		wlr_scene_node_set_enabled(&buffer->node, true);
 		effects->hidden = false;
 	}
+	fx_buffer_set_outside(buffer, (struct fx_sides){0});
 	if (!effects->cropped) {
 		return;
 	}
@@ -247,7 +252,46 @@ struct wlr_fbox shale_box_in_buffer(const struct wlr_fbox *box, enum wl_output_t
 	return in;
 }
 
+bool shale_scene_buffer_get_whole(struct wlr_scene_buffer *buffer,
+				  struct shale_whole_buffer *whole) {
+	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &effects_impl);
+	const struct buffer_effects *effects = wl_container_of(addon, effects, addon);
+	if (addon == NULL || !effects->limited) {
+		return false;
+	}
+	*whole = effects->whole;
+	return true;
+}
+
+/* The part of the source that is in this part of a buffer of the size. */
+static struct wlr_fbox crop_source(const struct wlr_scene_buffer *buffer, struct wlr_fbox source,
+				   struct wlr_box size, struct wlr_box crop) {
+	struct wlr_fbox part = {(double)crop.x / size.width, (double)crop.y / size.height,
+				(double)crop.width / size.width, (double)crop.height / size.height};
+	struct wlr_fbox normalized = shale_box_in_buffer(&part, buffer->transform, 1, 1);
+	return (struct wlr_fbox){
+	    source.x + normalized.x * source.width, source.y + normalized.y * source.height,
+	    normalized.width * source.width, normalized.height * source.height};
+}
+
+/* Upstream rounds buffers, not arbitrary shared boundaries. Only round a corner when the buffer
+ * contains the complete window corner; partial corner intersections stay square rather than
+ * rounding internal seams. */
+static struct fx_corner_radii corners_in(struct wlr_box crop, struct wlr_box clip,
+					 struct fx_corner_radii r) {
+	bool left = crop.x == clip.x, top = crop.y == clip.y;
+	bool right = crop.x + crop.width == clip.x + clip.width;
+	bool bottom = crop.y + crop.height == clip.y + clip.height;
+	const int fits = min_int(crop.width, crop.height);
+	return corner_radii_new(left && top && fits >= r.top_left ? r.top_left : 0,
+				right && top && fits >= r.top_right ? r.top_right : 0,
+				right && bottom && fits >= r.bottom_right ? r.bottom_right : 0,
+				left && bottom && fits >= r.bottom_left ? r.bottom_left : 0);
+}
+
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					const struct wlr_box *limits,
 					struct fx_corner_radii corners) {
 	struct buffer_effects *effects = get_effects(buffer);
 	shale_scene_buffer_restore_clip(buffer);
@@ -272,6 +316,27 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 		wlr_scene_node_set_enabled(&buffer->node, false);
 		return;
 	}
+	struct wlr_fbox source = buffer->src_box;
+	if (wlr_fbox_empty(&source)) {
+		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
+	}
+	const struct wlr_box all = crop;
+	effects->corners = corners;
+	corners = corners_in(crop, effects->clip, corners);
+	bool shows = limits == NULL || wlr_box_intersection(&crop, &all, limits);
+	if (!shows || !wlr_box_equal(&crop, &all)) {
+		effects->limited = true;
+		effects->whole = (struct shale_whole_buffer){
+		    .box = {buffer->node.x + all.x, buffer->node.y + all.y, all.width, all.height},
+		    .source = crop_source(buffer, source, bounds, all),
+		    .corners = corners,
+		};
+	}
+	if (!shows) {
+		effects->hidden = buffer->node.enabled;
+		wlr_scene_node_set_enabled(&buffer->node, false);
+		return;
+	}
 	/* A fully contained buffer needs only corner radii, not a source crop.
 	 * Preserve the helper's native source/destination state so ordinary
 	 * commits and effect refreshes don't toggle it and damage the buffer.
@@ -279,24 +344,14 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	bool needs_crop = !wlr_box_equal(&crop, &bounds);
 	effects->original_box = (struct wlr_box){buffer->node.x, buffer->node.y, width, height};
 	effects->source = buffer->src_box;
-	effects->corners = corners;
 	effects->crop = crop;
 	pixman_region32_copy(&effects->opaque, fx_buffer_opaque(buffer));
-	struct wlr_fbox source = buffer->src_box;
-	if (wlr_fbox_empty(&source)) {
-		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
-	}
-	struct wlr_fbox part = {(double)crop.x / width, (double)crop.y / height,
-				(double)crop.width / width, (double)crop.height / height};
-	struct wlr_fbox normalized = shale_box_in_buffer(&part, buffer->transform, 1, 1);
-	struct wlr_fbox cropped_source = {
-	    source.x + normalized.x * source.width, source.y + normalized.y * source.height,
-	    normalized.width * source.width, normalized.height * source.height};
 	wlr_scene_node_set_position(&buffer->node, buffer->node.x + crop.x,
 				    buffer->node.y + crop.y);
 	wlr_scene_buffer_set_dest_size(buffer, crop.width, crop.height);
 	if (needs_crop) {
-		wlr_scene_buffer_set_source_box(buffer, &cropped_source);
+		const struct wlr_fbox part = crop_source(buffer, source, bounds, crop);
+		wlr_scene_buffer_set_source_box(buffer, &part);
 	}
 	pixman_region32_t opaque;
 	pixman_region32_init(&opaque);
@@ -304,32 +359,10 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	crop_region(&opaque, &crop);
 	fx_buffer_set_opaque(buffer, &opaque);
 	pixman_region32_fini(&opaque);
-	/* Upstream rounds buffers, not arbitrary shared boundaries. Only round
-	 * a corner when the buffer contains the complete window corner; partial
-	 * corner intersections stay square rather than rounding internal seams.
-	 */
-	const struct wlr_box *bounds_clip = &effects->clip;
-	bool left = crop.x == bounds_clip->x, top = crop.y == bounds_clip->y;
-	bool right = crop.x + crop.width == bounds_clip->x + bounds_clip->width;
-	bool bottom = crop.y + crop.height == bounds_clip->y + bounds_clip->height;
-	wlr_scene_buffer_set_corner_radii(
-	    buffer,
-	    corner_radii_new(left && top && crop.width >= effects->corners.top_left &&
-				     crop.height >= effects->corners.top_left
-				 ? effects->corners.top_left
-				 : 0,
-			     right && top && crop.width >= effects->corners.top_right &&
-				     crop.height >= effects->corners.top_right
-				 ? effects->corners.top_right
-				 : 0,
-			     right && bottom && crop.width >= effects->corners.bottom_right &&
-				     crop.height >= effects->corners.bottom_right
-				 ? effects->corners.bottom_right
-				 : 0,
-			     left && bottom && crop.width >= effects->corners.bottom_left &&
-				     crop.height >= effects->corners.bottom_left
-				 ? effects->corners.bottom_left
-				 : 0));
+	wlr_scene_buffer_set_corner_radii(buffer, corners);
+	fx_buffer_set_outside(buffer, (struct fx_sides){crop.x - all.x, crop.y - all.y,
+							all.x + all.width - crop.x - crop.width,
+							all.y + all.height - crop.y - crop.height});
 	/* Even without a source crop, restore the pre-clip corner selection. */
 	effects->cropped = true;
 }

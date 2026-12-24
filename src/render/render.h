@@ -207,9 +207,8 @@ bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
 /* workspace_swipe.c: a workspace that the fingers pull in (gestures.follow) */
 struct shale_workspace_swipe {
 	bool active;
-	bool forward;	    /* the other one comes in from the right */
-	bool cuts;	    /* there are other monitors: a window ends at the edge of its own */
-	bool hides_covered; /* what the scene did before: it left out what a window covers */
+	bool forward; /* the other one comes in from the right */
+	bool cuts;    /* there are other monitors: a window ends at the edge of its own */
 	uint32_t monitor;
 	uint32_t target; /* a subspace; 0 = there is none, and the picture only gives a little */
 	struct shale_swipe fingers;
@@ -224,8 +223,6 @@ void shale_workspace_swipe_stop(struct shale_server *server);
 void shale_workspace_swipe_finish(struct shale_server *server);
 /* True while it moves by the clock. */
 bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now);
-/* Before a frame: a window that leaves its monitor does not show on the next one. */
-void shale_workspace_swipe_cut(struct shale_server *server);
 
 /* animation_profile.c */
 void shale_anim_profile_store_init(struct shale_server *server);
@@ -295,8 +292,19 @@ struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffe
  * rounding does that, and wlroots stops then. */
 struct wlr_fbox shale_box_in_buffer(const struct wlr_fbox *box, enum wl_output_transform transform,
 				    double width, double height);
+/* clip: the box with the corners. limits: what of it shows; NULL: all. */
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
+					const struct wlr_box *limits,
 					struct fx_corner_radii corners);
+/* What the buffer shows without limits. */
+struct shale_whole_buffer {
+	struct wlr_box box; /* in its tree */
+	struct wlr_fbox source;
+	struct fx_corner_radii corners;
+};
+/* False: no limit crops it. */
+bool shale_scene_buffer_get_whole(struct wlr_scene_buffer *buffer,
+				  struct shale_whole_buffer *whole);
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
 /* share: the hold of this copy on its buffer does not count. */

@@ -23,6 +23,11 @@ struct clipped_region {
 	struct fx_corner_radii corners;
 };
 
+/* How much of a part lies outside the limits of its tree. */
+struct fx_sides {
+	int left, top, right, bottom;
+};
+
 struct blur_data {
 	int num_passes;
 	float radius, noise, brightness, contrast, saturation;
@@ -78,7 +83,8 @@ struct fx_rect {
 	struct fx_paint paint;
 	uint32_t painted; /* how often it got another paint in its place */
 	struct fx_corner_radii corners;
-	struct clipped_region hole;
+	struct clipped_region hole; /* from the corner of the whole one */
+	struct fx_sides outside;    /* the node is only what is inside, see fx_tree_set_limits */
 	float sigma;
 
 	float strength, alpha; /* from here to mask_addon: FX_BLUR */
@@ -98,6 +104,14 @@ struct fx_rect *fx_rect_get(const struct wlr_scene_rect *rect);
 float fx_rect_alpha(const struct wlr_scene_rect *rect);
 /* The border around what is in this tree: the content and its blur end where the border begins. */
 void fx_tree_set_frame(struct wlr_scene_tree *tree, struct wlr_scene_rect *frame);
+/* What is in this tree ends at the box, from the corner of the tree. NULL: at none. The rectangles
+ * are cropped, and are drawn as a part of the whole one: so the input, the damage, the outputs of a
+ * window and its pictures know nothing of what is outside. False: the limits are the same. */
+bool fx_tree_set_limits(struct wlr_scene_tree *tree, const struct wlr_box *limits);
+/* False: it has none. */
+bool fx_tree_get_limits(struct wlr_scene_tree *tree, struct wlr_box *limits);
+/* Moves and resizes the whole rectangle, within the limits of its tree. */
+void fx_rect_place(struct wlr_scene_rect *rect, struct wlr_box box);
 
 void wlr_scene_rect_set_corner_radius(struct wlr_scene_rect *rect, int radius);
 void wlr_scene_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corner_radii corners);
@@ -114,6 +128,9 @@ void fx_rect_ignore_input(struct wlr_scene_rect *rect);
 void wlr_scene_buffer_set_corner_radii(struct wlr_scene_buffer *buffer,
 				       struct fx_corner_radii corners);
 struct fx_corner_radii fx_buffer_corners(struct wlr_scene_buffer *buffer);
+/* The corners are those of a larger box, and the buffer shows a part of it. */
+void fx_buffer_set_outside(struct wlr_scene_buffer *buffer, struct fx_sides outside);
+struct fx_sides fx_buffer_outside(struct wlr_scene_buffer *buffer);
 /* The opaque region without a care for the corners. It has to be set again after each new buffer.
  */
 void fx_buffer_set_opaque(struct wlr_scene_buffer *buffer, const pixman_region32_t *opaque);
@@ -122,7 +139,6 @@ const pixman_region32_t *fx_buffer_opaque(struct wlr_scene_buffer *buffer);
 struct wlr_scene_shadow *wlr_scene_shadow_create(struct wlr_scene_tree *parent, int width,
 						 int height, int radius, float sigma,
 						 const float color[static 4]);
-void wlr_scene_shadow_set_size(struct wlr_scene_shadow *shadow, int width, int height);
 void wlr_scene_shadow_set_corner_radius(struct wlr_scene_shadow *shadow, int radius);
 void wlr_scene_shadow_set_blur_sigma(struct wlr_scene_shadow *shadow, float sigma);
 void wlr_scene_shadow_set_color(struct wlr_scene_shadow *shadow, const float color[static 4]);

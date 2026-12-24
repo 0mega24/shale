@@ -410,6 +410,17 @@
    "help": "Output-relative width floor"
   },
   {
+   "key": "layout.mode",
+   "type": "choice",
+   "default": "tiled",
+   "help": "The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout)",
+   "choices": [
+    "tiled",
+    "monocle",
+    "scroll"
+   ]
+  },
+  {
    "key": "locked_border_color",
    "type": "color_or_none",
    "default": "",
@@ -729,6 +740,22 @@
    "help": "Default named scratchpad profile"
   },
   {
+   "key": "scroll.width",
+   "type": "double",
+   "default": "0.5",
+   "help": "Width of a new column as a share of the subspace, 0.05 to 1",
+   "range": [
+    0.05,
+    1.0
+   ]
+  },
+  {
+   "key": "scroll.widths",
+   "type": "widths",
+   "default": "1/3 1/2 2/3 1",
+   "help": "The steps of `node -r next` and `prev`"
+  },
+  {
    "key": "session.vt_switching",
    "type": "bool",
    "default": "true",
@@ -828,7 +855,7 @@
    "key": "window_gap",
    "type": "int",
    "default": "0",
-   "help": "Outer edge gap",
+   "help": "Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`",
    "range": [
     0.0,
     10000.0

@@ -182,6 +182,11 @@ static struct shale_node *shown_column(const struct shale_model *model, shale_id
 	return shown ? column : NULL;
 }
 
+shale_id shale_node_column(const struct shale_model *model, shale_id id) {
+	const struct shale_node *column = shown_column(model, id);
+	return column != NULL ? column->id : 0;
+}
+
 double shale_node_column_width(const struct shale_model *model, shale_id id) {
 	const struct shale_node *column = shown_column(model, id);
 	if (column == NULL) {
@@ -191,6 +196,17 @@ double shale_node_column_width(const struct shale_model *model, shale_id id) {
 	const struct shale_box view =
 	    view_of(subspace, model->now.subspaces[shale_id_row(subspace->id)].area);
 	return (double)model->now.nodes[shale_id_row(column->id)].box.width / view.width;
+}
+
+bool shale_subspace_find_row(const struct shale_model *model, shale_id id, struct shale_box *row,
+			     struct shale_box *view) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, id);
+	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL || subspace->root == 0) {
+		return false;
+	}
+	*row = model->now.nodes[shale_id_row(subspace->root)].box;
+	*view = view_of(subspace, model->now.subspaces[shale_id_row(id)].area);
+	return true;
 }
 
 bool shale_node_set_column_width(struct shale_model *model, shale_id id, double width) {

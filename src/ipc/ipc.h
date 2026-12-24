@@ -71,6 +71,7 @@ enum ipc_node_action_kind {
 	NACT_PRESEL_DIR,
 	NACT_PRESEL_RATIO,
 	NACT_RATIO,
+	NACT_WIDTH, /* ivalue: the next step, else the one before */
 	NACT_MOVE,
 	NACT_MOVE_DIR,
 	NACT_DROP,

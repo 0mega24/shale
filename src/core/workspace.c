@@ -276,9 +276,11 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	if (now->min_width == settings.min_width && now->min_height == settings.min_height &&
 	    now->min_width_ratio == settings.min_width_ratio &&
 	    now->min_height_ratio == settings.min_height_ratio &&
-	    now->column_width == settings.column_width && now->row_inset == settings.row_inset) {
+	    now->column_width == settings.column_width && now->row_inset == settings.row_inset &&
+	    now->layout == settings.layout) {
 		return false;
 	}
+	subspace->layout = now->layout != settings.layout ? settings.layout : subspace->layout;
 	subspace->settings = settings;
 	shale_model_update(model);
 	return true;

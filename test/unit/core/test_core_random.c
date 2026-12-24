@@ -621,9 +621,9 @@ static void change_cell(struct shale_model *model) {
 	case 10:
 		shale_subspace_set_settings(
 		    model, subspace,
-		    (struct shale_subspace_settings){below(200), below(200), below(40) / 100.0,
-						     below(40) / 100.0, below(101) / 100.0,
-						     below(30) - 10});
+		    (struct shale_subspace_settings){
+			below(200), below(200), below(40) / 100.0, below(40) / 100.0,
+			below(101) / 100.0, below(30) - 10, (enum shale_subspace_layout)below(3)});
 		break;
 	case 11:
 		check_next_box(model, subspace);
