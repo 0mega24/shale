@@ -38,6 +38,7 @@ struct fx_buffer {
 	pixman_region32_t opaque; /* with the corners */
 	bool cut;		  /* the scene has the region without them */
 	bool all_opaque;
+	uint32_t serial; /* for fx_block_out */
 };
 extern struct wl_list fx_buffers;
 
@@ -63,6 +64,8 @@ void fx_rect_hand_over(struct fx_rect *fx);
 bool fx_color_is_ours(const struct wlr_render_color *color);
 struct fx_rect *fx_rect_from_color(const struct wlr_render_color *color);
 struct fx_buffer *fx_buffer_from_alpha(const float *alpha);
+/* A rectangle that stands for a buffer with round corners: fx_block_out. Else NULL. */
+struct fx_buffer *fx_buffer_from_color(const struct wlr_render_color *color);
 /* opaque: what the client says about its buffer; NULL: the same as before. */
 void fx_buffer_cut_corners(struct fx_buffer *fx, const pixman_region32_t *opaque);
 /* Runs once, before the first frame. */
@@ -77,7 +80,6 @@ struct wlr_render_pass *fx_handover_pass(void);
 void fx_show_hidden(struct wlr_scene_node *node, const pixman_region32_t *region);
 /* And this node, if it is black. */
 void fx_show_black(struct wlr_scene_node *node);
-void fx_hide_again(void);
 
 /* --- renderer.c */
 struct fx_texture {
@@ -155,6 +157,10 @@ struct fx_output {
 	struct wl_array nodes; /* struct seen_node: the last frame, from the bottom */
 	bool drawing;
 	pixman_region32_t sampled; /* what this frame draws because a blur looks at it */
+
+	bool picture;		   /* for fx_scene_output_build_picture */
+	struct wlr_buffer *buffer; /* a picture: the last one, only to compare */
+	pixman_region32_t region;  /* a picture: what of the buffer is right */
 };
 /* The frame that is drawn now. */
 extern struct fx_output *fx_current;

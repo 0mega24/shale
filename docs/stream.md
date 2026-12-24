@@ -133,7 +133,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
-| `private` | `true` while shale paints it black in each picture of the monitor, by the rule option `capture`. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
+| `private` | `true` while no picture of the monitor shows the window, by the rule option `capture`: `false` and `"block"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 
 | Focus | |
 |---|---|

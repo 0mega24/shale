@@ -178,7 +178,6 @@ void shale_overview_for_each_panel(struct shale_server *server,
 
 /* overview_cards.c */
 void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel);
-bool shale_overview_prepare_blurs(struct shale_output *output);
 void shale_overview_send_frame_done(struct shale_output *output);
 bool shale_overview_shows(struct shale_server *server, struct wlr_surface *surface);
 

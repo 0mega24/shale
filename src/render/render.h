@@ -244,9 +244,6 @@ float shale_fx_blur_node_strength(struct shale_server *server, shale_id subspace
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
-/* For a blur of the Overview, before each frame. True: it shows the background in place of a
- * private window. */
-bool shale_fx_blur_prepare_picture(struct shale_output *output, struct wlr_scene_blur *blur);
 /* The blur of the window for a picture of it at this scale; content: its copy, or NULL. The caller
  * gives the box and the corners. */
 void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_toplevel *toplevel,

@@ -162,6 +162,26 @@ bool fx_scene_output_build_state(struct wlr_scene_output *output, struct wlr_out
 void fx_scene_output_add_drawn(const struct wlr_scene_output *output, pixman_region32_t *region);
 bool fx_scene_output_commit(struct wlr_scene_output *output,
 			    const struct wlr_scene_output_state_options *options);
+/* Another picture of the last frame, without what fx_leave_out and fx_block_out took. Only the
+ * region is right in its buffer. */
+struct fx_picture {
+	struct wlr_swapchain *swapchain;
+	const pixman_region32_t *region; /* in the layout */
+	const pixman_region32_t *damage; /* of the frame, on the screen */
+	pixman_region32_t *changed;	 /* gets what of the region is new, on the screen */
+};
+/* False: there is no picture. */
+bool fx_scene_output_build_picture(struct wlr_scene_output *output,
+				   const struct fx_picture *picture,
+				   struct wlr_output_state *state);
+/* No picture comes after the last one. */
+void fx_picture_forget(struct wlr_scene_output *output);
+/* Off in the next picture, with all that is in it. */
+void fx_leave_out(struct wlr_scene_node *node);
+/* Black in the next picture, whatever is in it. */
+void fx_block_out(struct wlr_scene_buffer *buffer);
+/* All is again as it was before the picture. */
+void fx_hide_again(void);
 /* One of the attach_render_locks of the output is ours: a window has its corners cut. */
 bool fx_scene_output_holds_lock(const struct wlr_scene_output *output);
 

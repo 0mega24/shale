@@ -212,7 +212,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->visible = shale_toplevel_is_visible(toplevel);
 	r->layer = toplevel->layer;
 	r->flags = toplevel->flags;
-	r->private = toplevel->is_private;
+	r->private = toplevel->privacy != SHALE_PUBLIC;
 	if (d == 0) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;

@@ -3,6 +3,7 @@
 #define SHALE_WINDOW_WINDOW_H
 
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/util/addon.h>
 
 #include "config/config.h"
 
@@ -136,6 +137,19 @@ struct shale_rule_effects {
 	bool blur_ignore_transparent, blur_ignore_transparent_set;
 };
 
+/* What a picture of the monitor shows in place of a window: the rule option capture. */
+enum shale_privacy {
+	SHALE_PUBLIC,
+	SHALE_LEFT_OUT, /* what is behind it */
+	SHALE_BLOCKED,	/* black; the strictest */
+};
+
+/* For a copy of a window outside its own tree. */
+struct shale_private_mark {
+	struct wlr_addon addon;
+	enum shale_privacy privacy;
+};
+
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
@@ -171,7 +185,7 @@ struct shale_toplevel {
 	 * windows and shell surfaces from leaking into a toplevel capture. */
 	struct wlr_scene *image_capture_scene;
 
-	bool is_private; /* capture=off */
+	enum shale_privacy privacy;
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_blur *blur;

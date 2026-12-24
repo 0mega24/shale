@@ -180,7 +180,6 @@ struct shale_server {
 	struct shale_config config;
 	struct shale_rule_store rules;
 	bool private_rules; /* a rule has the option capture */
-	struct wl_event_source *private_timer;
 	struct shale_hkd_state hkd;
 	struct shale_move_chord move_chord;
 	struct shale_overview overview;

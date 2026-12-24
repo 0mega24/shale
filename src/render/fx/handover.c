@@ -12,13 +12,17 @@
  * 4. wlr_scene_node.visible, private: what an opaque window hides is not in it. A blur takes in
  *    what is hidden beside it, so these parts are added for one frame and taken away after it. The
  *    scene leaves out what is black and opaque, so that has another color in such a frame.
+ * 5. A picture without a window: its node is off for one frame, without a word to the scene, which
+ *    would tell the client and redraw the monitor. One that is black in it is, for that frame, a
+ *    buffer of one pixel: then the scene draws a rectangle and does not touch its content. Our
+ *    pass cuts the corners of that.
  *
  * Private too: the texture and the size of a buffer that the scene has let go, what a client waits
  * for, and which outputs show a buffer (nodes.c, draw.c, frame.c).
  *
  * fx_handover_check() tries 1 and 2 before the first frame. When they do not hold, or the shaders
  * do not compile, the log says it once and the windows are drawn without these parts.
- * test/unit/test_fx.c checks all four. */
+ * test/unit/test_fx.c checks the first four, and test/contract/private.py the last. */
 #include <drm_fourcc.h>
 #include <stdlib.h>
 #include <string.h>
@@ -104,6 +108,17 @@ struct fx_buffer *fx_buffer_from_alpha(const float *alpha) {
 	return NULL;
 }
 
+struct fx_buffer *fx_buffer_from_color(const struct wlr_render_color *color) {
+	struct fx_buffer *fx;
+	wl_list_for_each(fx, &fx_buffers, link) {
+		if (fx->cut && fx->buffer->WLR_PRIVATE.is_single_pixel_buffer &&
+		    color->g == (float)fx->serial / (float)UINT32_MAX) {
+			return fx;
+		}
+	}
+	return NULL;
+}
+
 static void subtract(pixman_region32_t *region, int x, int y, int size) {
 	pixman_region32_t corner;
 	pixman_region32_init_rect(&corner, x, y, (unsigned)size, (unsigned)size);
@@ -151,7 +166,10 @@ void fx_buffer_cut_corners(struct fx_buffer *fx, const pixman_region32_t *opaque
 struct shown_node {
 	struct wlr_scene_node *node;
 	pixman_region32_t visible; /* before */
-	bool black;
+	bool black, left_out, blocked;
+	bool single; /* blocked: these three as they were */
+	uint32_t color[4];
+	float opacity;
 };
 static struct wl_array shown = {0};
 
@@ -177,29 +195,60 @@ static bool set_almost_black(struct wlr_scene_node *node, bool almost) {
 	return false;
 }
 
-void fx_show_hidden(struct wlr_scene_node *node, const pixman_region32_t *region) {
-	pixman_region32_t *visible = &node->WLR_PRIVATE.visible;
+static struct shown_node *remember(struct wlr_scene_node *node) {
 	struct shown_node *entry = wl_array_add(&shown, sizeof(*entry));
 	if (entry != NULL) {
-		entry->node = node;
+		*entry = (struct shown_node){.node = node};
 		pixman_region32_init(&entry->visible);
-		pixman_region32_copy(&entry->visible, visible);
+		pixman_region32_copy(&entry->visible, &node->WLR_PRIVATE.visible);
+	}
+	return entry;
+}
+
+void fx_show_hidden(struct wlr_scene_node *node, const pixman_region32_t *region) {
+	pixman_region32_t *visible = &node->WLR_PRIVATE.visible;
+	if (remember(node) != NULL) {
 		pixman_region32_union(visible, visible, region);
-		entry->black = false;
 	}
 }
 
 void fx_show_black(struct wlr_scene_node *node) {
-	struct shown_node *entry = NULL;
-	if (set_almost_black(node, true)) {
-		entry = wl_array_add(&shown, sizeof(*entry));
-	}
+	struct shown_node *entry = set_almost_black(node, true) ? remember(node) : NULL;
 	if (entry != NULL) {
-		entry->node = node;
 		entry->black = true;
-		pixman_region32_init(&entry->visible);
-		pixman_region32_copy(&entry->visible, &node->WLR_PRIVATE.visible);
 	}
+}
+
+/* Private content must not stay because of a missing entry. */
+static struct shown_node *must_remember(struct wlr_scene_node *node) {
+	struct shown_node *entry = remember(node);
+	if (entry == NULL) {
+		abort();
+	}
+	return entry;
+}
+
+void fx_leave_out(struct wlr_scene_node *node) {
+	must_remember(node)->left_out = true;
+	node->enabled = false;
+}
+
+void fx_block_out(struct wlr_scene_buffer *buffer) {
+	if (fx_buffer_is_empty(buffer)) {
+		return;
+	}
+	struct shown_node *entry = must_remember(&buffer->node);
+	uint32_t *color = buffer->WLR_PRIVATE.single_pixel_buffer_color;
+	entry->blocked = true;
+	entry->single = buffer->WLR_PRIVATE.is_single_pixel_buffer;
+	entry->opacity = buffer->opacity;
+	memcpy(entry->color, color, sizeof(entry->color));
+	buffer->WLR_PRIVATE.is_single_pixel_buffer = true;
+	buffer->opacity = 1;
+	/* Almost black, see set_almost_black. The green tells our pass which corners to cut. */
+	const struct fx_buffer *fx = fx_buffer_from_alpha(&buffer->opacity);
+	memcpy(color, (uint32_t[4]){1, fx != NULL ? fx->serial : 0, 0, UINT32_MAX},
+	       sizeof(entry->color));
 }
 
 void fx_hide_again(void) {
@@ -210,6 +259,16 @@ void fx_hide_again(void) {
 		pixman_region32_fini(&entry->visible);
 		if (entry->black) {
 			set_almost_black(entry->node, false);
+		}
+		if (entry->left_out) {
+			entry->node->enabled = true;
+		}
+		if (entry->blocked) {
+			struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(entry->node);
+			buffer->WLR_PRIVATE.is_single_pixel_buffer = entry->single;
+			memcpy(buffer->WLR_PRIVATE.single_pixel_buffer_color, entry->color,
+			       sizeof(entry->color));
+			buffer->opacity = entry->opacity;
 		}
 	}
 	shown.size = 0;

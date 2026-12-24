@@ -15,7 +15,7 @@ struct ime_popup {
 	struct wl_list link;
 	struct wlr_box last_rectangle;
 	bool has_rectangle;
-	struct wlr_addon private_mark;
+	struct shale_private_mark private_mark;
 };
 struct shale_input_method {
 	struct shale_server *server;
@@ -55,10 +55,10 @@ bool shale_input_method_update_popups(struct shale_server *s) {
 	if (origin.surface && s->scene) {
 		wlr_scene_node_for_each_buffer(&s->scene->tree.node, find_origin, &origin);
 	}
-	bool is_private = shale_private_surface(s, origin.surface);
+	enum shale_privacy privacy = shale_private_surface(s, origin.surface);
 	struct ime_popup *entry;
 	wl_list_for_each(entry, &ime->popups, link) {
-		shale_private_mark(&entry->private_mark, &entry->tree->node, is_private);
+		shale_private_mark(&entry->private_mark, &entry->tree->node, privacy);
 		bool visible = text && origin.found && !shale_input_is_modal(s) &&
 			       entry->popup->surface->mapped;
 		changed |= entry->tree->node.enabled != visible;

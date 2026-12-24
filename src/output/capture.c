@@ -69,7 +69,7 @@ void shale_capture_answer_waiting(struct shale_server *server) {
 bool shale_toplevel_capture_create(struct shale_toplevel *toplevel) {
 	/* A persistent X11 menu XID can be temporarily dissociated from its
 	 * wl_surface. Restore its capture scene on associate, not on unlock. */
-	if (toplevel->server->session_locked || toplevel->is_private ||
+	if (toplevel->server->session_locked || toplevel->privacy != SHALE_PUBLIC ||
 	    !shale_toplevel_surface(toplevel)) {
 		return true;
 	}

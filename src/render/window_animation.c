@@ -273,7 +273,7 @@ struct shale_close_snapshot {
 	int buffer_count;
 	struct shale_close_snapshot_buffer buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
 	struct shale_animation_state anim;
-	struct wlr_addon private_mark;
+	struct shale_private_mark private_mark;
 };
 
 struct close_snapshot_capture_ctx {
@@ -359,7 +359,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	}
 	struct shale_toplevel *toplevel = source_root->data;
 	shale_private_mark(&snap->private_mark, &snap->tree->node,
-			   toplevel != NULL && toplevel->is_private);
+			   toplevel != NULL ? toplevel->privacy : SHALE_PUBLIC);
 	snap->orig_box = box_from;
 	wlr_scene_node_set_position(&snap->tree->node, box_from.x, box_from.y);
 	snap->anim = shale_animation_begin(tracks, duration_ms, curve);

@@ -677,7 +677,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the monitor, has the focus, or is fullscreen on the monitor. `off`: not even when the window asks for it. A locked session is never held |
 | `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden subspace; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
-| `capture` | boolean | `false`: the window is on the monitor, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
+| `capture` | boolean, or `"block"` | `false`: a picture of the monitor leaves the window out and shows what is behind it. `"block"`: it is black there. The monitor shows it as always; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
@@ -697,23 +697,28 @@ and animation fields.
 ### Private windows
 
 ```lua
-rule("org.keepassxc.KeePassXC", {capture = false})
+rule("org.keepassxc.KeePassXC", {capture = "block"})
 rule("firefox:*:*Private Browsing*", {capture = false})
 ```
 
-Such a window looks normal on the monitor, in the Overview and on a mirror. In each picture of a monitor
-(wlr-screencopy, ext-image-copy-capture) it is black, and so are its popups and X11 menus,
-the popup of an input method, what is dragged out of it, and its last picture while it fades out.
+Such a window looks normal on the monitor, in the Overview and on a mirror. A picture of a monitor
+(wlr-screencopy, ext-image-copy-capture) has something else in its place:
+
+- `capture = false`: what is behind it, as if the window was not there. Its border and shadow are not there either.
+- `capture = "block"`: black. Who sees the picture knows that a window is there, and how large it is.
+
+The same holds for its popups and X11 menus, the popup of an input method, what is dragged out of it, and its last
+picture while it fades out. The glass of a bar or a window beside it shows nothing of it in the picture. The monitor does
+not change. If shale cannot draw what is behind a window, the window is black.
 A capture of the window alone gets no picture, and one that runs ends when the window gets the rule.
 A mirror is black as a whole in a recording while its source shows such a window.
-
-A bar or a window with a live blur can be so close that its glass would show the private window. While a picture is
-taken, that glass has the blurred background instead, in the picture and also on the monitor.
 
 - A dialog is a window of its own and needs a rule that matches it too.
 - A title counts from the moment the program sets it, which can be after its first picture. The class has no such gap.
 - X11 programs can read each other's windows through Xwayland. Shale does not see that.
-- `shalec rule -a` takes any value, and one that is no boolean hides the window. In Lua it is an error and the
+- With `capture = false`, a window that is all behind the private one can stand still in a recording: programs do not draw
+  while nobody sees them on the monitor.
+- `shalec rule -a` takes any value, and one that is no boolean makes the window black. In Lua it is an error and the
   option is skipped, so run `shale --check-config` after an edit.
 - The title and the app ID stay in the window list. A window of the event stream says `private`, so that a bar can leave
   its title out of the picture.

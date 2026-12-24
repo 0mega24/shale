@@ -72,10 +72,13 @@ struct shale_output {
 	/* What a client that takes a picture gets while a private window is on the output. */
 	struct wlr_swapchain *private_swapchain;
 
+	struct wlr_swapchain *behind_swapchain; /* the second drawing, without these windows */
 	struct wlr_buffer *private_picture;
 	struct wlr_output_state private_state;
+	pixman_region32_t private_damage;
 	struct wlr_damage_ring private_ring; /* what each picture lacks */
-	pixman_region32_t private_region;    /* what is black in the last picture */
+	pixman_region32_t private_region;    /* where the last picture is not the frame */
+	bool private_black;		     /* and it is black there: the second drawing failed */
 	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 
@@ -354,13 +357,11 @@ void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
 void shale_private_update(struct shale_server *server);
-/* A client takes a picture of a monitor, and this blur would carry a private pixel into it. */
-bool shale_private_in_reach(struct shale_server *server, struct wlr_scene_blur *blur);
-void shale_private_finish(struct shale_server *server);
-/* The surface belongs to a private window or to a popup of it. */
-bool shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
+/* Of the window that the surface or its popup belongs to. */
+enum shale_privacy shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
 /* For a copy of a window outside its own tree. The mark ends with the node. */
-void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, bool is_private);
+void shale_private_mark(struct shale_private_mark *mark, struct wlr_scene_node *node,
+			enum shale_privacy privacy);
 
 /* text.c */
 /* "WxH", "WxH@RATE" or "WxH@RATEHz". On failure config is not changed. */
@@ -401,6 +402,8 @@ bool shale_zoom_tick(struct shale_server *server, uint32_t now);
 /* From a place on the glass to the one that shows there, both in the logical pixels of the monitor.
  */
 struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
+/* The part that shows, in the buffer of the monitor. */
+struct wlr_fbox shale_zoom_crop(struct shale_output *output);
 /* From the pixels of the scene to those of the frame that is committed now. */
 void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
 bool shale_zoom_commit(struct shale_output *output);

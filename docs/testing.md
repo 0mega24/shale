@@ -137,7 +137,8 @@ When `wayland-client` is available, Meson registers:
 - `lock`: each way in (key, binding, click, touch, pen, swipe, X11 grab, new window, layer, monitor) on the open
   session and in each state of the lock, with a picture of each monitor after it. `test/support/stage.py` moves the
   devices; `test/support/fake_input.c` adds a touch panel, a pen, a touchpad and a mouse, and `test/support/fake_libinput.c` their options;
-- `private_PART`: a window with the rule `capture=off` on the monitor and in the picture of each capture protocol.
+- `private_PART`: a window with the rule `capture=off` or `capture=block` on the monitor and in the picture of each capture
+  protocol. `private_matrix` compares whole pictures for each effect, scale and order of the windows: a new case is a new row.
   `test/support/monitor_memory.c` tells the test where the pixels are that a monitor shows;
 - `input_TABLE` for each table of `test/contract/input.py`: what each client gets from the pointer, the keyboard, a
   touch panel, a pen, a touchpad and a drag. A row is a name, the steps and the events. A new case is a new row;

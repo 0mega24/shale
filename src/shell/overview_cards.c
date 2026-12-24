@@ -355,7 +355,7 @@ void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_to
 	}
 	wl_list_insert(server->overview.cards.prev, &card->link);
 	card->window_id = toplevel->id;
-	shale_private_mark(&card->private_mark, &card->tree->node, toplevel->is_private);
+	shale_private_mark(&card->private_mark, &card->tree->node, toplevel->privacy);
 	shale_toplevel_demand(toplevel, 1);
 }
 
@@ -364,23 +364,9 @@ void shale_overview_mark_private(struct shale_server *server, struct shale_tople
 	wl_list_for_each(card, &server->overview.cards, link) {
 		if (card->window_id == toplevel->id) {
 			shale_private_mark(&card->private_mark, &card->tree->node,
-					   toplevel->is_private);
+					   toplevel->privacy);
 		}
 	}
-}
-
-/* True: the picture of the background is in use. */
-bool shale_overview_prepare_blurs(struct shale_output *output) {
-	const struct shale_overview *overview = &output->server->overview;
-	if (!overview->active) {
-		return false;
-	}
-	bool cache_used = shale_fx_blur_prepare_picture(output, overview->blur);
-	struct shale_overview_card *card;
-	wl_list_for_each(card, &overview->cards, link) {
-		cache_used |= shale_fx_blur_prepare_picture(output, card->blur);
-	}
-	return cache_used;
 }
 
 /* A ring around a box: nothing of it shows through the content of a transparent window. */

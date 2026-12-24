@@ -2,6 +2,7 @@
 /* A renderer around the GLES2 renderer of wlroots. That one draws all plain content and does the
  * formats, the timelines and the timers. This one takes our rectangles and the round windows out
  * of the frame, and draws them with draw.c. */
+#include <drm_fourcc.h>
 #include <stdlib.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/gles2.h>
@@ -25,11 +26,35 @@ struct wlr_renderer *fx_get_renderer(struct wlr_renderer *renderer) {
 }
 
 /* --- the pass */
+/* For a window that is black in a picture: as one with round corners and black content. */
+static bool add_black_buffer(struct fx_pass *pass, const struct wlr_render_rect_options *options) {
+	bool picture = pass->output != NULL && pass->output->picture && pass->renderer->ready;
+	struct fx_buffer *fx = picture ? fx_buffer_from_color(&options->color) : NULL;
+	struct wlr_texture *black =
+	    fx != NULL && options->clip != NULL
+		? wlr_texture_from_pixels(pass->renderer->inner, DRM_FORMAT_XRGB8888, 4, 1, 1,
+					  &(uint32_t){0})
+		: NULL;
+	if (black == NULL) {
+		return false;
+	}
+	fx_draw_buffer(pass, fx,
+		       &(struct wlr_render_texture_options){
+			   .texture = black,
+			   .dst_box = options->box,
+			   .clip = options->clip,
+		       });
+	wlr_texture_destroy(black);
+	return true;
+}
+
 static void pass_add_rect(struct wlr_render_pass *base,
 			  const struct wlr_render_rect_options *options) {
 	struct fx_pass *pass = wl_container_of(base, pass, base);
 	if (!fx_color_is_ours(&options->color)) {
-		wlr_render_pass_add_rect(pass->inner, options);
+		if (!add_black_buffer(pass, options)) {
+			wlr_render_pass_add_rect(pass->inner, options);
+		}
 		return;
 	}
 	struct fx_rect *fx = fx_rect_from_color(&options->color);
