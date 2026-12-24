@@ -22,8 +22,7 @@ static int failures = 0;
 static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
-	shale_monitor_profile_store_init(server);
-	wl_list_init(&server->floating.entries);
+	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->outputs);
 	shale_scratchpad_init(server);
 	shale_placement_init(server);
@@ -68,7 +67,7 @@ static void rename_workspace(struct shale_server *server, shale_id subspace, con
 
 static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_core_monitor_set_name(&server->model, server->mon, "renamed");
+	shale_monitor_set_name(&server->model, server->mon, "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
@@ -76,8 +75,8 @@ static void change_workspace(struct shale_server *server, struct shale_toplevel 
 }
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
-				       SHALE_LAYOUT_MONOCLE);
+	shale_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
+				  SHALE_LAYOUT_MONOCLE);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;

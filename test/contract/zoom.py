@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
 and the lock ends it (shale-t26a.16)."""
-import itertools
 import os
 import subprocess
 import sys
@@ -14,7 +13,8 @@ from stage import FAKES, Stage  # noqa: E402
 
 BLACK, GREY, WHITE = '000000', '808080', 'ffffff'
 MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
-SHAPES = ((1, 'normal'), (1.5, 'normal'), (1, '90'), (1.5, '270'), (1.25, '180'))
+# At the scale of each turn, rounding puts the view in the last corner a hair beside the picture
+SHAPES = ((1, 'normal'), (1.5, 'normal'), (1.3333, '90'), (1.25, '180'), (1.5, '270'))
 
 
 class Glass(Stage):
@@ -75,20 +75,10 @@ def shapes(stage):
                     got = stage.reached('a')
                     assert near(got, (10 + dx, 10 + dy)) if inside else got is None, f'{what}: the finger reached {got}'
             stage.zoom('off')
-    stage.ipc('monitor', MONITOR, '--scale', '1', '--transform', 'normal')
-    stage.measure()
-
-
-def corners(stage):
-    """The pointer in each corner of a turned monitor: rounding put the view a hair beside the picture, and wlroots stops then."""
-    for transform, scale in itertools.product(('90', '180', '270'), (1.1, 1.25, 1.3333, 1.5)):
-        stage.ipc('monitor', MONITOR, '--scale', str(scale), '--transform', transform)
-        stage.measure()
         box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == MONITOR)
         stage.zoom(3)
-        for x, y in itertools.product((0, box['width'] - 1), (0, box['height'] - 1)):
-            stage.move(x, y)
-            stage.capture()
+        stage.move(box['width'] - 1, box['height'] - 1)
+        stage.capture()  # wlroots stops at a view beside the picture
         stage.zoom('off')
     stage.ipc('monitor', MONITOR, '--scale', '1', '--transform', 'normal')
     stage.measure()
@@ -170,7 +160,9 @@ def ends(stage):
 
 def captures(stage):
     """A picture of the monitor and a mirror have the zoom, a picture of the window has not."""
-    stage.do('node a -t floating; rest; a: blink a')
+    stage.do('node a -t floating; rest')
+    x, y = stage.at('a', 0, 0)
+    stage.do(f'node a -v {200 - x} {200 - y}; rest; a: blink a')  # its edge passes the area below when the view moves
     x, y = stage.at('a', 60, 60)
     stage.move(x, y)
     stage.zoom(4)
@@ -326,7 +318,6 @@ def follows(stage):
 
 with Glass('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:
     shapes(stage)
-    corners(stage)
     if FAKES:
         captures(stage)
         moves(stage)

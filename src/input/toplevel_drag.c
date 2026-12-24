@@ -25,7 +25,8 @@ struct toplevel_drag {
 	int32_t x_offset, y_offset;
 	bool ongoing, dropped, moving, ended;
 	struct wlr_box original_box;
-	enum shale_node_state original_state;
+	enum shale_window_mode original_mode;
+	bool original_fullscreen;
 	shale_id original_subspace;
 };
 struct shale_toplevel_drags {
@@ -50,28 +51,20 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	shale_events_mark_window(top);
 	if (cancelled) {
 		shale_id subspace = entry->original_subspace;
-		if (!shale_core_subspace_find(&s->model, subspace)) {
+		if (!shale_subspace_find(&s->model, subspace)) {
 			subspace = 0; /* the config dropped it */
 		}
-		if ((entry->original_state == NODE_TILED ||
-		     entry->original_state == NODE_PSEUDO_TILED) &&
-		    subspace) {
-			if (top->floating_entry) {
-				wl_list_remove(&top->floating_entry->link);
-				free(top->floating_entry);
-				top->floating_entry = NULL;
-			}
-			top->state = entry->original_state;
-			shale_tree_reattach_toplevel_on_subspace(s, top, subspace);
+		if (subspace) {
+			shale_window_move_to_subspace(&s->model, top->id, subspace);
+		}
+		if (entry->original_mode != SHALE_WINDOW_FLOATING && subspace) {
+			shale_tree_tile_toplevel(s, top, entry->original_mode);
 		} else {
-			if (subspace && top->floating_entry) {
-				shale_placement_move(top, subspace);
-				shale_toplevel_set_visible(top, shale_toplevel_drawn(top));
-			}
-			shale_toplevel_apply_outer_box_immediate(top, entry->original_box);
-			if (entry->original_state == NODE_FULLSCREEN) {
-				shale_tree_set_fullscreen(s, top, true);
-			}
+			shale_toplevel_set_visible(top, shale_toplevel_drawn(top));
+			shale_floating_set_box(top, entry->original_box);
+		}
+		if (entry->original_fullscreen) {
+			shale_tree_set_fullscreen(s, top, true);
 		}
 		shale_refocus(s); /* the window with the focus can be hidden now */
 	} else {
@@ -94,13 +87,13 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 			continue;
 		}
 		if (!entry->moving) {
-			entry->original_state = top->state;
-			entry->original_box = top->box;
-			shale_id d = shale_toplevel_subspace(top);
-			entry->original_subspace = d;
-			if (top->state == NODE_FULLSCREEN) {
+			entry->original_mode = shale_toplevel_window(top)->mode;
+			entry->original_fullscreen = shale_toplevel_is_fullscreen(top);
+			entry->original_subspace = shale_toplevel_subspace(top);
+			if (entry->original_fullscreen) {
 				shale_tree_set_fullscreen(s, top, false);
 			}
+			entry->original_box = top->box;
 			if (!shale_tree_float_toplevel(s, top)) {
 				continue;
 			}
@@ -111,7 +104,7 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		struct wlr_box box = top->box;
 		box.x = (int)(x - entry->x_offset);
 		box.y = (int)(y - entry->y_offset);
-		shale_toplevel_apply_outer_box_immediate(top, box);
+		shale_floating_set_box(top, box);
 		shale_floating_update_subspace(top);
 		s->dnd_toplevel_tree = top->scene_tree;
 	}

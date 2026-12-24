@@ -137,7 +137,7 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct shale_server *s = top->server;
-	bool shown_scratch = top->scratchpad_entry != NULL && top->scene_tree->node.enabled &&
+	bool shown_scratch = shale_placement_is_scratch(top) && top->scene_tree->node.enabled &&
 			     !shale_toplevel_hiding(top);
 	if (s->session_locked || (shale_toplevel_subspace(top) == 0 && !shown_scratch) ||
 	    !shale_toplevel_surface(top)->mapped || !shale_toplevel_has_monitor(top)) {
@@ -253,7 +253,6 @@ void shale_toplevel_ask_dialog_size(struct shale_toplevel *toplevel) {
 
 /* A window that maps again starts from nothing. */
 static void toplevel_reset_state(struct shale_toplevel *toplevel) {
-	toplevel->state = NODE_TILED;
 	toplevel->layer = LAYER_NORMAL;
 	toplevel->flags = 0;
 	toplevel->hidden_with = 0;
@@ -298,6 +297,7 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	toplevel_reset_state(toplevel);
+	shale_toplevel_raise(toplevel);
 	shale_private_update(toplevel->server);
 	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
@@ -328,14 +328,11 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (transient) {
 		bool had_tile = toplevel->last_tiled_edges_sent != WLR_EDGE_NONE;
 		struct wlr_box box = transient_floating_box(toplevel, dest);
-		if (shale_tree_add_floating_toplevel_on_subspace(toplevel->server, toplevel, dest,
-								 box, false)) {
-			animate = false;
-			if (had_tile && toplevel->xdg_toplevel != NULL) {
-				shale_toplevel_ask_dialog_size(toplevel);
-			}
-		} else {
-			shale_tree_insert_toplevel_on_subspace(toplevel->server, toplevel, dest);
+		shale_tree_add_floating_toplevel_on_subspace(toplevel->server, toplevel, dest, box,
+							     false);
+		animate = false;
+		if (had_tile && toplevel->xdg_toplevel != NULL) {
+			shale_toplevel_ask_dialog_size(toplevel);
 		}
 	} else {
 		toplevel->opened.box = transient_floating_box(toplevel, dest);
@@ -377,7 +374,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
 	 * when a launcher gave it an activation token. */
 	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
-		      ((toplevel->flags & NODE_FLAG_HIDDEN) ||
+		      (shale_toplevel_is_hidden(toplevel) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
 	if (allow_focus && !unseen &&
 	    (owner == 0 || shale_subspace_shown(toplevel->server, owner)) &&
@@ -429,7 +426,7 @@ void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 		toplevel->server->focused_toplevel = NULL;
 	}
 
-	if (toplevel->scratchpad_entry != NULL) {
+	if (shale_placement_is_scratch(toplevel)) {
 		shale_scratchpad_remove(toplevel);
 		shale_placement_close_window(toplevel);
 	} else {

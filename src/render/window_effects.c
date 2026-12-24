@@ -16,12 +16,8 @@ void shale_opacity_set_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, v
 	shale_scene_buffer_set_opacity(buffer, ctx->opacity);
 }
 
-struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel) {
-	return shale_toplevel_subspace(toplevel) != 0 ? toplevel->box : toplevel->scratchpad_box;
-}
-
 struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel) {
-	return shale_toplevel_current_animated_box(toplevel, shale_toplevel_rest_box(toplevel));
+	return shale_toplevel_current_animated_box(toplevel, toplevel->box);
 }
 
 /* Keep effect siblings in explicit bottom-to-top order. */

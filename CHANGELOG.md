@@ -65,6 +65,10 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   capture, wire tests for each Wayland protocol, and a pixel test for blur damage.
 - CI runs the `make` gates. The source tree is formatted with clang-format.
 - Project history and the desktop setup moved to separate repositories.
+- `node -v DIR` moves a tile over the one beside it, not over a nearer one that only touches its corner. So does a drag.
+- A floating window that waits on a monitor of another size keeps the place of its middle there, not of its corner. The
+  same when its monitor gets another scale or mode.
+- A window that goes fullscreen is in front of the other windows, also when it floats.
 
 ### Removed
 
@@ -77,6 +81,11 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 - A real monitor takes a mode larger than its present one, and lights up again after `--enabled false`: by a command,
   a reload, a display tool or a plug-in.
+- A pseudo-tiled window is pseudo-tiled again after fullscreen, and the event stream says so meanwhile. A fullscreen tile
+  stays a tile when a drag of its tab is cancelled.
+- A floating terminal does not get smaller with each unplug and replug. Its box is exactly the one from before.
+- A box that a floating window gets while no monitor is connected counts from the monitor that it belongs to.
+- A monitor keeps its name and `config_for()` settings of `init.lua` when it refuses the mode from there.
 - Focus: focus after close, popup clicks, border clicks, pointer hits on monitors,
   floating focus and Qt X11 modal dialog activation loops.
 - Rendering: window frames, borders and clipping, rounded corner order, live blur damage,

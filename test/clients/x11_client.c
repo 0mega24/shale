@@ -231,6 +231,10 @@ static bool run_command(int argc, char **argv) {
 				     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
 					 XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
 				     box);
+	} else if (strcmp(argv[0], "least") == 0 && argc > 3) { /* its smallest size */
+		const uint32_t hints[18] = {
+		    1u << 4, 0, 0, 0, 0, (uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3])};
+		set_property(*w, XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 18, hints);
 	} else if (strcmp(argv[0], "grab") == 0) {
 		xcb_grab_pointer(connection, 1, (*w)->id,
 				 XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE,

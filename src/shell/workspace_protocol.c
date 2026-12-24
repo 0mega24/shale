@@ -182,7 +182,7 @@ static void committed(struct wl_listener *listener, void *data) {
 		case WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE:
 			d = from_handle(request->activate.workspace);
 			if (d) {
-				shale_subspace_focus(s, d);
+				shale_focus_subspace(s, d);
 			}
 			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_CREATE_WORKSPACE:

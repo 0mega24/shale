@@ -32,7 +32,7 @@ static void test_node_focus(void) {
 	CHECK(cmd.u.node.action_count == 1);
 	CHECK(cmd.u.node.actions[0].kind == NACT_FOCUS);
 	CHECK(cmd.u.node.actions[0].sel.ref == SEL_DIR);
-	CHECK(cmd.u.node.actions[0].sel.dir == DIR_WEST);
+	CHECK(cmd.u.node.actions[0].sel.dir == SHALE_WEST);
 }
 
 static void test_node_selector_filters(void) {
@@ -45,7 +45,7 @@ static void test_node_selector_filters(void) {
 	CHECK(cmd.u.node.target.filters[0].filt == FILT_FLOATING);
 	CHECK(cmd.u.node.target.filters[0].negate == false);
 	CHECK(cmd.u.node.actions[0].kind == NACT_STATE);
-	CHECK(cmd.u.node.actions[0].ivalue == NODE_TILED);
+	CHECK(cmd.u.node.actions[0].ivalue == SHALE_WINDOW_TILED);
 }
 
 static void test_node_negated_filter(void) {
@@ -120,7 +120,7 @@ static void test_node_presel_dir_and_insert_receptacle_flags(void) {
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.node.actions[0].kind == NACT_PRESEL_DIR);
-	CHECK(cmd.u.node.actions[0].d1 == DIR_EAST);
+	CHECK(cmd.u.node.actions[0].d1 == SHALE_EAST);
 
 	char *argv2[] = {"node", "-i"};
 	struct ipc_command cmd2;
@@ -135,7 +135,7 @@ static void test_node_split_even(void) {
 	CHECK(cmd.subject == SUBJ_NODE);
 	CHECK(cmd.u.node.target.ref == SEL_NEWEST);
 	CHECK(cmd.u.node.actions[0].kind == NACT_SPLIT);
-	CHECK(cmd.u.node.actions[0].ivalue == DIR_SOUTH);
+	CHECK(cmd.u.node.actions[0].ivalue == SHALE_SOUTH);
 	CHECK((int)cmd.u.node.actions[0].d1 == 3);
 
 	char *bad[] = {"node", "--split", "sideways", "3"};
@@ -474,7 +474,7 @@ static void test_node_move_dir_and_drop(void) {
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.node.action_count == 1);
 	CHECK(cmd.u.node.actions[0].kind == NACT_MOVE_DIR);
-	CHECK(cmd.u.node.actions[0].ivalue == DIR_WEST);
+	CHECK(cmd.u.node.actions[0].ivalue == SHALE_WEST);
 
 	char *argv2[] = {"node", "-v", "-20", "5"};
 	struct ipc_command cmd2;

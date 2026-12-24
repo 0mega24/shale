@@ -40,9 +40,8 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	int x = (int)(server->cursor->x - server->grab_x);
 	int y = (int)(server->cursor->y - server->grab_y);
 	if (shale_toplevel_subspace(toplevel) != 0) {
-		toplevel->box.x = x;
-		toplevel->box.y = y;
-		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->box);
+		shale_floating_set_box(
+		    toplevel, (struct wlr_box){x, y, toplevel->box.width, toplevel->box.height});
 		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -85,8 +84,8 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	int new_height = new_bottom - new_top;
 
 	if (shale_toplevel_subspace(toplevel) != 0) {
-		toplevel->box = (struct wlr_box){new_left, new_top, new_width, new_height};
-		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->box);
+		shale_floating_set_box(toplevel,
+				       (struct wlr_box){new_left, new_top, new_width, new_height});
 		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -115,14 +114,14 @@ static void process_tiled_resize(struct shale_server *server) {
 	}
 	for (int i = 0; i < 2; i++) {
 		shale_id edge = resize->splits[i] != 0
-				    ? shale_core_node_find_edge(&server->model, window->node,
-								resize->sides[i], resize->splits[i])
+				    ? shale_node_find_edge(&server->model, window->node,
+							   resize->sides[i], resize->splits[i])
 				    : 0;
 		if (edge != 0) {
 			double pointer = i == 0 ? server->cursor->x : server->cursor->y;
 			int target = (int)lround(pointer + resize->offsets[i]);
-			shale_core_node_move_edge(&server->model, edge,
-						  target - edge_position(i, &server->model, edge));
+			shale_node_move_edge(&server->model, edge,
+					     target - edge_position(i, &server->model, edge));
 		}
 	}
 	struct shale_toplevel *toplevel = shale_placement_window(server, resize->window);
@@ -198,8 +197,7 @@ void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel 
 void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial) {
 	struct shale_server *server = toplevel->server;
-	if (client->seat == server->seat && shale_toplevel_subspace(toplevel) != 0 &&
-	    toplevel->state == NODE_FLOATING &&
+	if (client->seat == server->seat && shale_toplevel_is_floating(toplevel) &&
 	    shale_input_claim_press(server, shale_toplevel_surface(toplevel), serial)) {
 		begin_interactive(mode, toplevel, edges);
 	}
@@ -219,13 +217,12 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges) {
 	struct shale_tiled_resize resize = {.window = toplevel->id,
 					    .monitor = window_monitor(server, toplevel->id)};
 	for (size_t i = 0; i < sizeof(sides) / sizeof(sides[0]); i++) {
-		shale_id id =
-		    edges & sides[i].edge
-			? shale_core_node_find_edge(&server->model, cell, sides[i].side, 0)
-			: 0;
+		shale_id id = edges & sides[i].edge
+				  ? shale_node_find_edge(&server->model, cell, sides[i].side, 0)
+				  : 0;
 		if (id != 0) {
 			int axis = sides[i].axis;
-			resize.splits[axis] = shale_core_node_find(&server->model, id)->parent;
+			resize.splits[axis] = shale_node_find(&server->model, id)->parent;
 			resize.sides[axis] = sides[i].side;
 			resize.offsets[axis] = edge_position(axis, &server->model, id) -
 					       (axis == 0 ? server->cursor->x : server->cursor->y);

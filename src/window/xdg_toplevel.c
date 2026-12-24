@@ -51,36 +51,23 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		return;
 	}
 	int bw = shale_toplevel_border_width(toplevel);
-	int want_w = current.width + bw * 2;
-	int want_h = current.height + bw * 2;
-	if (want_w == toplevel->box.width && want_h == toplevel->box.height) {
+	struct shale_isize want = {current.width + bw * 2, current.height + bw * 2};
+	if (want.width == toplevel->box.width && want.height == toplevel->box.height) {
 		return;
 	}
-	int cx = toplevel->box.x + toplevel->box.width / 2;
-	int cy = toplevel->box.y + toplevel->box.height / 2;
-	struct wlr_box box = {
-	    .x = cx - want_w / 2,
-	    .y = cy - want_h / 2,
-	    .width = want_w,
-	    .height = want_h,
-	};
-	/* A window that grows itself gets the limit of its map: the buttons of a dialog are often
-	 * at its edges. A window that the user made larger stays so. */
-	struct wlr_box bounds =
-	    shale_subspace_layout_rect(toplevel->server, shale_toplevel_subspace(toplevel));
-	if (bounds.width > 0 && ((want_w > bounds.width && want_w > toplevel->box.width) ||
-				 (want_h > bounds.height && want_h > toplevel->box.height))) {
-		box = fit_box_to_bounds(box, bounds);
-		if (wlr_box_equal(&box, &toplevel->box)) {
-			/* Ask once; a client that cannot be so small answers with the same size. */
-			wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
-			return;
-		}
+	struct wlr_box box = shale_placement_resize(toplevel, toplevel->box, want);
+	if (wlr_box_equal(&box, &toplevel->box)) {
+		/* Ask once; a client that cannot be so small answers with the same size. */
+		wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
+		return;
+	}
+	if (answers) {
+		toplevel->rounded.asked = toplevel->answer.asked;
+		toplevel->rounded.got = current;
+	} else {
+		shale_placement_take_size(toplevel, box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
-	if (answers && toplevel->floating_entry != NULL) {
-		toplevel->floating_entry->answered = toplevel->box;
-	}
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
@@ -111,8 +98,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		shale_toplevel_configure_first(toplevel);
-	} else if (shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FLOATING &&
-		   !toplevel->maximized) {
+	} else if (shale_toplevel_is_floating(toplevel) && !toplevel->maximized) {
 		resync_floating_box_to_surface_size(toplevel,
 						    answers); /* before content_committed */
 	}
@@ -150,16 +136,15 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 		top->parent.id = parent != NULL ? parent->id : 0;
 	}
 	shale_placement_tell_parent(top);
-	if (top->xdg_toplevel->parent != NULL && shale_toplevel_subspace(top) != 0 &&
-	    top->state == NODE_TILED && !wlr_box_empty(&top->opened.box) &&
-	    wlr_box_equal(&top->box, &top->opened.tile) &&
+	if (top->xdg_toplevel->parent != NULL && shale_toplevel_is_tiled(top) &&
+	    !wlr_box_empty(&top->opened.box) && wlr_box_equal(&top->box, &top->opened.tile) &&
 	    (server->user_actions == 0 ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
 		shale_id d = shale_toplevel_subspace(top);
 		struct wlr_box box =
 		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(server, d));
 		shale_tree_float_toplevel(server, top);
-		shale_toplevel_apply_outer_box_immediate(top, box);
+		shale_floating_set_box(top, box);
 		shale_toplevel_ask_dialog_size(top);
 		shale_border_update(top, shale_toplevel_is_focused(server, top));
 	}

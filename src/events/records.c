@@ -99,7 +99,7 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		struct shale_monitor_record *r = shale_records_add(now, m);
 		r->identity = shale_monitor_identity(server, m);
 		r->connector = shale_monitor_connector(server, m);
-		r->name = shale_monitor_name(server, m);
+		r->name = shale_monitor_label(server, m);
 		r->connected = shale_monitor_live(server, m);
 		r->on = output != NULL && output->wlr_output->enabled;
 		r->primary = m == primary;
@@ -130,9 +130,9 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 
 /* 0: the first one. */
 static shale_id next_in_config(const struct shale_server *server, shale_id after) {
-	const struct shale_core_subspace *last = shale_core_subspace_find(&server->model, after);
-	const struct shale_core_subspace *next = NULL;
-	shale_for_each(struct shale_core_subspace, subspace, &server->model.subspaces) {
+	const struct shale_subspace *last = shale_subspace_find(&server->model, after);
+	const struct shale_subspace *next = NULL;
+	shale_for_each(struct shale_subspace, subspace, &server->model.subspaces) {
 		if ((last == NULL || subspace->order > last->order) &&
 		    (next == NULL || subspace->order < next->order)) {
 			next = subspace;
@@ -181,23 +181,10 @@ static void collect_subspaces(struct shale_server *server, const struct shale_re
 	collect_subspaces_on(server, 0, now);
 }
 
-static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplevel) {
-	switch (toplevel->state) {
-	case NODE_TILED:
-		return SHALE_MODE_TILED;
-	case NODE_PSEUDO_TILED:
-		return SHALE_MODE_PSEUDO_TILED;
-	case NODE_FLOATING:
-		return SHALE_MODE_FLOATING;
-	case NODE_FULLSCREEN: /* the one that it returns to */
-		return toplevel->fullscreen_from_tiled ? SHALE_MODE_TILED : SHALE_MODE_FLOATING;
-	}
-	return SHALE_MODE_TILED;
-}
-
 bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_window_record *r) {
+	const struct shale_window *window = shale_toplevel_window(toplevel);
 	shale_id d = shale_toplevel_subspace(toplevel);
-	if (d == 0 && toplevel->scratchpad_entry == NULL) {
+	if (window == NULL) {
 		return false; /* not mapped */
 	}
 	memset(r, 0, sizeof(*r)); /* records are compared as bytes, so no padding may differ */
@@ -211,19 +198,17 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->maximized = toplevel->maximized;
 	r->visible = shale_toplevel_is_visible(toplevel);
 	r->layer = toplevel->layer;
-	r->flags = toplevel->flags;
+	r->flags = shale_toplevel_flags(toplevel);
 	r->private = toplevel->privacy != SHALE_PUBLIC;
+	r->mode = window->mode;
+	r->fullscreen = window->fullscreen != 0;
+	r->box = toplevel->box;
 	if (d == 0) {
-		r->mode = SHALE_MODE_SCRATCH;
-		r->box = toplevel->scratchpad_box;
 		return true;
 	}
 	r->subspace = d;
 	r->monitor =
 	    live_monitor(toplevel->server, shale_toplevel_monitor(toplevel->server, toplevel));
-	r->mode = mode_of(toplevel);
-	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
-	r->box = toplevel->box;
 	return true;
 }
 
@@ -245,8 +230,7 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	struct shale_focus_record *r = shale_records_add(now, 1);
 	const struct shale_toplevel *toplevel = server->focused_toplevel;
 	/* An X11 menu can have the focus, and is no window. */
-	if (toplevel != NULL &&
-	    (shale_toplevel_subspace(toplevel) != 0 || toplevel->scratchpad_entry != NULL)) {
+	if (toplevel != NULL) {
 		r->window = toplevel->id;
 	}
 	r->monitor = live_monitor(server, server->mon);
@@ -316,10 +300,10 @@ static void collect_overview(struct shale_server *server, const struct shale_rec
 }
 
 static const struct ipc_name modes[] = {
-    {SHALE_MODE_TILED, "tiled"},
-    {SHALE_MODE_PSEUDO_TILED, "pseudo_tiled"},
-    {SHALE_MODE_FLOATING, "floating"},
-    {SHALE_MODE_SCRATCH, "scratch"},
+    {SHALE_WINDOW_TILED, "tiled"},
+    {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
+    {SHALE_WINDOW_FLOATING, "floating"},
+    {SHALE_WINDOW_SCRATCH, "scratch"},
     {0, NULL},
 };
 

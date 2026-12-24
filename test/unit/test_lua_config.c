@@ -53,11 +53,9 @@ static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->outputs);
-	wl_list_init(&server->floating.entries);
 	server->wl_display = wl_display_create();
 	shale_config_init(server);
 	shale_anim_profile_store_init(server);
-	shale_monitor_profile_store_init(server);
 	wl_list_init(&server->autostart_commands);
 	shale_rule_init(server);
 	shale_bindings_init(server);
@@ -72,7 +70,6 @@ static void teardown_server(struct shale_server *server) {
 	shale_bindings_finish(server);
 	shale_idle_finish(server);
 	shale_rule_remove_all(server);
-	shale_monitor_profile_store_clear(server);
 	shale_anim_profile_store_finish(server);
 	shale_config_finish(server);
 	wl_display_destroy(server->wl_display);

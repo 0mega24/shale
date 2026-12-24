@@ -101,7 +101,7 @@ static const struct test_case CASES[] = {
      "monocle; next-box 0,0 1000x600; tree; empty wait; next-box 500,300 500x300",
      "primary 1: a 0,0 500x600, *b 500,0 500x300, +500,300 500x300"},
 
-    /* resize, rotate, flip, balance, equalize */
+    /* resize, flip, balance, equalize */
     {"a ratio is the share of that window", "one", "open a; open b; ratio b 0.3",
      "primary 1: a 0,0 700x600, *b 700,0 300x600"},
     {"in the split that shows", "one", "open a; open b; open c; float c; ratio b 0.3; tile c",
@@ -123,14 +123,10 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 880x600, *b 880,0 120x600"},
     {"a side at the monitor edge does not move", "one", "open a; open b; refused resize a west 20",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"rotate by 90 turns clockwise", "one", "open a; open b; resize a east -200; rotate 90",
-     "primary 1: a 0,0 1000x180, *b 0,180 1000x420"},
-    {"rotate by 270 turns back", "one",
-     "open a; open b; open c; resize a east -200; rotate 90; rotate 270",
-     "primary 1: a 0,0 300x600, b 300,0 700x300, *c 300,300 700x300"},
-    {"rotate takes the preselection along", "one",
-     "open a; preselect a west 0.3; rotate 90; open b",
-     "primary 1: a 0,180 1000x420, *b 0,0 1000x180"},
+    {"on its way it meets the window beside it, not a nearer one that only touches its corner",
+     "one", "open a; open b; focus a; open c; open d; focus b; open e; move-toward b west",
+     "primary 1: a 0,0 250x300, b 250,0 250x300, c 0,300 250x300, d 250,300 250x300, *e 500,0 "
+     "500x600"},
     {"flip at the vertical axis", "one", "open a; open b; resize a east -200; flip vertical",
      "primary 1: a 700,0 300x600, *b 0,0 700x600"},
     {"flip at the other axis changes nothing here", "one", "open a; open b; flip horizontal",
@@ -147,8 +143,6 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, *c 500,0 500x600"},
     {"in proportion", "one", "open a; split a east 3; open b; open c; ratio a 0.5; close c",
      "primary 1: a 0,0 667x600, *b 667,0 333x600"},
-    {"also of an empty cell", "one", "open a; split a east 3; remove e1",
-     "primary 1: *a 0,0 500x600, +500,0 500x600"},
     {"a resize moves one boundary", "one",
      "open a; split a east 3; open b; open c; resize a east 100",
      "primary 1: a 0,0 433x600, b 433,0 234x600, *c 667,0 333x600"},
@@ -188,9 +182,6 @@ static const struct test_case CASES[] = {
     {"a flip turns all of them around", "one",
      "open a; split a east 3; open b; open c; ratio a 0.5; flip vertical",
      "primary 1: a 500,0 500x600, b 250,0 250x600, *c 0,0 250x600"},
-    {"and a rotate takes them along", "one",
-     "open a; split a east 3; open b; open c; ratio a 0.5; rotate 270",
-     "primary 1: a 0,300 1000x300, b 0,150 1000x150, *c 0,0 1000x150"},
     {"windows go round all of them", "one",
      "open a; split a east 3; open b; open c; ratio a 0.5; circulate forward",
      "primary 1: a 500,0 250x600, b 750,0 250x600, *c 0,0 500x600"},
@@ -262,7 +253,7 @@ static const struct test_case CASES[] = {
      "secondary; close a; plug secondary",
      "primary 4; secondary 4: b 1000,0 667x600, c 1667,0 333x600; reference 4"},
 
-    /* swap, rotate windows, move, direction */
+    /* swap, circulate, move, direction */
     {"swap", "one", "open a; open b; open c; swap a c",
      "primary 1: a 500,300 500x300, b 500,0 500x300, *c 0,0 500x600"},
     {"swap with a window on another monitor", "desktop",
@@ -320,14 +311,6 @@ static const struct test_case CASES[] = {
      "primary 4: a 0,0 500x600, *b 500,0 250x600, c 750,0 250x600; reference 4"},
     {"move at the last edge", "one", "open a; refused move-toward a east",
      "primary 1: *a 0,0 1000x600"},
-    {"focus by direction prefers a shared edge", "one",
-     "open a; open b; open c; focus a; look east",
-     "primary 1: a 0,0 500x600, *b 500,0 500x300, c 500,300 500x300"},
-    {"focus by direction stays on the monitor", "desktop",
-     "show 4; open a; open b 4/secondary; refused look east; look-across east",
-     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
-    {"focus the next window, around the end", "one", "open a; open b; open c; next; next",
-     "primary 1: a 0,0 500x600, *b 500,0 500x300, c 500,300 500x300"},
 
     /* parts: what the user sees of the tree. "+a" is the space that a preselects */
     {"the space is on its side of the window", "one",
@@ -418,7 +401,10 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
     {"a floating box is scaled to a smaller monitor", "desktop",
      "show 4; open a; float a; box a 500,300 400x200; send a 4/reference",
-     "primary 4; secondary 4; reference 4: *a 2100,200 400x200"},
+     "primary 4; secondary 4; reference 4: *a 2100,166 400x200"},
+    {"one in the middle stays there", "any",
+     "open a - float; box a 350,200 300x200; plug reference; unplug primary",
+     "reference 1: *a 2100,100 300x200"},
     {"also the box that it has after fullscreen", "desktop",
      "show 4; open a; float a; box a 700,400 300x200; fullscreen a; send a 4/reference; fullscreen "
      "a off",
@@ -432,18 +418,6 @@ static const struct test_case CASES[] = {
      "primary 1: a 300,0 700x600, b 250,120 500x360, *c 0,0 300x600"},
 
     /* dialogs */
-    {"a dialog opens in the middle of its parent", "one",
-     "open a; open b; focus a; open d - float of-a; center d 200x100",
-     "primary 1: a 0,0 500x600, b 500,0 500x600, *d 150,250 200x100"},
-    {"and all of it is on the monitor", "one",
-     "open a; open b; focus a; open d - float of-a; center d 800x100",
-     "primary 1: a 0,0 500x600, b 500,0 500x600, *d 0,250 800x100"},
-    {"one that is larger shows its top left corner", "one",
-     "open a; open d - float of-a; center d 1200x100",
-     "primary 1: a 0,0 1000x600, *d 0,250 1000x100"},
-    {"without a parent it is in the middle of the monitor", "one",
-     "open a; open b; open d - float; center d 200x100",
-     "primary 1: a 0,0 500x600, b 500,0 500x600, *d 400,250 200x100"},
     {"it is above its fullscreen parent, with the focus", "one",
      "open a; fullscreen a; open d - float of-a", "primary 1: a 0,0 1000x600, *d 250,120 500x360"},
     {"also the dialog of a dialog", "one",
@@ -475,7 +449,7 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 1000x600, *e 250,120 500x360"},
     {"unplug and replug", "desktop",
      "show 4; open a 4/secondary; focus a; fullscreen a; open d - float of-a; "
-     "center d 200x100; unplug secondary; plug secondary",
+     "box d 1400,250 200x100; unplug secondary; plug secondary",
      "primary 4; secondary 4: a 1000,0 1000x600, *d 1400,250 200x100; reference 4"},
 
     /* hidden windows, and windows that leave the focus */
@@ -558,7 +532,6 @@ static const struct test_case CASES[] = {
      "primary 1: *a 0,0 500x600, b 500,300 500x300, +500,0 500x300"},
     {"it can start to wait", "one", "open a; empty stay; wait e1; open b",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"it can go", "one", "open a; empty stay; remove e1", "primary 1: *a 0,0 1000x600"},
     {"a swap leaves it behind", "one", "open a; open b; empty stay a; swap b e1",
      "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
     {"windows go round through it", "one", "open a; empty stay; open b; circulate forward",
@@ -568,8 +541,8 @@ static const struct test_case CASES[] = {
     {"but not in a preselected space", "small",
      "open a; empty stay; empty stay; preselect a east 0.5; empty stay",
      "primary 1: *a 0,0 50x100, -50,0 50x100, -0,100 100x100, -100,0 100x200"},
-    {"rotate and flip take it along", "one", "open a; empty stay; rotate 90; flip horizontal",
-     "primary 1: *a 0,300 1000x300, -0,0 1000x300"},
+    {"a flip takes it along", "one", "open a; empty stay; flip vertical",
+     "primary 1: *a 500,0 500x600, -0,0 500x600"},
     {"balance counts it", "one", "open a; empty stay; resize a east 200; balance",
      "primary 1: *a 0,0 500x600, -500,0 500x600"},
     {"a window goes beside it, on its longer side", "one",
@@ -589,9 +562,9 @@ static const struct test_case CASES[] = {
     {"a cancelled one is gone", "one",
      "empty stay; refused preselect e1 cancel; preselect e1 west 0.3; preselect e1 cancel; open a",
      "primary 1: *a 0,0 1000x600"},
-    {"rotate and flip turn its preselection", "one",
-     "empty stay; preselect e1 west 0.3; rotate 90; flip horizontal; open a",
-     "primary 1: *a 0,420 1000x180, -0,0 1000x420"},
+    {"a flip turns its preselection", "one",
+     "empty stay; preselect e1 west 0.3; flip vertical; open a",
+     "primary 1: *a 700,0 300x600, -0,0 700x600"},
     {"beside it needs room too", "small",
      "open a; empty stay; empty stay; refused next-to a e1; next-to a e2",
      "primary 1: *a 100,100 100x100, -0,0 100x200, -100,0 100x100"},
@@ -609,6 +582,9 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,30 500x570, *b 500,30 500x570"},
     {"it returns to its floating box", "one",
      "open a; float a; box a 100,100 300x200; fullscreen a; fullscreen a off",
+     "primary 1: *a 100,100 300x200"},
+    {"also to one that it got meanwhile", "one",
+     "open a; float a; fullscreen a; box a 100,100 300x200; fullscreen a off",
      "primary 1: *a 100,100 300x200"},
     {"another mode ends it", "one", "open a; fullscreen a; float a",
      "primary 1: *a 250,120 500x360"},
@@ -643,10 +619,8 @@ static const struct test_case CASES[] = {
      "show 4; monitor secondary; monocle; monitor primary; open a 4/secondary tile behind; "
      "open b 4/secondary tile behind; choose a",
      "primary 4; secondary 4: a 1000,0 1000x600; reference 4; hidden b"},
-    {"next goes through the hidden ones", "one", "open a; open b; open c; monocle; next",
-     "primary 1: *a 0,0 1000x600; hidden b c"},
     {"the tree comes back with its splits", "one",
-     "open a; open b; resize a east 100; monocle; next; tree",
+     "open a; open b; resize a east 100; monocle; focus a; tree",
      "primary 1: *a 0,0 600x600, b 600,0 400x600"},
     {"a full tree takes one more window in monocle", "small",
      "open a; open b; open c; open d; monocle; open e",
@@ -731,6 +705,14 @@ static const struct test_case CASES[] = {
     {"a tile that was sticky returns to its place", "one",
      "open a; open b; sticky a; show 2; show 1; sticky a off; tile a",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"fullscreen pauses it", "one", "open a; sticky a; fullscreen a; seen a 1/primary; show 2",
+     "primary 2; hidden a"},
+    {"after the scratchpad it is a tile that stays", "one",
+     "open a; sticky a; scratch a; tile a; show 2; seen a 1/primary", "primary 2; hidden a"},
+    {"it stays a tile when the user ends sticky there", "one",
+     "open a; sticky a; scratch a; tile a; sticky a off", "primary 1: *a 0,0 1000x600"},
+    {"and sticky again once it floats", "one",
+     "open a; sticky a; scratch a; tile a; float a; show 2", "primary 2: *a 250,120 500x360"},
     {"it follows its subspace on an unplug", "desktop",
      "show 6; open a; sticky a; show 4; unplug secondary",
      "primary 4: *a 250,120 500x360; reference 4"},
@@ -829,15 +811,36 @@ static const struct test_case MONITOR_CASES[] = {
     {"also one that hangs over the edge", "any",
      "open a - float; box a -50,100 300x200; plug reference; unplug primary; plug primary",
      "primary 1: *a -50,100 300x200; reference -"},
+    {"also after two times, with odd numbers", "any",
+     "open a - float; box a 701,399 301x199; plug reference; unplug primary; plug primary; "
+     "unplug primary; plug primary",
+     "primary 1: *a 701,399 301x199; reference -"},
+    {"one that is too large for the smaller monitor is all of it", "any",
+     "open a - float; box a 101,51 801x501; plug reference; unplug primary",
+     "reference 1: *a 2000,0 500x400"},
+    {"and has its old size after the return", "any",
+     "open a - float; box a 101,51 801x501; plug reference; unplug primary; plug primary; unplug "
+     "primary; plug primary",
+     "primary 1: *a 101,51 801x501; reference -"},
+    {"a size that the client takes meanwhile is its own at home, around the same middle", "any",
+     "open a - float; box a 700,400 300x200; plug reference; unplug primary; size a 100x120; "
+     "plug primary",
+     "primary 1: *a 800,440 100x120; reference -"},
+    {"on the smaller monitor its middle stays too", "any",
+     "open a - float; box a 350,200 300x200; plug reference; unplug primary; size a 100x120",
+     "reference 1: *a 2200,140 100x120"},
+    {"a box that it gets while no monitor is here is on its own one", "one",
+     "open a - float; box a 100,100 300x200; unplug primary; box a 200,110 300x200; plug primary",
+     "primary 1: *a 200,110 300x200"},
     {"but a box that the user gives it meanwhile goes home with it, with the same share", "any",
      "open a - float; box a 700,400 300x200; plug reference; unplug primary; box a 2050,100 "
      "300x200; plug primary",
-     "primary 1: *a 100,150 300x200; reference -"},
+     "primary 1: *a 250,200 300x200; reference -"},
     {"a floating window that the user moves on has the same share there, and after a replug",
      "desktop",
      "show 4; open a 4/reference float; box a 2250,100 100x100; unplug reference; send a "
      "4/secondary; unplug secondary; plug secondary",
-     "primary 4; secondary 4: *a 1500,150 100x100"},
+     "primary 4; secondary 4: *a 1550,175 100x100"},
 
     /* that monitor shows the same workspace: both subspaces share it */
     {"a subspace moves whole and shares the monitor", "desktop",
@@ -868,7 +871,7 @@ static const struct test_case MONITOR_CASES[] = {
     {"a floating one that it gives to the monitor stays there with its share", "desktop",
      "show 4; open a 4/reference float; box a 2250,100 100x100; unplug reference; swap-subspaces "
      "4/primary 4/reference; plug reference",
-     "primary 4: *a 500,150 100x100; secondary 4; reference 4"},
+     "primary 4: *a 550,175 100x100; secondary 4; reference 4"},
     {"a user who goes to an empty one opens a window there", "desktop",
      "show 4; open a; unplug secondary; go 4/secondary; open b; plug secondary",
      "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
@@ -1143,7 +1146,7 @@ static struct shale_display display_for(const char *name) {
 }
 
 static shale_id monitor_named(const struct shale_model *model, const char *name) {
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (strcmp(monitor->key, name) == 0) {
 			return monitor->id;
 		}
@@ -1167,11 +1170,10 @@ static shale_id subspace_named(const struct shale_model *model, const char *path
 	if (slash == NULL) {
 		return 0;
 	}
-	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_workspace *workspace =
 		    shale_workspace_find(model, subspace->workspace);
-		const struct shale_core_monitor *own =
-		    shale_core_monitor_find(model, subspace->own_monitor);
+		const struct shale_monitor *own = shale_monitor_find(model, subspace->own_monitor);
 		const char *best = own != NULL ? own->key : subspace->preferences[0];
 		if (workspace != NULL &&
 		    strncmp(workspace->name, path, (size_t)(slash - path)) == 0 &&
@@ -1193,7 +1195,7 @@ static shale_id window_named(const struct world *world, const char *name) {
 
 /* "e2" is the second empty cell below the node, in tree order. */
 static shale_id find_empty(const struct shale_model *model, shale_id id, int *number) {
-	const struct shale_core_node *node = shale_core_node_find(model, id);
+	const struct shale_node *node = shale_node_find(model, id);
 	if (node == NULL || node->window != 0) {
 		return 0;
 	}
@@ -1229,7 +1231,7 @@ static shale_id part_named(const struct world *world, shale_id root, const char 
 
 static void append_part(const struct world *world, struct shale_part part, char *text,
 			size_t size) {
-	const struct shale_core_node *cell = shale_core_node_find(&world->model, part.node);
+	const struct shale_node *cell = shale_node_find(&world->model, part.node);
 	const char *name = "e";
 	for (int i = 0; i < world->window_count; i++) {
 		if (cell != NULL && world->windows[i] == cell->window) {
@@ -1242,8 +1244,8 @@ static void append_part(const struct world *world, struct shale_part part, char 
 }
 
 static bool plug(struct shale_model *model, struct shale_display display, const char *name) {
-	shale_id id = shale_core_monitor_connect(model, display);
-	return id != 0 && shale_core_monitor_set_key(model, id, name);
+	shale_id id = shale_monitor_connect(model, display);
+	return id != 0 && shale_monitor_set_key(model, id, name);
 }
 
 /* "4.b:secondary,primary" is a line with the key "4.b" for workspace 4. "2=9:primary" has the key 2
@@ -1251,7 +1253,7 @@ static bool plug(struct shale_model *model, struct shale_display display, const 
 static bool configure(struct shale_model *model, const char *name) {
 	enum { LINES_MAX = 32 };
 	char text[512], workspaces[LINES_MAX][8];
-	struct shale_core_subspace_rule rules[LINES_MAX] = {0};
+	struct shale_subspace_rule rules[LINES_MAX] = {0};
 	uint32_t count = 0;
 	for (size_t i = 0; i < sizeof(CONFIGS) / sizeof(CONFIGS[0]); i++) {
 		if (strcmp(CONFIGS[i].name, name) == 0) {
@@ -1268,7 +1270,7 @@ static bool configure(struct shale_model *model, const char *name) {
 	for (char *line = strtok_r(text, " ", &rest); line != NULL;
 	     line = strtok_r(NULL, " ", &rest)) {
 		char *names = strchr(line, ':');
-		struct shale_core_subspace_rule *rule = &rules[count];
+		struct shale_subspace_rule *rule = &rules[count];
 		*names++ = '\0';
 		char *workspace = strchr(line, '=');
 		if (workspace != NULL) {
@@ -1356,7 +1358,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 	shale_id window = window_named(world, words[1]);
 	shale_id other = window_named(world, words[2]);
 	shale_id focused = model->now.focus_subspace;
-	struct shale_core_subspace *subspace = shale_core_subspace_find(model, focused);
+	struct shale_subspace *subspace = shale_subspace_find(model, focused);
 	shale_id root = subspace != NULL ? subspace->root : 0;
 
 	const char *cell_name = window != 0 ? words[2] : words[1];
@@ -1368,19 +1370,16 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "empty") == 0) {
 		owner = shale_window_find(model, other);
 		shale_id beside = owner != NULL ? owner->node : 0;
-		return shale_core_subspace_insert_empty_cell(model, focused, beside,
-							     words[1][0] == 'w') != 0;
+		return shale_subspace_insert_empty_cell(model, focused, beside,
+							words[1][0] == 'w') != 0;
 	}
 	if (strcmp(verb, "split") == 0) {
-		return shale_core_node_split_even(model, part_named(world, root, words[1]),
-						  direction_of(words[2]),
-						  (int)strtol(words[3], NULL, 10));
+		return shale_node_split_even(model, part_named(world, root, words[1]),
+					     direction_of(words[2]),
+					     (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "wait") == 0) {
-		return shale_core_node_set_waiting(model, empty, true);
-	}
-	if (strcmp(verb, "remove") == 0) {
-		return shale_core_node_remove_empty(model, empty);
+		return shale_node_set_waiting(model, empty, true);
 	}
 	if (strcmp(verb, "open") == 0) {
 		struct shale_opening opening = {.subspace = subspace_named(model, words[2]),
@@ -1404,40 +1403,30 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "focus") == 0) {
 		return shale_window_focus(model, window);
 	}
-	if (strcmp(verb, "look") == 0) {
-		return shale_window_focus_toward(model, direction_of(words[1]), false);
-	}
-	if (strcmp(verb, "look-across") == 0) {
-		return shale_window_focus_toward(model, direction_of(words[1]), true);
-	}
-	if (strcmp(verb, "next") == 0) {
-		return shale_window_focus_next(model, true);
-	}
 	if (strcmp(verb, "preselect") == 0) {
 		if (strcmp(words[2], "cancel") == 0) {
-			return shale_core_node_cancel_preselect(model, cell != 0 ? cell : empty);
+			return shale_node_cancel_preselect(model, cell != 0 ? cell : empty);
 		}
-		return shale_core_node_preselect(model, cell != 0 ? cell : empty,
-						 direction_of(words[2]), strtod(words[3], NULL));
+		return shale_node_preselect(model, cell != 0 ? cell : empty, direction_of(words[2]),
+					    strtod(words[3], NULL));
 	}
 	if (strcmp(verb, "resize") == 0) {
-		return shale_core_node_move_edge(
-		    model,
-		    shale_core_node_find_edge(model, cell != 0 ? cell : empty,
-					      direction_of(words[2]), 0),
-		    (int)strtol(words[3], NULL, 10));
+		return shale_node_move_edge(model,
+					    shale_node_find_edge(model, cell != 0 ? cell : empty,
+								 direction_of(words[2]), 0),
+					    (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "ratio") == 0) {
-		return shale_core_node_set_ratio(model, part_named(world, root, words[1]),
-						 strtod(words[2], NULL));
+		return shale_node_set_ratio(model, part_named(world, root, words[1]),
+					    strtod(words[2], NULL));
 	}
 	if (strcmp(verb, "choose") == 0) {
-		return shale_core_node_choose(model, part_named(world, root, words[1]));
+		return shale_node_choose(model, part_named(world, root, words[1]));
 	}
 	if (strcmp(verb, "parts") == 0) { /* the leaves, in order */
 		char text[64] = "";
 		struct shale_part part = {0};
-		while ((part = shale_core_subspace_next_part(model, focused, part.id)).id != 0) {
+		while ((part = shale_subspace_next_part(model, focused, part.id)).id != 0) {
 			bool found = shale_part_find(model, part.id).kind == part.kind;
 			append_part(world, found ? part : (struct shale_part){0}, text,
 				    sizeof(text));
@@ -1446,24 +1435,23 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "chosen") == 0) {
 		char text[64] = "";
-		append_part(world, shale_core_subspace_find_chosen(model, focused), text,
-			    sizeof(text));
+		append_part(world, shale_subspace_find_chosen(model, focused), text, sizeof(text));
 		return strcmp(text, words[1]) == 0;
 	}
 	if (strcmp(verb, "flip-at") == 0) {
-		return shale_core_node_flip(model, part_named(world, root, words[1]),
-					    words[2][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+		return shale_node_flip(model, part_named(world, root, words[1]),
+				       words[2][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 	}
 	if (subspace != NULL && strcmp(verb, "minimum") == 0) {
-		struct shale_core_subspace_settings settings = subspace->settings;
+		struct shale_subspace_settings settings = subspace->settings;
 		sscanf(words[1], "%dx%d", &settings.min_width, &settings.min_height);
 		sscanf(words[2], "%lfx%lf", &settings.min_width_ratio, &settings.min_height_ratio);
-		return shale_core_subspace_set_settings(model, focused, settings);
+		return shale_subspace_set_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "next-box") == 0) {
 		struct shale_box box;
 		char text[32] = "floats";
-		if (shale_core_subspace_find_next_box(model, focused, &box)) {
+		if (shale_subspace_find_next_box(model, focused, &box)) {
 			snprintf(text, sizeof(text), "%d,%d %dx%d", box.x, box.y, box.width,
 				 box.height);
 		}
@@ -1472,34 +1460,28 @@ static bool run_words(struct world *world, char words[5][16]) {
 			 words[2]);
 		return strcmp(text, want) == 0;
 	}
-	if (strcmp(verb, "rotate") == 0) {
-		return shale_core_node_rotate(model, root, (int)strtol(words[1], NULL, 10));
-	}
 	if (strcmp(verb, "flip") == 0) {
-		return shale_core_node_flip(model, root,
-					    words[1][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+		return shale_node_flip(model, root,
+				       words[1][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 	}
 	if (strcmp(verb, "balance") == 0) {
-		return shale_core_node_balance(
+		return shale_node_balance(
 		    model, words[1][0] != 0 ? part_named(world, root, words[1]) : root);
 	}
 	if (strcmp(verb, "equalize") == 0) {
-		return shale_core_node_equalize(
+		return shale_node_equalize(
 		    model, words[1][0] != 0 ? part_named(world, root, words[1]) : root);
 	}
 	if (strcmp(verb, "circulate") == 0) {
-		return shale_core_subspace_rotate_windows(model, focused, words[1][0] == 'f');
-	}
-	if (strcmp(verb, "swap") == 0 && (other == 0 || window == 0)) {
-		return shale_core_node_swap(model, part_named(world, root, words[1]),
-					    part_named(world, root, words[2]));
+		return shale_subspace_rotate_windows(model, focused, words[1][0] == 'f');
 	}
 	if (strcmp(verb, "swap") == 0) {
-		return shale_window_swap(model, window, other);
+		return shale_node_swap(model, part_named(world, root, words[1]),
+				       part_named(world, root, words[2]));
 	}
 	if (strcmp(verb, "swap-subspaces") == 0) {
-		return shale_core_subspace_swap(model, subspace_named(model, words[1]),
-						subspace_named(model, words[2]));
+		return shale_subspace_swap(model, subspace_named(model, words[1]),
+					   subspace_named(model, words[2]));
 	}
 	if (strcmp(verb, "next-to") == 0) {
 		owner = shale_window_find(model, other);
@@ -1515,9 +1497,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "send") == 0) {
 		shale_id target = subspace_named(model, words[2]);
 		if (target == 0) {
-			target = shale_core_subspace_find_for(model, &model->now,
-							      workspace_named(model, words[2]),
-							      model->now.focus_monitor);
+			target = shale_subspace_find_for(model, &model->now,
+							 workspace_named(model, words[2]),
+							 model->now.focus_monitor);
 		}
 		return shale_window_move_to_subspace(model, window, target);
 	}
@@ -1525,7 +1507,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_workspace_show(model, workspace_named(model, words[1]));
 	}
 	if (strcmp(verb, "go") == 0) {
-		return shale_core_subspace_focus(model, subspace_named(model, words[1]));
+		return shale_subspace_focus(model, subspace_named(model, words[1]));
 	}
 	if (strcmp(verb, "last") == 0) {
 		const struct shale_window *focus = shale_window_find(model, model->now.focus);
@@ -1534,7 +1516,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return last != NULL && last->id == window;
 	}
 	if (strcmp(verb, "monitor") == 0) {
-		return shale_core_monitor_focus(model, monitor_named(model, words[1]));
+		return shale_monitor_focus(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "float") == 0 || strcmp(verb, "tile") == 0 ||
 	    strcmp(verb, "pseudo") == 0 || strcmp(verb, "scratch") == 0) {
@@ -1549,22 +1531,17 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "parent") == 0) {
 		return shale_window_set_parent(model, window, other);
 	}
-	if (strcmp(verb, "center") == 0) {
-		int width = 0, height = 0;
-		return sscanf(words[2], "%dx%d", &width, &height) == 2 &&
-		       shale_window_center(model, window, width, height);
-	}
 	if (strcmp(verb, "conceal") == 0) {
 		return shale_window_set_hidden(model, window, words[2][0] == '\0');
 	}
 	if (strcmp(verb, "primary") == 0) {
-		return shale_core_monitor_set_primary(model, monitor_named(model, words[1]));
+		return shale_monitor_set_primary(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "hide") == 0) {
 		return shale_window_hide_scratch(model, window);
 	}
 	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0) {
-		return shale_core_subspace_set_layout(
+		return shale_subspace_set_layout(
 		    model, focused, verb[0] == 'm' ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
 	}
 	if (strcmp(verb, "box") == 0) {
@@ -1575,11 +1552,16 @@ static bool run_words(struct world *world, char words[5][16]) {
 		}
 		return shale_window_set_box(model, window, box);
 	}
+	if (strcmp(verb, "size") == 0) {
+		int width, height;
+		return sscanf(words[2], "%dx%d", &width, &height) == 2 &&
+		       shale_window_set_size(model, window, width, height);
+	}
 	if (strcmp(verb, "reload") == 0) {
 		return configure(model, words[1]);
 	}
 	if (strcmp(verb, "unplug") == 0) {
-		return shale_core_monitor_disconnect(model, monitor_named(model, words[1]));
+		return shale_monitor_disconnect(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "plug") == 0) {
 		struct shale_display display = display_for(words[1]);
@@ -1643,8 +1625,8 @@ static const char *list_empty(const struct shale_model *model, shale_id root, co
 		struct shale_box box = model->now.nodes[shale_id_row(id)].box;
 		char part[64];
 		snprintf(part, sizeof(part), "%s%s%d,%d %dx%d", before,
-			 shale_core_node_find(model, id)->waits ? "+" : "-", box.x, box.y,
-			 box.width, box.height);
+			 shale_node_find(model, id)->waits ? "+" : "-", box.x, box.y, box.width,
+			 box.height);
 		append(text, size, part);
 		before = ", ";
 	}
@@ -1654,7 +1636,7 @@ static void describe(const struct world *world, char *text, size_t size) {
 	const struct shale_model *model = &world->model;
 	const char *before = "";
 	text[0] = '\0';
-	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
 		if (!monitor->connected) {
 			continue;
 		}
@@ -1682,8 +1664,8 @@ static void describe(const struct world *world, char *text, size_t size) {
 			append(text, size, part);
 			before = ", ";
 		}
-		shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
-			const struct shale_core_subspace_place *place =
+		shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+			const struct shale_subspace_place *place =
 			    &model->now.subspaces[shale_id_row(subspace->id)];
 			if (place->visible && place->monitor == monitor->id && place->takes_space) {
 				before = list_empty(model, subspace->root, before, text, size);
@@ -1727,17 +1709,17 @@ static bool check_limits(void) {
 	text[SHALE_IDENTITY_SIZE] = '\0';
 	shale_model_init(&model);
 	struct shale_display display = {text, "DP-1", {0, 0, 100, 100}, {0, 0, 100, 100}, true};
-	bool passed = shale_core_monitor_connect(&model, display) == 0;
+	bool passed = shale_monitor_connect(&model, display) == 0;
 	display.identity = text + 1;
-	passed = passed && shale_core_monitor_connect(&model, display) != 0;
+	passed = passed && shale_monitor_connect(&model, display) != 0;
 	display.identity = text + 2;
-	shale_id monitor = shale_core_monitor_connect(&model, display);
-	passed = passed && monitor != 0 && !shale_core_monitor_set_key(&model, monitor, NULL);
-	passed = passed && !shale_core_monitor_set_key(&model, monitor, "any");
+	shale_id monitor = shale_monitor_connect(&model, display);
+	passed = passed && monitor != 0 && !shale_monitor_set_key(&model, monitor, NULL);
+	passed = passed && !shale_monitor_set_key(&model, monitor, "any");
 
 	const char *longest = text + SHALE_IDENTITY_SIZE - 63, *longer = longest - 1;
-	const struct shale_core_subspace_rule good = {longest, longest, {longest}, false};
-	const struct shale_core_subspace_rule wrong[][2] = {
+	const struct shale_subspace_rule good = {longest, longest, {longest}, false};
+	const struct shale_subspace_rule wrong[][2] = {
 	    {good, {longer, "1", {"a"}, false}}, {good, {"1", longer, {"a"}, false}},
 	    {good, {"1", "1", {longer}, false}}, {good, {"1", "1", {NULL}, false}},
 	    {good, {NULL, "1", {"a"}, false}},	 {good, good},
@@ -1748,7 +1730,7 @@ static bool check_limits(void) {
 		passed = passed && !shale_model_configure(&model, wrong[i], 2);
 	}
 	int subspaces = 0;
-	shale_for_each(struct shale_core_subspace, subspace, &model.subspaces) {
+	shale_for_each(struct shale_subspace, subspace, &model.subspaces) {
 		subspaces++;
 	}
 	passed = passed && subspaces == 1;
@@ -1760,7 +1742,7 @@ static bool check_limits(void) {
 	passed = passed && shale_table_add(&model.nodes) == NULL;
 	shale_table_remove(&model.nodes, first);
 	passed = passed && shale_table_add(&model.nodes) != NULL;
-	passed = passed && shale_core_node_find(&model, first) == NULL;
+	passed = passed && shale_node_find(&model, first) == NULL;
 	shale_model_finish(&model);
 	if (!passed) {
 		printf("FAIL limits\n");
@@ -1858,13 +1840,13 @@ static const struct test_case PLACE_CASES[] = {
 static bool is_order(const struct shale_model *model, char words[5][16]) {
 	int count = 0;
 	shale_id id = 0;
-	while ((id = shale_core_monitor_next(model, id, true)) != 0) {
+	while ((id = shale_monitor_next(model, id, true)) != 0) {
 		count++;
 		if (count > 4 || monitor_named(model, words[count]) != id) {
 			return false;
 		}
 	}
-	while ((id = shale_core_monitor_next(model, id, false)) != 0) {
+	while ((id = shale_monitor_next(model, id, false)) != 0) {
 		if (count == 0 || monitor_named(model, words[count]) != id) {
 			return false;
 		}
@@ -1877,13 +1859,13 @@ static bool is_order(const struct shale_model *model, char words[5][16]) {
 static bool has_subspaces(const struct shale_model *model, char words[5][16]) {
 	shale_id monitor = monitor_named(model, words[1]), id = 0;
 	int count = 1;
-	while ((id = shale_core_subspace_next_on(model, monitor, id, true)) != 0) {
+	while ((id = shale_subspace_next_on(model, monitor, id, true)) != 0) {
 		count++;
 		if (count > 4 || subspace_named(model, words[count]) != id) {
 			return false;
 		}
 	}
-	while ((id = shale_core_subspace_next_on(model, monitor, id, false)) != 0) {
+	while ((id = shale_subspace_next_on(model, monitor, id, false)) != 0) {
 		if (count == 1 || subspace_named(model, words[count]) != id) {
 			return false;
 		}
@@ -1900,7 +1882,7 @@ static bool run_place_step(const struct world *world, char words[5][16], bool *a
 		*answer = model->now.monitors[shale_id_row(monitor)].subspace ==
 			  subspace_named(model, words[2]);
 	} else if (strcmp(words[0], "home") == 0) {
-		*answer = shale_core_subspace_find_home(model, subspace_named(model, words[1])) ==
+		*answer = shale_subspace_find_home(model, subspace_named(model, words[1])) ==
 			  monitor_named(model, words[2]);
 	} else if (strcmp(words[0], "seen") == 0) {
 		*answer = shale_window_find_subspace(model, window_named(world, words[1])) ==
@@ -1922,16 +1904,16 @@ static bool check_names(void) {
 	longer[SHALE_NAME_SIZE] = '\0';
 	struct shale_model model;
 	shale_model_init(&model);
-	shale_id id = shale_core_monitor_connect(&model, DISPLAYS[0]);
-	const struct shale_core_monitor *monitor = shale_core_monitor_find(&model, id);
+	shale_id id = shale_monitor_connect(&model, DISPLAYS[0]);
+	const struct shale_monitor *monitor = shale_monitor_find(&model, id);
 	const char *port = DISPLAYS[0].port;
-	bool passed = strcmp(shale_core_monitor_name(monitor), port) == 0;
-	passed = passed && !shale_core_monitor_set_name(&model, id, longer);
-	passed = passed && strcmp(shale_core_monitor_name(monitor), port) == 0;
-	passed = passed && shale_core_monitor_set_name(&model, id, longer + 1);
-	passed = passed && strcmp(shale_core_monitor_name(monitor), longer + 1) == 0;
-	passed = passed && shale_core_monitor_set_name(&model, id, "");
-	passed = passed && strcmp(shale_core_monitor_name(monitor), port) == 0;
+	bool passed = strcmp(shale_monitor_name(monitor), port) == 0;
+	passed = passed && !shale_monitor_set_name(&model, id, longer);
+	passed = passed && strcmp(shale_monitor_name(monitor), port) == 0;
+	passed = passed && shale_monitor_set_name(&model, id, longer + 1);
+	passed = passed && strcmp(shale_monitor_name(monitor), longer + 1) == 0;
+	passed = passed && shale_monitor_set_name(&model, id, "");
+	passed = passed && strcmp(shale_monitor_name(monitor), port) == 0;
 	shale_model_finish(&model);
 	if (!passed) {
 		printf("FAIL names\n");

@@ -379,8 +379,6 @@ void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel);
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
 
 /* window_effects.c */
-/* The outer box a window has, or moves to while it animates. */
-struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);

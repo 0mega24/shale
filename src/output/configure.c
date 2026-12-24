@@ -75,13 +75,12 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	bool bound_here = output->monitor == 0;
 	if (bound_here) {
 		shale_monitor_attach_output(server, output, output->wlr_output->name, rect);
-		shale_tilt_configure(output);
 	}
 	if (output->monitor == 0) {
 		return;
 	}
 	if (bound_here) {
-		shale_monitor_place(server);
+		shale_monitors_place(server);
 	}
 	shale_output_update_monitor_rect(server, output);
 }
@@ -106,7 +105,7 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 		if (output->monitor != 0) {
 			shale_id monitor = output->monitor;
 			snprintf(output->name, sizeof(output->name), "%s",
-				 shale_monitor_name(server, monitor));
+				 shale_monitor_label(server, monitor));
 			shale_monitor_unbind_output(server, monitor);
 		}
 		shale_fx_blur_output_update(output);
@@ -391,4 +390,78 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 	}
 	shale_mirror_overlap_reconcile(server);
 	return true;
+}
+
+bool shale_output_config_merge(struct shale_output_config *config,
+			       const struct shale_output_config *more) {
+	if (more->has_position) {
+		config->has_position = true;
+		config->x = more->x;
+		config->y = more->y;
+	}
+	if (more->has_mode) {
+		config->has_mode = true;
+		config->width = more->width;
+		config->height = more->height;
+		config->refresh_mhz = more->refresh_mhz;
+	}
+	if (more->has_scale) {
+		config->has_scale = true;
+		config->scale = more->scale;
+	}
+	if (more->has_transform) {
+		config->has_transform = true;
+		config->transform = more->transform;
+	}
+	if (more->has_vrr) {
+		config->has_vrr = true;
+		config->vrr = more->vrr;
+	}
+	if (more->has_enabled) {
+		config->has_enabled = true;
+		config->enabled = more->enabled;
+	}
+	return more->has_position || more->has_mode || more->has_scale || more->has_transform ||
+	       more->has_vrr || more->has_enabled;
+}
+
+bool shale_output_config_same(const struct shale_output_config *a,
+			      const struct shale_output_config *b) {
+	return a->has_position == b->has_position && a->x == b->x && a->y == b->y &&
+	       a->has_mode == b->has_mode && a->width == b->width && a->height == b->height &&
+	       a->refresh_mhz == b->refresh_mhz && a->has_scale == b->has_scale &&
+	       a->scale == b->scale && a->has_transform == b->has_transform &&
+	       a->transform == b->transform && a->has_vrr == b->has_vrr && a->vrr == b->vrr &&
+	       a->has_enabled == b->has_enabled && a->enabled == b->enabled;
+}
+
+static bool has_place(struct shale_output *output, const struct shale_output_config *config) {
+	if (output->mirror_region) {
+		return output->mirror_x == config->x && output->mirror_y == config->y;
+	}
+	const struct wlr_output_layout_output *place =
+	    wlr_output_layout_get(output->server->output_layout, output->wlr_output);
+	return place != NULL && place->x == config->x && place->y == config->y;
+}
+
+bool shale_output_config_drop(struct shale_output *output, const struct shale_output_config *file,
+			      struct shale_output_config *config) {
+	struct wlr_output *wlr_output = output->wlr_output;
+	struct shale_output_config start = {.scale = 1, .enabled = true};
+	const struct wlr_output_mode *mode = wlr_output_preferred_mode(wlr_output);
+	if (file->has_mode && mode != NULL && wlr_output->width == file->width &&
+	    wlr_output->height == file->height) {
+		start.has_mode = true;
+		start.width = mode->width;
+		start.height = mode->height;
+		start.refresh_mhz = mode->refresh;
+	}
+	start.has_scale =
+	    file->has_scale && wlr_output->scale == (float)shale_output_scale_round(file->scale);
+	start.has_transform = file->has_transform && wlr_output->transform == file->transform;
+	start.has_vrr = file->has_vrr && output->vrr == file->vrr;
+	start.has_enabled = file->has_enabled && !file->enabled && !wlr_output->enabled;
+	bool auto_position = file->has_position && has_place(output, file);
+	config->auto_position |= auto_position;
+	return shale_output_config_merge(config, &start) || auto_position;
 }

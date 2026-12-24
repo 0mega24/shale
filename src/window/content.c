@@ -66,7 +66,7 @@ static bool rounded_box_contains(struct wlr_box box, double radius, struct shale
 
 /* The content box of the window at rest, in the layout. */
 static struct wlr_box rest_content_box(struct shale_toplevel *toplevel) {
-	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
+	struct wlr_box rest = toplevel->box;
 	int bw = shale_toplevel_border_width(toplevel);
 	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
 	int tree_x, tree_y;

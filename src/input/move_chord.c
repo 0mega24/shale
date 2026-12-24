@@ -9,42 +9,28 @@
 #include "shale.h"
 #include "render/fx/scene.h"
 
-static const enum shale_dir all_dirs[] = {DIR_WEST, DIR_SOUTH, DIR_NORTH, DIR_EAST};
+static const enum shale_direction all_dirs[] = {SHALE_WEST, SHALE_SOUTH, SHALE_NORTH, SHALE_EAST};
 
-static bool keysym_dir(xkb_keysym_t sym, enum shale_dir *dir) {
+static bool keysym_dir(xkb_keysym_t sym, enum shale_direction *dir) {
 	switch (sym) {
 	case XKB_KEY_h:
 	case XKB_KEY_Left:
-		*dir = DIR_WEST;
+		*dir = SHALE_WEST;
 		return true;
 	case XKB_KEY_j:
 	case XKB_KEY_Down:
-		*dir = DIR_SOUTH;
+		*dir = SHALE_SOUTH;
 		return true;
 	case XKB_KEY_k:
 	case XKB_KEY_Up:
-		*dir = DIR_NORTH;
+		*dir = SHALE_NORTH;
 		return true;
 	case XKB_KEY_l:
 	case XKB_KEY_Right:
-		*dir = DIR_EAST;
+		*dir = SHALE_EAST;
 		return true;
 	default:
 		return false;
-	}
-}
-
-static enum shale_tiled_drop_zone dir_zone(enum shale_dir dir) {
-	switch (dir) {
-	case DIR_WEST:
-		return SHALE_DROP_WEST;
-	case DIR_EAST:
-		return SHALE_DROP_EAST;
-	case DIR_NORTH:
-		return SHALE_DROP_NORTH;
-	case DIR_SOUTH:
-	default:
-		return SHALE_DROP_SOUTH;
 	}
 }
 
@@ -52,15 +38,15 @@ static struct shale_toplevel *mover(struct shale_server *server) {
 	return shale_placement_window(server, server->move_chord.window);
 }
 
-static char dir_key(enum shale_dir dir) {
+static char dir_key(enum shale_direction dir) {
 	switch (dir) {
-	case DIR_WEST:
+	case SHALE_WEST:
 		return 'h';
-	case DIR_SOUTH:
+	case SHALE_SOUTH:
 		return 'j';
-	case DIR_NORTH:
+	case SHALE_NORTH:
 		return 'k';
-	case DIR_EAST:
+	case SHALE_EAST:
 	default:
 		return 'l';
 	}
@@ -262,7 +248,7 @@ static void show_zones(struct shale_server *server, struct shale_toplevel *movin
 	struct wlr_box r = target->box;
 	struct wlr_box inner = box_inset(r, shale_subspace_border_width(server, d));
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
-		enum shale_tiled_drop_zone zone = dir_zone(all_dirs[i]);
+		enum shale_tiled_drop_zone zone = (enum shale_tiled_drop_zone)(1 + all_dirs[i]);
 		if (!shale_tree_can_move_toplevel_to_edge(server, moving, target, zone)) {
 			continue;
 		}
@@ -284,7 +270,7 @@ void shale_move_chord_cancel(struct shale_server *server) {
 	shale_output_schedule_all_frames(server);
 }
 
-static bool select_target(struct shale_server *server, enum shale_dir dir) {
+static bool select_target(struct shale_server *server, enum shale_direction dir) {
 	struct shale_move_chord *chord = &server->move_chord;
 	struct shale_toplevel *moving = mover(server);
 	if (moving == NULL) {
@@ -366,7 +352,7 @@ bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *
 	    .active = true,
 	    .window = toplevel->id,
 	};
-	if (first_dir >= 0 && !select_target(server, (enum shale_dir)first_dir)) {
+	if (first_dir >= 0 && !select_target(server, (enum shale_direction)first_dir)) {
 		shale_move_chord_cancel(server);
 		snprintf(err, errlen, "nothing to drop onto in that direction");
 		return false;
@@ -390,7 +376,7 @@ bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 		return false;
 	}
 	bool targeted = chord->target_id != 0 || chord->target_monitor != 0;
-	enum shale_dir dir;
+	enum shale_direction dir;
 	if (sym == XKB_KEY_Escape) {
 		shale_move_chord_cancel(server);
 	} else if (keysym_dir(sym, &dir)) {
@@ -401,8 +387,9 @@ bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 		} else if (chord->target_id == 0 ||
 			   shale_tree_can_move_toplevel_to_edge(
 			       server, mover(server),
-			       shale_placement_window(server, chord->target_id), dir_zone(dir))) {
-			commit(server, dir_zone(dir));
+			       shale_placement_window(server, chord->target_id),
+			       (enum shale_tiled_drop_zone)(1 + dir))) {
+			commit(server, (enum shale_tiled_drop_zone)(1 + dir));
 		}
 	} else if (sym == XKB_KEY_space || sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {
 		if (targeted) {

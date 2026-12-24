@@ -169,8 +169,8 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	 * Monocle stacks full-size tiles, so there the windows beneath are
 	 * real backdrop and the exact check below decides. */
 	const char *mode = shale_config_get(output->server, "blur.tiled_backdrop");
-	bool tiled = shale_toplevel_subspace(top) && !top->scratchpad_entry &&
-		     !top->floating_entry && top->state == NODE_TILED;
+	bool tiled =
+	    shale_toplevel_is_tiled(top) && shale_toplevel_window(top)->mode == SHALE_WINDOW_TILED;
 	shale_id subspace = tiled ? shale_toplevel_subspace(top) : 0;
 	bool stacked = subspace != 0 && shale_subspace_is_monocle(output->server, subspace);
 	if (tiled && !stacked && (mode == NULL || strcmp(mode, "exact") != 0)) {

@@ -151,11 +151,13 @@ struct shale_server {
 	struct wl_listener session_lock_destroy;
 	struct wl_list session_lock_surfaces;
 	struct wl_list popups;
-	struct wl_list capture_toplevels; /* XDG and Xwayland, including unmapped */
+
+	/* XDG and Xwayland, also unmapped. The last one is in front of the others of its layer. */
+	struct wl_list capture_toplevels;
+
 	int demand; /* of all windows: 0 = nobody asks for frames of a hidden one */
 
 	struct shale_scratchpad scratchpad;
-	struct shale_floating floating;
 	struct wl_list feedbacks; /* shale_feedback.link */
 
 	/* The monitor where the user is. In the middle of a command core can be ahead of it. While
@@ -187,7 +189,6 @@ struct shale_server {
 	struct wl_list close_snapshots;
 
 	struct wl_list anim_profiles;
-	struct wl_list monitor_profiles;
 	struct wl_list autostart_commands;
 	struct shale_lua_pending
 	    *lua_applied; /* the items of init.lua that the last load applied */

@@ -109,8 +109,7 @@ static bool rule_inhibits(struct shale_server *server) {
 		}
 		if (strcmp(when, "visible") == 0 ||
 		    (strcmp(when, "focus") == 0 && shale_toplevel_is_focused(server, toplevel)) ||
-		    (strcmp(when, "fullscreen") == 0 && shale_toplevel_subspace(toplevel) != 0 &&
-		     toplevel->state == NODE_FULLSCREEN)) {
+		    (strcmp(when, "fullscreen") == 0 && shale_toplevel_is_fullscreen(toplevel))) {
 			return true;
 		}
 	}
@@ -325,7 +324,8 @@ static void dialog_apply_modal(struct dialog_policy *policy) {
 	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0) {
 		return;
 	}
-	if (policy->dialog->modal && toplevel->state == NODE_TILED) {
+	if (policy->dialog->modal && shale_toplevel_is_tiled(toplevel) &&
+	    shale_toplevel_window(toplevel)->mode == SHALE_WINDOW_TILED) {
 		shale_tree_float_toplevel(policy->server, toplevel);
 	}
 	if (policy->dialog->modal && toplevel->xdg_toplevel->base->surface->mapped) {

@@ -4,10 +4,10 @@
 #include "ipc.h"
 
 const struct ipc_name ipc_node_states[] = {
-    {NODE_TILED, "tiled"},
-    {NODE_PSEUDO_TILED, "pseudo_tiled"},
-    {NODE_FLOATING, "floating"},
-    {NODE_FULLSCREEN, "fullscreen"},
+    {SHALE_WINDOW_TILED, "tiled"},
+    {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
+    {SHALE_WINDOW_FLOATING, "floating"},
+    {IPC_FULLSCREEN, "fullscreen"},
     {0, NULL},
 };
 
@@ -24,8 +24,11 @@ const struct ipc_name ipc_node_flags[] = {
     {0, NULL},
 };
 
-const struct ipc_name ipc_dirs[] = {
-    {DIR_WEST, "west"}, {DIR_EAST, "east"}, {DIR_NORTH, "north"}, {DIR_SOUTH, "south"}, {0, NULL}};
+const struct ipc_name ipc_dirs[] = {{SHALE_WEST, "west"},
+				    {SHALE_EAST, "east"},
+				    {SHALE_NORTH, "north"},
+				    {SHALE_SOUTH, "south"},
+				    {0, NULL}};
 
 const struct ipc_name ipc_layouts[] = {
     {SHALE_LAYOUT_TREE, "tiled"}, {SHALE_LAYOUT_MONOCLE, "monocle"}, {0, NULL}};

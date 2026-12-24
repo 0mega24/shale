@@ -57,7 +57,7 @@ static void apply_layout_head(struct shale_server *server,
 	shale_output_sync_configuration(server, output, head->state.enabled, true, head->state.x,
 					head->state.y);
 	if (was_unbound && output->monitor != 0) {
-		shale_monitor_profile_apply_logical(server, output);
+		shale_lua_output_bound(output);
 	}
 }
 

@@ -341,7 +341,7 @@ def moves():
         home = stage.windows()['w4']['box']
         stage.key(28)
         end, seen = time.monotonic() + 1.0, []
-        while time.monotonic() < end:
+        while time.monotonic() < end or len(seen) < 2:  # a busy machine takes one in that time
             seen.append(boxes()[0])
         assert stage.focused() == 'w4' and stage.shown() == ['a4'], 'the choice waits for the end of the animation'
         assert seen == sorted(seen) and seen[0] < home['width'] * .8, f'the widths of the card that flies: {seen}'

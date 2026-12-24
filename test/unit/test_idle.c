@@ -54,7 +54,6 @@ int main(void) {
 	wlr_output_layout_add(server.output_layout, output.wlr_output, 0, 0);
 	wl_list_insert(&server.outputs, &output.link);
 	wl_list_init(&server.popups);
-	wl_list_init(&server.floating.entries);
 	shale_scratchpad_init(&server);
 	shale_placement_init(&server);
 	shale_monitor_bind_output(&server, &output, "A", (struct wlr_box){0, 0, 120, 80});

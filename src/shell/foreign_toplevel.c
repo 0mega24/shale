@@ -89,8 +89,7 @@ bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    toplevel->foreign_handle,
 		    shale_toplevel_is_focused(toplevel->server, toplevel));
 		wlr_foreign_toplevel_handle_v1_set_fullscreen(
-		    toplevel->foreign_handle,
-		    shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FULLSCREEN);
+		    toplevel->foreign_handle, shale_toplevel_is_fullscreen(toplevel));
 		wlr_foreign_toplevel_handle_v1_set_maximized(toplevel->foreign_handle,
 							     toplevel->maximized);
 		wlr_foreign_toplevel_handle_v1_set_minimized(toplevel->foreign_handle,

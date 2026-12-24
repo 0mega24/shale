@@ -30,7 +30,7 @@ shale_id shale_toplevel_config_subspace(struct shale_toplevel *toplevel) {
 
 /* A floating window never takes the border of the monocle layout. */
 static bool in_borderless_monocle(const struct shale_toplevel *toplevel, shale_id d) {
-	return d != 0 && toplevel->state != NODE_FLOATING &&
+	return d != 0 && !shale_toplevel_is_floating(toplevel) &&
 	       shale_subspace_is_monocle(toplevel->server, d) &&
 	       shale_config_get_bool_for_subspace(toplevel->server, d, "borderless_monocle", true);
 }
@@ -60,8 +60,9 @@ int shale_toplevel_border_width_on(struct shale_toplevel *toplevel, shale_id d) 
 	if (toplevel == NULL || !shale_toplevel_server_decorations(toplevel)) {
 		return 0;
 	}
-	if (d != 0 && (in_borderless_monocle(toplevel, d) || toplevel->state == NODE_FULLSCREEN ||
-		       (toplevel->flags & NODE_FLAG_BORDERLESS) != 0)) {
+	if (d != 0 &&
+	    (in_borderless_monocle(toplevel, d) || shale_toplevel_is_fullscreen(toplevel) ||
+	     (toplevel->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
 	return shale_subspace_border_width(toplevel->server,
@@ -95,7 +96,7 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel) {
 	}
 	if (shale_toplevel_subspace(toplevel) != 0 &&
 	    (in_borderless_monocle(toplevel, shale_toplevel_subspace(toplevel)) ||
-	     toplevel->state == NODE_FULLSCREEN)) {
+	     shale_toplevel_is_fullscreen(toplevel))) {
 		return 0;
 	}
 	if (toplevel->rule_effects.corner_radius_set) {
@@ -149,7 +150,7 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return false;
 	}
-	if (shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FULLSCREEN) {
+	if (shale_toplevel_is_fullscreen(toplevel)) {
 		return false;
 	}
 	shale_id d = shale_toplevel_config_subspace(toplevel);
@@ -365,7 +366,7 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	}
 	bool hide = !shale_toplevel_server_decorations(toplevel) ||
 		    in_borderless_monocle(toplevel, shale_toplevel_subspace(toplevel)) ||
-		    toplevel->state == NODE_FULLSCREEN ||
+		    shale_toplevel_is_fullscreen(toplevel) ||
 		    (toplevel->flags & NODE_FLAG_BORDERLESS) != 0;
 	struct wlr_box box = shale_toplevel_current_animated_box(toplevel, toplevel->box);
 	shale_border_update_box(toplevel, box, focused, (toplevel->flags & NODE_FLAG_URGENT) != 0,
@@ -374,8 +375,8 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 
 void shale_border_refresh(struct shale_toplevel *toplevel) {
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
-	if (toplevel->scratchpad_entry != NULL) {
-		shale_border_update_box(toplevel, toplevel->scratchpad_box, focused, false, false);
+	if (shale_placement_is_scratch(toplevel)) {
+		shale_border_update_box(toplevel, toplevel->box, focused, false, false);
 	} else {
 		shale_border_update(toplevel, focused);
 	}

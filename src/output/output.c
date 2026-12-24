@@ -18,9 +18,9 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 	server->session_resume_idle = NULL;
 
 	/* A connected monitor without an output now left while another console was active. */
-	shale_id monitor = shale_monitor_next(server, 0, true);
+	shale_id monitor = shale_monitor_next_placed(server, 0, true);
 	while (monitor != 0) {
-		shale_id next = shale_monitor_next(server, monitor, true);
+		shale_id next = shale_monitor_next_placed(server, monitor, true);
 		if (shale_monitor_output(server, monitor) == NULL &&
 		    shale_monitor_live(server, monitor)) {
 			shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
@@ -233,16 +233,17 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_attach_output(server, output, wlr_output->name, rect);
-	shale_tilt_configure(output);
-	char profile_err[256];
-	if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
-					 sizeof(profile_err))) {
-		shale_log_error("monitor profile: %s", profile_err);
+	struct shale_output_config config;
+	char err[256];
+	if (shale_lua_output_config(output, &config) &&
+	    !shale_output_configure(server, output, &config, err, sizeof(err))) {
+		shale_log_error("monitor(): %s", err);
 	}
+	shale_lua_output_bound(output);
 	shale_fx_blur_output_create(output);
 
 	if (output->monitor != 0) {
-		shale_monitor_place(server);
+		shale_monitors_place(server);
 	}
 
 	shale_layer_configure_all(server);

@@ -33,13 +33,15 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},", box.x,
 		   box.y, box.width, box.height);
 	/* A split and an empty cell show as a normal tiled window. */
-	enum shale_node_state state = NODE_TILED;
+	int state = SHALE_WINDOW_TILED;
 	enum shale_layer layer = LAYER_NORMAL;
 	unsigned int flags = 0;
 	if (window != NULL) {
-		state = window->state;
+		state = shale_toplevel_is_fullscreen(window)
+			    ? IPC_FULLSCREEN
+			    : (int)shale_toplevel_window(window)->mode;
 		layer = window->layer;
-		flags = window->flags;
+		flags = shale_toplevel_flags(window);
 	}
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",",
 		   ipc_name_of(ipc_node_states, state, "tiled"),
@@ -108,8 +110,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 			sb_append(sb, "\"client\":null");
 		}
 	} else {
-		const struct shale_core_node *node =
-		    shale_core_node_find(&server->model, part.node);
+		const struct shale_node *node = shale_node_find(&server->model, part.node);
 		bool of_space = node->first == 0; /* the split that a preselected space makes */
 		bool stacked = of_space ? node->preselect_direction == SHALE_NORTH ||
 					      node->preselect_direction == SHALE_SOUTH

@@ -6,6 +6,8 @@
 #include "render/render.h"
 
 struct shale_binding;
+struct shale_output;
+struct shale_output_config;
 
 /* Small value types that stand in for adjacent same-typed parameters. */
 struct shale_config_kv {
@@ -140,5 +142,11 @@ bool shale_lua_reload(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
  * each error on stderr and returns the exit status. */
 int shale_lua_check(const char *path);
+
+/* lua_monitor.c */
+/* The settings that monitor() has for the output. False when there are none. */
+bool shale_lua_output_config(const struct shale_output *output, struct shale_output_config *config);
+/* The name and the settings that the config has for the monitor of the output, new or back. */
+void shale_lua_output_bound(struct shale_output *output);
 
 #endif /* SHALE_CONFIG_CONFIG_H */

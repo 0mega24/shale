@@ -78,7 +78,6 @@ shale_lib_sources = files(
   'output/mirror.c',
   'output/last_pass.c',
   'output/monitor.c',
-  'output/monitor_profile.c',
   'output/output.c',
   'output/output_management.c',
   'output/pacing.c',

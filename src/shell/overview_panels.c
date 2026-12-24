@@ -240,8 +240,7 @@ struct wlr_box shale_overview_window_box(struct shale_server *server,
 	struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
 	struct wlr_box rest = card->rest;
 	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0) {
-		rest = box_inset(shale_toplevel_rest_box(toplevel),
-				 shale_toplevel_border_width(toplevel));
+		rest = box_inset(toplevel->box, shale_toplevel_border_width(toplevel));
 	}
 	return wlr_box_equal(&rest, &card->rest) ? card->source : rest;
 }

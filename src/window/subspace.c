@@ -6,7 +6,7 @@
 
 shale_id shale_subspace_next(const struct shale_server *server, shale_id m, shale_id after,
 			     bool forward) {
-	return shale_core_subspace_next_on(&server->model, m, after, forward);
+	return shale_subspace_next_on(&server->model, m, after, forward);
 }
 
 shale_id shale_focused_subspace(struct shale_server *server) {
@@ -16,7 +16,7 @@ shale_id shale_focused_subspace(struct shale_server *server) {
 }
 
 bool shale_subspace_shown(const struct shale_server *server, shale_id d) {
-	return shale_core_subspace_find(&server->model, d) != NULL &&
+	return shale_subspace_find(&server->model, d) != NULL &&
 	       server->model.now.subspaces[shale_id_row(d)].visible;
 }
 
@@ -60,7 +60,7 @@ static struct wlr_box area_of(const struct shale_server *server, shale_id d) {
 }
 
 struct wlr_box shale_subspace_layout_rect(const struct shale_server *server, shale_id d) {
-	if (shale_core_subspace_find(&server->model, d) == NULL) {
+	if (shale_subspace_find(&server->model, d) == NULL) {
 		return (struct wlr_box){0};
 	}
 	shale_id m = shale_subspace_monitor(server, d);
@@ -69,7 +69,7 @@ struct wlr_box shale_subspace_layout_rect(const struct shale_server *server, sha
 }
 
 struct wlr_box shale_subspace_full_rect(const struct shale_server *server, shale_id d) {
-	if (shale_core_subspace_find(&server->model, d) == NULL) {
+	if (shale_subspace_find(&server->model, d) == NULL) {
 		return (struct wlr_box){0};
 	}
 	shale_id m = shale_subspace_monitor(server, d);
@@ -82,16 +82,15 @@ void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool vi
 	shale_for_each_part(part, server, d) {
 		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
 		if (toplevel != NULL) {
-			shale_toplevel_set_visible(
-			    toplevel, visible && !(toplevel->flags & NODE_FLAG_HIDDEN));
+			shale_toplevel_set_visible(toplevel,
+						   visible && !shale_toplevel_is_hidden(toplevel));
 		}
 	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (shale_toplevel_subspace(entry->toplevel) == d) {
-			shale_toplevel_set_visible(
-			    entry->toplevel,
-			    visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (shale_toplevel_subspace(toplevel) == d && !shale_toplevel_is_tiled(toplevel)) {
+			shale_toplevel_set_visible(toplevel,
+						   visible && !shale_toplevel_is_hidden(toplevel));
 		}
 	}
 }
@@ -114,7 +113,7 @@ bool shale_subspace_show(struct shale_server *server, shale_id d) {
 	return true;
 }
 
-bool shale_subspace_focus(struct shale_server *server, shale_id d) {
+bool shale_focus_subspace(struct shale_server *server, shale_id d) {
 	bool focused = shale_subspace_shown(server, d) &&
 		       server->mon == shale_subspace_monitor(server, d) &&
 		       shale_focused_subspace(server) == d;
@@ -151,8 +150,8 @@ static void redraw(struct shale_server *server, shale_id d) {
 	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 }
 
-bool shale_subspace_swap(struct shale_server *server, shale_id a, shale_id b, char *err,
-			 size_t errlen) {
+bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, char *err,
+			  size_t errlen) {
 	if (a == 0 || b == 0) {
 		snprintf(err, errlen, "no such subspace");
 		return false;
@@ -162,14 +161,11 @@ bool shale_subspace_swap(struct shale_server *server, shale_id a, shale_id b, ch
 	}
 	shale_placement_open(server, a);
 	shale_placement_open(server, b);
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		shale_placement_tell(entry->toplevel); /* their boxes, before they move */
-	}
-	shale_core_subspace_swap(&server->model, a, b);
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		shale_events_mark_window(entry->toplevel);
-		shale_placement_place(entry->toplevel);
+	shale_subspace_swap(&server->model, a, b);
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		shale_events_mark_window(toplevel);
+		shale_placement_place(toplevel);
 	}
 	redraw(server, a);
 	redraw(server, b);
