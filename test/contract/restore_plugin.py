@@ -33,7 +33,7 @@ class Home:
         # Opens the windows that it is told, and writes down its words.
         self.program = self.path/'a program'
         self.program.write_text(f'''#!/bin/sh
-printf '%s|' "$@" >> '{self.starts}'; echo >> '{self.starts}'
+line=$(printf '%s|' "$@"); echo "$line" >> '{self.starts}' # in one piece: others write too
 for name in $1; do (echo "open $name"; exec sleep 40) | "$WAYLAND_CLIENT_BIN" > /dev/null & done
 wait
 ''')
