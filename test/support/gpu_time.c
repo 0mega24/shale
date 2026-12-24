@@ -41,9 +41,9 @@ static double box_pixels;     /* of the box that the next draw is a part of */
 static double monitor_pixels;
 static const GLfloat *corners;
 
-static void start(void) {
+static void start(const char *path) {
 	const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
-	out = fopen(getenv("GPU_TIME_FILE"), "w");
+	out = fopen(path, "w");
 	if (out == NULL || extensions == NULL ||
 	    strstr(extensions, "GL_EXT_disjoint_timer_query") == NULL) {
 		fprintf(stderr, "gpu_time: no file, or no GL_EXT_disjoint_timer_query\n");
@@ -71,7 +71,7 @@ void glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
 		return;
 	}
 	if (out == NULL) {
-		start();
+		start(path);
 	} else {
 		GLuint64 ns = 0;
 		GLint disjoint = 0;
