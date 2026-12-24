@@ -184,6 +184,22 @@ bool shale_core_subspace_focus(struct shale_model *model, shale_id id) {
 	return true;
 }
 
+shale_id shale_core_subspace_find_home(const struct shale_model *model, shale_id id) {
+	const struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+	if (subspace == NULL || subspace->own_monitor != 0) {
+		return subspace != NULL ? subspace->own_monitor : 0;
+	}
+	if (shale_core_subspace_is_any(subspace)) {
+		return subspace->last_monitor;
+	}
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		if (strcmp(monitor->key, subspace->preferences[0]) == 0) {
+			return monitor->id;
+		}
+	}
+	return 0;
+}
+
 shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused) {
 	const struct shale_core_subspace *now = shale_core_subspace_find(model, focused);
 	shale_id last = 0;

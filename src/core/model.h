@@ -63,7 +63,8 @@ struct shale_core_monitor {
 	bool by_port; /* another display has the same identity, so the port tells them apart */
 	char identity[SHALE_IDENTITY_SIZE];
 	char port[SHALE_NAME_SIZE];
-	char name[SHALE_NAME_SIZE]; /* what subspaces prefer, such as "primary"; can be empty */
+	char key[SHALE_NAME_SIZE];  /* what config lines name it by; no other one has it */
+	char name[SHALE_NAME_SIZE]; /* from the user; empty = it goes by its port */
 	struct shale_box box;	    /* all of it, for fullscreen windows */
 	struct shale_box area;	    /* what panels leave free */
 	uint64_t focused;	    /* model clock */
@@ -99,7 +100,7 @@ struct shale_core_subspace {
 	struct shale_core_subspace_settings settings;
 	int preference_count;
 	char key[SHALE_NAME_SIZE];
-	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE]; /* monitor names, best first */
+	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE]; /* monitor keys, best first */
 };
 
 struct shale_window {
@@ -144,6 +145,10 @@ struct shale_part {
 struct shale_core_monitor_place {
 	shale_id workspace;
 	shale_id cover; /* the fullscreen window in front. Its dialogs are above it */
+
+	/* Where a window goes that is sent here. While the monitor is away it is one that waits for
+	 * it. 0 = the monitor is blank, or away and nothing waits. */
+	shale_id subspace;
 };
 
 struct shale_core_subspace_place {
@@ -187,7 +192,7 @@ struct shale_layout_settings {
 	double scratch_width, scratch_height;
 };
 
-/* One line of the config: a subspace for a workspace. The preferences are monitor names, best
+/* One line of the config: a subspace for a workspace. The preferences are monitor keys, best
  * first, and "any" is any monitor. With "any" first, the subspace opens on the focused monitor when
  * it is first used, and stays there. A monitor that no line lists is blank until the user opens a
  * workspace there. When only such monitors are connected, all lines act as if they end with "any".
@@ -277,6 +282,10 @@ static inline struct shale_core_monitor *shale_core_monitor_find(const struct sh
 	return shale_table_find(&model->monitors, id);
 }
 
+static inline const char *shale_core_monitor_name(const struct shale_core_monitor *monitor) {
+	return monitor->name[0] != '\0' ? monitor->name : monitor->port;
+}
+
 static inline struct shale_workspace *shale_workspace_find(const struct shale_model *model,
 							   shale_id id) {
 	return shale_table_find(&model->workspaces, id);
@@ -321,6 +330,9 @@ void shale_arrangement_finish(struct shale_arrangement *arrangement);
 /* A display that was here before gets its old monitor back, on any port. */
 shale_id shale_core_monitor_connect(struct shale_model *model, struct shale_display display);
 bool shale_core_monitor_disconnect(struct shale_model *model, shale_id id);
+/* The preferences of the config lines are such keys. */
+bool shale_core_monitor_set_key(struct shale_model *model, shale_id id, const char *key);
+/* Empty takes the name away. False: it is too long, and the monitor keeps the old one. */
 bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const char *name);
 bool shale_core_monitor_set_area(struct shale_model *model, shale_id id, struct shale_box area);
 bool shale_core_monitor_focus(struct shale_model *model, shale_id id);
@@ -328,6 +340,9 @@ bool shale_core_monitor_focus(struct shale_model *model, shale_id id);
 shale_id shale_core_monitor_find_last(const struct shale_model *model);
 /* It is kept while the monitor is away. 0 = none. */
 bool shale_core_monitor_set_primary(struct shale_model *model, shale_id id);
+/* All monitors by the top and then the left side of their box, also those that are away. After 0
+ * comes the first one, or the last one on the way back. */
+shale_id shale_core_monitor_next(const struct shale_model *model, shale_id after, bool forward);
 shale_id shale_core_monitor_find_toward(const struct shale_model *model, shale_id from,
 					enum shale_direction direction);
 
@@ -354,6 +369,9 @@ shale_id shale_core_subspace_find_for(const struct shale_model *model,
 /* The user goes to this subspace, which shows then: to its newest window, or to none when it is
  * empty. */
 bool shale_core_subspace_focus(struct shale_model *model, shale_id id);
+/* The monitor that the subspace goes back to, also while that is away. 0 = it was never here, or
+ * nobody opened the subspace so far. */
+shale_id shale_core_subspace_find_home(const struct shale_model *model, shale_id id);
 /* The subspace that had the focus before `focused`, or 0. Those of one workspace count as one, and
  * a parked one does not count. */
 shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id focused);

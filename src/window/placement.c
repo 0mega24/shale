@@ -473,25 +473,6 @@ struct shale_subspace *shale_placement_last_subspace(struct shale_server *server
 	    shale_core_subspace_find_last(&server->model, focused != NULL ? focused->id : 0));
 }
 
-/* The monitor that it goes back to, also while that is away. NULL: it has none so far. */
-static struct shale_monitor *home_of(struct shale_server *server,
-				     const struct shale_core_subspace *core_subspace) {
-	if (core_subspace->own_monitor != 0) {
-		return shale_placement_monitor(server, core_subspace->own_monitor);
-	}
-	if (shale_core_subspace_is_any(core_subspace)) {
-		return shale_placement_monitor(server, core_subspace->last_monitor);
-	}
-	unsigned int id = 0;
-	struct shale_monitor *m;
-	wl_list_for_each(m, &server->known_monitors, known) {
-		if (sscanf(core_subspace->preferences[0], "s%u", &id) == 1 && m->id == id) {
-			return m;
-		}
-	}
-	return NULL;
-}
-
 /* A window of a subspace that core has no more. Core has it in another one, which is new, or has a
  * place already. */
 static void give_window(struct shale_server *server, struct shale_toplevel *toplevel,
@@ -744,7 +725,8 @@ static void fill_monitors(struct shale_server *server) {
 	}
 	struct shale_subspace *d;
 	wl_list_for_each(d, &server->subspaces, line) {
-		d->home = home_of(server, shale_core_subspace_find(&server->model, d->id));
+		d->home = shale_placement_monitor(
+		    server, shale_core_subspace_find_home(&server->model, d->id));
 		d->came_from = d->monitor;
 		d->monitor = monitor_for(server, d);
 		assert(d->monitor != NULL);
@@ -882,8 +864,8 @@ void shale_placement_update(struct shale_server *server) {
 		snprintf(name, sizeof(name), "s%u", m->id);
 		const struct shale_core_monitor *core_monitor =
 		    shale_core_monitor_find(&server->model, m->core_monitor);
-		if (core_monitor != NULL && strcmp(core_monitor->name, name) != 0) {
-			shale_core_monitor_set_name(&server->model, m->core_monitor, name);
+		if (core_monitor != NULL && strcmp(core_monitor->key, name) != 0) {
+			shale_core_monitor_set_key(&server->model, m->core_monitor, name);
 		}
 	}
 	/* The windows of a dropped subspace go to another one. */
