@@ -56,9 +56,9 @@ def check_answers(session, client):
     assert stream.do('node', str(ids['a']), '-s', str(ids['b']))['ok']
     assert (stream.windows[str(ids['a'])]['box'], stream.windows[str(ids['b'])]['box']) == (boxes['b'], boxes['a'])
     # The id is the same after the scratchpad, where no node command reaches a window.
-    assert stream.do('node', str(ids['a']), '-f')['ok'] and stream.do('scratchpad', 'demote')['ok']
+    assert stream.do('node', str(ids['a']), '-f')['ok'] and stream.do('scratchpad', 'move')['ok']
     assert stream.do('node', str(ids['a']), '-c')['error'] == 'no matching node'
-    assert stream.do('scratchpad', 'toggle', 'last')['ok'] and stream.do('scratchpad', 'promote', 'last')['ok']
+    assert stream.do('scratchpad', 'toggle', 'last')['ok'] and stream.do('scratchpad', 'move')['ok']
     assert stream.do('node', str(ids['a']), '-g', 'marked=on')['ok']
     assert 'marked' in stream.windows[str(ids['a'])]['flags']
     check_locked(session, client, stream)
@@ -93,10 +93,11 @@ def check_locked(session, client, stream):
         return 'closed c' not in client.events
     window = opened(client)
     assert 'node -g locked=off' in stream.do('node', window, '-c')['error'] and stays()
-    assert stream.do('node', window, '-f')['ok'] and stream.do('scratchpad', 'demote', 'pad')['ok']
-    assert 'promote it' in stream.do('scratchpad', 'close', 'pad')['error'] and stays()
+    assert stream.do('node', window, '-f')['ok'] and stream.do('scratchpad', 'move', 'pad')['ok']
+    assert stream.do('scratchpad', 'toggle', 'pad')['ok']
+    assert 'scratchpad move takes it out' in stream.do('node', '-c')['error'] and stays()
     # Back from the scratchpad it is as it was: locked, and with the flag off it closes.
-    assert stream.do('scratchpad', 'toggle', 'pad')['ok'] and stream.do('scratchpad', 'promote', 'pad')['ok']
+    assert stream.do('scratchpad', 'move')['ok']
     assert stream.do('node', window, '-c')['error'] and stays()
     assert stream.do('node', window, '-g', 'locked=off')['ok'] and stream.do('node', window, '-c')['ok']
     session.wait(lambda: 'closed c' in client.events, 'the window to close')

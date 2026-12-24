@@ -22,8 +22,8 @@ ROWS = [  # what hides it, the steps, and the steps back
      'power 1; ipc config idle.power_fade_duration_ms 0'),
     ('an unplug that parks it', 'monitors SIGHUP 1', 'monitors SIGUSR2 2; modes'),
     ('its monitor disabled', 'ipc monitor HEADLESS-2 --enabled false', 'ipc monitor HEADLESS-2 --enabled true')]
-BEFORE = {'the scratchpad': 'node a -f; ipc scratchpad demote; ipc scratchpad toggle last',
-          'an unplug of all monitors': 'ipc scratchpad promote last; node a -t tiled',
+BEFORE = {'the scratchpad': 'node a -f; ipc scratchpad move; ipc scratchpad toggle last',
+          'an unplug of all monitors': 'ipc scratchpad move; node a -t tiled',
           'an unplug that parks it': 'node a -m HEADLESS-2 -f'}
 
 

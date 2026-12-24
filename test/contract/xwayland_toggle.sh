@@ -48,9 +48,9 @@ wait_until "re-enable: no import" 5 imports_at_least $((start_imports + 1))
 imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
 [ "$imports" -eq $((start_imports + 1)) ] || fail "re-enable: expected one more import with $display, got: $(cat "$IMPORT_LOG")"
 
-"$SHALEC_BIN" config scratchpad.spawn_command "echo \"DISPLAY=\${DISPLAY:-}\" >'$SPAWN_LOG'" ||
-	fail "set scratchpad.spawn_command failed"
-"$SHALEC_BIN" scratchpad toggle || fail "scratchpad toggle failed"
+"$SHALEC_BIN" config scratchpad.profile_x "echo \"DISPLAY=\${DISPLAY:-}\" >'$SPAWN_LOG'" ||
+	fail "set scratchpad.profile_x failed"
+"$SHALEC_BIN" scratchpad toggle x || fail "scratchpad toggle failed"
 wait_until "spawned program wrote no DISPLAY" 5 grep -q . "$SPAWN_LOG"
 grep -qx "DISPLAY=$display" "$SPAWN_LOG" || fail "spawned program saw: $(cat "$SPAWN_LOG")"
 

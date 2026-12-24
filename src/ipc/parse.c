@@ -1064,35 +1064,10 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 				return false;
 			}
 		}
-	} else if (strcmp(v, "hide_focused") == 0) {
-		out->verb = SCRATCH_HIDE_FOCUSED;
-	} else if (strcmp(v, "close") == 0) {
-		out->verb = SCRATCH_CLOSE;
-		if (argc >= 2) {
-			out->has_profile = true;
-			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
-				return false;
-			}
-		}
 	} else if (strcmp(v, "cycle") == 0) {
 		out->verb = SCRATCH_CYCLE;
-	} else if (strcmp(v, "list-profiles") == 0) {
-		out->verb = SCRATCH_LIST_PROFILES;
-	} else if (strcmp(v, "promote") == 0) {
-		out->verb = SCRATCH_PROMOTE;
-		if (argc >= 2) {
-			if (strcmp(argv[1], "last") == 0) {
-				out->last = true;
-			} else {
-				out->has_profile = true;
-				if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err,
-					      errlen)) {
-					return false;
-				}
-			}
-		}
-	} else if (strcmp(v, "demote") == 0 || strcmp(v, "move") == 0) {
-		out->verb = v[0] == 'd' ? SCRATCH_DEMOTE : SCRATCH_MOVE;
+	} else if (strcmp(v, "move") == 0) {
+		out->verb = SCRATCH_MOVE;
 		if (argc >= 2) {
 			out->has_profile = true;
 			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {

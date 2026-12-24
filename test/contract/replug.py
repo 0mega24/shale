@@ -195,7 +195,7 @@ class Desk(Session):
                 name = f'{kind}-{monitor}'
                 self.open(name)
                 if args is None:
-                    self.ipc('scratchpad', 'demote', name)
+                    self.ipc('scratchpad', 'move', name)
                 elif args:
                     self.node(name, *args)
         for name, workspace, *args in (('c1', 'laptop/code'), ('c2', 'desk/code'), ('full-1', 'side/full', '-t', 'fullscreen'), ('g1', 'tv/game')):

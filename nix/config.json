@@ -697,12 +697,6 @@
    "help": "Default named scratchpad profile"
   },
   {
-   "key": "scratchpad.spawn_command",
-   "type": "string",
-   "default": "alacritty --class=shale-scratch",
-   "help": "Unnamed scratchpad spawn command"
-  },
-  {
    "key": "session.vt_switching",
    "type": "bool",
    "default": "true",
@@ -905,7 +899,7 @@
   {
    "key": "locked",
    "type": "bool",
-   "help": "The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it"
+   "help": "The window opens locked: `node -c` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it"
   },
   {
    "key": "marked",

@@ -108,7 +108,6 @@ static const struct default_kv defaults[] = {
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
     {"animation.profile", "default", CONFIG_STRING},
     {"animation.curve", "", CONFIG_CURVE},
-    {"scratchpad.spawn_command", "alacritty --class=shale-scratch", CONFIG_STRING},
     {"scratchpad.default", "", CONFIG_STRING},
     {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
     {"scratch.height_ratio", "0.5", CONFIG_DOUBLE},

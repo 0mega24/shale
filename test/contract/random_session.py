@@ -382,20 +382,21 @@ class Walk:
     def scratchpad(self):
         """Into the scratchpad, or out of it."""
         window = self.rng.choice(list(self.windows.values())) if self.windows else None
-        if window is None or self.locker:
-            return False
+        if window is None or self.locker or (window.in_scratchpad and not self.plugged):
+            return False  # it shows only on a monitor
         if window.in_scratchpad:
-            self.promote(window)
+            self.take_out(window)
         elif self.focus_window(window):
-            self.ipc('scratchpad', 'demote', window.name)
+            self.ipc('scratchpad', 'move', window.name)
             window.in_scratchpad = True
         return window.name
 
-    def promote(self, window):
-        # A demoted window has its own name as profile, as one that opened there.
+    def take_out(self, window):
+        # One that moved there has its own name as profile, as one that opened there.
         # One that opened just now can still be on its way, and a toggle also hides.
-        self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and
-                          self.try_ipc('scratchpad', 'promote', window.name), f'{window.name} in the scratchpad')
+        self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and self.has_focus(window.name),
+                          f'{window.name} in the scratchpad')
+        self.ipc('scratchpad', 'move')
         window.in_scratchpad = False
 
     def focus(self):
@@ -641,7 +642,7 @@ class Walk:
         self.check()
         for window in list(self.windows.values()):
             if window.in_scratchpad:
-                self.promote(window)
+                self.take_out(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
             self.check_refocus(window)

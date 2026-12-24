@@ -79,6 +79,7 @@ shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown
 
 - A number names a window by its `id`, or an empty cell by the one from `query -T`. A split is `.parent` of a window in
   it ([selectors](ipc.md#4-selectors)). A command for `node` does not reach a window in the scratchpad, `scratchpad` does.
+  Only `-c` and `-k` without a window act on the one in front.
 - `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
 - `revision` is the state after the command, and the patches up to it come before the answer. For a client that
   reads slowly it can be a newer state, the one of the last patch. It never goes back. What an app does

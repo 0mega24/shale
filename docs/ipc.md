@@ -292,23 +292,20 @@ repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape
 ```
 shalec scratchpad toggle [PROFILE|last]
 shalec scratchpad hide [PROFILE]
-shalec scratchpad hide_focused
-shalec scratchpad close [PROFILE]
 shalec scratchpad cycle
-shalec scratchpad list-profiles
-shalec scratchpad promote [PROFILE|last]
-shalec scratchpad demote [PROFILE]
 shalec scratchpad move [PROFILE]
 ```
 
-- A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `demote`.
+- A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `move`.
 - One shows at a time, above all other windows. It hides when another window gets the focus.
 - Its dialogs hide with it and come back with it, on the monitor where it shows. The one that had the focus gets it again.
   One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
 - `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
   in any case.
-- `promote` makes the visible one a normal window of this subspace, and `toggle` then focuses it. `demote` puts the
-  focused window back, under the profile that it had, else its app id. `move` does the one or the other.
+- `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
+  front, `move` puts that one in, under the profile that it had, else its app id.
+- `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the
+  first action: after another one they act on the tile behind it, as all other actions do.
 
 ### `overview` — all windows at a glance
 

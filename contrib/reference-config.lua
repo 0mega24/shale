@@ -256,8 +256,6 @@ config({
     -- scratchpad
     -- profile name: Default named scratchpad profile
     ["scratchpad.default"] = "",
-    -- shell command: Unnamed scratchpad spawn command
-    ["scratchpad.spawn_command"] = "alacritty --class=shale-scratch",
 
     -- session
     -- boolean: Permit compositor-handled VT switching

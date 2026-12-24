@@ -130,6 +130,15 @@ static bool acts_on_split(enum ipc_node_action_kind kind) {
 	       kind == NACT_BALANCE;
 }
 
+/* A scratchpad window in front is in no tree, so no selector finds it. A bind that closes the
+ * focused window means it, and not the tile behind it. */
+static struct shale_toplevel *front_window(const struct shale_server *server,
+					   const struct ipc_selector *sel) {
+	struct shale_toplevel *front = server->focused_toplevel;
+	bool plain = sel->ref == SEL_FOCUSED && sel->filter_count == 0 && sel->parents == 0;
+	return plain && front != NULL && front->scratchpad_entry != NULL ? front : NULL;
+}
+
 static struct ipc_response run_node_actions(struct shale_server *server,
 					    const struct ipc_node_command *cmd, bool *moved_any) {
 	struct shale_part target = ipc_selector_resolve_part(server, &cmd->target);
@@ -141,6 +150,10 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 		}
 		struct shale_toplevel *window = shale_placement_window(server, target.window);
 		const struct ipc_node_action *act = &cmd->actions[i];
+		if (i == 0 && (act->kind == NACT_CLOSE || act->kind == NACT_KILL)) {
+			struct shale_toplevel *front = front_window(server, &cmd->target);
+			window = front != NULL ? front : window;
+		}
 		if (target.kind == SHALE_PART_SPLIT && !acts_on_split(act->kind)) {
 			return resp_err("only -r, -F, -E and -B act on a split");
 		}
@@ -493,8 +506,11 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			if (!shale_toplevel_close(window)) {
-				return resp_err("the window is locked: node -g locked=off unlocks "
-						"it, node -k kills it");
+				return resp_err(window->scratchpad_entry != NULL
+						    ? "the window is locked: scratchpad move takes "
+						      "it out to unlock it, node -k kills it"
+						    : "the window is locked: node -g locked=off "
+						      "unlocks it, node -k kills it");
 			}
 			break;
 		case NACT_KILL: {
@@ -1175,58 +1191,13 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 		shale_scratchpad_hide_all(server, profile);
 		return resp_ok(NULL);
 	}
-	case SCRATCH_HIDE_FOCUSED:
-		shale_scratchpad_hide_focused(server);
-		return resp_ok(NULL);
-	case SCRATCH_CLOSE: {
-		struct shale_scratchpad_entry *entry, *tmp;
-		bool refused = false;
-		wl_list_for_each_safe(entry, tmp, &server->scratchpad.entries, link) {
-			bool match;
-			if (cmd->has_profile) {
-				match = strcmp(entry->profile, cmd->profile) == 0;
-			} else {
-				struct wlr_surface *focused =
-				    server->seat->keyboard_state.focused_surface;
-				match = shale_toplevel_surface(entry->toplevel) == focused;
-			}
-			if (match && !shale_toplevel_close(entry->toplevel)) {
-				refused = true;
-			}
-		}
-		if (refused) {
-			return resp_err("the scratchpad window is locked: promote it, then unlock "
-					"or kill it");
-		}
-		return resp_ok(NULL);
-	}
 	case SCRATCH_CYCLE:
 		shale_scratchpad_cycle(server);
 		return resp_ok(NULL);
-	case SCRATCH_LIST_PROFILES: {
-		char buf[2048];
-		shale_scratchpad_list_profiles(server, buf, sizeof(buf));
-		return resp_ok(strdup(buf));
-	}
-	case SCRATCH_PROMOTE: {
-		char err[256];
-		const char *profile = NULL;
-		if (cmd->has_profile) {
-			profile = cmd->profile;
-		}
-		if (!shale_scratchpad_promote(server, profile, cmd->last, err, sizeof(err))) {
-			return resp_err("%s", err);
-		}
-		return resp_ok(NULL);
-	}
-	case SCRATCH_DEMOTE:
 	case SCRATCH_MOVE: {
 		char err[256];
 		const char *profile = cmd->has_profile ? cmd->profile : NULL;
-		bool ok = cmd->verb == SCRATCH_DEMOTE
-			      ? shale_scratchpad_demote(server, profile, err, sizeof(err))
-			      : shale_scratchpad_move(server, profile, err, sizeof(err));
-		if (!ok) {
+		if (!shale_scratchpad_move(server, profile, err, sizeof(err))) {
 			return resp_err("%s", err);
 		}
 		return resp_ok(NULL);

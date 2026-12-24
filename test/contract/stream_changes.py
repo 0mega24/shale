@@ -72,7 +72,7 @@ ROWS = [
     ('node {b} -g hidden=on', {'b': {'flags': ['hidden', 'marked'], 'visible': False}, 'focus': {'window': 'a'}}),
     ('node {b} -g hidden=off', {'b': {'flags': ['marked'], 'visible': True}}),
     ('node {b} -f', {'focus': {'window': 'b'}}),
-    ('scratchpad demote', {'b': SCRATCH, 'focus': {'window': 'a'}}),
+    ('scratchpad move', {'b': SCRATCH, 'focus': {'window': 'a'}}),
     ('subspace one -l monocle', {'one': {'layout': 'monocle'}}),
     ('subspace one -l next', {'one': {'layout': 'tiled'}}),
     ('subspace one -l prev', {'one': {'layout': 'monocle'}}),
@@ -117,7 +117,7 @@ STACKS = [
     ('node {a} -t floating', 'a c b'), ('node {b} -t floating', 'b a c'), ('node {c} -f', 'b a c'),
     ('node {a} -f', 'a b c'), ('node {b} -l above', 'b a c'), ('node {b} -l normal', 'a b c'),
     ('node {c} -t fullscreen', 'c a b'), ('node {c} -t tiled', 'a b c'), ('node {b} -g hidden=on', 'a c'),
-    ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad demote', 'a b'),
+    ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad move', 'a b'),
     ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('subspace two -f', ''), ('subspace one -f', 'a b'),
 ]
 # The windows of both monitors after a step: a is of the left one and hangs over b on the right one. The stack of each

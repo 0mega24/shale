@@ -468,21 +468,6 @@ static void test_scratchpad_toggle_profile(void) {
 	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
 }
 
-static void test_scratchpad_promote(void) {
-	char *argv[] = {"scratchpad", "promote", "last"};
-	struct ipc_command cmd;
-	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.u.scratchpad.verb == SCRATCH_PROMOTE);
-	CHECK(cmd.u.scratchpad.last == true);
-
-	char *argv2[] = {"scratchpad", "promote", "music"};
-	struct ipc_command cmd2;
-	CHECK(parse(argv2, 3, &cmd2));
-	CHECK(cmd2.u.scratchpad.verb == SCRATCH_PROMOTE);
-	CHECK(cmd2.u.scratchpad.has_profile == true);
-	CHECK(strcmp(cmd2.u.scratchpad.profile, "music") == 0);
-}
-
 static void test_node_move_dir_and_drop(void) {
 	char *argv[] = {"node", "-v", "west"};
 	struct ipc_command cmd;
@@ -515,11 +500,11 @@ static void test_node_move_dir_and_drop(void) {
 	CHECK(!parse(argv5, 4, &cmd5));
 }
 
-static void test_scratchpad_demote_move(void) {
-	char *argv[] = {"scratchpad", "demote", "music"};
+static void test_scratchpad_move(void) {
+	char *argv[] = {"scratchpad", "move", "music"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
-	CHECK(cmd.u.scratchpad.verb == SCRATCH_DEMOTE);
+	CHECK(cmd.u.scratchpad.verb == SCRATCH_MOVE);
 	CHECK(cmd.u.scratchpad.has_profile == true);
 	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
 
@@ -776,8 +761,7 @@ int main(void) {
 	test_wm_verbs();
 	test_scratchpad_toggle_last();
 	test_scratchpad_toggle_profile();
-	test_scratchpad_promote();
-	test_scratchpad_demote_move();
+	test_scratchpad_move();
 	test_node_move_dir_and_drop();
 	test_overview_verbs();
 	test_malformed_inputs();
