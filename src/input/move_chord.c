@@ -319,7 +319,7 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		double scale = shale_config_get_double_for_subspace(
 		    server, d, "pointer_move_preview_empty_scale", 0.72);
 		chord->target_id = 0;
-		chord->target_monitor = empty->core_monitor;
+		chord->target_monitor = empty->id;
 		struct wlr_box box =
 		    shale_tiled_empty_drop_box(shale_monitor_free_rect(empty), scale);
 		shale_tiled_move_preview_show(server, d, box, true);

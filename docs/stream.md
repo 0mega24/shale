@@ -23,43 +23,43 @@ Long lines are wrapped here.
 ```
 shale:  {"type":"hello","protocol":2,"version":"0.1.0"}
 client: {"type":"watch"}
-shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
+shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"mirror_of":null,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "workspaces":{"65536":{"id":65536,"name":"1","order":0},"65537":{"id":65537,"name":"2","order":1}},
-         "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
-         "65547":{"id":65547,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":2,"subspace":65546},
+         "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":65536,"order":0,"layout":"tiled","shown":true},
+         "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tiled","shown":false}},
+         "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
          "stack":{"windows":[]},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
-shale:  {"type":"patch","revision":2,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
+shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[65536],"connected":true,"mirror_of":null,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":2,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
-         "focus":{"window":65536,"monitor":2,"subspace":65546},"stack":{"windows":[65536]}}
+         "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":2,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
 # the editor closes
-shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
+shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"mirror_of":null,"on":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"65536":null},"focus":{"window":null,"monitor":2,"subspace":65546},"stack":{"windows":[]}}
+         "windows":{"65536":null},"focus":{"window":null,"monitor":65536,"subspace":65546},"stack":{"windows":[]}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one

@@ -16,10 +16,11 @@ struct line {
 	char monitors[SHALE_PREFERENCES_MAX][MONITOR_NAME_SIZE];
 };
 
-static struct shale_monitor *make_monitor(struct shale_server *server, const char *name) {
+static struct shale_monitor *make_monitor(struct shale_server *server, shale_id id,
+					  const char *name) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
-	m->id = ++server->next_monitor_id;
+	m->id = id;
 	wl_list_insert(server->known_monitors.prev, &m->known);
 	snprintf(m->name, sizeof(m->name), "%s", name);
 	shale_events_mark(server, SHALE_EVENTS_MONITORS);
@@ -136,7 +137,7 @@ struct shale_monitor *shale_placement_monitor(const struct shale_server *server,
 	}
 	struct shale_monitor *m;
 	wl_list_for_each(m, &server->known_monitors, known) {
-		if (m->core_monitor == core_monitor) {
+		if (m->id == core_monitor) {
 			return m;
 		}
 	}
@@ -158,7 +159,7 @@ static void end_suspension(struct shale_server *server, const struct shale_monit
 		same = m;
 	}
 	if (same != NULL) {
-		shale_core_monitor_disconnect(&server->model, same->core_monitor);
+		shale_core_monitor_disconnect(&server->model, same->id);
 	}
 }
 
@@ -168,11 +169,10 @@ struct shale_monitor *shale_placement_connect(struct shale_server *server,
 					      struct shale_monitor *seen) {
 	tell_windows(server); /* the monitor can come back at another place */
 	end_suspension(server, seen);
-	shale_id core_monitor = connect_monitor(server, seen);
-	struct shale_monitor *m = shale_placement_monitor(server, core_monitor);
+	shale_id id = connect_monitor(server, seen);
+	struct shale_monitor *m = shale_placement_monitor(server, id);
 	if (m == NULL) {
-		m = make_monitor(server, seen->connector);
-		m->core_monitor = core_monitor;
+		m = make_monitor(server, id, seen->connector);
 	}
 	return m;
 }
@@ -183,7 +183,7 @@ static struct shale_monitor *monitor_named(struct shale_server *server, const ch
 	struct shale_monitor *m, *best = NULL;
 	int best_rank = 0;
 	wl_list_for_each(m, &server->known_monitors, known) {
-		if (m->core_monitor == 0 || !shale_monitor_matches_name(m, name)) {
+		if (!shale_monitor_matches_name(m, name)) {
 			continue;
 		}
 		int rank = 1 + 2 * shale_monitor_live(m) + (strcmp(m->name, name) == 0);
@@ -466,7 +466,7 @@ static void tell_state(struct shale_server *server) {
 	/* Not the top-left one: after a replug that can be another one, and the windows would move.
 	 */
 	const struct shale_monitor *primary = shale_listed_primary(server);
-	shale_core_monitor_set_primary(&server->model, primary != NULL ? primary->core_monitor : 0);
+	shale_core_monitor_set_primary(&server->model, primary != NULL ? primary->id : 0);
 	tell_windows(server);
 }
 
@@ -574,12 +574,9 @@ struct wlr_box shale_placement_fit(struct shale_toplevel *toplevel, struct wlr_b
 
 void shale_placement_move_monitor(struct shale_server *server, struct shale_monitor *m,
 				  struct wlr_box rect) {
-	bool known = m->core_monitor != 0;
-	if (known) {
-		tell_windows(server); /* while the boxes are those of the old place */
-	}
+	tell_windows(server); /* while the boxes are those of the old place */
 	m->rectangle = rect;
-	if (known && shale_monitor_live(m)) {
+	if (shale_monitor_live(m)) {
 		connect_monitor(server, m);
 		for_each_window(server, place_box, NULL);
 	}
@@ -615,9 +612,9 @@ void shale_placement_update(struct shale_server *server) {
 		char name[MONITOR_NAME_SIZE];
 		snprintf(name, sizeof(name), "s%u", m->id);
 		const struct shale_core_monitor *core_monitor =
-		    shale_core_monitor_find(&server->model, m->core_monitor);
+		    shale_core_monitor_find(&server->model, m->id);
 		if (core_monitor != NULL && strcmp(core_monitor->key, name) != 0) {
-			shale_core_monitor_set_key(&server->model, m->core_monitor, name);
+			shale_core_monitor_set_key(&server->model, m->id, name);
 		}
 	}
 	/* The windows of a dropped subspace go to another one. */
@@ -634,7 +631,7 @@ void shale_placement_update(struct shale_server *server) {
 void shale_placement_disconnect(struct shale_server *server, struct shale_monitor *m) {
 	tell_state(server);
 	m->output = NULL;
-	shale_core_monitor_disconnect(&server->model, m->core_monitor);
+	shale_core_monitor_disconnect(&server->model, m->id);
 	shale_placement_update(server);
 }
 
@@ -692,7 +689,7 @@ bool shale_placement_show_workspace(struct shale_server *server, const char *nam
 
 shale_id shale_placement_find(struct shale_server *server, const char *name) {
 	shale_id workspace = workspace_named(server, name);
-	shale_id core_monitor = server->mon != NULL ? server->mon->core_monitor : 0;
+	shale_id core_monitor = server->mon != NULL ? server->mon->id : 0;
 	return workspace != 0 ? shale_core_subspace_find_for(&server->model, &server->model.now,
 							     workspace, core_monitor)
 			      : 0;
@@ -720,7 +717,7 @@ shale_id shale_placement_open_blank(struct shale_server *server, struct shale_mo
 	tell_state(server);
 	const struct shale_arrangement *now = &server->model.now;
 	shale_id window = now->focus, monitor = now->focus_monitor;
-	shale_core_monitor_focus(&server->model, m->core_monitor);
+	shale_core_monitor_focus(&server->model, m->id);
 	shale_workspace_fill_blank(&server->model);
 	/* On a monitor that a line names: one that nobody opened so far. */
 	shale_id opened = now->focus_subspace;
@@ -765,7 +762,7 @@ static void mark_on_monitor(struct shale_server *server, struct shale_toplevel *
 void shale_placement_measure(struct shale_server *server, struct shale_monitor *m) {
 	server->model.layout.split_ratio = shale_config_get_double(server, "split_ratio", 0.5);
 	if (m != NULL) {
-		shale_core_monitor_set_area(&server->model, m->core_monitor, free_area(m));
+		shale_core_monitor_set_area(&server->model, m->id, free_area(m));
 	}
 	shale_for_each_subspace(d, server, m) {
 		tell_settings(server, d);

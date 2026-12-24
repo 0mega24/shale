@@ -320,7 +320,7 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 	if (m != NULL && (dest == 0 || (!shale_subspace_shows_tiles(server, dest) &&
 					dest != shale_toplevel_subspace(dragged)))) {
 		server->tiled_move_target_id = 0;
-		server->tiled_move_target_monitor = m->core_monitor;
+		server->tiled_move_target_monitor = m->id;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
 		double scale = shale_config_get_double_for_subspace(
 		    server, dest, "pointer_move_preview_empty_scale", 0.72);
