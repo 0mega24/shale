@@ -44,6 +44,9 @@ ROWS = [
     ('by the file', f'reload {NAMES}config("mirror.HEADLESS-2", "HEADLESS-1")', '*left@0,0 HEADLESS-2=left'),
     ('not in the file any more', f'reload {NAMES}', '*left@0,0 right@1280,0'),
     ('over the other one', 'ipc monitor left --pos 0,0; ipc monitor right --pos 100,50; draws', '*left@0,0 HEADLESS-2~left@100,50'),
+    # Rounding put the part a hair beside the picture, and wlroots stops then
+    ('over a turned one', 'ipc monitor right --pos 1280,0 --scale 2; ipc monitor left --pos 0,0 --scale 1.75 --transform 180; ipc monitor right --pos 201,50; draws; '
+     'ipc monitor right --pos 1280,0 --scale 1; ipc monitor left --pos 0,0 --scale 1 --transform normal', '*left@0,0 right@1280,0'),
     ('beside it', 'ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
     ('of itself', 'refused left --mirror left', '*left@0,0 right@1280,0'),
     # shale-ib0: the source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the

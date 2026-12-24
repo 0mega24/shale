@@ -280,6 +280,7 @@ def matrix(stage, x):
         'scale 2, upside down, with underscan': (
             live, ((*monitor, '--scale', '2', '--transform', '180'), ('config', '-m', LEFT, 'underscan.left', '30')),
             ((*monitor, '--scale', '1', '--transform', 'normal'), ('config', '-m', LEFT, 'underscan.left', '0'))),
+        'zoom 1.1': (live, ((*monitor, '--zoom', '1.1'),), ()),
         'zoom 3': (live, ((*monitor, '--zoom', '3'),), ()),
         'zoom 1.5, scale 1.5, turned': (live, ((*monitor, '--scale', '1.5', '--transform', '90', '--zoom', '1.5'),), ()),
         'zoom 8, scale 1.25, upside down': (live, ((*monitor, '--scale', '1.25', '--transform', '180', '--zoom', '8'),),

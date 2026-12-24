@@ -280,6 +280,10 @@ void shale_fx_raise_shell(struct shale_server *server, bool above_modal);
 /* scene_effects.c */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
 struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
+/* A box of a picture of this size, in the buffer that holds the picture turned. Never beside it:
+ * rounding does that, and wlroots stops then. */
+struct wlr_fbox shale_box_in_buffer(const struct wlr_fbox *box, enum wl_output_transform transform,
+				    double width, double height);
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
 					struct fx_corner_radii corners);
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);

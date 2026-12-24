@@ -272,7 +272,7 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	pixman_region32_init(&region);
 	pixman_region32_init(&changed);
 	/* The zoom mixes a pixel with those beside it. */
-	wlr_region_expand(&region, &pixels->region, (int)ceil(2 / fmin(1, wo->scale)));
+	wlr_region_expand(&region, &pixels->region, (int)ceil(5 / fmin(1, wo->scale)));
 	take_out(&output->server->scene->tree.node, SHALE_PUBLIC);
 	bool ok =
 	    shale_output_match_swapchain(wo, &output->behind_swapchain, wo->width, wo->height) &&

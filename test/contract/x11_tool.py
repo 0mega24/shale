@@ -12,6 +12,8 @@ PALETTE, MENU = 200 * 150, 320 * 240
 # Above the 4096 bytes of a Wayland message: shale cuts the copy for the list of the windows, or no client can connect.
 TITLE = ''.join(map(chr, range(1, 32))) + '"q\\b' + 'x' * 5000
 CLICK, KEY = 'press; release', 'key 30'
+# Before a window goes away from under the pointer: Xwayland gives a click to what is there when it reads it
+HEARD = 'heard x release T'
 # P is a program with the palette T, both green on nothing; x and y are X11 clients. A row goes on from the one before.
 ROWS = [
     # The first and the last pixel find a rounded clip or an old place of the content, which a picture alone can miss
@@ -29,15 +31,15 @@ ROWS = [
     ('it asks for the focus, as the program in front', 'x: activate T; is_ T focused True; x: activate T; flags T', {'x': 'unfocus P; focus T'}),
     # shale-bf9.43: the root window has no place left of 0,0, so shale moves the layout for Xwayland only
     ('a monitor left of 0,0', f'ipc monitor HEADLESS-1 --pos 0,0; ipc monitor HEADLESS-2 --pos -1280,0; measure; x_box T 1360 90 200 150; is_box T 80 90; to T 10 10; {CLICK}; '
-     f'node T -v -1280 0; x_box T 80 90 200 150; to T 10 10; {CLICK}', {'x': '; '.join(['press T 10 10; release T 10 10'] * 2)}),
+     f'{HEARD} 10 10; node T -v -1280 0; x_box T 80 90 200 150; to T 10 10; {CLICK}', {'x': '; '.join(['press T 10 10; release T 10 10'] * 2)}),
     ('the monitor goes back', f'node T -v 1280 0; ipc monitor HEADLESS-2 --pos 1280,0; measure; x_box T 80 90 200 150; to T 10 10; {CLICK}',
      {'x': 'press T 10 10; release T 10 10'}),
     # shale-6hj: without a new enter wlroots drops the motion, and Xwayland clicks at the old place
-    ('the pointer follows it to the same point', f'to T 10 10; node T -v 1280 0; x_box T 1360 90 200 150; to T 10 10; {CLICK}; node T -v -1280 0; x_box T 80 90 200 150',
+    ('the pointer follows it to the same point', f'to T 10 10; node T -v 1280 0; x_box T 1360 90 200 150; to T 10 10; {CLICK}; {HEARD} 10 10; node T -v -1280 0; x_box T 80 90 200 150',
      {'x': 'press T 10 10; release T 10 10'}),
-    ('it moves and still has the pointer', f'to T 50 60; node T -v 20 0; x_box T 100 90 200 150; to T 50 60; {CLICK}; node T -v -20 0; x_box T 80 90 200 150',
+    ('it moves and still has the pointer', f'to T 50 60; node T -v 20 0; x_box T 100 90 200 150; to T 50 60; {CLICK}; {HEARD} 50 60; node T -v -20 0; x_box T 80 90 200 150',
      {'x': 'press T 50 60; release T 50 60'}),
-    ('it goes under the still pointer', f'move 1150 300; x: box T 1090 245 200 150; x_box T 1090 245 200 150; {CLICK}; x: box T 80 90 200 150; x_box T 80 90 200 150',
+    ('it goes under the still pointer', f'move 1150 300; x: box T 1090 245 200 150; x_box T 1090 245 200 150; {CLICK}; {HEARD} 60 55; x: box T 80 90 200 150; x_box T 80 90 200 150',
      {'x': 'press T 60 55; release T 60 55'}),
     # The press would go to P if it is above T only for a moment
     ('a click does not raise its program', f'x: listen order; to T 10 10; {CLICK}; never_above P T', {'x': 'press T 10 10; release T 10 10'}),

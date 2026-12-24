@@ -263,6 +263,29 @@ def look():
             assert card['x'] >= panel['x'] and card['x'] + card['width'] <= panel['x'] + panel['width'], (card, panel)
 
 
+CHANGES = ('node w3 -w a1', 'node w4 -t floating', 'node w4 -w a2', 'node w4 -v 90 60', 'node w4 -t fullscreen', 'node w4 -w a5', 'node w4 -t tiled',
+           'node w2 -m HEADLESS-2', 'node w2 -s w5', 'subspace a1 -s a5', 'subspace a1 -l monocle', 'subspace a1 -l tiled', 'subspace -f a4', 'node w3 -g hidden',
+           'monitor HEADLESS-1 --scale 0.75 --transform 90', 'monitor HEADLESS-1 --scale 1 --transform normal', 'monitor HEADLESS-1 --pos 0,300',
+           'monitor HEADLESS-2 --scale 1.5', 'monitor HEADLESS-2 --enabled false', 'monitor HEADLESS-2 --enabled true')
+
+
+def changes():
+    """What changes a window, a subspace or a monitor from outside shows in the open Overview: a new build of it has the same places."""
+    with OverviewStage(2) as stage:
+        def places():
+            stage.look('HEADLESS-1', 0, 0, 1, 1)  # with the next frame
+            stage.settle()
+            return stage.panels(), stage.cards()
+        stage.overview()
+        wrong = []
+        for change in CHANGES:
+            stage.ipc(*(str(stage.windows()[word]['id']) if word in stage.windows() else word for word in change.split()))
+            shown = places()
+            stage.ipc('config', 'border_width', '0')  # each setting builds it again
+            wrong += [change] if shown != places() else []
+        assert not wrong, f'the Overview is as before: {wrong}'
+
+
 def corners():
     """The wallpaper of a panel has round corners at each scale, also where its height is no round number of pixels."""
     with OverviewStage(shown='a3') as stage:
@@ -416,7 +439,7 @@ def result(row):
         return f'{row.__name__}: {error}'
 
 
-ROWS = (bar, clicks, search, dark, rows, cursor, swap, bigger, glass, look, corners, settings, moves, zoom, again, other, band)
+ROWS = (bar, clicks, search, dark, rows, cursor, swap, changes, bigger, glass, look, corners, settings, moves, zoom, again, other, band)
 with ThreadPoolExecutor() as pool:
     failed = [error for error in pool.map(result, [row for row in ROWS if row.__name__ in (sys.argv[1:] or [r.__name__ for r in ROWS])]) if error]
 assert not failed, '\n'.join(failed)

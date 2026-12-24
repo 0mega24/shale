@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
 and the lock ends it (shale-t26a.16)."""
+import itertools
 import os
 import subprocess
 import sys
@@ -74,6 +75,21 @@ def shapes(stage):
                     got = stage.reached('a')
                     assert near(got, (10 + dx, 10 + dy)) if inside else got is None, f'{what}: the finger reached {got}'
             stage.zoom('off')
+    stage.ipc('monitor', MONITOR, '--scale', '1', '--transform', 'normal')
+    stage.measure()
+
+
+def corners(stage):
+    """The pointer in each corner of a turned monitor: rounding put the view a hair beside the picture, and wlroots stops then."""
+    for transform, scale in itertools.product(('90', '180', '270'), (1.1, 1.25, 1.3333, 1.5)):
+        stage.ipc('monitor', MONITOR, '--scale', str(scale), '--transform', transform)
+        stage.measure()
+        box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == MONITOR)
+        stage.zoom(3)
+        for x, y in itertools.product((0, box['width'] - 1), (0, box['height'] - 1)):
+            stage.move(x, y)
+            stage.capture()
+        stage.zoom('off')
     stage.ipc('monitor', MONITOR, '--scale', '1', '--transform', 'normal')
     stage.measure()
 
@@ -310,6 +326,7 @@ def follows(stage):
 
 with Glass('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:
     shapes(stage)
+    corners(stage)
     if FAKES:
         captures(stage)
         moves(stage)

@@ -234,6 +234,19 @@ void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer) {
 	effects->cropped = false;
 }
 
+struct wlr_fbox shale_box_in_buffer(const struct wlr_fbox *box, enum wl_output_transform transform,
+				    double width, double height) {
+	struct wlr_fbox in;
+	wlr_fbox_transform(&in, box, wlr_output_transform_invert(transform), width, height);
+	bool turned = transform & WL_OUTPUT_TRANSFORM_90;
+	double right = turned ? height : width, bottom = turned ? width : height;
+	in.x = clamp_double(in.x, 0, right);
+	in.y = clamp_double(in.y, 0, bottom);
+	in.width = fmin(in.width, right - in.x);
+	in.height = fmin(in.height, bottom - in.y);
+	return in;
+}
+
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
 					struct fx_corner_radii corners) {
 	struct buffer_effects *effects = get_effects(buffer);
@@ -273,10 +286,9 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	if (wlr_fbox_empty(&source)) {
 		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
 	}
-	struct wlr_fbox normalized = {(double)crop.x / width, (double)crop.y / height,
-				      (double)crop.width / width, (double)crop.height / height};
-	wlr_fbox_transform(&normalized, &normalized, wlr_output_transform_invert(buffer->transform),
-			   1, 1);
+	struct wlr_fbox part = {(double)crop.x / width, (double)crop.y / height,
+				(double)crop.width / width, (double)crop.height / height};
+	struct wlr_fbox normalized = shale_box_in_buffer(&part, buffer->transform, 1, 1);
 	struct wlr_fbox cropped_source = {
 	    source.x + normalized.x * source.width, source.y + normalized.y * source.height,
 	    normalized.width * source.width, normalized.height * source.height};

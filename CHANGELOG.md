@@ -95,6 +95,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - At a scale that does not divide the monitor, its last row and column keep nothing of a window that was there.
 - A zoomed monitor draws only when something changes, also while a program records it.
 - Two monitors with the same EDID: the focus stays where it was when one is plugged in while a text console shows.
+- shale stopped with the zoom or a region mirror of a turned monitor, and with a window that turns its own buffer.
+- The open Overview follows a window that a command sends to another workspace, and a monitor that changes.
+- A picture beside a private window has no old strips at a small zoom.
 
 ### Security
 

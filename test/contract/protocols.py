@@ -43,6 +43,9 @@ ROWS = [
     # gpui at a fractional scale: the buffer scale has no effect on the size when there is a destination
     ('wp_viewporter: a buffer scale of 2 with an odd size', 'bind m wp_viewporter; m.get_viewport v a; '
      'v.set_destination 100 100; a.set_buffer_scale 2; buffer odd 101 101; a.attach odd 0 0; a.commit'),
+    # Rounding put the cut a hair beside the buffer, and wlroots stops then
+    *[(f'a buffer turned by {turn}, its shadow is cut', f'buffer shade 340 340 ff00ff00; a.set_buffer_transform {turn}; '
+       f'node a -t floating; a.xdg.set_window_geometry 37 37 303 303; a.attach shade 0 0; a.commit; size a 303 303') for turn in (1, 2, 3)],
     ('wp_fractional_scale', 'ipc monitor HEADLESS-1 --scale 1.5; bind m wp_fractional_scale_manager_v1; '
      'm.get_fractional_scale f a; a.commit; expect f.preferred_scale 180; ipc monitor HEADLESS-1 --scale 1; '
      'expect f.preferred_scale 120'),
