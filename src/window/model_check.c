@@ -63,7 +63,9 @@ static bool check_drawn(struct shale_server *server) {
 }
 
 bool shale_model_check(struct shale_server *server) {
-	if (server->perf.frames_rendered > 0 && eglGetCurrentContext() == EGL_NO_CONTEXT) {
+	/* After a reset of the GPU there can be none for a while. */
+	if (server->perf.frames_rendered > 0 && server->uploads.recovery == NULL &&
+	    eglGetCurrentContext() == EGL_NO_CONTEXT) {
 		shale_log_error("model: the context of the renderer is not current");
 		return false;
 	}

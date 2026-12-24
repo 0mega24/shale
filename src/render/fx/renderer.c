@@ -208,6 +208,30 @@ static void handle_lost(struct wl_listener *listener, void *data) {
 	wl_signal_emit_mutable(&renderer->base.events.lost, data);
 }
 
+static void take_inner(struct fx_renderer *renderer, struct wlr_renderer *inner) {
+	renderer->base.features = inner->features;
+	renderer->base.color_encodings = inner->color_encodings;
+	renderer->inner = inner;
+	renderer->ready = renderer->failed = false;
+	renderer->lost.notify = handle_lost;
+	wl_signal_add(&inner->events.lost, &renderer->lost);
+}
+
+bool fx_renderer_replace(struct wlr_renderer *base, struct wlr_backend *backend) {
+	struct fx_renderer *renderer = fx_renderer_from(base);
+	struct wlr_renderer *inner = wlr_renderer_autocreate(backend);
+	if (inner == NULL || !wlr_renderer_is_gles2(inner)) {
+		wlr_renderer_destroy(inner);
+		return false;
+	}
+	wl_list_remove(&renderer->lost.link);
+	fx_textures_lost();
+	wlr_renderer_destroy(renderer->inner);
+	take_inner(renderer, inner);
+	renderer->resets++;
+	return true;
+}
+
 struct wlr_renderer *fx_renderer_create(struct wlr_backend *backend) {
 	struct wlr_renderer *inner = wlr_renderer_autocreate(backend);
 	if (inner == NULL) {
@@ -221,10 +245,6 @@ struct wlr_renderer *fx_renderer_create(struct wlr_backend *backend) {
 	}
 	struct fx_renderer *renderer = shale_xcalloc(1, sizeof(*renderer));
 	wlr_renderer_init(&renderer->base, &renderer_impl, inner->render_buffer_caps);
-	renderer->base.features = inner->features;
-	renderer->base.color_encodings = inner->color_encodings;
-	renderer->inner = inner;
-	renderer->lost.notify = handle_lost;
-	wl_signal_add(&inner->events.lost, &renderer->lost);
+	take_inner(renderer, inner);
 	return &renderer->base;
 }

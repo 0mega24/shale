@@ -3,7 +3,10 @@
  * current before each upload. If there was none, NVIDIA finishes the whole copy before it lets go:
  * 0.6 ms for each frame of a shm window. But it also frees the memory of its copies only then, so
  * shale gives the context back once GIVE_BACK bytes were uploaded. docs/performance.md has the
- * numbers. */
+ * numbers.
+ *
+ * A reset of the GPU takes the context away with all textures. shale then makes a new renderer, and
+ * loads the last buffer of each surface again. */
 #include "shale.h"
 
 #include <GLES3/gl3.h>
@@ -12,14 +15,29 @@
 #include <wlr/render/egl.h>
 #include <wlr/render/gles2.h>
 #include <wlr/render/swapchain.h>
+#include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_session_lock_v1.h>
+#include <wlr/types/wlr_single_pixel_buffer_v1.h>
 #include <wlr/xwayland.h>
 
 #define GIVE_BACK (16 << 20)
+#define RECOVERY_MS 1000 /* between two tries */
+#define ASK_MS 100	 /* so long a client has another size */
 
 struct uploading_surface {
 	struct shale_server *server;
-	struct wl_listener commit, destroy;
+	struct wlr_surface *surface;
+	struct wl_list link; /* shale_uploads.surfaces */
+	struct wl_listener client_commit, commit, destroy;
 	bool ignores_alpha; /* a texture of it did once */
+
+	/* The last one that the client gave: wlroots only knows the one that made the texture. It
+	 * is not locked, so the client gets it back as always, and can draw in it or destroy it. */
+	struct wlr_buffer *last;
+
+	struct wl_listener last_destroy;
+	int asked_height; /* the right one, while shale asks it to draw */
+	bool one_pixel;	  /* the scene knows its color, and needs no texture */
 };
 
 static void give_back(void *data) {
@@ -69,6 +87,32 @@ static void surface_alpha_update(struct uploading_surface *entry, struct wlr_sur
 	glBindTexture(attribs.target, 0);
 }
 
+static void set_last(struct uploading_surface *entry, struct wlr_buffer *buffer) {
+	wl_list_remove(&entry->last_destroy.link);
+	wl_list_init(&entry->last_destroy.link);
+	entry->last = buffer;
+	if (buffer != NULL) {
+		wl_signal_add(&buffer->events.destroy, &entry->last_destroy);
+	}
+}
+
+static void last_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct uploading_surface *entry = wl_container_of(listener, entry, last_destroy);
+	set_last(entry, NULL);
+}
+
+static void surface_client_commit(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct uploading_surface *entry = wl_container_of(listener, entry, client_commit);
+	if (entry->surface->pending.committed & WLR_SURFACE_STATE_BUFFER) {
+		struct wlr_buffer *buffer = entry->surface->pending.buffer;
+		set_last(entry, buffer);
+		entry->one_pixel =
+		    buffer != NULL && wlr_single_pixel_buffer_v1_try_from_buffer(buffer) != NULL;
+	}
+}
+
 static void surface_commit(struct wl_listener *listener, void *data) {
 	struct uploading_surface *entry = wl_container_of(listener, entry, commit);
 	struct wlr_surface *surface = data;
@@ -97,6 +141,9 @@ static void surface_commit(struct wl_listener *listener, void *data) {
 static void surface_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct uploading_surface *entry = wl_container_of(listener, entry, destroy);
+	set_last(entry, NULL);
+	wl_list_remove(&entry->link);
+	wl_list_remove(&entry->client_commit.link);
 	wl_list_remove(&entry->commit.link);
 	wl_list_remove(&entry->destroy.link);
 	free(entry);
@@ -107,29 +154,29 @@ static void new_surface(struct wl_listener *listener, void *data) {
 	struct wlr_surface *surface = data;
 	struct uploading_surface *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->server = server;
+	entry->surface = surface;
+	wl_list_insert(&server->uploads.surfaces, &entry->link);
+	entry->last_destroy.notify = last_destroy;
+	wl_list_init(&entry->last_destroy.link);
+	entry->client_commit.notify = surface_client_commit;
+	wl_signal_add(&surface->events.client_commit, &entry->client_commit);
 	entry->commit.notify = surface_commit;
 	wl_signal_add(&surface->events.commit, &entry->commit);
 	entry->destroy.notify = surface_destroy;
 	wl_signal_add(&surface->events.destroy, &entry->destroy);
 }
 
-void shale_context_init(struct shale_server *server) {
-	server->uploads.new_surface.notify = new_surface;
-	wl_signal_add(&server->compositor->events.new_surface, &server->uploads.new_surface);
-}
-
-void shale_context_finish(struct shale_server *server) {
-	wl_list_remove(&server->uploads.new_surface.link);
-	if (server->uploads.idle != NULL) {
-		wl_event_source_remove(server->uploads.idle);
-	}
-}
-
 /* Only a render pass shows the context, and this one draws nothing. A GPU that comes or goes takes
  * the context away, so each drawn frame looks. */
 void shale_context_keep(struct wlr_output *output) {
-	if (eglGetCurrentContext() != EGL_NO_CONTEXT || output->swapchain == NULL) {
-		return;
+	if (eglGetCurrentContext() == EGL_NO_CONTEXT) {
+		shale_context_works(output);
+	}
+}
+
+bool shale_context_works(struct wlr_output *output) {
+	if (output->swapchain == NULL) {
+		return true;
 	}
 	struct wlr_buffer *buffer = wlr_swapchain_acquire(output->swapchain);
 	struct wlr_render_pass *pass =
@@ -141,4 +188,214 @@ void shale_context_keep(struct wlr_output *output) {
 		eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context);
 	}
 	wlr_buffer_unlock(buffer);
+	return buffer == NULL || pass != NULL;
+}
+
+/* --- a reset of the GPU */
+/* Gives a surface its texture again. The client may be drawing its next frame in that buffer: then
+ * the window shows a part of it, until that frame comes. */
+static void load_again(struct uploading_surface *entry) {
+	struct wlr_client_buffer *buffer = entry->surface->buffer;
+	if (buffer == NULL || buffer->texture != NULL) {
+		return;
+	}
+	/* A buffer of the GPU is not copied, so the one that made the texture is what shows. */
+	struct wlr_dmabuf_attributes dmabuf;
+	bool gpu = buffer->source != NULL && wlr_buffer_get_dmabuf(buffer->source, &dmabuf);
+	struct wlr_buffer *source = gpu ? buffer->source : entry->last;
+	if (source == NULL || source->width != buffer->base.width ||
+	    source->height != buffer->base.height) {
+		return;
+	}
+	buffer->texture = wlr_texture_from_buffer(entry->server->renderer, source);
+	if (buffer->texture != NULL) {
+		wl_list_remove(&buffer->WLR_PRIVATE.renderer_destroy.link);
+		wl_signal_add(&buffer->texture->renderer->events.destroy,
+			      &buffer->WLR_PRIVATE.renderer_destroy);
+		surface_alpha_update(entry, entry->surface);
+	}
+}
+
+static bool has_no_picture(const struct uploading_surface *entry) {
+	const struct wlr_client_buffer *buffer = entry->surface->buffer;
+	return buffer != NULL && buffer->texture == NULL && !entry->one_pixel;
+}
+
+/* The scene draws nothing for a buffer without a texture, but still hides what is below it: the
+ * cover of a lock too. And it draws the monitor again and again. */
+static void drop_lost_buffers(struct wlr_scene_node *node) {
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			drop_lost_buffers(child);
+		}
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+		const struct wlr_client_buffer *client =
+		    buffer->buffer != NULL ? wlr_client_buffer_get(buffer->buffer) : NULL;
+		if (client != NULL && client->texture == NULL &&
+		    !buffer->WLR_PRIVATE.is_single_pixel_buffer) {
+			wlr_scene_buffer_set_buffer(buffer, NULL);
+		}
+	}
+}
+
+/* Until the client draws the surface is as wlroots leaves it when an upload fails. */
+static void drop_lost_pictures(struct shale_server *server) {
+	struct uploading_surface *entry;
+	wl_list_for_each(entry, &server->uploads.surfaces, link) {
+		if (has_no_picture(entry)) {
+			wlr_buffer_unlock(&entry->surface->buffer->base);
+			entry->surface->buffer = NULL;
+		}
+	}
+	drop_lost_buffers(&server->scene->tree.node);
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (toplevel->image_capture_scene != NULL) {
+			drop_lost_buffers(&toplevel->image_capture_scene->tree.node);
+		}
+	}
+}
+
+/* A client that has destroyed its buffer has the only picture. Xwayland does so after a second, and
+ * gives it when asked. No Wayland protocol asks for a frame, but a new size does: one pixel more,
+ * for ASK_MS. One less would take a row from a terminal. A fullscreen window keeps its size, for a
+ * game could change its mode. */
+static void ask_to_draw(struct uploading_surface *entry) {
+	if (!has_no_picture(entry)) {
+		return;
+	}
+	struct wlr_surface *root = wlr_surface_get_root_surface(entry->surface);
+	struct wlr_layer_surface_v1 *layer = wlr_layer_surface_v1_try_from_wlr_surface(root);
+	struct wlr_session_lock_surface_v1 *lock =
+	    wlr_session_lock_surface_v1_try_from_wlr_surface(root);
+	struct wlr_xdg_toplevel *xdg = wlr_xdg_toplevel_try_from_wlr_surface(root);
+	struct wlr_xwayland_surface *x11 = wlr_xwayland_surface_try_from_wlr_surface(root);
+	if (x11 != NULL) {
+		shale_xwayland_new_buffer(entry->server, x11);
+	}
+	int height = layer != NULL || lock != NULL		 ? root->current.height
+		     : xdg != NULL && !xdg->scheduled.fullscreen ? xdg->scheduled.height
+								 : 0;
+	struct uploading_surface *asked;
+	wl_list_for_each(asked, &entry->server->uploads.surfaces, link) {
+		if (asked->surface != root || asked->asked_height != 0 || height == 0) {
+			continue;
+		}
+		asked->asked_height = height;
+		if (layer != NULL) {
+			wlr_layer_surface_v1_configure(layer, (uint32_t)root->current.width,
+						       (uint32_t)height + 1);
+		} else if (lock != NULL) {
+			wlr_session_lock_surface_v1_configure(lock, (uint32_t)root->current.width,
+							      (uint32_t)height + 1);
+		} else {
+			wlr_xdg_toplevel_set_size(xdg, xdg->scheduled.width, height + 1);
+		}
+	}
+}
+
+static void right_sizes(struct shale_server *server) {
+	struct uploading_surface *entry;
+	wl_list_for_each(entry, &server->uploads.surfaces, link) {
+		struct wlr_xdg_toplevel *xdg =
+		    wlr_xdg_toplevel_try_from_wlr_surface(entry->surface);
+		/* Another height: shale gave the window a new size in the meantime. */
+		if (entry->asked_height != 0 && xdg != NULL &&
+		    xdg->scheduled.height == entry->asked_height + 1) {
+			wlr_xdg_toplevel_set_size(xdg, xdg->scheduled.width, entry->asked_height);
+		}
+		entry->asked_height = 0;
+	}
+	shale_layer_configure_all(server);
+	shale_session_lock_configure_all(server);
+}
+
+static int recover(void *data) {
+	struct shale_server *server = data;
+	struct shale_uploads *uploads = &server->uploads;
+	struct uploading_surface *entry;
+	if (uploads->asks_to_draw) {
+		uploads->asks_to_draw = false;
+		right_sizes(server);
+		wl_event_source_remove(uploads->recovery);
+		uploads->recovery = NULL;
+		return 0;
+	}
+	uploads->recovery_ms = shale_now_msec();
+	if (!fx_renderer_replace(server->renderer, server->backend)) {
+		uint32_t n = ++uploads->refusals;
+		if ((n & (n - 1)) == 0) {
+			shale_log_error("no new renderer after a reset of the GPU, try %u", n);
+		}
+		wl_event_source_timer_update(uploads->recovery, RECOVERY_MS);
+		return 0;
+	}
+	uploads->refusals = 0;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		shale_context_keep(output->wlr_output); /* for the alpha of the surfaces */
+	}
+	wl_list_for_each(entry, &uploads->surfaces, link) {
+		load_again(entry);
+	}
+	wl_list_for_each(entry, &uploads->surfaces, link) {
+		ask_to_draw(entry);
+	}
+	drop_lost_pictures(server);
+	shale_overview_abort(server); /* its texts are gone */
+	wl_list_for_each(output, &server->outputs, link) {
+		shale_output_redraw(output);
+		output->mirror_stale = true;
+		output->retry_waits = false;
+		wlr_output_schedule_frame(output->wlr_output);
+	}
+	/* The only call that gives each output the picture of the cursor again. */
+	wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
+	shale_transient_seats_cursor_reload(server);
+	shale_log_info("a new renderer after a reset of the GPU");
+	uploads->asks_to_draw = true; /* the timer ends in both cases */
+	wl_event_source_timer_update(uploads->recovery, ASK_MS);
+	return 0;
+}
+
+/* wlroots says it from within a pass, and again for each pass until there is a new renderer. */
+static void handle_lost(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_server *server = wl_container_of(listener, server, uploads.lost);
+	struct shale_uploads *uploads = &server->uploads;
+	if (uploads->recovery != NULL) {
+		return;
+	}
+	if (fx_get_renderer(server->renderer) == NULL) {
+		shale_log_error("a reset of the GPU, and this renderer cannot be replaced");
+		return;
+	}
+	uploads->recovery =
+	    wl_event_loop_add_timer(wl_display_get_event_loop(server->wl_display), recover, server);
+	if (uploads->recovery != NULL) {
+		bool again = uploads->recovery_ms != 0 &&
+			     shale_now_msec() - uploads->recovery_ms < RECOVERY_MS;
+		wl_event_source_timer_update(uploads->recovery, again ? RECOVERY_MS : 1);
+	}
+}
+
+void shale_context_init(struct shale_server *server) {
+	wl_list_init(&server->uploads.surfaces);
+	server->uploads.lost.notify = handle_lost;
+	wl_signal_add(&server->renderer->events.lost, &server->uploads.lost);
+	server->uploads.new_surface.notify = new_surface;
+	wl_signal_add(&server->compositor->events.new_surface, &server->uploads.new_surface);
+}
+
+void shale_context_finish(struct shale_server *server) {
+	wl_list_remove(&server->uploads.new_surface.link);
+	wl_list_remove(&server->uploads.lost.link);
+	if (server->uploads.recovery != NULL) {
+		wl_event_source_remove(server->uploads.recovery);
+	}
+	if (server->uploads.idle != NULL) {
+		wl_event_source_remove(server->uploads.idle);
+	}
 }

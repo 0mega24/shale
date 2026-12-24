@@ -157,6 +157,9 @@ struct wlr_renderer *fx_get_renderer(struct wlr_renderer *renderer);
  * it. False: this pass has no shaders of ours. */
 bool fx_pass_add_turned(struct wlr_render_pass *pass, struct wlr_texture *texture,
 			const pixman_region32_t *clip, double degrees);
+/* After a reset of the GPU: one of ours works with a new renderer of wlroots, and who has its
+ * address keeps it. All textures are gone. False: there is none yet, and it is as it was. */
+bool fx_renderer_replace(struct wlr_renderer *renderer, struct wlr_backend *backend);
 
 struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, double ly,
 					double *nx, double *ny);

@@ -105,6 +105,18 @@ draw. The random walk checks this (`check_rest`).
 A rejected output commit would leave the output without a next frame, so shale asks for one. The debug log has
 the render lock count of the output: a capture that never ends shows there.
 
+**A reset of the GPU** takes the GL context with all textures. `context.c` hears of it (`events.lost`), and tries each
+second until there is a new renderer: programs run on meanwhile. Only the renderer of wlroots inside ours is new, so
+nobody holds an old pointer, and the allocator stays: it does not use the context. Then each surface loads its last
+buffer again.
+
+Where the client destroyed that buffer, shale has no picture. The scene would draw nothing there and still hide what is
+below, the black cover of a lock too. So the surface is then as after a failed upload: no scene keeps its buffer. And
+shale asks for a new one. Xwayland frees a buffer after a second, and makes a new one when X copies the window onto
+itself: the program does not notice. A Wayland window, a wallpaper or a locker is one pixel taller for 100 ms, as no
+protocol asks for a frame; a fullscreen window is not, for a game could change its mode. A locker hears `locked` only
+when the context still works after the monitor showed the frame.
+
 **Client shadows.** `xdg_surface.geometry` says which part of a buffer is the window; GTK draws its shadow around
 it, and Firefox draws the window in subsurfaces. `scene_effects.c` crops each content buffer to the window and
 multiplies the opacity of the client with that of shale. Shale can round a buffer, but not a window: a

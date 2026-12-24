@@ -623,6 +623,9 @@ struct xcb_connection_t;
 /* False: the socket is full, and nothing is sent. */
 bool shale_xwayland_send_wake(struct shale_server *server, struct xcb_connection_t *connection);
 
+/* For a window whose picture shale has lost. The program does not notice. */
+void shale_xwayland_new_buffer(struct shale_server *server, struct wlr_xwayland_surface *surface);
+
 /* xwayland_hold.c */
 void shale_xwayland_hold_press(struct shale_server *server);
 void shale_xwayland_end_hold(struct shale_server *server);
