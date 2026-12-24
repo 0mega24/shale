@@ -386,7 +386,7 @@ if wayland_client.found() and wlr_protocols.found()
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
     foreach part : ['matrix', 'rules off', 'rules block', 'copies off', 'copies block', 'appears off', 'appears block',
-                    'moves off', 'moves block', 'border off', 'border block', 'ends off', 'ends block']
+                    'moves off', 'moves block', 'changes off', 'changes block', 'border off', 'border block', 'ends off', 'ends block']
       contract_tests += {'name': 'private_' + part.underscorify(), 'prog': 'contract/private.py', 'args': part.split(), 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
@@ -495,7 +495,7 @@ if wayland_client.found() and wlr_protocols.found()
       endforeach
     endif
     if not bundled # these need a touch panel, a pen, a touchpad or a named monitor
-      input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow_1', 'follow_2', 'follow_3', 'follow_4']
+      input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow_1', 'follow_2', 'follow_3', 'follow_4', 'change_1', 'change_2', 'change_3']
     endif
     foreach table : input_tables
       contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}

@@ -230,10 +230,12 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	}
 	bool hiding = shale_toplevel_hiding(toplevel);
 	bool entering = !toplevel->scene_tree->node.enabled || hiding;
+	bool slides = toplevel->server->workspace_swipe.changes == SHALE_WORKSPACE_SLIDE;
 	if (visible) {
-		if (entering) { /* first: it goes on from where a hide is */
+		if (entering && !slides) { /* first: it goes on from where a hide is */
 			shale_toplevel_start_show_animation(toplevel);
 		}
+		toplevel->slide.comes_in &= !slides;
 		shale_toplevel_set_enabled(toplevel, true);
 		shale_effects_apply_toplevel(toplevel);
 		if (hiding) { /* it takes input again */
@@ -244,7 +246,9 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (entering) {
 		return;
 	}
-	if (toplevel->slide.active) {
+	if (slides) {
+		toplevel->slide.comes_in = true; /* it leaves in the picture */
+	} else if (toplevel->slide.active) {
 		disable_toplevel_scene(toplevel, NULL); /* the fingers moved it out */
 	} else {
 		shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);

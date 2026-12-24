@@ -3,8 +3,13 @@
  * the same way, on top of each other movement that they have. For all but the picture the workspace
  * changes at the end, as with a command: the stream, the focus and the bars. A row of columns that
  * goes on at that side moves first, and then the workspace stays. On a canvas the fingers move the
- * view in each direction, and it stays where they let go. */
+ * view in each direction, and it stays where they let go.
+ *
+ * animation.workspace = slide: after a command the same code moves the same picture by the clock.
+ * There the workspace has changed before, so the windows that leave are the hidden ones. */
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "shale.h"
 #include "render/fx/scene.h"
@@ -121,9 +126,13 @@ static void slide_window(struct shale_toplevel *top, shale_id target, double pro
 
 static void slide(struct shale_server *server, double progress) {
 	shale_id target = server->workspace_swipe.target;
+	bool by_command = server->workspace_swipe.by_command;
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (top->scene_tree != NULL) {
+		if (by_command && top->slide.active) {
+			int x = top->slide.from + (int)lround(top->slide.way * progress);
+			shale_toplevel_set_slide(top, x, 0);
+		} else if (!by_command && top->scene_tree != NULL) {
 			slide_window(top, target, progress);
 		}
 	}
@@ -133,8 +142,10 @@ static void slide(struct shale_server *server, double progress) {
 static void end(struct shale_server *server, bool goes) {
 	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
 	swipe->active = false;
-	if (goes) {
+	if (goes && !swipe->by_command) {
+		swipe->lands = true;
 		shale_focus_subspace(server, swipe->target);
+		swipe->lands = false;
 	}
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
@@ -209,8 +220,179 @@ void shale_workspace_swipe_stop(struct shale_server *server) {
 }
 
 void shale_workspace_swipe_finish(struct shale_server *server) {
-	if (server->workspace_swipe.active && server->workspace_swipe.fingers.settle.active) {
-		end(server, server->workspace_swipe.fingers.goes);
+	const struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	if (swipe->active && !swipe->by_command && swipe->fingers.settle.active) {
+		end(server, swipe->fingers.goes);
+	}
+}
+
+void shale_workspace_swipe_land(struct shale_server *server) {
+	if (server->workspace_swipe.by_command) {
+		shale_workspace_swipe_stop(server);
+	}
+}
+
+static enum shale_workspace_effect find_effect(struct shale_server *server) {
+	const char *effect = shale_config_get(server, "animation.workspace");
+	if (server->workspace_swipe.lands || server->session_locked ||
+	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
+	    server->model.now.focus_monitor == 0 ||
+	    shale_workspace_show_spec(server)->duration_ms == 0) {
+		return SHALE_WORKSPACE_PLAIN;
+	}
+	return strcmp(effect, "slide") == 0  ? SHALE_WORKSPACE_SLIDE
+	       : strcmp(effect, "fade") == 0 ? SHALE_WORKSPACE_FADE
+					     : SHALE_WORKSPACE_PLAIN;
+}
+
+void shale_workspace_change_begin(struct shale_server *server, bool animates) {
+	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	swipe->changes = animates ? find_effect(server) : SHALE_WORKSPACE_PLAIN;
+	if (swipe->changes != SHALE_WORKSPACE_SLIDE || !swipe->by_command) {
+		shale_workspace_swipe_stop(server);
+	}
+	if (swipe->changes != SHALE_WORKSPACE_SLIDE) {
+		return;
+	}
+	/* The new slide goes on from the picture of the one before. */
+	swipe->fingers.speed =
+	    swipe->active ? shale_swipe_settle_speed(&swipe->fingers, shale_now_msec()) : 0;
+	swipe->active = false;
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		top->slide.seen = top->scene_tree != NULL && top->scene_tree->node.enabled;
+		top->slide.moved = top->slide.active;
+		top->slide.from = top->slide.x;
+		top->slide.active = false;
+	}
+}
+
+/* Whether the monitor with the focus, or else the first that changed, goes to a later workspace. */
+static bool goes_forward(struct shale_server *server) {
+	struct shale_output *output, *leads = NULL;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->monitor != 0 &&
+		    shale_monitor_subspace(server, output->monitor) != output->showed &&
+		    (leads == NULL || output->monitor == server->model.now.focus_monitor)) {
+			leads = output;
+		}
+	}
+	shale_id d = leads != NULL ? shale_monitor_subspace(server, leads->monitor) : 0;
+	while (d != 0) {
+		d = shale_subspace_neighbour(server, d, true);
+		if (d != 0 && d == leads->showed) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool slides_on(const struct shale_toplevel *top, shale_id m) {
+	return top->scene_tree != NULL && shale_toplevel_subspace(top) != 0 &&
+	       shale_subspace_monitor(top->server, shale_toplevel_subspace(top)) == m &&
+	       (shale_toplevel_flags(top) & NODE_FLAG_STICKY) == 0;
+}
+
+/* Where the workspace that the monitor shows now begins its slide: where it is in the picture, or
+ * else beside all that is. */
+static int find_start(struct shale_server *server, shale_id m, bool forward) {
+	int width = shale_monitor_box(server, m).width, edge = 0;
+	bool changed = false;
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		if (!slides_on(top, m)) {
+			continue;
+		}
+		if (is_drawn(top) && top->slide.moved) {
+			return top->slide.from;
+		}
+		changed |= is_drawn(top) ? !top->slide.seen : top->slide.comes_in;
+		if (top->slide.seen && abs(top->slide.from) < width) {
+			edge = forward ? max_int(edge, top->slide.from)
+				       : min_int(edge, top->slide.from);
+		}
+	}
+	return changed ? edge + (forward ? width : -width) : 0;
+}
+
+/* A window that is there already, as one that the user takes along, stays. */
+static void plan_window(struct shale_toplevel *top, int start) {
+	bool drawn = is_drawn(top);
+	shale_id m = shale_subspace_monitor(top->server, shale_toplevel_subspace(top));
+	if (drawn && !top->slide.seen) {
+		top->slide.from = start;
+	}
+	top->slide.way = drawn ? -top->slide.from : -start;
+	top->slide.comes_in = !drawn && top->slide.comes_in;
+	bool seen = abs(top->slide.from) < shale_monitor_box(top->server, m).width;
+	top->slide.active = drawn ? top->slide.way != 0 : top->slide.comes_in && seen;
+}
+
+/* The speed of the monitor before, as a part of its new way in a ms. */
+static double plan_monitor(struct shale_server *server, shale_id m, bool forward) {
+	int start = find_start(server, m, forward), before = 0;
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		if (slides_on(top, m)) {
+			before = top->slide.moved ? top->slide.way : before;
+			plan_window(top, start);
+		}
+	}
+	return start != 0 ? server->workspace_swipe.fingers.speed * before / -start : 0;
+}
+
+/* The windows that do not slide are at their places, or hidden. True: some do. */
+static bool settle_others(struct shale_server *server) {
+	bool slides = false;
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		slides |= top->slide.active;
+		if (!top->slide.active && (top->slide.moved || top->slide.comes_in)) {
+			top->slide.active = true; /* this takes its slide back */
+			shale_toplevel_set_enabled(top, is_drawn(top));
+		}
+	}
+	return slides;
+}
+
+static void start_slide(struct shale_server *server) {
+	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	bool forward = goes_forward(server);
+	shale_id focused = server->model.now.focus_monitor; /* server->mon follows later */
+	double speed = 0;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->monitor != 0) {
+			double was = plan_monitor(server, output->monitor, forward);
+			speed = output->monitor == focused || speed == 0 ? was : speed;
+		}
+	}
+	if (!settle_others(server)) {
+		return;
+	}
+	*swipe = (struct shale_workspace_swipe){
+	    .active = true,
+	    .by_command = true,
+	    .cuts = wl_list_length(&server->outputs) > 1,
+	    .fingers = {.distance = 1, .open = true, .goes = true},
+	};
+	shale_swipe_settle(&swipe->fingers, speed, shale_workspace_show_spec(server)->duration_ms,
+			   shale_now_msec());
+	slide(server, 0);
+	shale_scene_restack(server);
+	shale_animation_kick(server);
+}
+
+void shale_workspace_change_end(struct shale_server *server) {
+	bool slides = server->workspace_swipe.changes == SHALE_WORKSPACE_SLIDE;
+	server->workspace_swipe.changes = SHALE_WORKSPACE_PLAIN;
+	if (slides) {
+		start_slide(server);
+	}
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		output->showed =
+		    output->monitor != 0 ? shale_monitor_subspace(server, output->monitor) : 0;
 	}
 }
 
@@ -287,11 +469,8 @@ void shale_workspace_swipe_release(struct shale_server *server, uint32_t time) {
 		end_row(server, time);
 		return;
 	}
-	const char *profile = shale_config_get(server, "animation.profile");
-	const struct shale_anim_kind_spec *show =
-	    shale_anim_profile_resolve_kind(server, profile, SHALE_ANIM_KIND_SHOW);
 	shale_swipe_release(&swipe->fingers, time, shale_now_msec());
-	if (show->duration_ms == 0) {
+	if (shale_workspace_show_spec(server)->duration_ms == 0) {
 		shale_workspace_swipe_finish(server);
 	}
 	shale_animation_kick(server);

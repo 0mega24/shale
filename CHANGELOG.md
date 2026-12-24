@@ -53,6 +53,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
   and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
+- `animation.workspace`: a key or a command slides or fades the old and the new workspace as one picture, on all monitors at once. A
+  second key goes on from what is seen. Off by default.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so

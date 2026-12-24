@@ -161,10 +161,13 @@ struct shale_toplevel {
 	struct shale_animation_state anim;
 
 	/* The window moves with its workspace in a swipe, so far to the right of its place and
-	 * below it. One that comes in is hidden for all but the picture. */
+	 * below it. One that comes in is hidden for all but the picture, and after a command one
+	 * that leaves. */
 	struct {
 		int x, y;
 		bool active, comes_in;
+		int from, way;	  /* after a command: x at the start, and what comes to it */
+		bool seen, moved; /* before the command: it was in the picture, in a slide */
 	} slide;
 
 	struct shale_rule_effects rule_effects;

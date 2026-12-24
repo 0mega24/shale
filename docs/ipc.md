@@ -281,6 +281,7 @@ previous workspace of the monitor in, one to one:
 - The parts of the workspace on other monitors come in at the same time. Sticky windows and scratchpads stay.
 - The focus, the bars and the event stream change once, at the end. A lock, the overview, an unplug or a command that
   changes the workspace ends the swipe where it began. A key or a click after the release finds the new workspace.
+- `animation.workspace = "slide"` gives a key or a command [the same picture](monitors.md#a-change-of-the-workspace).
 - In the layout `scroll` the fingers move the row of columns, when a column at that side is not whole in view. At the release the
   column that is nearest to where the row would come to rest gets the focus, so a fast or a long swipe passes several. When all
   columns at that side are in view, or a fullscreen window is in front, the swipe pulls the workspace.

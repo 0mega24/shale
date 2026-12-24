@@ -59,6 +59,23 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 - **A reload** matches a subspace by its workspace and the text of its first monitor, and keeps the windows, the layout and the
   place. The windows of a subspace that is gone go to another one of its workspace, else to the workspace before it.
 
+### A change of the workspace
+
+`animation.workspace` says how the picture follows a key, a bar or a command that changes the workspace:
+
+```lua
+config{["animation.workspace"] = "slide"} -- none, slide or fade, for all workspaces
+```
+
+- With `slide` the next workspace comes from the right and an earlier one from the left. All monitors that change go the same way,
+  in the same frame. It is the picture of [the swipe that follows the fingers](ipc.md).
+- It takes the time that the kind `show` of the profile in `animation.profile` has. With no time there, as in `none`, there is no
+  motion. `fade` has the curve of `show` too. A slide starts slowly and ends slowly.
+- The focus, the bars and the event stream change at once, and only the picture takes its time. The next key goes on from what is on the
+  screen, with the speed that it has. A click, a tap or a pen ends a slide, so it goes to a window at its place.
+- Sticky windows and scratchpads stay. Hidden windows get no frames once the motion has ended.
+- A lock, the overview, an unplug and the start of a swipe end a slide at once.
+
 ## Mirrors
 
 ```lua

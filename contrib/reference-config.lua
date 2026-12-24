@@ -74,6 +74,8 @@ config({
     -- animation
     -- profile name: Default named animation profile
     ["animation.profile"] = "default",
+    -- enum: How a key or a command changes the workspace. `none`: each window by its own profile. `slide`: the old and the new workspace move to the side as one picture. `fade`: one fades into the other. See a change of the workspace
+    ["animation.workspace"] = "none",
 
     -- bindings
     -- integer ms: One-shot chain timeout
