@@ -12,6 +12,61 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 Second ways to use the scratchpad
+
+Last commit with it: 26e13527.
+Lost: to close, or to take out, a hidden scratchpad window without showing it. To close all windows of a profile at once. A
+list of the profiles in the config. A command for the key `scratchpad toggle` without a profile.
+Use instead:
+
+| Before | Now |
+|---|---|
+| `scratchpad promote`, `demote [PROFILE]` | `scratchpad move [PROFILE]`: out when a scratchpad window is in front, else in |
+| `scratchpad promote PROFILE` or `last` | `scratchpad move` when it shows. When it is hidden, `scratchpad toggle PROFILE` or `last` first: that hides one in front |
+| `scratchpad hide_focused` | `scratchpad hide`: only one shows at a time |
+| `scratchpad close` | `node -c`, or `node -k` to kill it. Before, both meant the tile behind it |
+| `scratchpad close PROFILE` | `scratchpad hide`, `scratchpad toggle PROFILE`, then `node -c`. Only when it has a window, else `toggle` starts one |
+| `scratchpad list-profiles` | the `scratchpad.profile_*` lines of the config |
+| `scratchpad.spawn_command` | `scratchpad.default = "term"` and `scratchpad.profile_term` with the command |
+
+Config change: a config that still has `scratchpad.spawn_command` gets a reported error, and the rest applies.
+Names: `scratchpad promote` `scratchpad demote` `scratchpad hide_focused` `scratchpad close` `list-profiles` `scratchpad.spawn_command` `SCRATCH_PROMOTE` `SCRATCH_DEMOTE`
+
+## 2026-12-23 The action of the Overview
+
+Last commit with it: 26e13527.
+Lost: another command than the focus for the window that the user takes in the Overview.
+Use instead: nothing, a chosen window gets the focus. For a picker of your own, take the windows of the
+[event stream](stream.md#objects) and send the command with the `id`.
+Config change: a config that still has `overview.action` gets a reported error, and the rest applies.
+Names: `overview.action` `overview --action` `shale_overview_dispatch_action`
+
+## 2026-12-23 blur.exclude, animation.curve and the rule option animation_curve
+
+Last commit with it: 26e13527.
+Lost: one curve for all animations at once, and `exclude` and `excluded` in `query --effects`.
+Use instead: for a window without blur `rule("mpv", {blur = false})`, above a `rule("*", {blur = true})`, because the first rule
+that matches wins. For a curve a `profile()` with a `curve` for each kind, and `animation.profile` or the rule option
+`animation` with its name.
+Config change: a config that still has one of them gets a reported error, and the rest applies.
+Names: `blur.exclude` `animation.curve` `animation_curve` `shale_toplevel_blur_excluded`
+
+## 2026-12-23 The selectors that only rules had
+
+Last commit with it: 26e13527.
+Lost: nothing. `workspace` and `monitor` of a rule take the [selectors](ipc.md#4-selectors) of the commands. `last` is the one that
+had the focus before, as in a command. In a rule it meant the focused one, and so did `newest`: leave the option out for that.
+`desk/3` works now, as the docs said.
+Config change: none.
+Names: `rule_subspace` `rule_monitor`
+
+## 2026-12-23 The drop on the middle in node -D
+
+Last commit with it: 26e13527.
+Lost: nothing. `node -D SEL` without a side is an error now.
+Use instead: `node -s SEL`, which did the same. The drop with the pointer or with `--chord` still has the middle.
+Names: `-D SEL center`
+
 ## 2026-12-23 The queries that the event stream has
 
 Last commit with it: ec417896.
