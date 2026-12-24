@@ -386,6 +386,8 @@ class Walk:
             monitor = next(w for w in self.listed() if w['id'] == node)['monitor']['id']
             if monitor and self.stream.subspaces[str(id)]['monitor'] == monitor and self.try_ipc('subspace', hex(id), '-f'):
                 self.check()
+                if self.stream.subspaces[str(id)]['monitor'] != monitor:
+                    continue  # it was hidden, and opened on the blank monitor with the focus
                 w = next(w for w in self.listed() if w['id'] == node)
                 hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
                 assert hidden or w['visible'] and w['subspace']['name'] == name, f'{name} is shown without the sticky {w}'
