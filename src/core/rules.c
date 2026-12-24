@@ -46,7 +46,7 @@ static bool is_named(const struct shale_model *model, const struct shale_core_mo
 	for (uint32_t i = 0; i < model->rule_count; i++) {
 		const struct shale_rule *rule = &model->rules[i];
 		for (int j = 0; !rule->each_external && j < rule->preference_count; j++) {
-			if (strcmp(rule->preferences[j], monitor->name) == 0) {
+			if (strcmp(rule->preferences[j], monitor->key) == 0) {
 				return true;
 			}
 		}

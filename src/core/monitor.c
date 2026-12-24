@@ -82,21 +82,50 @@ bool shale_core_monitor_disconnect(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const char *name) {
+bool shale_core_monitor_set_key(struct shale_model *model, shale_id id, const char *key) {
 	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
 	char copy[SHALE_NAME_SIZE];
-	if (monitor == NULL || !shale_text_copy(copy, sizeof(copy), name) ||
+	if (monitor == NULL || !shale_text_copy(copy, sizeof(copy), key) ||
 	    strcmp(copy, "any") == 0) {
 		return false;
 	}
 	shale_for_each(struct shale_core_monitor, other, &model->monitors) {
-		if (other != monitor && strcmp(other->name, copy) == 0) {
+		if (other != monitor && strcmp(other->key, copy) == 0) {
 			return false;
 		}
 	}
-	memcpy(monitor->name, copy, sizeof(copy));
+	memcpy(monitor->key, copy, sizeof(copy));
 	shale_rules_apply(model); /* a line can name it now */
 	return true;
+}
+
+bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const char *name) {
+	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
+	char copy[SHALE_NAME_SIZE] = "";
+	if (monitor == NULL || (name[0] != '\0' && !shale_text_copy(copy, sizeof(copy), name))) {
+		return false;
+	}
+	memcpy(monitor->name, copy, sizeof(copy));
+	return true;
+}
+
+static bool is_before(const struct shale_core_monitor *monitor,
+		      const struct shale_core_monitor *other) {
+	struct shale_box a = monitor->box, b = other->box;
+	return a.y != b.y ? a.y < b.y : a.x != b.x ? a.x < b.x : monitor->id < other->id;
+}
+
+shale_id shale_core_monitor_next(const struct shale_model *model, shale_id after, bool forward) {
+	const struct shale_core_monitor *start = shale_core_monitor_find(model, after);
+	const struct shale_core_monitor *next = NULL;
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		bool follows = start == NULL ||
+			       (forward ? is_before(start, monitor) : is_before(monitor, start));
+		if (follows && (next == NULL || is_before(monitor, next) == forward)) {
+			next = monitor;
+		}
+	}
+	return next != NULL ? next->id : 0;
 }
 
 bool shale_core_monitor_set_area(struct shale_model *model, shale_id id, struct shale_box area) {

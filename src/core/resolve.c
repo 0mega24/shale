@@ -58,9 +58,9 @@ static shale_id place_anywhere(const struct shale_model *model,
 	return 0;
 }
 
-static shale_id place_by_name(const struct shale_model *model, const char *name) {
+static shale_id place_by_key(const struct shale_model *model, const char *key) {
 	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
-		if (monitor->connected && strcmp(monitor->name, name) == 0) {
+		if (monitor->connected && strcmp(monitor->key, key) == 0) {
 			return monitor->id;
 		}
 	}
@@ -85,13 +85,13 @@ static bool place_subspace(const struct shale_model *model,
 		return true;
 	}
 	for (int i = 0; i < subspace->preference_count && place->monitor == 0; i++) {
-		const char *name = subspace->preferences[i];
+		const char *key = subspace->preferences[i];
 		place->preference = i + (own != NULL);
-		if (strcmp(name, "any") == 0) {
+		if (strcmp(key, "any") == 0) {
 			place->monitor = place_anywhere(model, subspace);
 			place->preference += place->monitor != 0;
 		} else {
-			place->monitor = place_by_name(model, name);
+			place->monitor = place_by_key(model, key);
 		}
 	}
 	return place->monitor != 0;
@@ -114,6 +114,18 @@ static void place_subspaces(const struct shale_model *model, struct shale_arrang
 	}
 }
 
+/* When the monitor showed the workspace last, 0 for never. */
+static uint64_t last_view(const struct shale_model *model, shale_id monitor, shale_id workspace) {
+	uint64_t last = 0;
+	shale_for_each(struct shale_view, view, &model->views) {
+		if (view->monitor == monitor && view->workspace == workspace &&
+		    view->shown > last) {
+			last = view->shown;
+		}
+	}
+	return last;
+}
+
 /* 2. Each monitor shows the newest workspace that has a subspace on it. When none was opened there,
  * it is the first one that is at home, and a guest only without such a one. */
 static shale_id shown_workspace(const struct shale_model *model,
@@ -134,12 +146,10 @@ static shale_id shown_workspace(const struct shale_model *model,
 			first = subspace->order;
 			preference = place->preference;
 		}
-		shale_for_each(struct shale_view, view, &model->views) {
-			if (view->monitor == monitor && view->workspace == subspace->workspace &&
-			    view->shown > newest) {
-				shown = view->workspace;
-				newest = view->shown;
-			}
+		uint64_t view = last_view(model, monitor, subspace->workspace);
+		if (view > newest) {
+			shown = subspace->workspace;
+			newest = view;
 		}
 	}
 	return shown;
@@ -557,6 +567,51 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	}
 }
 
+/* Of those that wait for the monitor, the one that it showed last. */
+static shale_id waiting_subspace(const struct shale_model *model,
+				 const struct shale_arrangement *result, shale_id monitor) {
+	const struct shale_core_subspace *best = NULL;
+	uint64_t newest = 0;
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		if (result->subspaces[shale_id_row(subspace->id)].monitor != 0 ||
+		    shale_core_subspace_find_home(model, subspace->id) != monitor) {
+			continue;
+		}
+		uint64_t view = last_view(model, monitor, subspace->workspace);
+		if (best == NULL || view > newest ||
+		    (view == newest && subspace->order < best->order)) {
+			best = subspace;
+			newest = view;
+		}
+	}
+	return best != NULL ? best->id : 0;
+}
+
+/* The subspace that would have the focus on each monitor. */
+static void place_targets(const struct shale_model *model, struct shale_arrangement *result) {
+	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
+		struct shale_core_monitor_place *shown =
+		    &result->monitors[shale_id_row(monitor->id)];
+		if (!monitor->connected) {
+			shown->subspace = waiting_subspace(model, result, monitor->id);
+			continue;
+		}
+		if (shown->workspace == 0) {
+			continue;
+		}
+		const struct shale_window *newest =
+		    newest_window(model, result, monitor->id, 0, false);
+		if (monitor->id == result->focus_monitor) {
+			shown->subspace = result->focus_subspace;
+		} else if (newest != NULL) {
+			shown->subspace = newest->subspace;
+		} else {
+			shown->subspace = shale_core_subspace_find_for(
+			    model, result, shown->workspace, monitor->id);
+		}
+	}
+}
+
 /* 7. Scratch windows wait on the focused monitor. One is visible while it or a dialog of it has the
  * focus. */
 static void place_scratch(const struct shale_model *model, struct shale_arrangement *result) {
@@ -620,5 +675,6 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 	free(used);
 	place_covers(model, result);
 	place_focus(model, result);
+	place_targets(model, result);
 	place_scratch(model, result);
 }

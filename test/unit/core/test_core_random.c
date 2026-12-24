@@ -199,7 +199,7 @@ static bool line_fits(const struct shale_model *model, const struct shale_core_s
 	shale_for_each(struct shale_core_monitor, monitor, &model->monitors) {
 		bool fits = (any && !is_unopened(subspace)) || subspace->own_monitor == monitor->id;
 		for (int i = 0; i < subspace->preference_count; i++) {
-			fits |= strcmp(monitor->name, subspace->preferences[i]) == 0;
+			fits |= strcmp(monitor->key, subspace->preferences[i]) == 0;
 		}
 		if (fits && monitor->connected) {
 			return true;
@@ -302,6 +302,17 @@ static void check_focus(const struct shale_model *model) {
 			    place->visible && place->monitor == monitor->id && subspace->root != 0;
 		}
 		shared_monitors += used > 1;
+		const struct shale_core_monitor_place *shown =
+		    &now->monitors[shale_id_row(monitor->id)];
+		const struct shale_core_subspace_place *target =
+		    &now->subspaces[shale_id_row(shown->subspace)];
+		if (monitor->connected) {
+			CHECK((shown->subspace != 0) == (shown->workspace != 0));
+			CHECK(shown->subspace == 0 ||
+			      (target->visible && target->monitor == monitor->id));
+		} else {
+			CHECK(shown->subspace == 0 || target->monitor == 0);
+		}
 	}
 	CHECK((now->focus_monitor != 0) == connected);
 	if (now->focus != 0) {
@@ -438,7 +449,7 @@ static void add_monitor(struct shale_model *model, const char *name, struct shal
 	struct shale_display display = {name, name, box, box, strcmp(name, "laptop") != 0};
 	display.area.y += 30;
 	display.area.height -= 30;
-	CHECK(shale_core_monitor_set_name(model, shale_core_monitor_connect(model, display), name));
+	CHECK(shale_core_monitor_set_key(model, shale_core_monitor_connect(model, display), name));
 }
 
 enum { LINES_MAX = 40 };
