@@ -29,7 +29,7 @@ struct window {
 	char name[64];
 };
 
-static xcb_connection_t *connection;
+static xcb_connection_t *connection, *second;
 static xcb_screen_t *monitor;
 static struct window *windows;
 static xcb_atom_t protocols, delete_window, active_window;
@@ -264,14 +264,23 @@ static void prepare(void) {
 
 static void receive(void) {} /* prepare reads the events */
 
+static void ask(xcb_connection_t *c) {
+	free(xcb_get_input_focus_reply(c, xcb_get_input_focus(c), NULL));
+}
+
+/* Xwayland can answer one client many times before it reads and writes its Wayland socket. It does
+ * that before it turns to another client, so the second connection waits for it. */
 static void roundtrip(void) {
-	free(xcb_get_input_focus_reply(connection, xcb_get_input_focus(connection), NULL));
+	ask(connection);
+	ask(second);
+	ask(connection);
 	prepare();
 }
 
 int main(void) {
 	connection = xcb_connect(NULL, NULL);
-	if (xcb_connection_has_error(connection)) {
+	second = xcb_connect(NULL, NULL);
+	if (xcb_connection_has_error(connection) || xcb_connection_has_error(second)) {
 		fail("no X11 display");
 	}
 	monitor = xcb_setup_roots_iterator(xcb_get_setup(connection)).data;
@@ -284,6 +293,7 @@ int main(void) {
 					      .receive = receive,
 					      .command = run_command,
 					      .roundtrip = roundtrip});
+	xcb_disconnect(second);
 	xcb_disconnect(connection);
 	return 0;
 }

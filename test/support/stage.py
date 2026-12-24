@@ -108,7 +108,7 @@ class Stage(Session):
 
     # --- what the clients say
     def settle(self):
-        """What shale did so far has arrived. Twice: Xwayland reads its display between two answers."""
+        """What shale did so far has arrived, and what a client did then too."""
         for _ in range(2):
             for client in [self.hand, *self.named.values()]:
                 if client.process.poll() is None:
