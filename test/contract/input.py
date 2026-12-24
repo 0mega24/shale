@@ -368,6 +368,11 @@ COVERS = [
     ('a game holds the pointer', f'a: lock-pointer a; bar: layer bar overlay 0; still; {CLICK}; pointer_by 5 0',
      {'a': 'locked-pointer; press; release', 'bar': 'mapped'}),
     ('it lets go', f'a: free; {CLICK}', {'a': 'leave', 'bar': ON_BAR}),
+    ('the game holds it again', 'bar: close bar; settle; a: lock-pointer a', {'a': 'enter 100 100; locked-pointer', 'bar': 'closed'}),
+    ('a launcher takes the keyboard, and with it the pointer', f'bar: layer bar overlay 0 exclusive; still; {CLICK}',
+     {'a': 'unlocked-pointer; leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('the game gets both back', f'bar: close bar; {CLICK}; pointer_by 5 0',
+     {'a': 'enter 100 100; locked-pointer; press; release', 'bar': 'closed'}),
 ]
 
 
@@ -699,7 +704,7 @@ def games():
         run(stage, GAMES)
         # A game on X11 turns the view with each motion, and it holds the pointer a moment longer than its lock lasts
         stage.x11_display()
-        stage.start('new')
+        stage.start('new', 'pointer')
         stage.open('x', program='X11_TEST_CLIENT_BIN')
         run(stage, [
             ('x gets the pointer', 'node x -f; rest; to x 30 30', None),
@@ -710,7 +715,14 @@ def games():
              {'x': 'unfocus', 'new': 'mapped'}),
             ('a bar moves the game down and keeps the focus: a click is at the place of the pointer',
              'new: layer bar top 8 exclusive; rest; settle; x: ungrab x; press; release',
-             {'new': 'mapped bar', 'x': 'press 30 22; release 30 22'})])
+             {'new': 'mapped bar', 'x': 'press 30 22; release 30 22'}),
+            ('the game has the focus', 'new: close bar; node x -f; settle; to x 30 30', None),
+            ('it turns again', 'x: turn x; settle; pointer_by 5 0; pointer_by -5 0', None),
+            ('a launcher takes the pointer from the game', f'new: layer launcher overlay 0 exclusive; {CLICK}',
+             {'new': 'mapped launcher; enter launcher 670 30; press launcher; release launcher', 'x': 'unfocus'}),
+            # X tells the focus and the place of the pointer in any order
+            ('and the game gets it back', 'new: close launcher; settle; forget; press; release; pointer_by 5 0',
+             {'x': 'press 30 30; release 30 30; turn 35 30'})])
 
 
 # A game that holds the pointer: the pointer goes where shale puts the window, and the motion goes on. Also where a
