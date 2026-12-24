@@ -121,7 +121,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The open Overview follows a window that a command sends to another workspace, and a monitor that changes.
 - A picture beside a private window has no old strips at a small zoom.
 - The fade before a monitor turns off reaches over its last row and column too, at a scale that is not whole.
-- At a scale that is not whole, a monitor at rest draws no frames while it is recorded and a window with a blur is on the monitor beside it.
+- At a scale that is not whole, a monitor at rest draws no frames while it is recorded and a window with a blur is on the monitor beside it,
+  or hangs over its edge below a fullscreen window.
 - A monitor that cannot light up, for example after a reset of the GPU while it was dark, does so with the new renderer or with a later input.
 - A picture shows no line of a private window under a half-transparent border at a scale that is not whole.
 - Under a lock no frame draws a window: at a scale that is not whole, the last row and column could show one for a moment.

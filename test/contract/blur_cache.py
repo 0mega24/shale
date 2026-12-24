@@ -133,16 +133,30 @@ def neighbour():
 
         # No window here has a blur, and the one there is not drawn here, so nothing waits for it: a recorder gets no change
         stage.do('a: close a; ipc monitor HEADLESS-1 --scale 1.75; node d -t fullscreen')
-        recorder = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], 'HEADLESS-1', '--damage', '--frames', '100000', '0'],
-                                    env=stage.env, stdout=subprocess.PIPE)
-        recorder.stdout.readline()  # its first picture
-        frames = []
-        for _ in range(4):
-            frames.append(stage.query('--perf')['monitors']['HEADLESS-1']['frames_rendered'])
-            time.sleep(.5)
-        recorder.kill()
-        recorder.wait()
-        assert frames[-1] - frames[1] <= 1, f'a monitor at rest draws while it is recorded: {frames} frames, each half second'
+
+        def at_rest(what):
+            recorder = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], 'HEADLESS-1', '--damage', '--frames', '100000', '0'],
+                                        env=stage.env, stdout=subprocess.PIPE)
+            recorder.stdout.readline()  # its first picture
+            frames = []
+            for _ in range(4):
+                frames.append(stage.query('--perf')['monitors']['HEADLESS-1']['frames_rendered'])
+                time.sleep(.5)
+            recorder.kill()
+            recorder.wait()
+            assert frames[-1] - frames[1] <= 1, f'{what}: a monitor at rest draws while it is recorded: {frames} frames, each half second'
+        at_rest('a blur on the next monitor')
+
+        # A floating one with a tile below it, under a fullscreen window: what hangs over the edge is seen, and that is not on this monitor
+        stage.do('ipc monitor HEADLESS-1 --scale 1.25; ipc monitor HEADLESS-1 -f; open tile; open full')
+        a('open', 'a')
+        stage.wait(lambda: 'a' in stage.windows(), 'a')
+        stage.do('a: alpha a clear; a: draw a; node full -t fullscreen; node a -t floating')
+        stage.settle()
+        stage.do(f'node a -v {-20 - stage.windows()["a"]["box"]["x"]} 0')
+        stage.settle()
+        stage.still()
+        at_rest('a blur that hangs over the edge')
 
 
 main()

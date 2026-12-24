@@ -449,9 +449,11 @@ static struct wlr_box with_edge(const struct fx_view *view, struct wlr_box box) 
 
 static void visible_of(const struct fx_view *view, const struct seen_node *seen,
 		       pixman_region32_t *out) {
-	pixman_region32_copy(out, &seen->node->WLR_PRIVATE.visible);
+	/* What hangs over the edge is not drawn here, and the rounding would reach in again. */
+	struct wlr_box box = fx_view_logical(view);
+	meet_box(out, &seen->node->WLR_PRIVATE.visible, &box);
 	fx_view_region(view, out);
-	struct wlr_box box = with_edge(view, seen->box);
+	box = with_edge(view, seen->box);
 	meet_box(out, out, &box);
 }
 
