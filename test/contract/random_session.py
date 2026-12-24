@@ -379,9 +379,10 @@ class Walk:
         window, node = self.pick()
         self.ipc('node', node, '-g', 'sticky=on')
         window.flags |= {'sticky'}
-        monitor = next(w for w in self.listed() if w['id'] == node)['monitor']  # none for a workspace that nobody opened so far
-        for id, name in [(s['id'], s['name']) for s in self.stream.subspaces.values() if s['monitor'] and s['monitor'] == monitor['id']]:
-            if self.try_ipc('subspace', hex(id), '-f'):
+        for id, name in [(s['id'], s['name']) for s in self.stream.subspaces.values()]:
+            # None for a workspace that nobody opened so far. It opens on a blank monitor with the focus, and the window goes along.
+            monitor = next(w for w in self.listed() if w['id'] == node)['monitor']['id']
+            if monitor and self.stream.subspaces[str(id)]['monitor'] == monitor and self.try_ipc('subspace', hex(id), '-f'):
                 self.check()
                 w = next(w for w in self.listed() if w['id'] == node)
                 hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
