@@ -545,11 +545,7 @@ void shale_animation_kick(struct shale_server *server) {
 uint32_t shale_now_msec(void) { return now_msec(); }
 
 struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok) {
-	if (shale_toplevel_subspace(toplevel) != 0) {
-		*ok = toplevel->has_outer_box;
-		return toplevel->last_outer_box;
-	}
-	*ok = shale_placement_is_scratch(toplevel);
+	*ok = shale_toplevel_is_managed(toplevel) && toplevel->has_outer_box;
 	return toplevel->box;
 }
 

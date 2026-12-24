@@ -143,8 +143,7 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0 ||
-	    toplevel->scene_tree == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0) {
 		return;
 	}
 	if (box.width < 1) {
@@ -153,6 +152,10 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	if (box.height < 1) {
 		box.height = 1;
 	}
+	if (toplevel->scene_tree == NULL) {
+		toplevel->given = toplevel->box = box;
+		return;
+	}
 	int bw = shale_toplevel_border_width(toplevel);
 	const struct wlr_box asked = box_inset(box, bw);
 	bool floats = shale_toplevel_is_floating(toplevel);
@@ -160,11 +163,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	if (floats && !toplevel->maximized) {
 		box = shale_placement_drawn_box(toplevel, box);
 	}
-	bool box_changed =
-	    toplevel->has_outer_box &&
-	    (toplevel->last_outer_box.x != box.x || toplevel->last_outer_box.y != box.y ||
-	     toplevel->last_outer_box.width != box.width ||
-	     toplevel->last_outer_box.height != box.height);
+	bool box_changed = toplevel->has_outer_box && !wlr_box_equal(&toplevel->box, &box);
 	bool animate = box_changed;
 	if (animate) {
 		struct shale_anim_kind_spec spec =
@@ -173,7 +172,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 			/* Retarget from current rendered geometry to avoid
 			 * snapping. */
 			struct wlr_box from =
-			    shale_toplevel_current_animated_box(toplevel, toplevel->last_outer_box);
+			    shale_toplevel_current_animated_box(toplevel, toplevel->box);
 			shale_toplevel_start_geometry_animation(toplevel, from, box,
 								spec.duration_ms, spec.curve);
 		} else {
@@ -202,7 +201,6 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		}
 	}
 	shale_toplevel_set_size(toplevel, asked.width, asked.height);
-	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;
 	if (floats) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);

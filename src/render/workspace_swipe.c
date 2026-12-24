@@ -144,7 +144,7 @@ static void end_row(struct shale_server *server, uint32_t time) {
 			nearest = off;
 		}
 		if (top->slide.active) {
-			top->last_outer_box.x += top->slide.x;
+			top->box.x += top->slide.x;
 			top->anim.box_from.x += top->slide.x;
 			top->anim.box_to.x += top->slide.x;
 			top->slide.x = 0;

@@ -552,10 +552,9 @@ static void place_window(struct shale_server *server, struct shale_toplevel *top
 	if (wlr_box_equal(&box, &toplevel->given)) {
 		return;
 	}
-	toplevel->given = toplevel->box = box;
 	shale_events_mark_window(toplevel);
+	shale_toplevel_apply_outer_box(toplevel, box);
 	if (toplevel->scene_tree != NULL) {
-		shale_toplevel_apply_outer_box(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
 }

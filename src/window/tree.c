@@ -55,8 +55,8 @@ void shale_tree_add_floating_toplevel_on_subspace(struct shale_server *server,
 						  struct shale_toplevel *toplevel, shale_id d,
 						  struct wlr_box box, bool log_overflow) {
 	box = fit_box_to_bounds(box, shale_subspace_layout_rect(server, d));
-	toplevel->box = box;
 	if (toplevel->id == 0) {
+		toplevel->box = box;
 		shale_placement_open_window(toplevel, d, SHALE_WINDOW_FLOATING);
 	}
 	start_floating(server, toplevel, box);

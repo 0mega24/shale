@@ -192,7 +192,6 @@ struct shale_toplevel {
 		uint32_t msec;
 	} opened;
 
-	struct wlr_box last_outer_box;
 	enum shale_window_mode maximize_restore_mode;
 	int last_bounds_width, last_bounds_height;
 	int applied_border_width;
@@ -223,7 +222,7 @@ struct shale_toplevel {
 	bool maximized, minimized, last_suspended;
 	bool scrolled_out;	 /* off, or on the way out, because its column is not in view */
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
-	bool has_outer_box;
+	bool has_outer_box;	 /* its picture is at box, or on its way there */
 	bool xwayland_frame_extents_set;
 	bool close_pending;
 	bool close_snapshot_started;

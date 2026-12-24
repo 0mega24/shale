@@ -110,6 +110,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A preselected space that you chose is still chosen after a swap of two subspaces, and a new one is not chosen because
   an older one of the same window was. A split of a space that is too small for it leaves the space as it was.
 - `shalec config -w WORKSPACE KEY VALUE` changes each monitor that shows the workspace at once, not only one.
+- A window that leaves the scratchpad while it still comes in is drawn in its new place. Before, it stayed where the scratchpad had it.
 - A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.

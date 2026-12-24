@@ -118,8 +118,6 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	add_tiled(&server, &b, shale_monitor_subspace(&server, server.mon));
 	struct wlr_box left = a.box, right = b.box;
 	a.anim = b.anim = (struct shale_animation_state){0};
-	a.last_outer_box = left;
-	b.last_outer_box = right;
 
 	shale_tree_swap(&server, shale_toplevel_part(&a), shale_toplevel_part(&b));
 
@@ -139,7 +137,6 @@ static void test_instant_show_cancels_running_hide(void) {
 
 	struct shale_toplevel t;
 	add_tiled(&server, &t, shale_monitor_subspace(&server, server.mon));
-	t.last_outer_box = t.box;
 	t.has_outer_box = true;
 	t.anim = (struct shale_animation_state){0};
 
@@ -187,7 +184,6 @@ static void test_edge_drop_animates_to_the_new_side(void) {
 	add_tiled(&server, &moving, shale_monitor_subspace(&server, server.mon));
 	struct wlr_box from = moving.box;
 	moving.anim = (struct shale_animation_state){0};
-	moving.last_outer_box = from;
 
 	CHECK(shale_tree_can_move_toplevel_to_edge(&server, &moving, &a, SHALE_DROP_NORTH));
 	CHECK(shale_tree_drop_toplevel(&server, &moving, &a, SHALE_DROP_NORTH));
