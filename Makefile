@@ -184,12 +184,14 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and
 	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 \
 	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs shale:stream_clients_1
 
-# 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
-test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
+# Parts of 25 seeds (50,000 steps), each with its own seeds, on all cores. Some faults need more seeds
+# than the sanitizers have time for, so the debug build runs the first 2500.
+test-core: build $(B)-asan/build.ninja ## Random steps of src/core: a million with sanitizers, five million without
 	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan test_core_cases test_core_random
 	$(B)-asan/test/unit/core/test_core_cases
 	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
+	seq 1 25 2500 | xargs -P "$$(nproc)" -n 1 $(B)/test/unit/core/test_core_random 50000
 
 # A report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a test
 # does not check (a client, or a shale that a test kills).
@@ -214,10 +216,11 @@ check: ## Merge gate: quick, then build, lint, unit tests and the copied-code ca
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j3 --output-sync=target lint test-unit dupes-check
 
-check-full: check ## check, plus the contracts, the release build, the analyzer and the sanitizer runs
+check-full: check ## check, plus the contracts, the release build, the analyzer, the sanitizer runs and test-core
 	$(DEV) $(MAKE) test-contract
 	$(DEV) $(MAKE) test-release
 	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize-contract
+	$(DEV) $(MAKE) test-core
 	$(DEV) $(MAKE) size dupes coverage
 
 fix: ## Apply every automatic fix: format, Nix lint fixes
