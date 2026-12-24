@@ -74,6 +74,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A real monitor takes a mode larger than its present one, and lights up again after `--enabled false`: by a command,
+  a reload, a display tool or a plug-in.
 - Focus: focus after close, popup clicks, border clicks, pointer hits on monitors,
   floating focus and Qt X11 modal dialog activation loops.
 - Rendering: window frames, borders and clipping, rounded corner order, live blur damage,

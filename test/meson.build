@@ -333,10 +333,13 @@ if wayland_client.found()
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_VRR_SO': shared_library('fake_vrr', 'support/fake_vrr.c', dependencies: [wlroots, wayland_server]),
+                        'KERNEL_MODES_SO': shared_library('kernel_modes', 'support/kernel_modes.c', dependencies: [wlroots, wayland_server]),
                         'MONITOR_MEMORY_SO': shared_library('monitor_memory', 'support/monitor_memory.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_INPUT_SO': shared_library('fake_input', 'support/fake_input.c', 'support/fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
+      contract_tests += {'name': 'larger_mode', 'prog': 'contract/larger_mode.py', 'bins': ['WAYLAND_CLIENT_BIN', 'KERNEL_MODES_SO'],
+                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       contract_tests += {'name': 'vrr', 'prog': 'contract/vrr.py', 'bins': ['WAYLAND_CLIENT_BIN', 'FAKE_VRR_SO'],
                          'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endif

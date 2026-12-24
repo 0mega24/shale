@@ -3,8 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <wlr/backend.h>
+#include <wlr/render/pass.h>
+#include <wlr/render/swapchain.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_output_swapchain_manager.h>
 
 #include "shale.h"
 
@@ -143,10 +146,70 @@ static void keep_mode(struct shale_output *output, const struct wlr_output_state
 	}
 }
 
+/* wlr_output_commit_state brings a buffer when a monitor lights up or gets another mode, and
+ * wlr_backend_commit does not: the kernel then has no picture, or one that is too small. */
+static bool needs_buffer(const struct wlr_backend_output_state *change) {
+	const struct wlr_output *output = change->output;
+	const struct wlr_output_state *state = &change->base;
+	if ((state->committed & WLR_OUTPUT_STATE_ENABLED) != 0 ? !state->enabled
+							       : !output->enabled) {
+		return false;
+	}
+	if (output->renderer == NULL) { /* as wlroots does, and a unit test has none */
+		return false;
+	}
+	if (!output->enabled) {
+		return true;
+	}
+	if ((state->committed & WLR_OUTPUT_STATE_MODE) == 0) {
+		return false;
+	}
+	if (state->mode_type == WLR_OUTPUT_STATE_MODE_FIXED) {
+		return state->mode != output->current_mode;
+	}
+	return state->custom_mode.width != output->width ||
+	       state->custom_mode.height != output->height ||
+	       state->custom_mode.refresh != output->refresh;
+}
+
+static bool add_black_buffer(struct wlr_backend_output_state *change,
+			     struct wlr_swapchain *swapchain) {
+	struct wlr_buffer *buffer = wlr_swapchain_acquire(swapchain);
+	if (buffer == NULL) {
+		return false;
+	}
+	struct wlr_render_pass *pass =
+	    wlr_renderer_begin_buffer_pass(change->output->renderer, buffer, NULL);
+	bool ok = pass != NULL;
+	if (ok) {
+		wlr_render_pass_add_rect(pass, &(struct wlr_render_rect_options){
+						   .box = {0, 0, buffer->width, buffer->height},
+						   .color = {0, 0, 0, 1},
+						   .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+					       });
+		ok = wlr_render_pass_submit(pass);
+	}
+	if (ok) {
+		wlr_output_state_set_buffer(&change->base, buffer);
+	}
+	wlr_buffer_unlock(buffer);
+	return ok;
+}
+
+static bool test_buffers(struct wlr_output_swapchain_manager *manager,
+			 const struct wlr_backend_output_state *states, size_t count) {
+	for (size_t i = 0; i < count; i++) {
+		if (needs_buffer(&states[i])) {
+			return wlr_output_swapchain_manager_prepare(manager, states, count);
+		}
+	}
+	return wlr_backend_test(manager->backend, states, count);
+}
+
 /* A mode is worth more than a variable refresh rate. The next frame tries to get that again. */
-static bool test_states(struct shale_server *server, struct wlr_backend_output_state *states,
-			size_t count) {
-	if (wlr_backend_test(server->backend, states, count)) {
+static bool test_states(struct shale_server *server, struct wlr_output_swapchain_manager *manager,
+			struct wlr_backend_output_state *states, size_t count) {
+	if (test_buffers(manager, states, count)) {
 		return true;
 	}
 	bool changed = false;
@@ -158,7 +221,7 @@ static bool test_states(struct shale_server *server, struct wlr_backend_output_s
 			changed = true;
 		}
 	}
-	return changed && wlr_backend_test(server->backend, states, count);
+	return changed && test_buffers(manager, states, count);
 }
 
 /* wlroots takes a scale and a transform for a dark output, but a mode only together with the power.
@@ -176,11 +239,15 @@ bool shale_output_commit_states(struct shale_server *server,
 			wlr_output_state_set_enabled(state, true);
 		}
 	}
-	if (server->backend == NULL || !test_states(server, states, count)) {
+	if (server->backend == NULL) {
 		return false;
 	}
-	if (test_only) {
-		return true;
+	struct wlr_output_swapchain_manager manager;
+	wlr_output_swapchain_manager_init(&manager, server->backend);
+	bool ok = test_states(server, &manager, states, count);
+	if (!ok || test_only) {
+		wlr_output_swapchain_manager_finish(&manager);
+		return ok;
 	}
 	for (size_t i = 0; i < count; i++) {
 		struct wlr_output_state *state = &states[i].base;
@@ -197,7 +264,26 @@ bool shale_output_commit_states(struct shale_server *server,
 		state->committed &= ~(uint32_t)(WLR_OUTPUT_STATE_ENABLED | WLR_OUTPUT_STATE_MODE |
 						WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED);
 	}
-	return wlr_backend_commit(server->backend, states, count);
+	for (size_t i = 0; i < count && ok; i++) {
+		if (needs_buffer(&states[i])) {
+			ok = add_black_buffer(
+			    &states[i],
+			    wlr_output_swapchain_manager_get_swapchain(&manager, states[i].output));
+		}
+	}
+	ok = ok && wlr_backend_commit(server->backend, states, count);
+	if (ok) {
+		wlr_output_swapchain_manager_apply(&manager);
+	}
+	wlr_output_swapchain_manager_finish(&manager);
+	for (size_t i = 0; i < count; i++) { /* the caller of output-management only frees them */
+		if ((states[i].base.committed & WLR_OUTPUT_STATE_BUFFER) != 0) {
+			wlr_buffer_unlock(states[i].base.buffer);
+			states[i].base.buffer = NULL;
+			states[i].base.committed &= ~(uint32_t)WLR_OUTPUT_STATE_BUFFER;
+		}
+	}
+	return ok;
 }
 
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
