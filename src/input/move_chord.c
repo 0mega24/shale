@@ -233,7 +233,7 @@ static void show_targets(struct shale_server *server, struct shale_toplevel *mov
 		struct wlr_box box;
 		float alpha = 0.12f;
 		if (target != NULL) {
-			d = target->subspace;
+			d = shale_toplevel_subspace(target);
 			box = target->box;
 			alpha = 0.2f;
 		} else if (empty != NULL) {
@@ -256,7 +256,7 @@ static void show_zones(struct shale_server *server, struct shale_toplevel *movin
 	}
 	/* Edge badges straddle their bar; keep them clear of the border so
 	 * none pokes past the window. */
-	struct shale_subspace *d = target->subspace;
+	struct shale_subspace *d = shale_toplevel_subspace(target);
 	struct wlr_box r = target->box;
 	struct wlr_box inner = box_inset(r, shale_subspace_border_width(server, d));
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
@@ -307,7 +307,8 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		preview.y = r.y + (r.height - preview.height) / 2;
 		chord->target_id = target->id;
 		chord->target_subspace_id = 0;
-		shale_tiled_move_preview_show(server, target->subspace, preview, false);
+		shale_tiled_move_preview_show(server, shale_toplevel_subspace(target), preview,
+					      false);
 		show_zones(server, moving, target);
 		return true;
 	}

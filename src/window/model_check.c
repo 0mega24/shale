@@ -65,42 +65,6 @@ static bool check_ring(struct shale_monitor *m) {
 	return true;
 }
 
-static bool check_subspace(struct shale_server *server, const struct shale_subspace *d) {
-	shale_for_each_part(part, server, d) {
-		const struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
-		if (toplevel != NULL && toplevel->subspace != d) {
-			shale_log_error("model: window %u is in the tree of subspace %u, and lives "
-					"in another",
-					toplevel->id, d->id);
-			return false;
-		}
-	}
-	return true;
-}
-
-static bool subspace_in_ring(struct shale_server *server, struct shale_subspace *target) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			if (d == target) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-static bool check_floating(struct shale_server *server) {
-	struct shale_floating_entry *e;
-	wl_list_for_each(e, &server->floating.entries, link) {
-		if (e->toplevel->subspace != NULL &&
-		    !subspace_in_ring(server, e->toplevel->subspace)) {
-			shale_log_error("model: floating entry subspace is not in a ring");
-			return false;
-		}
-	}
-	return true;
-}
-
 /* The keyboard is with the window that core says, or with none: a panel, the lock or an X11 menu
  * can have it. An open Overview and a grab keep it with the window that has it, until they end. */
 static bool check_focus(struct shale_server *server) {
@@ -132,7 +96,7 @@ static bool check_drawn(struct shale_server *server) {
 	struct shale_toplevel *focus = shale_placement_window(server, server->model.now.focus);
 	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
 		const struct wlr_box *box =
-		    focus->subspace != NULL ? &focus->box : &focus->scratchpad_box;
+		    shale_toplevel_subspace(focus) != NULL ? &focus->box : &focus->scratchpad_box;
 		struct wlr_box part;
 		if (!is_drawn(focus) ||
 		    !wlr_box_intersection(&part, box, &server->mon->rectangle)) {
@@ -166,12 +130,6 @@ bool shale_model_check(struct shale_server *server) {
 		if (!check_ring(m)) {
 			return false;
 		}
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			if (!check_subspace(server, d)) {
-				return false;
-			}
-		}
 	}
-	return check_floating(server) && check_focus(server) && check_drawn(server) &&
-	       shale_placement_check(server);
+	return check_focus(server) && check_drawn(server) && shale_placement_check(server);
 }

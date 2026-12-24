@@ -1347,7 +1347,7 @@ static enum shale_window_mode mode_of(const char *word) {
 	return strcmp(word, "pseudo") == 0 ? SHALE_WINDOW_PSEUDO_TILED : SHALE_WINDOW_TILED;
 }
 
-static bool run_place_step(const struct shale_model *model, char words[5][16], bool *answer);
+static bool run_place_step(const struct world *world, char words[5][16], bool *answer);
 
 /* Runs one step. False: the model refused it. */
 static bool run_words(struct world *world, char words[5][16]) {
@@ -1594,7 +1594,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return plug(model, display, words[2]);
 	}
 	bool answer = false;
-	if (run_place_step(model, words, &answer)) {
+	if (run_place_step(world, words, &answer)) {
 		return answer;
 	}
 	fprintf(stderr, "unknown step: %s\n", verb);
@@ -1788,6 +1788,18 @@ static const struct test_case PLACE_CASES[] = {
     {"a sticky window of another workspace does not count", "one",
      "plug tv; monitor primary; open a; sticky a; show 2; monitor tv; target primary 2/primary",
      "primary 2: a 250,120 500x360; tv -"},
+    {"it is seen in the subspace that its monitor shows", "one",
+     "open a; seen a 1/primary; sticky a; show 2; seen a 2/primary; show 1; seen a 1/primary",
+     "primary 1: *a 250,120 500x360"},
+    {"a hidden one too, and it stays there when it ends", "one",
+     "open a; sticky a; conceal a; show 2; seen a 2/primary; sticky a off; show 1; seen a "
+     "2/primary",
+     "primary 1; hidden a"},
+    {"it waits at home while its monitor is away", "one",
+     "open a; sticky a; show 2; unplug primary; seen a 1/primary; plug primary; seen a 2/primary",
+     "primary 2: *a 250,120 500x360"},
+    {"another window is where it is, a scratch window nowhere", "one",
+     "open a; show 2; seen a 1/primary; open s - scratch; seen s -", "primary 2; hidden a s"},
     {"a blank monitor has none", "one", "plug tv; target tv -; target primary 1/primary",
      "primary 1; tv -"},
 
@@ -1843,7 +1855,8 @@ static bool is_order(const struct shale_model *model, char words[5][16]) {
 }
 
 /* False: it is not one of these steps. "-" names nothing, which is 0. */
-static bool run_place_step(const struct shale_model *model, char words[5][16], bool *answer) {
+static bool run_place_step(const struct world *world, char words[5][16], bool *answer) {
+	const struct shale_model *model = &world->model;
 	shale_id monitor = monitor_named(model, words[1]);
 	if (strcmp(words[0], "target") == 0) {
 		*answer = model->now.monitors[shale_id_row(monitor)].subspace ==
@@ -1851,6 +1864,9 @@ static bool run_place_step(const struct shale_model *model, char words[5][16], b
 	} else if (strcmp(words[0], "home") == 0) {
 		*answer = shale_core_subspace_find_home(model, subspace_named(model, words[1])) ==
 			  monitor_named(model, words[2]);
+	} else if (strcmp(words[0], "seen") == 0) {
+		*answer = shale_window_find_subspace(model, window_named(world, words[1])) ==
+			  subspace_named(model, words[2]);
 	} else if (strcmp(words[0], "order") == 0) {
 		*answer = is_order(model, words);
 	} else {

@@ -66,7 +66,7 @@ static int gather_candidates(struct shale_server *server, struct shale_part *out
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel->subspace != NULL && n < max) {
+		if (shale_toplevel_subspace(entry->toplevel) != NULL && n < max) {
 			out[n++] = shale_toplevel_part(entry->toplevel);
 		}
 	}
@@ -86,8 +86,9 @@ static struct shale_part chosen_part(struct shale_server *server) {
 
 static struct shale_part focused_part(struct shale_server *server) {
 	const struct shale_toplevel *focused = server->focused_toplevel;
-	return focused != NULL && focused->subspace != NULL ? shale_toplevel_part(focused)
-							    : chosen_part(server);
+	return focused != NULL && shale_toplevel_subspace(focused) != NULL
+		   ? shale_toplevel_part(focused)
+		   : chosen_part(server);
 }
 
 struct interval {

@@ -418,6 +418,9 @@ bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_b
 /* Gives a floating window this size, in the middle of its parent or else of the monitor. */
 bool shale_window_center(struct shale_model *model, shale_id id, int width, int height);
 bool shale_window_move_to_subspace(struct shale_model *model, shale_id id, shale_id subspace);
+/* Where the user sees it: for a sticky window whose subspace is hidden, one that its monitor shows.
+ * 0: a scratch window. */
+shale_id shale_window_find_subspace(const struct shale_model *model, shale_id id);
 /* Next to a tiled window, on that side of it. */
 bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id target,
 			      enum shale_direction side);

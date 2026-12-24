@@ -143,7 +143,8 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (toplevel == NULL || toplevel->subspace == NULL || toplevel->scene_tree == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == NULL ||
+	    toplevel->scene_tree == NULL) {
 		return;
 	}
 	if (box.width < 1) {
@@ -231,7 +232,7 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 	if (toplevel->applied_border_width == width) {
 		return;
 	}
-	if (toplevel->subspace == NULL) { /* in the scratchpad */
+	if (shale_toplevel_subspace(toplevel) == NULL) { /* in the scratchpad */
 		struct wlr_box content = box_inset(toplevel->scratchpad_box, width);
 		toplevel->applied_border_width = width;
 		shale_toplevel_place_content(toplevel, content);
@@ -244,8 +245,9 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 }
 
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->server == NULL || toplevel->subspace == NULL ||
-	    toplevel->floating_entry == NULL || toplevel->state != NODE_FLOATING) {
+	if (toplevel == NULL || toplevel->server == NULL ||
+	    shale_toplevel_subspace(toplevel) == NULL || toplevel->floating_entry == NULL ||
+	    toplevel->state != NODE_FLOATING) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -260,10 +262,8 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 	}
-	if (toplevel->subspace != d) {
-		toplevel->subspace = d;
-		shale_events_mark_window(toplevel);
-		shale_placement_tell(toplevel);
+	if (shale_toplevel_subspace(toplevel) != d) {
+		shale_placement_move(toplevel, d);
 		/* Its old subspace may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}

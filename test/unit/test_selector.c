@@ -71,7 +71,7 @@ static void add_floating(struct shale_server *server, struct wlr_box box) {
 static void teardown(struct shale_server *server) {
 	CHECK(shale_model_check(server));
 	if (extra.floating_entry != NULL) {
-		shale_tree_remove_toplevel(server, &extra);
+		shale_tree_remove_toplevel(server, &extra, false);
 	}
 	extra = (struct shale_toplevel){0};
 	shale_placement_finish(server);
@@ -214,7 +214,7 @@ static void test_name_lookup_by_id(void) {
 	struct shale_server server;
 	build_grid(&server);
 	/* The id of a window, and that of an empty cell, which are never the same. */
-	shale_tree_remove_toplevel(&server, &windows[SE]);
+	shale_tree_remove_toplevel(&server, &windows[SE], false);
 	shale_tree_insert_void(&server, NULL, shale_toplevel_part(&windows[NE]));
 	struct shale_part cell = leaf(&server, 3);
 	CHECK(cell.kind == SHALE_PART_EMPTY && cell.id == cell.node);

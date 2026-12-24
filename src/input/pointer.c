@@ -357,7 +357,7 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) 
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
 		shale_pointer_geometry_changed(toplevel);
-		if (toplevel->subspace != NULL) {
+		if (shale_toplevel_subspace(toplevel) != NULL) {
 			shale_overview_mark_dirty(toplevel->server, toplevel->id);
 		}
 	}
@@ -705,8 +705,8 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	}
 	shale_modifier_from_name(resolved_modname, &want_mod);
 
-	if (toplevel != NULL && toplevel->subspace != NULL && want_mod != 0 && mods == want_mod &&
-	    toplevel->state != NODE_FULLSCREEN) {
+	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL && want_mod != 0 &&
+	    mods == want_mod && toplevel->state != NODE_FULLSCREEN) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
 		    action == POINTER_ACTION_RESIZE_CORNER) {

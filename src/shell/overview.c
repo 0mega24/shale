@@ -433,7 +433,7 @@ static bool collect_cards(struct shale_server *server) {
 			}
 			struct shale_floating_entry *floating;
 			wl_list_for_each(floating, &server->floating.entries, link) {
-				if (floating->toplevel->subspace == subspace) {
+				if (shale_toplevel_subspace(floating->toplevel) == subspace) {
 					shale_overview_card_add(&ctx, floating->toplevel);
 				}
 			}
@@ -691,7 +691,7 @@ bool shale_overview_is_open(const struct shale_server *server) {
 /* The card of a closed window stays until the next frame. */
 static bool has_window(struct shale_server *server, const struct shale_overview_card *card) {
 	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-	return toplevel != NULL && toplevel->subspace != NULL;
+	return toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL;
 }
 
 uint32_t shale_overview_get_selected(struct shale_server *server) {
@@ -805,7 +805,7 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 			continue;
 		}
 		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (toplevel != NULL && toplevel->subspace != NULL &&
+		if (toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL &&
 		    toplevel->scene_tree != NULL) {
 			struct wlr_box old = card->source;
 			if (shale_overview_card_refresh(server, card, toplevel)) {

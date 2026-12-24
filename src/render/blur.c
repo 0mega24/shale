@@ -15,7 +15,7 @@ struct blur_mask_search {
 };
 
 static struct wlr_box blur_outer_box(struct shale_toplevel *toplevel) {
-	return toplevel->subspace != NULL ? toplevel->box : toplevel->scratchpad_box;
+	return shale_toplevel_subspace(toplevel) != NULL ? toplevel->box : toplevel->scratchpad_box;
 }
 
 static int blur_corner_radius(struct shale_toplevel *toplevel, int width, int height) {
@@ -219,8 +219,8 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
 		return;
 	}
-	struct shale_subspace *subspace = toplevel->subspace != NULL
-					      ? toplevel->subspace
+	struct shale_subspace *subspace = shale_toplevel_subspace(toplevel) != NULL
+					      ? shale_toplevel_subspace(toplevel)
 					      : shale_focused_subspace(toplevel->server);
 	float opacity = (float)clamp_double(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);

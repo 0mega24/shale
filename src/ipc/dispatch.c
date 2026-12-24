@@ -46,7 +46,7 @@ static const char *renderer_name(struct wlr_renderer *renderer) {
 }
 
 static bool is_managed(const struct shale_toplevel *toplevel) {
-	return toplevel->subspace != NULL || toplevel->scratchpad_entry != NULL;
+	return shale_toplevel_subspace(toplevel) != NULL || toplevel->scratchpad_entry != NULL;
 }
 
 struct blur_tally {
@@ -89,7 +89,7 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 static void place_floating(struct shale_toplevel *window, struct wlr_box box) {
 	window->box = box;
 	shale_toplevel_apply_outer_box_immediate(window, box);
-	if (window->subspace->monitor !=
+	if (shale_toplevel_subspace(window)->monitor !=
 	    shale_monitor_at(window->server, box.x + box.width / 2.0, box.y + box.height / 2.0)) {
 		shale_floating_update_subspace(window);
 	}
@@ -317,8 +317,8 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				} else {
 					window->state = want;
 					shale_placement_tell(window);
-					shale_tree_relayout_monitor(server,
-								    window->subspace->monitor);
+					shale_tree_relayout_monitor(
+					    server, shale_toplevel_subspace(window)->monitor);
 				}
 				shale_effects_apply_toplevel(window);
 			}
@@ -365,7 +365,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			enum shale_dir dir = (enum shale_dir)act->ivalue;
 			if (window->state == NODE_FLOATING) {
 				int step = shale_config_get_int_for_subspace(
-				    server, window->subspace, "move_step", 20);
+				    server, shale_toplevel_subspace(window), "move_step", 20);
 				int dx = dir == DIR_WEST ? -step : dir == DIR_EAST ? step : 0;
 				int dy = dir == DIR_NORTH ? -step : dir == DIR_SOUTH ? step : 0;
 				nudge_floating(window, dx, dy);

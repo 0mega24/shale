@@ -181,7 +181,7 @@ static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplev
 }
 
 bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_window_record *r) {
-	const struct shale_subspace *d = toplevel->subspace;
+	const struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	if (d == NULL && toplevel->scratchpad_entry == NULL) {
 		return false; /* not mapped */
 	}
@@ -230,7 +230,7 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	const struct shale_toplevel *toplevel = server->focused_toplevel;
 	/* An X11 menu can have the focus, and is no window. */
 	if (toplevel != NULL &&
-	    (toplevel->subspace != NULL || toplevel->scratchpad_entry != NULL)) {
+	    (shale_toplevel_subspace(toplevel) != NULL || toplevel->scratchpad_entry != NULL)) {
 		r->window = toplevel->id;
 	}
 	r->monitor = live_monitor(server->mon);

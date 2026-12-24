@@ -310,17 +310,24 @@ bool shale_window_focus_next(struct shale_model *model, bool forward) {
 	       shale_window_focus(model, node->window);
 }
 
+shale_id shale_window_find_subspace(const struct shale_model *model, shale_id id) {
+	const struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->subspace == 0 || !window->sticky) {
+		return window != NULL ? window->subspace : 0;
+	}
+	const struct shale_core_subspace_place *place =
+	    &model->now.subspaces[shale_id_row(window->subspace)];
+	shale_id shown = model->now.monitors[shale_id_row(place->monitor)].workspace;
+	return place->visible || place->monitor == 0 || shown == 0
+		   ? window->subspace
+		   : shale_core_subspace_find_for(model, &model->now, shown, place->monitor);
+}
+
 /* A sticky window that is seen on another workspace stays there when it stops following. */
 static void settle_sticky(struct shale_model *model, struct shale_window *window) {
-	const struct shale_window_place *place = place_of(model, window->id);
-	if (window->sticky && place->visible &&
-	    !model->now.subspaces[shale_id_row(window->subspace)].visible) {
-		shale_id workspace = model->now.monitors[shale_id_row(place->monitor)].workspace;
-		shale_id subspace =
-		    shale_core_subspace_find_for(model, &model->now, workspace, place->monitor);
-		if (workspace != 0) {
-			enter_subspace(model, window, subspace);
-		}
+	shale_id subspace = shale_window_find_subspace(model, window->id);
+	if (subspace != window->subspace) {
+		enter_subspace(model, window, subspace);
 	}
 }
 

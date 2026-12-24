@@ -87,7 +87,8 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 static bool urgent(struct shale_server *s, struct shale_subspace *d) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
-		if (toplevel->subspace == d && (toplevel->flags & NODE_FLAG_URGENT)) {
+		if (shale_toplevel_subspace(toplevel) == d &&
+		    (toplevel->flags & NODE_FLAG_URGENT)) {
 			return true;
 		}
 	}

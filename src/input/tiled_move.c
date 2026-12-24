@@ -288,7 +288,7 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx
  * the move through the normal animated geometry path. */
 void shale_tiled_move_handle_motion(struct shale_server *server) {
 	struct shale_toplevel *dragged = server->grabbed_toplevel;
-	if (dragged == NULL || dragged->subspace == NULL) {
+	if (dragged == NULL || shale_toplevel_subspace(dragged) == NULL) {
 		shale_reset_cursor_mode(server);
 		return;
 	}
@@ -309,7 +309,8 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 			shale_tiled_move_preview_hide(server);
 			return;
 		}
-		shale_tiled_move_preview_show(server, other->subspace, preview, false);
+		shale_tiled_move_preview_show(server, shale_toplevel_subspace(other), preview,
+					      false);
 		return;
 	}
 
@@ -317,7 +318,7 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 	struct shale_subspace *dest =
 	    shale_subspace_at(server, server->cursor->x, server->cursor->y);
 	if (dest != NULL && !shale_subspace_shows_tiles(server, dest) &&
-	    dest != dragged->subspace) {
+	    dest != shale_toplevel_subspace(dragged)) {
 		server->tiled_move_target_id = 0;
 		server->tiled_move_target_subspace_id = dest->id;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
@@ -334,7 +335,7 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 
 void shale_tiled_move_finish(struct shale_server *server) {
 	struct shale_toplevel *dragged = server->grabbed_toplevel;
-	if (dragged == NULL || dragged->subspace == NULL) {
+	if (dragged == NULL || shale_toplevel_subspace(dragged) == NULL) {
 		return;
 	}
 

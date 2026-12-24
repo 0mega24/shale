@@ -71,7 +71,6 @@ struct shale_floating_entry {
 	struct wlr_box placed_on; /* where its monitor was then */
 	struct wlr_box answered;  /* what the client made of it, as a terminal with its cells */
 	bool waits;		  /* its monitor was away since then */
-	shale_id visits; /* the shown subspace that a sticky window of a hidden one is in */
 };
 
 struct shale_floating {
@@ -154,8 +153,7 @@ struct shale_toplevel {
 	struct shale_server *server;
 	shale_id id; /* in core, from the map to the unmap; 0 = it is not mapped */
 	bool events_marked;
-	struct shale_subspace *subspace; /* where it is tiled or floats; NULL = nowhere */
-	struct wlr_box box;		 /* with the border, in that subspace */
+	struct wlr_box box; /* with the border, in that subspace */
 	struct shale_scratchpad_entry *scratchpad_entry;
 	shale_id hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 
@@ -362,11 +360,14 @@ void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
 /* Core gave this box to a floating window, or took it. */
 void shale_placement_note(struct shale_toplevel *toplevel, struct wlr_box box);
-/* The same as shale_placement_tell for a window that goes to d, or stays there. */
-void shale_placement_tell_on(struct shale_toplevel *toplevel, struct shale_subspace *d);
-/* Core gets a new tiled window. False: it floats, because no cell has room for two. */
-bool shale_placement_open_window(struct shale_toplevel *toplevel, struct shale_subspace *d);
+/* The same as shale_placement_tell, and the window goes to d, or stays there. */
+void shale_placement_move(struct shale_toplevel *toplevel, struct shale_subspace *d);
+/* Core gets a new window. False: it floats, also because no cell has room for two. */
+bool shale_placement_open_window(struct shale_toplevel *toplevel, struct shale_subspace *d,
+				 enum shale_window_mode mode);
 void shale_placement_close_window(struct shale_toplevel *toplevel);
+/* Where the user sees the window. NULL: in the scratchpad, or not managed. */
+struct shale_subspace *shale_toplevel_subspace(const struct shale_toplevel *toplevel);
 /* NULL for no window or an old id. */
 struct shale_toplevel *shale_placement_window(const struct shale_server *server, shale_id id);
 struct shale_subspace *shale_placement_subspace(struct shale_server *server, shale_id id);
@@ -499,7 +500,8 @@ struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_top
 void shale_tree_insert_toplevel_on_subspace(struct shale_server *server,
 					    struct shale_toplevel *toplevel,
 					    struct shale_subspace *d);
-void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
+				bool to_scratchpad);
 /* A floating window goes into the tree of its own subspace, any other of the focused one. */
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 bool shale_toplevel_is_tiled(const struct shale_toplevel *toplevel);
@@ -592,8 +594,6 @@ struct wlr_box shale_layout_cell(struct shale_server *server, struct shale_subsp
 void shale_feedback_update(struct shale_server *server);
 /* At the end of shale, when the scene is gone. */
 void shale_feedback_finish(struct shale_server *server);
-/* After a change of core: each tiled window is in the subspace that it has there. */
-void shale_tree_sync(struct shale_server *server);
 /* The window that it is a dialog of, or NULL. */
 struct shale_toplevel *shale_toplevel_parent(const struct shale_toplevel *toplevel);
 /* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */

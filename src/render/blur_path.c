@@ -169,9 +169,9 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	 * Monocle stacks full-size tiles, so there the windows beneath are
 	 * real backdrop and the exact check below decides. */
 	const char *mode = shale_config_get(output->server, "blur.tiled_backdrop");
-	bool tiled = top->subspace && !top->scratchpad_entry && !top->floating_entry &&
-		     top->state == NODE_TILED;
-	struct shale_subspace *subspace = tiled ? top->subspace : NULL;
+	bool tiled = shale_toplevel_subspace(top) && !top->scratchpad_entry &&
+		     !top->floating_entry && top->state == NODE_TILED;
+	struct shale_subspace *subspace = tiled ? shale_toplevel_subspace(top) : NULL;
 	bool stacked = subspace != NULL && shale_subspace_is_monocle(output->server, subspace);
 	if (tiled && !stacked && (mode == NULL || strcmp(mode, "exact") != 0)) {
 		return SHALE_BLUR_PATH_CACHED;
@@ -336,7 +336,7 @@ void shale_fx_blur_describe_blocker(struct shale_server *server,
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (top->scene_tree && stats->blocker == &top->scene_tree->node) {
 			const char *app_id = shale_toplevel_app_id(top);
-			if (top->subspace) {
+			if (shale_toplevel_subspace(top)) {
 				snprintf(out, len, "window 0x%x (%s)", top->id,
 					 app_id ? app_id : "?");
 			} else {
@@ -449,7 +449,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
 		note_blur_path(output->server, "window", shale_toplevel_app_id(top),
-			       top->subspace ? top->id : 0, &top->blur_stats, path,
+			       shale_toplevel_subspace(top) ? top->id : 0, &top->blur_stats, path,
 			       old_blocker != top->blur_stats.blocker);
 		account_blur_frame(output, top->blur, x, y, &top->blur_stats);
 	}
