@@ -93,16 +93,17 @@ struct shale_output {
 	struct wlr_fbox zoom_shown;    /* the part in the last frame, or empty */
 	pixman_region32_t zoom_damage; /* of the frame before it was made larger */
 
-	double tilt;				   /* degrees, clockwise on the glass */
-	bool hdr;				   /* the setting, if the monitor can */
-	double sdr_brightness;			   /* the nits of white in HDR */
-	bool last_pass;				   /* the zoom, the tilt or HDR is on */
-	bool last_pass_holds;			   /* its lock: no window goes around it */
-	struct wlr_swapchain *last_pass_swapchain; /* the picture before the pass */
-	struct wlr_swapchain *straight_swapchain;  /* larger, and not finished yet */
-	struct wlr_swapchain *hdr_swapchain;	   /* the buffers of the monitor in HDR */
-	bool hdr_bits;				   /* the cable has 10 bit */
-	struct wlr_damage_ring tilt_ring;	   /* what each finished frame lacks */
+	double tilt;					/* degrees, clockwise on the glass */
+	bool hdr;					/* the setting, if the monitor can */
+	double sdr_brightness;				/* the nits of white in HDR */
+	bool last_pass;					/* the zoom, the tilt or HDR is on */
+	bool last_pass_holds;				/* its lock: no window goes around it */
+	struct wlr_swapchain *last_pass_swapchain;	/* the picture before the pass */
+	struct wlr_swapchain *straight_swapchain;	/* larger, and not finished yet */
+	struct wlr_swapchain *hdr_swapchain;		/* the buffers of the monitor in HDR */
+	bool hdr_bits;					/* the cable has 10 bit */
+	struct wlr_output_image_description hdr_signal; /* what the monitor was last asked for */
+	struct wlr_damage_ring tilt_ring;		/* what each finished frame lacks */
 	struct wlr_buffer *straight; /* while a finished frame is committed, what others get */
 	pixman_region32_t straight_damage;
 	struct wlr_output_state straight_state;
@@ -374,6 +375,8 @@ void shale_output_identity_string(const struct wlr_output *output, char *out, si
 /* All zero for NULL. */
 struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output);
 bool shale_vrr_is_active(const struct shale_output *output);
+/* The fullscreen window in front on the monitor, or NULL, also in the Overview and while locked. */
+struct shale_toplevel *shale_output_fullscreen(const struct shale_output *output);
 /* The next frame changes the rate. */
 bool shale_vrr_update(struct shale_output *output);
 /* The commit of a frame, with the change. When the monitor refuses that, without it. */
@@ -424,8 +427,9 @@ bool shale_tilt_point(const struct shale_output *output, struct shale_dpoint *at
 void shale_hdr_configure(struct shale_output *output);
 /* The gamma table that a client set for this monitor, or NULL. */
 struct wlr_gamma_control_v1 *shale_hdr_night_light(const struct shale_output *output);
-/* Puts the change to HDR or back into the state of the next frame. False: there is none. */
-bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state *state);
+/* Puts the change to HDR or back into the state of the next frame. False: there is none. How bright
+ * a film says that it is goes there too. */
+bool shale_hdr_switch(struct shale_output *output, struct wlr_output_state *state);
 /* Makes the buffers of the monitor in 10 bit. The swapchain and the format of the wlr_output stay
  * as they are, in 8 bit: they are what a client that takes pictures is told and gets. */
 bool shale_hdr_make_buffers(struct shale_output *output, struct wlr_output_state *state);

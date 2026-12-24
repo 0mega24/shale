@@ -69,15 +69,17 @@ bool shale_scene_colors_init(struct shale_server *server) {
 	const enum wp_color_manager_v1_primaries primaries[] = {
 	    WP_COLOR_MANAGER_V1_PRIMARIES_SRGB, WP_COLOR_MANAGER_V1_PRIMARIES_BT2020};
 	size_t count = shale_lua_turns_on(server, "hdr") ? 2 : 1;
-	struct wlr_color_manager_v1 *manager = wlr_color_manager_v1_create(
-	    server->wl_display, 1,
-	    &(struct wlr_color_manager_v1_options){.features.parametric = true,
-						   .render_intents = intents,
-						   .render_intents_len = 1,
-						   .transfer_functions = functions,
-						   .transfer_functions_len = count,
-						   .primaries = primaries,
-						   .primaries_len = count});
+	struct wlr_color_manager_v1 *manager =
+	    wlr_color_manager_v1_create(server->wl_display, 1,
+					&(struct wlr_color_manager_v1_options){
+					    .features.parametric = true,
+					    .features.set_mastering_display_primaries = count == 2,
+					    .render_intents = intents,
+					    .render_intents_len = 1,
+					    .transfer_functions = functions,
+					    .transfer_functions_len = count,
+					    .primaries = primaries,
+					    .primaries_len = count});
 	if (manager == NULL) {
 		shale_log_error("failed to initialize color management");
 		return false;

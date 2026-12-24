@@ -37,6 +37,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
   Drag a window to another workspace, search, and use the bar above it.
+- `hdr` for a monitor: PQ and BT.2020 with 10 bit. The desktop keeps its colors, with `sdr_brightness` for its white, and a
+  window with HDR has its real light. A fullscreen one goes to the monitor as it is. Pictures and recordings are as without HDR,
+  and a night light works.
 - `layout.span`, for one workspace or for all: a new window takes an empty monitor of the workspace, the focus goes over to its
   next monitor, and a balance or a layout is for all of them.
 - The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the

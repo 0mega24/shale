@@ -938,7 +938,7 @@ config_for("Acme Corporation:Bright 27:0x00010000", "sdr_brightness", 250) -- th
 
 - The desktop is drawn as always and converted at the end. `sdr_brightness` says how bright its white is.
 - A fullscreen window that says PQ and BT.2020 goes to the monitor as it is, while no pointer and no other window lies
-  over it.
+  over it. The monitor gets the numbers that the window has for its brightest light, for its tone curve.
 - A screenshot, a recording and a mirror show the desktop as without HDR, in 8 bit, and no private window. Light above
   white is cut there.
 - Any other window with HDR has its real light too, beside and below the rest. A blur over it has nothing brighter than

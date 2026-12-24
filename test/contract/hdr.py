@@ -18,7 +18,7 @@ rule("a", {state = "floating", size = "160x96", position = "640,300"}) rule("red
 rule("leaf", {state = "floating", size = "160x96", position = "160,0"}) rule("white", {state = "floating", size = "160x96", position = "320,0"})
 rule("film", {state = "fullscreen"}) rule("bright", {state = "floating", size = "400x200", position = "100,300"})
 '''
-SDR, PQ, SRGB, BT2020 = '2', '11', '1', '6'  # in color-management-v1
+SDR, PQ, SRGB, BT2020, MASTERING = '2', '11', '1', '6', '5'  # in color-management-v1
 SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO')
 
 
@@ -34,7 +34,7 @@ class Lit(Stage):
 
     def last(self):
         """The signal, format and width of the last frame, whether it brought a change, the bits of the cable, how often it
-        was drawn and whether the kernel has a gamma table."""
+        was drawn, whether the kernel has a gamma table and the nits that the monitor is told."""
         lines = self.frames.read_text().splitlines()
         return lines[-1].split()[1:] if lines else []
 
@@ -309,6 +309,7 @@ def window(stage):
     something lies over it."""
     wire = Wire(stage)
     wire('bind', 'c', 'wp_color_manager_v1')
+    wire('expect', 'c.supported_feature', MASTERING)
     for function in SDR, PQ:
         wire('expect', 'c.supported_tf_named', function)
     for primaries in SRGB, BT2020:
@@ -329,6 +330,29 @@ def window(stage):
     stage.hand('close', 'bar')
     draw()
     stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
+
+    # How bright the film is, for the tone curve of the monitor, as long as it is there. One that refuses that still shows it
+    def says(most, light, frame):
+        wire('c.create_parametric_creator', 'making')
+        for step in (f'set_tf_named {PQ}', f'set_primaries_named {BT2020}', 'set_mastering_display_primaries 680000 320000 265000 690000 150000 60000 312700 329000',
+                     f'set_mastering_luminance 50 {most}', f'set_max_cll {light}', f'set_max_fall {frame}', f'create nits.{most}'):
+            wire(*f'making.{step}'.split())
+        wire('expect', f'nits.{most}.ready', '*')
+        wire('colors.set_image_description', f'nits.{most}', '0')
+        draw()
+        stage.still()
+        draw()
+    Path(stage.env['HDR_REFUSE']).touch()
+    says(4000, 2000, 400)
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'] and stage.last()[7] == '0/0/0', stage.last)
+    Path(stage.env['HDR_REFUSE']).unlink()
+    assert 'refuses HDR' not in stage.log.read_text()
+    says(1000, 800, 300)
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'] and stage.last()[4] == '10' and stage.last()[7] == '1000/800/300', stage.last)
+    stage.move(600, 300)
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'] and stage.last()[7] == '1000/800/300', stage.last)
+    wire.close()
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'] and stage.last()[7] == '0/0/0', stage.last)
 
 
 def inside(stage):
@@ -490,7 +514,7 @@ def main(part):
             wire = Wire(stage)
             wire('bind', 'c', 'wp_color_manager_v1')
             wire('expect', 'c.done')
-            wire('none', 'c.supported_tf_named', PQ), wire('none', 'c.supported_primaries_named', BT2020)
+            wire('none', 'c.supported_tf_named', PQ), wire('none', 'c.supported_primaries_named', BT2020), wire('none', 'c.supported_feature', MASTERING)
     with Lit(CONFIG + (f'config_for("unknown:unknown:{MONITOR}", "hdr", true)\n' if part in ('window', 'inside', 'night') else '')) as stage:
         globals()[part](stage)
 

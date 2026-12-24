@@ -7,6 +7,8 @@
  * the signal. So in HDR the last pass does what it says, and the kernel has none. */
 #include <drm_fourcc.h>
 #include <stdlib.h>
+#include <string.h>
+#include <wlr/types/wlr_color_management_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_output.h>
 
@@ -48,18 +50,57 @@ struct wlr_gamma_control_v1 *shale_hdr_night_light(const struct shale_output *ou
 	return control != NULL && control->table != NULL ? control : NULL;
 }
 
-/* The signal changes together with the first frame that has it. */
-bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state *state) {
-	bool on = output->hdr && output->mirror_source == NULL;
-	if (on == (output->wlr_output->image_description != NULL)) {
-		return false;
-	}
-	/* What stays 0 is not known: the light of the picture is not that of one film. */
-	const struct wlr_output_image_description signal = {
+/* What stays 0 is not known: the light of the desktop is not that of one film. A fullscreen one
+ * says how bright it is, and the monitor fits its tone curve to that. shortcut: only for the main
+ * surface, more when a program has its film on a subsurface. */
+static struct wlr_output_image_description find_signal(const struct shale_output *output) {
+	struct wlr_output_image_description signal = {
 	    .primaries = WLR_COLOR_NAMED_PRIMARIES_BT2020,
 	    .transfer_function = WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ,
 	};
-	if (!wlr_output_state_set_image_description(state, on ? &signal : NULL)) {
+	struct shale_toplevel *film = shale_output_fullscreen(output);
+	struct wlr_surface *surface = film != NULL ? shale_toplevel_surface(film) : NULL;
+	const struct wlr_image_description_v1_data *says =
+	    surface != NULL ? wlr_surface_get_image_description_v1_data(surface) : NULL;
+	if (says != NULL && says->tf_named == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ) {
+		signal.mastering_display_primaries = says->mastering_display_primaries;
+		signal.mastering_luminance.min = says->mastering_luminance.min;
+		signal.mastering_luminance.max = says->mastering_luminance.max;
+		signal.max_cll = says->max_cll;
+		signal.max_fall = says->max_fall;
+	}
+	return signal;
+}
+
+/* A monitor may want a new mode for other numbers, and then it keeps the ones that it has. */
+static void tell_light(struct shale_output *output, struct wlr_output_state *state) {
+	const struct wlr_output_image_description signal = find_signal(output);
+	/* A difference that is none costs one test. */
+	/* NOLINTNEXTLINE(bugprone-suspicious-memory-comparison) */
+	if (memcmp(&signal, &output->hdr_signal, sizeof(signal)) == 0) {
+		return;
+	}
+	output->hdr_signal = signal;
+	struct wlr_output_state change;
+	wlr_output_state_init(&change);
+	if (wlr_output_state_set_image_description(&change, &signal) &&
+	    wlr_output_test_state(output->wlr_output, &change)) {
+		wlr_output_state_set_image_description(state, &signal);
+	}
+	wlr_output_state_finish(&change);
+}
+
+/* The signal changes together with the first frame that has it. */
+bool shale_hdr_switch(struct shale_output *output, struct wlr_output_state *state) {
+	bool on = output->hdr && output->mirror_source == NULL;
+	if (on == (output->wlr_output->image_description != NULL)) {
+		if (on) {
+			tell_light(output, state);
+		}
+		return false;
+	}
+	output->hdr_signal = find_signal(output);
+	if (!wlr_output_state_set_image_description(state, on ? &output->hdr_signal : NULL)) {
 		return false;
 	}
 	wlr_gamma_control_v1_apply(on ? NULL : shale_hdr_night_light(output), state);

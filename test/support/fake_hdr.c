@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim: a headless monitor whose name is in $HDR_MONITORS can show HDR. While the file
  * $HDR_REFUSE is there, the change to it fails. Each frame of such a monitor is a line in the file
- * $HDR_LOG: "NAME hdr|sdr FORMAT WIDTH new|same BITS PASSES table|none", new when the frame brings
- * the change, with the number of passes since the last line, and at the end if the kernel has a
- * gamma table, which has 4096 steps. The
+ * $HDR_LOG: "NAME hdr|sdr FORMAT WIDTH new|same BITS PASSES table|none MAX/CLL/FALL", new when the
+ * frame brings the change to HDR or back, with the number of passes since the last line, if the
+ * kernel has a gamma table, which has 4096 steps, and the nits that the monitor is told. The
  * bits per color of the cable come from the buffer of the last commit that may change the mode, as
  * in the DRM backend; one without a buffer gets a black one in the render format. */
 #define _GNU_SOURCE
@@ -49,8 +49,10 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 	}
 	output->supported_primaries = WLR_COLOR_NAMED_PRIMARIES_BT2020;
 	output->supported_transfer_functions = WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ;
-	bool changes = (state->committed & WLR_OUTPUT_STATE_IMAGE_DESCRIPTION) != 0;
-	if (changes && state->image_description != NULL && refuse != NULL &&
+	bool told = (state->committed & WLR_OUTPUT_STATE_IMAGE_DESCRIPTION) != 0;
+	bool changes =
+	    told && (state->image_description != NULL) != (output->image_description != NULL);
+	if (told && state->image_description != NULL && refuse != NULL &&
 	    access(refuse, F_OK) == 0) {
 		return false;
 	}
@@ -61,7 +63,7 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 	if (!ok || strcmp(name, "wlr_output_commit_state") != 0) {
 		return ok;
 	}
-	if (changes) {
+	if (told) {
 		output->image_description = NULL;
 		if (state->image_description != NULL) {
 			output->WLR_PRIVATE.image_description_value = *state->image_description;
@@ -89,10 +91,12 @@ static bool run(const char *name, struct wlr_output *output, const struct wlr_ou
 	FILE *f =
 	    log != NULL && (state->committed & WLR_OUTPUT_STATE_BUFFER) ? fopen(log, "a") : NULL;
 	if (f != NULL) {
-		fprintf(f, "%s %s %.4s %d %s %u %u %s\n", output->name,
+		const struct wlr_output_image_description *is = output->image_description;
+		fprintf(f, "%s %s %.4s %d %s %u %u %s %g/%g/%g\n", output->name,
 			output->image_description != NULL ? "hdr" : "sdr", (const char *)&format,
 			state->buffer->width, changes ? "new" : "same", bits, passes,
-			table ? "table" : "none");
+			table ? "table" : "none", is ? is->mastering_luminance.max : 0,
+			is ? is->max_cll : 0, is ? is->max_fall : 0);
 		passes = 0;
 		fclose(f);
 	}
