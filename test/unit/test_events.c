@@ -40,12 +40,11 @@ static void teardown_server(struct shale_server *server) {
 }
 
 /* A tiled window on the subspace m shows. */
-static void add_window(struct shale_server *server, struct shale_toplevel *t,
-		       struct shale_monitor *m) {
+static void add_window(struct shale_server *server, struct shale_toplevel *t, shale_id m) {
 	*t = (struct shale_toplevel){.server = server};
 	t->scene_tree = wlr_scene_tree_create(&server->scene->tree);
 	t->content_tree = wlr_scene_tree_create(t->scene_tree);
-	shale_tree_insert_toplevel_on_subspace(server, t, shale_monitor_subspace(m));
+	shale_tree_insert_toplevel_on_subspace(server, t, shale_monitor_subspace(server, m));
 }
 
 /* A change for each kind of state record. Each one goes past the functions that mark. */
@@ -69,15 +68,15 @@ static void rename_workspace(struct shale_server *server, shale_id subspace, con
 
 static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_core_monitor_set_name(&server->model, server->mon->id, "renamed");
+	shale_core_monitor_set_name(&server->model, server->mon, "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	rename_workspace(server, shale_monitor_subspace(server->mon), "renamed");
+	rename_workspace(server, shale_monitor_subspace(server, server->mon), "renamed");
 }
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server->mon),
+	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
 				       SHALE_LAYOUT_MONOCLE);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
@@ -137,12 +136,13 @@ int main(void) {
 	struct wlr_output wlr = {.name = "A", .enabled = true, .scale = 1};
 	struct shale_output out = {.server = &s, .wlr_output = &wlr};
 	setup_server(&s);
+	wl_list_insert(&s.outputs, &out.link);
 	shale_monitor_bind_output(&s, &out, wlr.name, (struct wlr_box){0, 0, 400, 300});
 	struct shale_toplevel window;
 	add_window(&s, &window, s.mon);
 	window.xdg_toplevel = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
-	struct wlr_box bounds = shale_subspace_layout_rect(&s, shale_monitor_subspace(s.mon));
+	struct wlr_box bounds = shale_subspace_layout_rect(&s, shale_monitor_subspace(&s, s.mon));
 	window.last_bounds_width = bounds.width;
 	window.last_bounds_height = bounds.height;
 	wl_list_init(&s.popups);

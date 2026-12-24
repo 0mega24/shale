@@ -214,12 +214,12 @@ static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 }
 
-static struct shale_monitor *map_monitor(struct shale_toplevel *toplevel) {
+static shale_id map_monitor(struct shale_toplevel *toplevel) {
 	char monitor[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "monitor", monitor,
 				    sizeof(monitor))) {
-		struct shale_monitor *m = shale_ipc_find_monitor(toplevel->server, monitor);
-		if (m != NULL) {
+		shale_id m = shale_ipc_find_monitor(toplevel->server, monitor);
+		if (m != 0) {
 			return m;
 		}
 	}
@@ -228,8 +228,8 @@ static struct shale_monitor *map_monitor(struct shale_toplevel *toplevel) {
 
 /* The subspace where the window opens. 0 on a blank monitor. */
 static shale_id map_subspace(struct shale_toplevel *toplevel) {
-	const struct shale_monitor *m = map_monitor(toplevel);
-	shale_id dest = m != NULL ? shale_monitor_subspace(m) : 0;
+	shale_id m = map_monitor(toplevel);
+	shale_id dest = shale_monitor_subspace(toplevel->server, m);
 	char subspace[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "workspace", subspace,
 				    sizeof(subspace))) {
@@ -308,7 +308,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	shale_id mapped_from = shale_focused_subspace(toplevel->server);
 	shale_id dest = map_subspace(toplevel);
 	if (dest == 0) {
-		struct shale_monitor *blank = map_monitor(toplevel);
+		shale_id blank = map_monitor(toplevel);
 		dest = shale_placement_open_blank(toplevel->server, blank);
 		if (blank == shale_focused_monitor(toplevel->server)) {
 			mapped_from = dest;

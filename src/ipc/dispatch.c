@@ -192,9 +192,8 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			break;
 		}
 		case NACT_TO_MONITOR: {
-			struct shale_monitor *dest_m =
-			    ipc_selector_resolve_monitor_ptr(server, &act->sel);
-			if (dest_m == NULL) {
+			shale_id dest_m = ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			if (dest_m == 0) {
 				return resp_err("no such monitor");
 			}
 			if (target.id == 0) {
@@ -550,7 +549,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 
 static struct ipc_response exec_subspace(struct shale_server *server,
 					 const struct ipc_subspace_command *cmd) {
-	if (server->mon == NULL) {
+	if (server->mon == 0) {
 		return resp_err("no subspace: no monitor is connected");
 	}
 	shale_id target = ipc_selector_resolve_subspace_ptr(server, &cmd->target);
@@ -615,7 +614,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 
 static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_monitor_command *cmd) {
-	struct shale_monitor *m = ipc_selector_resolve_monitor_ptr(server, &cmd->target);
+	shale_id m = ipc_selector_resolve_monitor_ptr(server, &cmd->target);
 	struct shale_output *output = ipc_selector_resolve_output(server, &cmd->target);
 	struct shale_output_config config = {0};
 	bool has_output_action = false;
@@ -683,7 +682,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 					output->wlr_output->name);
 		}
 		char err[256];
-		bool was_unbound = output->monitor == NULL;
+		bool was_unbound = output->monitor == 0;
 		if (was_unbound && config.has_enabled && config.enabled) {
 			struct shale_output_config profile_config;
 			if (shale_monitor_profile_output_config(server, output, &profile_config)) {
@@ -711,7 +710,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		if (!shale_output_configure(server, output, &config, err, sizeof(err))) {
 			return resp_err("%s", err);
 		}
-		if (was_unbound && output->monitor != NULL) {
+		if (was_unbound && output->monitor != 0) {
 			shale_monitor_profile_apply_logical(server, output);
 		}
 		m = output->monitor;
@@ -731,27 +730,28 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 				       sizeof(err))) {
 				return resp_err("%s", err);
 			}
-			m = output != NULL ? output->monitor : NULL;
+			m = output != NULL ? output->monitor : 0;
 		} else if (act->kind == MACT_PRIMARY) {
-			if (m == NULL || m->output == NULL || m->output->mirror_source != NULL) {
+			output = shale_monitor_output(server, m);
+			if (output == NULL || output->mirror_source != NULL) {
 				return resp_err("only a connected, unmirrored "
 						"monitor can be primary");
 			}
 			shale_monitor_make_primary(server, m);
 		}
 	}
-	if (m == NULL && has_logical_action) {
+	if (m == 0 && has_logical_action) {
 		return resp_err("no such monitor");
 	}
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_monitor_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case MACT_FOCUS: {
-			struct shale_monitor *target = m;
+			shale_id target = m;
 			if (act->sel.present) {
 				target = ipc_selector_resolve_monitor_ptr(server, &act->sel);
 			}
-			if (target == NULL) {
+			if (target == 0) {
 				return resp_err("no such monitor");
 			}
 			if (!shale_monitor_focus(server, target)) {
@@ -761,15 +761,16 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			break;
 		}
 		case MACT_RENAME:
-			shale_monitor_set_name(m, act->str);
+			shale_monitor_set_name(server, m, act->str);
 			shale_placement_update(server); /* a line can name it now */
 			break;
 		case MACT_ZOOM: {
-			if (m->output == NULL) {
+			struct shale_output *zoomed = shale_monitor_output(server, m);
+			if (zoomed == NULL) {
 				return resp_err("monitor has no output");
 			}
-			const char *wrong = act->scale > 0 ? shale_zoom_set(m->output, act->scale)
-							   : shale_zoom_step(m->output, act->x);
+			const char *wrong = act->scale > 0 ? shale_zoom_set(zoomed, act->scale)
+							   : shale_zoom_step(zoomed, act->x);
 			if (wrong != NULL) {
 				return resp_err("%s", wrong);
 			}
@@ -802,24 +803,24 @@ static struct ipc_response exec_workspace(struct shale_server *server,
 
 static struct ipc_response exec_query(struct shale_server *server,
 				      const struct ipc_query_command *cmd) {
-	struct shale_monitor *scope_m = NULL;
+	shale_id scope_m = 0;
 	shale_id scope_d = 0;
 	if (cmd->has_m_sel) {
 		scope_m = ipc_selector_resolve_monitor_ptr(server, &cmd->m_sel);
-		if (scope_m == NULL) {
+		if (scope_m == 0) {
 			return resp_err("no such monitor");
 		}
 	}
 	if (cmd->has_w_sel) {
 		scope_d = ipc_selector_resolve_subspace_ptr(server, &cmd->w_sel);
 		if (scope_d == 0 ||
-		    (scope_m != NULL && shale_subspace_monitor(server, scope_d) != scope_m)) {
+		    (scope_m != 0 && shale_subspace_monitor(server, scope_d) != scope_m)) {
 			return resp_err("no such workspace");
 		}
 	}
 	shale_id d = shale_focused_subspace(server);
-	if (scope_m != NULL) {
-		d = shale_monitor_subspace(scope_m);
+	if (scope_m != 0) {
+		d = shale_monitor_subspace(server, scope_m);
 	}
 	if (scope_d != 0) {
 		d = scope_d;
@@ -829,7 +830,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		scope_node = ipc_selector_resolve_part(server, &cmd->n_sel);
 		shale_id node_d = shale_part_subspace(server, scope_node);
 		if (scope_node.id == 0 || (scope_d != 0 && node_d != scope_d) ||
-		    (scope_m != NULL && shale_subspace_monitor(server, node_d) != scope_m)) {
+		    (scope_m != 0 && shale_subspace_monitor(server, node_d) != scope_m)) {
 			return resp_err("no such node");
 		}
 	}
@@ -1046,12 +1047,12 @@ static struct ipc_response exec_config(struct shale_server *server,
 	if (cmd->device[0] != '\0') {
 		return exec_config_device(server, cmd);
 	}
-	struct shale_monitor *scope_m = NULL;
+	shale_id scope_m = 0;
 	shale_id scope_d = 0;
 	if (cmd->has_scope) {
 		if (cmd->scope_is_monitor) {
 			scope_m = ipc_selector_resolve_monitor_ptr(server, &cmd->scope);
-			if (scope_m == NULL) {
+			if (scope_m == 0) {
 				return resp_err("no such monitor");
 			}
 		} else {
@@ -1072,16 +1073,15 @@ static struct ipc_response exec_config(struct shale_server *server,
 				return resp_err("xwayland.enabled cannot be scoped");
 			}
 			struct shale_config_kv kv = {cmd->key, cmd->value};
-			bool set = scope_m != NULL
+			bool set = scope_m != 0
 				       ? shale_config_set_for_monitor(server, scope_m, kv, false)
 				       : shale_config_set_for_subspace(server, scope_d, kv, false);
 			if (!set) {
 				return resp_err("invalid input configuration");
 			}
-			if (scope_m != NULL) {
+			if (scope_m != 0) {
 				shale_tree_relayout_monitor(server, scope_m);
-			} else if (scope_d != 0 &&
-				   shale_subspace_monitor(server, scope_d) != NULL) {
+			} else if (scope_d != 0 && shale_subspace_monitor(server, scope_d) != 0) {
 				shale_tree_relayout_monitor(
 				    server, shale_subspace_monitor(server, scope_d));
 			}
@@ -1105,7 +1105,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 	}
 	if (cmd->has_scope) {
 		const char *v;
-		if (scope_m != NULL) {
+		if (scope_m != 0) {
 			v = shale_config_get_for_monitor(server, scope_m, cmd->key);
 		} else {
 			v = shale_config_get_for_subspace(server, scope_d, cmd->key);

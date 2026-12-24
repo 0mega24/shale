@@ -26,7 +26,7 @@ static void init_window(struct shale_server *server, struct shale_toplevel *wind
 }
 
 static struct shale_part leaf(struct shale_server *server, int number) {
-	shale_for_each_part(part, server, shale_monitor_subspace(server->mon)) {
+	shale_for_each_part(part, server, shale_monitor_subspace(server, server->mon)) {
 		if (number-- == 0) {
 			return part;
 		}
@@ -48,6 +48,7 @@ static void build_grid(struct shale_server *server) {
 	set_lines(server, "main A,eDP-1,any; two B,desk-right,any");
 	static struct shale_output output;
 	output = (struct shale_output){0};
+	wl_list_insert(&server->outputs, &output.link);
 	shale_monitor_bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
 	shale_tree_insert_receptacle(server);
 	shale_tree_split_leaf_even(server, DIR_EAST, leaf(server, 0), 2);
@@ -56,7 +57,7 @@ static void build_grid(struct shale_server *server) {
 	for (int i = 0; i < 4; i++) {
 		init_window(server, &windows[i]);
 		shale_tree_insert_toplevel_on_subspace(server, &windows[i],
-						       shale_monitor_subspace(server->mon));
+						       shale_monitor_subspace(server, server->mon));
 	}
 	shale_placement_focus_window(&windows[NW]);
 }
@@ -65,7 +66,7 @@ static void build_grid(struct shale_server *server) {
 static void add_floating(struct shale_server *server, struct wlr_box box) {
 	init_window(server, &extra);
 	CHECK(shale_tree_add_floating_toplevel_on_subspace(
-	    server, &extra, shale_monitor_subspace(server->mon), box, false));
+	    server, &extra, shale_monitor_subspace(server, server->mon), box, false));
 	shale_placement_focus_window(&windows[NW]);
 }
 
@@ -146,11 +147,13 @@ static void test_directional_crosses_active_monitors(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_output output = {0};
-	struct shale_monitor *right =
+	wl_list_insert(&server.outputs, &output.link);
+	shale_id right =
 	    shale_monitor_bind_output(&server, &output, "B", (struct wlr_box){200, 0, 200, 200});
 	struct shale_toplevel east;
 	init_window(&server, &east);
-	shale_tree_insert_toplevel_on_subspace(&server, &east, shale_monitor_subspace(right));
+	shale_tree_insert_toplevel_on_subspace(&server, &east,
+					       shale_monitor_subspace(&server, right));
 	shale_placement_focus_window(&windows[NE]);
 
 	struct ipc_selector selector = sel_dir(DIR_EAST);
@@ -239,8 +242,9 @@ static void test_subspace_monitor_selectors(void) {
 	CHECK(!ipc_selector_resolve_subspace_ptr(&server, &newest));
 	CHECK(!ipc_selector_resolve_monitor_ptr(&server, &newest));
 	CHECK(shale_focused_monitor(&server) == server.mon);
-	CHECK(shale_focused_subspace(&server) == shale_monitor_subspace(server.mon));
-	CHECK(shale_subspace_monitor(&server, shale_monitor_subspace(server.mon)) == server.mon);
+	CHECK(shale_focused_subspace(&server) == shale_monitor_subspace(&server, server.mon));
+	CHECK(shale_subspace_monitor(&server, shale_monitor_subspace(&server, server.mon)) ==
+	      server.mon);
 
 	struct ipc_selector by_name = {0};
 	by_name.present = true;
@@ -292,12 +296,13 @@ static void rename_workspace(struct shale_server *server, shale_id subspace, con
 static void test_monitor_qualified_subspace_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_monitor *left = server.mon;
+	shale_id left = server.mon;
 	struct shale_output out_right = {0};
-	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
-								(struct wlr_box){200, 0, 200, 200});
-	shale_id right_two = shale_monitor_subspace(right);
-	shale_id left_three = shale_monitor_subspace(left);
+	wl_list_insert(&server.outputs, &out_right.link);
+	shale_id right = shale_monitor_bind_output(&server, &out_right, "desk-right",
+						   (struct wlr_box){200, 0, 200, 200});
+	shale_id right_two = shale_monitor_subspace(&server, right);
+	shale_id left_three = shale_monitor_subspace(&server, left);
 	rename_workspace(&server, left_three, "3");
 	rename_workspace(&server, right_two, "2");
 

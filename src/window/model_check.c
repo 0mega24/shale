@@ -6,9 +6,9 @@
 /* Each check logs the first broken rule and returns false. */
 
 static bool check_monitors(struct shale_server *server) {
-	if (server->mon != NULL && !shale_monitor_has_place(server->mon)) {
+	if (server->mon != 0 && !shale_monitor_has_place(server, server->mon)) {
 		shale_log_error("model: focused monitor %u is away and has no subspace",
-				server->mon->id);
+				server->mon);
 		return false;
 	}
 	return true;
@@ -17,9 +17,9 @@ static bool check_monitors(struct shale_server *server) {
 /* The keyboard is with the window that core says, or with none: a panel, the lock or an X11 menu
  * can have it. An open Overview and a grab keep it with the window that has it, until they end. */
 static bool check_focus(struct shale_server *server) {
-	const struct shale_monitor *m = shale_placement_focused(server);
-	if (m != NULL && m != server->mon) {
-		shale_log_error("model: the focused monitor is not the one of core, %u", m->id);
+	shale_id m = shale_placement_focused(server);
+	if (m != 0 && m != server->mon) {
+		shale_log_error("model: the focused monitor is not the one of core, %u", m);
 		return false;
 	}
 	const struct shale_toplevel *focused = server->focused_toplevel;
@@ -46,9 +46,8 @@ static bool check_drawn(struct shale_server *server) {
 	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
 		const struct wlr_box *box =
 		    shale_toplevel_subspace(focus) != 0 ? &focus->box : &focus->scratchpad_box;
-		struct wlr_box part;
-		if (!is_drawn(focus) ||
-		    !wlr_box_intersection(&part, box, &server->mon->rectangle)) {
+		struct wlr_box part, on = shale_monitor_box(server, server->mon);
+		if (!is_drawn(focus) || !wlr_box_intersection(&part, box, &on)) {
 			shale_log_error("model: window %u has the focus and is not %s", focus->id,
 					is_drawn(focus) ? "on its monitor" : "drawn");
 			return false;

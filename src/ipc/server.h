@@ -33,7 +33,7 @@ bool ipc_value_of(const struct ipc_name *table, const char *name, int *value);
 /* By a selector, as in a command. A plain name comes first, so it can have a dot. 0 or NULL for
  * none. */
 shale_id shale_ipc_find_subspace(struct shale_server *server, const char *selector);
-struct shale_monitor *shale_ipc_find_monitor(struct shale_server *server, const char *selector);
+shale_id shale_ipc_find_monitor(struct shale_server *server, const char *selector);
 
 /* dispatch.c */
 /* Runs the words of shalec. */

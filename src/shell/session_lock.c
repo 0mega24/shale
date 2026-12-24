@@ -228,9 +228,9 @@ void shale_session_lock_focus_primary(struct shale_server *server) {
 	if (!server->session_locked) {
 		return;
 	}
-	struct shale_monitor *primary = shale_primary_monitor(server);
-	struct wlr_output *want =
-	    primary != NULL && primary->output != NULL ? primary->output->wlr_output : NULL;
+	const struct shale_output *primary =
+	    shale_monitor_output(server, shale_primary_monitor(server));
+	struct wlr_output *want = primary != NULL ? primary->wlr_output : NULL;
 	struct shale_session_lock_surface *surface, *best = NULL;
 	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
 		if (!surface->lock_surface->surface->mapped) {

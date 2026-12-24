@@ -157,8 +157,7 @@ struct shale_server {
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
 	struct wl_list feedbacks; /* shale_feedback.link */
-	struct shale_monitor *mon;
-	struct wl_list known_monitors; /* shale_monitor.known, also the ones that are away */
+	shale_id mon;
 
 	struct shale_model model;	 /* only src/window/placement.c and tree.c change it */
 	struct shale_toplevel **windows; /* by the row of the core window; placement.c */

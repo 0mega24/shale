@@ -40,8 +40,8 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 
 static const char *text_or_empty(const char *s) { return s != NULL ? s : ""; }
 
-static uint32_t live_monitor(const struct shale_monitor *m) {
-	return m != NULL && shale_monitor_live(m) ? m->id : 0;
+static uint32_t live_monitor(const struct shale_server *server, shale_id m) {
+	return shale_monitor_live(server, m) ? m : 0;
 }
 
 /* Space for count lists of all windows. The records borrow it until the next kind is compared. */
@@ -52,7 +52,7 @@ static char *stack_space(struct shale_server *server, size_t count, size_t *size
 
 /* As the lookup under the pointer: the top of the scene first, and no window that hides.
  * m = NULL: the windows of all monitors. */
-static void write_stack(struct shale_server *server, const struct shale_monitor *m, char *text) {
+static void write_stack(struct shale_server *server, shale_id m, char *text) {
 	*text = '\0';
 	for (int i = SHALE_FX_LAYER_COUNT - 1; i >= 0; i--) {
 		if (server->fx_layers[i] == NULL) {
@@ -66,8 +66,8 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 			    shale_toplevel_hiding(toplevel)) {
 				continue;
 			}
-			const struct shale_monitor *on = shale_monitor_showing(server, toplevel);
-			if (on != NULL && (m == NULL || on == m)) {
+			shale_id on = shale_monitor_showing(server, toplevel);
+			if (on != 0 && (m == 0 || on == m)) {
 				text += snprintf(text, STACK_ENTRY, "%u,", toplevel->id);
 			}
 		}
@@ -78,9 +78,9 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 static uint32_t mirrored_monitor(const struct shale_server *server, const char *connector) {
 	const struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->mirror_source != NULL && output->mirror_source->monitor != NULL &&
+		if (output->mirror_source != NULL && output->mirror_source->monitor != 0 &&
 		    strcmp(output->wlr_output->name, connector) == 0) {
-			return output->mirror_source->monitor->id;
+			return output->mirror_source->monitor;
 		}
 	}
 	return 0;
@@ -88,36 +88,37 @@ static uint32_t mirrored_monitor(const struct shale_server *server, const char *
 
 static void collect_monitors(struct shale_server *server, const struct shale_records *was,
 			     struct shale_records *now) {
-	const struct shale_monitor *primary = shale_primary_monitor(server);
+	shale_id primary = shale_primary_monitor(server);
 	size_t size, monitors = 0;
 	shale_for_each_monitor(m, server) {
 		monitors++;
 	}
 	char *stack = stack_space(server, monitors + 1, &size);
 	shale_for_each_monitor(m, server) {
-		struct shale_monitor_record *r = shale_records_add(now, m->id);
-		r->identity = m->identity;
-		r->connector = m->connector;
-		r->name = shale_monitor_name(m);
-		r->connected = shale_monitor_live(m);
-		r->on = m->output != NULL && m->output->wlr_output->enabled;
+		const struct shale_output *output = shale_monitor_output(server, m);
+		struct shale_monitor_record *r = shale_records_add(now, m);
+		r->identity = shale_monitor_identity(server, m);
+		r->connector = shale_monitor_connector(server, m);
+		r->name = shale_monitor_name(server, m);
+		r->connected = shale_monitor_live(server, m);
+		r->on = output != NULL && output->wlr_output->enabled;
 		r->primary = m == primary;
 		write_stack(server, m, stack);
 		r->stack = stack;
 		stack += size;
-		r->zoom = m->output != NULL ? (float)m->output->zoom_to : 1;
-		if (m->output != NULL) {
-			r->box = m->rectangle;
-			r->area = shale_monitor_content_rect(m);
-			r->scale = m->output->wlr_output->scale;
-			r->transform = m->output->wlr_output->transform;
-			r->vrr = shale_vrr_get_state(m->output);
+		r->zoom = output != NULL ? (float)output->zoom_to : 1;
+		if (output != NULL) {
+			r->box = shale_monitor_box(server, m);
+			r->area = shale_monitor_content_rect(server, m);
+			r->scale = output->wlr_output->scale;
+			r->transform = output->wlr_output->transform;
+			r->vrr = shale_vrr_get_state(output);
 			continue;
 		}
-		r->mirror_of = mirrored_monitor(server, m->connector);
+		r->mirror_of = mirrored_monitor(server, r->connector);
 		const struct shale_monitor_record *old = was->rows;
 		for (size_t i = 0; i < was->count; i++) {
-			if (old[i].head.id == m->id) {
+			if (old[i].head.id == m) {
 				r->box = old[i].box;
 				r->area = old[i].area;
 				r->scale = old[i].scale;
@@ -156,13 +157,13 @@ static void collect_workspaces(struct shale_server *server, const struct shale_r
 	}
 }
 
-static void collect_subspaces_on(struct shale_server *server, const struct shale_monitor *m,
+static void collect_subspaces_on(struct shale_server *server, shale_id m,
 				 struct shale_records *now) {
 	uint32_t order = 0;
 	shale_for_each_subspace(d, server, m) {
 		struct shale_subspace_record *r = shale_records_add(now, d);
 		r->workspace = shale_subspace_workspace(server, d);
-		r->monitor = live_monitor(m);
+		r->monitor = live_monitor(server, m);
 		r->order = order++;
 		r->name = shale_subspace_name(server, d);
 		r->layout =
@@ -177,7 +178,7 @@ static void collect_subspaces(struct shale_server *server, const struct shale_re
 	shale_for_each_monitor(m, server) {
 		collect_subspaces_on(server, m, now);
 	}
-	collect_subspaces_on(server, NULL, now);
+	collect_subspaces_on(server, 0, now);
 }
 
 static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplevel) {
@@ -218,7 +219,8 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 		return true;
 	}
 	r->subspace = d;
-	r->monitor = live_monitor(shale_toplevel_monitor(toplevel->server, toplevel));
+	r->monitor =
+	    live_monitor(toplevel->server, shale_toplevel_monitor(toplevel->server, toplevel));
 	r->mode = mode_of(toplevel);
 	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
 	r->box = toplevel->box;
@@ -247,7 +249,7 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	    (shale_toplevel_subspace(toplevel) != 0 || toplevel->scratchpad_entry != NULL)) {
 		r->window = toplevel->id;
 	}
-	r->monitor = live_monitor(server->mon);
+	r->monitor = live_monitor(server, server->mon);
 	shale_id d = shale_focused_subspace(server);
 	if (r->monitor != 0 && d != 0) {
 		r->subspace = d;
@@ -259,7 +261,7 @@ static void collect_stack(struct shale_server *server, const struct shale_record
 	(void)was;
 	size_t size;
 	char *windows = stack_space(server, 1, &size);
-	write_stack(server, NULL, windows);
+	write_stack(server, 0, windows);
 	((struct shale_stack_record *)shale_records_add(now, 1))->windows = windows;
 }
 

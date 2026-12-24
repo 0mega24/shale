@@ -323,8 +323,7 @@ void shale_fx_blur_output_update(struct shale_output *output) {
 	}
 	/* Without a monitor (disabled or mirroring) the node would sit over
 	 * another output, which would render it and clear its dirty flag. */
-	struct wlr_box box =
-	    output->monitor != NULL ? output->monitor->rectangle : (struct wlr_box){0};
+	struct wlr_box box = shale_monitor_box(output->server, output->monitor);
 	struct wlr_scene_node *node = &output->optimized_blur->node;
 	if (box.width <= 0 || box.height <= 0) {
 		wlr_scene_node_set_enabled(node, false);

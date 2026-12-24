@@ -138,7 +138,8 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 	struct shale_server *s = top->server;
 	if (enabled && output) {
 		shale_for_each_monitor(m, s) {
-			if (!m->output || m->output->wlr_output != output) {
+			const struct shale_output *shown = shale_monitor_output(s, m);
+			if (!shown || shown->wlr_output != output) {
 				continue;
 			}
 			shale_tree_move_toplevel_to_subspace(s, top,

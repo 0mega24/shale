@@ -192,7 +192,8 @@ static struct wlr_output *touch_output(struct shale_server *server, struct wlr_t
 	struct wlr_output *single = NULL, *internal = NULL;
 	unsigned count = 0, internal_count = 0;
 	shale_for_each_monitor(m, server) {
-		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
+		const struct shale_output *shown = shale_monitor_output(server, m);
+		struct wlr_output *output = shown ? shown->wlr_output : NULL;
 		if (!output || !output->enabled) {
 			continue;
 		}

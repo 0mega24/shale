@@ -30,9 +30,10 @@ void shale_output_management_update(struct shale_server *server) {
 			return;
 		}
 		head->state.enabled = shale_output_in_use(output);
-		if (output->monitor != NULL) {
-			head->state.x = output->monitor->rectangle.x;
-			head->state.y = output->monitor->rectangle.y;
+		if (output->monitor != 0) {
+			const struct wlr_box box = shale_monitor_box(server, output->monitor);
+			head->state.x = box.x;
+			head->state.y = box.y;
 		} else if (output->mirror_region) {
 			head->state.x = output->mirror_x;
 			head->state.y = output->mirror_y;
@@ -52,10 +53,10 @@ static void apply_layout_head(struct shale_server *server,
 	if (!head->state.enabled) {
 		shale_output_forget_power(output);
 	}
-	bool was_unbound = output->monitor == NULL;
+	bool was_unbound = output->monitor == 0;
 	shale_output_sync_configuration(server, output, head->state.enabled, true, head->state.x,
 					head->state.y);
-	if (was_unbound && output->monitor != NULL) {
+	if (was_unbound && output->monitor != 0) {
 		shale_monitor_profile_apply_logical(server, output);
 	}
 }

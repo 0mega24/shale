@@ -298,7 +298,7 @@ static void card_update(struct shale_overview_card *card, shale_id subspace,
 	card->seen = true;
 	card->found = found;
 	card->subspace_id = subspace;
-	card->monitor_id = shale_subspace_monitor(toplevel->server, subspace)->id;
+	card->monitor_id = shale_subspace_monitor(toplevel->server, subspace);
 	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
 	card->source_visible = toplevel->scene_tree->node.enabled;
 	card->minimized = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
@@ -633,13 +633,13 @@ static void arm_previews(struct shale_server *server) {
  */
 void shale_overview_send_frame_done(struct shale_output *output) {
 	struct shale_server *server = output->server;
-	if (!server->overview.active || output->monitor == NULL) {
+	if (!server->overview.active || output->monitor == 0) {
 		return;
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
 		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (card->monitor_id != output->monitor->id || toplevel == NULL ||
+		if (card->monitor_id != output->monitor || toplevel == NULL ||
 		    toplevel->scene_tree == NULL) {
 			continue;
 		}

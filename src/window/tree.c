@@ -242,7 +242,7 @@ void shale_tree_preselect(struct shale_server *server, struct shale_part target,
 bool shale_toplevel_drawn(const struct shale_toplevel *toplevel) {
 	shale_id d = shale_toplevel_subspace(toplevel);
 	return d != 0 && shale_subspace_shown(toplevel->server, d) &&
-	       shale_monitor_live(shale_subspace_monitor(toplevel->server, d)) &&
+	       shale_monitor_live(toplevel->server, shale_subspace_monitor(toplevel->server, d)) &&
 	       !(toplevel->flags & NODE_FLAG_HIDDEN);
 }
 
@@ -250,8 +250,7 @@ bool shale_toplevel_drawn(const struct shale_toplevel *toplevel) {
 static void follow_move(struct shale_server *server, struct shale_toplevel *toplevel,
 			shale_id from) {
 	shale_events_mark_window(toplevel);
-	shale_tree_relayout_monitor(server,
-				    from != 0 ? shale_subspace_monitor(server, from) : NULL);
+	shale_tree_relayout_monitor(server, from != 0 ? shale_subspace_monitor(server, from) : 0);
 	shale_id to = shale_toplevel_subspace(toplevel);
 	if (to != 0 && (from == 0 || shale_subspace_monitor(server, to) !=
 					 shale_subspace_monitor(server, from))) {
@@ -401,10 +400,10 @@ bool shale_tree_drop_toplevel(struct shale_server *server, struct shale_toplevel
 }
 
 bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
-				struct shale_monitor *m) {
-	shale_id d = m != NULL ? shale_monitor_subspace(m) : 0;
+				shale_id m) {
+	shale_id d = shale_monitor_subspace(server, m);
 	if ((d != 0 && shale_subspace_shows_tiles(server, d)) ||
-	    (d == 0 && !shale_monitor_live(m))) {
+	    (d == 0 && !shale_monitor_live(server, m))) {
 		return false;
 	}
 	return shale_tree_move_toplevel_to_subspace(server, toplevel,
@@ -413,18 +412,17 @@ bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplev
 
 struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server,
 						     struct shale_toplevel *toplevel,
-						     enum shale_dir dir,
-						     struct shale_monitor **empty) {
-	*empty = NULL;
+						     enum shale_dir dir, shale_id *empty) {
+	*empty = 0;
 	struct shale_target target = {0};
 	if (toplevel != NULL) {
 		target =
 		    shale_window_find_target(&server->model, toplevel->id, shale_direction_of(dir));
 	}
 	struct shale_toplevel *window = shale_placement_window(server, target.window);
-	struct shale_monitor *m = shale_placement_monitor(server, target.monitor);
-	if (window == NULL && m != NULL) {
-		shale_id d = shale_monitor_subspace(m);
+	shale_id m = target.monitor;
+	if (window == NULL && m != 0) {
+		shale_id d = shale_monitor_subspace(server, m);
 		if (d == 0 || !shale_subspace_shows_tiles(server, d)) {
 			*empty = m;
 		}
@@ -434,10 +432,10 @@ struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server
 
 bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_toplevel *toplevel,
 				  enum shale_dir dir) {
-	struct shale_monitor *empty = NULL;
+	shale_id empty = 0;
 	shale_id from = shale_toplevel_subspace(toplevel);
 	struct shale_toplevel *other = shale_tree_drop_target_toward(server, toplevel, dir, &empty);
-	if (empty != NULL) {
+	if (empty != 0) {
 		return shale_tree_drop_on_monitor(server, toplevel, empty);
 	}
 	if (other == NULL ||

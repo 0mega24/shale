@@ -62,22 +62,22 @@ static void enter_dim(struct shale_server *server) {
 	struct wlr_box bounds = {0};
 	bool have_bounds = false;
 	shale_for_each_monitor(m, server) {
-		if (m->output == NULL) {
+		if (shale_monitor_output(server, m) == NULL) {
 			continue;
 		}
+		const struct wlr_box box = shale_monitor_box(server, m);
 		if (!have_bounds) {
-			bounds = m->rectangle;
+			bounds = box;
 			have_bounds = true;
 			continue;
 		}
 		int x2 = bounds.x + bounds.width, y2 = bounds.y + bounds.height;
-		int mx2 = m->rectangle.x + m->rectangle.width,
-		    my2 = m->rectangle.y + m->rectangle.height;
-		if (m->rectangle.x < bounds.x) {
-			bounds.x = m->rectangle.x;
+		int mx2 = box.x + box.width, my2 = box.y + box.height;
+		if (box.x < bounds.x) {
+			bounds.x = box.x;
 		}
-		if (m->rectangle.y < bounds.y) {
-			bounds.y = m->rectangle.y;
+		if (box.y < bounds.y) {
+			bounds.y = box.y;
 		}
 		if (mx2 > x2) {
 			x2 = mx2;

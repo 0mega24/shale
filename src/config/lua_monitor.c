@@ -305,9 +305,8 @@ static bool is_known_monitor(const struct shale_lua_pending *pending, const char
 			return true;
 		}
 	}
-	struct shale_monitor *known;
-	wl_list_for_each(known, &pending->server->known_monitors, known) {
-		if (shale_monitor_matches_name(known, name)) {
+	shale_for_each(struct shale_core_monitor, known, &pending->server->model.monitors) {
+		if (shale_monitor_matches_name(pending->server, known->id, name)) {
 			return true;
 		}
 	}
@@ -351,12 +350,10 @@ int shale_lua_call_monitors(lua_State *L) {
 	lua_newtable(L);
 	int idx = 1;
 	shale_for_each_monitor(m, server) {
-		if (m->output == NULL) {
+		if (shale_monitor_output(server, m) == NULL) {
 			continue;
 		}
-		char identity[SHALE_MONITOR_IDENTITY_SIZE];
-		shale_monitor_identity_string(m, identity, sizeof(identity));
-		lua_pushstring(L, identity);
+		lua_pushstring(L, shale_monitor_identity(server, m));
 		lua_rawseti(L, -2, idx++);
 	}
 	return 1;

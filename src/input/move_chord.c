@@ -227,7 +227,7 @@ static void show_targets(struct shale_server *server, struct shale_toplevel *mov
 		return;
 	}
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
-		struct shale_monitor *empty = NULL;
+		shale_id empty = 0;
 		struct shale_toplevel *target =
 		    shale_tree_drop_target_toward(server, moving, all_dirs[i], &empty);
 		shale_id d = 0;
@@ -237,9 +237,9 @@ static void show_targets(struct shale_server *server, struct shale_toplevel *mov
 			d = shale_toplevel_subspace(target);
 			box = target->box;
 			alpha = 0.2f;
-		} else if (empty != NULL) {
-			d = shale_monitor_subspace(empty);
-			box = shale_monitor_free_rect(empty);
+		} else if (empty != 0) {
+			d = shale_monitor_subspace(server, empty);
+			box = shale_monitor_free_rect(server, empty);
 		} else {
 			continue;
 		}
@@ -290,7 +290,7 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 	if (moving == NULL) {
 		return false;
 	}
-	struct shale_monitor *empty = NULL;
+	shale_id empty = 0;
 	struct shale_toplevel *target = shale_tree_drop_target_toward(server, moving, dir, &empty);
 	if (target != NULL) {
 		struct wlr_box preview;
@@ -314,14 +314,14 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		show_zones(server, moving, target);
 		return true;
 	}
-	if (empty != NULL) {
-		shale_id d = shale_monitor_subspace(empty);
+	if (empty != 0) {
+		shale_id d = shale_monitor_subspace(server, empty);
 		double scale = shale_config_get_double_for_subspace(
 		    server, d, "pointer_move_preview_empty_scale", 0.72);
 		chord->target_id = 0;
-		chord->target_monitor = empty->id;
+		chord->target_monitor = empty;
 		struct wlr_box box =
-		    shale_tiled_empty_drop_box(shale_monitor_free_rect(empty), scale);
+		    shale_tiled_empty_drop_box(shale_monitor_free_rect(server, empty), scale);
 		shale_tiled_move_preview_show(server, d, box, true);
 		if (hints_tree(server) != NULL) {
 			badge(server, box.x + box.width / 2, box.y + box.height / 2, NULL, ' ');
@@ -343,8 +343,7 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 		struct shale_toplevel *target = shale_placement_window(server, chord.target_id);
 		moved = target != NULL && shale_tree_drop_toplevel(server, moving, target, zone);
 	} else {
-		moved = shale_tree_drop_on_monitor(
-		    server, moving, shale_placement_monitor(server, chord.target_monitor));
+		moved = shale_tree_drop_on_monitor(server, moving, chord.target_monitor);
 	}
 	if (moved) {
 		shale_focus_moved_toplevel(server, moving);

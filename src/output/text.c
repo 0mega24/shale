@@ -11,17 +11,10 @@ static const char *text_or(const char *text, const char *fallback) {
 	return text != NULL && text[0] != '\0' ? text : fallback;
 }
 
-struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output) {
-	return (struct shale_monitor_identity){
-	    .make = text_or(output->make, "unknown"),
-	    .model = text_or(output->model, "unknown"),
-	    .serial = text_or(output->serial, text_or(output->name, "")),
-	};
-}
-
 void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen) {
-	struct shale_monitor_identity id = shale_output_identity_parts(output);
-	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
+	snprintf(out, outlen, "%s:%s:%s", text_or(output->make, "unknown"),
+		 text_or(output->model, "unknown"),
+		 text_or(output->serial, text_or(output->name, "")));
 }
 
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform) {

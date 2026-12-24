@@ -22,23 +22,6 @@ struct shale_spring {
 	double at, speed; /* in a ms */
 };
 
-/* It stays when its output leaves, with its id and its settings. */
-struct shale_monitor {
-	struct shale_server *server;
-	shale_id id; /* of core */
-	char connector[64];
-	char make[64];
-	char model[64];
-	char serial[64];
-	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-
-	struct wlr_box rectangle;
-	struct wlr_box usable_rectangle;
-	struct shale_output *output; /* NULL: it is away, or the console shows another session */
-
-	struct wl_list known; /* server->known_monitors */
-};
-
 enum shale_vrr {
 	SHALE_VRR_OFF,
 	SHALE_VRR_ON,
@@ -55,7 +38,7 @@ struct shale_output {
 	/* Frames rendered, and those that rebuilt the blurred background. */
 	uint64_t blur_frames, blur_cache_rebuilds;
 
-	struct shale_monitor *monitor;
+	shale_id monitor; /* 0: it is off, or a mirror */
 
 	/* The name that the monitor had when a mirror or a disabled output lost it. */
 	char name[SHALE_NAME_SIZE];
@@ -164,12 +147,6 @@ struct shale_vrr_state {
 };
 _Static_assert(sizeof(struct shale_vrr_state) == 3, "padding");
 
-struct shale_monitor_identity {
-	const char *make;
-	const char *model;
-	const char *serial;
-};
-
 /* One monitor() field; field picks the members that hold its value. */
 enum shale_monitor_profile_field {
 	MON_PROFILE_POS,
@@ -261,83 +238,77 @@ void shale_mirror_reconcile(struct shale_server *server);
 void shale_mirror_overlap_reconcile(struct shale_server *server);
 
 /* monitor.c */
-struct shale_monitor *shale_focused_monitor(struct shale_server *server);
+/* NULL: the monitor is away, or the console shows another session. */
+struct shale_output *shale_monitor_output(const struct shale_server *server, shale_id m);
+shale_id shale_focused_monitor(struct shale_server *server);
 shale_id shale_focused_subspace(struct shale_server *server);
-struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
-						 struct shale_monitor *from, enum shale_dir dir);
-/* It is connected, or a subspace waits for it. */
-bool shale_monitor_has_place(const struct shale_monitor *m);
-/* The ones that have a place, from the top left one on. After NULL comes the first one, or the last
+shale_id shale_monitor_in_direction(struct shale_server *server, shale_id from, enum shale_dir dir);
+/* It is connected, or a subspace waits for it, or all are away and it had the focus last. */
+bool shale_monitor_has_place(const struct shale_server *server, shale_id m);
+/* The ones that have a place, from the top left one on. After 0 comes the first one, or the last
  * one on the way back. */
-struct shale_monitor *shale_monitor_next(struct shale_server *server,
-					 const struct shale_monitor *after, bool forward);
-/* Those on m, or that wait for it: first its own ones, then the guests. NULL: those that have no
+shale_id shale_monitor_next(struct shale_server *server, shale_id after, bool forward);
+/* Those on m, or that wait for it: first its own ones, then the guests. 0: those that have no
  * monitor to go back to. */
-shale_id shale_subspace_next(const struct shale_server *server, const struct shale_monitor *m,
-			     shale_id after, bool forward);
+shale_id shale_subspace_next(const struct shale_server *server, shale_id m, shale_id after,
+			     bool forward);
 /* NOLINTBEGIN(bugprone-macro-parentheses): a declared name */
 #define shale_for_each_monitor(m, server)                                                          \
-	for (struct shale_monitor *m = shale_monitor_next(server, NULL, true); (m) != NULL;        \
+	for (shale_id m = shale_monitor_next(server, 0, true); (m) != 0;                           \
 	     (m) = shale_monitor_next(server, m, true))
 #define shale_for_each_subspace(d, server, m)                                                      \
 	for (shale_id d = shale_subspace_next(server, m, 0, true); (d) != 0;                       \
 	     (d) = shale_subspace_next(server, m, d, true))
 /* NOLINTEND(bugprone-macro-parentheses) */
-struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+shale_id shale_monitor_at(struct shale_server *server, double lx, double ly);
 void shale_monitor_press(struct shale_server *server, double lx, double ly);
 /* A box with no part on a monitor moves onto home. */
-void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
-				  struct wlr_box *box);
-struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
-					     struct shale_toplevel *toplevel);
+void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box);
+shale_id shale_toplevel_monitor(struct shale_server *server, struct shale_toplevel *toplevel);
 /* A monitor shows it now, maybe beside another one. */
 bool shale_subspace_shown(const struct shale_server *server, shale_id d);
 /* Where a window goes that is sent to the monitor. 0: it is blank. */
-shale_id shale_monitor_subspace(const struct shale_monitor *m);
-/* What panels leave free of it. */
-void shale_monitor_set_usable(struct shale_monitor *m, struct wlr_box usable);
+shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m);
 /* The next or the previous one of its monitor, or 0. After the last one, and after 0, comes
  * the first one that is not open yet. */
 shale_id shale_subspace_neighbour(struct shale_server *server, shale_id d, bool forward);
 /* The shown subspace at the point, or 0. */
 shale_id shale_subspace_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_subspace_layout_rect(const struct shale_server *server, shale_id d);
-/* The part of the monitor that panels leave free. */
-struct wlr_box shale_monitor_free_rect(struct shale_monitor *m);
-struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
+/* All of it. Empty for 0, and before it has a size. */
+struct wlr_box shale_monitor_box(const struct shale_server *server, shale_id m);
+/* The part that panels leave free. */
+struct wlr_box shale_monitor_free_rect(const struct shale_server *server, shale_id m);
+/* Without the edges that the display does not show. */
+struct wlr_box shale_monitor_content_rect(const struct shale_server *server, shale_id m);
 struct wlr_box shale_subspace_full_rect(const struct shale_server *server, shale_id d);
 /* An output came. It gets its old monitor back, which shows nothing until shale_monitor_place. */
-struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
-						  struct shale_output *output, const char *name,
-						  struct wlr_box rect);
+shale_id shale_monitor_attach_output(struct shale_server *server, struct shale_output *output,
+				     const char *name, struct wlr_box rect);
 /* With the size and the name from the config: it gets its subspaces. */
 void shale_monitor_place(struct shale_server *server);
 /* Both. */
-struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
-						struct shale_output *output, const char *name,
-						struct wlr_box rect);
-void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
-bool shale_monitor_live(const struct shale_monitor *m);
-/* The live monitor that shows t, or NULL. */
-struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
-bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
+shale_id shale_monitor_bind_output(struct shale_server *server, struct shale_output *output,
+				   const char *name, struct wlr_box rect);
+void shale_monitor_unbind_output(struct shale_server *server, shale_id m);
+bool shale_monitor_live(const struct shale_server *server, shale_id m);
+/* The live monitor that shows t, or 0. */
+shale_id shale_monitor_showing(struct shale_server *server, struct shale_toplevel *t);
+bool shale_monitor_focus(struct shale_server *server, shale_id m);
 /* The windows of a subspace, not its borders in the tree. */
 void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool visible);
-void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
-			    struct wlr_box rect);
-const char *shale_monitor_connector(struct shale_monitor *m);
-/* The first connected one of the list in monitor.primary, or NULL. */
-struct shale_monitor *shale_listed_primary(struct shale_server *server);
+const char *shale_monitor_connector(const struct shale_server *server, shale_id m);
+const char *shale_monitor_identity(const struct shale_server *server, shale_id m);
+/* The first connected one of the list in monitor.primary, or 0. */
+shale_id shale_listed_primary(struct shale_server *server);
 /* That one, else the top-left one. */
-struct shale_monitor *shale_primary_monitor(struct shale_server *server);
-void shale_monitor_make_primary(struct shale_server *server, struct shale_monitor *m);
+shale_id shale_primary_monitor(struct shale_server *server);
+void shale_monitor_make_primary(struct shale_server *server, shale_id m);
 /* What the user calls it, or its port. */
-const char *shale_monitor_name(const struct shale_monitor *m);
-void shale_monitor_set_name(struct shale_monitor *m, const char *name);
-bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
-struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name);
-struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
-void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
+const char *shale_monitor_name(const struct shale_server *server, shale_id m);
+void shale_monitor_set_name(struct shale_server *server, shale_id m, const char *name);
+bool shale_monitor_matches_name(const struct shale_server *server, shale_id m, const char *name);
+shale_id shale_monitor_find(struct shale_server *server, const char *name);
 bool shale_string_is_monitor_identity(const char *s);
 /* Puts the subspace on its monitor, and new windows go there. The keyboard stays where it is, for a
  * caller that gives it to a window. False: the monitor is away. */
@@ -369,8 +340,7 @@ void shale_monitor_profile_add(struct shale_server *server, const char *identity
 const struct shale_monitor_profile_value *
 shale_monitor_profile_find(struct shale_server *server, const char *identity,
 			   const struct shale_monitor_profile_value *want);
-bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
-				 size_t errlen);
+bool shale_monitor_profile_apply(struct shale_server *server, shale_id m, char *err, size_t errlen);
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config);
@@ -426,7 +396,6 @@ void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, boo
 bool shale_output_parse_mode(const char *text, struct shale_output_config *config);
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
 const char *shale_output_transform_name(enum wl_output_transform transform);
-struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output);
 void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen);
 
 /* vrr.c */

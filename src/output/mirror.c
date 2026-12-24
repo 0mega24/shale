@@ -120,8 +120,7 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 		snprintf(err, errlen, "an output cannot mirror itself");
 		return false;
 	}
-	if (!output->wlr_output->enabled || !source->wlr_output->enabled ||
-	    source->monitor == NULL) {
+	if (!output->wlr_output->enabled || !source->wlr_output->enabled || source->monitor == 0) {
 		snprintf(err, errlen, "both outputs must be enabled");
 		return false;
 	}
@@ -166,10 +165,10 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 	output->mirror_showing = false;
 	if (output->wlr_output->enabled) {
 		wlr_output_create_global(output->wlr_output, server->wl_display);
-		bool was_unbound = output->monitor == NULL;
+		bool was_unbound = output->monitor == 0;
 		shale_output_sync_configuration(server, output, true, region, output->mirror_x,
 						output->mirror_y);
-		if (was_unbound && output->monitor != NULL) {
+		if (was_unbound && output->monitor != 0) {
 			shale_monitor_profile_apply_logical(server, output);
 		}
 	}
@@ -353,8 +352,7 @@ static const char *mirror_setting(struct shale_server *server, struct shale_outp
 static struct shale_output *find_source(struct shale_server *server, struct shale_output *mirror,
 					const char *name) {
 	if (strcmp(name, "primary") == 0) {
-		struct shale_monitor *m = shale_primary_monitor(server);
-		return m != NULL ? m->output : NULL;
+		return shale_monitor_output(server, shale_primary_monitor(server));
 	}
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
@@ -364,8 +362,8 @@ static struct shale_output *find_source(struct shale_server *server, struct shal
 		char identity[SHALE_MONITOR_IDENTITY_SIZE];
 		shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
 		if (strcmp(name, output->wlr_output->name) == 0 || strcmp(name, identity) == 0 ||
-		    (output->monitor != NULL &&
-		     shale_monitor_matches_name(output->monitor, name))) {
+		    (output->monitor != 0 &&
+		     shale_monitor_matches_name(server, output->monitor, name))) {
 			return output;
 		}
 	}
@@ -420,7 +418,7 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 	struct shale_output **hosts =
 	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
 	int count = 0, host_count = 0;
-	struct shale_monitor *primary = shale_primary_monitor(server);
+	shale_id primary = shale_primary_monitor(server);
 	struct shale_output *output;
 	/* Oldest first: the list keeps new outputs at its head. */
 	wl_list_for_each_reverse(output, &server->outputs, link) {
@@ -435,7 +433,7 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 		 * mirrors it; equal sizes favour the primary, then the
 		 * earlier-connected output. */
 		int area = box.width * box.height, i = count++;
-		bool is_primary = primary != NULL && output->monitor == primary;
+		bool is_primary = primary != 0 && output->monitor == primary;
 		for (; i > 0; i--) {
 			struct wlr_box prev;
 			overlap_box(order[i - 1], &prev);

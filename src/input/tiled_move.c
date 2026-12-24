@@ -315,17 +315,17 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 	}
 
 	/* A monitor without a tile is a target as a whole. */
-	struct shale_monitor *m = shale_monitor_at(server, server->cursor->x, server->cursor->y);
-	shale_id dest = m != NULL ? shale_monitor_subspace(m) : 0;
-	if (m != NULL && (dest == 0 || (!shale_subspace_shows_tiles(server, dest) &&
-					dest != shale_toplevel_subspace(dragged)))) {
+	shale_id m = shale_monitor_at(server, server->cursor->x, server->cursor->y);
+	shale_id dest = shale_monitor_subspace(server, m);
+	if (m != 0 && (dest == 0 || (!shale_subspace_shows_tiles(server, dest) &&
+				     dest != shale_toplevel_subspace(dragged)))) {
 		server->tiled_move_target_id = 0;
-		server->tiled_move_target_monitor = m->id;
+		server->tiled_move_target_monitor = m;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
 		double scale = shale_config_get_double_for_subspace(
 		    server, dest, "pointer_move_preview_empty_scale", 0.72);
 		struct wlr_box preview =
-		    shale_tiled_empty_drop_box(shale_monitor_free_rect(m), scale);
+		    shale_tiled_empty_drop_box(shale_monitor_free_rect(server, m), scale);
 		shale_tiled_move_preview_show(server, dest, preview, true);
 		return;
 	}
@@ -344,9 +344,7 @@ void shale_tiled_move_finish(struct shale_server *server) {
 	if (target != NULL) {
 		shale_tree_drop_toplevel(server, dragged, target, server->tiled_move_target_zone);
 	} else {
-		shale_tree_drop_on_monitor(
-		    server, dragged,
-		    shale_placement_monitor(server, server->tiled_move_target_monitor));
+		shale_tree_drop_on_monitor(server, dragged, server->tiled_move_target_monitor);
 	}
 
 	shale_focus_moved_toplevel(server, dragged);

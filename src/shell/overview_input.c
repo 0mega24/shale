@@ -364,9 +364,8 @@ bool shale_overview_handle_axis(struct shale_server *server,
 	server->overview.scroll += wheel ? event->delta_discrete : event->delta;
 	int steps = (int)(server->overview.scroll / step);
 	server->overview.scroll -= steps * step;
-	const struct shale_monitor *monitor =
-	    shale_monitor_at(server, server->cursor->x, server->cursor->y);
-	if (steps == 0 || monitor == NULL || server->overview.phase == SHALE_OVERVIEW_CLOSING) {
+	shale_id monitor = shale_monitor_at(server, server->cursor->x, server->cursor->y);
+	if (steps == 0 || monitor == 0 || server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 		return true;
 	}
 	for (int i = 0; i < abs(steps); i++) {

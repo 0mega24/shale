@@ -359,8 +359,8 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	shale_xwayland_constrain_size(toplevel, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
-	const struct shale_monitor *home = shale_toplevel_monitor(toplevel->server, toplevel);
-	if (toplevel->floating_entry != NULL && home != NULL) {
+	shale_id home = shale_toplevel_monitor(toplevel->server, toplevel);
+	if (toplevel->floating_entry != NULL && home != 0) {
 		shale_monitor_keep_reachable(toplevel->server, home, &box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
