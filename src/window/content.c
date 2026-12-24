@@ -337,6 +337,30 @@ static void sync_content_node(struct content_transform_ctx *ctx, struct wlr_scen
 	}
 }
 
+/* A fullscreen client that draws less than its box shows nothing of what is behind it. The black
+ * comes when the client has answered, so one that is about to fill the box does not flash. Returns
+ * whether the next commit has to look again. */
+static bool backdrop_update(struct shale_toplevel *toplevel, struct wlr_surface *surface,
+			    struct shale_isize box) {
+	struct wlr_box geo = content_geometry(toplevel, surface);
+	bool small = shale_toplevel_is_fullscreen(toplevel) &&
+		     !shale_toplevel_scale_animating(toplevel) &&
+		     (geo.width < box.width || geo.height < box.height);
+	bool waits = small && awaits_size(toplevel, surface);
+	if (small && !waits && toplevel->backdrop == NULL) {
+		toplevel->backdrop =
+		    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, (float[4]){0});
+		wlr_scene_node_lower_to_bottom(&toplevel->backdrop->node);
+		shale_toplevel_fade_backdrop(toplevel);
+	}
+	if (toplevel->backdrop != NULL) {
+		struct wlr_scene_node *node = &toplevel->backdrop->node;
+		wlr_scene_rect_set_size(toplevel->backdrop, box.width, box.height);
+		wlr_scene_node_set_enabled(node, small && (!waits || node->enabled));
+	}
+	return waits;
+}
+
 /* keep_pad: old content that waits for the client does not jump to the middle of a larger box. */
 void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
 				 bool keep_pad) {
@@ -377,9 +401,10 @@ void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, in
 		ctx.pad_y = toplevel->content_pad_y;
 		held = true;
 	}
+	bool waits = backdrop_update(toplevel, surface, (struct shale_isize){dest_w, dest_h});
 	toplevel->placed.geometry = geo;
-	toplevel->placed.box =
-	    animating || held ? (struct shale_isize){0} : (struct shale_isize){dest_w, dest_h};
+	toplevel->placed.box = animating || held || waits ? (struct shale_isize){0}
+							  : (struct shale_isize){dest_w, dest_h};
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);

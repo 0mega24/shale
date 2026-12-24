@@ -149,6 +149,7 @@ struct shale_toplevel {
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
+	struct wlr_scene_rect *backdrop;	 /* black, around a small fullscreen client */
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
