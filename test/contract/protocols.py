@@ -398,7 +398,7 @@ WINDOWS = [
     ('a client does not close', 'ipc node -c; expect a.top.close; is a visible True'),
 ]
 
-# An animation of ten minutes. The clock of the shim ends it (fake_input.c).
+# An animation of ten minutes, and a fade of a hundred, whose color stays the same for 6 s. The clock of the shim ends them (fake_input.c).
 SLOW = 'bind s wl_seat; s.get_pointer p; ipc config animation.profile slow; {0}; ipc config animation.profile none; drop'
 FRAME = '{0}.frame done; {0}.damage 0 0 9 9; {0}.commit; expect done.done *'  # until then a commit shows it at full size
 LATER = 'fake clock 601; ' + FRAME
@@ -406,9 +406,20 @@ ANIMATIONS = [
     ('a window opens: only its content takes the pointer (shale-cb2)', SLOW.format('window b 100 100') + '; '
      'to b 180 200; none p.*; to b 320 360; expect p.enter * b * *; ' + LATER.format('b') + '; press; release; '
      'expect p.button * * 272 1; expect p.button * * 272 0; none p.leave'),
+    ('a dialog that moved and comes again opens at its place', f'{NEW}; b.top.set_min_size 80 60; b.top.set_max_size 80 60; show b 80 60; to a 10 10; node b -v 300 100; '
+     f'color b 0 0 80 60 808080; {GONE.format("b", "b")}; ' + SLOW.format('show b 80 60') + '; box b 600 330 80 60; color b 300 100 80 60 000000'),
+    ('a window closes while it fades in: it goes on from there, with the alpha of its client', f'node a -w other; {NEW}; bind m wp_alpha_modifier_v1; '
+     'm.get_surface s b; s.set_multiplier 2147483647; ipc config animation.profile fades; show b; color a 500 280 40 40 131313; b.top.destroy; settle; '
+     'color a 500 280 40 40 131313; fake clock 6001; color a 500 280 40 40 000000; ipc config animation.profile none'),
+    ('a workspace that goes and comes in the middle of its fade', 'ipc subspace -f other; ipc config animation.profile fades; ipc subspace -f home; '
+     'color a 500 280 40 40 262626; ipc subspace -f other; settle; color a 500 280 40 40 262626; ipc subspace -f home; settle; '
+     'color a 500 280 40 40 262626; fake clock 6001; color a 500 280 40 40 808080; ipc config animation.profile none'),
     ('a bar opens: a point in the picture is that point in the bar (shale-g5c)', SLOW.format('bar bar') + '; '
      + FRAME.format('bar') + '; move 640 20; expect p.enter * bar 640.* 20.*; move 330 12; expect p.motion * [12]?.* [45].*; press; release; '
      'expect p.button * * 272 1'),
+    ('a bar fades in to the alpha of its client', 'surface bar; bind layers zwlr_layer_shell_v1; layers.get_layer_surface bar.xdg bar null 2 bar; '
+     'bar.xdg.set_size 0 40; bar.xdg.set_anchor 13; bind m wp_alpha_modifier_v1; m.get_surface s bar; s.set_multiplier 2147483647; node a -w other; '
+     'ipc config animation.profile fades; show bar 1280 40; fake clock 6001; color a 100 10 20 20 404040; ipc config animation.profile none'),
     ('another bar moves one that opens (shale-agg)', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
      + '; move 100 60; expect p.enter * bar 100.0 20.0; move 100 20; expect p.enter * push 100.0 20.0'),
     ('a change of the settings keeps the layout that the user chose, while there is one with this number', 'bind s wl_seat; s.get_keyboard k; '
@@ -570,7 +581,7 @@ def main():
                'workspace("side", {"HEADLESS-2"}) workspace("new", {"any"})\n'
                'rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {hidden = true})\nprofile("slow", {open = {duration_ms = 600000, '
                'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}, geometry = {duration_ms = 600000, tracks = {"scale"}}})\n'
-               'local function fade(from) return {duration_ms = 600000, tracks = {"opacity"}, opacity_from = from, curve = "linear"} end\n'
+               'local function fade(from) return {duration_ms = 6000000, tracks = {"opacity"}, opacity_from = from, curve = "linear"} end\n'
                'profile("fades", {open = fade(0.3), show = fade(0.3), hide = fade(1), close = fade(1)})\n') as stage:
         write_cursor_theme(stage.path/'data/icons/squares/cursors', (24, 48))
         stage.named['hand'] = stage.hand

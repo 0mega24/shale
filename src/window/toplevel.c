@@ -228,12 +228,16 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
-	bool entering = !toplevel->scene_tree->node.enabled || shale_toplevel_hiding(toplevel);
+	bool hiding = shale_toplevel_hiding(toplevel);
+	bool entering = !toplevel->scene_tree->node.enabled || hiding;
 	if (visible) {
+		if (entering) { /* first: it goes on from where a hide is */
+			shale_toplevel_start_show_animation(toplevel);
+		}
 		shale_toplevel_set_enabled(toplevel, true);
 		shale_effects_apply_toplevel(toplevel);
-		if (entering) {
-			shale_toplevel_start_show_animation(toplevel);
+		if (hiding) { /* it takes input again */
+			shale_pointer_rebase(toplevel->server);
 		}
 		return;
 	}
