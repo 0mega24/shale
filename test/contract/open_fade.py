@@ -9,9 +9,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import pixel  # noqa: E402
 from stage import Stage  # noqa: E402
 
-# Slow and linear: the change comes in the fade. A run that misses it runs again, four times as slow.
+# Slow and linear: the change comes in the fade. A run that misses it runs again, four times as slow. The geometry
+# too: the client takes its size after the open, and a fade goes on in the time of the resize.
 SLOW = 'duration_ms=4000, curve="linear"'
-FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}}})'
+FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
 # It is past the half in about a second and stands near 0.9 for ten minutes.
 STANDS = 'duration_ms=600000, curve="cubic-bezier(0, 1.7, 0, 0.5)"'
 SLIDE = f'profile("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
