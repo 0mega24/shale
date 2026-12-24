@@ -235,7 +235,8 @@ bool shale_overview_card_capture(struct shale_overview_card *card,
 	card->rest =
 	    box_inset(shale_toplevel_rest_box(toplevel), shale_toplevel_border_width(toplevel));
 	card->placed = (struct wlr_box){0};
-	card->minimized = toplevel->subspace != NULL && (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
+	card->minimized =
+	    shale_toplevel_subspace(toplevel) != NULL && (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
 	card->dirty = false;
 	return true;
 }
@@ -556,7 +557,7 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 		return;
 	}
 	place_content(card, box, place.visible);
-	if (toplevel == NULL || toplevel->subspace == NULL) {
+	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == NULL) {
 		return; /* it is closed, and the next frame takes the card away */
 	}
 	place.opacity = clamp_double(opacity * shale_toplevel_effective_opacity(toplevel), 0, 1);

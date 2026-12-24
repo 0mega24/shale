@@ -309,6 +309,8 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
+/* The one that it would have there. */
+int shale_toplevel_border_width_on(struct shale_toplevel *toplevel, struct shale_subspace *d);
 /* Without the opacity of the window. */
 void shale_toplevel_border_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
 				 float color[4]);

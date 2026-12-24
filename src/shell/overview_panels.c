@@ -242,7 +242,7 @@ struct wlr_box shale_overview_window_box(struct shale_server *server,
 					 const struct shale_overview_card *card) {
 	struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
 	struct wlr_box rest = card->rest;
-	if (toplevel != NULL && toplevel->subspace != NULL) {
+	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL) {
 		rest = box_inset(shale_toplevel_rest_box(toplevel),
 				 shale_toplevel_border_width(toplevel));
 	}

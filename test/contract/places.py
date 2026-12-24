@@ -52,6 +52,9 @@ PLACES = [
      'open n; lies n home away; monitors SIGUSR2 1; lies n home 0,0; focus n; lies f far hidden; lies a side away; monitors SIGUSR2 2; lies a side 1280,0'),
     ('a sticky window', f'{STICKY}; node f -w side; lies f side 1600,144; focus -; {HERE}; node f -w home; lies f far 320,144; focus f; '
      'ipc subspace -f home; lies f home 320,144; node f -g sticky=off; ipc subspace -f far; lies f home hidden'),
+    ('the pointer moves a sticky window to another monitor and back', f'{STICKY}; {GRAB}; pointer_by 900 0; lies f side 1220,144; focus f; {THERE}; '
+     f'pointer_by -900 0; lies f far 320,144; focus f; {HERE}; {DROP}; ipc subspace -f home; lies f home 320,144; node f -g sticky=off; '
+     'ipc subspace -f far; lies f home hidden'),
     ('it is sticky no more on another subspace', f'{STICKY}; node f -g sticky=off; lies f far 320,144; ipc subspace -f home; lies f far hidden; focus a'),
     ('it fills the monitor, and is not sticky so long', f'{STICKY}; node f -t fullscreen; lies f far 0,0; ipc subspace -f home; lies f far hidden; '
      'focus a; ipc subspace -f far; node f -t floating; lies f far 320,144; ipc subspace -f home; lies f home 320,144; focus a'),

@@ -77,13 +77,13 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 
 bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel) {
 	/* A scratchpad window or an X11 menu has no subspace: it shows on the focused monitor. */
-	struct shale_subspace *d = toplevel->subspace;
+	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	struct shale_monitor *m = d != NULL ? d->monitor : shale_focused_monitor(toplevel->server);
 	return m == NULL || shale_monitor_live(m);
 }
 
 static bool toplevel_hidden(struct shale_toplevel *toplevel) {
-	return toplevel->subspace != NULL && (toplevel->flags & NODE_FLAG_HIDDEN);
+	return shale_toplevel_subspace(toplevel) != NULL && (toplevel->flags & NODE_FLAG_HIDDEN);
 }
 
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
@@ -91,7 +91,7 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	if (shale_layer_defer_activation(toplevel)) {
 		return false;
 	}
-	struct shale_subspace *subspace = toplevel->subspace;
+	struct shale_subspace *subspace = shale_toplevel_subspace(toplevel);
 	if (!toplevel_hidden(toplevel) || subspace == NULL ||
 	    !shale_monitor_live(subspace->monitor) || server->session_locked) {
 		return true;
@@ -150,7 +150,7 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (prev_toplevel != NULL && (!same_surface || prev_toplevel != toplevel)) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
-	if (toplevel->subspace == NULL && toplevel->scratchpad_entry == NULL) {
+	if (shale_toplevel_subspace(toplevel) == NULL && toplevel->scratchpad_entry == NULL) {
 		wlr_scene_node_raise_to_top(&toplevel->scene_tree->node); /* not in the restack */
 	}
 	shale_toplevel_set_activated(toplevel, true);
@@ -196,7 +196,7 @@ static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *
 	/* Successful user focus acknowledges attention, including a repeat
 	 * focus request for the already focused surface. Denied focus above
 	 * must leave attention untouched. */
-	if (toplevel->subspace && (toplevel->flags & NODE_FLAG_URGENT)) {
+	if (shale_toplevel_subspace(toplevel) && (toplevel->flags & NODE_FLAG_URGENT)) {
 		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
 	}
 	if (toplevel->floating_entry != NULL) { /* above the other ones */

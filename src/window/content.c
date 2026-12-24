@@ -209,7 +209,7 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	    !wl_list_empty(&now->subsurfaces_below) || !content_is_placed(toplevel)) {
 		shale_effects_apply_toplevel(toplevel);
 	}
-	if (toplevel->subspace != NULL) {
+	if (shale_toplevel_subspace(toplevel) != NULL) {
 		shale_overview_mark_drawn(toplevel->server, toplevel->id, content->buffer,
 					  &surface->buffer_damage);
 	}

@@ -84,7 +84,7 @@ static void change_title(struct shale_server *server, struct shale_toplevel *win
 }
 static void unmap_window(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
-	window->subspace = NULL;
+	shale_placement_close_window(window);
 }
 static void destroy_window(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
@@ -107,15 +107,15 @@ static bool turn_aborts(struct shale_server *server, struct shale_toplevel *wind
 	pid_t child = fork();
 	if (child == 0) {
 		setrlimit(RLIMIT_CORE, &(struct rlimit){0});
-		row->change(server, window);
-		if (mark && row->window) {
+		if (mark && row->window) { /* first: an unmap takes the id */
 			shale_events_mark_window(window);
-			if (row->change == destroy_window) {
-				shale_events_forget_window(window);
-				memset(window, 0xff, sizeof(*window));
-			}
 		} else if (mark) {
 			shale_events_mark(server, row->kinds);
+		}
+		row->change(server, window);
+		if (mark && row->change == destroy_window) {
+			shale_events_forget_window(window);
+			memset(window, 0xff, sizeof(*window));
 		}
 		wl_event_loop_dispatch(wl_display_get_event_loop(server->wl_display), 0);
 		_exit(0);

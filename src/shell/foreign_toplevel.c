@@ -14,7 +14,8 @@ static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	bool changed = false;
 	struct wlr_foreign_toplevel_handle_v1 *handle = toplevel->foreign_handle;
 	struct wlr_foreign_toplevel_handle_v1_output *entry, *tmp;
-	struct wlr_box box = toplevel->subspace ? toplevel->box : (struct wlr_box){0};
+	struct wlr_box box =
+	    shale_toplevel_subspace(toplevel) ? toplevel->box : (struct wlr_box){0};
 	bool visible = shale_toplevel_is_visible(toplevel);
 	wl_list_for_each_safe(entry, tmp, &handle->outputs, link) {
 		struct wlr_box ob, intersection;
@@ -87,8 +88,8 @@ bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    toplevel->foreign_handle,
 		    shale_toplevel_is_focused(toplevel->server, toplevel));
 		wlr_foreign_toplevel_handle_v1_set_fullscreen(
-		    toplevel->foreign_handle,
-		    toplevel->subspace != NULL && toplevel->state == NODE_FULLSCREEN);
+		    toplevel->foreign_handle, shale_toplevel_subspace(toplevel) != NULL &&
+						  toplevel->state == NODE_FULLSCREEN);
 		wlr_foreign_toplevel_handle_v1_set_maximized(toplevel->foreign_handle,
 							     toplevel->maximized);
 		wlr_foreign_toplevel_handle_v1_set_minimized(toplevel->foreign_handle,

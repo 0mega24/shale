@@ -315,16 +315,17 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel) {
-	struct shale_subspace *d = toplevel->subspace;
+	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		struct shale_toplevel *top = entry->toplevel;
 		/* It covers the whole monitor, also the subspaces beside its own. */
-		bool here = top->subspace == d || (d != NULL && shale_subspace_shown(d) &&
-						   shale_subspace_shown(top->subspace) &&
-						   top->subspace->monitor == d->monitor);
-		if (!here || top->subspace == NULL || top->state != NODE_FULLSCREEN ||
-		    (top->flags & NODE_FLAG_HIDDEN)) {
+		bool here = shale_toplevel_subspace(top) == d ||
+			    (d != NULL && shale_subspace_shown(d) &&
+			     shale_subspace_shown(shale_toplevel_subspace(top)) &&
+			     shale_toplevel_subspace(top)->monitor == d->monitor);
+		if (!here || shale_toplevel_subspace(top) == NULL ||
+		    top->state != NODE_FULLSCREEN || (top->flags & NODE_FLAG_HIDDEN)) {
 			continue;
 		}
 		return shale_toplevel_in_family_of(toplevel, top) ? NULL : top;
@@ -341,9 +342,9 @@ static void raise_transient_children(struct wl_array *pile, struct wlr_scene_tre
 	wl_list_for_each(entry, &parent->server->floating.entries, link) {
 		struct shale_toplevel *child = entry->toplevel;
 		/* A scratchpad window has no subspace: it is above each layer. */
-		if (child == parent || !child->subspace || !child->scene_tree ||
+		if (child == parent || !shale_toplevel_subspace(child) || !child->scene_tree ||
 		    !child->scene_tree->node.enabled ||
-		    (parent->subspace && child->layer != parent->layer) ||
+		    (shale_toplevel_subspace(parent) && child->layer != parent->layer) ||
 		    !transient_child_of(child, parent)) {
 			continue;
 		}
@@ -360,7 +361,7 @@ static void restack_floating(struct shale_server *server, struct wl_array *pile,
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel->subspace != NULL && toplevel->scene_tree != NULL &&
+		if (shale_toplevel_subspace(toplevel) != NULL && toplevel->scene_tree != NULL &&
 		    toplevel->layer == layer && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
@@ -372,8 +373,9 @@ static void raise_fullscreen_toplevels(struct shale_server *server, struct wl_ar
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel->subspace != NULL && toplevel->state == NODE_FULLSCREEN &&
-		    toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled) {
+		if (shale_toplevel_subspace(toplevel) != NULL &&
+		    toplevel->state == NODE_FULLSCREEN && toplevel->scene_tree != NULL &&
+		    toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
 		}
@@ -410,27 +412,10 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_xwayland_restack(server);
 }
 
-void shale_tree_sync(struct shale_server *server) {
-	shale_for_each(struct shale_window, window, &server->model.windows) {
-		struct shale_toplevel *toplevel = shale_placement_window(server, window->id);
-		bool tiled =
-		    window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
-		if (toplevel == NULL || !tiled || toplevel->floating_entry != NULL) {
-			continue;
-		}
-		struct shale_subspace *d = shale_placement_subspace(server, window->subspace);
-		if (toplevel->subspace != d) {
-			toplevel->subspace = d;
-			shale_events_mark_window(toplevel);
-		}
-	}
-}
-
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
 	if (m != NULL) {
 		shale_placement_measure(server, m);
 	}
-	shale_tree_sync(server);
 	if (m == NULL || shale_monitor_subspace(m) == NULL) {
 		shale_feedback_update(server);
 		shale_scratchpad_place(server); /* a blank monitor can have one */

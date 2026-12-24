@@ -17,7 +17,7 @@ void shale_opacity_set_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, v
 }
 
 struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel) {
-	return toplevel->subspace != NULL ? toplevel->box : toplevel->scratchpad_box;
+	return shale_toplevel_subspace(toplevel) != NULL ? toplevel->box : toplevel->scratchpad_box;
 }
 
 struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel) {
