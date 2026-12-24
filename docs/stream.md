@@ -34,7 +34,7 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tiled","shown":false}},
          "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
          "stack":{"windows":[]},"overview":null,"move":null,
-         "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
+         "session":{"locked":false,"xwayland_hangs":0,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[65536],"connected":true,"mirror_of":null,"on":true,"primary":true,
@@ -149,6 +149,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Session | |
 |---|---|
 | `locked` | `true` from the moment that the lock covers each monitor, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a monitor changed, it is `false` until each monitor is covered again. Wait for it before a sleep |
+| `xwayland_hangs` | how many times shale ended an Xwayland that hung, with all X11 programs. Say so when it goes up |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
 | `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |

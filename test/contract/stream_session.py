@@ -64,7 +64,7 @@ def main():
         def becomes(key, want):
             session.wait(lambda: stream.session[key] == want, lambda: f'{key} to be {want}, not {stream.session[key]}')
 
-        assert stream.session == {'locked': False, 'idle': None, 'chord': None,
+        assert stream.session == {'locked': False, 'xwayland_hangs': 0, 'idle': None, 'chord': None,
                                   'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
         for number, (step, want) in enumerate(CHORDS):
             if step.split('+')[-1] in KEYS:

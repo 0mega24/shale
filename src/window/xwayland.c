@@ -181,6 +181,7 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	xcb_flush(connection);
 	server->wake_read = server->x11_change = server->wake_sent;
 	shale_xwayland_set_root_cursor(server);
+	shale_xwayland_watch(server);
 }
 
 static void set_xwayland_display(struct shale_server *server) {

@@ -73,11 +73,13 @@ struct shale_stack_record {
 	const char *windows;
 };
 
-/* There is always one, as for the focus. session.c writes the last three from the live state. */
+/* There is always one, as for the focus. session.c writes the idle stage and the last two from the
+ * live state. */
 struct shale_session_record {
 	struct shale_record head;
 	bool locked;
 	int idle_stage; /* -1 = active */
+	uint32_t x11_hangs;
 	uint32_t chain_changes, config_changes;
 };
 
