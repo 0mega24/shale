@@ -3,6 +3,7 @@
 capture=block is black (shale-t26a.7, shale-8u6h.7).
 
 private.py PART [off|block]"""
+import itertools
 import os
 import signal
 import subprocess
@@ -429,6 +430,47 @@ def edge(stage, x):
         stage.node('x', '-w', 'home')
 
 
+def border(stage, x):
+    """A half-transparent border over a private window, at scales that are not whole. Where a border ends in the middle of a
+    pixel, the scene draws the window one pixel further than its visible region (shale-bb40)."""
+    stage.open('a')
+    w, h = (stage.windows()['x']['box'][side] - 120 for side in ('width', 'height'))
+    stage.node('a', '-t', 'floating')
+    for command in ('corner.radius', '7'), ('focused_border_color', '#0000ff80'), ('normal_border_color', '#0000ff80'):
+        stage.ipc('config', *command)
+    wrong = []
+    for scale, width in ('1.25', 2), ('1.5', 1), ('1.75', 2):
+        stage.ipc('monitor', LEFT, '--scale', scale)
+        stage.ipc('config', 'border_width', str(width))
+        stage.measure()
+        box = stage.windows()['a']['box']
+        stage.node('a', '-z', 'right', str(w - box['width']), '0')
+        stage.node('a', '-z', 'bottom', '0', str(h - box['height']))
+        (left, top), (x_left, x_top) = stage.at('a', 0, 0), stage.at('x', 0, 0)
+        stage.node('a', '-v', str(x_left + 40 - left), str(x_top + 40 - top))
+        for step in range(4):  # each part of a pixel
+            stage.node('a', '-v', '1', '1')
+            color = ('00ff00', '00c800')[step % 2]
+            x('color', 'x', color)
+            x('sync')
+            stage.settle()
+            what = f'scale {scale}, border {width}, step {step}'
+            columns, _, pixels = stage.capture(LEFT)
+            green = [i // 3 for i in range(0, len(pixels), 3) if pixels[i + 1] > pixels[i] + 40]  # nothing else is
+            if green:
+                wrong.append(f'{what}: {len(green)} pixels of the window in the picture, first at {green[0] % columns},{green[0] // columns}')
+            if FAKES:  # on the monitor each pixel of the border shows the window, as it is now
+                box = stage.windows()['a']['box']
+                l, t, right, bottom = stage.in_buffer(LEFT, *stage.at('a', 0, 0), box['width'], box['height'])
+                for side, dx, dy, go_x, go_y in (('left', 0, bottom // 2, 1, 0), ('right', right - 1, bottom // 2, -1, 0),
+                                                 ('top', right // 2, 0, 0, 1), ('bottom', right // 2, bottom - 1, 0, -1)):
+                    line = [stage.shown(LEFT, l + dx + i * go_x, t + dy + i * go_y, 1, 1) for i in range(-6, 7)]
+                    runs = [(key, len(list(same))) for key, same in itertools.groupby(line)]
+                    if [key for key, _ in runs][::2] != [color, GREY] or len(runs) != 3 or runs[1][1] != int(width * float(scale) + .5):
+                        wrong.append(f'{what}: on the monitor, {side}: {runs}')
+    assert not wrong, '\n'.join(wrong)
+
+
 def ends(stage, x):
     """The unlock makes no capture of a private window, and a closed one is private while it fades."""
     locker = stage.client()
@@ -451,7 +493,7 @@ def ends(stage, x):
     stage.check('a closed window that fades', place, HIDDEN, WHITE)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, ends)}
+PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends)}
 
 
 def main(stage, part):

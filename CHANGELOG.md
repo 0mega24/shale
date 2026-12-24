@@ -116,6 +116,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - shale stopped with the zoom or a region mirror of a turned monitor, and with a window that turns its own buffer.
 - The open Overview follows a window that a command sends to another workspace, and a monitor that changes.
 - A picture beside a private window has no old strips at a small zoom.
+- A picture shows no line of a private window under a half-transparent border at a scale that is not whole.
 - At a scale that does not divide the monitor, its windows keep their blur when the monitor beside it has one too.
 - An X11 window whose least size is larger than the monitor where it waits has its box from before when its own is back.
 - A window that is a tile for a moment and floats again has the size that its client draws, as a terminal with its cells.
