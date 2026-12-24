@@ -607,6 +607,10 @@ static const struct test_case CASES[] = {
     {"a focus on a hidden one leaves the other monitors alone", "desktop",
      "show 4; open a; open b; monocle; show 6; focus a; tree",
      "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 6; reference 4"},
+    {"or the chosen one, at once", "desktop",
+     "show 4; monitor secondary; monocle; monitor primary; open a 4/secondary tile behind; "
+     "open b 4/secondary tile behind; choose a",
+     "primary 4; secondary 4: a 1000,0 1000x600; reference 4; hidden b"},
     {"next goes through the hidden ones", "one", "open a; open b; open c; monocle; next",
      "primary 1: *a 0,0 1000x600; hidden b c"},
     {"the tree comes back with its splits", "one",
@@ -635,6 +639,17 @@ static const struct test_case CASES[] = {
     {"it is above a fullscreen window", "one",
      "open a; fullscreen a; open s - scratch; focus s; open b",
      "primary 1: a 0,0 1000x600, *s 250,150 500x300, ~b 500,0 500x600"},
+    {"after it an empty subspace has the focus again", "desktop",
+     "show 4; open a; unplug secondary; go 4/secondary; open s - scratch; focus s; hide s",
+     "primary 4: a 0,0 1000x600; reference 4; hidden s"},
+    {"and the next window opens there", "desktop",
+     "show 4; open a; unplug secondary; go 4/secondary; open s - scratch; focus s; hide s; open b; "
+     "plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4; hidden s"},
+    {"also while it shows", "desktop",
+     "show 4; open a; unplug secondary; go 4/secondary; open s - scratch; focus s; open b; "
+     "plug secondary",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4; hidden s"},
     {"it can join the tiles", "one", "open a; open s - scratch; focus s; tile s",
      "primary 1: a 0,0 500x600, *s 500,0 500x600"},
     {"a tile can become one", "one", "open a; open b; scratch b",

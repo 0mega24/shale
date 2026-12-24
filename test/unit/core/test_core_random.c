@@ -319,7 +319,23 @@ static void check_focus(const struct shale_model *model) {
 	}
 }
 
+/* The arrangement is what the tables give: a step that changes them calculates again. */
+static void check_is_settled(const struct shale_model *model) {
+	static struct shale_arrangement again;
+	const struct shale_arrangement *now = &model->now;
+	shale_arrangement_resolve(model, &again);
+	CHECK(again.focus == now->focus && again.focus_monitor == now->focus_monitor);
+	CHECK(again.focus_subspace == now->focus_subspace);
+	CHECK(memcmp(again.monitors, now->monitors, now->monitor_count * sizeof(*now->monitors)) ==
+	      0);
+	CHECK(memcmp(again.subspaces, now->subspaces,
+		     now->subspace_count * sizeof(*now->subspaces)) == 0);
+	CHECK(memcmp(again.windows, now->windows, now->window_count * sizeof(*now->windows)) == 0);
+	CHECK(memcmp(again.nodes, now->nodes, now->node_count * sizeof(*now->nodes)) == 0);
+}
+
 static void check_model(const struct shale_model *model) {
+	check_is_settled(model);
 	check_windows(model);
 	check_places(model);
 	check_subspaces(model);

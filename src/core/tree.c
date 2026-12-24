@@ -523,6 +523,7 @@ bool shale_core_node_choose(struct shale_model *model, shale_id id) {
 	struct shale_core_subspace *subspace = shale_core_node_find_subspace(model, id);
 	subspace->cell = id;
 	subspace->chosen_space = space ? id : 0;
+	shale_model_update(model); /* monocle can show another window */
 	return true;
 }
 
