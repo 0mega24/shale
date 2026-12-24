@@ -95,6 +95,8 @@ install_data('contrib/shale-session', 'contrib/shale-doctor', install_dir: get_o
 configure_file(input: 'contrib/wayland-sessions/shale.desktop.in', output: 'shale.desktop',
   configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')
+install_data('contrib/init.lua', 'contrib/reference-config.lua', install_dir: get_option('datadir') / 'shale')
+install_subdir('contrib/plugins', install_dir: get_option('datadir') / 'shale')
 install_data('contrib/xdg-desktop-portal/shale-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 install_data('contrib/systemd/shale-session.target', install_dir: 'lib/systemd/user')

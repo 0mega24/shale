@@ -370,6 +370,7 @@ if wayland_client.found()
     contract_tests += {'name': 'dark_monitors', 'prog': 'contract/dark_monitors.py',
                        'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'first_config', 'prog': 'contract/first_config.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'last_focused', 'prog': 'contract/last_focused.py', 'bins': []}
     foreach seed : range(1, 9)

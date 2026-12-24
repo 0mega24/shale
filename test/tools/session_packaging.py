@@ -30,6 +30,11 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     assert target.parts[-4:-1] == ('lib', 'systemd', 'user')
     assert 'BindsTo=graphical-session.target' in target.read_text()
     subprocess.run(['sh', '-n', str(launcher)], check=True)
+    # The first config, for a person to copy, with the list of all settings and the plugins beside it.
+    first = next(p for p in paths if p.name == 'init.lua' and p.parts[-3:-1] == ('share', 'shale'))
+    subprocess.run([str(launcher.with_name('shale')), '--check-config', str(first)], check=True)
+    assert (first.parent / 'reference-config.lua').is_file()
+    assert (first.parent / 'plugins/columns/init.lua').is_file()
     # Only the disposable staged binary is replaced; never run/install over the
     # desktop currently used by the person running this test.
     binary = launcher.with_name('shale')

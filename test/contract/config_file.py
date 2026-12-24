@@ -360,8 +360,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
         ('bind("super+h", ("x"):rep(600))', 'init.lua:1: bind command is longer than 255 bytes', 'builtin'),
         '$ wm --bind super+h -- mine', '$ wm --bind Super+J;x -- mine',
         ('bind("super+NotAKey", "true")', "init.lua:1: bind('super+NotAKey'): unknown keysym 'NotAKey'",
-         'h=mine Super+J;x=mine Return=foot shift+q=shalec node -k k=shalec node -f north l=shalec node -f east ' +
-         ' '.join(f'{i}=shalec subspace -f {i}' for i in range(1, 10)))]),
+         'builtin-h-j h=mine Super+J;x=mine')]),
     ('a module that fails', [
         ({'init': '''local s = require("raises") assert(require("raises") == s) require("inner")
 require("missing")
@@ -405,8 +404,8 @@ if not pcall(require, "optional") then bind("super+3", "true") end''',
          "init.lua:2: bind('super+NotAKey'): unknown keysym 'NotAKey'", 'border_width=7 builtin'),
         ('start', 'config("border_width", 7)\nthis is not lua', "init.lua:2: '=' expected near 'is'", 'builtin'),
         ('start', 'config("border_width", 7) bind("super+x", "true")\nwhile true do end',
-         'init.lua:2: config evaluation exceeded 2 s', 'builtin'),
-        ('start', {}, '', 'builtin'), (A, '', 'a')]),
+         'init.lua:2: config evaluation exceeded 2 s', 'window_gap=8 window_gap_inner=8 builtin'),
+        ('start', {}, '', 'window_gap=8 window_gap_inner=8 builtin'), (A, '', 'a')]),
     ('a start with modules that fail', [
         ('start', {'init': '''if not pcall(require("inner").setup) then bind("super+2", "true") end
 require("outer").setup().next()
@@ -544,9 +543,10 @@ class Config(Session):
             parts += [f'{name}:{key}={value}' for name, key, value in own if (key, value) not in inherited]
             inherited |= {(key, value) for _, key, value in own}  # a workspace has the value of its monitor
         binds = self.binds()
-        if all(binds.get(combo) == bind for combo, bind in self.builtin.items()):
-            parts.append('builtin')
-            binds = {combo: b for combo, b in binds.items() if combo not in self.builtin}
+        other = sorted(combo for combo, bind in self.builtin.items() if binds.get(combo) != bind)
+        if len(other) < len(self.builtin) / 2:
+            parts.append('builtin' + ''.join(combo.replace('super+', '-') for combo in other))
+            binds = {combo: b for combo, b in binds.items() if combo not in self.builtin or combo in other}
         for combo, bind in binds.items():
             if combo not in self.always:
                 command = bind['command'].removeprefix('/bin/sh -c ')

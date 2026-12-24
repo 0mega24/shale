@@ -24,6 +24,11 @@ shale_base = static_library('shale_base', files('base/child.c', 'base/log.c', 'b
   include_directories: include_directories('.'))
 subdir('core')
 
+# The config that shale runs when there is no other, as a C text.
+init_lua_h = custom_target('init-lua.h', input: '../contrib/init.lua', output: 'init-lua.h', capture: true,
+  command: [python3, '-c', 'import json, sys; print("static const char default_init_lua[] =", ' +
+            '*map(json.dumps, open(sys.argv[1])), ";")', '@INPUT@'])
+
 shale_lib_sources = files(
   'config/config.c',
   'config/lua_api.c',
@@ -139,7 +144,7 @@ shale_lib_sources = files(
   'window/xwayland_order.c',
   'window/xwayland_surface.c',
   'window/xwayland_watch.c',
-) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated + wlroots_generated
+) + [xdg_shell_protocol_h, xdg_shell_protocol_c, init_lua_h] + pacing_generated + wlroots_generated
 
 shale_deps = [
   wlroots,
