@@ -158,7 +158,7 @@ static void show_level(struct shale_output *output, double level) {
 
 static bool step_output(struct shale_output *output, uint32_t now) {
 	struct shale_server *server = output->server;
-	uint32_t ms = now - output->zoom_ms;
+	uint32_t ms = shale_ms_since(output->zoom_ms, now);
 	output->zoom_ms = now;
 	bool runs = shale_ramp_runs(&output->zoom_ramp, now);
 	/* A move can go past its ends on its way. The zoom stays on until the end of the move, and

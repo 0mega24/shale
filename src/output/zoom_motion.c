@@ -8,7 +8,7 @@
 #define SPRING_DONE 4.74 /* a critically damped spring has 5 % of its way left at this phase */
 
 static double ramp_progress(const struct shale_ramp *ramp, uint32_t now) {
-	uint32_t ms = now - ramp->start_ms;
+	uint32_t ms = shale_ms_since(ramp->start_ms, now);
 	return ms < ramp->duration_ms ? (double)ms / ramp->duration_ms : 1;
 }
 

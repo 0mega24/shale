@@ -281,6 +281,8 @@ static void test_opacity_at_timing(void) {
 	static const struct opacity_timing_case cases[] = {
 	    {"start", 0.0, 1000, 200, 1000, true, true},
 	    {"half", 0.5, 1000, 200, 1100, true, true},
+	    {"started after now was taken", 0.0, 1000, 200, 999, true, true},
+	    {"the same over a wrap", 0.0, 1, 200, UINT32_MAX, true, true},
 	    {"last frame before end", 199.0 / 200.0, 1000, 200, 1199, true, true},
 	    {"end", 1.0, 1000, 200, 1200, true, false},
 	    {"after end", 1.0, 1000, 200, 5000, true, false},
@@ -376,11 +378,13 @@ static void test_ramp_never_passes_its_end(void) {
 	}
 }
 
-static void test_ramp_without_a_duration_is_there(void) {
+static void test_ramp_at_its_start(void) {
 	struct shale_ramp ramp = {.to = 1};
 	shale_ramp_turn(&ramp, 2, 500, 0, curves[0]);
 	CHECK(!shale_ramp_runs(&ramp, 500));
 	CHECK(shale_ramp_at(&ramp, 500) == 2);
+	shale_ramp_turn(&ramp, 3, 500, 200, curves[0]);
+	CHECK(shale_ramp_runs(&ramp, 499) && shale_ramp_at(&ramp, 499) == 2);
 }
 
 /* 24, 60 and 144 pictures a second show the same way, and none of them swings. */
@@ -404,7 +408,7 @@ static void test_spring_is_the_same_at_each_rate(void) {
 int main(void) {
 	test_ramp_turn_keeps_place_and_speed();
 	test_ramp_never_passes_its_end();
-	test_ramp_without_a_duration_is_there();
+	test_ramp_at_its_start();
 	test_spring_is_the_same_at_each_rate();
 	test_linear();
 	test_swipe();

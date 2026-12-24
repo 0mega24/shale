@@ -179,6 +179,8 @@ struct shale_opacity {
 /* animation.c */
 double shale_curve_eval(struct shale_curve curve, double t);
 bool shale_curve_parse(const char *text, struct shale_curve *out);
+/* 0 also for a start a little after now: a step takes its time once, and things can start in it. */
+uint32_t shale_ms_since(uint32_t start, uint32_t now);
 /* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
 double shale_animation_progress(const struct shale_animation_state *anim, uint32_t now);
 /* An active state that starts now; the caller sets the from/to values of its tracks. */

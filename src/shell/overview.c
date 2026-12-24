@@ -743,8 +743,9 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 	double raw =
 	    duration == 0
 		? 1.0
-		: clamp_double((double)(now - server->overview.transition_start_ms) / duration, 0.0,
-			       1.0);
+		: clamp_double((double)shale_ms_since(server->overview.transition_start_ms, now) /
+				   duration,
+			       0.0, 1.0);
 	double eased = shale_curve_eval(server->overview.transition_curve, raw);
 	double fade = clamp_double(eased, 0.0, 1.0); /* a curve can overshoot, an opacity not */
 	double shown = 1.0;
@@ -765,9 +766,10 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 	if (server->overview.layout_animating) {
 		layout_t = server->overview.layout_duration_ms == 0
 			       ? 1.0
-			       : clamp_double((double)(now - server->overview.layout_start_ms) /
-						  server->overview.layout_duration_ms,
-					      0.0, 1.0);
+			       : clamp_double(
+				     (double)shale_ms_since(server->overview.layout_start_ms, now) /
+					 server->overview.layout_duration_ms,
+				     0.0, 1.0);
 		layout_t = shale_curve_eval(
 		    (struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP}, layout_t);
 	}
