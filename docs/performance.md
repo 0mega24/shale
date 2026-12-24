@@ -190,12 +190,44 @@ shadow 20 in `#0000007F` without offset, blur of 3 passes and radius 5, noise 0.
 - A bind of shale is a Lua function (the row `key to focus`) or a command (the row with `shalec`); sway has only commands of its own.
 - The Overview and Lua: sway has neither.
 - At scale 1 sway takes the nearest pixel of a window, shale always a linear mix. In software that is a third more work for each
-  pixel, and with `scale_filter linear` sway takes as long as shale. A GPU should do both in the same time.
+  pixel, and with `scale_filter linear` sway takes as long as shale. On the RTX 5060 both take the same time.
 - Our release build is `-O3` with wlroots inside the program. nixpkgs builds sway with `-O2`, `_FORTIFY_SOURCE` and wlroots as a library.
 - sway gets `--unsupported-gpu`, without which it does not start on the driver of NVIDIA.
 - bspwm is not in it: it is for X11, has no headless backend, and draws nothing itself.
 
 Without `--gpu` the software renderer draws a few frames: a test of the script, not a result.
+
+### RTX 5060, 2026-12-24
+
+2560x1440 with 30 tiles and a floating window. shale 0.1.0, sway 1.12, swayfx 0.6.1, all on wlroots 0.20.3. Two numbers are CPU and GPU, ms
+per frame.
+
+| | shale | sway | shale with effects | swayfx |
+|---|---|---|---|---|
+| The floating window draws | 0.90 and 0.010 | 2.2 and 0.010 | 1.7 and 0.055 | 11.4 and 9.3 |
+| 8x16 pixels of it | 0.16 and 0.004 | 0.37 and 0.004 | 0.39 and 0.005 | 9.5 and 9.4 |
+| Every window draws | 6.4 and 0.040 | 8.3 and 0.042 | 6.7 and 0.31 | 20.8 and 11.7 |
+| Memory, MiB | 105 | 106 | 103 | 109 |
+| Wakeups in an idle minute | 0 | 0 | 0 | 0 |
+| Key to focus, ms | 2.8 | 3.2 | 3.0 | 11.6 |
+| Key to focus, the card at rest, ms | 7.8 | 8.4 | 7.8 | 16.6 |
+| Open a window, ms | 19 ±28% | 25 | 25 | 28 |
+| Start to the first answer, ms | 82 | 99 | 82 | 208 |
+
+- With 5 tiles shale and sway take about the same as here, and swayfx 4.5 ms of CPU and 2.3 ms of GPU for the floating window. swayfx
+  opens a window faster there: 21 ms, and shale with effects 25 ms.
+- At 3840x2160 every window takes shale 15 to 16 ms of CPU, sway 18 and swayfx 20 to 32, so all four miss frames at 144 Hz. At 60 Hz only
+  swayfx does, 3 % with 30 tiles. With 5 tiles shale takes more of the GPU than sway for it: 0.090 against 0.072 ms.
+- Both blurs are live (`blur_xray` off, `blur.xray` false) with the settings above. For 8x16 new pixels swayfx draws 21.6 million pixels
+  and shale 640, because shale keeps a blur while what is below it stays the same.
+- The GPU time of swayfx does not follow its pixels: at 3840x2160 it draws more and takes less, 4.3 ms for the floating window. The clock
+  of the card can do that, so take the pixels for the size of the difference, not the ms.
+
+Shale makes its 12 shaders after the first frame, one every 20 ms, about 5 ms each. A window that opens in the first 0.3 s makes those that
+it needs itself: with a blur and a shadow seven, about 35 ms, once.
+
+**Not measured:** other cards and drivers (AMD, Intel), real monitors with scanout and VRR, a real session with real programs, and power.
+Small CPU times change by up to a half from run to run.
 
 ## Compare two builds
 
