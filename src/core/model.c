@@ -66,7 +66,7 @@ bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,
 	copy.rules = NULL;
 	copy.rule_count = 0;
 	copy.now = (struct shale_arrangement){0};
-	shale_model_update(&copy);
+	shale_model_resolve(&copy);
 	shale_id window =
 	    shale_window_open(&copy, (struct shale_opening){.subspace = id, .leaves_focus = true});
 	const struct shale_window *opened = shale_window_find(&copy, window);
@@ -78,8 +78,13 @@ bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,
 	return tiled;
 }
 
-void shale_model_update(struct shale_model *model) {
+void shale_model_resolve(struct shale_model *model) {
 	shale_arrangement_resolve(model, &model->now);
+}
+
+void shale_model_update(struct shale_model *model) {
+	shale_model_resolve(model);
+	shale_rows_store(model);
 }
 
 void shale_model_store_focus(struct shale_model *model) {

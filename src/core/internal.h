@@ -12,6 +12,9 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 void shale_arrangement_finish(struct shale_arrangement *arrangement);
 /* Resolves model->now, at the end of each change. */
 void shale_model_update(struct shale_model *model);
+/* The same without a memory of where the rows are then: for what the user did not do, such as an
+ * unplug. */
+void shale_model_resolve(struct shale_model *model);
 
 /* A zeroed row with a new id, or NULL when the table is full. Rows can move. */
 void *shale_table_add(struct shale_table *table);
@@ -136,5 +139,29 @@ void shale_node_unlink(struct shale_model *model, struct shale_window *window);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
 shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
 			      bool forward);
+
+/* Scroll. The top split whose children are the columns. */
+bool shale_node_is_row(const struct shale_node *node);
+/* The column that the node is in, or is. The row gives itself. */
+struct shale_node *shale_node_find_column(const struct shale_model *model, shale_id id);
+/* Gives the columns and the row their boxes. The cells are counted before. */
+void shale_row_place(const struct shale_model *model, const struct shale_subspace *subspace,
+		     struct shale_box area, struct shale_node_place *places);
+/* A part of the column of the cell is in view. */
+bool shale_row_shows(const struct shale_model *model, const struct shale_subspace *subspace,
+		     struct shale_box area, const struct shale_node_place *places, shale_id cell);
+/* The window whose column is in view: the newest focused one. A fullscreen one counts, so that it
+ * comes back to the same place. */
+const struct shale_window *shale_row_newest(const struct shale_model *model,
+					    const struct shale_subspace *subspace);
+void shale_rows_store(struct shale_model *model);
+/* The cell goes: another one keeps the place of the row. */
+void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subspace,
+			  shale_id cell);
+/* The cell beside which a window goes that moves to that side: in its own column when others are
+ * there, else in the next one. 0: it is alone at the end. */
+shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward);
+/* Moves the right side of a column. */
+bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta);
 
 #endif

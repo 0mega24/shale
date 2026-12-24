@@ -1540,9 +1540,24 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "hide") == 0) {
 		return shale_window_hide_scratch(model, window);
 	}
-	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0) {
-		return shale_subspace_set_layout(
-		    model, focused, verb[0] == 'm' ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
+	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0 ||
+	    strcmp(verb, "scroll") == 0) {
+		return shale_subspace_set_layout(model, focused,
+						 verb[0] == 'm'	  ? SHALE_LAYOUT_MONOCLE
+						 : verb[0] == 's' ? SHALE_LAYOUT_SCROLL
+								  : SHALE_LAYOUT_TREE);
+	}
+	if (strcmp(verb, "hover") == 0) {
+		return shale_window_focus_in_place(model, window);
+	}
+	if (strcmp(verb, "width") == 0) {
+		return shale_node_set_column_width(model, part_named(world, root, words[1]),
+						   strtod(words[2], NULL));
+	}
+	if (subspace != NULL && strcmp(verb, "inset") == 0) {
+		struct shale_subspace_settings settings = subspace->settings;
+		settings.row_inset = (int)strtol(words[1], NULL, 10);
+		return shale_subspace_set_settings(model, focused, settings);
 	}
 	if (strcmp(verb, "box") == 0) {
 		struct shale_box box;
@@ -1836,6 +1851,135 @@ static const struct test_case PLACE_CASES[] = {
      "primary 1; tv 3"},
 };
 
+/* A subspace as a row of columns. */
+static const struct test_case SCROLL_CASES[] = {
+    /* what opens and closes */
+    {"one window has a half, at the left", "one", "scroll; open a", "primary 1: *a 0,0 500x600"},
+    {"a new window is a column at the right, and none gets smaller", "one",
+     "scroll; open a; open b; open c", "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"it goes beside the one with the focus", "one",
+     "scroll; open a; open b; open c; focus a; open d",
+     "primary 1: a 0,0 500x600, *d 500,0 500x600; hidden b c"},
+    {"without the focus it moves no row", "one",
+     "scroll; open a; open b; open c; open d; choose a; open e - - behind; parts a|e|b|c|d",
+     "primary 1: c 0,0 500x600, *d 500,0 500x600; hidden a b e"},
+    {"it never floats for want of room", "small",
+     "scroll; open a; open b; open c; open d; open e; open f",
+     "primary 1: e 0,0 100x200, *f 100,0 100x200; hidden a b c d"},
+    {"a dialog floats, and the row stands still", "one",
+     "scroll; open a; open b; open c; open d - float of-a",
+     "primary 1: b 0,0 500x600, c 500,0 500x600, *d 250,120 500x360; hidden a"},
+    {"the row goes back to the window that had the focus before", "one",
+     "scroll; open a; open b; open c; close c", "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"one closes out of view: the row stands still", "one",
+     "scroll; open a; open b; open c; open d; close a",
+     "primary 1: c 0,0 500x600, *d 500,0 500x600; hidden b"},
+    {"one closes in view: the next one comes to its place", "one",
+     "scroll; open a; open b; open c; open d; focus b; close b",
+     "primary 1: c 0,0 500x600, *d 500,0 500x600; hidden a"},
+    /* the focus */
+    {"a column out of view comes in", "one", "scroll; open a; open b; open c; focus a",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
+    {"one in view moves no row", "one", "scroll; open a; open b; open c; focus b",
+     "primary 1: *b 0,0 500x600, c 500,0 500x600; hidden a"},
+    {"the pointer moves no row", "one", "scroll; open a; open b; width b 0.75; focus a; hover b",
+     "primary 1: a 0,0 500x600, *b 500,0 750x600"},
+    {"until the user means the window", "one",
+     "scroll; open a; open b; width b 0.75; focus a; hover b; focus b",
+     "primary 1: a -250,0 500x600, *b 250,0 750x600"},
+    {"also the pointer brings one that is out of view", "one",
+     "scroll; open a; open b; open c; hover a",
+     "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
+    /* moves */
+    {"a window passes the next column", "one", "scroll; open a; open b; open c; move-toward c west",
+     "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
+    {"up to the end of the row, also out of view", "one",
+     "scroll; open a; open b; open c; move-toward b west; refused move-toward b west",
+     "primary 1: a 0,0 500x600, *c 500,0 500x600; hidden b"},
+    {"an edge up or down is in the column", "one",
+     "scroll; open a; open b; open c; beside c b south",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"where it goes up and down", "one",
+     "scroll; open a; open b; open c; beside c b south; move-toward c north",
+     "primary 1: a 0,0 500x600, b 500,300 500x300, *c 500,0 500x300"},
+    {"out of it to the east", "one",
+     "scroll; open a; open b; open c; beside c b south; move-toward c east",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"and to the west", "one",
+     "scroll; open a; open b; open c; beside c b south; move-toward c west",
+     "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
+    {"an edge at the side is a column", "one",
+     "scroll; open a; open b; open c; beside a c east; refused beside a c east",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"the width goes along", "one", "scroll; open a; open b; width a 0.3; move-toward a east",
+     "primary 1: a 500,0 300x600, *b 0,0 500x600"},
+    {"at the end it joins the next monitor", "desktop",
+     "show 6; scroll; monitor primary; show 1; scroll; open a; move-toward a east",
+     "primary 1; secondary 6: *a 1000,0 500x600; reference 4"},
+    {"two change places", "one", "scroll; open a; open b; open c; swap a c",
+     "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
+    {"a preselected space at the side is the next column", "one",
+     "scroll; open a; open b; preselect b west 0.5; open c",
+     "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
+    {"one below is in the column", "one", "scroll; open a; open b; preselect b south 0.5; open c",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"an empty column waits", "one", "scroll; open a; empty wait; open b; open c; parts a|b|c",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"more of them", "one", "scroll; open a; split a east 3; open b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600, +1000,0 500x600"},
+    /* widths */
+    {"three thirds fill the subspace", "one",
+     "scroll; open a; open b; open c; width a 0.333333333333; width b 0.333333333333; width c "
+     "0.333333333333",
+     "primary 1: a 0,0 333x600, b 333,0 334x600, *c 667,0 333x600"},
+    {"a ratio is the width of a column", "one", "scroll; open a; open b; ratio a 0.3",
+     "primary 1: a 0,0 300x600, *b 300,0 500x600"},
+    {"but in a column the share of its height", "one",
+     "scroll; open a; open b; beside b a south; ratio b 0.3",
+     "primary 1: a 0,0 500x420, *b 0,420 500x180"},
+    {"an edge changes only the column before it, and the row stays", "one",
+     "scroll; open a; open b; resize a east 100", "primary 1: a 0,0 600x600, *b 600,0 500x600"},
+    {"the edge at its other side is the same", "one",
+     "scroll; open a; open b; resize b west -100; refused resize a west 10",
+     "primary 1: a 0,0 400x600, *b 400,0 500x600"},
+    {"the last column has an edge too", "one", "scroll; open a; resize a east 100",
+     "primary 1: *a 0,0 600x600"},
+    {"down to the minimum", "one",
+     "scroll; open a; open b; resize a east -1000; refused resize a east -1",
+     "primary 1: a 0,0 100x600, *b 100,0 500x600"},
+    {"equalize gives all the default", "one",
+     "scroll; open a; open b; width a 0.3; width b 0.9; equalize",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"the sides stay free for the gaps", "one", "inset 10; scroll; open a; open b; open c",
+     "primary 1: b 10,0 490x600, *c 500,0 490x600; hidden a"},
+    /* the same tree */
+    {"the children of the top split are the columns", "one", "open a; open b; open c; scroll",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"back in the tree each has its share again", "one",
+     "open a; open b; open c; scroll; width a 0.3; tree",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"and the row its widths", "one", "scroll; open a; open b; width a 0.3; tree; scroll",
+     "primary 1: a 0,0 300x600, *b 300,0 500x600"},
+    {"one that floats leaves the row", "one", "scroll; open a; open b; open c; float b",
+     "primary 1: a 0,0 500x600, b 250,120 500x360, *c 500,0 500x600"},
+    {"and comes back to its place", "one", "scroll; open a; open b; open c; float b; tile b",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"fullscreen covers the row", "one", "scroll; open a; open b; open c; fullscreen c",
+     "primary 1: ~b 0,0 500x600, *c 0,0 1000x600; hidden a"},
+    {"which is there after it", "one",
+     "scroll; open a; open b; open c; fullscreen c; fullscreen c off",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"a window of the row can have the focus below it", "one",
+     "scroll; open a; open b; open c; fullscreen c; focus a",
+     "primary 1: ~*a 0,0 500x600, ~b 500,0 500x600, c 0,0 1000x600"},
+    {"an unplug and back change nothing", "desktop",
+     "scroll; open a; open b; open c; focus b; unplug primary; plug primary",
+     "primary 1: *b 0,0 500x600, c 500,0 500x600; secondary 4; reference 4; hidden a"},
+    {"a workspace that goes gives its columns", "one",
+     "scroll; open a; open b; show 2; scroll; open c; open d; show 1; reload first; parts a|b|c|d",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600; hidden c d"},
+};
+
 /* The words from the second one on are the keys of all monitors, from both ends. */
 static bool is_order(const struct shale_model *model, char words[5][16]) {
 	int count = 0;
@@ -1932,6 +2076,9 @@ int main(void) {
 	}
 	for (size_t i = 0; i < sizeof(PLACE_CASES) / sizeof(PLACE_CASES[0]); i++, count++) {
 		failed += !run_case(&PLACE_CASES[i]);
+	}
+	for (size_t i = 0; i < sizeof(SCROLL_CASES) / sizeof(SCROLL_CASES[0]); i++, count++) {
+		failed += !run_case(&SCROLL_CASES[i]);
 	}
 	printf("%d cases, %d failed\n", count + 1, failed);
 	return failed == 0 ? 0 : 1;

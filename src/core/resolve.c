@@ -320,6 +320,21 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	}
 }
 
+/* In scroll the columns have their boxes first, and then each one is a tree. */
+static void tile_row(const struct tiling *tiling, const struct shale_subspace *subspace,
+		     struct shale_box area) {
+	const struct shale_node_place *places = tiling->result->nodes;
+	const struct shale_node *root = shale_node_find(tiling->model, subspace->root);
+	shale_row_place(tiling->model, subspace, area, tiling->result->nodes);
+	if (!shale_node_is_row(root)) {
+		tile_node(tiling, root->id, places[shale_id_row(root->id)].box);
+		return;
+	}
+	shale_for_each_child(column, tiling->model, root) {
+		tile_node(tiling, column->id, places[shale_id_row(column->id)].box);
+	}
+}
+
 static int clamp_position(long position, int start, int room) {
 	if (position < start) {
 		return start;
@@ -416,6 +431,11 @@ static void place_window(const struct shale_model *model, const struct shale_win
 	if (subspace->monocle != 0) {
 		place->visible = place->visible && subspace->monocle == window->id;
 		place->box = subspace->area;
+	}
+	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
+	if (own->layout == SHALE_LAYOUT_SCROLL && window->node != 0) {
+		place->visible = place->visible && shale_row_shows(model, own, subspace->area,
+								   result->nodes, window->node);
 	}
 	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
 		place->box = center_box(window->box, place->box);
@@ -660,7 +680,11 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			struct tiling tiling = {
 			    model, result, shale_subspace_min_size(subspace, place->area, false),
 			    shale_subspace_min_size(subspace, place->area, true)};
-			tile_node(&tiling, subspace->root, place->area);
+			if (subspace->layout == SHALE_LAYOUT_SCROLL) {
+				tile_row(&tiling, subspace, place->area);
+			} else {
+				tile_node(&tiling, subspace->root, place->area);
+			}
 		}
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
