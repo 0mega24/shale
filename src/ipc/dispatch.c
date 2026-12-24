@@ -115,7 +115,7 @@ static const char *presel_refusal(struct shale_part part) {
 	return NULL;
 }
 
-static bool acts_on_split(enum ipc_node_action_kind kind) {
+static bool acts_on_split(int kind) {
 	return kind == NACT_RATIO || kind == NACT_FLIP || kind == NACT_EQUALIZE ||
 	       kind == NACT_BALANCE;
 }
@@ -145,7 +145,7 @@ static bool balance_node(struct shale_server *server, struct shale_part target) 
 }
 
 static struct ipc_response run_node_actions(struct shale_server *server,
-					    const struct ipc_node_command *cmd, bool *moved_any) {
+					    const struct ipc_action_command *cmd, bool *moved_any) {
 	struct shale_part target = ipc_selector_resolve_part(server, &cmd->target);
 	const char *refusal;
 
@@ -154,7 +154,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			target = ipc_find_part(server, target.id); /* the last action can end it */
 		}
 		struct shale_toplevel *window = shale_placement_window(server, target.window);
-		const struct ipc_node_action *act = &cmd->actions[i];
+		const struct ipc_action *act = &cmd->actions[i];
 		if (i == 0 && (act->kind == NACT_CLOSE || act->kind == NACT_KILL)) {
 			struct shale_toplevel *front = front_window(server, &cmd->target);
 			window = front != NULL ? front : window;
@@ -162,7 +162,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 		if (target.kind == SHALE_PART_SPLIT && !acts_on_split(act->kind)) {
 			return resp_err("only -r, -F, -E and -B act on a split");
 		}
-		switch (act->kind) {
+		switch ((enum ipc_node_action_kind)act->kind) {
 		case NACT_FOCUS: {
 			shale_workspace_swipe_finish(server); /* its end would undo this */
 			struct shale_part part = ipc_selector_resolve_node(server, &act->sel);
@@ -543,7 +543,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 
 /* The focus settles after the last action: with `-m next -f` the window keeps the keyboard. */
 static struct ipc_response exec_node(struct shale_server *server,
-				     const struct ipc_node_command *cmd) {
+				     const struct ipc_action_command *cmd) {
 	bool moved_any = false;
 	struct ipc_response answer = run_node_actions(server, cmd, &moved_any);
 	if (moved_any) {
@@ -555,17 +555,17 @@ static struct ipc_response exec_node(struct shale_server *server,
 }
 
 static struct ipc_response exec_subspace(struct shale_server *server,
-					 const struct ipc_subspace_command *cmd) {
+					 const struct ipc_action_command *cmd) {
 	if (server->mon == 0) {
 		return resp_err("no subspace: no monitor is connected");
 	}
 	shale_id target = ipc_selector_resolve_subspace_ptr(server, &cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_subspace_action *act = &cmd->actions[i];
+		const struct ipc_action *act = &cmd->actions[i];
 		if (target == 0 && act->kind != SACT_FOCUS) {
 			return resp_err("no such subspace");
 		}
-		switch (act->kind) {
+		switch ((enum ipc_subspace_action_kind)act->kind) {
 		case SACT_FOCUS: {
 			target = ipc_selector_resolve_subspace_ptr(server, &act->sel);
 			if (target == 0) {
@@ -622,8 +622,8 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			const struct wlr_box view = shale_subspace_layout_rect(server, target);
 			if (!shale_tree_move_view(
 				server, target,
-				(struct shale_ipoint){(int)lround(act->right * view.width),
-						      (int)lround(act->down * view.height)},
+				(struct shale_ipoint){(int)lround(act->d1 * view.width),
+						      (int)lround(act->d2 * view.height)},
 				false)) {
 				return resp_err("the view does not move");
 			}
@@ -652,15 +652,15 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 }
 
 static struct ipc_response exec_monitor(struct shale_server *server,
-					const struct ipc_monitor_command *cmd) {
+					const struct ipc_action_command *cmd) {
 	shale_id m = ipc_selector_resolve_monitor_ptr(server, &cmd->target);
 	struct shale_output *output = ipc_selector_resolve_output(server, &cmd->target);
 	struct shale_output_config config = {0};
 	bool has_output_action = false;
 	bool has_logical_action = false;
 	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_monitor_action *act = &cmd->actions[i];
-		switch (act->kind) {
+		const struct ipc_action *act = &cmd->actions[i];
+		switch ((enum ipc_monitor_action_kind)act->kind) {
 		case MACT_MODE:
 			if (!shale_output_parse_mode(act->str, &config)) {
 				return resp_err("invalid mode '%s'", act->str);
@@ -669,28 +669,28 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			break;
 		case MACT_SCALE:
 			config.has_scale = true;
-			config.scale = act->scale;
+			config.scale = act->d1;
 			has_output_action = true;
 			break;
 		case MACT_POS:
 			config.has_position = true;
-			config.x = act->x;
-			config.y = act->y;
+			config.x = (int)act->d1;
+			config.y = (int)act->d2;
 			has_output_action = true;
 			break;
 		case MACT_TRANSFORM:
 			config.has_transform = true;
-			config.transform = act->transform;
+			config.transform = (enum wl_output_transform)act->ivalue;
 			has_output_action = true;
 			break;
 		case MACT_VRR:
 			config.has_vrr = true;
-			config.vrr = (enum shale_vrr)act->vrr;
+			config.vrr = (enum shale_vrr)act->ivalue;
 			has_output_action = true;
 			break;
 		case MACT_ENABLED:
 			config.has_enabled = true;
-			config.enabled = act->enabled;
+			config.enabled = act->ivalue != 0;
 			has_output_action = true;
 			break;
 		case MACT_PRIMARY:
@@ -738,10 +738,10 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		m = output->monitor;
 	}
 	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_monitor_action *act = &cmd->actions[i];
+		const struct ipc_action *act = &cmd->actions[i];
 		if (act->kind == MACT_MIRROR) {
 			char err[256];
-			if (!act->enabled) {
+			if (act->ivalue == 0) {
 				if (output == NULL) {
 					return resp_err("no such output");
 				}
@@ -766,8 +766,8 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		return resp_err("no such monitor");
 	}
 	for (int i = 0; i < cmd->action_count; i++) {
-		const struct ipc_monitor_action *act = &cmd->actions[i];
-		switch (act->kind) {
+		const struct ipc_action *act = &cmd->actions[i];
+		switch ((enum ipc_monitor_action_kind)act->kind) {
 		case MACT_FOCUS: {
 			shale_id target = m;
 			if (act->sel.present) {
@@ -792,8 +792,8 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			if (zoomed == NULL) {
 				return resp_err("monitor has no output");
 			}
-			const char *wrong = act->scale > 0 ? shale_zoom_set(zoomed, act->scale)
-							   : shale_zoom_step(zoomed, act->x);
+			const char *wrong = act->d1 > 0 ? shale_zoom_set(zoomed, act->d1)
+							: shale_zoom_step(zoomed, act->ivalue);
 			if (wrong != NULL) {
 				return resp_err("%s", wrong);
 			}
@@ -814,9 +814,9 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 }
 
 static struct ipc_response exec_workspace(struct shale_server *server,
-					  const struct ipc_workspace_command *cmd) {
+					  const struct ipc_action_command *cmd) {
 	for (int i = 0; i < cmd->action_count; i++) {
-		const char *name = cmd->actions[i].workspace_name;
+		const char *name = cmd->actions[i].str;
 		if (!shale_workspace_show_all(server, name)) {
 			return resp_err("no such workspace '%s'", name);
 		}

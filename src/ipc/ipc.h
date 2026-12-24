@@ -87,19 +87,22 @@ enum ipc_node_action_kind {
 	NACT_SPLIT,
 };
 
-struct ipc_node_action {
-	enum ipc_node_action_kind kind;
+/* What one flag asks for. */
+struct ipc_action {
+	int kind; /* an ipc_node_action_kind, ipc_subspace_action_kind or ipc_monitor_action_kind */
 	struct ipc_selector sel;
-	char str[32];
-	int ivalue; /* tri-state, direction, transform, or cancel value */
-	double d1, d2;
+	char str[64];
+	int ivalue;    /* the value of a word, or yes and no */
+	double d1, d2; /* numbers; X and Y */
 };
 
 #define IPC_MAX_ACTIONS 16
+#define IPC_MAX_MONITOR_ACTIONS 8 /* also of a subspace and a workspace */
 
-struct ipc_node_command {
+/* Of a node, a subspace, a monitor or a workspace. */
+struct ipc_action_command {
 	struct ipc_selector target;
-	struct ipc_node_action actions[IPC_MAX_ACTIONS];
+	struct ipc_action actions[IPC_MAX_ACTIONS];
 	int action_count;
 };
 
@@ -109,19 +112,6 @@ enum ipc_subspace_action_kind {
 	SACT_LAYOUT,
 	SACT_ADD_VOID,
 	SACT_MOVE_VIEW,
-};
-
-struct ipc_subspace_action {
-	enum ipc_subspace_action_kind kind;
-	struct ipc_selector sel;
-	char str[64];
-	double right, down; /* shares of the view */
-};
-
-struct ipc_subspace_command {
-	struct ipc_selector target;
-	struct ipc_subspace_action actions[8];
-	int action_count;
 };
 
 enum ipc_monitor_action_kind {
@@ -135,38 +125,11 @@ enum ipc_monitor_action_kind {
 	MACT_ENABLED,
 	MACT_PRIMARY,
 	MACT_MIRROR,
-	MACT_ZOOM, /* to scale, or without one by x steps */
-};
-
-struct ipc_monitor_action {
-	enum ipc_monitor_action_kind kind;
-	struct ipc_selector sel;
-	char str[64];
-	double scale;
-	int x, y;
-	int transform;
-	int vrr;
-	bool enabled;
+	MACT_ZOOM, /* to d1, or without one by ivalue steps */
 };
 
 /* What node -t takes: a mode of core, or this. */
 enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCH + 1 };
-
-struct ipc_monitor_command {
-	struct ipc_selector target;
-	struct ipc_monitor_action actions[8];
-	int action_count;
-};
-
-/* Shows a workspace. */
-struct ipc_workspace_action {
-	char workspace_name[64];
-};
-
-struct ipc_workspace_command {
-	struct ipc_workspace_action actions[8];
-	int action_count;
-};
 
 struct ipc_query_command {
 	bool tree, effects, perf, blur, devices;
@@ -254,10 +217,7 @@ struct ipc_lua_command {
 struct ipc_command {
 	enum ipc_subject subject;
 	union {
-		struct ipc_node_command node;
-		struct ipc_subspace_command subspace;
-		struct ipc_monitor_command monitor;
-		struct ipc_workspace_command workspace;
+		struct ipc_action_command node, subspace, monitor, workspace;
 		struct ipc_query_command query;
 		struct ipc_rule_command rule;
 		struct ipc_config_command config;

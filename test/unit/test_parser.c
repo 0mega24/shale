@@ -212,8 +212,8 @@ static void test_monitor_pos_and_mode(void) {
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.monitor.actions[0].kind == MACT_POS);
-	CHECK(cmd.u.monitor.actions[0].x == 100);
-	CHECK(cmd.u.monitor.actions[0].y == 200);
+	CHECK(cmd.u.monitor.actions[0].d1 == 100);
+	CHECK(cmd.u.monitor.actions[0].d2 == 200);
 
 	const char *wrong[] = {"1,2abc",    "1",	  "1,",		 ",2",
 			       "1000001,0", "0,-1000001", "4294967297,0"};
@@ -242,13 +242,13 @@ static void test_monitor_transform_and_enabled(void) {
 	struct ipc_command enabled_cmd;
 	CHECK(parse(enabled, 3, &enabled_cmd));
 	CHECK(enabled_cmd.u.monitor.actions[0].kind == MACT_ENABLED);
-	CHECK(!enabled_cmd.u.monitor.actions[0].enabled);
+	CHECK(!enabled_cmd.u.monitor.actions[0].ivalue);
 
 	char *vrr[] = {"monitor", "--vrr", "fullscreen"};
 	struct ipc_command vrr_cmd;
 	CHECK(parse(vrr, 3, &vrr_cmd));
 	CHECK(vrr_cmd.u.monitor.actions[0].kind == MACT_VRR);
-	CHECK(vrr_cmd.u.monitor.actions[0].vrr == SHALE_VRR_FULLSCREEN);
+	CHECK(vrr_cmd.u.monitor.actions[0].ivalue == SHALE_VRR_FULLSCREEN);
 	char *bad_vrr[] = {"monitor", "--vrr", "yes"};
 	struct ipc_command bad_vrr_cmd;
 	CHECK(!parse(bad_vrr, 3, &bad_vrr_cmd));
@@ -267,7 +267,7 @@ static void test_monitor_transform_and_enabled(void) {
 	struct ipc_command fractional_scale_cmd;
 	CHECK(parse(fractional_scale, 3, &fractional_scale_cmd));
 	CHECK(fractional_scale_cmd.u.monitor.actions[0].kind == MACT_SCALE);
-	CHECK(fractional_scale_cmd.u.monitor.actions[0].scale == 1.25);
+	CHECK(fractional_scale_cmd.u.monitor.actions[0].d1 == 1.25);
 	char *small_scale[] = {"monitor", "--scale", "0.25"};
 	struct ipc_command small_scale_cmd;
 	CHECK(!parse(small_scale, 3, &small_scale_cmd));
@@ -346,7 +346,7 @@ static void test_workspace_activate(void) {
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.subject == SUBJ_WORKSPACE);
 	CHECK(cmd.u.workspace.action_count == 1);
-	CHECK(strcmp(cmd.u.workspace.actions[0].workspace_name, "1") == 0);
+	CHECK(strcmp(cmd.u.workspace.actions[0].str, "1") == 0);
 }
 
 static void test_workspace_unknown_flag(void) {
