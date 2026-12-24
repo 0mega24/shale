@@ -33,6 +33,7 @@ shale_lib_sources = files(
   'config/lua_commands.c',
   'config/lua_errors.c',
   'config/lua_hooks.c',
+  'config/lua_layout.c',
   'config/lua_load.c',
   'config/lua_modules.c',
   'config/lua_monitor.c',

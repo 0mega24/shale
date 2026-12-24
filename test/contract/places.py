@@ -82,6 +82,50 @@ PLACES = [
      'node b -t tiled; node b -w home; tree a|b'),
 ]
 
+# layout.span: `home` has a part on each monitor, and the others are on one.
+SPANS = ('workspace("home", {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"}, {"HEADLESS-3", "HEADLESS-1"}) workspace("far", {"HEADLESS-1"}) '
+         'workspace("side", {"HEADLESS-2"}) config_for("home", "layout.span", true)')
+SPAN = [
+    ('a new window takes an empty monitor', f'open a; lies a home 0,0; {HERE}; open b; lies b home 1280,0; focus b; {THERE}; open c; lies c home 2560,0; '
+     'focus c; open d; lies d home 3200,0; focus d; node a -f; open e; lies e home 640,0; focus e; node b -c; gone b; lies e home 640,0; '
+     'node e -f; open g; lies g home 1280,0'),
+    ('the nearest one in the order of the line, and the later one of two', 'ipc monitor -f HEADLESS-3; open a; lies a home 2560,0; open b; lies b home 1280,0; '
+     'node a -c; gone a; node b -f; open c; lies c home 2560,0'),
+    ('the pointer goes along', 'ipc config pointer_follows_focus true; open a; open b pointer; lies b home 1280,0; focus b; node a -f; node b -f; focus b; '
+     'ipc config focus_follows_pointer true; pointer_by 5 5; focus b'),
+    ('not while the monitor with the focus has no tile', 'ipc rule -a f state=floating; open f; open a; lies a home 0,0; open g; lies g home 1280,0'),
+    ('a floating window and a dialog stay, and take no monitor', 'ipc rule -a f state=floating; open a; open f; lies f home 320,144; tell a open d fixed; '
+     'at d 1/home; node f -m HEADLESS-2; node a -f; open b; lies b home 1280,0'),
+    ('a rule decides', 'ipc rule -a m monitor=HEADLESS-1; ipc rule -a n monitor=HEADLESS-3; ipc rule -a w workspace=far; open a; open m; lies m home 640,0; focus m; '
+     'open n; lies n home 2560,0; focus m; open w; on far w; focus m'),
+    ('the place that the user chose', 'open a; node -p west; open b; tree b|a; node b -c; gone b; node -i; open c; tree a|c'),
+    ('a monitor that shows another workspace is not empty', f'open a; ipc subspace -f side; {THERE}; node a -f; open b; lies b home 2560,0'),
+    ('the last monitor goes and comes back', 'open a; open b; open c; monitors SIGHUP 2; lies c home 640,0; node a -f; open d; lies d home 0,360; '
+     'monitors SIGUSR2 3; lies a home 0,0; lies d home 0,360; lies b home 1280,0; lies c home 2560,0'),
+    ('a window opens while the monitor is away', 'open a; monitors SIGHUP 2; open b; lies b home 1280,0; open c; lies c home 1920,0; node a -f; open d; '
+     'lies d home 640,0; monitors SIGUSR2 3; lies d home 640,0; open e; lies e home 2560,0; focus e'),
+    ('a mirror and a monitor that is off', 'open a; ipc monitor HEADLESS-2 --mirror HEADLESS-1; ipc monitor HEADLESS-3 --enabled false; open b; lies b home 640,0; '
+     'ipc monitor HEADLESS-3 --enabled true; open c; lies c home 1280,0'),
+    ('while the session is locked', 'open a; start l; tell l lock; open b; tell l unlock; lies b home 640,0'),
+    ('the focus goes over the bezel', 'open a; open b; node -f west; focus a; refused no_matching_node_to_focus node -f east.local; node -f east; focus b; '
+     'node b -c; gone b; ipc subspace -f side; open s; node a -f; refused no_matching_node_to_focus node -f east'),
+    ('a layout and a balance are for all monitors', 'open a; open b; open c; open d; node c -r 0.7; lies d home 3456,0; node a -f; node -B; lies d home 3200,0; '
+     'refused node_is_in_no_split node -E; ipc subspace -l monocle; layouts monocle monocle monocle; ipc subspace -l next; layouts tiled tiled tiled'),
+    ('off', 'ipc config -w home layout.span false; open a; open b; tree a|b'),
+]
+
+# A new window takes the focus whatever is in front, with and without layout.span.
+BOTH = 'workspace("home", {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"})'
+FRONT = [
+    ('two parts side by side', 'open a; ipc monitor -f HEADLESS-2; open b; monitors SIGHUP 1; node a -f; open c; focus c; tree a/c; node b -f; '
+     'open d; focus d; tree b/d'),
+    ('a scratchpad window in front', 'open a; open p; node p -f; ipc scratchpad move S; ipc scratchpad toggle S; seen p; focus -; open b; focus b'),
+    ('the Overview is open', 'open a; ipc overview open; open b; ipc overview close; focus b'),
+    ('a locked session', 'open a; start l; tell l lock; open b; tell l unlock; focus b'),
+    ('only a floating window, and no monitor', 'open f; node f -t floating; monitors SIGHUP 1; monitors SIGHUP 0; open n; lies n home away; focus -; '
+     'monitors SIGUSR2 1; focus n'),
+]
+
 NEW = ' workspace("new", {"any"})'
 UNOPENED = [('a window goes to a subspace that nobody opened, while no monitor is here', 'open a; monitors SIGHUP 0; node a -w new; '
              'lies a new away; monitors SIGUSR2 1; ipc subspace -f new; lies a new 0,0; focus a')]
@@ -104,7 +148,8 @@ GUESTS = [
 
 
 if __name__ == '__main__':
-    check([(LINES + SIDE, '3', PLACES), (LINES + NEW, '1', UNOPENED), ('', '2', GUESTS),
+    check([(LINES + SIDE, '3', PLACES), (SPANS, '3', SPAN), (BOTH, '2', FRONT),
+           (BOTH + ' config("layout.span", true)', '2', [(f'{what}, spans', steps) for what, steps in FRONT]), (LINES + NEW, '1', UNOPENED), ('', '2', GUESTS),
            ('', '3', [(f'{JOINS}: of three', f'{GUEST.format(3, 2, 2)}; monitors SIGHUP 1; {AWAY.format(2, 1)}')]),
            (MAIL, '2', [(f'{JOINS}: by a line', f'{GUEST.format(2, 1, "mail")}; {AWAY.format("mail", "home")}')]),
            (GUESTS_ONLY, '2', [(f'{JOINS}, and that has only guests', 'ipc monitor -f HEADLESS-2; open m; monitors SIGHUP 1; ipc subspace -f other; '

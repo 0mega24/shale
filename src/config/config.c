@@ -142,13 +142,14 @@ static const struct default_kv defaults[] = {
     {"overview.selection_color", "#5CC4C4FF", CONFIG_COLOR},
     {"overview.selection_width", "4", CONFIG_INT},
     {"preview.max_fps", "30", CONFIG_INT},
-    {"layout.mode", "tiled", CONFIG_CHOICE},
+    {"layout.mode", "tiled", CONFIG_STRING}, /* also the name in a layout() */
     {"scroll.width", "0.5", CONFIG_DOUBLE},
     {"scroll.widths", "1/3 1/2 2/3 1", CONFIG_WIDTHS},
     {"layout.min_window_width", "80", CONFIG_INT},
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
     {"layout.min_window_height_ratio", "0.10", CONFIG_DOUBLE},
+    {"layout.span", "false", CONFIG_BOOL},
     {"session.vt_switching", "true", CONFIG_BOOL},
     {"focus_follows_pointer", "false", CONFIG_BOOL},
     {"pointer_follows_focus", "false", CONFIG_BOOL},
@@ -205,7 +206,6 @@ static const struct choice {
 } choices[] = {
     {"input.accel_profile", "adaptive flat"},
     {"zoom.follow", "edge center"},
-    {"layout.mode", "tiled monocle scroll"},
     {"input.scroll_method", "none two_finger edge on_button_down"},
     {"input.click_method", "none button_areas clickfinger"},
     {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */

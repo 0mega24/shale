@@ -129,6 +129,21 @@ static struct shale_toplevel *front_window(const struct shale_server *server,
 	return plain && front != NULL && shale_placement_is_scratch(front) ? front : NULL;
 }
 
+/* The split of the node, or each part of a workspace that spans its monitors. */
+static bool balance_node(struct shale_server *server, struct shale_part target) {
+	struct shale_model *model = &server->model;
+	shale_id d = shale_part_subspace(server, target);
+	if (d == 0 || !shale_subspace_find(model, d)->settings.spans) {
+		return shale_node_balance(model, target.id);
+	}
+	bool in_split = false;
+	shale_for_each(struct shale_subspace, part, &model->subspaces) {
+		in_split |= shale_subspace_spans_to(model, d, part->id) &&
+			    shale_node_balance(model, part->root);
+	}
+	return in_split;
+}
+
 static struct ipc_response run_node_actions(struct shale_server *server,
 					    const struct ipc_node_command *cmd, bool *moved_any) {
 	struct shale_part target = ipc_selector_resolve_part(server, &cmd->target);
@@ -465,12 +480,12 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			bool in_split =
 			    act->kind == NACT_EQUALIZE ? shale_node_equalize(model, target.id)
 			    : act->kind == NACT_BALANCE
-				? shale_node_balance(model, target.id)
+				? balance_node(server, target)
 				: shale_node_flip(model, target.id, (enum shale_axis)act->ivalue);
 			if (!in_split) {
 				return resp_err("node is in no split");
 			}
-			shale_tree_relayout_part(server, target);
+			shale_tree_relayout(server);
 			break;
 		}
 		case NACT_CIRCULATE: {
@@ -570,21 +585,32 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 		}
 		case SACT_LAYOUT: {
 			/* next and prev: between monocle and the layout of the config. */
+			const struct shale_subspace_settings *config =
+			    &shale_subspace_find(&server->model, target)->settings;
+			const char *function = act->str;
 			int layout = SHALE_LAYOUT_MONOCLE;
-			if (shale_subspace_is_monocle(server, target)) {
-				layout = SHALE_LAYOUT_TREE;
-				ipc_value_of(
-				    ipc_layouts,
-				    shale_config_get_for_subspace(server, target, "layout.mode"),
-				    &layout);
+			bool steps = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
+			if (steps && shale_subspace_is_monocle(server, target)) {
+				function = config->function;
+				layout = (int)config->layout;
 				layout =
 				    layout != SHALE_LAYOUT_MONOCLE ? layout : SHALE_LAYOUT_TREE;
+			} else if (!steps && !ipc_value_of(ipc_layouts, act->str, &layout)) {
+				layout = SHALE_LAYOUT_FUNCTION;
 			}
-			ipc_value_of(ipc_layouts, act->str, &layout);
-			shale_subspace_set_layout(&server->model, target,
-						  (enum shale_subspace_layout)layout);
+			if (layout == SHALE_LAYOUT_FUNCTION &&
+			    !shale_lua_has_layout(server, function)) {
+				return resp_err("no layout '%s'", function);
+			}
+			shale_for_each(struct shale_subspace, part, &server->model.subspaces) {
+				if (shale_subspace_spans_to(&server->model, target, part->id)) {
+					shale_subspace_set_layout(
+					    &server->model, part->id,
+					    (enum shale_subspace_layout)layout, function);
+				}
+			}
 			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
-			shale_tree_relayout_monitor(server, shale_subspace_monitor(server, target));
+			shale_tree_relayout(server);
 			break;
 		}
 		case SACT_ADD_VOID: {
@@ -1043,6 +1069,12 @@ static struct ipc_response exec_config(struct shale_server *server,
 					sizeof(err))) {
 			return resp_err("%s", err);
 		}
+		int built_in;
+		if (strcmp(cmd->key, "layout.mode") == 0 &&
+		    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
+		    !shale_lua_has_layout(server, cmd->value)) {
+			return resp_err("no layout '%s'", cmd->value);
+		}
 		if (cmd->has_scope) {
 			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
 				return resp_err("xwayland.enabled cannot be scoped");
@@ -1056,9 +1088,8 @@ static struct ipc_response exec_config(struct shale_server *server,
 			}
 			if (scope_m != 0) {
 				shale_tree_relayout_monitor(server, scope_m);
-			} else if (scope_d != 0 && shale_subspace_monitor(server, scope_d) != 0) {
-				shale_tree_relayout_monitor(
-				    server, shale_subspace_monitor(server, scope_d));
+			} else {
+				shale_tree_relayout(server); /* a workspace can be on several */
 			}
 			if (strncmp(cmd->key, "underscan.", 10) == 0) {
 				shale_layer_configure_all(server);

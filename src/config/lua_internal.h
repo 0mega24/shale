@@ -43,6 +43,15 @@ struct lua_pending_command {
 	char name[64];
 };
 
+struct lua_pending_layout {
+	struct wl_list link;
+	int module;
+	int function; /* in the registry of the state */
+	int strikes;  /* how often in a row it was too slow */
+	bool reported;
+	char name[SHALE_NAME_SIZE];
+};
+
 struct shale_lua_pending;
 
 struct lua_pending_timer {
@@ -167,6 +176,8 @@ struct shale_lua_pending {
 	struct wl_list binds;
 	struct wl_list hooks;
 	struct wl_list commands;
+	struct wl_list layouts;
+	struct wl_list answers; /* of the layouts */
 	struct wl_list timers;
 	struct wl_list rules;
 	struct wl_list configs;
@@ -184,6 +195,7 @@ struct shale_lua_pending {
 	uint64_t seen_revision;
 	lua_State *caller; /* that waits for its shale.run(), or NULL */
 	int depth;	   /* of the commands that run */
+	bool arranges;	   /* a layout runs: the model is in the middle of a change */
 	int last_timer;	   /* the number of the newest one */
 	int slow_timers;   /* how many in a row were too slow */
 	bool startup;	   /* no live config to fall back on */
@@ -206,6 +218,7 @@ struct pending_item {
 ASSERT_ITEM(struct lua_pending_bind);
 ASSERT_ITEM(struct lua_pending_hook);
 ASSERT_ITEM(struct lua_pending_command);
+ASSERT_ITEM(struct lua_pending_layout);
 ASSERT_ITEM(struct lua_pending_timer);
 ASSERT_ITEM(struct lua_pending_rule);
 ASSERT_ITEM(struct lua_pending_config);
@@ -245,6 +258,9 @@ struct shale_lua_running {
 	struct shale_lua_limit limit;
 	struct timespec end;
 };
+/* Processor time: a busy machine does not end a call that is not slow itself. */
+#define SHALE_LUA_CALL_LIMIT                                                                       \
+	((struct shale_lua_limit){CLOCK_THREAD_CPUTIME_ID, 100, "the function exceeded 100 ms"})
 void shale_lua_start_limit(lua_State *L, struct shale_lua_limit limit);
 /* A limit inside another one, which goes on after the second call. */
 struct shale_lua_running shale_lua_push_limit(lua_State *L, struct shale_lua_limit limit);
@@ -262,7 +278,12 @@ int shale_lua_call_run(lua_State *L);
 int shale_lua_call_spawn(lua_State *L);
 
 /* lua_commands.c */
+/* The first argument of the call: a word for shalec. */
+const char *shale_lua_check_name(lua_State *L, const char *call);
 int shale_lua_call_command(lua_State *L);
+
+/* lua_layout.c */
+int shale_lua_call_layout(lua_State *L);
 
 /* lua_hooks.c */
 int shale_lua_call_on(lua_State *L);
@@ -328,6 +349,8 @@ int shale_lua_call_workspace(lua_State *L);
 int shale_lua_call_each(lua_State *L);
 /* Not an error: it can be a port, or a monitor that comes later. */
 void shale_lua_warn_unknown_monitors(const struct shale_lua_pending *pending);
+/* A layout.mode that is no layout is an error, and its line does not count. */
+void shale_lua_check_layouts(struct shale_lua_pending *pending);
 int shale_lua_call_monitors(lua_State *L);
 
 /* lua_timers.c */

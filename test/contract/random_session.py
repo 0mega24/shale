@@ -30,6 +30,8 @@ MAX_WINDOWS = 7
 SHIMS = [os.environ[name] for name in ('FAKE_EDID_SO', 'FAKE_INPUT_SO') if name in os.environ]
 # A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md).
 CELLS = SEED % 2 == 0
+# A new window takes an empty monitor of its workspace.
+SPANS = SEED % 2 == 1
 # The name of a window starts with its kind, and the rule goes by the name.
 RULES = {
     'plain': {},
@@ -52,7 +54,7 @@ def lua(value):
 
 CONFIG = '''config{["gestures.follow"] = true, ["border.fade_ms"] = 60, focused_border_color = "#5CC4C4,#C678DD,45deg",
   marked_border_color = "#FFFFFF", floating_border_color = "#E5C07B"}
-''' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
+''' + f'config("layout.span", {str(SPANS).lower()})\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
@@ -63,6 +65,20 @@ MOVES = SEED % 3 == 0
 if MOVES:
     CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "scroll"}'
 CONFIG += '''
+-- The first window at the left, the others beside it. Now and then it fails.
+layout("stack", function(area, windows)
+    if #windows % 8 == 7 then error("seven") end
+    if #windows == 1 then return {area} end
+    local width, y, total, boxes = math.floor(area.width * windows[1].share_x / (windows[1].share_x + windows[2].share_x)), 0, 0, {}
+    boxes[1] = {x = 0, y = 0, width = width, height = area.height}
+    for i = 2, #windows do total = total + windows[i].share_y end
+    for i = 2, #windows do
+        local height = area.height * windows[i].share_y / total
+        boxes[i] = {x = width, y = y, width = area.width - width, height = height}
+        y = y + height
+    end
+    return boxes
+end)
 command("hide", function(args)
     shale.run("node", args[1], "-g", "hidden")
     return shale.get("window")[tonumber(args[1])].app_id
@@ -293,8 +309,14 @@ class Walk:
         if not self.windows[name].in_scratchpad and str(self.here) in self.stream.subspaces:
             self.session.wait(lambda: name in self.ids(), f'{name} to open')
             at = next(w['subspace']['id'] for w in self.listed() if w['app_id'] == name)
-            assert at == self.here, f'{name} is on subspace {at}, and the focus was on {self.here}'
+            assert at == self.here or SPANS and self.is_alone(name, at), f'{name} is on subspace {at}, and the focus was on {self.here}'
         return name
+
+    def is_alone(self, name, at):
+        """The only tile of a monitor that shows the same workspace."""
+        part, here = (self.stream.subspaces[str(id)] for id in (at, self.here))
+        tiles = [w['app_id'] for w in self.listed() if w['state'] == 'tiled' and w['visible'] and w['monitor']['id'] == part['monitor']]
+        return part['workspace'] == here['workspace'] and part['monitor'] != here['monitor'] and set(tiles) <= {name}
 
     def open_away(self):
         """All monitors go, and the last one shows any subspace then, often a guest. A window opens, and all come back."""
@@ -530,7 +552,7 @@ class Walk:
 
     def subspaces(self):
         a, b = self.subspace(), self.subspace()
-        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'scroll', 'tiled']))])
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'stack', 'tiled']))])
         self.try_ipc('subspace', *command)
         return command
 

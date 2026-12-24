@@ -37,8 +37,12 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
   Drag a window to another workspace, search, and use the bar above it.
+- `layout.span`, for one workspace or for all: a new window takes an empty monitor of the workspace, the focus goes over to its
+  next monitor, and a balance or a layout is for all of them.
 - The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
   monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
+- `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
+  and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
@@ -105,6 +109,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   that had taken its old place, and `next`, `prev` and monocle counted from there.
 - A preselected space that you chose is still chosen after a swap of two subspaces, and a new one is not chosen because
   an older one of the same window was. A split of a space that is too small for it leaves the space as it was.
+- `shalec config -w WORKSPACE KEY VALUE` changes each monitor that shows the workspace at once, not only one.
 - A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.

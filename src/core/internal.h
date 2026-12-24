@@ -129,6 +129,8 @@ bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *w
 /* It can be split and swapped: it is empty, or its window is tiled. */
 bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
 struct shale_subspace *shale_node_find_subspace(const struct shale_model *model, shale_id id);
+/* The first empty cell in or below this node that waits for a window, or 0. */
+shale_id shale_node_find_waiting(const struct shale_model *model, shale_id id);
 /* The whole tree of a subspace goes beside the tree of another one. False: the table is full. */
 bool shale_node_merge(struct shale_model *model, struct shale_subspace *from,
 		      struct shale_subspace *to);
@@ -163,5 +165,21 @@ void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subs
 shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward);
 /* Moves the right side of a column. */
 bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta);
+
+/* Function. The tree gave the windows their boxes before, and these take their place. False: they
+ * stay, as there is no answer, or a box is below the minimum. */
+bool shale_function_place(const struct shale_model *model, const struct shale_subspace *subspace,
+			  struct shale_arrangement *result);
+/* Whether a window can open beside a cell: the function makes room for it, or each one would be too
+ * small, or this is for the tree to say. */
+enum shale_room { SHALE_ROOM_YES, SHALE_ROOM_NO, SHALE_ROOM_AS_TREE };
+enum shale_room shale_function_find_room(const struct shale_model *model,
+					 const struct shale_subspace *subspace, shale_id window,
+					 shale_id beside);
+/* As shale_node_find_edge and shale_node_move_edge. */
+shale_id shale_function_find_edge(const struct shale_model *model, shale_id cell,
+				  enum shale_direction side);
+bool shale_function_move_edge(struct shale_model *model, struct shale_subspace *subspace,
+			      shale_id cell, bool stacked, int delta);
 
 #endif

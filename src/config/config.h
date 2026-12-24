@@ -138,6 +138,13 @@ void shale_lua_run_hooks(struct shale_server *server, bool call);
 void shale_lua_run_exit(struct shale_server *server); /* on("exit"), while the windows are there */
 bool shale_lua_has_hook(struct shale_server *server, unsigned int kinds); /* shale_events_kind */
 
+/* lua_layout.c */
+bool shale_lua_has_layout(const struct shale_server *server, const char *name);
+/* For the model; `config` is the one whose functions it calls. An answer that is no good is an
+ * error of the config, once for each function. */
+bool shale_lua_arrange(void *config, const struct shale_layout_question *question,
+		       struct shale_box *boxes);
+
 /* lua_load.c */
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);

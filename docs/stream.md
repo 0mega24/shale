@@ -120,7 +120,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `workspace` | the one that it is a part of. Each workspace has at least one, also when no monitor of its lists is there. One with only `each("external")` comes with the first external monitor |
 | `monitor` | `null` while it is parked |
 | `order` | its place on its monitor, from 0 |
-| `layout` | `tiled`, `monocle` or `scroll` |
+| `layout` | `tiled`, `monocle`, `scroll`, or the name of a [`layout()`](configuration-and-features.md#layouts). While that one has no answer, the windows are tiled and the name stays |
 | `shown` | its monitor shows it now. A connected monitor shows one, or more of one workspace side by side, or none when it is blank |
 
 | Window | |

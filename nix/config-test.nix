@@ -52,6 +52,7 @@ let
       focused_border_color = "#112233,#445566cc,45deg";
       sticky_border_color = "";
       keyboard.layout = "us";
+      layout.mode = "first";
       monitor.primary = [
         "desk"
         "laptop"
@@ -139,6 +140,7 @@ let
       }
     ];
     commands.gap = "shale.run('config', 'window_gap', args[1])";
+    layouts.first = "return #windows == 1 and { area } or nil";
     autostart = [ "latticectl start" ];
     idle = [
       {

@@ -255,13 +255,85 @@ shale_id shale_subspace_find_last(const struct shale_model *model, shale_id focu
 	return last;
 }
 
-bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
-			       enum shale_subspace_layout layout) {
-	struct shale_subspace *subspace = shale_subspace_find(model, id);
-	if (subspace == NULL || subspace->layout == layout) {
+bool shale_subspace_spans_to(const struct shale_model *model, shale_id from, shale_id to) {
+	const struct shale_subspace *a = shale_subspace_find(model, from);
+	const struct shale_subspace *b = shale_subspace_find(model, to);
+	return a != NULL && b != NULL &&
+	       (a == b || (a->settings.spans && a->workspace == b->workspace));
+}
+
+/* Also an empty cell counts: the user made it. */
+static bool has_tile(const struct shale_model *model, shale_id monitor) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		const struct shale_subspace_place *place =
+		    &model->now.subspaces[shale_id_row(subspace->id)];
+		if (place->monitor == monitor && place->visible && subspace->root != 0 &&
+		    model->now.nodes[shale_id_row(subspace->root)].cells > 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* The next window goes to a cell or a space that the user made for it. */
+static bool has_chosen_place(const struct shale_model *model,
+			     const struct shale_subspace *subspace) {
+	const struct shale_node *cell =
+	    shale_node_find(model, shale_subspace_find_chosen(model, subspace->id).node);
+	return (cell != NULL && (cell->window == 0 || cell->preselected)) ||
+	       shale_node_find_waiting(model, subspace->root) != 0;
+}
+
+shale_id shale_subspace_find_for_tile(const struct shale_model *model, shale_id id,
+				      shale_seen_fn is_seen, const void *data) {
+	const struct shale_subspace *from = shale_subspace_find(model, id), *best = NULL;
+	if (from == NULL || !from->settings.spans || has_chosen_place(model, from) ||
+	    !has_tile(model, model->now.subspaces[shale_id_row(id)].monitor)) {
+		return id;
+	}
+	int64_t nearest = 0;
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		const struct shale_subspace_place *place =
+		    &model->now.subspaces[shale_id_row(subspace->id)];
+		const struct shale_monitor_place *monitor =
+		    &model->now.monitors[shale_id_row(place->monitor)];
+		if (subspace->workspace != from->workspace || !place->visible ||
+		    monitor->subspace != subspace->id || monitor->cover != 0 ||
+		    has_tile(model, place->monitor) || !is_seen(data, place->monitor)) {
+			continue;
+		}
+		/* Of two at the same distance it is the later one. */
+		int64_t steps = (int64_t)subspace->order - from->order;
+		int64_t distance = steps > 0 ? 2 * steps - 1 : -2 * steps;
+		if (best == NULL || distance < nearest) {
+			best = subspace;
+			nearest = distance;
+		}
+	}
+	return best != NULL ? best->id : id;
+}
+
+/* The shares are for one function, and wait for it while the subspace has another layout. */
+static bool take_layout(struct shale_subspace *subspace, enum shale_subspace_layout layout,
+			const char *function) {
+	bool other = layout == SHALE_LAYOUT_FUNCTION && strcmp(subspace->function, function) != 0;
+	if (subspace->layout == layout && !other) {
 		return false;
 	}
 	subspace->layout = layout;
+	if (other) {
+		shale_text_copy(subspace->function, sizeof(subspace->function), function);
+		memset(subspace->shares, 0, sizeof(subspace->shares));
+	}
+	return true;
+}
+
+bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
+			       enum shale_subspace_layout layout, const char *function) {
+	struct shale_subspace *subspace = shale_subspace_find(model, id);
+	if (subspace == NULL || !take_layout(subspace, layout, function != NULL ? function : "")) {
+		return false;
+	}
 	shale_model_update(model);
 	return true;
 }
@@ -277,10 +349,13 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	    now->min_width_ratio == settings.min_width_ratio &&
 	    now->min_height_ratio == settings.min_height_ratio &&
 	    now->column_width == settings.column_width && now->row_inset == settings.row_inset &&
-	    now->layout == settings.layout) {
+	    now->layout == settings.layout && strcmp(now->function, settings.function) == 0 &&
+	    now->spans == settings.spans) {
 		return false;
 	}
-	subspace->layout = now->layout != settings.layout ? settings.layout : subspace->layout;
+	if (now->layout != settings.layout || strcmp(now->function, settings.function) != 0) {
+		take_layout(subspace, settings.layout, settings.function);
+	}
 	subspace->settings = settings;
 	shale_model_update(model);
 	return true;

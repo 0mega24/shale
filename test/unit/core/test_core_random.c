@@ -23,8 +23,9 @@ static unsigned seed;
 static int step;
 static uint64_t random_state;
 static long round_trips, shared_monitors, parked_windows, empty_cells, preselected_empty_cells;
-static long unlisted_only, guests, wide_rows, cut_columns;
+static long unlisted_only, guests, wide_rows, cut_columns, arranged, refused, edges_moved;
 static int most_children;
+static const char *const functions[] = {"columns", "stack"};
 
 static _Noreturn void fail(const char *rule, int line) {
 	printf("FAIL line %d: %s\n  seed %u, step %d: test_core_random %d %u\n", line, rule, seed,
@@ -71,6 +72,40 @@ static bool centre_inside(struct shale_box inner, struct shale_box outer) {
 static bool overlap(struct shale_box a, struct shale_box b) {
 	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
 	       b.y < a.y + a.height;
+}
+
+/* The layouts of the test. `stack` has the first window at the left and the others beside it, and
+ * `columns` has them side by side. Now and then there is no answer. */
+static bool arrange(void *data, const struct shale_layout_question *question,
+		    struct shale_box *boxes) {
+	(void)data;
+	bool stack = strcmp(question->function, "stack") == 0;
+	int count = question->count, first = stack && count > 1 ? 1 : 0, start = 0;
+	double total = 0, done = 0;
+	CHECK(count > 0 && question->width > 0 && question->height > 0);
+	if (count % 8 == 7) {
+		refused++;
+		return false;
+	}
+	if (first == 1) {
+		double one = question->tiles[0].shares[0], other = question->tiles[1].shares[0];
+		start = (int)lround(question->width * one / (one + other));
+		boxes[0] = (struct shale_box){0, 0, start, question->height};
+	}
+	for (int i = first; i < count; i++) {
+		CHECK(question->tiles[i].shares[0] > 0 && question->tiles[i].shares[1] > 0);
+		total += question->tiles[i].shares[stack];
+	}
+	int extent = stack ? question->height : question->width;
+	for (int i = first; i < count; i++) {
+		int from = (int)lround(extent * done / total);
+		done += question->tiles[i].shares[stack];
+		int size = (int)lround(extent * done / total) - from;
+		boxes[i] = stack ? (struct shale_box){start, from, question->width - start, size}
+				 : (struct shale_box){from, 0, size, question->height};
+	}
+	arranged++;
+	return true;
 }
 
 /* Returns the number of cells in or below the node, and counts the splits. */
@@ -299,9 +334,11 @@ static shale_id check_parts(const struct shale_model *model, shale_id subspace,
 	struct shale_part child;
 	double share = 0, shares = 0;
 	int count = 0;
+	bool boxes_of_tree = !model->now.subspaces[shale_id_row(subspace)].arranged;
 	for (; (child = shale_part_find_child(model, part, count, &share)).id != 0; count++) {
 		shares += share;
-		CHECK(inside(shale_part_box(model, child), shale_part_box(model, part)));
+		CHECK(!boxes_of_tree ||
+		      inside(shale_part_box(model, child), shale_part_box(model, part)));
 		last = check_parts(model, subspace, child, last);
 	}
 	CHECK(count >= 2 && shares < 1 + 1e-6); /* less beside a fullscreen window */
@@ -525,6 +562,7 @@ static void add_line(const char *key, const char *first, const char *second, boo
 static void setup(struct shale_model *model, bool laptop) {
 	static char keys[10][4][4];
 	shale_model_init(model);
+	model->arrange = arrange;
 	if (laptop) {
 		add_monitor(model, "laptop", (struct shale_box){1280, 0, 1920, 1200});
 		add_monitor(model, "primary", (struct shale_box){3200, 0, 3840, 2160});
@@ -559,6 +597,12 @@ static void setup(struct shale_model *model, bool laptop) {
 	}
 	CHECK(shale_model_configure(model, config.lines, config.count));
 	CHECK(shale_workspace_show(model, pick(&model->workspaces)));
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		if (seed % 4 > 1) {
+			shale_subspace_set_layout(model, subspace->id, SHALE_LAYOUT_FUNCTION,
+						  functions[seed % 4 - 2]);
+		}
+	}
 }
 
 static int window_count(const struct shale_model *model) {
@@ -623,7 +667,8 @@ static void change_cell(struct shale_model *model) {
 		    model, subspace,
 		    (struct shale_subspace_settings){
 			below(200), below(200), below(40) / 100.0, below(40) / 100.0,
-			below(101) / 100.0, below(30) - 10, (enum shale_subspace_layout)below(3)});
+			below(101) / 100.0, below(30) - 10, (enum shale_subspace_layout)below(4),
+			"stack", below(2) == 0});
 		break;
 	case 11:
 		check_next_box(model, subspace);
@@ -723,9 +768,11 @@ static void check_layout_and_back(struct shale_model *model, shale_id subspace,
 	uint32_t count = model->now.window_count;
 	CHECK(count <= WINDOWS_MAX * 2);
 	memcpy(was, model->now.windows, count * sizeof(was[0]));
-	bool changed = shale_subspace_set_layout(model, subspace, other);
+	const char *function = shale_subspace_find(model, subspace)->function;
+	function = function[0] != '\0' ? function : functions[0];
+	bool changed = shale_subspace_set_layout(model, subspace, other, function);
 	check_model(model);
-	CHECK(shale_subspace_set_layout(model, subspace, layout) == changed);
+	CHECK(shale_subspace_set_layout(model, subspace, layout, function) == changed);
 	CHECK(memcmp(was, model->now.windows, count * sizeof(was[0])) == 0);
 }
 
@@ -758,11 +805,11 @@ static void change_subspace(struct shale_model *model, shale_id window) {
 	switch (below(12)) {
 	case 6:
 	case 7:
-		shale_subspace_set_layout(model, subspace->id,
-					  (enum shale_subspace_layout)below(3));
+		shale_subspace_set_layout(model, subspace->id, (enum shale_subspace_layout)below(4),
+					  functions[below(2)]);
 		break;
 	case 8:
-		check_layout_and_back(model, subspace->id, (enum shale_subspace_layout)below(3));
+		check_layout_and_back(model, subspace->id, (enum shale_subspace_layout)below(4));
 		break;
 	case 9:
 		check_open_behind(model, window);
@@ -789,6 +836,27 @@ static void change_subspace(struct shale_model *model, shale_id window) {
 	default:
 		shale_subspace_swap(model, subspace->id, pick(&model->subspaces));
 		break;
+	}
+}
+
+/* The edge goes where the pointer is, or stops at the smallest window, also in a layout of a
+ * function. Only that layout has the same edge for more than two windows. */
+static void move_edge(struct shale_model *model, shale_id window, enum shale_direction side) {
+	bool stacked = side == SHALE_NORTH || side == SHALE_SOUTH;
+	shale_id subspace = shale_window_find(model, window)->subspace;
+	shale_id edge = shale_node_find_edge(model, window, side, 0);
+	int delta = below(800) - 400;
+	bool by_function = model->now.subspaces[shale_id_row(subspace)].arranged;
+	int was = edge != 0 ? shale_node_edge(model, edge, stacked) : 0;
+	CHECK(!shale_node_move_edge(model, edge, !stacked, delta) || by_function);
+	bool moves = shale_node_move_edge(model, edge, stacked, delta);
+	CHECK(edge != 0 || !moves);
+	if (edge != 0 && by_function) {
+		int moved = shale_node_edge(model, edge, stacked) - was;
+		CHECK(model->now.subspaces[shale_id_row(subspace)].arranged);
+		CHECK((moved != 0) == moves && abs(moved) <= abs(delta) + 1);
+		CHECK(!moves || (moved > 0) == (delta > 0));
+		edges_moved += moves;
 	}
 }
 
@@ -823,11 +891,9 @@ static void change_window(struct shale_model *model, shale_id window) {
 		break;
 	case 5:
 	case 6:
-		shale_node_move_edge(model,
-				     shale_node_find_edge(model,
-							  shale_window_find(model, window)->node,
-							  direction, 0),
-				     below(800) - 400);
+		for (int side = 0; side < 4; side++) {
+			move_edge(model, window, (enum shale_direction)side);
+		}
 		break;
 	case 7:
 		shale_window_move_next_to(model, window, pick(&model->nodes));
@@ -978,9 +1044,10 @@ int main(int argc, char **argv) {
 	printf("ok: %ld steps, %ld unplug and replug round trips, %ld shared monitors, %ld parked "
 	       "windows, %ld empty cells, %ld of them with a preselection, %ld times only unlisted "
 	       "monitors, %ld subspaces opened on one, a split of %d, %ld rows wider than the "
-	       "subspace, %ld columns cut at its side\n",
+	       "subspace, %ld columns cut at its side, %ld answers of a layout function and %ld "
+	       "without one, %ld edges moved there\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
 	       preselected_empty_cells, unlisted_only, guests, most_children, wide_rows,
-	       cut_columns);
+	       cut_columns, arranged, refused, edges_moved);
 	return 0;
 }

@@ -225,6 +225,11 @@ its space back.
 are as ever. A subspace keeps one column and the place of its left side, and core moves the row from there as far as the
 window with the newest focus needs. So a change of the layout, an unplug or a move loses nothing.
 
+**A layout of the config.** For a `layout()` the tree has the order of the windows, and `core/function.c` asks a function pointer
+for their boxes, in the middle of the calculation. Core knows no Lua: `config/lua_layout.c` runs the function, checks the answer and
+keeps the last two of each subspace, so that the same question costs no call. Core keeps the shares that a resize made, by place.
+Without a good answer, or with a box below the minimum size, the boxes of the tree stay.
+
 **Parts.** What the user sees of a tree is a `shale_part`: a tiled window, an empty cell, a preselected space or a split.
 Queries, selectors and commands name one by its id. A window has the id of the window, not that of its cell, so it keeps
 it on each move. The others have the id of their node. A preselected space is no cell in core: the space and the split

@@ -527,14 +527,8 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 			}
 			i++;
 		} else if (flag_is(a, "-l", "--layout")) {
-			if (!take_arg(argc, &i, "-l requires tiled|monocle|scroll|next|prev", err,
-				      errlen)) {
-				return false;
-			}
-			int layout;
-			if (!ipc_value_of(ipc_layouts, argv[i], &layout) &&
-			    strcmp(argv[i], "next") != 0 && strcmp(argv[i], "prev") != 0) {
-				snprintf(err, errlen, "invalid layout '%s'", argv[i]);
+			if (!take_arg(argc, &i, "-l requires tiled|monocle|scroll|NAME|next|prev",
+				      err, errlen)) {
 				return false;
 			}
 			act->kind = SACT_LAYOUT;

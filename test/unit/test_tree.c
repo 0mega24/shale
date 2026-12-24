@@ -81,7 +81,7 @@ static struct shale_feedback *find_feedback(struct shale_server *server, shale_i
 
 static void set_monocle(struct shale_server *server, bool monocle) {
 	shale_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
-				  monocle ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
+				  monocle ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE, NULL);
 }
 
 /* A server with a scene, effect layers and animation profiles. */

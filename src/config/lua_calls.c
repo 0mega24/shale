@@ -10,7 +10,6 @@
 #include "lua_internal.h"
 
 #define LIMIT_HOOK_COUNT 10000
-#define CALL_LIMIT_MS 100
 
 /* Only one piece of Lua runs at a time: the compositor is single-threaded, and a command that a
  * call runs is inside its limit. A plugin has its own limit inside that of the load. */
@@ -60,11 +59,7 @@ void shale_lua_pop_limit(lua_State *L, const struct shale_lua_running *outer) {
 void shale_lua_start_call(struct shale_lua_pending *config) {
 	config->fatal = false;
 	config->raise = false;
-	/* Processor time: a busy machine does not end a call that is not slow itself. */
-	shale_lua_start_limit(config->L,
-			      (struct shale_lua_limit){.clock = CLOCK_THREAD_CPUTIME_ID,
-						       .ms = CALL_LIMIT_MS,
-						       .error = "the function exceeded 100 ms"});
+	shale_lua_start_limit(config->L, SHALE_LUA_CALL_LIMIT);
 }
 
 bool shale_lua_end_call(struct shale_lua_pending *config, int status, const char *what) {
@@ -107,6 +102,9 @@ struct shale_lua_pending *shale_lua_need_call(lua_State *L, const char *name) {
 	if (!config->loaded) {
 		luaL_error(L, "%s works only in a function that runs after the load, as in bind()",
 			   name);
+	}
+	if (config->arranges) {
+		luaL_error(L, "%s does not work in the function of a layout", name);
 	}
 	return config;
 }

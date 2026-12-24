@@ -198,8 +198,10 @@ config({
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
-    -- `tiled`, `monocle`, `scroll`: The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout)
+    -- `tiled`, `monocle`, `scroll` or a name: The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config
     ["layout.mode"] = "tiled",
+    -- boolean: The monitors of a workspace [are one](#workspaces-and-monitors): a new window takes an empty one
+    ["layout.span"] = false,
 
     -- monitor
     -- list of monitors: Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{"desk", "laptop"}`, and over IPC `"desk; laptop"`. The first connected one is primary. When none is connected, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen

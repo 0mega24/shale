@@ -90,13 +90,13 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`, and one that floated before floats there again. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
-| `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `scroll` the share of a column is its width, and no other column changes; `next` and `prev` take the next larger or smaller one of `scroll.widths`, and are refused in the other layouts. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
+| `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `scroll` the share of a column is its width, and no other column changes; `next` and `prev` take the next larger or smaller one of `scroll.widths`, and are refused in the other layouts. A layout of the config shows no split and refuses both. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole). In the layout `scroll`, `west` and `east` move it along the row: alone in its column it passes the next column, else it gets a column of its own; a floating node moves `move_step` pixels |
-| `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Rejected when the order already holds or no split fits. For a drop on the middle use `-s` |
-| `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `scroll` only the left one does. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
+| `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Rejected when the order already holds, no split fits, or a layout of the config has the target. For a drop on the middle use `-s` |
+| `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `scroll` only the left one does, and in a [layout of the config](configuration-and-features.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
 | `-E`, `--equalize` | | give all children of a split the same share, and so in all splits below it. `.parent` up to the top split takes the whole subspace |
-| `-B`, `--balance` | | give each leaf below a split the same room |
+| `-B`, `--balance` | | give each leaf below a split the same room. With `layout.span` on each monitor of the workspace, for all its leaves |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
@@ -109,8 +109,8 @@ one in hex and one in decimal, and `node` takes both. An empty cell and a presel
 `query -T`; a split has none.
 
 A direction starts at the focused window and uses what is on the monitor. A window that overlaps the focused one on the
-other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
-on the subspace, and `.tiled` leaves floating windows out.
+other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set, or `layout.span` for
+the monitors of the workspace. `.local` keeps it on the subspace, and `.tiled` leaves floating windows out.
 
 A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre, or while
 that is on none, to one that shows a part of it. No command takes it off all outputs. When its
@@ -134,7 +134,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay |
-| `-l`, `--layout` | `tiled\|monocle\|scroll\|next\|prev` | set the subspace's layout mode. `next` and `prev` turn between `monocle` and the one of `layout.mode` |
+| `-l`, `--layout` | `tiled\|monocle\|scroll\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](configuration-and-features.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode`. With `layout.span` for all subspaces of the workspace |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace; refused without room for two |
 
 ### `monitor` — outputs

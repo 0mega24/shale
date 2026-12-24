@@ -214,21 +214,31 @@ static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 }
 
-static shale_id map_monitor(struct shale_toplevel *toplevel) {
+static shale_id map_monitor(struct shale_toplevel *toplevel, bool *by_rule) {
 	char monitor[128];
+	*by_rule = false;
 	if (shale_rule_match_option(toplevel->server, toplevel, "monitor", monitor,
 				    sizeof(monitor))) {
 		shale_id m = shale_ipc_find_monitor(toplevel->server, monitor);
 		if (m != 0) {
+			*by_rule = true;
 			return m;
 		}
 	}
 	return shale_focused_monitor(toplevel->server);
 }
 
+/* Not while the session is locked, and not on a monitor that is dark or goes dark. */
+static bool shows_windows(const void *data, shale_id m) {
+	const struct shale_server *server = data;
+	const struct shale_output *output = shale_monitor_output(server, m);
+	return !server->session_locked && output != NULL && output->wlr_output->enabled &&
+	       !output->power_off_pending;
+}
+
 /* The subspace where the window opens. 0 on a blank monitor. */
-static shale_id map_subspace(struct shale_toplevel *toplevel) {
-	shale_id m = map_monitor(toplevel);
+static shale_id map_subspace(struct shale_toplevel *toplevel, bool *by_rule) {
+	shale_id m = map_monitor(toplevel, by_rule);
 	shale_id dest = shale_monitor_subspace(toplevel->server, m);
 	char subspace[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "workspace", subspace,
@@ -236,7 +246,14 @@ static shale_id map_subspace(struct shale_toplevel *toplevel) {
 		shale_id rule_dest = shale_ipc_find_subspace(toplevel->server, subspace);
 		if (rule_dest != 0) {
 			dest = rule_dest;
+			*by_rule = true;
 		}
+	}
+	if (!*by_rule && !toplevel_is_transient(toplevel) &&
+	    !shale_toplevel_has_fixed_size(toplevel) &&
+	    !shale_rule_match_state(toplevel->server, toplevel, "floating")) {
+		dest = shale_subspace_find_for_tile(&toplevel->server->model, dest, shows_windows,
+						    toplevel->server);
 	}
 	shale_placement_open(toplevel->server, dest);
 	return dest;
@@ -263,7 +280,8 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
-	shale_id d = map_subspace(toplevel);
+	bool by_rule;
+	shale_id d = map_subspace(toplevel, &by_rule);
 	struct wlr_box box = {0};
 	bool border = true;
 	shale_toplevel_rule_bool(server, toplevel, "border", &border);
@@ -306,9 +324,10 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 
 	shale_id mapped_from = shale_focused_subspace(toplevel->server);
-	shale_id dest = map_subspace(toplevel);
+	bool by_rule;
+	shale_id dest = map_subspace(toplevel, &by_rule);
 	if (dest == 0) {
-		shale_id blank = map_monitor(toplevel);
+		shale_id blank = map_monitor(toplevel, &by_rule);
 		dest = shale_placement_open_blank(toplevel->server, blank);
 		if (blank == shale_focused_monitor(toplevel->server)) {
 			mapped_from = dest;
@@ -320,7 +339,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	bool follow = false;
 	bool animate = true;
 	shale_toplevel_rule_bool(toplevel->server, toplevel, "follow", &follow);
-	if (dest != mapped_from) {
+	if (by_rule && dest != mapped_from) {
 		allow_focus = false;
 	}
 	/* A box on a hidden subspace would put a drawn surface on an output. */

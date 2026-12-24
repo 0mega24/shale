@@ -1438,10 +1438,10 @@ static bool run_words(struct world *world, char words[5][16]) {
 					    strtod(words[3], NULL));
 	}
 	if (strcmp(verb, "resize") == 0) {
-		return shale_node_move_edge(model,
-					    shale_node_find_edge(model, cell != 0 ? cell : empty,
-								 direction_of(words[2]), 0),
-					    (int)strtol(words[3], NULL, 10));
+		enum shale_direction side = direction_of(words[2]);
+		return shale_node_move_edge(
+		    model, shale_node_find_edge(model, cell != 0 ? cell : empty, side, 0),
+		    side == SHALE_NORTH || side == SHALE_SOUTH, (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "ratio") == 0) {
 		return shale_node_set_ratio(model, part_named(world, root, words[1]),
@@ -1572,7 +1572,8 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_subspace_set_layout(model, focused,
 						 verb[0] == 'm'	  ? SHALE_LAYOUT_MONOCLE
 						 : verb[0] == 's' ? SHALE_LAYOUT_SCROLL
-								  : SHALE_LAYOUT_TREE);
+								  : SHALE_LAYOUT_TREE,
+						 NULL);
 	}
 	if (strcmp(verb, "hover") == 0) {
 		return shale_window_focus_in_place(model, window);

@@ -14,6 +14,7 @@ LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''config("idle.power_fade_duration_ms", 0)
 config("monitor.primary", {{"HEADLESS-2", "HEADLESS-1"}})
 workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-2"}})
+workspace("both", {{"HEADLESS-1"}}, {{"HEADLESS-2"}}) config("layout.span", true)
 monitor("unknown:unknown:HEADLESS-1", {{pos = {{0, 0}}, scale = {scale}{more}}})
 monitor("unknown:unknown:HEADLESS-2", {{pos = {{4000, 0}}}})
 idle({{{{timeout_ms = {idle}, action = "off"}}}})
@@ -126,6 +127,20 @@ def main():
         session.ipc('monitor', dark, '--scale', '1.25')
         power('1')
         assert lit() == [LEFT, RIGHT] and monitors()[dark]['scale'] == 1.25 and homes() == before, (monitors(), homes())
+
+        # A dark monitor is not an empty one: nobody would see the window.
+        session.ipc('monitor', LEFT, '-f')
+        session.ipc('workspace', '-a', 'both')
+
+        def opens(app):
+            client('open', app)
+            session.wait(lambda: app in homes(), app)
+            return next(w['monitor']['connector'] for w in session.state().listed() if w['app_id'] == app)
+        assert opens('c') == LEFT
+        power('0')
+        assert opens('d') == LEFT, 'the window is on the dark monitor'
+        power('1')
+        assert opens('e') == RIGHT, 'the monitor is lit and empty'
 
         # The tool gives all monitors back when it changes one. A mirror stays one, and no place is too far away.
         def live():

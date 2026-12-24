@@ -98,6 +98,11 @@ bool shale_subspace_scrolls(const struct shale_server *server, shale_id d) {
 	return subspace != NULL && subspace->layout == SHALE_LAYOUT_SCROLL;
 }
 
+const char *shale_subspace_layout_name(const struct shale_server *server, shale_id d) {
+	const struct shale_subspace *subspace = shale_subspace_find(&server->model, d);
+	return ipc_name_of(ipc_layouts, (int)subspace->layout, subspace->function);
+}
+
 struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				   shale_id d) {
 	struct shale_box next;
@@ -313,7 +318,8 @@ bool shale_tree_resize_tiled(struct shale_server *server, enum shale_direction d
 	if (edge == 0) {
 		return false;
 	}
-	shale_node_move_edge(&server->model, edge, delta); /* false: it is at the minimum */
+	shale_node_move_edge(&server->model, edge, dir == SHALE_NORTH || dir == SHALE_SOUTH,
+			     delta); /* false: it is at the minimum */
 	if (shale_subspace_scrolls(server, shale_part_subspace(server, target))) {
 		/* The pointer holds a row in its place. A command brings the focus in view. */
 		shale_window_focus(&server->model, server->model.now.focus);
