@@ -499,14 +499,16 @@ bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, 
 	const struct shale_core_node *beside = shale_core_node_find(model, other->node);
 	if (moving != NULL && !moving->preselected && !beside->preselected) {
 		/* It is already on that side. A preselected space between them would go. */
-		int moving_index = 0, target_index = 0;
-		const struct shale_core_node *parent =
-		    shale_core_node_split_above(model, moving, &moving_index);
-		if (parent != NULL &&
-		    parent == shale_core_node_split_above(model, beside, &target_index) &&
-		    model->now.nodes[shale_id_row(parent->id)].cells == 2 &&
-		    parent->stacked == stacked &&
-		    (moving_index == 0) == shale_direction_is_first(side)) {
+		const struct shale_core_node *near = shale_core_node_sharing(model, beside);
+		const struct shale_core_node *there =
+		    near != NULL ? shale_core_node_shown_neighbor(model, near,
+								  !shale_direction_is_first(side))
+				 : NULL;
+		const struct shale_core_node_place *nodes = model->now.nodes;
+		if (there != NULL && there == shale_core_node_sharing(model, moving) &&
+		    shale_core_node_find(model, there->parent)->stacked == stacked &&
+		    nodes[shale_id_row(near->id)].cells == 1 &&
+		    nodes[shale_id_row(there->id)].cells == 1) {
 			return false;
 		}
 	}
@@ -659,9 +661,13 @@ static bool rotate_cells(struct shale_model *model, shale_id id, bool forward, s
 	if (node == NULL) {
 		return false;
 	}
-	if (node->child[0] != 0) {
-		bool moved = rotate_cells(model, node->child[forward], forward, last);
-		return rotate_cells(model, node->child[!forward], forward, last) || moved;
+	if (node->first != 0) {
+		bool moved = false;
+		const struct shale_core_node *child = shale_core_node_end(model, node, !forward);
+		for (; child != NULL; child = shale_core_node_neighbor(model, child, !forward)) {
+			moved |= rotate_cells(model, child->id, forward, last);
+		}
+		return moved;
 	}
 	if (!shale_core_node_is_open_cell(model, node)) {
 		return false;

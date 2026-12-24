@@ -14,7 +14,9 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_part part) {
+/* `share`: of the split above, for a child of one that is in the answer. */
+static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_part part,
+			const double *share) {
 	if (part.id == 0) {
 		sb_append(sb, "null");
 		return;
@@ -24,6 +26,9 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	sb_append(sb, "{");
 	if (part.kind != SHALE_PART_SPLIT) {
 		sb_appendf(sb, "\"id\":\"0x%x\",", part.id);
+	}
+	if (share != NULL) {
+		sb_appendf(sb, "\"share\":%.4f,", *share);
 	}
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},", box.x,
 		   box.y, box.width, box.height);
@@ -92,19 +97,21 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	} else {
 		const struct shale_core_node *node =
 		    shale_core_node_find(&server->model, part.node);
-		bool of_space = node->child[0] == 0; /* the split that a preselected space makes */
+		bool of_space = node->first == 0; /* the split that a preselected space makes */
 		bool stacked = of_space ? node->preselect_direction == SHALE_NORTH ||
 					      node->preselect_direction == SHALE_SOUTH
 					: node->stacked;
-		sb_appendf(sb,
-			   "\"type\":\"container\",\"split_type\":\"%s\","
-			   "\"split_ratio\":%.4f,",
-			   stacked ? "horizontal" : "vertical",
-			   of_space ? node->preselect_ratio : node->ratio);
-		sb_append(sb, "\"first_child\":");
-		append_part(sb, server, shale_part_find_side(&server->model, part, 0));
-		sb_append(sb, ",\"second_child\":");
-		append_part(sb, server, shale_part_find_side(&server->model, part, 1));
+		sb_appendf(sb, "\"type\":\"container\",\"split_type\":\"%s\",\"children\":[",
+			   stacked ? "horizontal" : "vertical");
+		struct shale_part child;
+		double part_share = 0;
+		for (int i = 0;
+		     (child = shale_part_find_child(&server->model, part, i, &part_share)).id != 0;
+		     i++) {
+			sb_append(sb, i > 0 ? "," : "");
+			append_part(sb, server, child, &part_share);
+		}
+		sb_append(sb, "]");
 	}
 	sb_append(sb, "}");
 }
@@ -113,7 +120,7 @@ char *ipc_json_tree(struct shale_server *server, struct shale_part root) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "{\"version\":4,\"type\":\"tree\",\"root\":");
-	append_part(&sb, server, root);
+	append_part(&sb, server, root, NULL);
 	sb_append(&sb, "}");
 	return sb.data;
 }

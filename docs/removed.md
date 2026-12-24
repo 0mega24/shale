@@ -12,6 +12,20 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 A split of two only
+
+Last commit with it: f572733d.
+Lost: `split_ratio`, `first_child` and `second_child` in `query -T`. `node --split east 3` no longer puts pairs into each
+other: the three cells are children of one split. `node -r` no longer sets the share of the first child when you name the
+second one.
+Use instead: `children` with a `share` each. `-r` is the share of the node that you name: `node 12 -r 0.3` gives window 12
+three tenths of its split. In a split of two, the old `-r 0.3` on
+the second child is `-r 0.7` now. `node 12.parent -r` changed most: it was the share of the first child of the split that
+window 12 is in, and is now the share of that split in the one above it. For the split at the top it is an error, `node is in
+no split`. The old `12.parent -r 0.3` is `-r 0.3` on the first child.
+Config change: none. The setting `split_ratio` stays: it is for a new window, which still splits one cell in two.
+Names: `first_child` `second_child`
+
 ## 2026-12-23 overview.mode, and the mode expose
 
 Last commit with it: ba706143.
@@ -146,7 +160,7 @@ in the config.
 | `desktop_layout` | a subspace: `layout` |
 | `node_add`, `node_remove`, `node_transfer`, `node_swap` | a window that comes, is `null`, or has another `subspace`, `monitor` or `box` |
 | `node_geometry`, `node_state`, `node_flag`, `node_stack` | a window: `box`, `mode`, `fullscreen`, `flags`, `layer` |
-| `node_presel` | `query -T`: an empty leaf beside the window, with the `split_ratio` |
+| `node_presel` | `query -T`: an empty leaf beside the window, with its `share` |
 | `config_reload_error`, `idle_state` | the session: `config`, `idle` |
 | `report`, `wm -g` | the subspaces of each monitor by `order`, with `shown` and `layout`. One with windows has a window with its id |
 

@@ -339,8 +339,7 @@ class Walk:
     def empty_cells(self):
         """Of the focused subspace. A preselected space counts too."""
         def leaves(node):
-            children = [node[k] for k in ('first_child', 'second_child') if node.get(k)]
-            return [leaf for child in children for leaf in leaves(child)] if children else [node]
+            return [leaf for child in node['children'] for leaf in leaves(child)] if 'children' in node else [node]
         root = self.session.query('-T')['root']
         return [leaf['id'] for leaf in leaves(root) if not leaf['client']] if root else []
 
@@ -349,7 +348,8 @@ class Walk:
         if not CELLS or not self.shown():
             return False
         window, node = self.pick()
-        commands = [('node', '-i'), ('subspace', self.subspace(), '--add-void', node), ('node', node, '--split', 'east', '3'),
+        # Four, not three: a recorded window whose width is no multiple of 8 crashes llvmpipe (docs/known-issues.md).
+        commands = [('node', '-i'), ('subspace', self.subspace(), '--add-void', node), ('node', node, '--split', 'east', '4'),
                     ('node', node, '-p', self.rng.choice(['west', 'south']))]
         if empty := self.empty_cells():
             cell = self.rng.choice(empty)
@@ -430,8 +430,6 @@ class Walk:
 
     def check_refocus(self, window):
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
-        if CELLS:
-            return  # the frames of empty cells are drawn again
         def perf():
             return self.session.query('--perf')
         for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus

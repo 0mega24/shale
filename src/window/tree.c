@@ -330,12 +330,12 @@ bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
 
 bool shale_tree_resize_tiled(struct shale_server *server, enum shale_dir dir,
 			     struct shale_part target, int delta) {
-	shale_id split =
-	    shale_core_node_find_split(&server->model, target.node, shale_direction_of(dir));
-	if (split == 0) {
+	shale_id edge =
+	    shale_core_node_find_edge(&server->model, target.node, shale_direction_of(dir), 0);
+	if (edge == 0) {
 		return false;
 	}
-	shale_core_node_move_split(&server->model, split, delta); /* false: it is at the minimum */
+	shale_core_node_move_edge(&server->model, edge, delta); /* false: it is at the minimum */
 	shale_tree_relayout_part(server, target);
 	return true;
 }

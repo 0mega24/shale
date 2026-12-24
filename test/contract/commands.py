@@ -37,15 +37,15 @@ NODE = [
     ('fullscreen twice', f'{AB}; node a -t fullscreen; is a state fullscreen; tree b; node a -t fullscreen; is a state tiled; tree a|b'),
     ('tiled ends fullscreen', f'{AB}; node a -t fullscreen; node a -t tiled; is a state tiled; tree a|b'),
     # the tree
-    ('a ratio', f'{AB}; node -r 0.3; tree a|0.3|b; box a 0 0 384 720; box b 384 0 896 720'),
-    ('mirror, balance and equal parts', f'{ABC}; node c -r 0.3; node a.parent -F vertical; tree (b/0.3/c)|a; node a.parent -F horizontal; '
+    ('a ratio is the share of that window', f'{AB}; node -r 0.3; tree a|0.7|b; box a 0 0 896 720; box b 896 0 384 720; node a -r 0.6; tree a|0.6|b'),
+    ('mirror, balance and equal parts', f'{ABC}; node c -r 0.7; node a.parent -F vertical; tree (b/0.3/c)|a; node a.parent -F horizontal; '
      'tree (c/0.7/b)|a; node a.parent -F horizontal; node a.parent -F vertical; tree a|(b/0.3/c); '
      'node a.parent -B; tree a|0.33|(b/c); node a.parent -E; tree a|(b/c)'),
     ('the split above a window', f'{ABC}; node c.parent -F horizontal; tree a|(c/b); node b -F horizontal; tree a|(b/c); '
-     'node focused.parent.parent -r 0.3; tree a|0.3|(b/c); node c.parent -r 0.4; tree a|0.3|(b/0.4/c); node b -r 0.6; tree a|0.3|(b/0.6/c); '
+     'node focused.parent -r 0.7; tree a|0.3|(b/c); refused node_is_in_no_split node c.parent.parent -r 0.4; node b -r 0.6; tree a|0.3|(b/0.6/c); '
      'node c -E; tree a|0.3|(b/c); node a -B; tree a|0.33|(b/c); node a -E -F vertical; tree (b/c)|a; '
-     'get query -T -n c.parent; has root.type container; has root.rectangle.width 640; node c -p east; node c.parent -r 0.2; '
-     'tree (b/(c|0.2|.))|a; node c.parent -F vertical; tree (b/(.|0.8|c))|a; node c.parent.parent -F horizontal; tree ((.|0.8|c)/b)|a'),
+     'get query -T -n c.parent; has root.type container; has root.rectangle.width 640; node c -p east; node c -r 0.2; '
+     'tree (b/(c|0.2|.))|a; node east -r 0.8; tree (b/(c|0.2|.))|a; node c.parent -r 0.5; tree (b/(c|0.2|.))|a; node c.parent -F vertical; tree (b/(.|0.8|c))|a; node c.parent.parent -F horizontal; tree ((.|0.8|c)/b)|a'),
     ('a split has no id, and few commands take one', f'{ABC}; refused no_matching_node node c.parent.parent.parent -E; '
      'refused only_-r,_-F,_-E_and_-B node c.parent -f; refused only_-r,_-F,_-E_and_-B node c.parent -c; '
      'refused no_matching_node_to_swallow node a -n c.parent; refused no_matching_node_to_focus node -f c.parent; '
@@ -55,14 +55,34 @@ NODE = [
         f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
     ('an empty cell', 'open a; node -i; tree a|.; says a query -N -n newest.window; open b; tree a|b'),
-    ('--split', 'open a; node --split east 3; tree a|0.33|(.|.); open b; tree a|0.33|(b|.); node b --split south 2; tree a|0.33|((b/.)|.)'),
+    ('--split', 'open a; node --split east 3; tree a|.|.; open b; tree a|b|.; node b --split south 2; tree a|(b/.)|.; '
+     'node a --split west 2; tree .|a|(b/.)|.@0.17,0.17,0.33,0.33; node a -E; tree .|a|(b/.)|.'),
+    ('three siblings', f'open a; node --split east 3; open b; open c; tree a|b|c; box b 427 0 426 720; node b -r 0.5; '
+     'tree a|b|c@0.25,0.5,0.25; node b -z right 64 0; box a 0 0 320 720; box b 320 0 704 720; box c 1024 0 256 720; node b -F vertical; '
+     'tree c|b|a@0.2,0.55,0.25; node -C backward; tree b|a|c@0.2,0.55,0.25; node a -t floating; tree b|0.44|c; node a -t tiled; '
+     'tree b|a|c@0.2,0.55,0.25; node b -E; node a -c; gone a; tree b|c; get query -T; has root.children.0.share 0.5*'),
+    ('the pointer moves one edge of three', 'open a; node --split east 3; open b; open c; to b 400 100; hand modifiers 64; press 273; '
+     'pointer_by -100 0; box b 427 0 326 720; box c 753 0 527 720; box a 0 0 427 720; pointer_by 5000 0; box b 427 0 725 720; '
+     'box c 1152 0 128 720; release 273; hand modifiers 0; tree a|b|c@0.33,0.57,0.1'),
+    ('one closes while the pointer moves its edge', 'open a; node --split east 3; open b; open c; to b 400 100; hand modifiers 64; press 273; '
+     'pointer_by -100 0; box c 753 0 527 720; node c -c; gone c; pointer_by -100 0; tree a|0.57|b; release 273; hand modifiers 0'),
+    ('a window opens beside the edge that the pointer moves', 'open a; open b; node a -f; to a 600 100; hand modifiers 64; press 273; '
+     'pointer_by -100 0; open d; pointer_by -100 0; box a 0 0 440 360; box d 0 360 440 360; box b 440 0 840 720; release 273; hand modifiers 0'),
+    ('or on the other side of it', 'open a; open b; to b 40 100; hand modifiers 64; press 273; pointer_by -100 0; node a -f; open d; '
+     'pointer_by -50 0; box a 0 0 490 360; box d 0 360 490 360; box b 490 0 790 720; release 273; hand modifiers 0'),
+    ('or between it and the window', 'open a; open b; to a 600 100; hand modifiers 64; press 273; pointer_by 300 0; node a -f; open d; '
+     'pointer_by 10 0; box a 0 0 475 720; box d 475 0 475 720; box b 950 0 330 720; release 273; hand modifiers 0'),
+    ('or in one of three', 'open a; node --split east 3; open b; open c; to b 400 100; hand modifiers 64; press 273; pointer_by -100 0; '
+     'node b -f; open d; pointer_by 10 0; box a 0 0 427 720; box b 427 0 336 360; box d 427 360 336 360; release 273; hand modifiers 0'),
+    ('one of two beside the edge closes', 'open a; open b; node a -f; open c; tree (a/c)|b; node b -f; to b 40 300; hand modifiers 64; '
+     'press 273; pointer_by 60 0; node c -c; gone c; pointer_by 60 0; box a 0 0 760 720; box b 760 0 520 720; release 273; hand modifiers 0'),
     ('swap', f'{ABC}; node a -s c; tree c|(b/a); focus a; node b -g marked=on; node b -s c; flags b marked; flags c'),
     ('to a node', f'{ABC}; node a -n c; tree b/(c|a)'),
     ('drop', f'{AB}; node a -D b south; tree b/a; node a -D b; tree a/b; refused already node a -D b north'),
     ('move to a side', f'{AB}; node b -v west; tree b|a'),
     ('windows that opened on a hidden workspace', 'ipc rule -a a workspace=far; ipc rule -a b workspace=far; ipc rule -a c workspace=far; '
      'open a; open b; open c; is b state tiled; is c state tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
-    ('half a pixel', f'{AB}; node -r 0.146484375; box a 0 0 188 720; box b 188 0 1092 720'),
+    ('half a pixel', f'{AB}; node a -r 0.146484375; box a 0 0 188 720; box b 188 0 1092 720'),
     ('gaps take no room from a split', 'ipc config layout.min_window_width 600; ipc config window_gap 100; open a; open b; is b state tiled; tree a|b'),
     ('a fullscreen tile that moved has its place there', 'open a; node a -t fullscreen; node a -w far; ipc subspace -f far; open c; '
      'node a -t tiled; tree a|c'),
@@ -268,6 +288,9 @@ MONITORS = [
      'ipc monitor HEADLESS-1 --pos 0,0; middle p HEADLESS-1'),
     ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu x; focus -; '
      f'ipc monitor HEADLESS-2 --enabled false; focus a; tell x close m; focus a; ipc monitor HEADLESS-2 --enabled true; focus a; {HERE}'),
+    ('a monitor leaves while the pointer moves an edge on it', 'ipc subspace -f side; open a; node --split east 3; open b; open c; to b 400 100; '
+     'hand modifiers 64; press 273; pointer_by -100 0; settle; tree a|b|c@0.33,0.25,0.41; ipc monitor HEADLESS-2 --enabled false; pointer_by 50 0; '
+     'release 273; hand modifiers 0; ipc monitor HEADLESS-2 --enabled true; ipc subspace -f side; settle; tree a|b|c@0.33,0.25,0.41; node b -E; tree a|b|c'),
 ]
 
 # `home` is on both monitors, and `side` can show on the second one instead.
@@ -320,13 +343,21 @@ class Commands(Stage):
         assert fnmatchcase(value, want), f'{path} is {value}, not {want}: {self.answer}'
 
     def tree(self, want):
-        """The tree of the subspace: a|b side by side, a/b above each other, . for an empty leaf, a|0.3|b for a ratio."""
+        """The tree of the subspace: a|b side by side, a/b above each other, . for an empty leaf. Children that are not
+        equal have their shares: a|0.3|b for the first of two, a|b|c@0.5,0.2,0.3 for more."""
         def draw(node, inner=True):
             if node['type'] == 'leaf':
                 return node['client']['app_id'] if node['client'] else '.'
             line = '|' if node['split_type'] == 'vertical' else '/'
-            ratio = '' if node['split_ratio'] == 0.5 else f'{node["split_ratio"]:.2g}{line}'
-            text = draw(node['first_child']) + line + ratio + draw(node['second_child'])
+            shares = [child['share'] for child in node['children']]
+            assert abs(sum(shares) - 1) < 0.001, shares
+            texts = [draw(child) for child in node['children']]
+            if max(shares) - min(shares) < 0.001:
+                text = line.join(texts)
+            elif len(shares) == 2:
+                text = f'{texts[0]}{line}{shares[0]:.2g}{line}{texts[1]}'
+            else:
+                text = line.join(texts) + '@' + ','.join(f'{share:.2g}' for share in shares)
             return f'({text})' if inner else text
         root = self.query('-T')['root']
         got = draw(root, False) if root else '-'

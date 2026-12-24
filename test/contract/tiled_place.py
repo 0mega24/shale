@@ -47,7 +47,7 @@ def leaves(tree):
         return []
     if tree['type'] == 'leaf':
         return [tree['client'] and tree['client']['app_id']]
-    return leaves(tree['first_child']) + leaves(tree['second_child'])
+    return sum(map(leaves, tree['children']), [])
 
 
 def check(what, got, want):
@@ -180,7 +180,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') a
             check(f'B {state}, {output} was away', rects, before)  # the monitor can be at another place
 
     # C floats, so B has only a place beside it: commands on B go to the split that shows, A | B.
-    for app, args, want in (('B', ('-r', '0.3'), (0, 384)), ('B', ('-z', 'left', '-128', '0'), (0, 384)),
+    for app, args, want in (('B', ('-r', '0.3'), (0, 896)), ('B', ('-z', 'left', '-128', '0'), (0, 384)),
                             ('B', ('-F', 'vertical'), (768, 512)), ('B', ('-v', 'west'), (512, 768)),
                             ('A', ('-v', 'east'), (512, 768)), ('root', ('-B',), (0, 640))):
         before = fresh()

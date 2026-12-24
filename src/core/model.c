@@ -103,10 +103,13 @@ void shale_model_store_focus(struct shale_model *model) {
 	shale_id focus = window != NULL ? window->id : 0;
 	model->focus_covered = model->focus_covered && model->focus == focus;
 	model->focus = focus;
-	model->focus_empty = model->focus_empty && model->focus == 0 &&
+	/* A scratch window shows over it and goes again. */
+	bool leaves_empty = window == NULL || window->mode == SHALE_WINDOW_SCRATCH;
+	model->focus_empty = model->focus_empty && leaves_empty &&
 			     model->focus_subspace == model->now.focus_subspace;
 	model->focus_subspace = model->now.focus_subspace;
 	if (window != NULL) {
 		window->focused = ++model->clock;
 	}
+	shale_model_update(model); /* what is newest can decide what is in front */
 }

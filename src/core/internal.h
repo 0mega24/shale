@@ -41,15 +41,6 @@ void shale_core_subspace_touch(struct shale_model *model, shale_id id);
 void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id workspace,
 		      uint64_t shown);
 
-/* The first part of a split box. */
-struct split {
-	bool stacked;
-	double ratio;
-	int minimum;
-};
-/* Each part has a pixel for each of its cells, also when there is no room for the minimum. */
-void shale_box_split(struct shale_box box, struct split split, const int cells[2],
-		     struct shale_box parts[2]);
 /* Not larger than the area, and inside it. */
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
 int shale_core_subspace_min_size(const struct shale_core_subspace *subspace, struct shale_box area,
@@ -68,14 +59,37 @@ static inline int shale_box_extent(struct shale_box box, bool stacked) {
 	return stacked ? box.height : box.width;
 }
 
-/* The next split up that has space on both sides. *index: the side where the node is. */
-struct shale_core_node *shale_core_node_split_above(const struct shale_model *model,
-						    const struct shale_core_node *node, int *index);
+/* The body adds and removes no node. */
+/* NOLINTBEGIN(bugprone-macro-parentheses): a name that it declares cannot have parentheses. */
+#define shale_for_each_child(child, model, split)                                                  \
+	for (struct shale_core_node *child = shale_core_node_find(model, (split)->first);          \
+	     (child) != NULL; (child) = shale_core_node_find(model, (child)->next))
+/* NOLINTEND(bugprone-macro-parentheses) */
+
+/* The first child of the split, or the last one for the way back. */
+struct shale_core_node *shale_core_node_end(const struct shale_model *model,
+					    const struct shale_core_node *split, bool forward);
+/* The child of the same split after the node, or before it. */
+struct shale_core_node *shale_core_node_neighbor(const struct shale_model *model,
+						 const struct shale_core_node *node, bool forward);
+/* The next one of them that has space. */
+struct shale_core_node *shale_core_node_shown_neighbor(const struct shale_model *model,
+						       const struct shale_core_node *node,
+						       bool forward);
+/* The node, or the first one above it, that shares its split with one that has space. NULL: it has
+ * all the space of the subspace. */
+const struct shale_core_node *shale_core_node_sharing(const struct shale_model *model,
+						      const struct shale_core_node *node);
 bool shale_core_node_has_room(const struct shale_model *model, shale_id subspace, shale_id cell,
 			      bool stacked);
 
 static inline bool shale_core_node_is_empty(const struct shale_core_node *node) {
-	return node->window == 0 && node->child[0] == 0;
+	return node->window == 0 && node->first == 0;
+}
+
+/* Each part has a pixel for each of its cells, also when there is no room for the minimum. */
+static inline int shale_core_least_size(int minimum, int cells) {
+	return minimum > cells ? minimum : cells;
 }
 
 /* It has space in the tree, also while it is fullscreen. */

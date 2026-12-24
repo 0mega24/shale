@@ -367,6 +367,34 @@ def again():
         assert stage.stream.overview, 'the second switch row closes at once'
 
 
+def other():
+    """An open with other options that comes while the Overview closes gives what they say, and not the old one again."""
+    slow = 'profile("slow", {open = {duration_ms = 0}, close = {duration_ms = 600000}, geometry = {duration_ms = 0}})\n'
+    with OverviewStage(config=slow, animation='slow') as stage:
+        def says():
+            stage.settle()
+            return stage.stream.overview['mode'], stage.stream.overview['filter'], len(stage.cards()), bool(stage.panels())
+        want = {('--mode', 'workspaces'): ('workspaces', 'all-workspaces', 4, True), ('--mode', 'rows'): ('rows', 'all-workspaces', 4, False),
+                ('--mode', 'switch'): ('switch', 'all-workspaces', 4, False),
+                ('--mode', 'rows', '--filter', 'current-workspace'): ('rows', 'current-workspace', 1, False)}
+        for first in want:
+            for second in want:
+                stage.overview('open', *first)
+                assert says() == want[first], (first, says())
+                stage.overview('close')
+                assert stage.stream.overview is None, first
+                stage.overview('open', *second)
+                assert says() == want[second], f'{second} while {first} closes: {says()}'
+                stage.ipc('config', 'overview.animation', 'none')  # the next pair starts without an Overview
+                stage.overview('close')
+                stage.ipc('config', 'overview.animation', 'slow')
+        stage.overview()
+        stage.overview('close')
+        stage.overview('open', '--action', 'node {} -g marked=on')
+        stage.press_key('enter')
+        stage.wait(lambda: any('marked' in window['flags'] for window in stage.stream.windows.values()), 'the new action')
+
+
 def band():
     """In a picture there is no black edge of a private window in the glass beside it: of a card, or of the Overview."""
     config = 'config{["blur.enabled"] = true, ["blur.passes"] = 2, ["blur.radius"] = 4, ["blur.noise"] = 0}\nrule("w1", {capture = false})\n'
@@ -393,7 +421,7 @@ def result(row):
         return f'{row.__name__}: {error}'
 
 
-ROWS = (bar, clicks, search, dark, rows, cursor, swap, bigger, glass, look, corners, settings, moves, zoom, again, band)
+ROWS = (bar, clicks, search, dark, rows, cursor, swap, bigger, glass, look, corners, settings, moves, zoom, again, other, band)
 with ThreadPoolExecutor() as pool:
     failed = [error for error in pool.map(result, [row for row in ROWS if row.__name__ in (sys.argv[1:] or [r.__name__ for r in ROWS])]) if error]
 assert not failed, '\n'.join(failed)
