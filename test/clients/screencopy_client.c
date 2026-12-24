@@ -211,7 +211,9 @@ static void report(const uint8_t *pixels) {
 		for (int x = area[0]; x < area[0] + area[2]; x++) {
 			uint32_t pixel;
 			memcpy(&pixel, pixels + (size_t)y * buf_stride + (size_t)x * 4, 4);
-			pixel &= 0xffffff;
+			pixel = buf_format == WL_SHM_FORMAT_XBGR8888
+				    ? (pixel & 0xff) << 16 | (pixel & 0xff00) | (pixel >> 16 & 0xff)
+				    : pixel & 0xffffff;
 			if (x == area[0] && y == area[1]) {
 				first = pixel;
 			}

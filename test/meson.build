@@ -233,6 +233,8 @@ if wayland_client.found()
     files('clients/wayland_input_driver.c') + desktop_protocol_generated + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client, xkbcommon])
   wlr_screencopy_xml = wlr_protocol_dir / 'wlr-screencopy-unstable-v1.xml'
+  wire_xml += [wlr_screencopy_xml, wl_protocol_dir / 'staging/ext-image-capture-source/ext-image-capture-source-v1.xml',
+               wl_protocol_dir / 'staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml']
   screencopy_client_h = custom_target(
     'wlr-screencopy-unstable-v1-client-protocol.h',
     input: wlr_screencopy_xml,
@@ -335,7 +337,7 @@ if wayland_client.found()
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_VRR_SO': shared_library('fake_vrr', 'support/fake_vrr.c', dependencies: [wlroots, wayland_server]),
-                        'FAKE_HDR_SO': shared_library('fake_hdr', 'support/fake_hdr.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_HDR_SO': shared_library('fake_hdr', 'support/fake_hdr.c', dependencies: [wlroots, wayland_server, libdrm.partial_dependency(compile_args: true, includes: true)]),
                         'KERNEL_MODES_SO': shared_library('kernel_modes', 'support/kernel_modes.c', dependencies: [wlroots, wayland_server]),
                         'LINEAR_CURSOR_SO': shared_library('linear_cursor', 'support/linear_cursor.c', dependencies: [wlroots, wayland_server, libdrm, egl.partial_dependency(compile_args: true, includes: true)]),
                         'GPU_RESET_SO': shared_library('gpu_reset', 'support/gpu_reset.c', dependencies: [wlroots, wayland_server, dependency('egl'), dependency('glesv2')]),
@@ -382,8 +384,9 @@ if wayland_client.found()
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     if not bundled
-      foreach part : ['colors', 'changes', 'window']
-        contract_tests += {'name': 'hdr_' + part, 'prog': 'contract/hdr.py', 'args': [part], 'bins': devices + ['MONITOR_MEMORY_SO', 'FAKE_HDR_SO'],
+      foreach part : ['colors', 'picture', 'changes', 'window']
+        contract_tests += {'name': 'hdr_' + part, 'prog': 'contract/hdr.py', 'args': [part],
+                           'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO'],
                            'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach
       contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'], 'timeout': 120,

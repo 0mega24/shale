@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""A monitor in HDR: the memory of the monitor has PQ and BT.2020 in 10 bit, and a mirror sees the desktop as before (shale-t26a.14).
-Part A: no picture for a recording yet."""
+"""A monitor in HDR: the memory of the monitor has PQ and BT.2020 in 10 bit, and a mirror and all programs that take a picture see the
+desktop as before (shale-t26a.14)."""
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import HANG  # noqa: E402
 from stage import Stage  # noqa: E402
 from wire import Wire  # noqa: E402
 
@@ -31,7 +33,8 @@ class Lit(Stage):
         self.ipc('config', '-m', MONITOR, 'hdr', 'true' if on else 'false')
 
     def last(self):
-        """The signal, format and width of the last frame, and whether it brought a change."""
+        """The signal, format and width of the last frame, whether it brought a change, the bits of the cable and
+        how often it was drawn."""
         lines = self.frames.read_text().splitlines()
         return lines[-1].split()[1:] if lines else []
 
@@ -46,9 +49,25 @@ class Lit(Stage):
             return -9, -9, -9
         return tuple(word >> shift & 1023 for shift in (0, 10, 20))
 
+    def pictures(self, x, y):
+        """The color of a place in a picture of each protocol."""
+        done = subprocess.run([os.environ['SCREENCOPY_CLIENT_BIN'], MONITOR, '--area', str(x), str(y), '20', '20'], env=self.env,
+                              capture_output=True, text=True, timeout=HANG)
+        return self.look(MONITOR, x, y, 20, 20), done.stdout.split()[-1] if done.returncode == 0 else done.stderr
+
+    def buffers(self):
+        """How many pictures of the size of a monitor shale holds."""
+        found = 0
+        for fd in Path(f'/proc/{self.server.pid}/fd').iterdir():
+            try:
+                found += 'dmabuf' in os.readlink(fd)
+            except OSError:  # closed now
+                pass
+        return found
+
     def lit(self, x, y, color):
         want = signal_of(color)
-        self.until(lambda: self.last()[:2] == ['hdr', 'XB30'] and all(abs(g - w) <= 1 for g, w in zip(self.ten(x, y), want)),
+        self.until(lambda: self.last()[:2] == ['hdr', 'XB30'] and self.last()[4] == '10' and all(abs(g - w) <= 1 for g, w in zip(self.ten(x, y), want)),
                    lambda: f'{color} at {x}, {y}: {self.last()} {self.ten(x, y)}, not {want}')
 
 
@@ -78,7 +97,7 @@ def fill(stage):
 
 
 def plain(stage):
-    stage.until(lambda: stage.last()[:2] == ['sdr', 'XR24'], lambda: f'no HDR, {stage.last()}')
+    stage.until(lambda: stage.last()[:2] == ['sdr', 'XR24'] and stage.last()[4] == '8', lambda: f'no HDR, {stage.last()}')
     for x, y, color in PLACES:
         stage.until(lambda: stage.shown(MONITOR, x, y, 2, 2) == color, lambda: f'{color} at {x}, {y}: {stage.shown(MONITOR, x, y, 2, 2)}')
 
@@ -101,7 +120,7 @@ def colors(stage):
         lit(stage)
         for x, y, color in PLACES:
             stage.until(lambda: stage.shown(OTHER, x, y, 2, 2) == color, lambda: f'the mirror, {color}: {stage.shown(OTHER, x, y, 2, 2)}')
-        news = [line for line in stage.frames.read_text().splitlines() if line.endswith('hdr XB30 1280 new')]
+        news = [line for line in stage.frames.read_text().splitlines() if 'hdr XB30 1280 new 10' in line]
         assert len(news) == turn, f'{len(news)} changes to HDR'
 
         stage.do('to a 5 5')  # a small change after the first frames
@@ -119,6 +138,91 @@ def colors(stage):
         stage.hdr(False)
         plain(stage)
         assert stage.capture(MONITOR) == before, 'another picture after HDR'
+
+
+def picture(stage):
+    """Programs that take pictures get the desktop as without HDR, also while it changes, and no private window. The copy for
+    them is made only in HDR, and only for them."""
+    fill(stage)
+    stage.start('back')('layer', 'back', 'background', '0')
+    places = [(x, y, color if color != BLACK else GREY) for x, y, color in PLACES]
+
+    def shows(on):
+        for x, y, color in places:
+            if on:
+                stage.lit(x, y, color)
+            else:
+                stage.until(lambda: stage.last()[0] == 'sdr' and stage.shown(MONITOR, x, y, 2, 2) == color,
+                            lambda: f'{color} at {x}, {y}: {stage.shown(MONITOR, x, y, 2, 2)}')
+    shows(False)
+    few = stage.buffers()
+    stage.hdr(True)
+    shows(True)
+    assert stage.buffers() > few, 'no buffers of HDR to see'
+    stage.hdr(False)
+    shows(False)
+    assert stage.buffers() == few, 'a buffer of HDR is left'
+    before = stage.capture(MONITOR)
+
+    def passes():
+        """Of two frames in which a window draws, and draws back."""
+        stage.still()
+        lines = len(stage.frames.read_text().splitlines())
+        for _ in range(2):
+            stage.named['a']('blink', 'a')
+            stage.still()
+        return [line.split()[6] for line in stage.frames.read_text().splitlines()[lines:]]
+
+    recorder = stage.client()
+    without = passes()
+    recorder('watch', MONITOR, '0', '0', '20', '20')
+    assert passes() == without, 'a copy without HDR'
+    recorder.kill()
+    stage.hdr(True)
+    shows(True)
+    alone = passes()
+    assert alone != without, 'no pass of HDR to see'
+    recorder = stage.client()
+    recorder('watch', MONITOR, '0', '0', '20', '20')
+    assert passes() != alone, 'no copy to see'
+    recorder.kill()
+    assert passes() == alone, 'a copy without a program that wants it'
+    assert stage.capture(MONITOR) == before, 'another picture in HDR'
+    for x, y, color in places:
+        assert stage.pictures(x, y) == (color, color), (color, stage.pictures(x, y))
+    stage.ipc('config', '-m', MONITOR, 'tilt', '5')
+    stage.until(lambda: stage.capture(MONITOR) == before, 'the straight picture')
+    stage.ipc('config', '-m', MONITOR, 'tilt', '0')
+    stage.hdr(False)
+    shows(False)
+
+    wire = Wire(stage)  # a recorder that only asks what it gets
+    for step in ('bind o wl_output', 'bind sources ext_output_image_capture_source_manager_v1', 'sources.create_source source o',
+                 'bind copies ext_image_copy_capture_manager_v1', 'copies.create_session session source 0', 'expect session.shm_format $format',
+                 'expect session.done', 'bind shots zwlr_screencopy_manager_v1', 'shots.capture_output shot 0 o', 'expect shot.buffer $shot * * *'):
+        wire(*step.split())
+    recorder = stage.client()
+    recorder('watch', MONITOR, '80', '40', '20', '20')
+
+    def recorded(color):
+        stage.wait(lambda: recorder.take(f'watch {MONITOR} {color}'), lambda: f'{color} in the recording: {recorder.events}')
+    recorded('ff0000')
+    for on in True, False:
+        for rule, hidden in ('capture=off', GREY), ('capture=block', BLACK):
+            stage.hdr(not on)
+            shows(not on)
+            stage.ipc('rule', '-a', 'red', rule)
+            recorded(hidden)
+            stage.hdr(on)
+            shows(on)  # the window is on the monitor
+            assert stage.pictures(80, 40) == (hidden, hidden), (rule, on, stage.pictures(80, 40))
+            assert stage.pictures(240, 40) == ('20c040', '20c040'), (rule, on, stage.pictures(240, 40))
+            assert not recorder.events, f'{rule}, HDR {on}: {recorder.events}'
+            stage.ipc('rule', '-r', 'all')
+            recorded('ff0000')
+            wire('none', 'session.shm_format', '*')  # it is told nothing new
+            wire('shots.capture_output', f'shot.{rule[8:]}.{on}', '0', 'o')
+            wire('expect', f'shot.{rule[8:]}.{on}.buffer', '$shot', '*', '*', '*')
 
 
 def changes(stage):
@@ -140,7 +244,7 @@ def changes(stage):
     power('0'), stage.hdr(True), power('1')
     lit(stage)
     stage.ipc('monitor', MONITOR, '--mode', '1920x1080')
-    stage.until(lambda: stage.last()[:3] == ['hdr', 'XB30', '1920'], stage.last)
+    stage.until(lambda: stage.last()[:3] == ['hdr', 'XB30', '1920'] and stage.last()[4] == '10', stage.last)
     stage.ipc('monitor', MONITOR, '--mode', '1280x720')
     stage.until(lambda: stage.last()[:3] == ['hdr', 'XB30', '1280'], stage.last)
     stage.ipc('monitor', MONITOR, '--mirror', OTHER)
@@ -185,6 +289,15 @@ def window(stage):
         wire('film.commit')
     draw()
     stage.move(1500, 700)  # the pointer is a part of the frame
+    draw()
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
+    stage.ipc('monitor', MONITOR, '--mode', '1280x720@75')  # a frame of shale brings the bits of the cable back
+    draw()
+    stage.until(lambda: stage.last()[1] == 'AR24' and stage.last()[4] == '10', stage.last)
+    recorder = stage.client()  # it reads what is drawn
+    recorder('watch', MONITOR, '80', '40', '20', '20')
+    stage.until(lambda: stage.last()[:2] == ['hdr', 'XB30'], stage.last)
+    recorder.kill()
     draw()
     stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'], stage.last)
     stage.hand('layer', 'bar', 'overlay', '40')

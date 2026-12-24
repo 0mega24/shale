@@ -99,6 +99,8 @@ struct shale_output {
 	bool last_pass_holds;			   /* its lock: no window goes around it */
 	struct wlr_swapchain *last_pass_swapchain; /* the picture before the pass */
 	struct wlr_swapchain *straight_swapchain;  /* larger, and not finished yet */
+	struct wlr_swapchain *hdr_swapchain;	   /* the buffers of the monitor in HDR */
+	bool hdr_bits;				   /* the cable has 10 bit */
 	struct wlr_damage_ring tilt_ring;	   /* what each finished frame lacks */
 	struct wlr_buffer *straight; /* while a finished frame is committed, what others get */
 	pixman_region32_t straight_damage;
@@ -350,6 +352,8 @@ bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 /* private.c */
 void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
+/* A client takes pictures of the monitor now, or records it. */
+bool shale_output_is_captured(const struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
 void shale_private_update(struct shale_server *server);
 /* Of the window that the surface or its popup belongs to. */
@@ -419,6 +423,9 @@ bool shale_tilt_point(const struct shale_output *output, struct shale_dpoint *at
 void shale_hdr_configure(struct shale_output *output);
 /* Puts the change to HDR or back into the state of the next frame. False: there is none. */
 bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state *state);
+/* Makes the buffers of the monitor in 10 bit. The swapchain and the format of the wlr_output stay
+ * as they are, in 8 bit: they are what a client that takes pictures is told and gets. */
+bool shale_hdr_make_buffers(struct shale_output *output, struct wlr_output_state *state);
 /* Off until the setting is read again. */
 void shale_hdr_refuse(struct shale_output *output);
 

@@ -217,7 +217,7 @@ static void take_out(struct wlr_scene_node *node, enum shale_privacy privacy) {
 /* Each client that takes a picture holds this lock until it has it, or until its recording ends. A
  * mirror holds one too, and gets the frame of the monitor. The last pass and cut corners hold one,
  * and read nothing. */
-static bool takes_picture(const struct shale_output *output) {
+bool shale_output_is_captured(const struct shale_output *output) {
 	int others = output->last_pass_holds ? 1 : 0;
 	others += fx_scene_output_holds_lock(output->scene_output) ? 1 : 0;
 	const struct shale_output *mirror;
@@ -436,7 +436,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 		to_buffer(output, frame, &region);
 	}
 	output->private_shown = pixman_region32_not_empty(&region);
-	if (output->private_shown && takes_picture(output)) {
+	if (output->private_shown && shale_output_is_captured(output)) {
 		give_picture(output, event, &pixels, &region);
 	} else {
 		wlr_damage_ring_add_whole(&output->private_ring);

@@ -936,8 +936,9 @@ config_for("Acme Corporation:Bright 27:0x00010000", "hdr", true)
 - The desktop is drawn as always and converted at the end. Its white has 203 nits.
 - A fullscreen window that says PQ and BT.2020 goes to the monitor as it is, while no pointer and no other window lies
   over it.
-- Not done yet: a window with HDR that is not fullscreen has wrong colors, a screenshot or a recording of a monitor in
-  HDR fails, and a night light has wrong colors there.
+- A screenshot, a recording and a mirror show the desktop as without HDR, in 8 bit, and no private window. Light above
+  white is cut there.
+- Not done yet: a window with HDR that is not fullscreen has wrong colors, and a night light has wrong colors there.
 - Off it costs nothing. On, each frame that shale draws has one more pass on the GPU, and the pointer is drawn into the
   frame.
 - A monitor that refuses HDR stays as it was, with an error in the log.

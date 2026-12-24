@@ -45,13 +45,19 @@ bool shale_hdr_switch(const struct shale_output *output, struct wlr_output_state
 	    .primaries = WLR_COLOR_NAMED_PRIMARIES_BT2020,
 	    .transfer_function = WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ,
 	};
-	wlr_output_state_set_render_format(state,
-					   on ? DRM_FORMAT_XBGR2101010 : DRM_FORMAT_XRGB8888);
 	if (!wlr_output_state_set_image_description(state, on ? &signal : NULL)) {
 		return false;
 	}
 	state->allow_reconfiguration = true; /* the cable gets more bits */
 	return true;
+}
+
+bool shale_hdr_make_buffers(struct shale_output *output, struct wlr_output_state *state) {
+	wlr_output_state_set_render_format(state, DRM_FORMAT_XBGR2101010);
+	bool ok = wlr_output_configure_primary_swapchain(output->wlr_output, state,
+							 &output->hdr_swapchain);
+	state->committed &= ~(uint32_t)WLR_OUTPUT_STATE_RENDER_FORMAT;
+	return ok;
 }
 
 void shale_hdr_refuse(struct shale_output *output) {
