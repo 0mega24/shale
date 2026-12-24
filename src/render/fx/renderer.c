@@ -48,12 +48,38 @@ static bool add_black_buffer(struct fx_pass *pass, const struct wlr_render_rect_
 	return true;
 }
 
+/* What covers a whole monitor covers its last row and column too, which are in no logical pixel
+ * when the scale does not divide it. A larger node would reach over the monitor beside it. */
+static void add_plain_rect(struct fx_pass *pass, const struct wlr_render_rect_options *options) {
+	struct wlr_box all = {0}, both;
+	if (pass->output != NULL) {
+		const struct fx_view *view = &pass->output->view;
+		all = fx_view_box(view, fx_view_logical(view));
+	}
+	if (options->clip == NULL || !wlr_box_intersection(&both, &options->box, &all) ||
+	    !wlr_box_equal(&both, &all)) {
+		wlr_render_pass_add_rect(pass->inner, options);
+		return;
+	}
+	struct wlr_render_rect_options whole = *options;
+	pixman_region32_t clip, rest;
+	pixman_region32_init(&clip);
+	pixman_region32_init(&rest);
+	fx_view_rest(&pass->output->view, &rest); /* each frame draws it again */
+	pixman_region32_union(&clip, options->clip, &rest);
+	whole.box = (struct wlr_box){0, 0, pass->buffer->width, pass->buffer->height};
+	whole.clip = &clip;
+	wlr_render_pass_add_rect(pass->inner, &whole);
+	pixman_region32_fini(&clip);
+	pixman_region32_fini(&rest);
+}
+
 static void pass_add_rect(struct wlr_render_pass *base,
 			  const struct wlr_render_rect_options *options) {
 	struct fx_pass *pass = wl_container_of(base, pass, base);
 	if (!fx_color_is_ours(&options->color)) {
 		if (!add_black_buffer(pass, options)) {
-			wlr_render_pass_add_rect(pass->inner, options);
+			add_plain_rect(pass, options);
 		}
 		return;
 	}
