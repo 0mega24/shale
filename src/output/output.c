@@ -225,6 +225,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_mirror_output_init(output); /* it shows the frame, so it comes before private.c */
 	shale_private_output_init(output);
 
+	shale_fx_cursor_plane(wlr_output); /* the layout shows the pointer on it */
 	struct wlr_output_layout_output *l_output =
 	    wlr_output_layout_add_auto(server->output_layout, wlr_output);
 	output->scene_output = wlr_scene_output_create(server->scene, wlr_output);

@@ -249,6 +249,9 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_toplevel *toplevel,
 				  struct wlr_scene_buffer *content, double scale, double opacity);
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
+/* Gives a new monitor a cursor plane where wlroots cannot use the one of the card, before the
+ * pointer shows on it. */
+void shale_fx_cursor_plane(struct wlr_output *output);
 void shale_fx_blur_output_create(struct shale_output *output);
 void shale_fx_blur_output_update(struct shale_output *output);
 void shale_fx_blur_output_destroy(struct shale_output *output);

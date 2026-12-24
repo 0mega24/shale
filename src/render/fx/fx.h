@@ -90,8 +90,8 @@ struct fx_texture {
 struct fx_pass {
 	struct wlr_render_pass base;
 	struct wlr_render_pass *inner;
-	struct wlr_buffer *buffer;
-	struct wlr_texture *texture; /* of the buffer, for the blur */
+	struct wlr_buffer *buffer, *target; /* another one only for a cursor plane, cursor.c */
+	struct wlr_texture *texture;	    /* of the buffer, for the blur */
 	struct fx_renderer *renderer;
 	struct fx_output *output; /* NULL: not a frame of the scene */
 };
@@ -110,6 +110,12 @@ void fx_pass_bind(struct fx_pass *pass);
 static inline bool fx_same_color(const float a[static 4], const float b[static 4]) {
 	return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
 }
+
+/* --- cursor.c */
+/* The buffer that a pass to this one draws into, and the copy after it. For most it is the same
+ * one. */
+struct wlr_buffer *fx_cursor_drawn(struct wlr_buffer *base);
+bool fx_cursor_copy(struct wlr_buffer *base);
 
 /* --- draw.c */
 bool fx_draw_init(void);
