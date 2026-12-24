@@ -244,8 +244,9 @@ config error that names the line and skips the item; no value is cut. The
 | `config` key, `config_for` scope | 127 |
 | `config_for` key | 55 |
 | `input` device and option, together | 113 |
-| `monitor` identity and `name`, a monitor in `workspace`, animation `curve` | 127 |
-| `monitor` `mode` | 63 |
+| `monitor` identity, a monitor in `workspace` | 255 |
+| animation `curve` | 127 |
+| `monitor` `name` and `mode` | 63 |
 | `profile` and `workspace` names | 63 |
 | `workspace` | 16 lists, 4 monitors in each |
 | `idle` stages | 16 entries |

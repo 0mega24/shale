@@ -95,7 +95,7 @@ bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *
 	return a->field == b->field && a->x == b->x && a->y == b->y && a->width == b->width &&
 	       a->height == b->height && a->refresh_mhz == b->refresh_mhz && a->scale == b->scale &&
 	       a->transform == b->transform && a->vrr == b->vrr && a->enabled == b->enabled &&
-	       strcmp(a->str, b->str) == 0 && strcmp(a->key, b->key) == 0 &&
+	       strcmp(a->name, b->name) == 0 && strcmp(a->key, b->key) == 0 &&
 	       strcmp(a->value, b->value) == 0;
 }
 
@@ -222,7 +222,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 		    server, p->identity,
 		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_NAME});
 		if (name != NULL) {
-			snprintf(output->name, sizeof(output->name), "%s", name->str);
+			snprintf(output->name, sizeof(output->name), "%s", name->name);
 		}
 		return true;
 	}
@@ -230,8 +230,7 @@ static bool monitor_profile_apply(struct shale_server *server, struct shale_outp
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
 		case MON_PROFILE_NAME:
-			snprintf(m->name, sizeof(m->name), "%s", a->v.str);
-			shale_events_mark(server, SHALE_EVENTS_MONITORS);
+			shale_monitor_set_name(m, a->v.name);
 			break;
 		case MON_PROFILE_CONFIG:
 			shale_config_set_for_monitor(
@@ -265,10 +264,10 @@ void shale_monitor_profile_apply_logical(struct shale_server *server, struct sha
 	 */
 	bool taken = false;
 	shale_for_each_monitor(other, server) {
-		taken = taken || (other != m && strcmp(other->name, output->name) == 0);
+		taken =
+		    taken || (other != m && strcmp(shale_monitor_name(other), output->name) == 0);
 	}
 	if (!taken) {
-		snprintf(m->name, sizeof(m->name), "%s", output->name);
-		shale_events_mark(server, SHALE_EVENTS_MONITORS);
+		shale_monitor_set_name(m, output->name);
 	}
 }

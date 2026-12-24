@@ -98,7 +98,7 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		struct shale_monitor_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
 		r->connector = m->connector;
-		r->name = m->name;
+		r->name = shale_monitor_name(m);
 		r->connected = shale_monitor_live(m);
 		r->on = m->output != NULL && m->output->wlr_output->enabled;
 		r->primary = m == primary;

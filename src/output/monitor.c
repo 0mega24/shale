@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <assert.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -60,12 +61,7 @@ struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
 	struct shale_monitor *m = shale_placement_connect(server, &seen);
 	m->rectangle = rect;
 	m->usable_rectangle = (struct wlr_box){0};
-	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
-	bool named_by_connector = m->connector[0] == '\0' || strcmp(m->name, m->connector) == 0;
 	cache_output_identity(m, wlr_output);
-	if (named_by_connector) {
-		snprintf(m->name, sizeof(m->name), "%s", m->connector);
-	}
 	m->output = output;
 	output->monitor = m;
 	shale_events_mark(server, SHALE_EVENTS_MONITORS);
@@ -467,21 +463,34 @@ bool shale_subspace_swap(struct shale_server *server, shale_id a, shale_id b, ch
 	return true;
 }
 
+const char *shale_monitor_name(const struct shale_monitor *m) {
+	return shale_core_monitor_name(shale_core_monitor_find(&m->server->model, m->id));
+}
+
+/* One with the name of its port gets the name of its new port when a dock moves it. */
+void shale_monitor_set_name(struct shale_monitor *m, const char *name) {
+	bool by_port = strcmp(name, shale_monitor_connector(m)) == 0;
+	bool set = shale_core_monitor_set_name(&m->server->model, m->id, by_port ? "" : name);
+	assert(set); /* the config and the commands refuse one that is too long */
+	(void)set;
+	shale_events_mark(m->server, SHALE_EVENTS_MONITORS);
+}
+
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
 	if (m == NULL || name == NULL || name[0] == '\0') {
 		return false;
 	}
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	shale_monitor_identity_string(m, identity, sizeof(identity));
-	return strcmp(name, m->name) == 0 || strcmp(name, shale_monitor_connector(m)) == 0 ||
-	       strcmp(name, identity) == 0;
+	return strcmp(name, shale_monitor_name(m)) == 0 ||
+	       strcmp(name, shale_monitor_connector(m)) == 0 || strcmp(name, identity) == 0;
 }
 
 /* Names win over connectors, so a monitor renamed to another output's connector stays addressable
  * by its name. */
 struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name) {
 	shale_for_each_monitor(m, server) {
-		if (strcmp(name, m->name) == 0) {
+		if (strcmp(name, shale_monitor_name(m)) == 0) {
 			return m;
 		}
 	}

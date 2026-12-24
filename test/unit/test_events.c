@@ -69,7 +69,7 @@ static void rename_workspace(struct shale_server *server, shale_id subspace, con
 
 static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	snprintf(server->mon->name, sizeof(server->mon->name), "renamed");
+	shale_core_monitor_set_name(&server->model, server->mon->id, "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;

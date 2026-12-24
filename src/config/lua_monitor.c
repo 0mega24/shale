@@ -111,7 +111,7 @@ static int monitor_item(lua_State *L) {
 		v.enabled = lua_toboolean(L, 3);
 		break;
 	case MON_PROFILE_NAME:
-		STAGE_STR(L, v.str, lua_tostring(L, 3), "name");
+		STAGE_STR(L, v.name, lua_tostring(L, 3), "name");
 		break;
 	case MON_PROFILE_CONFIG:
 		break;
@@ -301,7 +301,7 @@ static bool is_known_monitor(const struct shale_lua_pending *pending, const char
 	const struct lua_pending_monitor *m;
 	wl_list_for_each(m, &pending->monitors, link) {
 		if (strcmp(m->identity, name) == 0 ||
-		    (m->v.field == MON_PROFILE_NAME && strcmp(m->v.str, name) == 0)) {
+		    (m->v.field == MON_PROFILE_NAME && strcmp(m->v.name, name) == 0)) {
 			return true;
 		}
 	}

@@ -448,7 +448,7 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 }
 
 static bool output_matches_name(struct shale_output *output, const char *name) {
-	if (output->monitor != NULL && strcmp(output->monitor->name, name) == 0) {
+	if (output->monitor != NULL && strcmp(shale_monitor_name(output->monitor), name) == 0) {
 		return true;
 	}
 	if (output->wlr_output->name != NULL && strcmp(output->wlr_output->name, name) == 0) {

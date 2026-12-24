@@ -13,6 +13,9 @@ OFF, ON = 'monitors SIGHUP 1', 'monitors SIGUSR2 2'
 PLACES = [
     ('a line takes the name that a command gave', 'ipc monitor HEADLESS-2 -n desk; lines home:1 a:desk b:desk; by_monitor home a,b; '
      'ipc monitor -f desk; focused subspace a'),
+    ('a name has 63 bytes at most', f'ipc monitor HEADLESS-2 -n {"m" * 63}; ipc monitor -f {"m" * 63}; focused monitor {"m" * 63}; '
+     f'refused too_long monitor HEADLESS-2 -n {"m" * 64}; focused monitor {"m" * 63}; ipc monitor {"m" * 63} -n desk; '
+     f'refused no_such_monitor monitor -f {"m" * 63}; focused monitor desk; ipc monitor desk -n HEADLESS-2; {THERE}'),
     ('a monitor by its identity', 'ipc monitor -f unknown:unknown:HEADLESS-2; focused monitor HEADLESS-2; '
      f'ipc monitor -f unknown:unknown:HEADLESS-1; {HERE}; refused no_such_monitor query -m nope:nope:nope -T; '
      'lines home:1 a:unknown:unknown:HEADLESS-2 b:nope:nope:nope,2; by_monitor home a,b'),

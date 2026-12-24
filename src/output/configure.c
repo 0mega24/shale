@@ -101,7 +101,8 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 		shale_zoom_off(output);
 		if (output->monitor != NULL) {
 			struct shale_monitor *monitor = output->monitor;
-			snprintf(output->name, sizeof(output->name), "%s", monitor->name);
+			snprintf(output->name, sizeof(output->name), "%s",
+				 shale_monitor_name(monitor));
 			shale_monitor_unbind_output(server, monitor);
 			output->monitor = NULL;
 		}

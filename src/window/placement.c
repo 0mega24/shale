@@ -16,13 +16,11 @@ struct line {
 	char monitors[SHALE_PREFERENCES_MAX][MONITOR_NAME_SIZE];
 };
 
-static struct shale_monitor *make_monitor(struct shale_server *server, shale_id id,
-					  const char *name) {
+static struct shale_monitor *make_monitor(struct shale_server *server, shale_id id) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
 	m->id = id;
 	wl_list_insert(server->known_monitors.prev, &m->known);
-	snprintf(m->name, sizeof(m->name), "%s", name);
 	shale_events_mark(server, SHALE_EVENTS_MONITORS);
 	return m;
 }
@@ -172,7 +170,7 @@ struct shale_monitor *shale_placement_connect(struct shale_server *server,
 	shale_id id = connect_monitor(server, seen);
 	struct shale_monitor *m = shale_placement_monitor(server, id);
 	if (m == NULL) {
-		m = make_monitor(server, id, seen->connector);
+		m = make_monitor(server, id);
 	}
 	return m;
 }
@@ -186,7 +184,8 @@ static struct shale_monitor *monitor_named(struct shale_server *server, const ch
 		if (!shale_monitor_matches_name(m, name)) {
 			continue;
 		}
-		int rank = 1 + 2 * shale_monitor_live(m) + (strcmp(m->name, name) == 0);
+		int rank =
+		    1 + 2 * shale_monitor_live(m) + (strcmp(shale_monitor_name(m), name) == 0);
 		if (rank > best_rank) {
 			best = m;
 			best_rank = rank;
