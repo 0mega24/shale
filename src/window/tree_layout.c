@@ -56,8 +56,8 @@ static void place_window(struct shale_server *server, shale_id d, struct shale_t
 	if (shale_toplevel_window(toplevel)->mode == SHALE_WINDOW_PSEUDO_TILED) {
 		box = shale_placement_fit(toplevel, box);
 	}
-	bool same = wlr_box_equal(&box, &toplevel->box);
-	toplevel->box = box;
+	bool same = wlr_box_equal(&box, &toplevel->given);
+	toplevel->given = toplevel->box = box;
 	if (shale_subspace_shown(server, d)) {
 		shale_toplevel_apply_outer_box(toplevel, box);
 	} else if (!same) {

@@ -178,7 +178,7 @@ def check_socket(session):
     # A second shale in the same runtime folder takes its own name and leaves the first alone. The path is there only
     # when it listens, and this one is slow to do so.
     says = session.path/'second'
-    second, log = start(session, 'second', os.environ['SHALE_BIN'], '-s', f'echo "$SHALE_STREAM" > {says}', LD_PRELOAD=os.environ['SLOW_LISTEN_SO'])
+    second, log = start(session, 'second', os.environ['SHALE_BIN'], '-s', f'echo "$SHALE_STREAM$LD_PRELOAD" > {says}', LD_PRELOAD=os.environ['SLOW_LISTEN_SO'])
     own = session.path/f'shale-stream-{second.pid}'
     end = time.monotonic() + HANG
     while not own.exists() or not says.exists() or not says.read_text():  # nothing tells that they are there

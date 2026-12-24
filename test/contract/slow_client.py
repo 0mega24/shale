@@ -6,6 +6,7 @@ motion. The buffer still has a limit: an app that never reads is dropped, so sha
 A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
 A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
 One of the user that is larger than the monitor stays so when its client rounds the size.
+One that is a tile for a moment has the size that its client draws. So has one after each small resize.
 """
 import os
 import signal
@@ -107,7 +108,41 @@ with Slow(CONFIG) as stage:
     for width in 1544, 2448:  # 640 and 905, then 905 more, in steps of 8
         stage.until(lambda: size('cells')[0] == width, lambda: f'a width of {width}, not {size("cells")}')
         stage.node('cells', '-z', 'right', '905', '0')
-    stage.do('cells: close cells; ipc config border_width 3; ipc config window_gap 10; ipc subspace -f first-frames')
+    # The border fits what the client drew. Small steps add up, and an edge that no step moves stays.
+    stage.do('cells: close cells')
+    stage.open('steps')
+    stage.do('node steps -t floating')
+    for side, step, widths in ('right', 3, (640, 640, 648, 648)), ('left', -3, (648, 648, 656, 656)):
+        for width in widths:
+            old = stage.windows()['steps']['box']
+            stage.do(f'node steps -z {side} {step} 0')
+            stage.until(lambda: size('steps')[0] == width, lambda: f'{side}: a width of {width}, not {size("steps")}')
+            box = stage.windows()['steps']['box']
+            assert box['x'] == old['x'] + (old['width'] - width if side == 'left' else 0), f'{side}: {old} became {box}'
+    stage.do('steps: close steps; ipc config border_width 3')
+
+    # In the scratchpad it stays in the middle, as it opens, comes again, and on another scale.
+    in_front = lambda: next(tuple(w['box'].values()) for w in stage.state().windows.values() if w['app_id'] == 'steps')
+    stage.do('ipc rule -a steps state=scratch size=643x400')
+    stage.named['steps']('open', 'steps')
+    for scale, fits in ('1', (1600, 160, 638, 400)), ('1', (1600, 160, 638, 400)), ('1.25', (1472, 88, 638, 400)), ('1', (1600, 160, 638, 400)):
+        stage.do(f'ipc monitor HEADLESS-2 --scale {scale}; ipc scratchpad toggle steps')
+        stage.until(lambda: in_front() == fits, lambda: f'scale {scale}: {in_front()}, not {fits}')
+        stage.do('ipc scratchpad toggle steps')
+    stage.do('steps: close steps; ipc rule -r all')
+
+    # A tile for a moment: the client is asked for the size that it had, and draws nothing new.
+    stage.open('again')
+    stage.node('again', '-t', 'floating')
+    stage.until(lambda: size('again')[0] == 638, lambda: f'a width of 638, not {size("again")}')  # 640 in steps of 8
+    before = stage.windows()['again']['box']
+    stage.stop(stage.named['again'])
+    stage.do('node again -t tiled; node again -t floating')
+    stage.go(stage.named['again'])
+    stage.do('again: sync')
+    time.sleep(.3)  # nothing more may come
+    assert stage.windows()['again']['box'] == before, f'{before} became {stage.windows()["again"]["box"]}'
+    stage.do('again: close again; ipc config window_gap 10; ipc subspace -f first-frames')
 
     wrong = []
     for app, steps in FIRST_FRAMES.items():

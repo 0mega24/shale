@@ -114,12 +114,17 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 	return false;
 }
 
-/* Unsigned elapsed time keeps counting forward across a uint32 clock wrap. */
+#define LATER_MS 10000 /* far longer than a step takes */
+
+uint32_t shale_ms_since(uint32_t start, uint32_t now) {
+	return start - now < LATER_MS ? 0 : now - start; /* unsigned: the clock wraps */
+}
+
 double shale_animation_progress(const struct shale_animation_state *anim, uint32_t now) {
 	if (anim == NULL || !anim->active || anim->duration_ms == 0) {
 		return 1.0;
 	}
-	uint32_t elapsed = now - anim->start_ms;
+	uint32_t elapsed = shale_ms_since(anim->start_ms, now);
 	if (elapsed >= anim->duration_ms) {
 		return 1.0;
 	}

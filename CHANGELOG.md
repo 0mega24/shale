@@ -113,6 +113,11 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The open Overview follows a window that a command sends to another workspace, and a monitor that changes.
 - A picture beside a private window has no old strips at a small zoom.
 - At a scale that does not divide the monitor, its windows keep their blur when the monitor beside it has one too.
+- An X11 window whose least size is larger than the monitor where it waits has its box from before when its own is back.
+- A window that is a tile for a moment and floats again has the size that its client draws, as a terminal with its cells.
+- The cards of the open Overview move to their new places. Now and then they jumped there.
+- The border of a floating window and of one in the scratchpad fits what its client drew, as a terminal with its cells, also after a small resize. The edges that a resize does not move stay where they are.
+- A floating window stays on a monitor when a command moves it or its client makes it smaller, and one that shows only a corner belongs to a monitor with that corner. The focus went out of sight with it.
 
 ### Security
 

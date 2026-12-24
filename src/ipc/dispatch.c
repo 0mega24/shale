@@ -85,7 +85,8 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 /* The window stays on its subspace, also on a hidden one, until its center is on another monitor.
  */
 static void place_floating(struct shale_toplevel *window, struct wlr_box box) {
-	shale_floating_set_box(window, box);
+	shale_floating_set_box(window, shale_floating_keep_reachable(window, box));
+	box = window->box;
 	if (shale_toplevel_monitor(window->server, window) !=
 	    shale_monitor_at(window->server, box.x + box.width / 2.0, box.y + box.height / 2.0)) {
 		shale_floating_update_subspace(window);
@@ -94,7 +95,7 @@ static void place_floating(struct shale_toplevel *window, struct wlr_box box) {
 }
 
 static void nudge_floating(struct shale_toplevel *window, int dx, int dy) {
-	struct wlr_box box = window->box;
+	struct wlr_box box = window->given;
 	box.x += dx;
 	box.y += dy;
 	place_floating(window, box);
@@ -421,17 +422,21 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				return resp_err("-z/--resize cannot resize "
 						"this node state");
 			}
-			struct wlr_box box = window->box;
+			uint32_t edge = strcmp(act->str, "left") == 0	 ? WLR_EDGE_LEFT
+					: strcmp(act->str, "right") == 0 ? WLR_EDGE_RIGHT
+					: strcmp(act->str, "top") == 0	 ? WLR_EDGE_TOP
+									 : WLR_EDGE_BOTTOM;
+			struct wlr_box box = shale_placement_start_resize(window, edge);
 			int dx = (int)act->d1, dy = (int)act->d2;
-			if (strcmp(act->str, "left") == 0) {
+			if (edge == WLR_EDGE_LEFT) {
 				box.x += dx;
 				box.width -= dx;
-			} else if (strcmp(act->str, "right") == 0) {
+			} else if (edge == WLR_EDGE_RIGHT) {
 				box.width += dx;
-			} else if (strcmp(act->str, "top") == 0) {
+			} else if (edge == WLR_EDGE_TOP) {
 				box.y += dy;
 				box.height -= dy;
-			} else if (strcmp(act->str, "bottom") == 0) {
+			} else {
 				box.height += dy;
 			}
 			if (box.width < 1) {

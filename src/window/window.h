@@ -203,9 +203,15 @@ struct shale_toplevel {
 		struct shale_isize size, asked;
 	} answer;
 
-	/* A terminal answers a size with one that fits its cells. The sizes are of the content. */
+	/* The box that it was given last, and that its client is asked to fill. A client can draw
+	 * less, as a terminal with its cells: then `box` is the part that it fills. */
+	struct wlr_box given;
+
+	/* What the client drew for the largest size that it answered so. The sizes are of the
+	 * content. */
 	struct {
 		struct shale_isize asked, got;
+		uint32_t edges; /* that the last resize of the user moves: the others stay */
 	} rounded;
 
 	int32_t last_tiled_edges_sent;
@@ -322,6 +328,15 @@ shale_id shale_placement_connect(struct shale_server *server, const struct wlr_o
 /* After a command on it: a window outside the tree is drawn where core has it now. */
 void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
+/* The client drew this for the size that it was asked for last. */
+void shale_placement_learn_drawn(struct shale_toplevel *toplevel, struct shale_isize drawn);
+/* The part of this box that the client fills. The edges that the user does not move stay. */
+struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box);
+/* The box that a resize of these edges starts from: small steps add up, also below a cell of a
+ * terminal. */
+struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges);
+/* The box to give a window whose drawn part is to be at this corner. */
+struct wlr_box shale_placement_move(const struct shale_toplevel *toplevel, struct wlr_box corner);
 /* The user or the client gave a floating window this box. A maximized one keeps the old one. */
 void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The client gave it this size, around the same middle. */
@@ -414,6 +429,8 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 /* scratchpad.c */
 void shale_scratchpad_init(struct shale_server *server);
 struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
+/* The client draws this when it is asked for a size: the border fits it. */
+void shale_scratchpad_take_answer(struct shale_toplevel *toplevel, struct shale_isize drawn);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
@@ -569,9 +586,12 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The border has another width: the content makes room for it. */
 void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel);
+/* This box, or one beside it whose drawn part is on a monitor. */
+struct wlr_box shale_floating_keep_reachable(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The user gives a floating window this box, without an animation. */
 void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box);
-/* It goes to the subspace under its middle. */
+/* It goes to the subspace under its middle. While that is on no monitor it stays, or goes to one
+ * that shows a part of it. */
 void shale_floating_update_subspace(struct shale_toplevel *toplevel);
 bool shale_size_parse(const char *text, struct shale_length size[2]);
 bool shale_position_parse(const char *text, struct shale_length position[2]);
@@ -653,6 +673,7 @@ bool shale_xwayland_wants_focus(struct shale_toplevel *top);
 void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
 void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
 void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *box);
+void shale_xwayland_constrain_box(struct shale_toplevel *top, struct wlr_box *box);
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border);
 void shale_xwayland_new_surface(struct wl_listener *listener, void *data);
 

@@ -47,7 +47,22 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		       current.height != toplevel->last_synced_content_h;
 	toplevel->last_synced_content_w = current.width;
 	toplevel->last_synced_content_h = current.height;
-	if (!changed) {
+	const struct shale_isize asked = toplevel->answer.asked;
+	bool smaller = current.width <= asked.width && current.height <= asked.height;
+	if (!changed && !(answers && smaller)) {
+		return;
+	}
+	if (answers && asked.width > 0 && asked.height > 0) { /* else it chose */
+		shale_placement_learn_drawn(toplevel, current);
+		const struct wlr_box given =
+		    shale_floating_keep_reachable(toplevel, toplevel->given);
+		const struct wlr_box drawn = shale_placement_drawn_box(toplevel, given);
+		if (!wlr_box_equal(&drawn, &toplevel->box)) {
+			shale_placement_set_box(toplevel, given);
+			shale_toplevel_apply_outer_box(toplevel, given);
+			shale_border_update(toplevel,
+					    shale_toplevel_is_focused(toplevel->server, toplevel));
+		}
 		return;
 	}
 	int bw = shale_toplevel_border_width(toplevel);
@@ -61,12 +76,9 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 		wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
 		return;
 	}
-	if (answers) {
-		toplevel->rounded.asked = toplevel->answer.asked;
-		toplevel->rounded.got = current;
-	} else {
-		shale_placement_take_size(toplevel, box);
-	}
+	toplevel->rounded.asked = toplevel->rounded.got = (struct shale_isize){0};
+	box = shale_floating_keep_reachable(toplevel, box);
+	shale_placement_take_size(toplevel, box);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
@@ -79,18 +91,20 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	}
 
 	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
-	bool answers = false;
-	if (toplevel->answer.serial != xdg->current.configure_serial) {
-		/* A new focus asks for no size: one that comes with it is the client's own. */
-		struct shale_isize asked = {toplevel->xdg_toplevel->current.width,
-					    toplevel->xdg_toplevel->current.height};
-		answers = asked.width != toplevel->answer.asked.width ||
-			  asked.height != toplevel->answer.asked.height;
+	const struct shale_isize drawn = {xdg->geometry.width, xdg->geometry.height};
+	const struct shale_answer before = toplevel->answer;
+	/* A new focus asks for no size: one that comes with it is the client's own. */
+	const struct shale_isize asked = {toplevel->xdg_toplevel->current.width,
+					  toplevel->xdg_toplevel->current.height};
+	bool answers =
+	    asked.width != before.asked.width || asked.height != before.asked.height ||
+	    /* Some clients answer with their old picture, and draw the new size after that. */
+	    ((drawn.width != before.size.width || drawn.height != before.size.height) &&
+	     abs(drawn.width - asked.width) <= abs(before.size.width - asked.width) &&
+	     abs(drawn.height - asked.height) <= abs(before.size.height - asked.height));
+	if (answers || before.serial != xdg->current.configure_serial) {
 		toplevel->answer = (struct shale_answer){
-		    .serial = xdg->current.configure_serial,
-		    .size = {xdg->geometry.width, xdg->geometry.height},
-		    .asked = asked,
-		};
+		    .serial = xdg->current.configure_serial, .size = drawn, .asked = asked};
 	}
 	if (xdg->initial_commit) {
 		wlr_xdg_toplevel_set_wm_capabilities(
@@ -101,6 +115,11 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	} else if (shale_toplevel_is_floating(toplevel) && !toplevel->maximized) {
 		resync_floating_box_to_surface_size(toplevel,
 						    answers); /* before content_committed */
+	} else if (shale_placement_is_scratch(toplevel) &&
+		   toplevel->xdg_toplevel->scheduled.width == asked.width &&
+		   toplevel->xdg_toplevel->scheduled.height == asked.height &&
+		   drawn.width <= asked.width && drawn.height <= asked.height) {
+		shale_scratchpad_take_answer(toplevel, drawn);
 	}
 }
 

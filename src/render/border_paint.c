@@ -126,7 +126,7 @@ static struct fx_paint mix_paints(const struct fx_paint *from, const struct fx_p
 }
 
 static struct fx_paint paint_at(struct shale_border_paint *state, uint32_t now) {
-	uint32_t elapsed = now - state->start_ms;
+	uint32_t elapsed = shale_ms_since(state->start_ms, now);
 	if (state->fades && elapsed >= state->duration_ms) {
 		state->fades = false;
 	}

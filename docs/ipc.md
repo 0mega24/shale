@@ -112,7 +112,8 @@ A direction starts at the focused window and uses what is on the monitor. A wind
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
 on the subspace, and `.tiled` leaves floating windows out.
 
-A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre. When its
+A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre, or while
+that is on none, to one that shows a part of it. No command takes it off all outputs. When its
 output goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
 unless it was moved.
 

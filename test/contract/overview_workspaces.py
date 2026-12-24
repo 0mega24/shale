@@ -349,6 +349,21 @@ def moves():
         assert min(seen[-1], home['width']) > seen[0], seen
 
 
+def glide():
+    """A new place for the cards starts a move also when a step of shale takes longer than a ms."""
+    slow = 'profile("slow", {open = {duration_ms = 0}, geometry = {duration_ms = 600000}})\n'
+    with OverviewStage(config=slow, animation='slow', arrangement='rows') as stage:
+        stage.overview()
+        before, places = stage.capture('HEADLESS-1'), stage.cards()
+        stage.fake('clock', 0, 1)
+        stage.ipc('config', 'overview.outer_gap', '200')
+        stage.wait(lambda: stage.cards() != places, 'the new places')
+        for _ in range(3):
+            pixels = stage.capture('HEADLESS-1')[2]
+            far = sum(abs(a - b) > 40 for a, b in zip(pixels[::97], before[2][::97])) / len(pixels[::97])
+            assert far < .02, f'{far:.0%} of the picture is at its new place at once'
+
+
 def zoom():
     # So slow that the load of the machine does not matter for the first picture.
     with OverviewStage(config=SLOW.replace('1200', '600000') + 'config("border_width", 6)\n', animation='slow') as stage:
@@ -439,7 +454,7 @@ def result(row):
         return f'{row.__name__}: {error}'
 
 
-ROWS = (bar, clicks, search, dark, rows, cursor, swap, changes, bigger, glass, look, corners, settings, moves, zoom, again, other, band)
+ROWS = (bar, clicks, search, dark, rows, cursor, swap, changes, bigger, glass, look, corners, settings, moves, glide, zoom, again, other, band)
 with ThreadPoolExecutor() as pool:
     failed = [error for error in pool.map(result, [row for row in ROWS if row.__name__ in (sys.argv[1:] or [r.__name__ for r in ROWS])]) if error]
 assert not failed, '\n'.join(failed)

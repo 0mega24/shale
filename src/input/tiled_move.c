@@ -66,13 +66,7 @@ bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now) {
 	struct wlr_box box = server->tiled_move_preview_box;
 	struct shale_animation_state *geometry = &server->tiled_move_preview_anim;
 	if (geometry->active) {
-		double progress = 1.0;
-		if (geometry->duration_ms > 0) {
-			uint32_t elapsed = now - geometry->start_ms;
-			progress = elapsed >= geometry->duration_ms
-				       ? 1.0
-				       : (double)elapsed / geometry->duration_ms;
-		}
+		double progress = shale_animation_progress(geometry, now);
 		double eased = shale_curve_eval(geometry->curve, progress);
 		box = lerp_box(geometry->box_from, geometry->box_to, eased);
 		if (progress >= 1.0) {
@@ -88,13 +82,7 @@ bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now) {
 	float opacity = 1.0f;
 	struct shale_animation_state *fade = &server->tiled_move_preview_fade_anim;
 	if (fade->active) {
-		double progress = 1.0;
-		if (fade->duration_ms > 0) {
-			uint32_t elapsed = now - fade->start_ms;
-			progress = elapsed >= fade->duration_ms
-				       ? 1.0
-				       : (double)elapsed / fade->duration_ms;
-		}
+		double progress = shale_animation_progress(fade, now);
 		double eased = shale_curve_eval(fade->curve, progress);
 		opacity =
 		    (float)(fade->opacity_from + (fade->opacity_to - fade->opacity_from) * eased);

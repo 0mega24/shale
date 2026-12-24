@@ -271,6 +271,15 @@ MONITORS = [
     ('a window moves over the edge', f'{AB}; node a -t floating; node b -t floating; ipc monitor -f HEADLESS-2; focus -; node a -v 1280 0; '
      f'focus a; {THERE}; node b -v 1280 0; focus a; ipc monitor -f HEADLESS-1; focus -; ipc monitor -f HEADLESS-2; focus a; '
      f'node a -v -1280 0; focus a; {HERE}'),
+    # Partly off is fine (shale-ihjz.22).
+    ('a command does not move a window off every monitor', f'open a; node a -t floating; box a 320 144 640 432; node a -v 9000 0; '
+     f'box a 640 144 640 432; node a -v 0 -9000; box a 640 0 640 432; node a -v -1200 0; box a -560 0 640 432; focus a; {HERE}'),
+    ('a client that makes itself small does not leave the monitor', f'open a; node a -t floating; node a -v -900 0; box a -580 144 640 432; '
+     f'tell a size a 200 100; box a 0 310 200 100; focus a; {HERE}'),
+    ('a window on a hidden subspace stays there with its middle off the monitor', f'open a; node a -t floating; node a -w far; '
+     f'node a -v -800 0; box a -480 144 640 432; on far a; {HERE}'),
+    ('a window with only a corner on the other monitor', f'open a; node a -t floating; node a -v 980 456; box a 1300 600 640 432; '
+     f'on side a; focus a; {THERE}'),
     ('a monitor gets the focus in the overview', 'open a; ipc overview open; ipc monitor -f HEADLESS-2; ipc overview close; '
      f'is a focused False; focus -; {THERE}; open b; focus b; ipc overview open; ipc monitor -f HEADLESS-1; ipc overview close; '
      f'is a focused True; {HERE}'),

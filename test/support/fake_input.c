@@ -12,7 +12,8 @@
  * - lid|tablet_mode on|off
  * - session on|off: back from a text console, or to one. Only with $FAKE_SESSION
  * - unplug: the panel, the pen, the pad and the lid go away
- * - clock SECONDS: so much later for shale, not for the libraries: their timers stay right */
+ * - clock SECONDS [MS]: so much later for shale, not for the libraries: their timers stay right.
+ * And MS more at each look at the clock, as on a machine where each step takes long */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -42,7 +43,8 @@ static struct wlr_backend *first_backend;
 static struct wlr_tablet_tool pen = {
     .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
 
-static time_t later; /* seconds */
+static time_t later;	 /* seconds */
+static long tick, ticks; /* ms */
 static struct wlr_session console;
 
 int clock_gettime(clockid_t id, struct timespec *t) {
@@ -52,9 +54,13 @@ int clock_gettime(clockid_t id, struct timespec *t) {
 	}
 	Dl_info caller, shale;
 	int result = real(id, t);
-	if (id == CLOCK_MONOTONIC && later != 0 && dladdr(__builtin_return_address(0), &caller) &&
+	if (id == CLOCK_MONOTONIC && (later != 0 || tick != 0) &&
+	    dladdr(__builtin_return_address(0), &caller) &&
 	    dladdr((void *)getauxval(AT_ENTRY), &shale) && caller.dli_fbase == shale.dli_fbase) {
-		t->tv_sec += later;
+		ticks += tick;
+		long ms = t->tv_nsec / 1000000 + ticks;
+		t->tv_sec += later + ms / 1000;
+		t->tv_nsec = ms % 1000 * 1000000 + t->tv_nsec % 1000000;
 	}
 	return result;
 }
@@ -245,6 +251,7 @@ static void run_line(const char *line) {
 		wlr_switch_finish(&lid);
 	} else if (strcmp(device, "clock") == 0) {
 		later += strtol(what, NULL, 10);
+		tick = (long)a;
 	} else {
 		gesture(device[0], what, (struct gesture_numbers){a, b, c});
 	}

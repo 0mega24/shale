@@ -89,16 +89,26 @@ struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	return shale_rule_place(toplevel, centered, box);
 }
 
-static void position_entry(struct shale_toplevel *toplevel, bool focused) {
-	struct wlr_box box = shale_scratchpad_box(toplevel);
+static void draw_entry(struct shale_toplevel *toplevel, bool focused) {
+	toplevel->given = shale_scratchpad_box(toplevel);
+	toplevel->rounded.edges = 0; /* it stays around its middle */
+	struct wlr_box box = shale_placement_drawn_box(toplevel, toplevel->given);
 	toplevel->box = box;
+	if (!shale_toplevel_hiding(toplevel)) {
+		toplevel->anim.box_to = box; /* a running show must end at the new box */
+	}
 	shale_events_mark_window(toplevel);
 	toplevel->applied_border_width = shale_toplevel_border_width(toplevel);
 	struct wlr_box content = box_inset(box, toplevel->applied_border_width);
 	shale_toplevel_set_position(toplevel, content.x, content.y);
-	shale_toplevel_set_size(toplevel, content.width, content.height);
 	shale_border_update_box(toplevel, box, focused, false, false);
 	shale_effects_apply_toplevel(toplevel);
+}
+
+static void position_entry(struct shale_toplevel *toplevel, bool focused) {
+	draw_entry(toplevel, focused);
+	const struct wlr_box asked = box_inset(toplevel->given, toplevel->applied_border_width);
+	shale_toplevel_set_size(toplevel, asked.width, asked.height);
 }
 
 /* One that is hidden already stays hidden when the others come back. */
@@ -254,10 +264,18 @@ void shale_scratchpad_place(struct shale_server *server) {
 	}
 	struct shale_toplevel *entry;
 	wl_list_for_each(entry, &server->scratchpad.windows, scratchpad_link) {
-		struct wlr_box box = shale_scratchpad_box(entry);
-		if (is_shown(entry) && !wlr_box_equal(&box, &entry->box)) {
+		const struct wlr_box place = shale_scratchpad_box(entry);
+		if (is_shown(entry) && !wlr_box_equal(&place, &entry->given)) {
 			position_entry(entry, true);
 		}
+	}
+}
+
+void shale_scratchpad_take_answer(struct shale_toplevel *toplevel, struct shale_isize drawn) {
+	shale_placement_learn_drawn(toplevel, drawn);
+	const struct wlr_box box = shale_placement_drawn_box(toplevel, toplevel->given);
+	if (is_shown(toplevel) && !wlr_box_equal(&box, &toplevel->box)) {
+		draw_entry(toplevel, true); /* it is asked for its size when it comes again */
 	}
 }
 
