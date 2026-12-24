@@ -303,13 +303,13 @@ static bool is_workspace_of(const struct shale_overview_panel *panel,
 
 /* The one in the middle: what the user chose, until the monitor shows another workspace. */
 static void update_center(struct shale_server *server, const struct shale_monitor *monitor) {
+	const struct shale_subspace *here = shale_monitor_subspace(monitor);
 	struct shale_overview_panel *panel, *first = NULL, *chosen = NULL, *came = NULL;
 	wl_list_for_each(panel, &server->overview.panels, link) {
 		if (!is_workspace_of(panel, monitor)) {
 			continue;
 		}
-		bool shown =
-		    monitor->subspace != NULL && panel->subspace_id == monitor->subspace->id;
+		bool shown = here != NULL && panel->subspace_id == here->id;
 		first = first == NULL ? panel : first;
 		chosen = panel->centered ? panel : chosen;
 		came = shown && !panel->shown ? panel : came;
@@ -339,8 +339,9 @@ static void arrange_monitor(struct shale_server *server, struct shale_monitor *m
 		return;
 	}
 	struct wlr_box area = monitor->rectangle;
-	if (monitor->subspace != NULL) {
-		area = shale_subspace_layout_rect(monitor->subspace);
+	struct shale_subspace *here = shale_monitor_subspace(monitor);
+	if (here != NULL) {
+		area = shale_subspace_layout_rect(here);
 	}
 	const struct shale_overview_strip strip = {
 	    .bounds = to_rect(area),

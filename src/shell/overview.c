@@ -19,8 +19,8 @@ static struct wlr_box centered_scale(struct wlr_box box, double scale) {
 }
 
 bool shale_overview_uses_monitor(const struct shale_monitor *monitor) {
-	return monitor != NULL && !monitor->session_suspended && monitor->rectangle.width > 0 &&
-	       monitor->rectangle.height > 0 && monitor->output != NULL;
+	return monitor != NULL && monitor->rectangle.width > 0 && monitor->rectangle.height > 0 &&
+	       monitor->output != NULL;
 }
 
 static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds) {

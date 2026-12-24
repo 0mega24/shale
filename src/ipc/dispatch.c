@@ -204,12 +204,11 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			if (window == NULL) {
 				return resp_err("target has no client");
 			}
-			shale_placement_open_blank(server, dest_m);
-			if (dest_m->subspace == NULL) {
+			struct shale_subspace *dest = shale_placement_open_blank(server, dest_m);
+			if (dest == NULL) {
 				return resp_err("monitor has no subspace");
 			}
-			if (!shale_tree_move_toplevel_to_subspace(server, window,
-								  dest_m->subspace)) {
+			if (!shale_tree_move_toplevel_to_subspace(server, window, dest)) {
 				return resp_err("node has no subspace to transfer from");
 			}
 			*moved_any = true;
@@ -820,7 +819,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 	}
 	struct shale_subspace *d = shale_focused_subspace(server);
 	if (scope_m != NULL) {
-		d = scope_m->subspace;
+		d = shale_monitor_subspace(scope_m);
 	}
 	if (scope_d != NULL) {
 		d = scope_d;

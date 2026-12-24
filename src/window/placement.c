@@ -2,7 +2,6 @@
 /* Core decides which subspace is on which monitor (src/core/model.h). This file tells it about
  * monitors, config lines and windows, and brings its answer to the live monitors and subspaces. The
  * commands on tiles are in tree.c. */
-#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -104,6 +103,13 @@ void shale_placement_finish(struct shale_server *server) {
 	shale_model_finish(&server->model);
 }
 
+static void copy_shown(struct shale_server *server) {
+	struct shale_monitor *m;
+	wl_list_for_each(m, &server->known_monitors, known) {
+		m->subspace = shale_monitor_subspace(m);
+	}
+}
+
 static struct shale_box to_core(struct wlr_box box) {
 	return (struct shale_box){box.x, box.y, box.width > 0 ? box.width : 1,
 				  box.height > 0 ? box.height : 1};
@@ -162,7 +168,8 @@ struct shale_monitor *shale_placement_monitor(struct shale_server *server, shale
 static void end_suspension(struct shale_server *server, const struct shale_monitor *seen) {
 	struct shale_monitor *m, *same = NULL;
 	wl_list_for_each(m, &server->known_monitors, known) {
-		if (!m->session_suspended || strcmp(m->identity, seen->identity) != 0) {
+		if (m->output != NULL || !shale_monitor_live(m) ||
+		    strcmp(m->identity, seen->identity) != 0) {
 			continue;
 		}
 		if (strcmp(m->connector, seen->connector) == 0) {
@@ -453,6 +460,9 @@ static void tell_windows(struct shale_server *server) {
 }
 
 struct shale_subspace *shale_placement_subspace(struct shale_server *server, shale_id id) {
+	if (id == 0) {
+		return NULL;
+	}
 	struct shale_subspace *d;
 	wl_list_for_each(d, &server->subspaces, line) {
 		if (d->id == id) {
@@ -488,9 +498,7 @@ static void give_window(struct shale_server *server, struct shale_toplevel *topl
 	if (heir->monitor == NULL) {
 		/* It starts where they are, and apply() moves it. */
 		heir->monitor = d->monitor;
-		heir->drawn = d->drawn;
 	}
-	d->monitor->rearranged = heir->monitor->rearranged = true;
 	if (entry != NULL) {
 		toplevel->subspace = heir;
 		shale_events_mark_window(toplevel);
@@ -500,7 +508,6 @@ static void give_window(struct shale_server *server, struct shale_toplevel *topl
 /* One live subspace for each one of core, in the order of the config. */
 static void copy_subspaces(struct shale_server *server, struct wl_list *dropped) {
 	struct shale_subspace *d, *next;
-	bool given = false;
 	shale_for_each(struct shale_core_subspace, core_subspace, &server->model.subspaces) {
 		d = shale_placement_subspace(server, core_subspace->id);
 		if (d == NULL) {
@@ -529,12 +536,6 @@ static void copy_subspaces(struct shale_server *server, struct wl_list *dropped)
 		if (shale_core_subspace_find(&server->model, d->id) == NULL) {
 			wl_list_remove(&d->line);
 			wl_list_insert(dropped, &d->line);
-			given = true;
-		}
-	}
-	if (given) {
-		wl_list_for_each(d, &server->subspaces, line) {
-			shale_subspace_set_visible(server, d, d->drawn);
 		}
 	}
 }
@@ -557,25 +558,17 @@ static bool all_away(const struct shale_server *server) {
 	return server->model.now.focus_monitor == 0;
 }
 
-/* No window is visible for the stream then. */
-static void mark_all_away(struct shale_server *server) {
-	if (all_away(server) != server->all_away) {
-		server->all_away = all_away(server);
-		shale_events_mark_windows(server);
-	}
+static struct shale_monitor *home_of(struct shale_server *server, const struct shale_subspace *d) {
+	return shale_placement_monitor(server,
+				       shale_core_subspace_find_home(&server->model, d->id));
 }
 
+/* A parked one waits at home. */
 static struct shale_monitor *monitor_for(struct shale_server *server,
 					 const struct shale_subspace *d) {
 	struct shale_monitor *m = shale_placement_monitor(server, place_of(server, d)->monitor);
-	if (m != NULL) {
-		return m;
-	}
-	/* While all monitors are away it stays where it was. A parked one waits at home. */
-	if (all_away(server) && d->monitor != NULL) {
-		return d->monitor;
-	}
-	return d->home != NULL ? d->home : server->nowhere;
+	m = m != NULL ? m : home_of(server, d);
+	return m != NULL ? m : server->nowhere;
 }
 
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
@@ -597,10 +590,9 @@ static void place_sticky(struct shale_server *server, struct shale_toplevel *top
 	}
 	struct shale_subspace *dest = shale_placement_subspace(server, window->subspace);
 	entry->visits = 0;
-	if (dest != NULL && !place_of(server, dest)->visible && shale_monitor_live(dest->monitor) &&
-	    dest->monitor->subspace != NULL) {
-		const struct shale_arrangement *now = &server->model.now;
-		shale_id monitor = place_of(server, dest)->monitor;
+	const struct shale_arrangement *now = &server->model.now;
+	shale_id monitor = dest != NULL ? place_of(server, dest)->monitor : 0;
+	if (monitor != 0 && !place_of(server, dest)->visible) {
 		dest = shale_placement_subspace(
 		    server, shale_core_subspace_find_for(
 				&server->model, now, now->monitors[shale_id_row(monitor)].workspace,
@@ -725,17 +717,13 @@ static void fill_monitors(struct shale_server *server) {
 	}
 	struct shale_subspace *d;
 	wl_list_for_each(d, &server->subspaces, line) {
-		d->home = shale_placement_monitor(
-		    server, shale_core_subspace_find_home(&server->model, d->id));
-		d->came_from = d->monitor;
 		d->monitor = monitor_for(server, d);
-		assert(d->monitor != NULL);
-		if (d->monitor == d->home) {
+		if (d->monitor == home_of(server, d)) {
 			append(d->monitor, d);
 		}
 	}
 	wl_list_for_each(d, &server->subspaces, line) {
-		if (d->monitor != d->home) {
+		if (d->monitor != home_of(server, d)) {
 			append(d->monitor, d);
 		}
 	}
@@ -748,102 +736,32 @@ static void fill_monitors(struct shale_server *server) {
 	}
 }
 
-static bool is_visible(const struct shale_server *server, const struct shale_subspace *d) {
-	return place_of(server, d)->visible || (all_away(server) && d->monitor->subspace == d);
-}
-
-/* Where a new window goes: the same subspace as before, else one with a window. */
-static void choose_subspace(struct shale_server *server, struct shale_monitor *m) {
-	struct shale_subspace *was = m->subspace, *best = NULL;
-	bool waits = !shale_monitor_live(m), best_used = false;
-	m->subspace = NULL;
-	if (m == server->nowhere && !all_away(server)) {
-		return;
-	}
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		const struct shale_core_subspace_place *place = place_of(server, d);
-		if (d == was && (waits || place->visible)) {
-			m->subspace = was;
-			return;
-		}
-		if ((waits || place->visible) &&
-		    (best == NULL || (place->takes_space && !best_used))) {
-			best = d;
-			best_used = place->takes_space;
-		}
-	}
-	m->subspace = best;
-}
-
-/* Its client and the bars see the monitor and the area of a window. */
-static void mark_window(struct shale_server *server, struct shale_toplevel *toplevel,
+/* A window that fades out or in goes on. While no monitor is here the picture stays as it was. */
+static void show_window(struct shale_server *server, struct shale_toplevel *toplevel,
 			const struct shale_subspace *d, void *data) {
+	const bool *visible = data;
+	bool shown = shale_toplevel_is_visible(toplevel) && !shale_toplevel_hiding(toplevel);
 	(void)server;
-	if (d == data) {
-		shale_events_mark_window(toplevel);
+	(void)d;
+	if (shown != *visible && shale_toplevel_drawn(toplevel) == *visible) {
+		shale_toplevel_set_visible(toplevel, *visible);
 	}
 }
 
-/* Side by side with another subspace it has a part of the monitor, else all of it. */
-static void set_area(struct shale_server *server, struct shale_subspace *d) {
-	struct wlr_box area = {0};
-	assert(d->monitor != NULL);
-	if (d->monitor->shares) {
-		area = from_core(place_of(server, d)->area);
-	}
-	if (memcmp(&area, &d->area, sizeof(area)) != 0) {
-		d->area = area;
-		for_each_window(server, mark_window, d);
-	}
-}
-
-static void show_subspaces(struct shale_server *server) {
-	struct shale_monitor *m;
-	wl_list_for_each(m, &server->known_monitors, known) {
-		m->shares = false;
-		choose_subspace(server, m);
-	}
-	for_each_window(server, place_sticky, NULL); /* first: it does not fade out and in */
-	struct shale_subspace *d;
-	wl_list_for_each(d, &server->subspaces, line) {
-		d->beside = d->monitor->subspace != d && place_of(server, d)->visible;
-		d->monitor->shares |= d->beside;
-	}
-	for (int visible = 0; visible < 2; visible++) {
-		wl_list_for_each(d, &server->subspaces, line) {
-			bool moved = d->came_from != d->monitor;
-			set_area(server, d);
-			if (is_visible(server, d) == visible && (moved || d->drawn != visible)) {
-				d->drawn = visible;
-				d->monitor->rearranged = true;
-				shale_subspace_set_visible(server, d, visible);
-			}
-		}
-	}
-}
-
-/* The one step that writes which subspace a monitor has and shows. */
+/* What core says, for the live subspaces and windows. */
 static void apply(struct shale_server *server) {
-	shale_events_mark(server,
-			  SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES | SHALE_EVENTS_WORKSPACES);
+	shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES |
+				      SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_FOCUS);
+	shale_events_mark_windows(server); /* their monitors */
 	fill_monitors(server);
-	struct shale_subspace *d;
-	wl_list_for_each(d, &server->subspaces, line) {
-		if (d->came_from != NULL && d->came_from != d->monitor) {
-			d->came_from->rearranged = true;
-			for_each_window(server, mark_window, d);
-		}
+	copy_shown(server);
+	shale_workspace_swipe_stop(server);
+	for_each_window(server, place_sticky, NULL); /* first: it does not fade out and in */
+	for (int visible = 0; visible < 2 && !all_away(server); visible++) {
+		for_each_window(server, show_window, &(bool){visible});
 	}
-	mark_all_away(server);
-	show_subspaces(server);
 	for_each_window(server, place_box, NULL);
-	struct shale_monitor *m;
-	wl_list_for_each(m, &server->known_monitors, known) {
-		if (m->rearranged || m->shares) {
-			shale_tree_relayout_monitor(server, m);
-		}
-		m->rearranged = false;
-	}
+	shale_tree_relayout(server);
 }
 
 /* At least one monitor shows a workspace. */
@@ -968,7 +886,7 @@ bool shale_placement_is_unopened(const struct shale_server *server,
 }
 
 void shale_placement_open(struct shale_server *server, struct shale_subspace *d) {
-	if (d != NULL && !all_away(server) && shale_placement_is_unopened(server, d)) {
+	if (d != NULL && shale_placement_is_unopened(server, d)) {
 		tell_state(server);
 		shale_core_subspace_open(&server->model, d->id);
 		apply(server);
@@ -977,8 +895,9 @@ void shale_placement_open(struct shale_server *server, struct shale_subspace *d)
 
 struct shale_subspace *shale_placement_open_blank(struct shale_server *server,
 						  struct shale_monitor *m) {
-	if (m == NULL || m->subspace != NULL) {
-		return m != NULL ? m->subspace : NULL;
+	struct shale_subspace *shown = m != NULL ? shale_monitor_subspace(m) : NULL;
+	if (m == NULL || shown != NULL) {
+		return shown;
 	}
 	tell_state(server);
 	const struct shale_arrangement *now = &server->model.now;
@@ -998,11 +917,11 @@ struct shale_subspace *shale_placement_open_blank(struct shale_server *server,
 	struct shale_subspace *d;
 	wl_list_for_each(d, &server->subspaces, line) {
 		/* No hidden workspace: the window joins one on another monitor. */
-		if (m->subspace == NULL && d->id == opened) {
+		if (shale_monitor_subspace(m) == NULL && d->id == opened) {
 			return d;
 		}
 	}
-	return m->subspace;
+	return shale_monitor_subspace(m);
 }
 
 struct shale_subspace *shale_placement_target(struct shale_server *server,
@@ -1029,23 +948,26 @@ static void tell_settings(struct shale_server *server, struct shale_subspace *d)
 		.min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio")});
 }
 
+/* Its client knows the size of the area of its subspace. */
+static void mark_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
+			    const struct shale_subspace *d, void *data) {
+	(void)server;
+	if (d->monitor == data) {
+		shale_events_mark_window(toplevel);
+	}
+}
+
 void shale_placement_measure(struct shale_server *server, struct shale_monitor *m) {
 	server->model.layout.split_ratio = shale_config_get_double(server, "split_ratio", 0.5);
 	shale_core_monitor_set_area(&server->model, m->core_monitor, free_area(m));
 	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 		tell_settings(server, d);
 	}
-	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		set_area(server, d);
-	}
+	for_each_window(server, mark_on_monitor, m);
 }
 
 struct shale_monitor *shale_placement_focused(struct shale_server *server) {
 	return shale_placement_monitor(server, server->model.now.focus_monitor);
-}
-
-struct shale_subspace *shale_placement_focused_subspace(struct shale_server *server) {
-	return shale_placement_subspace(server, server->model.now.focus_subspace);
 }
 
 uint32_t shale_subspace_workspace(const struct shale_server *server,

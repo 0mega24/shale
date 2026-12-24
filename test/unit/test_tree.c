@@ -970,13 +970,12 @@ static void test_session_resume(void) {
 		}
 		for (int i = 0; i < 2; i++) { /* as output_destroy() while the session is away */
 			m[i]->output = NULL;
-			m[i]->session_suspended = true;
+			CHECK(shale_monitor_live(m[i]));
 		}
 		for (int i = count - 1; i >= 0; i--) {
 			after[i] = (struct shale_output){.wlr_output = &wlr[i]};
 			CHECK(shale_monitor_bind_output(&server, &after[i], wlr[i].name,
 							boxes[i]) == m[i]);
-			CHECK(after[i].monitor_resumed && !m[i]->session_suspended);
 			CHECK(m[i]->output == &after[i] && m[i]->subspace == shown[i]);
 		}
 		shale_output_reconcile_session_resume(&server);

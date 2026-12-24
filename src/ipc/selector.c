@@ -321,7 +321,8 @@ static struct shale_monitor *previous_monitor(const struct shale_server *server)
 /* The subspaces of m in a ring, with those that nobody used so far after them: they open on m. */
 static struct shale_subspace *next_subspace(struct shale_server *server, struct shale_monitor *m,
 					    bool forward) {
-	struct shale_subspace *next = shale_subspace_neighbour(server, m->subspace, forward);
+	struct shale_subspace *next =
+	    shale_subspace_neighbour(server, shale_monitor_subspace(m), forward);
 	if (next == NULL && !forward && m != server->nowhere) {
 		for (struct shale_subspace *d = server->nowhere->subspace_head; d != NULL;
 		     d = d->next) {
