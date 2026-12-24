@@ -31,7 +31,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `shalec` IPC client with bspwm-style commands, selectors, JSON queries, a state dump,
   and an event stream.
 - LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,
-  rules, profiles, autostart and idle policy. Reload with SIGUSR1.
+  rules, profiles, autostart and idle policy. Reload with SIGUSR1; a reload starts the programs that are new in `autostart()`.
 - Effects of its own renderer: blur with a background cache, rounded corners, shadows, opacity and
   inactive dim. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.

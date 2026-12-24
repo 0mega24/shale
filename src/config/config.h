@@ -121,6 +121,7 @@ void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d
 					 float out[4]);
 
 /* lua_apply.c */
+/* Runs autostart() of init.lua, once at the start: a reload runs what is new in it. */
 void shale_autostart_run(struct shale_server *server);
 
 /* lua_calls.c */

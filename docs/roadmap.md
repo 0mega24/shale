@@ -21,7 +21,7 @@ A stage ends when its "done when" holds. Each stage is a bd epic.
 | 2 Stream | One socket gives the full state, then each change | Done |
 | 3 Lattice | The shell stops polling. Which-key and window labels work | Done, goes live with the switch |
 | 4 Frames | A frame only animates, draws and reports | Done. Left: the default blur of a bar |
-| 5 Live Lua | Hooks, plugins, calm reloads | Done. Left: a new `autostart` line in a reload |
+| 5 Live Lua | Hooks, plugins, calm reloads | Done |
 | 6 Workspace model | Workspaces and subspaces replace desktops, groups and roles | Done. Left: a real dock |
 | 7 Expose | All windows at a glance, live, drawn only on demand | Done. Left: the owner's look at OBS |
 | 8 Old code leaves | Old socket, verbs and words are gone | Done. Left: hints of the move mode in the shell |

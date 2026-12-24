@@ -172,7 +172,6 @@ struct shale_server {
 	uint32_t animation_tick_ms;
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
-	bool autostart_ran;
 	struct shale_config_errors config_errors; /* for the event stream */
 	uint32_t config_loads;			  /* with or without errors */
 	uint32_t config_call_errors;		  /* since the start, beside those of the loads */
@@ -189,7 +188,6 @@ struct shale_server {
 	struct wl_list close_snapshots;
 
 	struct wl_list anim_profiles;
-	struct wl_list autostart_commands;
 	struct shale_lua_pending
 	    *lua_applied; /* the items of init.lua that the last load applied */
 
