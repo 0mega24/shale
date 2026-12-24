@@ -263,6 +263,7 @@ WINDOWS = [
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
     ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '
      'node a -g locked=off; $t.close; expect a.top.close'),
+    ('a kill of a window whose process is gone', 'orphan b; node b -k; box a 0 0 1280 720; is a focused True'),
     # a child floats. GTK gives a parent of another process just after the first frame, or later
     ('a child', f'{NEW}; {CHILD}; show b 80 60; box b 600 330 80 60; is b state floating; is b focused True'),
     ('a parent just after the first frame', f'{NEW}; show b 80 60; {CHILD}; {FLOATS}'),
@@ -509,6 +510,21 @@ class Table(Stage):
     def unrule(self):
         """The last rule goes."""
         self.ipc('rule', '-r', self.ipc('rule', '-l').splitlines()[-1].split(':')[0])
+
+    def orphan(self, name):
+        """A window whose client got its connection from a process that has ended."""
+        connect = socket.socket.connect
+
+        def by_another(*args):
+            if (child := os.fork()) == 0:
+                connect(*args)
+                os._exit(0)
+            os.waitpid(child, 0)
+        socket.socket.connect = by_another
+        try:
+            Wire(self)('window', name)
+        finally:
+            socket.socket.connect = connect
 
     def ran(self):
         """The command of the binding."""

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <signal.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include <wlr/xwayland.h>
 
@@ -130,20 +131,6 @@ static pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
 		return toplevel->xwayland_surface->pid;
 	}
 	return 0;
-}
-
-static void shale_toplevel_kill_now(struct shale_toplevel *toplevel) {
-	pid_t pid = shale_toplevel_pid(toplevel);
-	if (pid > 0) {
-		kill(pid, SIGKILL);
-	}
-}
-
-void shale_toplevel_cancel_close_timeout(struct shale_toplevel *toplevel) {
-	if (toplevel->close_timeout_timer != NULL) {
-		wl_event_source_remove(toplevel->close_timeout_timer);
-		toplevel->close_timeout_timer = NULL;
-	}
 }
 
 /* A hide shrinks the window. */
@@ -276,17 +263,19 @@ bool shale_toplevel_close(struct shale_toplevel *toplevel) {
 	return true;
 }
 
-void shale_toplevel_kill(struct shale_toplevel *toplevel) {
-	if (toplevel->close_pending) {
-		return;
+/* The window goes as with each other client that ends. A Wayland client also loses its connection:
+ * its process can be gone, or out of reach in a container. */
+bool shale_toplevel_kill(struct shale_toplevel *toplevel) {
+	pid_t pid = shale_toplevel_pid(toplevel);
+	/* kill() takes 0 for the process group of shale. */
+	bool reached = pid > 1 && pid != getpid() && kill(pid, SIGKILL) == 0;
+	if (toplevel->xdg_toplevel != NULL) {
+		wl_client_destroy(wl_resource_get_client(toplevel->xdg_toplevel->base->resource));
+		return true;
 	}
-	toplevel->close_pending = true;
-	toplevel->close_snapshot_started = shale_toplevel_start_close_snapshot(toplevel);
-	if (toplevel->close_snapshot_started && toplevel->scene_tree != NULL) {
-		shale_toplevel_set_enabled(toplevel, false);
-	}
-	shale_toplevel_kill_now(toplevel);
+	return reached;
 }
+
 bool shale_toplevel_sync(struct shale_toplevel *top) {
 	bool changed = shale_toplevel_update_window_state(top);
 	return shale_foreign_toplevel_update(top) || changed;

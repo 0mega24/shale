@@ -154,7 +154,6 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
 	struct shale_border_paint border_paint, dim_paint;
-	struct wl_event_source *close_timeout_timer;
 
 	/* Reconciled from the backdrop before rendering. */
 	struct shale_blur_stats blur_stats;
@@ -224,8 +223,7 @@ struct shale_toplevel {
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
 	bool has_outer_box;	 /* its picture is at box, or on its way there */
 	bool xwayland_frame_extents_set;
-	bool close_pending;
-	bool close_snapshot_started;
+	bool changes_role; /* it unmaps and maps at once: no close animation */
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -511,7 +509,8 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
 bool shale_toplevel_close(struct shale_toplevel *toplevel); /* false: it is locked */
-void shale_toplevel_kill(struct shale_toplevel *toplevel);
+/* False: an X11 window whose process cannot be reached. */
+bool shale_toplevel_kill(struct shale_toplevel *toplevel);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* On the monitor now, also while the animation of its hide runs. */
@@ -525,7 +524,6 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 /* Tell the client, the bars and the popups what changed. The events module calls them at the end of
  * a turn for what was marked. True: something was behind. */
 bool shale_toplevel_sync(struct shale_toplevel *toplevel);
-void shale_toplevel_cancel_close_timeout(struct shale_toplevel *toplevel);
 
 /* tree.c: what the user does with tiled windows. Core decides, and the rest follows. */
 /* The leaves of the tree of d that show: tiled windows, empty cells and preselected spaces. */

@@ -428,9 +428,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 }
 
 static void toplevel_reset_animation_state(struct shale_toplevel *toplevel) {
-	shale_toplevel_cancel_close_timeout(toplevel);
-	toplevel->close_pending = false;
-	toplevel->close_snapshot_started = false;
+	toplevel->changes_role = false;
 	toplevel->anim.active = false;
 	toplevel->anim.tracks = 0;
 	toplevel->anim.on_complete = NULL;
@@ -494,8 +492,8 @@ void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel) {
 
 void shale_toplevel_unmap(struct shale_toplevel *toplevel) {
 	/* The picture needs the scene, the place and the layer that the window still has. */
-	if (!toplevel->close_snapshot_started) {
-		toplevel->close_snapshot_started = shale_toplevel_start_close_snapshot(toplevel);
+	if (!toplevel->changes_role) {
+		shale_toplevel_start_close_snapshot(toplevel);
 	}
 	shale_toplevel_unmanage(toplevel);
 }

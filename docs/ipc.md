@@ -99,7 +99,7 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-B`, `--balance` | | give each leaf below a split the same room. With `layout.span` on each monitor of the workspace, for all its leaves |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
-| `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
+| `-k`, `--kill` | | end the client of the window with `SIGKILL`. A Wayland client also loses its connection, so the window goes in any case. An error for an X11 window whose process cannot be reached |
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position; refused without room for two |
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview shows its middle; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits. The letters of the keys come from a shell, by [`move`](stream.md#objects) of the event stream |
 | `--split` | `DIR COUNT` | make `COUNT` equal cells of the selected leaf along `DIR`. It stays, and the others are empty and wait for the next windows. In a split of that direction they are more children of it and share the space of the leaf. Otherwise they get a split of their own |

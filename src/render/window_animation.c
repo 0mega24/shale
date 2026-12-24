@@ -644,13 +644,13 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 /* Capture retained content before unmap tears down the live scene. */
-bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
+void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	if (toplevel->scene_tree == NULL || toplevel->slide.active) {
-		return false; /* its picture would stand still in the swipe */
+		return; /* its picture would stand still in the swipe */
 	}
 	struct shale_anim_kind_spec spec = shale_animation_resolve(SHALE_ANIM_KIND_CLOSE, toplevel);
 	if (spec.duration_ms == 0 || spec.tracks == 0) {
-		return false;
+		return;
 	}
 	uint32_t tracks = spec.tracks;
 	bool have_box;
@@ -662,8 +662,8 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	struct wlr_box content_to = (tracks & SHALE_ANIM_TRACK_SCALE)
 					? shale_anim_scaled_offset_box(content_from, &spec)
 					: content_from;
-	double opacity_from = shale_toplevel_effective_opacity(toplevel);
-	return shale_scene_start_close_snapshot(
+	double opacity_from = shale_toplevel_render_opacity(toplevel);
+	shale_scene_start_close_snapshot(
 	    toplevel->server, shale_fx_layer(toplevel->server, SHALE_FX_FADE),
 	    &toplevel->scene_tree->node, content_from, content_to, tracks, opacity_from,
 	    spec.opacity_to, spec.duration_ms, spec.curve);
