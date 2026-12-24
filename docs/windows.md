@@ -54,6 +54,9 @@ rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
   `0deg` right, `90deg` at the bottom, and so on clockwise. Without an angle it is `0deg`.
 - A marked, locked, sticky or floating window shows the color of that flag as the last one of its border, so the color
   of the focus stays beside it. More than 8 colors do not fit: then the last ones of the gradient are left out.
+- An urgent window has its color also when it gets the focus because its workspace shows, a swipe ends at it, or another window
+  closes. The mark ends with the first key, click, wheel or pointer move in the window, or when a command or a bar names it. A
+  modifier alone or a key of a binding does not end it.
 - `border.fade_ms` counts for each change of the colors: the focus, the urgent mark, a flag or a setting. The angle does not fade.
 - `border.turn_ms` turns the gradient of the focused window, in at most 30 steps in a second. Each step draws only the
   pixels of the border. It stands still while no pixel of the border is seen, while the session is locked or idle,

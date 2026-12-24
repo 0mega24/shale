@@ -220,6 +220,7 @@ static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct sha
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	shale_window_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy);
+	shale_focus_used(s, surface);
 	/* A press that began as the pointer stays with the pointer. */
 	bool native = !t->fallback_down && !t->fallback_buttons && surface &&
 		      wlr_surface_accepts_tablet_v2(surface, t->tablet->tablet_v2);

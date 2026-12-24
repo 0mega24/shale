@@ -205,6 +205,11 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 /* The pointer moved into the window. */
 bool shale_focus_toplevel_in_place(struct shale_toplevel *toplevel, struct wlr_surface *surface);
+/* A swipe along a row of columns ended there. */
+bool shale_focus_toplevel_by_swipe(struct shale_toplevel *toplevel);
+/* A key, the wheel or a move of the pointer went to the surface. When it is of the window with the
+ * focus, the user has seen that one, and it is not urgent any more. */
+void shale_focus_used(struct shale_server *server, struct wlr_surface *surface);
 struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
 
 /* gestures.c */

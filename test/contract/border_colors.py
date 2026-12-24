@@ -103,7 +103,8 @@ STATES = [
     ('no more', 'node a -g sticky=off; node a -t tiled', RED, RED),
     ('without the focus', 'node a -g marked=on; ipc monitor -f HEADLESS-2', GREY, GREEN),
     ('urgent', 'node a -g urgent=on', WHITE, GREEN),
-    ('the focus again', 'ipc monitor -f HEADLESS-1', RED, GREEN),
+    ('the focus again, by another monitor', 'ipc monitor -f HEADLESS-1', WHITE, GREEN),
+    ('and by its name', 'node a -f', RED, GREEN),
     ('8 colors and a flag', f'ipc config focused_border_color {",".join([RED] * 7 + [BLUE])}', RED, GREEN),
     ('a rule', f'ipc rule -a a focused_border_color={WHITE},{BLUE} marked_border_color={GREY}', WHITE, GREY),
     ('a rule without the flag', 'ipc rule -r all; ipc rule -a a marked_border_color=', RED, BLUE),
@@ -205,7 +206,7 @@ def dim(stage):
     client, half = '#%02X%02X%02X' % middle(stage), '#40BF40'
     wrong = way(stage, 'dim_inactive.fade_ms', middle, 1280 * 720, [
         ('the focus goes', 'ipc monitor -f HEADLESS-2', client, GREEN), ('it is urgent', 'node a -g urgent=on', GREEN, BLUE),
-        ('the focus comes', 'ipc monitor -f HEADLESS-1', BLUE, client),
+        ('the focus comes', 'node a -f', BLUE, client),
         ('another strength', 'ipc monitor -f HEADLESS-2; ipc config dim_inactive.default .5', client, half)])
     stage.do('ipc monitor -f HEADLESS-1')
     if '#%02X%02X%02X' % middle(stage) != client:

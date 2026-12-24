@@ -502,7 +502,8 @@ static void xwayland_surface_attention(struct wl_listener *listener, void *data)
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_attention);
 	if (top->xwayland_surface->demands_attention) {
 		shale_toplevel_request_attention(top, "x11-demands-attention");
-	} else {
+	} else if (!shale_toplevel_is_focused(top->server, top)) {
+		/* With the focus a toolkit takes it back at once, before the user has seen it. */
 		shale_tree_set_flag(top, NODE_FLAG_URGENT, false);
 	}
 }

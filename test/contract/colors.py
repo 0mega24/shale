@@ -61,7 +61,7 @@ STILL = [
     ('', 'dim_inactive.unfocused_color #606060', MIDDLE, '606060'),
     ('node a -g urgent=on', 'dim_inactive.urgent_color #202020', MIDDLE, '202020'),
     ('ipc config dim_inactive.default 0', 'urgent_border_color #606060', EDGE, '606060'),
-    ('ipc monitor -f HEADLESS-1; node a -t tiled; ipc subspace -l monocle', 'borderless_monocle false', (4, 300), HALF),
+    ('ipc monitor -f HEADLESS-1; node a -f; node a -t tiled; ipc subspace -l monocle', 'borderless_monocle false', (4, 300), HALF),
     ('', 'borderless_monocle true', (4, 300), GREY),
 ]
 

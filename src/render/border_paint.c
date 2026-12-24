@@ -81,9 +81,9 @@ static void add_states(struct shale_toplevel *toplevel, struct fx_paint *paint) 
 
 struct fx_paint shale_toplevel_border_paint(struct shale_toplevel *toplevel, bool focused,
 					    bool urgent) {
-	struct fx_paint paint = color_of(toplevel, focused  ? SHALE_BORDER_FOCUSED
-						   : urgent ? SHALE_BORDER_URGENT
-							    : SHALE_BORDER_NORMAL);
+	struct fx_paint paint = color_of(toplevel, urgent    ? SHALE_BORDER_URGENT
+						   : focused ? SHALE_BORDER_FOCUSED
+							     : SHALE_BORDER_NORMAL);
 	add_states(toplevel, &paint);
 	for (int i = 0; i < paint.count; i++) {
 		scene_rect_color_apply_opacity(paint.colors[i], 1);

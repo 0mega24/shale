@@ -463,6 +463,9 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'border_colors_' + part, 'prog': 'contract/border_colors.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
+    foreach part : ['ways', 'ends']
+      contract_tests += {'name': 'urgent_' + part, 'prog': 'contract/urgent.py', 'args': [part], 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    endforeach
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
     foreach part : ['life', 'wake', 'display']
       contract_tests += {'name': 'xwayland_' + part, 'prog': 'contract/xwayland.py', 'args': [part],

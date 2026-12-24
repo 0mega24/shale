@@ -539,6 +539,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	struct wlr_surface *surface = pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
 	if (surface != NULL) {
 		wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
+		shale_focus_used(server, surface);
 	}
 	/* Only a motion into a window focuses it. Both ends are looked up in the current scene: the
 	 * seat's last surface is stale when a scene change put another window under the pointer. */
@@ -566,6 +567,7 @@ void shale_cursor_handle_motion(struct wl_listener *listener, void *data) {
 					event->unaccel_dx, event->unaccel_dy);
 	double dx = event->delta_x, dy = event->delta_y;
 	if (!shale_constraints_motion(server, &dx, &dy)) {
+		shale_focus_used(server, server->seat->pointer_state.focused_surface);
 		return;
 	}
 	struct shale_dpoint from = {server->cursor->x, server->cursor->y};
@@ -811,6 +813,7 @@ void shale_cursor_handle_axis(struct wl_listener *listener, void *data) {
 				     event->delta * speed,
 				     (int32_t)lround(event->delta_discrete * speed), event->source,
 				     event->relative_direction);
+	shale_focus_used(server, server->seat->pointer_state.focused_surface);
 }
 
 void shale_cursor_handle_frame(struct wl_listener *listener, void *data) {
