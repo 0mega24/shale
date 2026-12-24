@@ -47,6 +47,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   next monitor, and a balance or a layout is for all of them.
 - The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
   monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
+- With `layout.span` the layout `scroll` is one row over all monitors of a workspace, if they have the same top and height: the focus, a
+  move and three fingers go along the whole row, and each monitor shows its part. When a monitor goes or shows another workspace, the
+  others keep what they show. In the event stream the `monitor` of a window can then be another one than that of its `subspace`.
 - The layout `canvas` (`layout.mode`, `subspace -l canvas`): the windows of a subspace lie on a plane without an end, and it shows a part
   of it. A new window touches the focused one and moves no other. The view follows the focus, and three fingers (`gestures.follow`), a
   drag to the edge or `subspace -v DX DY` move it in each direction. `canvas.width` and `canvas.height` are the size of a new window.

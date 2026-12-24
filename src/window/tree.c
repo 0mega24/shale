@@ -74,6 +74,16 @@ static void insert_floating_toplevel_on_subspace(struct shale_server *server,
 	    server, toplevel, d, default_floating_box(server, toplevel, d), true);
 }
 
+shale_id shale_part_monitor(struct shale_server *server, struct shale_part part) {
+	const struct shale_model *model = &server->model;
+	const struct shale_toplevel *window = shale_placement_window(server, part.window);
+	const shale_id column = shale_node_column(model, part.id);
+	const shale_id m = window != NULL ? shale_toplevel_monitor(server, window)
+			   : column != 0  ? model->now.nodes[shale_id_row(column)].monitor
+					  : 0;
+	return m != 0 ? m : shale_subspace_monitor(server, shale_part_subspace(server, part));
+}
+
 shale_id shale_part_subspace(struct shale_server *server, struct shale_part part) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
 	return window != NULL ? shale_toplevel_subspace(window)
@@ -85,12 +95,50 @@ struct shale_part shale_toplevel_part(const struct shale_toplevel *toplevel) {
 }
 
 bool shale_subspace_shows_tiles(const struct shale_server *server, shale_id d) {
-	return shale_subspace_next_part(&server->model, d, 0).id != 0;
+	shale_for_each(struct shale_subspace, beside, &server->model.subspaces) {
+		if (shale_subspace_shares_row(&server->model, d, beside->id) &&
+		    shale_subspace_next_part(&server->model, beside->id, 0).id != 0) {
+			return true;
+		}
+	}
+	return false;
 }
 
 bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d) {
 	const struct shale_subspace *subspace = shale_subspace_find(&server->model, d);
 	return subspace != NULL && subspace->layout == SHALE_LAYOUT_MONOCLE;
+}
+
+struct wlr_box shale_row_view(const struct shale_server *server, shale_id d, shale_id m) {
+	const struct shale_model *model = &server->model;
+	struct wlr_box view =
+	    shale_subspace_layout_rect(server, shale_subspace_find_beside(model, d, m));
+	struct wlr_box monitors = shale_monitor_box(server, m);
+	const struct shale_subspace *other = NULL;
+	do { /* from the monitor on to both sides */
+		other = NULL;
+		shale_for_each(struct shale_subspace, beside, &model->subspaces) {
+			if (!shale_subspace_shares_row(model, d, beside->id) ||
+			    !shale_subspace_shown(server, beside->id)) {
+				continue;
+			}
+			const struct wlr_box box =
+			    shale_monitor_box(server, shale_subspace_monitor(server, beside->id));
+			bool left = box.x + box.width == monitors.x;
+			if (box.y != monitors.y || box.height != monitors.height ||
+			    (!left && box.x != monitors.x + monitors.width)) {
+				continue;
+			}
+			const struct wlr_box part = shale_subspace_layout_rect(server, beside->id);
+			const int end = left ? view.x + view.width : part.x + part.width;
+			view.x = left ? part.x : view.x;
+			view.width = end - view.x;
+			monitors.x = left ? box.x : monitors.x;
+			monitors.width += box.width;
+			other = beside;
+		}
+	} while (other != NULL);
+	return view;
 }
 
 bool shale_subspace_scrolls(const struct shale_server *server, shale_id d) {
@@ -118,7 +166,7 @@ struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_top
 	}
 	const struct shale_subspace_place *place = &server->model.now.subspaces[shale_id_row(d)];
 	struct wlr_box box = {next.x, next.y, next.width, next.height}, area = box;
-	if (shale_subspace_shows_tiles(server, d)) {
+	if (place->span.unit == 0 && shale_subspace_shows_tiles(server, d)) {
 		area = (struct wlr_box){place->area.x, place->area.y, place->area.width,
 					place->area.height};
 	}
@@ -156,8 +204,10 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	shale_tree_relayout_subspace(server, d);
 }
 
-/* core has the box where it floated before, for the monitor that it was on. */
-static void float_tile(struct shale_server *server, struct shale_toplevel *toplevel, shale_id d) {
+/* Core let it float, maybe on the monitor of another tree of its row, and has the box where it
+ * floated before. */
+static void float_tile(struct shale_server *server, struct shale_toplevel *toplevel) {
+	const shale_id d = shale_toplevel_subspace(toplevel);
 	struct wlr_box box = shale_placement_floating_box(toplevel);
 	if (wlr_box_empty(&box)) {
 		toplevel->rounded.edges = 0; /* its client draws in the middle */
@@ -170,8 +220,7 @@ static void float_tile(struct shale_server *server, struct shale_toplevel *tople
 }
 
 bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	shale_id d = shale_toplevel_subspace(toplevel);
-	if (d == 0) {
+	if (shale_toplevel_subspace(toplevel) == 0) {
 		return false;
 	}
 	if (shale_toplevel_is_floating(toplevel)) {
@@ -179,7 +228,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	}
 	/* It keeps its cell as its place in the tree. */
 	shale_window_set_mode(&server->model, toplevel->id, SHALE_WINDOW_FLOATING);
-	float_tile(server, toplevel, d);
+	float_tile(server, toplevel);
 	return true;
 }
 
@@ -579,7 +628,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 			shale_toplevel_come_in_view(toplevel); /* it is no column now */
 			shale_tree_relayout_subspace(server, d);
 		}
-		box = shale_subspace_full_rect(server, d);
+		box = shale_monitor_content_rect(server, shale_toplevel_monitor(server, toplevel));
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
@@ -629,7 +678,7 @@ static void set_sticky(struct shale_toplevel *toplevel, bool sticky) {
 		return;
 	}
 	if (tile && sticky) {
-		float_tile(server, toplevel, d);
+		float_tile(server, toplevel);
 	}
 	shale_placement_place(toplevel);
 	refresh_flag_color(toplevel);

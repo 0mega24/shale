@@ -612,7 +612,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 				}
 			}
 			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
-			shale_tree_relayout(server);
+			shale_placement_relayout(server);
 			break;
 		}
 		case SACT_MOVE_VIEW: {
@@ -1103,11 +1103,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 			if (!set) {
 				return resp_err("invalid input configuration");
 			}
-			if (scope_m != 0) {
-				shale_tree_relayout_monitor(server, scope_m);
-			} else {
-				shale_tree_relayout(server); /* a workspace can be on several */
-			}
+			shale_placement_relayout(server); /* a workspace can be on several */
 			if (strncmp(cmd->key, "underscan.", 10) == 0) {
 				shale_layer_configure_all(server);
 			}

@@ -168,6 +168,11 @@ struct shale_toplevel {
 		bool active, comes_in;
 		int from, way;	  /* after a command: x at the start, and what comes to it */
 		bool seen, moved; /* before the command: it was in the picture, in a slide */
+		shale_id monitor; /* where that place is */
+
+		/* The monitor that the column leaves with the workspace, while its row stays on
+		 * another one. 0 once it is hidden, or in view again. */
+		shale_id leaves;
 	} slide;
 
 	struct shale_rule_effects rule_effects;
@@ -225,6 +230,7 @@ struct shale_toplevel {
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
 	bool scrolled_out;	 /* off, or on the way out, because its column is not in view */
+	shale_id told_monitor;	 /* the scale and the frames of its client are of this one */
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
 	bool has_outer_box;	 /* its picture is at box, or on its way there */
 	bool xwayland_frame_extents_set;
@@ -382,6 +388,9 @@ bool shale_placement_open_window(struct shale_toplevel *toplevel, shale_id d,
 void shale_placement_close_window(struct shale_toplevel *toplevel);
 /* Where the user sees the window. 0: in the scratchpad, or not managed. */
 shale_id shale_toplevel_subspace(const struct shale_toplevel *toplevel);
+/* The subspace that has the place where it is. In a row over several monitors that can be another
+ * one than its own. */
+shale_id shale_toplevel_place(const struct shale_toplevel *toplevel);
 /* NULL for no window or an old id. */
 struct shale_toplevel *shale_placement_window(const struct shale_server *server, shale_id id);
 /* Where the subspace is, or else its home. 0: it has none. */
@@ -394,6 +403,9 @@ void shale_placement_move_monitor(struct shale_server *server, shale_id m, struc
 void shale_placement_disconnect(struct shale_server *server, shale_id m);
 /* After a change of the lines, or of the names or places of monitors. */
 void shale_placement_update(struct shale_server *server);
+/* After a change of a setting or a layout. Then a window can be on another monitor, or hidden with
+ * its subspace, as one row over several monitors is one no more. */
+void shale_placement_relayout(struct shale_server *server);
 /* False: there is no such workspace. */
 bool shale_placement_show_workspace(struct shale_server *server, const char *name);
 /* The subspace of the workspace on the focused monitor, else on another one, else a parked one. */
@@ -544,10 +556,16 @@ struct shale_part shale_toplevel_part(const struct shale_toplevel *toplevel);
 shale_id shale_part_subspace(struct shale_server *server, struct shale_part part);
 /* The box that it has on the screen, with its gaps. That of a split has none. */
 struct wlr_box shale_part_rect(struct shale_server *server, struct shale_part part);
+/* Where it is: in a row over several monitors that is the one of its column. */
+shale_id shale_part_monitor(struct shale_server *server, struct shale_part part);
+/* It has a tile, or its row has one. */
 bool shale_subspace_shows_tiles(const struct shale_server *server, shale_id d);
 bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d);
 /* It shows a part of its windows: of a row of columns, or of a canvas. */
 bool shale_subspace_scrolls(const struct shale_server *server, shale_id d);
+/* What of the layout the row shows from this monitor on. It goes on over the monitors that touch,
+ * and a canvas has only its own. */
+struct wlr_box shale_row_view(const struct shale_server *server, shale_id d, shale_id m);
 bool shale_subspace_is_canvas(const struct shale_server *server, shale_id d);
 /* The word of shale for its layout, or the name in the layout() of the config. */
 const char *shale_subspace_layout_name(const struct shale_server *server, shale_id d);
@@ -566,6 +584,8 @@ void shale_tree_tile_toplevel(struct shale_server *server, struct shale_toplevel
 bool shale_toplevel_drawn(const struct shale_toplevel *toplevel);
 /* Its subspace is shown, but the row of columns there stands so that it is not in view. */
 bool shale_toplevel_is_scrolled_out(const struct shale_toplevel *toplevel);
+/* After core gave a column its place: it can have another monitor now. */
+void shale_toplevel_tell_monitor(struct shale_toplevel *toplevel);
 bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
 					  struct shale_toplevel *toplevel, shale_id dest);
 bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);

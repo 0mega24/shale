@@ -120,6 +120,7 @@ void shale_model_store_focus(struct shale_model *model) {
 	model->focus_subspace = model->now.focus_subspace;
 	if (window != NULL) {
 		shale_canvas_pass_rest(model, window);
+		shale_row_pass_rest(model, window);
 		window->focused = ++model->clock;
 	}
 	shale_model_update(model); /* what is newest can decide what is in front */

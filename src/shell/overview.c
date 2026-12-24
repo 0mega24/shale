@@ -426,13 +426,21 @@ static bool collect_cards(struct shale_server *server) {
 				continue;
 			}
 			ctx.subspace = subspace;
-			shale_for_each_part(part, server, subspace) {
-				shale_overview_card_add(
-				    &ctx, shale_placement_window(server, part.window));
+			/* A row goes over several monitors: here is its part on this one. */
+			for (shale_id d = 0;
+			     (d = shale_subspace_next_beside(&server->model, subspace, d)) != 0;) {
+				shale_for_each_part(part, server, d) {
+					struct shale_toplevel *tile =
+					    shale_placement_window(server, part.window);
+					if (tile != NULL &&
+					    shale_toplevel_place(tile) == subspace) {
+						shale_overview_card_add(&ctx, tile);
+					}
+				}
 			}
 			struct shale_toplevel *toplevel;
 			wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-				if (shale_toplevel_subspace(toplevel) == subspace &&
+				if (shale_toplevel_place(toplevel) == subspace &&
 				    !shale_toplevel_is_tiled(toplevel)) {
 					shale_overview_card_add(&ctx, toplevel);
 				}

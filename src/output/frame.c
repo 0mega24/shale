@@ -80,7 +80,7 @@ static bool wants_tearing(struct shale_output *output) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
 		if (!shale_toplevel_is_fullscreen(toplevel) ||
-		    shale_toplevel_subspace(toplevel) != subspace) {
+		    shale_toplevel_place(toplevel) != subspace) {
 			continue;
 		}
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);

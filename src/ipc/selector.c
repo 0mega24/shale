@@ -95,7 +95,8 @@ static bool find_shown_box(struct shale_server *server, struct shale_part part,
 	bool shows =
 	    window != NULL ? shale_toplevel_drawn(window) : shale_subspace_shown(server, d);
 	if (is_in_layout(server, part)) {
-		const struct wlr_box area = shale_subspace_layout_rect(server, d);
+		const struct wlr_box area =
+		    shale_row_view(server, d, shale_part_monitor(server, part));
 		shows = shows && wlr_box_intersection(&box, &box, &area);
 	}
 	*shown = (struct shale_box){box.x, box.y, box.width, box.height};
@@ -133,7 +134,8 @@ static struct shale_part find_in_layout(struct shale_server *server, const struc
 		struct shale_part candidate = candidates[i];
 		shale_id column = shale_node_column(model, candidate.id);
 		if (candidate.id == focus.id || !is_in_layout(server, candidate) ||
-		    shale_part_subspace(server, candidate) != shale_part_subspace(server, focus) ||
+		    !shale_subspace_shares_row(model, shale_part_subspace(server, candidate),
+					       shale_part_subspace(server, focus)) ||
 		    ((sel->dir == SHALE_NORTH || sel->dir == SHALE_SOUTH) && column != own) ||
 		    !part_matches(server, candidate, sel)) {
 			continue;
@@ -166,8 +168,7 @@ static struct shale_part resolve_direction(struct shale_server *server,
 	if (!find_shown_box(server, focus, &from)) {
 		from = part_box(server, focus);
 	}
-	shale_id focus_monitor =
-	    focus_subspace != 0 ? shale_subspace_monitor(server, focus_subspace) : 0;
+	shale_id focus_monitor = focus_subspace != 0 ? shale_part_monitor(server, focus) : 0;
 	bool cross_monitor = shale_config_get_bool_for_subspace(server, focus_subspace,
 								"navigation.cross_monitor", false);
 
@@ -179,16 +180,17 @@ static struct shale_part resolve_direction(struct shale_server *server,
 			continue;
 		}
 		shale_id candidate_subspace = shale_part_subspace(server, candidate);
-		if (sel->local && candidate_subspace != focus_subspace) {
+		bool same_row =
+		    shale_subspace_shares_row(&server->model, candidate_subspace, focus_subspace);
+		if (sel->local && !same_row) {
 			continue;
 		}
-		if (in_layout && candidate_subspace == focus_subspace &&
-		    is_in_layout(server, candidate)) {
+		if (in_layout && same_row && is_in_layout(server, candidate)) {
 			continue;
 		}
 		if (!cross_monitor && candidate_subspace != 0 &&
 		    !shale_subspace_spans_to(&server->model, focus_subspace, candidate_subspace) &&
-		    shale_subspace_monitor(server, candidate_subspace) != focus_monitor) {
+		    shale_part_monitor(server, candidate) != focus_monitor) {
 			continue;
 		}
 		if (shale_box_is_toward(from, sel->dir, to) &&

@@ -10,10 +10,8 @@
  * and can be used again. */
 void shale_arrangement_resolve(const struct shale_model *model, struct shale_arrangement *result);
 void shale_arrangement_finish(struct shale_arrangement *arrangement);
-/* Resolves model->now, at the end of each change. */
-void shale_model_update(struct shale_model *model);
-/* The same without a memory of where the rows are then: for what the user did not do, such as an
- * unplug. */
+/* shale_model_update without a memory of where the rows are then: for what the user did not do,
+ * such as an unplug. */
 void shale_model_resolve(struct shale_model *model);
 
 /* A zeroed row with a new id, or NULL when the table is full. Rows can move. */
@@ -61,6 +59,8 @@ void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id work
 
 /* Not larger than the area, and inside it. */
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
+/* The box that a smallest size in its tree is a share of. */
+struct shale_box shale_subspace_measure(const struct shale_subspace_place *place);
 int shale_subspace_min_size(const struct shale_subspace *subspace, struct shale_box area,
 			    bool stacked);
 
@@ -150,6 +150,19 @@ shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, sh
 void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
 			 bool rests);
 
+static inline bool shale_scroll_rests(const struct shale_subspace *subspace,
+				      const struct shale_window *newest) {
+	return newest != NULL && subspace->scroll.rests == newest->id &&
+	       subspace->scroll.rests_in == subspace->layout;
+}
+
+/* NULL: the view does not rest. */
+static inline void shale_scroll_set_rest(struct shale_subspace *subspace,
+					 const struct shale_window *window) {
+	subspace->scroll.rests = window != NULL ? window->id : 0;
+	subspace->scroll.rests_in = subspace->layout;
+}
+
 /* The share is still right for a view of another size, where rounded edges can move all by a pixel.
  * So it has the same place again when the monitor comes back. */
 bool shale_scroll_is_rounded(double share, double now, int size, int exact_size);
@@ -167,19 +180,6 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_subs
 struct shale_box shale_canvas_box(const struct shale_subspace *subspace,
 				  const struct shale_subspace_place *place, struct shale_spot spot);
 void shale_canvas_store(struct shale_model *model);
-static inline bool shale_scroll_rests(const struct shale_subspace *subspace,
-				      const struct shale_window *newest) {
-	return newest != NULL && subspace->scroll.rests == newest->id &&
-	       subspace->scroll.rests_in == subspace->layout;
-}
-
-/* NULL: the view does not rest. */
-static inline void shale_scroll_set_rest(struct shale_subspace *subspace,
-					 const struct shale_window *window) {
-	subspace->scroll.rests = window != NULL ? window->id : 0;
-	subspace->scroll.rests_in = subspace->layout;
-}
-
 /* The window becomes the newest one and is in view already: a view that rests goes on resting. */
 void shale_canvas_pass_rest(struct shale_model *model, const struct shale_window *window);
 /* The box around all its windows, and the view. */
@@ -203,20 +203,76 @@ bool shale_canvas_set_width(struct shale_model *model, struct shale_window *wind
 bool shale_canvas_move_toward(struct shale_model *model, struct shale_window *window,
 			      enum shale_direction direction);
 
+/* A monitor that shows a layout: where whole windows are in view, and how far along that begins. */
+struct shale_span_part {
+	shale_id monitor;
+	struct shale_box view;
+	int from;
+};
+
+/* The subspaces that share one layout, in the order of their monitors, and its parts from left to
+ * right. While no monitor shows it, the parts are as if all of its monitors did. */
+struct shale_span {
+	shale_id *members;
+	struct shale_span_part *parts;
+	int member_count, part_count;
+	int width;     /* of the parts together */
+	int unit;      /* that of the narrowest monitor, also of one that does not show it */
+	int y, height; /* what is free on all of them */
+	bool visible, one_away;
+};
+
+/* Where a subspace belongs: the first monitor of its list that shale has seen, else the one where
+ * it is. NULL: there is none. */
+const struct shale_monitor *shale_span_home(const struct shale_model *model,
+					    const struct shale_arrangement *result,
+					    const struct shale_subspace *subspace);
+/* Fills in the lead of each subspace. It needs their monitors. */
+void shale_spans_find(const struct shale_model *model, struct shale_arrangement *result);
+struct shale_span shale_span_find(const struct shale_model *model,
+				  const struct shale_arrangement *result, shale_id lead);
+void shale_span_finish(struct shale_span *span);
+/* The part with most of it, or the nearest one. */
+const struct shale_span_part *shale_span_part_at(const struct shale_span *span, int along,
+						 int width);
+/* Others share its layout. */
+bool shale_subspace_is_joined(const struct shale_model *model,
+			      const struct shale_arrangement *result, shale_id id);
+/* The one of them that is at home on the monitor. Else it is the subspace itself. */
+shale_id shale_span_member_on(const struct shale_model *model,
+			      const struct shale_arrangement *result, shale_id id,
+			      shale_id monitor);
+/* NULL: it does not rest. */
+void shale_span_set_rest(struct shale_model *model, shale_id subspace,
+			 const struct shale_window *window);
+/* A tile that enters goes beside the last used one that the monitor of the subspace shows, which
+ * can be in the tree of another one. */
+shale_id shale_span_find_entry(struct shale_model *model, shale_id subspace,
+			       const struct shale_window *window);
+
 /* Scroll. The top split whose children are the columns. */
 bool shale_node_is_row(const struct shale_node *node);
 /* The column that the node is in, or is. The row gives itself. */
 struct shale_node *shale_node_find_column(const struct shale_model *model, shale_id id);
 /* Gives the columns and the row their boxes. The cells are counted before. */
-void shale_row_place(const struct shale_model *model, const struct shale_subspace *subspace,
-		     struct shale_box area, struct shale_node_place *places);
-/* A part of the column of the cell is in view. */
-bool shale_row_shows(const struct shale_model *model, const struct shale_subspace *subspace,
-		     struct shale_box area, const struct shale_node_place *places, shale_id cell);
+void shale_row_place(const struct shale_model *model, const struct shale_span *span,
+		     struct shale_arrangement *result);
+/* The column after this one or before it that has space, also in the tree of the next monitor. */
+struct shale_node *shale_row_neighbor(const struct shale_model *model,
+				      const struct shale_node *column, bool forward);
+/* Of those that show the row of the window, the one at the end of that side. */
+shale_id shale_row_last_monitor(const struct shale_model *model, const struct shale_window *window,
+				enum shale_direction direction);
+/* The window becomes the newest one and is in view already: a row over several monitors that rests
+ * goes on resting. */
+void shale_row_pass_rest(struct shale_model *model, const struct shale_window *window);
 /* The window whose column is in view: the newest focused one. A fullscreen one counts, so that it
  * comes back to the same place. */
 const struct shale_window *shale_row_newest(const struct shale_model *model,
 					    const struct shale_subspace *subspace);
+/* The same for all subspaces of a row. */
+const struct shale_window *shale_span_newest(const struct shale_model *model,
+					     const struct shale_arrangement *result, shale_id lead);
 void shale_rows_store(struct shale_model *model);
 /* The cell goes: another one keeps the place of the row. */
 void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subspace,

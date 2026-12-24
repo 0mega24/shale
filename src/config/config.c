@@ -742,7 +742,7 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	if (key == NULL || strncmp(key, "zoom.", 5) == 0) {
 		shale_zoom_configure(server);
 	}
-	shale_tree_relayout(server);
+	shale_placement_relayout(server);
 	shale_effects_apply_all(server);
 }
 

@@ -88,7 +88,7 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 	shale_session_lock_output_update(output);
 	shale_placement_set_area(server, output->monitor, rect);
 	shale_layer_configure_all(server);
-	shale_tree_relayout_monitor(server, output->monitor);
+	shale_placement_relayout(server); /* a row can break in two, or two become one */
 	shale_output_management_update(server);
 }
 

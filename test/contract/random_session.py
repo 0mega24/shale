@@ -270,7 +270,9 @@ class Walk:
             seen = self.stream.subspaces[str(window['subspace'])]
             # A sticky one stays in one part of a workspace, also when the user goes to another part, and that is empty.
             beside = 'sticky' in window['flags'] and (seen['monitor'], seen['workspace']) == (subspace['monitor'], subspace['workspace'])
-            assert seen == subspace or beside, (focus, window)
+            # A column of one row over several monitors can stand on another one than its subspace.
+            row = SPANS and seen['workspace'] == subspace['workspace'] and window['monitor'] == focus['monitor']
+            assert seen == subspace or beside or row, (focus, window)
 
     def check_rest(self, scene):
         """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""
@@ -655,7 +657,7 @@ class Walk:
         self.session.wait(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
                                       if w['state'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
                                       for k in ('width', 'height')), 'the floating windows to draw')
-        before = self.places()
+        before, order = self.places(), [m['name'] for m in self.monitors()]
         gone = []
         for _ in range(self.rng.randint(1, len(self.plugged))):
             gone.append(self.unplug())
@@ -666,6 +668,10 @@ class Walk:
             self.check()
         after = self.places()
         moved = {name: (before[name], after[name]) for name in before if before[name] != after[name]}
+        if SPANS and order != [m['name'] for m in self.monitors()]:  # one row goes over the monitors from left to right
+            for w in self.listed():
+                if w['state'] == 'tiled' and self.stream.subspaces[str(w['subspace']['id'])]['layout'] == 'scroll':
+                    moved.pop(w['app_id'], None)
         assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
         return gone, back
 

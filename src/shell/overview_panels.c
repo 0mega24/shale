@@ -252,16 +252,18 @@ static struct wlr_box fit_all(struct shale_server *server, const struct shale_ov
 	struct shale_box all, view;
 	if (toplevel == NULL || shale_toplevel_is_floating(toplevel) ||
 	    shale_toplevel_is_fullscreen(toplevel) ||
-	    !shale_subspace_find_scroll(&server->model, card->subspace_id, &all, &view)) {
+	    !shale_subspace_find_part(&server->model, card->subspace_id, card->monitor_id, &all,
+				      &view)) {
 		return box;
 	}
 	double scale = fmin((double)view.width / all.width, (double)view.height / all.height);
-	if (scale >= 1) {
-		return box;
-	}
-	/* In the middle of the panel. */
-	double x = view.x + (view.width - all.width * scale) / 2;
+	double x = view.x + (view.width - all.width * scale) / 2; /* in the middle of the panel */
 	double y = view.y + (view.height - all.height * scale) / 2;
+	if (scale >= 1) { /* where it is, but not over an edge */
+		scale = 1;
+		x = fmax(fmin(all.x, view.x + view.width - all.width), view.x);
+		y = fmax(fmin(all.y, view.y + view.height - all.height), view.y);
+	}
 	int left = (int)lround(x + (box.x - all.x) * scale);
 	int right = (int)lround(x + (box.x + box.width - all.x) * scale);
 	int top = (int)lround(y + (box.y - all.y) * scale);

@@ -405,7 +405,7 @@ struct wlr_box shale_placement_resize(struct shale_toplevel *toplevel, struct wl
 				.height = size.height};
 	/* The buttons of a dialog are often at its edges. */
 	struct wlr_box bounds =
-	    shale_subspace_layout_rect(toplevel->server, shale_toplevel_subspace(toplevel));
+	    shale_subspace_layout_rect(toplevel->server, shale_toplevel_place(toplevel));
 	bool grows = (size.width > bounds.width && size.width > box.width) ||
 		     (size.height > bounds.height && size.height > box.height);
 	return bounds.width > 0 && grows ? fit_box_to_bounds(sized, bounds) : sized;
@@ -413,6 +413,14 @@ struct wlr_box shale_placement_resize(struct shale_toplevel *toplevel, struct wl
 
 shale_id shale_toplevel_subspace(const struct shale_toplevel *toplevel) {
 	return shale_window_find_subspace(&toplevel->server->model, toplevel->id);
+}
+
+shale_id shale_toplevel_place(const struct shale_toplevel *toplevel) {
+	const struct shale_model *model = &toplevel->server->model;
+	shale_id d = shale_toplevel_subspace(toplevel);
+	return d == 0 ? 0
+		      : shale_subspace_find_beside(
+			    model, d, model->now.windows[shale_id_row(toplevel->id)].monitor);
 }
 
 struct shale_toplevel *shale_placement_window(const struct shale_server *server, shale_id id) {
@@ -547,8 +555,7 @@ static void place_window(struct shale_server *server, struct shale_toplevel *top
 		return;
 	}
 	struct wlr_box box =
-	    fullscreen ? shale_subspace_full_rect(server, shale_toplevel_subspace(toplevel))
-		       : floating_box(toplevel, m);
+	    fullscreen ? shale_monitor_content_rect(server, m) : floating_box(toplevel, m);
 	if (wlr_box_equal(&box, &toplevel->given)) {
 		return;
 	}
@@ -559,15 +566,42 @@ static void place_window(struct shale_server *server, struct shale_toplevel *top
 	}
 }
 
-/* A window that fades out or in goes on. While no monitor is here the picture stays as it was. */
+/* Where the column was in the picture before the workspaces changed. */
+static struct shale_output *find_last_output(const struct shale_toplevel *toplevel) {
+	struct shale_output *output, *found = NULL;
+	int most = 0;
+	wl_list_for_each(output, &toplevel->server->outputs, link) {
+		const struct wlr_box monitor = shale_monitor_box(toplevel->server, output->monitor);
+		struct wlr_box part;
+		if (shale_subspace_shares_row(&toplevel->server->model,
+					      shale_toplevel_subspace(toplevel), output->showed) &&
+		    wlr_box_intersection(&part, &toplevel->box, &monitor) && part.width > most) {
+			found = output;
+			most = part.width;
+		}
+	}
+	return found;
+}
+
+/* A window that fades out or in goes on. While no monitor is here the picture stays as it was. The
+ * columns of a row go and come with its part on their monitor; else the row moves them. */
 static void show_window(struct shale_server *server, struct shale_toplevel *toplevel,
 			const void *data) {
 	const bool *visible = data;
 	bool shown = shale_toplevel_is_visible(toplevel) && !shale_toplevel_hiding(toplevel);
-	(void)server;
-	if (shown != *visible && shale_toplevel_drawn(toplevel) == *visible &&
-	    !shale_toplevel_is_scrolled_out(toplevel)) {
+	bool out = shale_toplevel_is_scrolled_out(toplevel);
+	const struct shale_output *last = out ? find_last_output(toplevel) : NULL;
+	if (shale_toplevel_drawn(toplevel) != *visible ||
+	    (out && (last == NULL ||
+		     shale_subspace_shares_row(&server->model, shale_toplevel_subspace(toplevel),
+					       shale_monitor_subspace(server, last->monitor))))) {
+		return;
+	}
+	if (shown != *visible) {
 		shale_toplevel_set_visible(toplevel, *visible);
+		if (last != NULL && toplevel->scene_tree->node.enabled) {
+			toplevel->slide.leaves = last->monitor;
+		}
 	}
 }
 
@@ -617,6 +651,19 @@ static void apply(struct shale_server *server, bool animates) {
 	for_each_window(server, place_window, NULL);
 	shale_tree_relayout(server);
 	shale_workspace_change_end(server);
+}
+
+void shale_placement_relayout(struct shale_server *server) {
+	for_each_window(server, place_window, NULL);
+	shale_tree_relayout(server);
+	for (int visible = 0; visible < 2 && !all_away(server); visible++) {
+		for_each_window(server, show_window, &(bool){visible});
+	}
+	const struct shale_toplevel *focused = server->focused_toplevel;
+	if (shale_placement_focused(server) != server->mon ||
+	    (focused != NULL && focused->id != 0 && focused->id != server->model.now.focus)) {
+		shale_refocus(server);
+	}
 }
 
 /* At least one monitor shows a workspace. */
@@ -676,7 +723,7 @@ void shale_placement_focus_subspace(struct shale_server *server, shale_id d) {
 void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place) {
 	struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
-	bool shown = d == 0 || shale_subspace_shown(server, d);
+	bool shown = d == 0 || shale_toplevel_workspace_shown(toplevel);
 	struct shale_box was, all, view;
 	bool scrolls = shale_subspace_find_scroll(&server->model, d, &was, &view);
 	shale_placement_tell_parent(toplevel); /* a press ends one that the client took away */
@@ -781,7 +828,7 @@ static int row_inset(struct shale_server *server, shale_id d) {
 	    shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0) / 2);
 }
 
-static void tell_settings(struct shale_server *server, shale_id d) {
+static bool tell_settings(struct shale_server *server, shale_id d) {
 	struct shale_subspace_settings settings = {
 	    .min_width =
 		shale_config_get_int_for_subspace(server, d, "layout.min_window_width", 80),
@@ -795,9 +842,7 @@ static void tell_settings(struct shale_server *server, shale_id d) {
 	    .row_inset = row_inset(server, d),
 	    .spans = shale_config_get_bool_for_subspace(server, d, "layout.span", false)};
 	read_layout(server, d, &settings);
-	if (shale_subspace_set_settings(&server->model, d, settings)) {
-		shale_events_mark(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
-	}
+	return shale_subspace_set_settings(&server->model, d, settings);
 }
 
 /* Its client knows the size of the area of its subspace. */
@@ -815,8 +860,18 @@ void shale_placement_set_area(struct shale_server *server, shale_id m, struct wl
 
 void shale_placement_measure(struct shale_server *server, shale_id m) {
 	server->model.split_ratio = shale_config_get_double(server, "split_ratio", 0.5);
+	bool changes = false;
 	shale_for_each_subspace(d, server, m) {
-		tell_settings(server, d);
+		changes |= tell_settings(server, d);
+	}
+	if (changes) {
+		shale_for_each_monitor(other, server) {
+			shale_for_each_subspace(d, server, other) {
+				tell_settings(server, d);
+			}
+		}
+		shale_model_update(&server->model);
+		shale_events_mark(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
 	}
 	for_each_window(server, mark_on_monitor, &m);
 }

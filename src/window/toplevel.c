@@ -176,7 +176,8 @@ void shale_toplevel_leave_row(struct shale_toplevel *toplevel) {
 
 void shale_toplevel_leave_view(struct shale_toplevel *toplevel) {
 	toplevel->scrolled_out = true;
-	if (toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled) {
+	if (toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled ||
+	    toplevel->slide.leaves != 0) { /* the change of the workspace hides it */
 		return;
 	}
 	if (shale_toplevel_scale_animating(toplevel)) {
@@ -201,6 +202,7 @@ bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel) {
 }
 
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	toplevel->slide.leaves = 0;
 	if (toplevel->slide.active) { /* the next frame of a swipe takes it again */
 		toplevel->slide.active = toplevel->slide.comes_in = false;
 		shale_toplevel_set_slide(toplevel, 0, 0);

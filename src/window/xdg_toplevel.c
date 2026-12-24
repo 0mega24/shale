@@ -173,7 +173,7 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	    !wlr_box_empty(&top->opened.box) && wlr_box_equal(&top->box, &top->opened.tile) &&
 	    (server->user_actions == 0 ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
-		shale_id d = shale_toplevel_subspace(top);
+		shale_id d = shale_toplevel_place(top);
 		struct wlr_box box =
 		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(server, d));
 		shale_tree_float_toplevel(server, top);

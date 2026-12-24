@@ -197,6 +197,26 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	return effects;
 }
 
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the callback of wlroots */
+void shale_scene_buffer_tell_outputs(struct wlr_scene_buffer *buffer, int x, int y, void *data) {
+	(void)x;
+	(void)y;
+	const struct shale_server *server = data;
+	struct wlr_scene_output *active[64];
+	struct wlr_scene_outputs_update_event event = {.active = active};
+	const struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		const struct wlr_scene_output *scene = output->scene_output;
+		if (scene != NULL && (buffer->WLR_PRIVATE.active_outputs &
+				      (1ull << scene->WLR_PRIVATE.index)) != 0) {
+			active[event.size++] = output->scene_output;
+		}
+	}
+	if (event.size > 1) {
+		wl_signal_emit_mutable(&buffer->events.outputs_update, &event);
+	}
+}
+
 /* Whether the last commit left the form of the window on the monitor as it was. */
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer) { return get_effects(buffer)->kept; }
 

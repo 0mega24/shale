@@ -108,7 +108,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
 | `layout.mode` | `tiled`, `monocle`, `scroll`, `canvas` or a name | `tiled` | The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](windows.md#the-scrolling-layout), [a plane without an end](windows.md#the-canvas), or a [`layout()`](lua.md#layouts) of the config |
-| `layout.span` | boolean | `false` | The monitors of a workspace [are one](monitors.md#workspaces-and-monitors): a new window takes an empty one |
+| `layout.span` | boolean | `false` | The monitors of a workspace [are one](monitors.md#workspaces-and-monitors): a new window takes an empty one, and the columns of `scroll` are [one row](windows.md#one-row-over-several-monitors) over all of them |
 | `scroll.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |
 | `scroll.widths` | widths | `1/3 1/2 2/3 1` | The steps of `node -r next` and `prev` |
 | `canvas.width` | number | `0.5` | Width of a new window on a [canvas](windows.md#the-canvas) as a share of the subspace, 0.05 to 1 |
