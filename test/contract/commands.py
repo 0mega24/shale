@@ -314,7 +314,10 @@ MONITORS = [
 # `home` is on both monitors, and `side` can show on the second one instead.
 SHARED = [
     ('a focus in monocle leaves the other monitor alone', f'{AB}; ipc subspace -l monocle; ipc subspace -f side; open c; '
-     'node a -f; focus a; is c visible True'),
+     'node a -f; focus a; is c visible True; ipc subspace -l tiled'),
+    ('a setting of a workspace is for all its parts', 'ipc config window_gap 0; open a; ipc monitor -f HEADLESS-2; open b; '
+     'ipc config -w home window_gap 20; box a 20 20 1240 680; box b 1300 20 1240 680'),
+    ('layout.mode', 'ipc config layout.mode monocle; layouts monocle monocle; ipc config -w home layout.mode tiled; layouts tiled tiled'),
 ]
 
 
@@ -539,7 +542,8 @@ class Commands(Stage):
         self.wait(lambda: not self.windows(), 'the windows to go')
         self.ipc('rule', '-r', 'all')
         self.ipc('subspace', '-f', 'home')  # and its monitor
-        return not self.query('-T')['root'] and self.lists() == self.first
+        self.ipc('workspace', '-a', 'home')  # each part of it
+        return not self.query('-T')['root'] and self.lists() == self.first and self.state().focused('monitor') == 'HEADLESS-1'
 
 
 def check(tables):

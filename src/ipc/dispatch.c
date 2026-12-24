@@ -1068,9 +1068,8 @@ static struct ipc_response exec_config(struct shale_server *server,
 			}
 			if (scope_m != 0) {
 				shale_tree_relayout_monitor(server, scope_m);
-			} else if (scope_d != 0 && shale_subspace_monitor(server, scope_d) != 0) {
-				shale_tree_relayout_monitor(
-				    server, shale_subspace_monitor(server, scope_d));
+			} else {
+				shale_tree_relayout(server); /* a workspace can be on several */
 			}
 			if (strncmp(cmd->key, "underscan.", 10) == 0) {
 				shale_layer_configure_all(server);
