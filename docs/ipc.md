@@ -30,7 +30,7 @@ word or a list that is too long is an error: no value is cut.
 | selector | 255, 127 for each name in it, 11 parts between dots |
 | `config` key | 127 |
 | `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
-| `rule -a` options, joined with spaces; `overview --action` | 511 |
+| `rule -a` options, joined with spaces | 511 |
 | `overview --filter`; `overview --mode`; `rule -r` | 31; 15; 15 |
 
 At most 16 arguments for `--bind`.
@@ -314,7 +314,6 @@ shalec overview [toggle|open|close]
     [--mode workspaces|rows|switch]
     [--filter all-workspaces|current-workspace|current-app]
     [--reverse]
-    [--action "node -f {}"]
 shalec overview select NODE
 shalec overview search TEXT
 ```
@@ -353,7 +352,7 @@ them. A launcher that takes all keys gets them. The keys of the Overview:
 In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, and Space takes it. No window gets a key
 while the Overview is open.
 
-`--action` runs with the ID of the window for `{}`. The settings are the
+The settings are the
 [`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
 
 `select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the

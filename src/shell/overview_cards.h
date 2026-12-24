@@ -58,14 +58,15 @@ struct shale_overview_collect {
 struct shale_toplevel *shale_overview_card_window(struct shale_server *server,
 						  const struct shale_overview_card *card);
 void shale_overview_card_free(struct shale_server *server, struct shale_overview_card *card);
-void shale_overview_dispatch_action(struct shale_server *server, const char *tmpl,
-				    shale_id window_id);
+/* `shalec SUBJECT ID FLAG [TO]`, without TO when it is 0. */
+void shale_overview_run(struct shale_server *server, const char *subject, shale_id id,
+			const char *flag, shale_id to);
 void shale_overview_destroy(struct shale_server *server);
 /* New places for all cards and panels. */
 bool shale_overview_arrange(struct shale_server *server, bool animate);
-/* Ends the Overview: the command runs with the id for {}, and then all flies to where it is after
- * that. NULL: no command. */
-void shale_overview_leave(struct shale_server *server, const char *command, uint32_t id,
+/* Ends the Overview: the "node" or "subspace" with the id gets the focus, and then all flies to
+ * where it is after that. NULL: the focus stays. */
+void shale_overview_leave(struct shale_server *server, const char *subject, shale_id id,
 			  bool by_pointer);
 bool shale_overview_uses_monitor(const struct shale_monitor *monitor);
 bool shale_overview_card_refresh(struct shale_server *server, struct shale_overview_card *card,

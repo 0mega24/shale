@@ -424,12 +424,6 @@
    "help": "Master per-window opacity switch"
   },
   {
-   "key": "overview.action",
-   "type": "string",
-   "default": "node -f {}",
-   "help": "Action dispatched after selection; must contain `{}`"
-  },
-  {
    "key": "overview.animation",
    "type": "string",
    "default": "skippy",

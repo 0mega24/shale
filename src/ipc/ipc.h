@@ -220,7 +220,6 @@ struct ipc_overview_command {
 	enum ipc_overview_verb verb;
 	char mode[16];
 	char filter[32];
-	char action[512];
 	bool reverse;
 	struct ipc_selector target; /* of SELECT */
 	char search[256];

@@ -1235,7 +1235,6 @@ static struct ipc_response exec_overview(struct shale_server *server,
 	struct shale_overview_options options = {
 	    .mode = cmd->mode[0] != '\0' ? cmd->mode : NULL,
 	    .filter = cmd->filter[0] != '\0' ? cmd->filter : NULL,
-	    .action = cmd->action[0] != '\0' ? cmd->action : NULL,
 	    .reverse = cmd->reverse,
 	};
 	if (!shale_overview_open_with_options(server, &options, err, sizeof(err))) {

@@ -202,8 +202,6 @@ config({
     ["opacity.enabled"] = true,
 
     -- overview
-    -- IPC template: Action dispatched after selection; must contain `{}`
-    ["overview.action"] = "node -f {}",
     -- profile: Open, close, and geometry animation profile
     ["overview.animation"] = "skippy",
     -- enum: `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance))

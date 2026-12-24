@@ -625,7 +625,6 @@ and animation selection can be for a monitor or a workspace.
 | `overview.blur` | boolean | `false` | SceneFX backdrop blur behind cards |
 | `overview.focus_follows_mouse` | boolean | `true` | Hover changes the stable selection |
 | `overview.switch_release_key` | keysym | `Super_L` | Release-to-commit key in switch mode |
-| `overview.action` | IPC template | `node -f {}` | Action dispatched after selection; must contain `{}` |
 | `overview.outer_gap` | integer px | `32` | Distance to the edge of the monitor, and to the bar |
 | `overview.inner_gap` | integer px | `20` | Gap between the windows, where they are not in their own places |
 | `overview.subspace_gap` | integer px | `32` | Gap between the workspaces |

@@ -388,11 +388,6 @@ def other():
                 stage.ipc('config', 'overview.animation', 'none')  # the next pair starts without an Overview
                 stage.overview('close')
                 stage.ipc('config', 'overview.animation', 'slow')
-        stage.overview()
-        stage.overview('close')
-        stage.overview('open', '--action', 'node {} -g marked=on')
-        stage.press_key('enter')
-        stage.wait(lambda: any('marked' in window['flags'] for window in stage.stream.windows.values()), 'the new action')
 
 
 def band():

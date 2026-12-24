@@ -35,7 +35,7 @@ static const char *const commands[] = {
     "config -m DP-1 window_gap 12",
     "wm --bind super+j --repeat-delay 200 --repeat-interval 30 -- shalec node -f west",
     "wm --unbind super+w;s",
-    "overview open --mode workspaces --filter current-app --reverse --action node",
+    "overview open --mode workspaces --filter current-app --reverse",
     "scratchpad toggle term",
     "lua gap 12 -f",
 };

@@ -124,7 +124,6 @@ static const struct default_kv defaults[] = {
     {"overview.blur", "false", CONFIG_BOOL},
     {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
     {"overview.switch_release_key", "Super_L", CONFIG_STRING},
-    {"overview.action", "node -f {}", CONFIG_STRING},
     {"overview.outer_gap", "32", CONFIG_INT},
     {"overview.inner_gap", "20", CONFIG_INT},
     {"overview.subspace_gap", "32", CONFIG_INT},

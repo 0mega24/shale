@@ -1014,9 +1014,6 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 		} else if (strcmp(flag, "--filter") == 0) {
 			dest = out->filter;
 			destlen = sizeof(out->filter);
-		} else if (strcmp(flag, "--action") == 0) {
-			dest = out->action;
-			destlen = sizeof(out->action);
 		} else if (strcmp(flag, "--reverse") == 0) {
 			out->reverse = true;
 			continue;

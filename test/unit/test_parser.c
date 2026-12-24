@@ -530,13 +530,12 @@ static void test_overview_verbs(void) {
 	CHECK(parse(close, 2, &cmd));
 	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
 
-	char *options[] = {"overview",		"open",	     "--mode",	 "switch",    "--filter",
-			   "current-workspace", "--reverse", "--action", "node -f {}"};
-	CHECK(parse(options, 9, &cmd));
+	char *options[] = {"overview",		"open",	    "--mode", "switch", "--filter",
+			   "current-workspace", "--reverse"};
+	CHECK(parse(options, 7, &cmd));
 	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
 	CHECK(strcmp(cmd.u.overview.filter, "current-workspace") == 0);
 	CHECK(cmd.u.overview.reverse);
-	CHECK(strcmp(cmd.u.overview.action, "node -f {}") == 0);
 
 	char *search[] = {"overview", "search", ""};
 	CHECK(parse(search, 3, &cmd));
@@ -668,7 +667,6 @@ static void test_input_limits(void) {
 	    {{"wm", "--bind", "c", "--", "@"}, 5, SHALE_MAX_BIND_ARGS, "x"},
 	    {{"overview", "--mode", "@"}, 3, 15, NULL},
 	    {{"overview", "--filter", "@"}, 3, 31, NULL},
-	    {{"overview", "--action", "@"}, 3, 511, NULL},
 	    {{"overview", "search", "@"}, 3, 255, NULL},
 	    {{"scratchpad", "toggle", "@"}, 3, 63, NULL},
 	};

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +11,6 @@
 
 #define PLACES (SHALE_EVENTS_CARDS | SHALE_EVENTS_PANELS)
 #define ALL_RECORDS (SHALE_EVENTS_FOCUS | PLACES | SHALE_EVENTS_OVERVIEW)
-#define DEFAULT_ACTION "node -f {}"
 
 static struct wlr_box centered_scale(struct wlr_box box, double scale) {
 	int w = clamp_int((int)lround(box.width * scale), 1, box.width);
@@ -60,55 +58,15 @@ static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds)
 	return have;
 }
 
-static int split_words(char *buffer, char **argv, int max) {
-	int argc = 0;
-	char *p = buffer;
-	while (*p != '\0' && argc < max) {
-		while (isspace((unsigned char)*p)) {
-			p++;
-		}
-		if (*p == '\0') {
-			break;
-		}
-		argv[argc++] = p;
-		while (*p != '\0' && !isspace((unsigned char)*p)) {
-			p++;
-		}
-		if (*p != '\0') {
-			*p++ = '\0';
-		}
-	}
-	return argc;
-}
-
-static bool build_action(const char *tmpl, shale_id id, char *out, size_t len) {
-	const char *needle = strstr(tmpl, "{}");
-	if (needle == NULL) {
-		return false;
-	}
-	char node[32];
-	snprintf(node, sizeof(node), "0x%x", id);
-	size_t prefix = (size_t)(needle - tmpl);
-	if (prefix + strlen(node) + strlen(needle + 2) + 1 > len) {
-		return false;
-	}
-	memcpy(out, tmpl, prefix);
-	snprintf(out + prefix, len - prefix, "%s%s", node, needle + 2);
-	return true;
-}
-
-void shale_overview_dispatch_action(struct shale_server *server, const char *tmpl,
-				    shale_id window_id) {
-	char action[768];
-	if (!build_action(tmpl, window_id, action, sizeof(action))) {
-		shale_log_error("overview action is invalid");
-		return;
-	}
-	char *argv[64];
-	int argc = split_words(action, argv, 64);
-	struct ipc_response response = shale_ipc_run(server, argc, argv);
+void shale_overview_run(struct shale_server *server, const char *subject, shale_id id,
+			const char *flag, shale_id to) {
+	char target[16], place[16];
+	snprintf(target, sizeof(target), "0x%x", id);
+	snprintf(place, sizeof(place), "0x%x", to);
+	char *argv[] = {(char *)subject, target, (char *)flag, place};
+	struct ipc_response response = shale_ipc_run(server, to != 0 ? 4 : 3, argv);
 	if (!response.ok) {
-		shale_log_error("overview action failed: %s",
+		shale_log_error("overview: %s %s %s failed: %s", subject, target, flag,
 				response.payload != NULL ? response.payload : "error");
 	}
 	free(response.payload);
@@ -337,10 +295,6 @@ static bool options_valid(const struct shale_overview_options *options, char *er
 			return false;
 		}
 	}
-	if (strstr(options->action, "{}") == NULL) {
-		snprintf(err, errlen, "overview action must contain '{}'");
-		return false;
-	}
 	return true;
 }
 
@@ -421,7 +375,7 @@ void shale_overview_finish(struct shale_server *server) {
 	}
 }
 
-void shale_overview_leave(struct shale_server *server, const char *command, uint32_t id,
+void shale_overview_leave(struct shale_server *server, const char *subject, shale_id id,
 			  bool by_pointer) {
 	if (!shale_overview_is_open(server)) {
 		return;
@@ -429,10 +383,10 @@ void shale_overview_leave(struct shale_server *server, const char *command, uint
 	server->overview.phase = SHALE_OVERVIEW_CLOSING;
 	server->overview.pressed = NULL;
 	server->overview.dragging = false;
-	if (command != NULL) {
+	if (subject != NULL) {
 		/* First, and behind the pictures: they fly to where the windows are after it. */
 		server->pointer_follow_by_pointer = by_pointer;
-		shale_overview_dispatch_action(server, command, id);
+		shale_overview_run(server, subject, id, "-f", 0);
 	}
 	if (!server->overview.active) {
 		return; /* the command ended it */
@@ -500,27 +454,19 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	const char *filter = requested != NULL && requested->filter != NULL
 				 ? requested->filter
 				 : shale_config_get(server, "overview.filter");
-	const char *action = requested != NULL && requested->action != NULL
-				 ? requested->action
-				 : shale_config_get(server, "overview.action");
 	if (mode == NULL || mode[0] == '\0') {
 		mode = "workspaces";
 	}
 	if (filter == NULL || filter[0] == '\0') {
 		filter = "all-workspaces";
 	}
-	if (action == NULL || action[0] == '\0') {
-		action = DEFAULT_ACTION;
-	}
-	const struct shale_overview_options resolved = {
-	    .mode = mode, .filter = filter, .action = action};
+	const struct shale_overview_options resolved = {.mode = mode, .filter = filter};
 	if (!options_valid(&resolved, err, errlen)) {
 		return false;
 	}
 	if (server->overview.phase == SHALE_OVERVIEW_CLOSING &&
 	    (strcmp(server->overview.mode, mode) != 0 ||
-	     strcmp(server->overview.filter, filter) != 0 ||
-	     strcmp(server->overview.action, action) != 0)) {
+	     strcmp(server->overview.filter, filter) != 0)) {
 		shale_overview_destroy(server); /* another one comes in its place */
 	}
 	if (server->overview.active) {
@@ -561,7 +507,6 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	snprintf(server->overview.mode, sizeof(server->overview.mode), "%s", mode);
 	server->overview.mode_given = requested != NULL && requested->mode != NULL;
 	snprintf(server->overview.filter, sizeof(server->overview.filter), "%s", filter);
-	snprintf(server->overview.action, sizeof(server->overview.action), "%s", action);
 	server->overview.app_id[0] = '\0';
 	server->overview.search[0] = '\0';
 	server->overview.reverse = requested != NULL && requested->reverse;
