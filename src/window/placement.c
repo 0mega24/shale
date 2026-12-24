@@ -421,10 +421,6 @@ struct shale_toplevel *shale_placement_window(const struct shale_server *server,
 		   : NULL;
 }
 
-struct wlr_box shale_placement_node_box(const struct shale_server *server, shale_id node) {
-	return shale_box_from_core(server->model.now.nodes[shale_id_row(node)].box);
-}
-
 static const struct shale_window *open_window(struct shale_toplevel *toplevel,
 					      struct shale_opening opening) {
 	struct shale_server *server = toplevel->server;

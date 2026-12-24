@@ -216,13 +216,6 @@ void shale_monitors_place(struct shale_server *server) {
 	shale_refocus(server);
 }
 
-shale_id shale_monitor_bind_output(struct shale_server *server, struct shale_output *output,
-				   const char *name, struct wlr_box rect) {
-	shale_id m = shale_monitor_attach_output(server, output, name, rect);
-	shale_monitors_place(server);
-	return m;
-}
-
 void shale_monitor_unbind_output(struct shale_server *server, shale_id m) {
 	if (m == 0) {
 		return;
