@@ -88,6 +88,9 @@ NODE = [
     ('windows that opened on a hidden workspace', 'ipc rule -a a workspace=far; ipc rule -a b workspace=far; ipc rule -a c workspace=far; '
      'open a; open b; open c; is b state tiled; is c state tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
     ('half a pixel', f'{AB}; node a -r 0.146484375; box a 0 0 188 720; box b 188 0 1092 720'),
+    ('a gap that has no room is smaller', f'{AB}; ipc config window_gap 400; box a 400 359 240 1; box b 640 359 240 1; ipc config window_gap 10000; box a 639 359 1 1; '
+     'box b 640 359 1 1; ipc config window_gap 0; ipc config window_gap_inner 10000; box a 0 0 1 720; box b 1279 0 1 720; ipc subspace -l monocle; '
+     'ipc config gapless_monocle false; ipc config window_gap 10000; box a 639 359 1 1; ipc subspace -l scroll; settle; ipc subspace -l canvas; settle'),
     ('gaps take no room from a split', 'ipc config layout.min_window_width 600; ipc config window_gap 100; open a; open b; is b state tiled; tree a|b'),
     ('a fullscreen tile that moved has its place there', 'open a; node a -t fullscreen; node a -w far; ipc subspace -f far; open c; '
      'node a -t tiled; tree a|c'),

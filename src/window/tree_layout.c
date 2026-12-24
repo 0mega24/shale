@@ -6,6 +6,16 @@
 #include "shale.h"
 #include "render/fx/scene.h"
 
+/* Two gaps that leave no pixel of a size between them get smaller, else the window would lie
+ * outside its monitor. */
+static void fit_gaps(int *before, int *after, int size) {
+	int room = positive_or_zero(size - 1), both = *before + *after;
+	if (both > 0 && both > room) {
+		*before = *before * room / both;
+		*after = room - *before;
+	}
+}
+
 struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct wlr_box area,
 				 struct wlr_box box) {
 	int outer = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
@@ -23,6 +33,8 @@ struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct
 	int top = box.y == area.y && !canvas ? outer : inner;
 	int right = box.x + box.width == area.x + area.width && !row ? outer : inner;
 	int bottom = box.y + box.height == area.y + area.height && !canvas ? outer : inner;
+	fit_gaps(&left, &right, box.width);
+	fit_gaps(&top, &bottom, box.height);
 	return (struct wlr_box){box.x + left, box.y + top,
 				positive_or_one(box.width - left - right),
 				positive_or_one(box.height - top - bottom)};

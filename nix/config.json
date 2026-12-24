@@ -913,7 +913,7 @@
    "key": "window_gap",
    "type": "int",
    "default": "0",
-   "help": "Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`",
+   "help": "Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`. Gaps get smaller where a window has no room",
    "range": [
     0.0,
     10000.0
