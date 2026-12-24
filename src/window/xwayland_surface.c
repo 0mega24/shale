@@ -32,6 +32,16 @@ void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *b
 	}
 }
 
+/* The same for the box with its border. */
+void shale_xwayland_constrain_box(struct shale_toplevel *top, struct wlr_box *box) {
+	int borders = 2 * shale_toplevel_border_width(top);
+	box->width -= borders;
+	box->height -= borders;
+	shale_xwayland_constrain_size(top, box);
+	box->width += borders;
+	box->height += borders;
+}
+
 static bool intern_atom(xcb_connection_t *connection, const char *name, uint32_t *atom) {
 	if (!*atom) {
 		xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
@@ -440,13 +450,8 @@ static void xwayland_surface_size_hints(struct wl_listener *listener, void *data
 	if (!shale_toplevel_is_floating(top) || top->maximized) {
 		return;
 	}
-	int bw = shale_toplevel_border_width(top);
 	struct wlr_box box = top->box;
-	box.width -= 2 * bw;
-	box.height -= 2 * bw;
-	shale_xwayland_constrain_size(top, &box);
-	box.width += 2 * bw;
-	box.height += 2 * bw;
+	shale_xwayland_constrain_box(top, &box);
 	shale_placement_set_box(top, box);
 	shale_toplevel_apply_outer_box(top, box);
 	shale_border_update(top, shale_toplevel_is_focused(top->server, top));
