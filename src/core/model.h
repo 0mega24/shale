@@ -110,7 +110,7 @@ struct shale_window {
 	enum shale_window_mode mode;
 	shale_id parent;     /* the window that it is a dialog of */
 	bool hidden;	     /* not visible until the user focuses it. It keeps its cell */
-	bool sticky;	     /* floating: visible on every workspace of its monitor */
+	bool sticky;	     /* while it floats: visible on every workspace of its monitor */
 	uint64_t fullscreen; /* model clock; 0 = no. It returns to the mode, the cell and the box */
 	struct shale_box box; /* floating, relative to the monitor; width 0 = default */
 	int box_monitor_width, box_monitor_height; /* the monitor size it was set on */
@@ -186,12 +186,6 @@ struct shale_arrangement {
 	shale_id focus_subspace; /* where a new window opens */
 };
 
-struct shale_layout_settings {
-	double split_ratio;
-	double floating_width, floating_height; /* default box, as a share of the monitor */
-	double scratch_width, scratch_height;
-};
-
 /* One line of the config: a subspace for a workspace. The preferences are monitor keys, best
  * first, and "any" is any monitor. With "any" first, the subspace opens on the focused monitor when
  * it is first used, and stays there. A monitor that no line lists is blank until the user opens a
@@ -208,7 +202,7 @@ struct shale_model {
 	struct shale_table monitors, views, workspaces, subspaces, windows, nodes;
 	struct shale_rule *rules; /* the config lines */
 	uint32_t rule_count;
-	struct shale_layout_settings layout; /* call shale_model_update after a change */
+	double split_ratio; /* of the first of two parts */
 	uint64_t clock;
 	shale_id primary; /* monitor: the first choice for "any", and for the focus at the start */
 	shale_id focus;	  /* 0 = the newest focused monitor decides */
@@ -315,16 +309,10 @@ static inline bool shale_subspace_is_unopened(const struct shale_subspace *subsp
 
 void shale_model_init(struct shale_model *model);
 void shale_model_finish(struct shale_model *model);
-void shale_model_update(struct shale_model *model);
 /* A command that can move the focus calls this first and last. It stores the focus that the user
  * sees, so that later steps start from it. A plug or an unplug does not: the old focus returns,
  * unless the caller stores the one in between. */
 void shale_model_store_focus(struct shale_model *model);
-
-/* Reads the model, writes the arrangement and changes nothing else. The arrangement starts zeroed
- * and can be used again. */
-void shale_arrangement_resolve(const struct shale_model *model, struct shale_arrangement *result);
-void shale_arrangement_finish(struct shale_arrangement *arrangement);
 
 /* A display that was here before gets its old monitor back, on any port. */
 shale_id shale_monitor_connect(struct shale_model *model, struct shale_display display);
@@ -385,9 +373,6 @@ bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
 bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 				 struct shale_subspace_settings settings);
 bool shale_subspace_rotate_windows(struct shale_model *model, shale_id id, bool forward);
-/* The cell where the next window goes: beside it, or into it when it is empty and alone. 0 = the
- * subspace has none. */
-shale_id shale_subspace_find_cell(const struct shale_model *model, shale_id id);
 /* The box that the next tiled window would get. False: it would float. */
 bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,
 				  struct shale_box *box);
@@ -408,19 +393,18 @@ const struct shale_window *shale_window_find_before(const struct shale_model *mo
 bool shale_window_set_parent(struct shale_model *model, shale_id id, shale_id parent);
 bool shale_window_set_hidden(struct shale_model *model, shale_id id, bool hidden);
 bool shale_window_hide_scratch(struct shale_model *model, shale_id id);
-bool shale_window_focus_toward(struct shale_model *model, enum shale_direction direction,
-			       bool cross_monitors);
-bool shale_window_focus_next(struct shale_model *model, bool forward);
 /* Ends fullscreen. A scratch window goes to the focused subspace and takes the focus. */
 bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_window_mode mode);
 bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fullscreen);
-/* A tiled window floats from then on. */
+/* A tiled window floats from then on. A window that comes from the scratchpad as a tile is sticky
+ * again when it floats. */
 bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky);
 /* The box of a floating window, in the coordinates of the monitors. A pseudo-tiled one takes the
- * size. */
+ * size. While its monitor is away it is the box there. */
 bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box);
-/* Gives a floating window this size, in the middle of its parent or else of the monitor. */
-bool shale_window_center(struct shale_model *model, shale_id id, int width, int height);
+/* The client chose another size: the middle stays. Of a window that waits on another monitor this
+ * is the size at home too. */
+bool shale_window_set_size(struct shale_model *model, shale_id id, int width, int height);
 bool shale_window_move_to_subspace(struct shale_model *model, shale_id id, shale_id subspace);
 /* Where the user sees it: for a sticky window whose subspace is hidden, one that its monitor shows.
  * 0: a scratch window. */
@@ -435,13 +419,18 @@ bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, 
 bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell);
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction);
+/* The middle of the box is on that side of the other one. */
+bool shale_box_is_toward(struct shale_box from, enum shale_direction direction,
+			 struct shale_box to);
+/* a comes before b on the way: first one beside `from`, then the one with the nearer middle. */
+bool shale_box_is_nearer(struct shale_box from, enum shale_direction direction, struct shale_box a,
+			 struct shale_box b);
 /* What a tiled window meets on its way in a direction: a tiled window, or a monitor without one. */
 struct shale_target {
 	shale_id window, monitor;
 };
 struct shale_target shale_window_find_target(const struct shale_model *model, shale_id id,
 					     enum shale_direction direction);
-bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second);
 
 /* The leaves of the tree as the user sees it: tiled windows, empty cells and preselected spaces.
  * After 0 comes the first one, and after the last one a part with the id 0. */
@@ -460,8 +449,6 @@ struct shale_part shale_part_find_parent(const struct shale_model *model, struct
 shale_id shale_part_find_subspace(const struct shale_model *model, struct shale_part part);
 /* The box of its cell, or that of the window. */
 struct shale_box shale_part_box(const struct shale_model *model, struct shale_part part);
-/* Some leaf below this node shows. A split shows when there is one on both sides. */
-bool shale_node_shows(const struct shale_model *model, shale_id id);
 /* The cell or its preselected space where the next window goes. */
 struct shale_part shale_subspace_find_chosen(const struct shale_model *model, shale_id subspace);
 
@@ -477,7 +464,6 @@ bool shale_node_choose(struct shale_model *model, shale_id id);
 bool shale_node_split_even(struct shale_model *model, shale_id id, enum shale_direction side,
 			   int count);
 bool shale_node_set_waiting(struct shale_model *model, shale_id id, bool waits);
-bool shale_node_remove_empty(struct shale_model *model, shale_id id);
 /* Keeps space on that side of the cell for the next window or cell that goes beside it. */
 bool shale_node_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
 			  double ratio);
@@ -498,7 +484,6 @@ bool shale_node_move_edge(struct shale_model *model, shale_id id, int delta);
  * space share the cell. */
 bool shale_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
 
-bool shale_node_rotate(struct shale_model *model, shale_id id, int degrees);
 /* A split and all splits below it: the one of the id, or the one that a window or a cell is in. */
 bool shale_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis);
 bool shale_node_equalize(struct shale_model *model, shale_id id);

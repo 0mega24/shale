@@ -24,11 +24,7 @@ void shale_model_init(struct shale_model *model) {
 	    .windows.row_size = sizeof(struct shale_window),
 	    .nodes.row_size = sizeof(struct shale_node),
 	    .nodes.kind = SHALE_KIND_NODE,
-	    .layout = {.split_ratio = 0.5,
-		       .floating_width = 0.5,
-		       .floating_height = 0.6,
-		       .scratch_width = 0.5,
-		       .scratch_height = 0.5},
+	    .split_ratio = 0.5,
 	};
 }
 

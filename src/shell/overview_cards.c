@@ -232,11 +232,9 @@ bool shale_overview_card_capture(struct shale_overview_card *card,
 		buffer->y -= card->min_y;
 	}
 	wlr_scene_node_place_below(&card->preview->node, &card->dim->node);
-	card->rest =
-	    box_inset(shale_toplevel_rest_box(toplevel), shale_toplevel_border_width(toplevel));
+	card->rest = box_inset(toplevel->box, shale_toplevel_border_width(toplevel));
 	card->placed = (struct wlr_box){0};
-	card->minimized =
-	    shale_toplevel_subspace(toplevel) != 0 && (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
+	card->minimized = shale_toplevel_is_hidden(toplevel);
 	card->dirty = false;
 	return true;
 }
@@ -301,7 +299,7 @@ static void card_update(struct shale_overview_card *card, shale_id subspace,
 	card->monitor_id = shale_subspace_monitor(toplevel->server, subspace);
 	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
 	card->source_visible = toplevel->scene_tree->node.enabled;
-	card->minimized = (toplevel->flags & NODE_FLAG_HIDDEN) != 0;
+	card->minimized = shale_toplevel_is_hidden(toplevel);
 }
 
 /* From the bottom: the shadow, the border and the mark, the blur, the content, what dims it. */
@@ -324,7 +322,7 @@ static bool create_nodes(struct shale_overview_card *card) {
 void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_toplevel *toplevel) {
 	struct shale_server *server = ctx->server;
 	if (ctx->failed || toplevel == NULL || toplevel->scene_tree == NULL ||
-	    toplevel->scratchpad_entry != NULL || toplevel->hidden_with != 0 ||
+	    shale_placement_is_scratch(toplevel) || toplevel->hidden_with != 0 ||
 	    !app_matches(toplevel, ctx->app_id)) {
 		return;
 	}

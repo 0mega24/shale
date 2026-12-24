@@ -105,7 +105,7 @@ bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, si
 		sel->ref = SEL_PREV;
 	} else if (ipc_value_of(ipc_dirs, base, &dir)) {
 		sel->ref = SEL_DIR;
-		sel->dir = (enum shale_dir)dir;
+		sel->dir = (enum shale_direction)dir;
 	} else {
 		sel->ref = SEL_NAME;
 		if (!copy_arg(sel->name, sizeof(sel->name), base, err, errlen)) {
@@ -413,9 +413,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			act->kind = NACT_CIRCULATE;
 			if (strcmp(argv[i], "forward") == 0) {
-				act->ivalue = CIRCULATE_FORWARD;
+				act->ivalue = 1;
 			} else if (strcmp(argv[i], "backward") == 0) {
-				act->ivalue = CIRCULATE_BACKWARD;
+				act->ivalue = 0;
 			} else {
 				snprintf(err, errlen, "invalid circulate direction '%s'", argv[i]);
 				return false;

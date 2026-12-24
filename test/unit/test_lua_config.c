@@ -53,7 +53,6 @@ static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->outputs);
-	wl_list_init(&server->floating.entries);
 	server->wl_display = wl_display_create();
 	shale_config_init(server);
 	shale_anim_profile_store_init(server);

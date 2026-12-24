@@ -39,8 +39,8 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	}
 	bool changed = false;
 	struct wlr_box box = shale_subspace_layout_rect(top->server, d);
-	if (top->maximized && top->state != NODE_FULLSCREEN) {
-		if (!top->floating_entry) {
+	if (top->maximized && !shale_toplevel_is_fullscreen(top)) {
+		if (!shale_toplevel_is_floating(top)) {
 			shale_tree_float_toplevel(top->server, top);
 			changed = true;
 		}
@@ -79,29 +79,18 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	shale_id d = shale_toplevel_subspace(top);
 	if (top->maximized != maximized) {
 		if (maximized) {
-			top->maximize_restore_state =
-			    top->state == NODE_FULLSCREEN
-				? (top->fullscreen_from_tiled ? NODE_TILED : NODE_FLOATING)
-				: top->state;
-			shale_placement_tell(top);
-		} else if (top->state == NODE_FULLSCREEN) {
-			top->fullscreen_from_tiled =
-			    top->maximize_restore_state == NODE_TILED ||
-			    top->maximize_restore_state == NODE_PSEUDO_TILED;
-			shale_placement_tell(top);
-			if (d) { /* its place has space again */
-				shale_tree_relayout_monitor(top->server,
-							    shale_subspace_monitor(top->server, d));
+			top->maximize_restore_mode = shale_toplevel_window(top)->mode;
+		} else if (shale_toplevel_is_fullscreen(top)) {
+			struct shale_model *model = &top->server->model;
+			if (top->maximize_restore_mode != SHALE_WINDOW_FLOATING) {
+				/* Its place in the tree has space again, below fullscreen. */
+				shale_window_set_mode(model, top->id, top->maximize_restore_mode);
+				shale_window_set_fullscreen(model, top->id, true);
 			}
-		} else if (d && (top->maximize_restore_state == NODE_TILED ||
-				 top->maximize_restore_state == NODE_PSEUDO_TILED)) {
-			if (top->floating_entry) {
-				wl_list_remove(&top->floating_entry->link);
-				free(top->floating_entry);
-				top->floating_entry = NULL;
-			}
-			top->state = top->maximize_restore_state;
-			shale_tree_reattach_toplevel_on_subspace(top->server, top, d);
+			shale_tree_relayout_monitor(top->server,
+						    shale_subspace_monitor(top->server, d));
+		} else if (top->maximize_restore_mode != SHALE_WINDOW_FLOATING) {
+			shale_tree_tile_toplevel(top->server, top, top->maximize_restore_mode);
 		} else {
 			shale_toplevel_apply_outer_box_immediate(top, shale_placement_box(top));
 			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
@@ -126,8 +115,7 @@ void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized
 	if (shale_toplevel_subspace(top) == 0) { /* asked again at the map */
 		return;
 	}
-	bool floats = top->state == NODE_FLOATING ||
-		      (top->state == NODE_FULLSCREEN && !top->fullscreen_from_tiled);
+	bool floats = shale_toplevel_window(top)->mode == SHALE_WINDOW_FLOATING;
 	shale_toplevel_set_maximized(top, maximized && floats);
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,

@@ -44,22 +44,18 @@ static bool check_drawn(struct shale_server *server) {
 	}
 	struct shale_toplevel *focus = shale_placement_window(server, server->model.now.focus);
 	if (focus != NULL && focus->scene_tree != NULL) { /* a unit test can have none */
-		const struct wlr_box *box =
-		    shale_toplevel_subspace(focus) != 0 ? &focus->box : &focus->scratchpad_box;
 		struct wlr_box part, on = shale_monitor_box(server, server->mon);
-		if (!is_drawn(focus) || !wlr_box_intersection(&part, box, &on)) {
+		if (!is_drawn(focus) || !wlr_box_intersection(&part, &focus->box, &on)) {
 			shale_log_error("model: window %u has the focus and is not %s", focus->id,
 					is_drawn(focus) ? "on its monitor" : "drawn");
 			return false;
 		}
 	}
-	struct shale_scratchpad_entry *entry;
-	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		uint32_t row = shale_id_row(entry->toplevel->id);
-		if (is_drawn(entry->toplevel) != server->model.now.windows[row].visible) {
+	struct shale_toplevel *scratch;
+	wl_list_for_each(scratch, &server->scratchpad.windows, scratchpad_link) {
+		if (is_drawn(scratch) != shale_placement_is_visible(scratch)) {
 			shale_log_error("model: scratchpad window %u is %sdrawn, against core",
-					entry->toplevel->id,
-					is_drawn(entry->toplevel) ? "" : "not ");
+					scratch->id, is_drawn(scratch) ? "" : "not ");
 			return false;
 		}
 	}

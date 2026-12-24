@@ -66,17 +66,13 @@ bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel) {
 	return shale_monitor_live(toplevel->server, m);
 }
 
-static bool toplevel_hidden(struct shale_toplevel *toplevel) {
-	return shale_toplevel_subspace(toplevel) != 0 && (toplevel->flags & NODE_FLAG_HIDDEN);
-}
-
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	if (shale_layer_defer_activation(toplevel)) {
 		return false;
 	}
 	shale_id subspace = shale_toplevel_subspace(toplevel);
-	if (!toplevel_hidden(toplevel) || subspace == 0 ||
+	if (!shale_toplevel_is_hidden(toplevel) || subspace == 0 ||
 	    !shale_monitor_live(server, shale_subspace_monitor(server, subspace)) ||
 	    server->session_locked) {
 		return true;
@@ -96,8 +92,8 @@ static struct shale_toplevel *front_dialog(struct shale_toplevel *toplevel) {
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
 			    !shale_toplevel_surface(child)->mapped ||
-			    !shale_toplevel_has_monitor(child) || toplevel_hidden(child) ||
-			    (child->scratchpad_entry != NULL &&
+			    !shale_toplevel_has_monitor(child) || shale_toplevel_is_hidden(child) ||
+			    (shale_placement_is_scratch(child) &&
 			     !shale_placement_is_visible(child))) {
 				continue;
 			}
@@ -135,7 +131,7 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (prev_toplevel != NULL && (!same_surface || prev_toplevel != toplevel)) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
-	if (shale_toplevel_subspace(toplevel) == 0 && toplevel->scratchpad_entry == NULL) {
+	if (toplevel->id == 0) {
 		wlr_scene_node_raise_to_top(&toplevel->scene_tree->node); /* not in the restack */
 	}
 	shale_toplevel_set_activated(toplevel, true);
@@ -156,7 +152,7 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface,
 			   bool chosen) {
 	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
-	    toplevel_hidden(toplevel)) {
+	    shale_toplevel_is_hidden(toplevel)) {
 		return false;
 	}
 	struct shale_server *server = toplevel->server;
@@ -184,10 +180,7 @@ static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *
 	if (shale_toplevel_subspace(toplevel) && (toplevel->flags & NODE_FLAG_URGENT)) {
 		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
 	}
-	if (toplevel->floating_entry != NULL) { /* above the other ones */
-		wl_list_remove(&toplevel->floating_entry->link);
-		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
-	}
+	shale_toplevel_raise(toplevel);
 	shale_pointer_follow(server, false);
 	shale_scratchpad_update(server);
 	shale_scene_restack(server);

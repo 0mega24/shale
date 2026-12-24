@@ -23,7 +23,7 @@ struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output) {
 static bool has_fullscreen(struct shale_server *server, shale_id m) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (shale_toplevel_subspace(toplevel) != 0 && toplevel->state == NODE_FULLSCREEN &&
+		if (shale_toplevel_is_fullscreen(toplevel) &&
 		    shale_monitor_showing(server, toplevel) == m) {
 			return true;
 		}

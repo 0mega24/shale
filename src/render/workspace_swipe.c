@@ -42,7 +42,7 @@ static void slide_window(struct shale_toplevel *top, shale_id target, double pro
 	struct shale_server *server = top->server;
 	shale_id d = shale_toplevel_subspace(top);
 	bool stays = d == 0 || shale_subspace_monitor(server, d) == 0 ||
-		     (top->flags & (NODE_FLAG_STICKY | NODE_FLAG_HIDDEN)) != 0;
+		     (shale_toplevel_flags(top) & (NODE_FLAG_STICKY | NODE_FLAG_HIDDEN)) != 0;
 	bool comes = !stays && comes_in(server, d, target);
 	if (comes != top->slide.comes_in) {
 		shale_toplevel_set_enabled(top, comes || is_drawn(top));

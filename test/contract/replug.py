@@ -180,6 +180,25 @@ class Desk(Session):
         box, there = self.state().windows[self.ids()[name]]['box'], next(m['box'] for m in self.stream.monitors.values() if m['name'] == monitor)
         self.node(name, '-v', *(str(there[axis] + 50 - box[axis]) for axis in 'xy'))
 
+    def ask(self, name, *box):
+        """An X11 window asks for this box, from the corner of its monitor, or for the one that it has."""
+        state = self.state()
+        window = state.windows[self.ids()[name]]
+        there = state.monitors[str(window['monitor'])]['box'] if box else {'x': 2, 'y': 2}  # inside the border
+        x, y, width, height = map(int, box or (*(window['box'][k] for k in 'xy'), *(window['box'][k] - 4 for k in ('width', 'height'))))
+        self.x('box', name, *map(str, (x + there['x'], y + there['y'], width, height)))
+        self.settle()
+
+    def least(self, name, width, height):
+        """An X11 window sets the hints of its size."""
+        self.x('least', name, width, height)
+        self.settle()
+
+    def settle(self):
+        """What a client asked for has reached shale."""
+        for client in (self.hand, self.x) * 2:
+            client('sync')
+
     def maximize(self, name):
         self.hand('maximize', name)
 
@@ -217,12 +236,11 @@ class Desk(Session):
         """`!` before a step of the user: only with a dock."""
         for step in filter(None, steps.split('; ')):
             word, *args = step.lstrip('!').split()
-            if self.docks or word in ('open', 'close', 'node', 'show', 'maximize', 'restore', 'lock', 'unlock') and step[0] != '!':
+            if self.docks or word in ('open', 'close', 'node', 'ask', 'least', 'show', 'maximize', 'restore', 'lock', 'unlock') and step[0] != '!':
                 getattr(self, {'with': 'with_'}.get(word, word))(*args)
 
     def says(self):
-        for client in (self.hand, self.x) * 2:
-            client('sync')
+        self.settle()
         state = self.state()
         names = {w['id']: w['app_id'] for w in state.windows.values()}
         tiled = {w['id'] for w in state.windows.values() if w['mode'] == 'tiled' and not w['fullscreen']}  # none covers another one
@@ -252,6 +270,15 @@ ROWS = [
     ('all', f'go 4; {ALL}'),
     ('all, in another order: the focus is on the first one', f'go 4; come tv side desk laptop; focus tv x-tv; {HOME}'),
     ('one by one, the laptop first', 'go 1; come laptop; go 2; come laptop desk; go 3; come desk laptop side; go 4; ' + ALL),
+    ('one that is too large for the other monitor, and whose client rounds its size, twice',
+     'open n2 web; node n2 -t floating; node n2 -z right 1301 0; go 3; come desk side tv; go 3; come desk side tv; close n2'),
+    ('an X11 window that asks for the box that it has, while its monitor is away: the box at home stays',
+     'open x2 web; node x2 -t floating; least x2 50 50; ask x2 100 50 1700 900; go 3; !show laptop/web; !ask x2; !show laptop/mail; come desk side tv; node x2 -f'),
+    ('and one that sets its hints again', 'go 3; !least x2 50 50; come desk side tv; node x2 -f'),
+    ('a pseudo-tiled window has the size that its client drew', 'close x2; open n2 web; node n2 -t floating; node n2 -z right -405 0; box n2 1763 216 548 648; '
+     'node n2 -t pseudo_tiled; box n2 2638 540 548 540; close n2'),
+    ('one with odd numbers partly outside, twice', 'open n2 web; node n2 -t floating; node n2 -z right 101 0; node n2 -v 333 -217; go 3; at n2 laptop/web hidden; '
+     '!show laptop/web; at n2 laptop/web; !show laptop/mail; come desk side tv; go 3; come desk side tv; close n2'),
     ('other ports', 'go 3; come tv@DP-1 desk@DP-2 side@HDMI-A-1; go 4; ' + ALL),
     ('other sizes', 'go 4; modes other; come desk laptop tv side; go 4; modes here; ' + ALL),
     ('other sizes for two of them', 'go 2; modes other; come tv side; go 2; modes here; come side tv'),
@@ -302,7 +329,7 @@ ALONE = [
     ('a monitor without a name in the config is called as its port',
      'go 1; come beam; monitor DP-9; focus DP-9; go 1; come beam@DP-8; monitor DP-8; focus DP-8; go 1; come tv'),
     ('the client takes another size on the other monitor: it keeps that at home, around the same centre',
-     'open n2 web; node n2 -t floating; size n2 952 644; box n2 1762 216 956 648; go 3; size n2 800 600; box n2 397 94 804 604; come desk side tv; '
+     'open n2 web; node n2 -t floating; size n2 952 644; box n2 1762 216 956 648; go 3; size n2 800 600; box n2 238 58 804 604; come desk side tv; '
      'box n2 1838 238 804 604'),
     ('also a sticky one', 'node n2 -g sticky=on; go 3; size n2 640 480; come desk side tv; box n2 1918 298 644 484; node n2 -g sticky=off'),
     ('also when no monitor is left after that',
@@ -311,7 +338,7 @@ ALONE = [
      'open n3 web; node n3 -t floating; box n3 1762 216 956 648; size n3 1800 1000; box n3 1338 38 1804 1004; go 3; box n3 2 0 1276 720; '
      'come desk side tv; box n3 1338 38 1804 1004; close n3'),
     ('a size that the client takes as it gets the focus is its own one',
-     'open n3 web; node n3 -t floating; box n3 1762 216 956 648; go 3; node a-laptop -f; take n3 800 600 n3; box n3 397 94 804 604; '
+     'open n3 web; node n3 -t floating; box n3 1762 216 956 648; go 3; node a-laptop -f; take n3 800 600 n3; box n3 238 58 804 604; '
      'come desk side tv; box n3 1838 238 804 604'),
     ('also as it loses the focus', 'go 3; node n3 -f; take n3 640 480 a-laptop; come desk side tv; box n3 1918 298 644 484'),
     ('also a sticky one that answers the focus', 'node n3 -g sticky=on; go 3; node a-laptop -f; take n3 480 400 n3; come desk side tv; '

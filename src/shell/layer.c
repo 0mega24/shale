@@ -363,13 +363,14 @@ void shale_layer_configure_all(struct shale_server *server) {
 			}
 		}
 		shale_placement_set_area(server, output->monitor, usable_area);
-		struct shale_floating_entry *entry;
-		wl_list_for_each(entry, &server->floating.entries, link) {
-			if (shale_toplevel_monitor(server, entry->toplevel) != output->monitor) {
+		struct shale_toplevel *toplevel;
+		wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+			if (shale_toplevel_monitor(server, toplevel) != output->monitor ||
+			    shale_toplevel_is_tiled(toplevel)) {
 				continue;
 			}
-			shale_placement_place(entry->toplevel);
-			shale_toplevel_update_window_state(entry->toplevel);
+			shale_placement_place(toplevel);
+			shale_toplevel_update_window_state(toplevel);
 		}
 		shale_tree_relayout_monitor(server, output->monitor);
 	}

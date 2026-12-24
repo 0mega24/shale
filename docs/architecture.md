@@ -15,7 +15,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 |---|---|
 | `src/` | The compositor. `main.c` starts it, `shale.h` declares the server and includes the header of each folder, such as `window/window.h` |
 | `src/input/` | Seat, keyboard, binds, gestures, touch, pen, drags, input methods |
-| `src/output/` | Monitors with their profiles and roles, frames, mirrors, what a recording gets |
+| `src/output/` | Monitors and their roles, frames, mirrors, what a recording gets |
 | `src/window/` | Wayland and X11 windows, the split tree, floating windows, rules, the scratchpad |
 | `src/shell/` | Layer surfaces, the lock, the Overview, idle, the protocols that a bar uses |
 | `src/render/` | Blur, borders, corners, opacity and animations |
@@ -187,6 +187,10 @@ it on each move. The others have the id of their node. A preselected space is no
 that it makes have ids of their own, made from the cell that keeps the space. The top two bits of an id tell its kind, so
 two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
 
+**State of a window.** Only core has its mode, and whether it is fullscreen, hidden or sticky. Fullscreen lies over the
+mode, so when it ends, the window is tiled, pseudo-tiled or floating as before. Shale reads all of them with
+`shale_toplevel_window`.
+
 **Place of a window out of the tree.** A window that floats or goes fullscreen keeps its cell in core and returns into it.
 It is no part there, so no query, selector, focus or rotation finds one. The cell of a fullscreen window has its
 space: the others do not redraw twice for each video. The cell of a floating window has none.
@@ -244,11 +248,11 @@ would see the windows of a laptop with a closed lid.
 there, or on a monitor without a tile, names the monitor and no subspace. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
 
 **Floating windows.** Core has one box for each, stored with the size of the monitor where the user or the client gave
-it (`shale_window_set_box`). On a monitor of another size it is scaled and pulled into view, and at home it is the
-stored one again. `src/window/placement.c` keeps the box that core gave last (`placed`): when the window has another one, the
-user or the client chose it, and core gets it before the next change of a monitor (`tell_box`). Then each window takes
-its box (`place_box`), also when only the rectangle of its monitor moves: a new output binds at an automatic position,
-and its profile moves it after that. A client that takes another size while it is away from home keeps its place there.
+it (`shale_window_set_box`). On a monitor of another size the window keeps its size and the relative place of its middle,
+and is pulled into view. The stored box stays as it is, so at home the window has exactly that one again. Core gets
+each box that the user or the client chooses at once (`shale_placement_set_box`), and `toplevel->box` is only what is drawn.
+A client that answers with a rounded size changes nothing in core (`toplevel->rounded`): a terminal does not get smaller with
+each replug.
 
 A sticky window belongs to one subspace in core. While its monitor shows another one, `shale_toplevel_subspace` gives that
 one, so each part of the shell sees it there, and core keeps the old subspace until the window stops being sticky.

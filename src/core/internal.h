@@ -6,6 +6,13 @@
 
 #include "model.h"
 
+/* Reads the model, writes the arrangement and changes nothing else. The arrangement starts zeroed
+ * and can be used again. */
+void shale_arrangement_resolve(const struct shale_model *model, struct shale_arrangement *result);
+void shale_arrangement_finish(struct shale_arrangement *arrangement);
+/* Resolves model->now, at the end of each change. */
+void shale_model_update(struct shale_model *model);
+
 /* A zeroed row with a new id, or NULL when the table is full. Rows can move. */
 void *shale_table_add(struct shale_table *table);
 void shale_table_remove(struct shale_table *table, shale_id id);
@@ -23,6 +30,11 @@ shale_id shale_monitor_find_newest(const struct shale_model *model);
 /* The window, or the parent of a parent of it. */
 bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
 			       shale_id ancestor);
+
+/* It is seen on each workspace of its monitor. */
+static inline bool shale_window_follows(const struct shale_window *window) {
+	return window->sticky && window->mode == SHALE_WINDOW_FLOATING && window->fullscreen == 0;
+}
 
 /* It is sticky, and seen on another workspace than its own. */
 bool shale_window_is_guest(const struct shale_window *window,

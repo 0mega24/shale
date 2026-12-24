@@ -9,12 +9,12 @@
 static bool part_matches(struct shale_server *server, struct shale_part part,
 			 const struct ipc_selector *sel) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
-	unsigned int flags = window != NULL ? window->flags : 0;
+	unsigned int flags = window != NULL ? shale_toplevel_flags(window) : 0;
 	for (int i = 0; i < sel->filter_count; i++) {
 		bool val;
 		switch (sel->filters[i].filt) {
 		case FILT_FLOATING:
-			val = window != NULL && window->state == NODE_FLOATING;
+			val = window != NULL && shale_toplevel_is_floating(window);
 			break;
 		case FILT_TILED:
 			val = window == NULL || shale_toplevel_is_tiled(window);
@@ -64,10 +64,11 @@ static int gather_candidates(struct shale_server *server, struct shale_part *out
 			}
 		}
 	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (shale_toplevel_subspace(entry->toplevel) != 0 && n < max) {
-			out[n++] = shale_toplevel_part(entry->toplevel);
+	const struct shale_toplevel *window;
+	wl_list_for_each(window, &server->capture_toplevels, capture_link) {
+		if (shale_toplevel_subspace(window) != 0 && !shale_toplevel_is_tiled(window) &&
+		    n < max) {
+			out[n++] = shale_toplevel_part(window);
 		}
 	}
 	return n;
@@ -90,20 +91,9 @@ static struct shale_part focused_part(struct shale_server *server) {
 		   : chosen_part(server);
 }
 
-struct interval {
-	int start;
-	int end;
-};
-
-/* 0 when they overlap. Two that only touch, as tiles without a gap do, have 1. */
-static int interval_gap(struct interval a, struct interval b) {
-	if (a.end <= b.start) {
-		return b.start - a.end + 1;
-	}
-	if (b.end <= a.start) {
-		return a.start - b.end + 1;
-	}
-	return 0;
+static struct shale_box part_box(struct shale_server *server, struct shale_part part) {
+	struct wlr_box box = shale_part_rect(server, part);
+	return (struct shale_box){box.x, box.y, box.width, box.height};
 }
 
 static struct shale_part resolve_direction(struct shale_server *server,
@@ -115,18 +105,14 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		return focus;
 	}
 	shale_id focus_subspace = shale_part_subspace(server, focus);
-	struct wlr_box from = shale_part_rect(server, focus);
+	struct shale_box from = part_box(server, focus);
 	shale_id focus_monitor =
 	    focus_subspace != 0 ? shale_subspace_monitor(server, focus_subspace) : 0;
 	bool cross_monitor = shale_config_get_bool_for_subspace(server, focus_subspace,
 								"navigation.cross_monitor", false);
-	int fx = from.x + from.width / 2;
-	int fy = from.y + from.height / 2;
 
 	struct shale_part best = {0};
-	int best_gap = 0;
-	long best_primary = 0;
-	long best_secondary = 0;
+	struct shale_box best_box = {0};
 	for (int i = 0; i < candidate_count; i++) {
 		struct shale_part candidate = candidates[i];
 		if (candidate.id == focus.id || !part_is_visible(server, candidate) ||
@@ -141,52 +127,11 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		    shale_subspace_monitor(server, candidate_subspace) != focus_monitor) {
 			continue;
 		}
-		struct wlr_box to = shale_part_rect(server, candidate);
-		int cx = to.x + to.width / 2;
-		int cy = to.y + to.height / 2;
-		bool in_dir;
-		switch (sel->dir) {
-		case DIR_WEST:
-			in_dir = cx < fx;
-			break;
-		case DIR_EAST:
-			in_dir = cx > fx;
-			break;
-		case DIR_NORTH:
-			in_dir = cy < fy;
-			break;
-		case DIR_SOUTH:
-			in_dir = cy > fy;
-			break;
-		default:
-			in_dir = false;
-		}
-		if (!in_dir) {
-			continue;
-		}
-		bool horizontal = sel->dir == DIR_WEST || sel->dir == DIR_EAST;
-		long primary = horizontal ? labs((long)cx - fx) : labs((long)cy - fy);
-		long secondary = horizontal ? labs((long)cy - fy) : labs((long)cx - fx);
-		int gap = horizontal ? interval_gap((struct interval){from.y, from.y + from.height},
-						    (struct interval){to.y, to.y + to.height})
-				     : interval_gap((struct interval){from.x, from.x + from.width},
-						    (struct interval){to.x, to.x + to.width});
-		bool better = best.id == 0;
-		if (!better && (gap == 0) != (best_gap == 0)) {
-			better = gap == 0;
-		} else if (!better &&
-			   ((gap == best_gap &&
-			     (primary < best_primary ||
-			      (primary == best_primary && secondary < best_secondary))) ||
-			    (gap != 0 && best_gap != 0 &&
-			     (gap < best_gap || (gap == best_gap && primary < best_primary))))) {
-			better = true;
-		}
-		if (better) {
+		struct shale_box to = part_box(server, candidate);
+		if (shale_box_is_toward(from, sel->dir, to) &&
+		    (best.id == 0 || shale_box_is_nearer(from, sel->dir, to, best_box))) {
 			best = candidate;
-			best_gap = gap;
-			best_primary = primary;
-			best_secondary = secondary;
+			best_box = to;
 		}
 	}
 	return best;
@@ -443,7 +388,7 @@ shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 		return shale_monitor_by_name(server, sel->name);
 	case SEL_DIR:
 		return shale_monitor_find_toward(&server->model, shale_focused_monitor(server),
-						 shale_direction_of(sel->dir));
+						 sel->dir);
 	default:
 		return 0;
 	}

@@ -45,19 +45,12 @@ struct shale_subspace_record {
 	bool shown;
 };
 
-enum shale_window_record_mode {
-	SHALE_MODE_TILED,
-	SHALE_MODE_PSEUDO_TILED,
-	SHALE_MODE_FLOATING,
-	SHALE_MODE_SCRATCH,
-};
-
 struct shale_window_record {
 	struct shale_record head;
 	uint32_t subspace; /* 0 = scratch */
 	uint32_t monitor;  /* 0 = scratch, or its subspace is parked */
 	const char *title, *app_id, *identifier;
-	enum shale_window_record_mode mode;
+	enum shale_window_mode mode;
 	bool fullscreen, maximized;
 	bool visible; /* also while the animation of its hide runs */
 	struct wlr_box box;

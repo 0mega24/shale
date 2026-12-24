@@ -344,14 +344,14 @@ struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area) 
 }
 
 /* On the monitor size that it was set on, a floating box can lie partly outside, but its centre is
- * on the monitor. On another size it keeps its relative position and is pulled into view. */
-static struct shale_box float_window(const struct shale_model *model,
-				     const struct shale_window *window, struct shale_box area,
+ * on the monitor. On another size the middle keeps its relative position, and the box is pulled
+ * into view. The stored box stays, so that nothing adds up. */
+static struct shale_box float_window(const struct shale_window *window, struct shale_box area,
 				     struct shale_box monitor) {
 	struct shale_box box = window->box;
 	if (box.width == 0) {
-		box.width = (int)(area.width * model->layout.floating_width);
-		box.height = (int)(area.height * model->layout.floating_height);
+		box.width = area.width / 2;
+		box.height = area.height * 3 / 5;
 		return center_box(box, area);
 	}
 	if (monitor.width == window->box_monitor_width &&
@@ -365,11 +365,11 @@ static struct shale_box float_window(const struct shale_model *model,
 			half_height;
 		return box;
 	}
-	box.x = clamp_position(monitor.x + (long)box.x * monitor.width / window->box_monitor_width,
-			       area.x, area.width);
-	box.y =
-	    clamp_position(monitor.y + (long)box.y * monitor.height / window->box_monitor_height,
-			   area.y, area.height);
+	long middle_x = ((long)box.x + box.width / 2) * monitor.width / window->box_monitor_width;
+	long middle_y =
+	    ((long)box.y + box.height / 2) * monitor.height / window->box_monitor_height;
+	box.x = clamp_position(monitor.x + middle_x - box.width / 2, area.x, area.width);
+	box.y = clamp_position(monitor.y + middle_y - box.height / 2, area.y, area.height);
 	return shale_box_pull_in(box, area);
 }
 
@@ -409,9 +409,8 @@ static void place_window(const struct shale_model *model, const struct shale_win
 	if (window->mode == SHALE_WINDOW_FLOATING) {
 		place->visible =
 		    !window->hidden && (subspace->visible || (window->sticky && monitor != NULL));
-		place->box =
-		    float_window(model, window, monitor != NULL ? monitor->area : PARKED_AREA,
-				 monitor != NULL ? monitor->box : PARKED_AREA);
+		place->box = float_window(window, monitor != NULL ? monitor->area : PARKED_AREA,
+					  monitor != NULL ? monitor->box : PARKED_AREA);
 		return;
 	}
 	if (subspace->monocle != 0) {
@@ -618,8 +617,7 @@ static void place_targets(const struct shale_model *model, struct shale_arrangem
 static void place_scratch(const struct shale_model *model, struct shale_arrangement *result) {
 	const struct shale_monitor *monitor = shale_monitor_find(model, result->focus_monitor);
 	struct shale_box area = monitor != NULL ? monitor->area : PARKED_AREA;
-	struct shale_box box = {0, 0, (int)(area.width * model->layout.scratch_width),
-				(int)(area.height * model->layout.scratch_height)};
+	struct shale_box box = {0, 0, area.width / 2, area.height / 2};
 	const struct shale_window *focus = shale_window_find(model, result->focus);
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->mode == SHALE_WINDOW_SCRATCH) {

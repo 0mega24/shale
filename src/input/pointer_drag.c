@@ -40,9 +40,8 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	int x = (int)(server->cursor->x - server->grab_x);
 	int y = (int)(server->cursor->y - server->grab_y);
 	if (shale_toplevel_subspace(toplevel) != 0) {
-		toplevel->box.x = x;
-		toplevel->box.y = y;
-		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->box);
+		shale_floating_set_box(
+		    toplevel, (struct wlr_box){x, y, toplevel->box.width, toplevel->box.height});
 		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -85,8 +84,8 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	int new_height = new_bottom - new_top;
 
 	if (shale_toplevel_subspace(toplevel) != 0) {
-		toplevel->box = (struct wlr_box){new_left, new_top, new_width, new_height};
-		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->box);
+		shale_floating_set_box(toplevel,
+				       (struct wlr_box){new_left, new_top, new_width, new_height});
 		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -198,8 +197,7 @@ void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel 
 void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial) {
 	struct shale_server *server = toplevel->server;
-	if (client->seat == server->seat && shale_toplevel_subspace(toplevel) != 0 &&
-	    toplevel->state == NODE_FLOATING &&
+	if (client->seat == server->seat && shale_toplevel_is_floating(toplevel) &&
 	    shale_input_claim_press(server, shale_toplevel_surface(toplevel), serial)) {
 		begin_interactive(mode, toplevel, edges);
 	}

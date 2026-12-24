@@ -139,13 +139,12 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(scratch ? window->subspace == 0
 			      : shale_subspace_find(model, window->subspace) != NULL);
 		CHECK(!has_cell_mode || window->node != 0);
-		CHECK(!window->sticky || window->mode == SHALE_WINDOW_FLOATING);
 		CHECK(!scratch || (window->node == 0 && window->fullscreen == 0));
 		CHECK(!scratch ||
 		      place->visible == is_dialog_of(model,
 						     shale_window_find(model, model->now.focus),
 						     window->id));
-		CHECK(!window->sticky || window->fullscreen != 0 ||
+		CHECK(!shale_window_follows(window) ||
 		      place->visible == (place->monitor != 0 && !window->hidden));
 		CHECK(!window->hidden || !place->visible || scratch);
 		parked_windows += place->monitor == 0;
@@ -164,6 +163,10 @@ static void check_windows(const struct shale_model *model) {
 		}
 		if (window->mode == SHALE_WINDOW_FLOATING) {
 			CHECK(centre_inside(place->box, monitor->box));
+			/* On a monitor of another size all of it can be reached. */
+			CHECK((window->box_monitor_width == monitor->box.width &&
+			       window->box_monitor_height == monitor->box.height) ||
+			      inside(place->box, monitor->area));
 		} else {
 			CHECK(inside(place->box, monitor->area));
 		}
@@ -560,7 +563,7 @@ static void change_cell(struct shale_model *model) {
 	switch (below(12)) {
 	case 8:
 		CHECK(!shale_node_choose(model, node) ||
-		      shale_subspace_find_cell(model, node_subspace(model, node)) == node);
+		      shale_subspace_find_chosen(model, node_subspace(model, node)).node == node);
 		break;
 	case 9:
 		shale_node_set_ratio(model, node, below(101) / 100.0);
@@ -597,7 +600,6 @@ static void change_cell(struct shale_model *model) {
 		shale_node_swap(model, pick(&model->nodes), node);
 		break;
 	default:
-		shale_node_remove_empty(model, node);
 		break;
 	}
 }
@@ -674,9 +676,6 @@ static void change_subspace(struct shale_model *model, shale_id window) {
 		shale_subspace_set_layout(model, subspace->id,
 					  below(3) ? SHALE_LAYOUT_TREE : SHALE_LAYOUT_MONOCLE);
 		break;
-	case 0:
-		shale_node_rotate(model, subspace->root, 90 * (1 + below(3)));
-		break;
 	case 1:
 		shale_node_flip(model, subspace->root,
 				below(2) ? SHALE_HORIZONTAL : SHALE_VERTICAL);
@@ -705,9 +704,6 @@ static void change_window(struct shale_model *model, shale_id window) {
 	case 13:
 		shale_window_set_parent(model, window, below(2) ? pick(&model->windows) : 0);
 		break;
-	case 14:
-		shale_window_center(model, window, 1 + below(5000), 1 + below(3000));
-		break;
 	case 15:
 		shale_window_set_hidden(model, window, below(2) == 0);
 		break;
@@ -729,7 +725,7 @@ static void change_window(struct shale_model *model, shale_id window) {
 		shale_window_move_toward(model, window, direction);
 		break;
 	case 4:
-		shale_window_swap(model, window, pick(&model->windows));
+		shale_node_swap(model, window, pick(&model->windows));
 		break;
 	case 5:
 	case 6:
@@ -744,6 +740,9 @@ static void change_window(struct shale_model *model, shale_id window) {
 		break;
 	case 8:
 		shale_window_set_mode(model, window, random_mode());
+		break;
+	case 9:
+		shale_window_set_size(model, window, 1 + below(3000), 1 + below(2000));
 		break;
 	default:
 		shale_window_set_box(model, window, random_box(model));
@@ -777,8 +776,6 @@ static int random_step(struct shale_model *model) {
 			CHECK(shale_window_focus(model, window) && model->now.focus == window);
 		}
 	} else if (action == 8) {
-		shale_window_focus_toward(model, (enum shale_direction)below(4), below(2) == 0);
-		shale_window_focus_next(model, below(2) == 0);
 		shale_monitor_focus(model, pick(&model->monitors));
 		if (below(8) == 0) {
 			shale_monitor_set_primary(model, pick(&model->monitors));

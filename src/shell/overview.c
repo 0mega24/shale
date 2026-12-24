@@ -428,10 +428,11 @@ static bool collect_cards(struct shale_server *server) {
 				shale_overview_card_add(
 				    &ctx, shale_placement_window(server, part.window));
 			}
-			struct shale_floating_entry *floating;
-			wl_list_for_each(floating, &server->floating.entries, link) {
-				if (shale_toplevel_subspace(floating->toplevel) == subspace) {
-					shale_overview_card_add(&ctx, floating->toplevel);
+			struct shale_toplevel *toplevel;
+			wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+				if (shale_toplevel_subspace(toplevel) == subspace &&
+				    !shale_toplevel_is_tiled(toplevel)) {
+					shale_overview_card_add(&ctx, toplevel);
 				}
 			}
 		}

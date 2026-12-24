@@ -232,7 +232,7 @@ struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, d
 static void put_pointer_in(struct shale_server *server, struct shale_toplevel *window,
 			   struct shale_dpoint place) {
 	int border = shale_toplevel_border_width(window);
-	struct wlr_box box = shale_toplevel_rest_box(window);
+	struct wlr_box box = window->box;
 	box = (struct wlr_box){box.x + border, box.y + border, box.width - 2 * border,
 			       box.height - 2 * border};
 	if (wlr_box_empty(&box)) {
@@ -262,7 +262,7 @@ static void follow_held_window(struct shale_server *server) {
 	    shale_monitor_showing(server, window) == 0) {
 		return;
 	}
-	struct wlr_box box = shale_toplevel_rest_box(window);
+	struct wlr_box box = window->box;
 	if (!wlr_box_contains_point(&box, server->cursor->x, server->cursor->y)) {
 		put_pointer_in(server, window, (struct shale_dpoint){pointer->sx, pointer->sy});
 	}
@@ -403,7 +403,7 @@ static void pointer_follow(void *data) {
 	struct wlr_box box;
 	if (toplevel != NULL && toplevel_changed &&
 	    shale_config_get_bool(server, "pointer_follows_focus", false)) {
-		box = shale_toplevel_rest_box(toplevel);
+		box = toplevel->box;
 	} else if (monitor_changed && shale_monitor_output(server, m) != NULL &&
 		   shale_config_get_bool(server, "pointer_follows_monitor", false)) {
 		box = shale_monitor_box(server, m);
@@ -706,7 +706,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	shale_modifier_from_name(resolved_modname, &want_mod);
 
 	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0 && want_mod != 0 &&
-	    mods == want_mod && toplevel->state != NODE_FULLSCREEN) {
+	    mods == want_mod && !shale_toplevel_is_fullscreen(toplevel)) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
 		    action == POINTER_ACTION_RESIZE_CORNER) {
@@ -717,7 +717,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 				wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 			}
 			if (action == POINTER_ACTION_MOVE) {
-				if (toplevel->state == NODE_FLOATING) {
+				if (shale_toplevel_is_floating(toplevel)) {
 					shale_begin_interactive(SHALE_CURSOR_MOVE, toplevel, 0);
 				} else {
 					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
@@ -730,7 +730,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 				bool corner = action == POINTER_ACTION_RESIZE_CORNER;
 				uint32_t edges = handle_edges_for(toplevel->box, server->cursor->x,
 								  server->cursor->y, corner);
-				if (toplevel->state == NODE_FLOATING) {
+				if (shale_toplevel_is_floating(toplevel)) {
 					shale_begin_interactive(SHALE_CURSOR_RESIZE, toplevel,
 								edges);
 				} else {

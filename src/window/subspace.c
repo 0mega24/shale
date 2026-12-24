@@ -82,16 +82,15 @@ void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool vi
 	shale_for_each_part(part, server, d) {
 		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
 		if (toplevel != NULL) {
-			shale_toplevel_set_visible(
-			    toplevel, visible && !(toplevel->flags & NODE_FLAG_HIDDEN));
+			shale_toplevel_set_visible(toplevel,
+						   visible && !shale_toplevel_is_hidden(toplevel));
 		}
 	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (shale_toplevel_subspace(entry->toplevel) == d) {
-			shale_toplevel_set_visible(
-			    entry->toplevel,
-			    visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (shale_toplevel_subspace(toplevel) == d && !shale_toplevel_is_tiled(toplevel)) {
+			shale_toplevel_set_visible(toplevel,
+						   visible && !shale_toplevel_is_hidden(toplevel));
 		}
 	}
 }
@@ -162,14 +161,11 @@ bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, c
 	}
 	shale_placement_open(server, a);
 	shale_placement_open(server, b);
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		shale_placement_tell(entry->toplevel); /* their boxes, before they move */
-	}
 	shale_subspace_swap(&server->model, a, b);
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		shale_events_mark_window(entry->toplevel);
-		shale_placement_place(entry->toplevel);
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		shale_events_mark_window(toplevel);
+		shale_placement_place(toplevel);
 	}
 	redraw(server, a);
 	redraw(server, b);

@@ -197,8 +197,6 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	if (x->fullscreen) {
 		shale_toplevel_request_fullscreen(toplevel, true, NULL);
-		/* The map can have left the focus on a fullscreen window that is behind it now. */
-		shale_refocus(toplevel->server);
 	}
 	if (x->demands_attention || (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY))) {
 		shale_toplevel_request_attention(toplevel, "x11-initial-hints");
@@ -330,7 +328,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 						 event->width, event->height);
 		return;
 	}
-	if (toplevel->state != NODE_FLOATING || toplevel->maximized) {
+	if (!shale_toplevel_is_floating(toplevel) || toplevel->maximized) {
 		/* Shale owns this box: tell the one client that asked, with no layout pass. */
 		struct wlr_box box = toplevel->box;
 		int bw = shale_toplevel_border_width(toplevel);
@@ -360,9 +358,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	box.width += 2 * bw;
 	box.height += 2 * bw;
 	shale_id home = shale_toplevel_monitor(toplevel->server, toplevel);
-	if (toplevel->floating_entry != NULL && home != 0) {
+	if (home != 0) {
 		shale_monitor_keep_reachable(toplevel->server, home, &box);
 	}
+	shale_placement_set_box(toplevel, box);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	if (shale_subspace_shown(toplevel->server, shale_toplevel_subspace(toplevel))) {
 		shale_floating_update_subspace(toplevel); /* a hidden one stays where it is */
@@ -438,7 +437,7 @@ static void xwayland_surface_set_parent(struct wl_listener *listener, void *data
 static void xwayland_surface_size_hints(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_size_hints);
-	if (!shale_toplevel_subspace(top) || top->state != NODE_FLOATING || top->maximized) {
+	if (!shale_toplevel_is_floating(top) || top->maximized) {
 		return;
 	}
 	int bw = shale_toplevel_border_width(top);
@@ -448,6 +447,7 @@ static void xwayland_surface_size_hints(struct wl_listener *listener, void *data
 	shale_xwayland_constrain_size(top, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
+	shale_placement_set_box(top, box);
 	shale_toplevel_apply_outer_box(top, box);
 	shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 	shale_effects_apply_toplevel(top);
@@ -460,7 +460,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 	if (!shale_toplevel_subspace(top) || top->xwayland_surface->override_redirect) {
 		return;
 	}
-	if (top->state == NODE_FLOATING && !top->maximized) {
+	if (shale_toplevel_is_floating(top) && !top->maximized) {
 		/* Preserve client geometry across decoration changes, including
 		 * pending ConfigureRequests, instead of interpreting the old
 		 * outer box as content. */
@@ -471,6 +471,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 		box.width += 2 * (next - old);
 		box.height += 2 * (next - old);
 		if (old != next) {
+			shale_placement_take_size(top, box);
 			shale_toplevel_apply_outer_box_immediate(top, box);
 		}
 	} else if (top->applied_border_width != shale_toplevel_border_width(top)) {
@@ -552,16 +553,14 @@ static void xwayland_surface_geometry(struct wl_listener *listener, void *data) 
 static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_move);
-	if (shale_toplevel_subspace(top) && top->state == NODE_FLOATING &&
-	    top->server->seat->pointer_state.button_count) {
+	if (shale_toplevel_is_floating(top) && top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_MOVE, top, 0);
 	}
 }
 static void xwayland_surface_resize(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *top = wl_container_of(listener, top, request_resize);
 	struct wlr_xwayland_resize_event *event = data;
-	if (shale_toplevel_subspace(top) && top->state == NODE_FLOATING &&
-	    top->server->seat->pointer_state.button_count) {
+	if (shale_toplevel_is_floating(top) && top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_RESIZE, top, event->edges);
 	}
 }

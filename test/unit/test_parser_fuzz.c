@@ -168,7 +168,7 @@ static struct shale_server server;
 
 /* Two empty cells on "main", which is on screen and "web" behind it, on eDP-1. */
 static void setup_server(void) {
-	wl_list_init(&server.floating.entries);
+	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	shale_config_init(&server);
 	shale_monitor_profile_store_init(&server);

@@ -170,7 +170,9 @@ def ends(stage):
 
 def captures(stage):
     """A picture of the monitor and a mirror have the zoom, a picture of the window has not."""
-    stage.do('node a -t floating; rest; a: blink a')
+    stage.do('node a -t floating; rest')
+    x, y = stage.at('a', 0, 0)
+    stage.do(f'node a -v {200 - x} {200 - y}; rest; a: blink a')  # its edge passes the area below when the view moves
     x, y = stage.at('a', 60, 60)
     stage.move(x, y)
     stage.zoom(4)

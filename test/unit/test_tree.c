@@ -102,10 +102,11 @@ static void teardown_anim_server(struct shale_server *server) {
 static struct shale_toplevel *add_tiled(struct shale_server *server, struct shale_toplevel *top,
 					shale_id d) {
 	*top = (struct shale_toplevel){.server = server};
+	wl_list_insert(&server->capture_toplevels, &top->capture_link);
 	top->scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_TILED_NORMAL));
 	top->content_tree = wlr_scene_tree_create(top->scene_tree);
 	shale_tree_insert_toplevel_on_subspace(server, top, d);
-	CHECK(top->state == NODE_TILED); /* else it had no room */
+	CHECK(shale_toplevel_is_tiled(top)); /* else it had no room */
 	return top;
 }
 
@@ -286,7 +287,6 @@ static void setup_no_monitor(struct shale_server *server) {
 	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->popups);
 	wl_list_init(&server->outputs);
-	wl_list_init(&server->floating.entries);
 	shale_scratchpad_init(server);
 	shale_anim_profile_store_init(server);
 	shale_placement_init(server);
@@ -366,7 +366,7 @@ static void test_fx_blur_precedes_window_content(void) {
 	shale_config_set(&server, "blur.xray", "true");
 	toplevel.rule_effects =
 	    (struct shale_rule_effects){.blur = true, .opacity_set = true, .opacity = .5};
-	toplevel.scratchpad_box = (struct wlr_box){0, 0, 100, 100};
+	toplevel.box = (struct wlr_box){0, 0, 100, 100};
 	shale_fx_blur_toplevel_update(&toplevel);
 	CHECK(toplevel.blur->node.enabled);
 	CHECK(fx_rect_get(toplevel.blur)->background_only);
@@ -537,7 +537,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	top.anim.active = false;
 	/* A floating window blurs what is below it, in both modes. */
-	top.state = NODE_FLOATING;
+	shale_window_set_mode(&server.model, top.id, SHALE_WINDOW_FLOATING);
 	wlr_scene_node_reparent(&top.scene_tree->node,
 				shale_fx_layer(&server, SHALE_FX_FLOATING_NORMAL));
 	shale_fx_blur_prepare_output(&output);
@@ -559,7 +559,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	shale_placement_open_window(&top, shale_monitor_subspace(&server, server.mon),
-				    SHALE_WINDOW_TILED);
+				    SHALE_WINDOW_FLOATING);
 	shale_config_set(&server, "blur.tiled_backdrop", "exact");
 	top.rule_effects.blur_xray_set = true;
 	top.rule_effects.blur_xray = true;
@@ -567,7 +567,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(fx_rect_get(top.blur)->background_only);
 	CHECK(!top.blur_automatic_cache);
 	top.rule_effects.blur_xray = false;
-	top.state = NODE_TILED;
+	shale_window_set_mode(&server.model, top.id, SHALE_WINDOW_TILED);
 	/* A part outside the monitor does not count, unless another monitor shows it. */
 	wlr_scene_node_set_position(&top.scene_tree->node, 1200, 40);
 	shale_fx_blur_prepare_output(&output);
@@ -882,8 +882,8 @@ static void test_floating_node_uses_own_subspace_config(void) {
 				      (struct shale_config_kv){"border_width", "3"}, false);
 	shale_config_set_for_subspace(&server, other, (struct shale_config_kv){"border_width", "9"},
 				      false);
-	struct shale_toplevel top = {.server = &server, .state = NODE_FLOATING};
-	shale_placement_open_window(&top, other, SHALE_WINDOW_TILED);
+	struct shale_toplevel top = {.server = &server};
+	shale_placement_open_window(&top, other, SHALE_WINDOW_FLOATING);
 
 	CHECK(shale_focused_subspace(&server) != other);
 	CHECK(shale_toplevel_border_width(&top) == 9);
@@ -935,7 +935,7 @@ static void test_feedback_marks_free_spaces(void) {
 	struct shale_toplevel owner, next;
 	add_tiled(&server, &owner, d);
 	struct wl_list *drawn = &shale_fx_layer(&server, SHALE_FX_UI)->children;
-	enum shale_dir side = DIR_EAST;
+	enum shale_direction side = SHALE_EAST;
 	shale_tree_preselect(&server, shale_toplevel_part(&owner), &side, NULL);
 	shale_id space = leaf(&server, d, 1).id;
 	CHECK(find_feedback(&server, space) != NULL && !wl_list_empty(drawn));
@@ -947,7 +947,7 @@ static void test_feedback_marks_free_spaces(void) {
 	shale_tree_relayout(&server);
 	CHECK(find_feedback(&server, space) == NULL && wl_list_empty(drawn));
 
-	CHECK(shale_tree_split_leaf_even(&server, DIR_EAST, shale_toplevel_part(&owner), 2));
+	CHECK(shale_tree_split_leaf_even(&server, SHALE_EAST, shale_toplevel_part(&owner), 2));
 	struct shale_feedback *feedback = find_feedback(&server, leaf(&server, d, 1).id);
 	REQUIRE(feedback != NULL);
 	CHECK(feedback->fill->node.x == 200 && feedback->fill->width == 200);
@@ -1044,7 +1044,7 @@ static void test_new_scratchpad_starts_hidden(void) {
 	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 	top.content_tree = wlr_scene_tree_create(top.scene_tree);
 	shale_scratchpad_add(&server, &top);
-	CHECK(top.scratchpad_entry != NULL);
+	CHECK(shale_placement_is_scratch(&top));
 	CHECK(!top.scene_tree->node.enabled);
 	CHECK(!top.anim.active);
 	shale_scratchpad_remove(&top);
@@ -1070,6 +1070,7 @@ static void blur_box_setup(struct blur_box_fixture *f) {
 	f->x11 = (struct wlr_xwayland_surface){.class = "Steam"};
 	f->top = (struct shale_toplevel){
 	    .server = &f->server, .box = {0, 0, 100, 80}, .rule_effects = {.blur = true}};
+	wl_list_insert(&f->server.capture_toplevels, &f->top.capture_link);
 	shale_placement_open_window(&f->top, shale_monitor_subspace(&f->server, f->server.mon),
 				    SHALE_WINDOW_TILED);
 	f->top.scene_tree = wlr_scene_tree_create(&f->server.scene->tree);
@@ -1110,7 +1111,7 @@ static void test_blur_box_floating_over_monocle(void) {
 	CHECK(blur_box_width(&f) == 100);
 	shale_border_update(&f.top, true);
 	CHECK(!f.top.border[0]->node.enabled);
-	f.top.state = NODE_FLOATING;
+	shale_window_set_mode(&f.server.model, f.top.id, SHALE_WINDOW_FLOATING);
 	CHECK(shale_toplevel_border_width(&f.top) == 3);
 	CHECK(blur_box_width(&f) == 94);
 	shale_border_update(&f.top, true);
@@ -1122,7 +1123,7 @@ static void test_blur_box_floating_over_monocle(void) {
 static void test_blur_box_floating_scoped_width(void) {
 	struct blur_box_fixture f;
 	blur_box_setup(&f);
-	f.top.state = NODE_FLOATING;
+	shale_window_set_mode(&f.server.model, f.top.id, SHALE_WINDOW_FLOATING);
 	shale_config_set_for_subspace(&f.server, shale_monitor_subspace(&f.server, f.server.mon),
 				      (struct shale_config_kv){"border_width", "5"}, false);
 	CHECK(shale_toplevel_border_width(&f.top) == 5);
@@ -1153,9 +1154,9 @@ static void test_scratchpad_zero_border_width(void) {
 	shale_placement_close_window(&f.top);
 	shale_config_set(&f.server, "border_width", "0");
 	shale_scratchpad_add(&f.server, &f.top);
-	CHECK(f.top.scene_tree->node.x == f.top.scratchpad_box.x);
-	CHECK(f.top.scene_tree->node.y == f.top.scratchpad_box.y);
-	shale_border_update_box(&f.top, f.top.scratchpad_box, false, false, false);
+	CHECK(f.top.scene_tree->node.x == f.top.box.x);
+	CHECK(f.top.scene_tree->node.y == f.top.box.y);
+	shale_border_update_box(&f.top, f.top.box, false, false, false);
 	CHECK(!f.top.border[0]->node.enabled);
 	shale_scratchpad_remove(&f.top);
 	blur_box_teardown(&f);
@@ -1264,10 +1265,10 @@ static void test_borderless_x11_effects(void) {
 	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).width == 400);
 	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).height == 300);
 	CHECK(top.shadow != NULL && top.shadow->node.enabled);
-	top.state = NODE_FULLSCREEN;
+	shale_window_set_fullscreen(&server.model, top.id, true);
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
 	CHECK(!shale_toplevel_effective_shadow(&top));
-	top.state = NODE_FLOATING;
+	shale_window_set_mode(&server.model, top.id, SHALE_WINDOW_FLOATING);
 	top.rule_effects.corner_radius_set = true;
 	top.rule_effects.corner_radius = 0;
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);

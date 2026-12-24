@@ -23,7 +23,7 @@ static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
-	wl_list_init(&server->floating.entries);
+	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->outputs);
 	shale_scratchpad_init(server);
 	shale_placement_init(server);

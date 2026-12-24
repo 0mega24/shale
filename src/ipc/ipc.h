@@ -51,7 +51,7 @@ struct ipc_filter {
 struct ipc_selector {
 	bool present; /* token given at all vs. implicit default */
 	enum ipc_sel_ref ref;
-	enum shale_dir dir;			/* for SEL_DIR */
+	enum shale_direction dir;		/* for SEL_DIR */
 	char name[SHALE_MONITOR_IDENTITY_SIZE]; /* for SEL_NAME */
 	bool local;
 	struct ipc_filter filters[IPC_MAX_FILTERS];
@@ -145,6 +145,9 @@ struct ipc_monitor_action {
 	int vrr;
 	bool enabled;
 };
+
+/* What node -t takes: a mode of core, or this. */
+enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCH + 1 };
 
 struct ipc_monitor_command {
 	struct ipc_selector target;

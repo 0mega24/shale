@@ -31,9 +31,6 @@ shale_id shale_monitor_attach_output(struct shale_server *server, struct shale_o
 	output->monitor = m;
 	shale_placement_set_area(server, m, shale_monitor_content_rect(server, m));
 	shale_events_mark(server, SHALE_EVENTS_MONITORS);
-	if (server->mon == 0) {
-		server->mon = m;
-	}
 	return m;
 }
 
@@ -192,10 +189,10 @@ shale_id shale_monitor_showing(struct shale_server *server, struct shale_topleve
 	}
 	shale_id m = 0;
 	shale_id d = shale_toplevel_subspace(t);
-	if (t->scratchpad_entry != NULL) {
-		struct wlr_box box = t->scratchpad_box;
+	if (shale_placement_is_scratch(t)) {
+		struct wlr_box box = t->box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (shale_subspace_shown(server, d) && !(t->flags & NODE_FLAG_HIDDEN)) {
+	} else if (shale_subspace_shown(server, d) && !shale_toplevel_is_hidden(t)) {
 		m = shale_subspace_monitor(server, d);
 	}
 	return shale_monitor_live(server, m) ? m : 0;

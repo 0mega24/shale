@@ -186,14 +186,11 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		}
 		shale_toplevel_place_content(toplevel, content);
 	}
-	bool is_tiled_state = toplevel->state == NODE_TILED ||
-			      toplevel->state == NODE_PSEUDO_TILED ||
-			      toplevel->state == NODE_FULLSCREEN;
+	bool floats = shale_toplevel_is_floating(toplevel);
 	if (toplevel->xdg_toplevel != NULL) {
 		uint32_t want_tiled_edges =
-		    is_tiled_state
-			? (WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT)
-			: WLR_EDGE_NONE;
+		    floats ? WLR_EDGE_NONE
+			   : WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT;
 		if (toplevel->last_tiled_edges_sent != (int32_t)want_tiled_edges) {
 			wlr_xdg_toplevel_set_tiled(toplevel->xdg_toplevel, want_tiled_edges);
 			toplevel->last_tiled_edges_sent = (int32_t)want_tiled_edges;
@@ -202,7 +199,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	shale_toplevel_set_size(toplevel, content.width, content.height);
 	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;
-	if (toplevel->state == NODE_FLOATING) {
+	if (floats) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 		if (surface != NULL && surface->current.width > 0 && surface->current.height > 0) {
 			toplevel->last_synced_content_w = surface->current.width;
@@ -233,7 +230,7 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 		return;
 	}
 	if (shale_toplevel_subspace(toplevel) == 0) { /* in the scratchpad */
-		struct wlr_box content = box_inset(toplevel->scratchpad_box, width);
+		struct wlr_box content = box_inset(toplevel->box, width);
 		toplevel->applied_border_width = width;
 		shale_toplevel_place_content(toplevel, content);
 		shale_toplevel_set_size(toplevel, content.width, content.height);
@@ -244,10 +241,13 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 	}
 }
 
+void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box) {
+	shale_placement_set_box(toplevel, box);
+	shale_toplevel_apply_outer_box_immediate(toplevel, box);
+}
+
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->server == NULL ||
-	    shale_toplevel_subspace(toplevel) == 0 || toplevel->floating_entry == NULL ||
-	    toplevel->state != NODE_FLOATING) {
+	if (!shale_toplevel_is_floating(toplevel)) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -264,9 +264,11 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 	}
 	if (shale_toplevel_subspace(toplevel) != d) {
-		shale_placement_move(toplevel, d);
+		shale_events_mark_window(toplevel);
+		shale_window_move_to_subspace(&server->model, toplevel->id, d);
+		shale_placement_set_box(toplevel, box); /* on this monitor now */
 		/* Its old subspace may be hidden, and the window with it. */
-		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
+		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_hidden(toplevel));
 	}
 	if (toplevel->id == server->model.now.focus) {
 		shale_focus_sync(server);

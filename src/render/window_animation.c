@@ -126,9 +126,7 @@ void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
 }
 
 /* It is in a tree, floating or in the scratchpad: not closed, and not an X11 popup. */
-bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) {
-	return shale_toplevel_subspace(toplevel) != 0 || toplevel->scratchpad_entry != NULL;
-}
+bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
 
 static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, bool *any_active) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL || !toplevel->anim.active) {
@@ -545,8 +543,8 @@ struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool 
 		*ok = toplevel->has_outer_box;
 		return toplevel->last_outer_box;
 	}
-	*ok = toplevel->scratchpad_entry != NULL;
-	return toplevel->scratchpad_box;
+	*ok = shale_placement_is_scratch(toplevel);
+	return toplevel->box;
 }
 
 struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
