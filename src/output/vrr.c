@@ -4,7 +4,6 @@
 #include <wlr/types/wlr_output.h>
 
 #include "shale.h"
-#include "shale.h"
 
 bool shale_vrr_is_active(const struct shale_output *output) {
 	return output->wlr_output->adaptive_sync_status != WLR_OUTPUT_ADAPTIVE_SYNC_DISABLED;

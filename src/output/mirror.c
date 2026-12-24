@@ -93,15 +93,24 @@ void shale_mirror_output_init(struct shale_output *output) {
 	wl_signal_add(&output->wlr_output->events.commit, &output->mirror_commit);
 }
 
-void shale_mirror_output_finish(struct shale_output *output) {
-	struct shale_server *server = output->server;
+static void clear_source(struct shale_output *output) {
+	set_source(output, NULL);
+	output->mirror_region = false;
+	output->mirror_showing = false;
+}
+
+void shale_mirror_end(struct shale_output *output) {
 	struct shale_output *other;
-	wl_list_for_each(other, &server->outputs, link) {
+	wl_list_for_each(other, &output->server->outputs, link) {
 		if (other != output && other->mirror_source == output) {
-			shale_output_unmirror(server, other);
+			shale_output_unmirror(output->server, other);
 		}
 	}
-	set_source(output, NULL);
+	clear_source(output);
+}
+
+void shale_mirror_output_finish(struct shale_output *output) {
+	shale_mirror_end(output);
 	wl_list_remove(&output->mirror_commit.link);
 	release_frame(output);
 }
@@ -140,9 +149,8 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 		wlr_scene_output_destroy(output->scene_output);
 		output->scene_output = NULL;
 	}
-	/* Leave the logical layout exactly as a disabled output does; the
-	 * hardware stays on to show the copies. */
-	shale_output_sync_configuration(server, output, false, false, 0, 0);
+	/* The hardware stays on to show the copies. */
+	shale_output_leave_layout(server, output);
 	shale_layer_close_output(server, output->wlr_output);
 	/* Clients see one logical monitor. A wl_output outside the layout
 	 * would also trip wlroots' xdg-output, which requires layout
@@ -160,17 +168,14 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 		return;
 	}
 	bool region = output->mirror_region;
-	set_source(output, NULL);
-	output->mirror_region = false;
-	output->mirror_showing = false;
-	if (output->wlr_output->enabled) {
-		wlr_output_create_global(output->wlr_output, server->wl_display);
-		bool was_unbound = output->monitor == 0;
-		shale_output_sync_configuration(server, output, true, region, output->mirror_x,
-						output->mirror_y);
-		if (was_unbound && output->monitor != 0) {
-			shale_lua_output_bound(output);
-		}
+	clear_source(output);
+	/* Also a dark one: it is a monitor when it wakes. */
+	wlr_output_create_global(output->wlr_output, server->wl_display);
+	bool was_unbound = output->monitor == 0;
+	shale_output_sync_configuration(server, output, true, region, output->mirror_x,
+					output->mirror_y);
+	if (was_unbound && output->monitor != 0) {
+		shale_lua_output_bound(output);
 	}
 	wlr_output_schedule_frame(output->wlr_output);
 	shale_output_management_update(server);
@@ -385,7 +390,8 @@ void shale_mirror_reconcile(struct shale_server *server) {
 			continue;
 		}
 		struct shale_output *source = find_source(server, output, want);
-		if (source == NULL || source == output->mirror_source) {
+		if (source == NULL || source == output || source == output->mirror_source ||
+		    !source->wlr_output->enabled) {
 			continue;
 		}
 		char err[128];

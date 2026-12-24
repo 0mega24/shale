@@ -205,6 +205,8 @@ bool shale_output_commit_states(struct shale_server *server,
 				bool test_only);
 void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
 				     bool enabled, bool has_position, int x, int y);
+/* Its monitor is gone then: the output is disabled, or becomes a mirror. */
+void shale_output_leave_layout(struct shale_server *server, struct shale_output *output);
 /* The mode of config in the state: one that the output offers, or a custom one. */
 void shale_output_set_mode(struct wlr_output_state *state, struct wlr_output *output,
 			   const struct shale_output_config *config);
@@ -239,6 +241,8 @@ void shale_headless_start(struct shale_server *server); /* after the backend */
 /* mirror.c */
 void shale_mirror_output_init(struct shale_output *output);
 void shale_mirror_output_finish(struct shale_output *output);
+/* The output goes: it is no mirror any more, and what mirrors it is a monitor again. */
+void shale_mirror_end(struct shale_output *output);
 bool shale_output_mirror(struct shale_server *server, struct shale_output *output,
 			 struct shale_output *source, char *err, size_t errlen);
 void shale_output_unmirror(struct shale_server *server, struct shale_output *output);

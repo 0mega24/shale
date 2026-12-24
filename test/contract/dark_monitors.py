@@ -127,5 +127,27 @@ def main():
         power('1')
         assert lit() == [LEFT, RIGHT] and monitors()[dark]['scale'] == 1.25 and homes() == before, (monitors(), homes())
 
+        # The tool gives all monitors back when it changes one. A mirror stays one, and no place is too far away.
+        def live():
+            return [name for name, m in monitors().items() if m['connected']]
+        session.ipc('monitor', LEFT, '--mirror', RIGHT)
+        session.ipc('monitor', LEFT, '--scale', '1.5')
+        wire.sync()
+        serial = [e for e in wire.events if e.startswith('monitors.done ')][-1].split(' ')[1]
+        for name, x, answer in (('d', '1000001', 'failed'), ('e', '50', 'succeeded')):
+            wire('monitors.create_configuration', name, serial)
+            for head in ('$h', '$i'):
+                wire(f'{name}.enable_head', name + head[1], head)
+                wire(f'{name}{head[1]}.set_position', x, '0')
+            wire(f'{name}.apply')
+            wire('expect', f'{name}.{answer}')
+        assert live() == [RIGHT], monitors()
+
+        # Its source is unplugged while both are dark: it is a monitor, and lit when it wakes.
+        sleep()
+        session.signal(signal.SIGHUP)
+        session.wait(lambda: live() == [LEFT], lambda: f'{LEFT} to be the monitor: {monitors()}')
+        wake(LEFT)
+
 
 main()

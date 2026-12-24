@@ -169,6 +169,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 - A focus on a monitor without an output (a subspace that waits for its monitor) fails with `monitor has no output`, and so does one on its
   subspaces and windows.
 - An output that lies over a larger one becomes a mirror of that region. `--pos` moves it away again.
+- A mirror takes a new mode or scale and stays a mirror. When its source is disabled or unplugged, it is a monitor again.
 
 ### `workspace` — a workspace on all its monitors
 

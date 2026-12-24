@@ -49,6 +49,16 @@ ROWS = [
      'ipc monitor right --pos 1280,0 --scale 1; ipc monitor left --pos 0,0 --scale 1 --transform normal', '*left@0,0 right@1280,0'),
     ('beside it', 'ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
     ('of itself', 'refused left --mirror left', '*left@0,0 right@1280,0'),
+    # Its settings do not make it a monitor again: that one would show the picture of the other
+    ('a mirror with other settings', 'ipc monitor right --mirror left; ipc monitor HEADLESS-2 --mode 800x600 --scale 2 --pos 3000,0; draws; '
+     'ipc monitor HEADLESS-2 --mode 1280x720 --scale 1 --enabled true; draws', '*left@0,0 HEADLESS-2=left'),
+    ('the source is off, and one monitor stays', 'ipc monitor left --enabled false; refused HEADLESS-2 --enabled false', '*right@0,0'),
+    ('a mirror that is off is no mirror', 'ipc monitor left --enabled true; ipc monitor left --pos 0,0; ipc monitor right --mirror left; '
+     'ipc monitor HEADLESS-2 --enabled false; refused left --enabled false', '*left@0,0'),
+    ('and a monitor when it is on', 'ipc monitor HEADLESS-2 --enabled true; ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
+    ('the source by the setting is off', 'config mirror.HEADLESS-2 HEADLESS-1; ipc monitor left --enabled false', '*right@0,0'),
+    ('and on', 'ipc monitor left --enabled true', '*left@0,0 HEADLESS-2=left'),
+    ('without the setting', 'config mirror.HEADLESS-2; ipc monitor left --pos 0,0; ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
     # shale-ib0: the source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the
     # source shows its own again, with a window that was never on it: that window does not enter the source.
     ('a window that was never on right', f'reload {SPACES} workspace("other", {{"HEADLESS-2"}}); a: open a; node a -w guest; ipc subspace -f other',
