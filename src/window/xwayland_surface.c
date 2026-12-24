@@ -66,7 +66,7 @@ void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
 static void xwayland_surface_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
-	if (shale_toplevel_subspace(toplevel) != NULL) {
+	if (shale_toplevel_subspace(toplevel) != 0) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->id);
 	}
 }
@@ -359,14 +359,12 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	shale_xwayland_constrain_size(toplevel, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
-	struct shale_floating_entry *entry = toplevel->floating_entry;
-	if (entry != NULL && shale_toplevel_subspace(entry->toplevel) != NULL &&
-	    shale_toplevel_subspace(entry->toplevel)->monitor != NULL) {
-		shale_monitor_keep_reachable(
-		    toplevel->server, shale_toplevel_subspace(entry->toplevel)->monitor, &box);
+	const struct shale_monitor *home = shale_toplevel_monitor(toplevel->server, toplevel);
+	if (toplevel->floating_entry != NULL && home != NULL) {
+		shale_monitor_keep_reachable(toplevel->server, home, &box);
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
-	if (shale_subspace_shown(shale_toplevel_subspace(toplevel))) {
+	if (shale_subspace_shown(toplevel->server, shale_toplevel_subspace(toplevel))) {
 		shale_floating_update_subspace(toplevel); /* a hidden one stays where it is */
 	}
 }
@@ -396,8 +394,8 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 		}
 		family = root == other;
 	}
-	struct shale_subspace *owner = shale_toplevel_subspace(toplevel);
-	bool visible = shale_subspace_shown(owner) && toplevel->scene_tree &&
+	shale_id owner = shale_toplevel_subspace(toplevel);
+	bool visible = shale_subspace_shown(toplevel->server, owner) && toplevel->scene_tree &&
 		       toplevel->scene_tree->node.enabled;
 	shale_toplevel_apply_activation(toplevel,
 					shale_toplevel_find_activation(toplevel, family && visible),

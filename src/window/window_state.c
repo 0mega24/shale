@@ -33,15 +33,12 @@ void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	shale_output_schedule_all_frames(top->server);
 }
 bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
-	if (!shale_toplevel_subspace(top)) {
-		return false;
-	}
-	struct shale_subspace *d = shale_toplevel_subspace(top);
-	if (!d || !d->monitor) {
+	shale_id d = shale_toplevel_subspace(top);
+	if (!d) {
 		return false;
 	}
 	bool changed = false;
-	struct wlr_box box = shale_subspace_layout_rect(d);
+	struct wlr_box box = shale_subspace_layout_rect(top->server, d);
 	if (top->maximized && top->state != NODE_FULLSCREEN) {
 		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
@@ -79,7 +76,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		top->maximized = maximized;
 		return;
 	}
-	struct shale_subspace *d = shale_toplevel_subspace(top);
+	shale_id d = shale_toplevel_subspace(top);
 	if (top->maximized != maximized) {
 		if (maximized) {
 			top->maximize_restore_state =
@@ -93,7 +90,8 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
 			shale_placement_tell(top);
 			if (d) { /* its place has space again */
-				shale_tree_relayout_monitor(top->server, d->monitor);
+				shale_tree_relayout_monitor(top->server,
+							    shale_subspace_monitor(top->server, d));
 			}
 		} else if (d && (top->maximize_restore_state == NODE_TILED ||
 				 top->maximize_restore_state == NODE_PSEUDO_TILED)) {
@@ -125,7 +123,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 /* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
  * A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
-	if (shale_toplevel_subspace(top) == NULL) { /* asked again at the map */
+	if (shale_toplevel_subspace(top) == 0) { /* asked again at the map */
 		return;
 	}
 	bool floats = top->state == NODE_FLOATING ||

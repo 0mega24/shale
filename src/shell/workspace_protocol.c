@@ -74,7 +74,7 @@ static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t 
 	wl_list_insert(&state->workspaces, &entry->link);
 	return entry;
 }
-static bool urgent(struct shale_server *s, struct shale_subspace *d) {
+static bool urgent(struct shale_server *s, shale_id d) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
 		if (shale_toplevel_subspace(toplevel) == d &&
@@ -83,6 +83,26 @@ static bool urgent(struct shale_server *s, struct shale_subspace *d) {
 		}
 	}
 	return false;
+}
+/* Those that are on no monitor have no group. */
+static void update_workspaces(struct shale_workspaces *state, const struct shale_monitor *m,
+			      struct workspace_group *group) {
+	uint32_t index = 0;
+	shale_for_each_subspace(d, state->server, m) {
+		uint32_t place = index++;
+		struct workspace *entry = get_workspace(state, d);
+		if (!entry) {
+			continue;
+		}
+		entry->seen = true;
+		wlr_ext_workspace_handle_v1_set_group(entry->handle, group ? group->handle : NULL);
+		wlr_ext_workspace_handle_v1_set_name(entry->handle,
+						     shale_subspace_name(state->server, d));
+		wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &place, 1);
+		wlr_ext_workspace_handle_v1_set_active(entry->handle,
+						       shale_subspace_shown(state->server, d));
+		wlr_ext_workspace_handle_v1_set_urgent(entry->handle, urgent(state->server, d));
+	}
 }
 static void update(void *data) {
 	struct shale_workspaces *state = data;
@@ -96,16 +116,13 @@ static void update(void *data) {
 		entry->seen = false;
 	}
 	shale_for_each_monitor(m, state->server) {
-		/* The workspaces that are on no monitor have no group. */
-		group = m != state->server->nowhere ? get_group(state, m->id) : NULL;
-		if (!group && m != state->server->nowhere) {
+		group = get_group(state, m->id);
+		if (!group) {
 			continue;
 		}
 		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
-		if (group) {
-			group->seen = true;
-		}
-		if (group && output != group->output) {
+		group->seen = true;
+		if (output != group->output) {
 			if (group->output) {
 				wlr_ext_workspace_group_handle_v1_output_leave(group->handle,
 									       group->output);
@@ -119,24 +136,9 @@ static void update(void *data) {
 				wl_signal_add(&output->events.destroy, &group->output_destroy);
 			}
 		}
-		uint32_t index = 0;
-		shale_for_each_subspace(d, m) {
-			uint32_t place = index++;
-			entry = get_workspace(state, d->id);
-			if (!entry) {
-				continue;
-			}
-			entry->seen = true;
-			wlr_ext_workspace_handle_v1_set_group(entry->handle,
-							      group ? group->handle : NULL);
-			wlr_ext_workspace_handle_v1_set_name(entry->handle, d->name);
-			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &place, 1);
-			wlr_ext_workspace_handle_v1_set_active(entry->handle,
-							       shale_subspace_shown(d));
-			wlr_ext_workspace_handle_v1_set_urgent(entry->handle,
-							       urgent(state->server, d));
-		}
+		update_workspaces(state, m, group);
 	}
+	update_workspaces(state, NULL, NULL);
 	wl_list_for_each_safe(entry, tmp, &state->workspaces, link) {
 		if (entry->seen) {
 			continue;
@@ -161,10 +163,9 @@ void shale_workspaces_schedule(struct shale_server *s) {
 		    wl_display_get_event_loop(s->wl_display), update, s->workspaces);
 	}
 }
-static struct shale_subspace *from_handle(struct shale_server *s,
-					  struct wlr_ext_workspace_handle_v1 *handle) {
+static shale_id from_handle(struct wlr_ext_workspace_handle_v1 *handle) {
 	struct workspace *entry = handle ? handle->data : NULL;
-	return entry ? shale_placement_subspace(s, entry->id) : NULL;
+	return entry ? entry->id : 0;
 }
 static void committed(struct wl_listener *listener, void *data) {
 	struct shale_workspaces *state = wl_container_of(listener, state, commit);
@@ -175,10 +176,10 @@ static void committed(struct wl_listener *listener, void *data) {
 	}
 	struct wlr_ext_workspace_v1_request *request;
 	wl_list_for_each(request, event->requests, link) {
-		struct shale_subspace *d;
+		shale_id d;
 		switch (request->type) {
 		case WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE:
-			d = from_handle(s, request->activate.workspace);
+			d = from_handle(request->activate.workspace);
 			if (d) {
 				shale_subspace_focus(s, d);
 			}

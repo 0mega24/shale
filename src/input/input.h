@@ -89,7 +89,7 @@ struct shale_move_chord {
 	shale_id target_id;
 
 	/* chosen empty subspace on another monitor */
-	shale_id target_subspace_id;
+	shale_id target_monitor; /* it shows no tile */
 
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
 };
@@ -199,7 +199,6 @@ bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel);
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 /* The request for one window. False: it does not get the keyboard now. */
 bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
-struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, uint32_t id);
 struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
 
 /* gestures.c */
@@ -384,8 +383,8 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx
 bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
 /* The drop-preview rectangle shared by pointer drags and keyboard chords. */
 void shale_tiled_move_preview_begin(struct shale_server *server);
-void shale_tiled_move_preview_show(struct shale_server *server, struct shale_subspace *d,
-				   struct wlr_box box, bool empty_target);
+void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, struct wlr_box box,
+				   bool empty_target);
 void shale_tiled_move_preview_hide(struct shale_server *server);
 void shale_tiled_move_preview_end(struct shale_server *server);
 /* Ends a move like a pointer drop: the moved window keeps focus and its

@@ -160,11 +160,6 @@ struct shale_server {
 	struct shale_monitor *mon;
 	struct wl_list known_monitors; /* shale_monitor.known, also the ones that are away */
 
-	/* Has the subspaces that are on no monitor and have none to go back to. The last monitor
-	 * while it has some, and never in what a client gets. */
-	struct shale_monitor *nowhere;
-
-	struct wl_list subspaces;	 /* shale_subspace.line */
 	struct shale_model model;	 /* only src/window/placement.c and tree.c change it */
 	struct shale_toplevel **windows; /* by the row of the core window; placement.c */
 	uint32_t window_count;
@@ -260,8 +255,8 @@ struct shale_server {
 	struct shale_animation_state tiled_move_preview_fade_anim;
 	struct wlr_box tiled_move_preview_box;
 	float tiled_move_preview_color[4];
-	shale_id tiled_move_target_id; /* a window */
-	uint32_t tiled_move_target_subspace_id;
+	shale_id tiled_move_target_id;	    /* a window */
+	shale_id tiled_move_target_monitor; /* a drop there, where no tile is */
 	enum shale_tiled_drop_zone tiled_move_target_zone;
 
 	struct wlr_output_layout *output_layout;

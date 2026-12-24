@@ -59,10 +59,11 @@ bool shale_toplevel_has_fixed_size(struct shale_toplevel *toplevel) {
 	       state->min_height > 0 && state->min_height == state->max_height;
 }
 
-static struct wlr_box center_box_in_subspace(struct wlr_box box, struct shale_subspace *d) {
+static struct wlr_box center_box_in_subspace(const struct shale_server *server, struct wlr_box box,
+					     shale_id d) {
 	box.width = positive_or_one(box.width);
 	box.height = positive_or_one(box.height);
-	return box_center_in(box, shale_subspace_layout_rect(d));
+	return box_center_in(box, shale_subspace_layout_rect(server, d));
 }
 
 bool shale_toplevel_geometry_size(struct shale_toplevel *toplevel, struct shale_isize *size) {
@@ -77,8 +78,7 @@ bool shale_toplevel_geometry_size(struct shale_toplevel *toplevel, struct shale_
 	return false;
 }
 
-static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
-					     struct shale_subspace *d) {
+static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel, shale_id d) {
 	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 	struct wlr_box box = {0};
 	struct shale_isize geometry;
@@ -93,7 +93,7 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 		box.width = toplevel->xwayland_surface->width;
 		box.height = toplevel->xwayland_surface->height;
 	} else {
-		struct wlr_box bounds = shale_subspace_layout_rect(d);
+		struct wlr_box bounds = shale_subspace_layout_rect(toplevel->server, d);
 		box.width = bounds.width / 3;
 		box.height = bounds.height / 3;
 	}
@@ -103,13 +103,13 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 		box.width += bw * 2;
 		box.height += bw * 2;
 	}
-	return shale_rule_place(toplevel, center_box_in_subspace(box, d),
-				shale_subspace_layout_rect(d));
+	return shale_rule_place(toplevel, center_box_in_subspace(toplevel->server, box, d),
+				shale_subspace_layout_rect(toplevel->server, d));
 }
 
 void shale_toplevel_apply_requested_fullscreen(struct shale_toplevel *toplevel) {
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
-	if (xdg == NULL || shale_toplevel_subspace(toplevel) == NULL) {
+	if (xdg == NULL || shale_toplevel_subspace(toplevel) == 0) {
 		return;
 	}
 	shale_toplevel_request_fullscreen(toplevel, xdg->requested.fullscreen,
@@ -122,8 +122,8 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 	}
 	struct wlr_surface *focused =
 	    top->server->seat ? top->server->seat->keyboard_state.focused_surface : NULL;
-	struct shale_subspace *owner = shale_toplevel_subspace(top);
-	bool visible = shale_subspace_shown(owner);
+	shale_id owner = shale_toplevel_subspace(top);
+	bool visible = shale_subspace_shown(top->server, owner);
 	bool acknowledged = visible && focused &&
 			    wlr_surface_get_root_surface(focused) == shale_toplevel_surface(top) &&
 			    top->scene_tree && top->scene_tree->node.enabled &&
@@ -139,14 +139,14 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct shale_server *s = top->server;
 	bool shown_scratch = top->scratchpad_entry != NULL && top->scene_tree->node.enabled &&
 			     !shale_toplevel_hiding(top);
-	if (s->session_locked || (shale_toplevel_subspace(top) == NULL && !shown_scratch) ||
+	if (s->session_locked || (shale_toplevel_subspace(top) == 0 && !shown_scratch) ||
 	    !shale_toplevel_surface(top)->mapped || !shale_toplevel_has_monitor(top)) {
 		return false;
 	}
 	if (!shale_toplevel_show_for_focus(top)) {
 		return true;
 	}
-	struct shale_subspace *d = shale_toplevel_subspace(top);
+	shale_id d = shale_toplevel_subspace(top);
 	/* Re-activating the window that already holds keyboard focus is a
 	 * no-op. Qt's X11 modal dialogs re-send _NET_ACTIVE_WINDOW whenever
 	 * focus events arrive; acting on each repeat livelocks the compositor.
@@ -154,7 +154,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct wlr_surface *kb = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel == top && kb &&
 	    wlr_surface_get_root_surface(kb) == shale_toplevel_surface(top) && top->scene_tree &&
-	    top->scene_tree->node.enabled && (!d || !d->monitor || shale_subspace_shown(d))) {
+	    top->scene_tree->node.enabled && (!d || shale_subspace_shown(s, d))) {
 		return true;
 	}
 	if (!shale_focus_toplevel(top, shale_toplevel_surface(top))) {
@@ -226,16 +226,15 @@ static struct shale_monitor *map_monitor(struct shale_toplevel *toplevel) {
 	return shale_focused_monitor(toplevel->server);
 }
 
-/* The subspace where the window opens. NULL on a blank monitor. */
-static struct shale_subspace *map_subspace(struct shale_toplevel *toplevel) {
+/* The subspace where the window opens. 0 on a blank monitor. */
+static shale_id map_subspace(struct shale_toplevel *toplevel) {
 	const struct shale_monitor *m = map_monitor(toplevel);
-	struct shale_subspace *dest = m != NULL ? shale_monitor_subspace(m) : NULL;
+	shale_id dest = m != NULL ? shale_monitor_subspace(m) : 0;
 	char subspace[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "workspace", subspace,
 				    sizeof(subspace))) {
-		struct shale_subspace *rule_dest =
-		    shale_ipc_find_subspace(toplevel->server, subspace);
-		if (rule_dest != NULL) {
+		shale_id rule_dest = shale_ipc_find_subspace(toplevel->server, subspace);
+		if (rule_dest != 0) {
 			dest = rule_dest;
 		}
 	}
@@ -265,20 +264,20 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
-	struct shale_subspace *d = map_subspace(toplevel);
+	shale_id d = map_subspace(toplevel);
 	struct wlr_box box = {0};
 	bool border = true;
 	shale_toplevel_rule_bool(server, toplevel, "border", &border);
 	toplevel_reset_state(toplevel);
-	if (d != NULL && shale_rule_match_state(server, toplevel, "scratch")) {
+	if (d != 0 && shale_rule_match_state(server, toplevel, "scratch")) {
 		box = box_inset(shale_scratchpad_box(toplevel),
 				shale_toplevel_border_width(toplevel));
-	} else if (d == NULL || toplevel_is_transient(toplevel) ||
+	} else if (d == 0 || toplevel_is_transient(toplevel) ||
 		   shale_toplevel_has_fixed_size(toplevel)) {
 		/* box stays empty */
 	} else if (xdg->requested.fullscreen ||
 		   shale_rule_match_state(server, toplevel, "fullscreen")) {
-		box = shale_subspace_full_rect(d);
+		box = shale_subspace_full_rect(server, d);
 		wlr_xdg_toplevel_set_fullscreen(xdg, true);
 	} else if (!shale_rule_match_state(server, toplevel, "floating")) {
 		if (!border) {
@@ -306,9 +305,9 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		return;
 	}
 
-	struct shale_subspace *mapped_from = shale_focused_subspace(toplevel->server);
-	struct shale_subspace *dest = map_subspace(toplevel);
-	if (dest == NULL) {
+	shale_id mapped_from = shale_focused_subspace(toplevel->server);
+	shale_id dest = map_subspace(toplevel);
+	if (dest == 0) {
 		struct shale_monitor *blank = map_monitor(toplevel);
 		dest = shale_placement_open_blank(toplevel->server, blank);
 		if (blank == shale_focused_monitor(toplevel->server)) {
@@ -370,18 +369,18 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_toplevel_start_open_animation(toplevel);
 	}
 	shale_effects_apply_toplevel(toplevel);
-	struct shale_subspace *owner = shale_toplevel_subspace(toplevel);
-	if (!allow_focus && follow && owner != NULL) {
+	shale_id owner = shale_toplevel_subspace(toplevel);
+	if (!allow_focus && follow && owner != 0) {
 		shale_subspace_show(toplevel->server, owner);
 		allow_focus = true;
 	}
 	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
 	 * when a launcher gave it an activation token. */
-	bool unseen = shale_toplevel_subspace(toplevel) != NULL &&
+	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
 		      ((toplevel->flags & NODE_FLAG_HIDDEN) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
 	if (allow_focus && !unseen &&
-	    (owner == NULL || owner->monitor == NULL || shale_subspace_shown(owner)) &&
+	    (owner == 0 || shale_subspace_shown(toplevel->server, owner)) &&
 	    !shale_layer_defer_activation(toplevel)) {
 		if (toplevel->server->session_locked) {
 			shale_placement_focus_window(toplevel);
@@ -420,7 +419,7 @@ void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 	if (toplevel->server->pointer_follow_toplevel == toplevel) {
 		toplevel->server->pointer_follow_toplevel = NULL;
 	}
-	if (shale_toplevel_subspace(toplevel) != NULL &&
+	if (shale_toplevel_subspace(toplevel) != 0 &&
 	    toplevel->server->move_chord.window == toplevel->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}

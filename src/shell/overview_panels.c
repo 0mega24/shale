@@ -144,10 +144,10 @@ static bool keep_panel(struct shale_server *server, const struct shale_monitor *
 	return true;
 }
 
-static bool has_card(struct shale_server *server, const struct shale_subspace *subspace) {
+static bool has_card(struct shale_server *server, shale_id subspace) {
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->subspace_id == subspace->id) {
+		if (card->subspace_id == subspace) {
 			return true;
 		}
 	}
@@ -155,11 +155,10 @@ static bool has_card(struct shale_server *server, const struct shale_subspace *s
 }
 
 /* The empty workspace to drop a window on: the first one after the last that has a window. */
-static const struct shale_subspace *find_free(struct shale_server *server,
-					      const struct shale_monitor *monitor) {
-	const struct shale_subspace *found = NULL;
+static shale_id find_free(struct shale_server *server, const struct shale_monitor *monitor) {
+	shale_id found = 0;
 	bool after_window = true;
-	shale_for_each_subspace(subspace, monitor) {
+	shale_for_each_subspace(subspace, server, monitor) {
 		bool empty = !has_card(server, subspace);
 		if (empty && after_window) {
 			found = subspace;
@@ -174,19 +173,19 @@ static bool sync_monitor(struct shale_server *server, const struct shale_monitor
 	bool all = shale_config_get_bool(server, "overview.empty_workspaces", false);
 	/* While it closes, what is there flies away. */
 	bool closing = server->overview.phase == SHALE_OVERVIEW_CLOSING;
-	const struct shale_subspace *free_one = find_free(server, monitor);
+	shale_id free_one = find_free(server, monitor);
 	if (!keep_panel(server, monitor, 0)) {
 		return false;
 	}
 	if (!shale_overview_wants_panels(server)) {
 		return true; /* the cards are in rows, on the wallpaper alone */
 	}
-	shale_for_each_subspace(subspace, monitor) {
+	shale_for_each_subspace(subspace, server, monitor) {
 		bool wanted =
-		    shale_subspace_shown(subspace) ||
+		    shale_subspace_shown(server, subspace) ||
 		    (!only_shown && (all || subspace == free_one || has_card(server, subspace))) ||
-		    (closing && find_panel(server, monitor, subspace->id) != NULL);
-		if (wanted && !keep_panel(server, monitor, subspace->id)) {
+		    (closing && find_panel(server, monitor, subspace) != NULL);
+		if (wanted && !keep_panel(server, monitor, subspace)) {
 			return false;
 		}
 	}
@@ -240,7 +239,7 @@ struct wlr_box shale_overview_window_box(struct shale_server *server,
 					 const struct shale_overview_card *card) {
 	struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
 	struct wlr_box rest = card->rest;
-	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != NULL) {
+	if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0) {
 		rest = box_inset(shale_toplevel_rest_box(toplevel),
 				 shale_toplevel_border_width(toplevel));
 	}
@@ -301,13 +300,13 @@ static bool is_workspace_of(const struct shale_overview_panel *panel,
 
 /* The one in the middle: what the user chose, until the monitor shows another workspace. */
 static void update_center(struct shale_server *server, const struct shale_monitor *monitor) {
-	const struct shale_subspace *here = shale_monitor_subspace(monitor);
+	shale_id here = shale_monitor_subspace(monitor);
 	struct shale_overview_panel *panel, *first = NULL, *chosen = NULL, *came = NULL;
 	wl_list_for_each(panel, &server->overview.panels, link) {
 		if (!is_workspace_of(panel, monitor)) {
 			continue;
 		}
-		bool shown = here != NULL && panel->subspace_id == here->id;
+		bool shown = here != 0 && panel->subspace_id == here;
 		first = first == NULL ? panel : first;
 		chosen = panel->centered ? panel : chosen;
 		came = shown && !panel->shown ? panel : came;
@@ -337,9 +336,9 @@ static void arrange_monitor(struct shale_server *server, struct shale_monitor *m
 		return;
 	}
 	struct wlr_box area = monitor->rectangle;
-	struct shale_subspace *here = shale_monitor_subspace(monitor);
-	if (here != NULL) {
-		area = shale_subspace_layout_rect(here);
+	shale_id here = shale_monitor_subspace(monitor);
+	if (here != 0) {
+		area = shale_subspace_layout_rect(server, here);
 	}
 	const struct shale_overview_strip strip = {
 	    .bounds = to_rect(area),

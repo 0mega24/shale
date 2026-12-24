@@ -216,7 +216,7 @@ static void test_name_lookup_by_id(void) {
 	build_grid(&server);
 	/* The id of a window, and that of an empty cell, which are never the same. */
 	shale_tree_remove_toplevel(&server, &windows[SE], false);
-	shale_tree_insert_void(&server, NULL, shale_toplevel_part(&windows[NE]));
+	shale_tree_insert_void(&server, 0, shale_toplevel_part(&windows[NE]));
 	struct shale_part cell = leaf(&server, 3);
 	CHECK(cell.kind == SHALE_PART_EMPTY && cell.id == cell.node);
 	shale_id ids[] = {windows[SW].id, cell.id};
@@ -240,7 +240,7 @@ static void test_subspace_monitor_selectors(void) {
 	CHECK(!ipc_selector_resolve_monitor_ptr(&server, &newest));
 	CHECK(shale_focused_monitor(&server) == server.mon);
 	CHECK(shale_focused_subspace(&server) == shale_monitor_subspace(server.mon));
-	CHECK(shale_monitor_subspace(server.mon)->monitor == server.mon);
+	CHECK(shale_subspace_monitor(&server, shale_monitor_subspace(server.mon)) == server.mon);
 
 	struct ipc_selector by_name = {0};
 	by_name.present = true;
@@ -259,8 +259,8 @@ static void test_subspace_monitor_selectors(void) {
 static void test_subspace_index_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_subspace *first = shale_subspace_next(server.mon, NULL, true);
-	struct shale_subspace *second = shale_placement_find(&server, "two");
+	shale_id first = shale_subspace_next(&server, server.mon, 0, true);
+	shale_id second = shale_placement_find(&server, "two");
 
 	struct ipc_selector one = {0};
 	one.present = true;
@@ -278,8 +278,15 @@ static void test_subspace_index_selector(void) {
 	missing.present = true;
 	missing.ref = SEL_NAME;
 	snprintf(missing.name, sizeof(missing.name), "^3");
-	CHECK(ipc_selector_resolve_subspace_ptr(&server, &missing) == NULL);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &missing) == 0);
 	teardown(&server);
+}
+
+/* A name that no line has. */
+static void rename_workspace(struct shale_server *server, shale_id subspace, const char *name) {
+	struct shale_workspace *workspace =
+	    shale_workspace_find(&server->model, shale_subspace_workspace(server, subspace));
+	snprintf(workspace->name, sizeof(workspace->name), "%s", name);
 }
 
 static void test_monitor_qualified_subspace_selector(void) {
@@ -289,10 +296,10 @@ static void test_monitor_qualified_subspace_selector(void) {
 	struct shale_output out_right = {0};
 	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
 								(struct wlr_box){200, 0, 200, 200});
-	struct shale_subspace *right_two = shale_monitor_subspace(right);
-	struct shale_subspace *left_three = shale_monitor_subspace(left);
-	snprintf(left_three->name, sizeof(left_three->name), "3");
-	snprintf(right_two->name, sizeof(right_two->name), "2");
+	shale_id right_two = shale_monitor_subspace(right);
+	shale_id left_three = shale_monitor_subspace(left);
+	rename_workspace(&server, left_three, "3");
+	rename_workspace(&server, right_two, "2");
 
 	struct ipc_selector qualified = {
 	    .present = true,
@@ -311,7 +318,7 @@ static void test_monitor_qualified_subspace_selector(void) {
 
 	/* .local must disambiguate duplicate names in favor of the focused
 	 * monitor rather than returning the first global match. */
-	snprintf(left_three->name, sizeof(left_three->name), "2");
+	rename_workspace(&server, left_three, "2");
 	shale_monitor_focus(&server, right);
 	struct ipc_selector local = {
 	    .present = true,
@@ -329,8 +336,8 @@ static void test_next_prev_subspace_without_monitor(void) {
 	memset(&server, 0, sizeof(server));
 	struct ipc_selector next = sel_ref(SEL_NEXT);
 	struct ipc_selector prev = sel_ref(SEL_PREV);
-	CHECK(ipc_selector_resolve_subspace_ptr(&server, &next) == NULL);
-	CHECK(ipc_selector_resolve_subspace_ptr(&server, &prev) == NULL);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &next) == 0);
+	CHECK(ipc_selector_resolve_subspace_ptr(&server, &prev) == 0);
 }
 
 /* All outputs gone: commands on the focused subspace fail, and the tree is empty. */

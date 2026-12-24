@@ -2,6 +2,7 @@
 #ifndef SHALE_CONFIG_CONFIG_H
 #define SHALE_CONFIG_CONFIG_H
 
+#include "core/model.h"
 #include "render/render.h"
 
 struct shale_binding;
@@ -92,30 +93,29 @@ const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
 					 const char *key);
 /* The setting of its workspace, else of its monitor, else the global one. */
-const char *shale_config_get_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					  const char *key);
+const char *shale_config_get_for_subspace(struct shale_server *server, shale_id d, const char *key);
 /* from_lua marks the entry as owned by the Lua config, so a reload clears it. */
 bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
 				  struct shale_config_kv kv, bool from_lua);
 /* For all subspaces of the workspace. */
-bool shale_config_set_for_subspace(struct shale_server *server, struct shale_subspace *d,
+bool shale_config_set_for_subspace(struct shale_server *server, shale_id d,
 				   struct shale_config_kv kv, bool from_lua);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
 void shale_config_get_color(struct shale_server *server, const char *key, float out[4]);
-double shale_config_get_double_for_subspace(struct shale_server *server, struct shale_subspace *d,
+double shale_config_get_double_for_subspace(struct shale_server *server, shale_id d,
 					    const char *key, double fallback);
-int shale_config_get_int_for_subspace(struct shale_server *server, struct shale_subspace *d,
-				      const char *key, int fallback);
+int shale_config_get_int_for_subspace(struct shale_server *server, shale_id d, const char *key,
+				      int fallback);
 /* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
 bool shale_config_parse_bool(const char *text, bool *value);
 /* The border_width setting, never negative. NULL: the global one. */
-int shale_subspace_border_width(struct shale_server *server, struct shale_subspace *d);
-bool shale_config_get_bool_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					const char *key, bool fallback);
-void shale_config_get_color_for_subspace(struct shale_server *server, struct shale_subspace *d,
-					 const char *key, float out[4]);
+int shale_subspace_border_width(struct shale_server *server, shale_id d);
+bool shale_config_get_bool_for_subspace(struct shale_server *server, shale_id d, const char *key,
+					bool fallback);
+void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d, const char *key,
+					 float out[4]);
 
 /* lua_apply.c */
 void shale_autostart_run(struct shale_server *server);

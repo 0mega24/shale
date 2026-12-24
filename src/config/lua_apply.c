@@ -475,14 +475,14 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s:%s", c->scope_name, c->key);
 		return;
 	}
-	const struct shale_monitor *m = strcmp(scope, "focused") == 0
-					    ? shale_focused_monitor(pending->server)
-					    : shale_monitor_find(pending->server, scope);
+	bool focused = strcmp(scope, "focused") == 0;
+	const struct shale_monitor *m = focused ? shale_focused_monitor(pending->server)
+						: shale_monitor_find(pending->server, scope);
 	if (m != NULL) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
 	} else if (shale_placement_has_line(pending->server, scope)) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "workspace:%s:%s", scope, c->key);
-	} else if (c->where[0] != '\0' && !shale_string_is_monitor_identity(scope)) {
+	} else if (c->where[0] != '\0' && !focused && !shale_string_is_monitor_identity(scope)) {
 		/* a kept value has no line: the error that kept it is reported */
 		char err[512];
 		snprintf(err, sizeof(err), "%sconfig_for('%s', ...): no such monitor or workspace",

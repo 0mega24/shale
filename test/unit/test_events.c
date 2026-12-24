@@ -60,18 +60,24 @@ static void change_nothing(struct shale_server *server, struct shale_toplevel *w
 	(void)server;
 	(void)window;
 }
+/* A name that no line has. */
+static void rename_workspace(struct shale_server *server, shale_id subspace, const char *name) {
+	struct shale_workspace *workspace =
+	    shale_workspace_find(&server->model, shale_subspace_workspace(server, subspace));
+	snprintf(workspace->name, sizeof(workspace->name), "%s", name);
+}
+
 static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
 	snprintf(server->mon->name, sizeof(server->mon->name), "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	snprintf(shale_monitor_subspace(server->mon)->name,
-		 sizeof(shale_monitor_subspace(server->mon)->name), "renamed");
+	rename_workspace(server, shale_monitor_subspace(server->mon), "renamed");
 }
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server->mon)->id,
+	shale_core_subspace_set_layout(&server->model, shale_monitor_subspace(server->mon),
 				       SHALE_LAYOUT_MONOCLE);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
@@ -136,7 +142,7 @@ int main(void) {
 	add_window(&s, &window, s.mon);
 	window.xdg_toplevel = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
-	struct wlr_box bounds = shale_subspace_layout_rect(shale_monitor_subspace(s.mon));
+	struct wlr_box bounds = shale_subspace_layout_rect(&s, shale_monitor_subspace(s.mon));
 	window.last_bounds_width = bounds.width;
 	window.last_bounds_height = bounds.height;
 	wl_list_init(&s.popups);

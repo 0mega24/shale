@@ -26,7 +26,7 @@ struct toplevel_drag {
 	bool ongoing, dropped, moving, ended;
 	struct wlr_box original_box;
 	enum shale_node_state original_state;
-	uint32_t original_subspace;
+	shale_id original_subspace;
 };
 struct shale_toplevel_drags {
 	struct shale_server *server;
@@ -36,16 +36,6 @@ struct shale_toplevel_drags {
 static struct shale_toplevel *managed(struct toplevel_drag *entry) {
 	struct wlr_scene_tree *tree = entry->toplevel ? entry->toplevel->base->data : NULL;
 	return tree ? tree->node.data : NULL;
-}
-static struct shale_subspace *original_subspace(struct toplevel_drag *entry) {
-	shale_for_each_monitor(m, entry->owner->server) {
-		shale_for_each_subspace(d, m) {
-			if (d->id == entry->original_subspace) {
-				return d;
-			}
-		}
-	}
-	return NULL;
 }
 static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	struct shale_server *s = entry->owner->server;
@@ -59,7 +49,10 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	entry->moving = false;
 	shale_events_mark_window(top);
 	if (cancelled) {
-		struct shale_subspace *subspace = original_subspace(entry);
+		shale_id subspace = entry->original_subspace;
+		if (!shale_core_subspace_find(&s->model, subspace)) {
+			subspace = 0; /* the config dropped it */
+		}
 		if ((entry->original_state == NODE_TILED ||
 		     entry->original_state == NODE_PSEUDO_TILED) &&
 		    subspace) {
@@ -103,8 +96,8 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		if (!entry->moving) {
 			entry->original_state = top->state;
 			entry->original_box = top->box;
-			struct shale_subspace *d = shale_toplevel_subspace(top);
-			entry->original_subspace = d ? d->id : 0;
+			shale_id d = shale_toplevel_subspace(top);
+			entry->original_subspace = d;
 			if (top->state == NODE_FULLSCREEN) {
 				shale_tree_set_fullscreen(s, top, false);
 			}

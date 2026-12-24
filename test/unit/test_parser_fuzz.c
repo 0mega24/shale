@@ -174,10 +174,9 @@ static void setup_server(void) {
 	shale_monitor_profile_store_init(&server);
 	shale_scratchpad_init(&server);
 	shale_placement_init(&server);
-	snprintf(server.mon->name, sizeof(server.mon->name), "eDP-1");
 	set_lines(&server, "main any; web any");
-	shale_core_monitor_set_area(&server.model, server.mon->core_monitor,
-				    (struct shale_box){0, 0, 200, 100});
+	static struct shale_output output;
+	shale_monitor_bind_output(&server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 100});
 	shale_tree_insert_receptacle(&server);
 	shale_tree_insert_receptacle(&server);
 }

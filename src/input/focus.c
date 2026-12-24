@@ -5,23 +5,6 @@
 
 #include "shale.h"
 
-struct shale_subspace *shale_subspace_find_by_id(struct shale_server *server, uint32_t id) {
-	if (id == 0) {
-		return NULL;
-	}
-	shale_for_each_monitor(m, server) {
-		if (m->blank.id == id && shale_monitor_subspace(m) == NULL) {
-			return &m->blank;
-		}
-		shale_for_each_subspace(d, m) {
-			if (d->id == id) {
-				return d;
-			}
-		}
-	}
-	return NULL;
-}
-
 /* The window or layer surface that a popup, or a popup of a popup, belongs to. */
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface) {
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
@@ -77,13 +60,14 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 
 bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel) {
 	/* A scratchpad window or an X11 menu has no subspace: it shows on the focused monitor. */
-	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
-	struct shale_monitor *m = d != NULL ? d->monitor : shale_focused_monitor(toplevel->server);
-	return m == NULL || shale_monitor_live(m);
+	shale_id d = shale_toplevel_subspace(toplevel);
+	struct shale_monitor *m = d != 0 ? shale_subspace_monitor(toplevel->server, d)
+					 : shale_focused_monitor(toplevel->server);
+	return shale_monitor_live(m);
 }
 
 static bool toplevel_hidden(struct shale_toplevel *toplevel) {
-	return shale_toplevel_subspace(toplevel) != NULL && (toplevel->flags & NODE_FLAG_HIDDEN);
+	return shale_toplevel_subspace(toplevel) != 0 && (toplevel->flags & NODE_FLAG_HIDDEN);
 }
 
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
@@ -91,9 +75,10 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	if (shale_layer_defer_activation(toplevel)) {
 		return false;
 	}
-	struct shale_subspace *subspace = shale_toplevel_subspace(toplevel);
-	if (!toplevel_hidden(toplevel) || subspace == NULL ||
-	    !shale_monitor_live(subspace->monitor) || server->session_locked) {
+	shale_id subspace = shale_toplevel_subspace(toplevel);
+	if (!toplevel_hidden(toplevel) || subspace == 0 ||
+	    !shale_monitor_live(shale_subspace_monitor(server, subspace)) ||
+	    server->session_locked) {
 		return true;
 	}
 	shale_scratchpad_show_family(toplevel);
@@ -150,7 +135,7 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (prev_toplevel != NULL && (!same_surface || prev_toplevel != toplevel)) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
-	if (shale_toplevel_subspace(toplevel) == NULL && toplevel->scratchpad_entry == NULL) {
+	if (shale_toplevel_subspace(toplevel) == 0 && toplevel->scratchpad_entry == NULL) {
 		wlr_scene_node_raise_to_top(&toplevel->scene_tree->node); /* not in the restack */
 	}
 	shale_toplevel_set_activated(toplevel, true);

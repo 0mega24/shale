@@ -327,7 +327,7 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 	if (toplevel->animation_profile_override[0] != '\0') {
 		return toplevel->animation_profile_override;
 	}
-	struct shale_subspace *d = shale_toplevel_config_subspace(toplevel);
+	shale_id d = shale_toplevel_config_subspace(toplevel);
 	const char *name = shale_config_get_for_subspace(toplevel->server, d, "animation.profile");
 	if (name != NULL && name[0] != '\0') {
 		return name;
@@ -345,7 +345,7 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 	struct shale_anim_kind_spec spec =
 	    *shale_anim_profile_resolve_kind(toplevel->server, profile, kind);
 
-	if (kind != SHALE_ANIM_KIND_GEOMETRY && shale_toplevel_subspace(toplevel) != NULL &&
+	if (kind != SHALE_ANIM_KIND_GEOMETRY && shale_toplevel_subspace(toplevel) != 0 &&
 	    toplevel->state == NODE_FULLSCREEN) {
 		spec.tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}

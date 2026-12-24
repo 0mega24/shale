@@ -219,11 +219,11 @@ returns. That is no unplug: the monitors keep their subspaces and get their new 
 every backend has looked again. Only a monitor that is still absent then counts as unplugged.
 
 **Where a subspace is.** Core decides, and nothing else moves a subspace.
-`src/window/placement.c` gives core the `workspace()` lines (`server->lines`), and copies the answer to the monitors:
+`src/window/placement.c` gives core the `workspace()` lines (`server->lines`). A subspace is an id of core in the rest of
+shale, and each question about it goes to core:
 
 - A subspace goes to the first monitor of its list that is here. With none it waits.
-- One whose list starts with `any` has no monitor until somebody opens it. Until then it is on
-  `server->nowhere`, a monitor that no client sees.
+- One whose list starts with `any` has no monitor until somebody opens it (`shale_subspace_monitor` gives NULL).
 - The parts of the shown workspace that are on one monitor are side by side, each with its own tree (`beside`, `area`).
   An empty one takes no space.
 - A line keeps its subspace in a reload when its workspace and the text of its first monitor are the same (`key`).
@@ -238,7 +238,8 @@ subspaces and what it showed last. `home` is the monitor that a subspace goes ba
 **Only monitors that no line names.** While no other one is here, each list acts as if it ends with `any`: else nobody
 would see the windows of a laptop with a closed lid.
 
-**Blank monitors.** A monitor that no line names is blank, and its `subspace` is NULL. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
+**Blank monitors.** A monitor that no line names is blank: `shale_monitor_subspace` gives 0. A tile that is dropped
+there, or on a monitor without a tile, names the monitor and no subspace. The first window there takes a hidden workspace without windows (`shale_placement_open_blank`).
 
 **Floating windows.** Core has one box for each, stored with the size of the monitor where the user or the client gave
 it (`shale_window_set_box`). On a monitor of another size it is scaled and pulled into view, and at home it is the
