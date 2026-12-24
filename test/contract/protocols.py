@@ -2,6 +2,7 @@
 """What shale promises a client, one row for each protocol: requests and the events that must come (wire.py). Each row
 is a new client with one window a. Afterwards the client dies with its objects, and no window may be left."""
 import os
+import re
 import socket
 import sys
 import time
@@ -19,12 +20,9 @@ PRESS = 'bind s wl_seat; s.get_pointer p; to a 640 360; press; release; expect p
 TOKEN = 'x.get_activation_token {0}; {0}.set_serial $press s; {0}.set_surface a; {0}.commit; expect {0}.done $token'
 NEW = 'surface b; wm.get_xdg_surface b.xdg b; b.xdg.get_toplevel b.top; b.top.set_app_id b'
 TOPLEVEL = 'bind s wl_seat; bind m zwlr_foreign_toplevel_manager_v1; expect m.toplevel $t'
-PRIVILEGED = ('ext_data_control_manager_v1', 'ext_foreign_toplevel_image_capture_source_manager_v1', 'ext_image_copy_capture_manager_v1',
-              'ext_foreign_toplevel_list_v1', 'ext_output_image_capture_source_manager_v1', 'ext_session_lock_manager_v1', 'ext_transient_seat_manager_v1',
-              'ext_workspace_manager_v1', 'wp_security_context_manager_v1', 'zwlr_data_control_manager_v1',
-              'zwlr_foreign_toplevel_manager_v1', 'zwlr_gamma_control_manager_v1', 'zwlr_layer_shell_v1', 'zwlr_output_manager_v1',
-              'zwlr_output_power_manager_v1', 'zwlr_screencopy_manager_v1', 'zwlr_virtual_pointer_manager_v1',
-              'zwp_input_method_manager_v2', 'zwp_virtual_keyboard_manager_v1')
+# What a sandbox does not see is a list in docs/wayland-protocols.md, for people and for this test.
+PAGE = (Path(__file__).resolve().parents[2]/'docs/wayland-protocols.md').read_text()
+PRIVILEGED = re.findall(r'^- `(\w+)`', PAGE, re.M)
 HARMLESS = ('ext_idle_notifier_v1', 'org_kde_kwin_server_decoration_manager', 'wl_compositor', 'wl_data_device_manager', 'wl_drm', 'wl_output', 'wl_seat',
             'wl_shm', 'wl_subcompositor', 'wp_alpha_modifier_v1', 'wp_color_manager_v1', 'wp_commit_timing_manager_v1', 'wp_content_type_manager_v1',
             'wp_cursor_shape_manager_v1', 'wp_fifo_manager_v1', 'wp_fractional_scale_manager_v1', 'wp_linux_drm_syncobj_manager_v1', 'wp_presentation',

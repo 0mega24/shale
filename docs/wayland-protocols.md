@@ -1,7 +1,6 @@
 # Wayland protocols
 
-Shale has these globals. A client in a sandbox (`security-context-v1`) does not see the ones that capture monitors,
-inject input, read the clipboard or control windows and outputs.
+Shale has these globals. A client in a sandbox does not see [some of them](#hidden-from-a-sandbox).
 
 | Area | Protocols |
 | --- | --- |
@@ -23,3 +22,30 @@ These depend on the hardware or do only a part:
 | `drm-lease-v1` | Only on the DRM backend, for outputs that are no desktop, such as a headset. A lock ends the lease |
 | `color-management-v1` | SDR descriptions. With `hdr` in `init.lua` also PQ and BT.2020. No ICC |
 | `tearing-control-v1` | Only for a fullscreen window, with `render.allow_tearing` |
+
+## Hidden from a sandbox
+
+A client that came through `security-context-v1`, as a Flatpak does, sees none of these globals and cannot bind them. It captures through
+the portal. `protocols.py` reads this list and compares it with what such a client gets.
+
+- `zwlr_screencopy_manager_v1`
+- `ext_image_copy_capture_manager_v1`
+- `ext_output_image_capture_source_manager_v1`
+- `ext_foreign_toplevel_image_capture_source_manager_v1`
+- `zwlr_data_control_manager_v1`
+- `ext_data_control_manager_v1`
+- `zwp_virtual_keyboard_manager_v1`
+- `zwlr_virtual_pointer_manager_v1`
+- `zwp_input_method_manager_v2`
+- `ext_transient_seat_manager_v1`
+- `ext_foreign_toplevel_list_v1`
+- `zwlr_foreign_toplevel_manager_v1`
+- `ext_workspace_manager_v1`
+- `zwlr_layer_shell_v1`
+- `ext_session_lock_manager_v1`
+- `zwlr_output_manager_v1`
+- `zwlr_output_power_manager_v1`
+- `zwlr_gamma_control_manager_v1`
+- `wp_security_context_manager_v1`
+
+`wp_drm_lease_device_v1` is hidden too. No test sees it, since it is only there on the DRM backend.
