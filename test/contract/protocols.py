@@ -277,6 +277,9 @@ WINDOWS = [
      'popup n c k 40 40; n.pop.destroy; c.pop.destroy; n.xdg.get_popup n.gone c.xdg k; n.gone.destroy; c.attach null 0 0; n.attach null 0 0; '
      'c.xdg.get_popup c.pop a.xdg q; show c 240 160; n.xdg.get_popup n.pop c.xdg k; show n 40 40; expect n.pop.configure *'
      ' * 40 40'),
+    *[(f'a window moves with a popup of version {version}: {what}', f'node a -t floating; {EDGE}; surface c; bind old xdg_wm_base 0 {version}; '
+       f'old.get_xdg_surface c.xdg c; c.xdg.get_popup c.pop a.xdg q; show c 240 160; drop; node a -v 100 0; settle; {see}')
+      for version, what, see in ((2, 'it gets one size only', 'none c.pop.configure'), (3, 'it gets its place again', 'expect c.pop.configure * * 240 160'))],
     # the content in its box
     *[(f'{state}: the content keeps its size, and a float takes it', f'node a -t {state}; a.commit; '
        'buffer shade 340 220 ff00ff00; a.xdg.set_window_geometry 20 20 300 180; bind c wl_subcompositor; surface b; '
