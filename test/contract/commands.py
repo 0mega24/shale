@@ -204,7 +204,7 @@ SCRATCHPAD = [
      'ipc scratchpad toggle b; seen -; ipc scratchpad cycle; seen b; ipc scratchpad move; tree c|(a/b)'),
     # A window in front is the one that a user means, not the tile behind it.
     ('close the one in front', 'open c; ipc rule -a a state=scratch; ipc rule -a b state=scratch; ipc rule -a d state=scratch; scratch a; scratch b; '
-     'scratch d; ipc scratchpad toggle a; ipc node -c; heard a closed a; focus c; ipc scratchpad toggle b; ipc scratchpad hide; '
+     'scratch d; ipc scratchpad toggle a; ipc node -c; heard a closed a; settle; focus c; ipc scratchpad toggle b; ipc scratchpad hide; '
      'ipc scratchpad toggle b; ipc node focused -c; heard b closed b; '
      'ipc scratchpad toggle d; refused no_matching_node node focused.floating -c; ipc scratchpad hide; '
      'windows_are c; ipc node -c; heard c closed c'),
