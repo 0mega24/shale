@@ -49,9 +49,6 @@ static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, in
  * surface then. When no monitor shows it any more, the capture has to answer, also a FIFO client.
  * Each frame has to ask, as test/contract/random_session.py proves (check_recorded). */
 void shale_capture_answer_waiting(struct shale_server *server) {
-	if (server->demand == 0) {
-		return;
-	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		if (toplevel->demand == 0 || toplevel->image_capture_scene == NULL) {
