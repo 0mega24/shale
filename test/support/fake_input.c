@@ -8,6 +8,7 @@
  * - pad attach, pad ring
  * - swipe|pinch|hold begin FINGERS, swipe update DX DY TIME, pinch update DX DY SCALE,
  *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
+ * - keys plug|unplug, keys layout NUMBER: a keyboard, and a layout that the user chose on it
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
  * - lid|tablet_mode on|off
  * - session on|off: back from a text console, or to one. Only with $FAKE_SESSION
@@ -27,6 +28,7 @@
 #include <wayland-server-core.h>
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
+#include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
 #include <wlr/interfaces/wlr_switch.h>
 #include <wlr/interfaces/wlr_tablet_pad.h>
@@ -38,6 +40,7 @@ static struct wlr_touch panel;
 static struct wlr_tablet tablet;
 static struct wlr_tablet_pad pad;
 static struct wlr_pointer touchpad, mouse;
+static struct wlr_keyboard keys;
 static struct wlr_switch lid;
 static struct wlr_backend *first_backend;
 static struct wlr_tablet_tool pen = {
@@ -208,6 +211,18 @@ static void pointer_do(struct wlr_pointer *pointer, const char *what, double dis
 	}
 }
 
+static void keys_do(const char *what, uint32_t layout) {
+	static const struct wlr_keyboard_impl keyboard_impl = {.name = "fake"};
+	if (strcmp(what, "plug") == 0) {
+		wlr_keyboard_init(&keys, &keyboard_impl, "fake keys");
+		wl_signal_emit_mutable(&first_backend->events.new_input, &keys.base);
+	} else if (strcmp(what, "unplug") == 0) {
+		wlr_keyboard_finish(&keys);
+	} else {
+		wlr_keyboard_notify_modifiers(&keys, 0, 0, 0, layout);
+	}
+}
+
 static void run_line(const char *line) {
 	char device[16] = "", what[32] = "";
 	double a = 0, b = 0, c = 0;
@@ -227,6 +242,8 @@ static void run_line(const char *line) {
 		} else {
 			wl_signal_emit_mutable(&pad.events.ring, &ring);
 		}
+	} else if (strcmp(device, "keys") == 0) {
+		keys_do(what, (uint32_t)a);
 	} else if (strcmp(device, "mouse") == 0) {
 		pointer_do(&mouse, what, a, b);
 	} else if (strcmp(device, "touchpad") == 0) {

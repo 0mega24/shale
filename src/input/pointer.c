@@ -495,6 +495,16 @@ struct shale_toplevel *shale_window_at(struct shale_server *server, double x, do
 	return search.next;
 }
 
+void shale_press_focus(struct shale_server *server, struct shale_dpoint at,
+		       struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	if (toplevel == NULL) {
+		shale_monitor_press(server, at.x, at.y);
+	}
+	if (!shale_layer_focus_surface(server, surface)) {
+		shale_focus_toplevel(toplevel, surface);
+	}
+}
+
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
 				  struct shale_dpoint from) {
 	server->pointer_was_locked = false;
@@ -503,7 +513,6 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	}
 	shale_zoom_follow(server);
 	shale_dnd_update(server);
-	shale_input_activity(server, server->seat);
 	if (shale_overview_handle_motion(server)) {
 		return;
 	}
@@ -650,17 +659,13 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 	if (server->session_locked) {
-		double sx, sy;
-		struct wlr_surface *surface = NULL;
-		shale_subspace_toplevel_at(server, server->cursor->x, server->cursor->y, &surface,
-					   &sx, &sy);
-		if (surface != NULL) {
-			wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
-			wlr_seat_pointer_notify_button(server->seat, event->time_msec,
-						       event->button, event->state);
-		} else {
-			wlr_seat_pointer_clear_focus(server->seat);
+		/* The surface that got a press gets the release too. */
+		if (server->seat->pointer_state.button_count == 0) {
+			double sx, sy;
+			struct shale_toplevel *toplevel;
+			pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
 		}
+		shale_pointer_button(server, event->time_msec, event->button, event->state);
 		return;
 	}
 	if (server->seat->drag) {
@@ -675,6 +680,9 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 
 	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
 		shale_pointer_button(server, event->time_msec, event->button, event->state);
+		if (shale_input_press_held(server)) {
+			return; /* another button: the move goes on */
+		}
 		if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
 			shale_tiled_move_finish(server);
 		}
@@ -682,13 +690,14 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 
+	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+		return;
+	}
+
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	struct shale_toplevel *toplevel =
 	    shale_window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
-	if (toplevel == NULL) {
-		shale_monitor_press(server, server->cursor->x, server->cursor->y);
-	}
 
 	uint32_t mods = 0;
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
@@ -744,9 +753,8 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 
 	/* First the focus: with it the client gets the primary selection that a middle click
 	 * pastes. */
-	if (!shale_layer_focus_surface(server, surface)) {
-		shale_focus_toplevel(toplevel, surface);
-	}
+	shale_press_focus(server, (struct shale_dpoint){server->cursor->x, server->cursor->y},
+			  toplevel, surface);
 	shale_pointer_button(server, event->time_msec, event->button, event->state);
 }
 

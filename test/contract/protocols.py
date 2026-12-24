@@ -370,6 +370,10 @@ ANIMATIONS = [
      'expect p.button * * 272 1'),
     ('another bar moves one that opens (shale-agg)', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
      + '; move 100 60; expect p.enter * bar 100.0 20.0; move 100 20; expect p.enter * push 100.0 20.0'),
+    ('a change of the settings keeps the layout that the user chose, while there is one with this number', 'bind s wl_seat; s.get_keyboard k; '
+     'ipc config keyboard.layout us,de; fake keys plug; fake keys layout 1; key 30; drop; fake keys layout 0; fake keys layout 1; '
+     'expect k.modifiers * 0 0 0 1; drop; ipc config keyboard.repeat_rate 30; expect k.keymap * * *; expect k.modifiers * 0 0 0 1; drop; '
+     'ipc config keyboard.layout us; expect k.keymap * * *; none k.modifiers * 0 0 0 1; fake keys unplug'),
 ]
 
 

@@ -54,6 +54,17 @@ static void deactivate(struct shale_constraints *c, bool hint) {
 static struct wlr_surface *root(struct wlr_surface *surface) {
 	return surface ? wlr_surface_get_root_surface(surface) : NULL;
 }
+/* The part of the window can move away from the pointer, and the window can move or change its
+ * size. A lock of a whole window stays: the pointer goes along, and an X11 game with raw input
+ * takes a point without a lock for a turn. */
+static bool holds_pointer(const struct shale_constraints *c) {
+	const struct wlr_pointer_constraint_v1 *constraint = c->active->constraint;
+	const struct wlr_seat_pointer_state *pointer = &c->server->seat->pointer_state;
+	return (constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
+		!pixman_region32_not_empty(&constraint->current.region)) ||
+	       pixman_region32_contains_point(&constraint->region, (int)pointer->sx,
+					      (int)pointer->sy, NULL);
+}
 static void refresh(struct shale_constraints *c) {
 	struct shale_server *s = c->server;
 	struct wlr_surface *surface = s->seat->pointer_state.focused_surface;
@@ -61,7 +72,8 @@ static void refresh(struct shale_constraints *c) {
 	if (root(surface) != root(s->seat->keyboard_state.focused_surface)) {
 		surface = NULL;
 	}
-	if (c->active && (!allowed(s) || c->active->constraint->surface != surface)) {
+	if (c->active &&
+	    (!allowed(s) || c->active->constraint->surface != surface || !holds_pointer(c))) {
 		deactivate(c, false);
 	}
 	if (c->active || !allowed(s) || !surface || c->suspended == surface) {
@@ -111,19 +123,6 @@ static void destroyed(struct wl_listener *listener, void *data) {
 static void region_check(void *data) {
 	struct shale_constraints *c = data;
 	c->region_idle = NULL;
-	/* Leaving a newly committed region deactivates rather than trapping
-	 * the pointer outside it. Persistent constraints may activate on
-	 * re-entry. A lock of a whole window stays when the window gets smaller: the pointer goes
-	 * along, and an X11 game with raw input takes a point without a lock for a turn. */
-	bool whole = c->active && c->active->constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
-		     !pixman_region32_not_empty(&c->active->constraint->current.region);
-	if (c->active && !whole &&
-	    !pixman_region32_contains_point(&c->active->constraint->region,
-					    (int)c->server->seat->pointer_state.sx,
-					    (int)c->server->seat->pointer_state.sy, NULL)) {
-		deactivate(c, false);
-		return;
-	}
 	refresh(c);
 }
 static void region_changed(struct wl_listener *listener, void *data) {

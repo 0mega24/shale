@@ -154,12 +154,14 @@ bool shale_input_reconfigure(struct shale_server *s) {
 	struct shale_keyboard *keyboard;
 	wl_list_for_each(keyboard, &s->keyboards, link) {
 		if (!wlr_input_device_get_virtual_keyboard(&keyboard->wlr_keyboard->base)) {
-			// Setting a keymap clears the locks; a reload must not undo the user's own.
+			// Setting a keymap clears the locks and the layout; a reload must not undo
+			// the user's own.
 			struct wlr_keyboard_modifiers *m = &keyboard->wlr_keyboard->modifiers;
-			uint32_t locked = m->locked;
+			uint32_t locked = m->locked, layout = m->group;
 			wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
-			wlr_keyboard_notify_modifiers(keyboard->wlr_keyboard, m->depressed,
-						      m->latched, locked, m->group);
+			wlr_keyboard_notify_modifiers(
+			    keyboard->wlr_keyboard, m->depressed, m->latched, locked,
+			    keymap != NULL && layout < xkb_keymap_num_layouts(keymap) ? layout : 0);
 		}
 		wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, rate, delay);
 	}
@@ -438,10 +440,6 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 	wl_list_insert(&server->keyboards, &keyboard->link);
 }
 
-static void server_new_pointer(struct shale_server *server, struct wlr_input_device *device) {
-	wlr_cursor_attach_input_device(server->cursor, device);
-}
-
 /* The lock or the overview has the input, not the windows. */
 bool shale_input_is_modal(const struct shale_server *server) {
 	return server->session_locked || server->overview.phase != SHALE_OVERVIEW_HIDDEN;
@@ -489,10 +487,8 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 		server_new_keyboard(server, device);
 		break;
 	case WLR_INPUT_DEVICE_POINTER:
-		server_new_pointer(server, device);
-		break;
 	case WLR_INPUT_DEVICE_TOUCH:
-		shale_touch_new_input(server, device);
+		wlr_cursor_attach_input_device(server->cursor, device);
 		break;
 	case WLR_INPUT_DEVICE_TABLET_PAD:
 		shale_tablet_pad_new_input(server, device);

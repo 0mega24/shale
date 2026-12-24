@@ -116,6 +116,7 @@ enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_PENDING,  /* emulating, tap-vs-drag undecided */
 	SHALE_TOUCH_CONTACT_DRAGGING, /* emulating, pointer button held */
 	SHALE_TOUCH_CONTACT_REAL,     /* delivered as wl_touch */
+	SHALE_TOUCH_CONTACT_OVERVIEW, /* what the pointer button does there */
 	SHALE_TOUCH_CONTACT_IGNORED,  /* extra contact on a non-touch client */
 };
 
@@ -134,6 +135,7 @@ struct shale_tablet_tool {
 	struct shale_tablet *tablet;
 	bool fallback, fallback_down;
 	uint32_t fallback_buttons;
+	struct shale_dpoint origin; /* of the surface with the pen: a press keeps it */
 	struct wl_listener set_cursor;
 	struct wl_list link; /* server->tablet_tools */
 	struct wlr_tablet_tool *wlr_tool;
@@ -168,7 +170,7 @@ bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
 void shale_dnd_update(struct shale_server *server);
 void shale_drag_cancel(struct wlr_drag *drag);
-bool shale_dnd_cancel(struct shale_server *server); /* true: there was a drag */
+void shale_dnd_cancel(struct shale_server *server);
 bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
 			    int32_t id);
 bool shale_dnd_attach_seat(struct shale_server *server, struct wlr_seat *seat,
@@ -325,6 +327,10 @@ struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, d
 /* The window at the point; where nothing is drawn, the one that has still to draw there. */
 struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
 				       struct wlr_surface **surface, double *sx, double *sy);
+/* The focus that a press of the pointer, a finger or a pen gives: to the window, to a layer that
+ * takes the keyboard on demand, or only to the monitor. */
+void shale_press_focus(struct shale_server *server, struct shale_dpoint at,
+		       struct shale_toplevel *toplevel, struct wlr_surface *surface);
 struct shale_toplevel *shale_subspace_toplevel_at_for_seat(struct shale_server *server,
 							   struct wlr_seat *seat, double lx,
 							   double ly, struct wlr_surface **surface,
@@ -417,7 +423,8 @@ void shale_touch_cancel_all(struct shale_server *server);
 bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
 			     uint32_t serial);
 bool shale_touch_press_held(struct shale_server *server);
-void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
+/* Where this finger is in the layout. */
+struct shale_dpoint shale_touch_place(struct shale_server *server, int32_t touch_id);
 void shale_touch_init(struct shale_server *server);
 void shale_touch_finish(struct shale_server *server);
 

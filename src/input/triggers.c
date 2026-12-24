@@ -159,7 +159,7 @@ bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_ax
 	double step = FINGER_STEP, moved = fabs(event->delta);
 	if (event->delta_discrete != 0) {
 		step = WHEEL_STEP;
-		moved = abs(event->delta_discrete);
+		moved = fabs((double)event->delta_discrete);
 	}
 	if (scroll->sym != sym) {
 		scroll->sum = 0;

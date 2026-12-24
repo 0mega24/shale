@@ -75,13 +75,10 @@ void shale_drag_cancel(struct wlr_drag *drag) {
 		drag->keyboard_grab.interface->cancel(&drag->keyboard_grab);
 	}
 }
-bool shale_dnd_cancel(struct shale_server *s) {
-	bool cancelled = false;
+void shale_dnd_cancel(struct shale_server *s) {
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
-		cancelled |= d->drag != NULL;
 		shale_drag_cancel(d->drag);
 	}
-	return cancelled;
 }
 void shale_dnd_update(struct shale_server *s) {
 	if (shale_input_is_modal(s)) {
@@ -104,7 +101,7 @@ bool shale_dnd_touch_motion(struct shale_server *s, uint32_t time, struct shale_
 		return false;
 	}
 	struct wlr_drag *drag = s->dnd->drag;
-	double sx, sy;
+	double sx = 0, sy = 0;
 	struct wlr_surface *surface = NULL;
 	shale_subspace_toplevel_at(s, lx, ly, &surface, &sx, &sy);
 	if (drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_TOUCH && drag->grab_touch_id == id) {
@@ -226,6 +223,9 @@ static void requested(struct wl_listener *listener, void *data) {
 						       WL_POINTER_BUTTON_STATE_PRESSED);
 		}
 	} else {
+		struct shale_dpoint at = shale_touch_place(s, point->touch_id);
+		dnd->x = at.x;
+		dnd->y = at.y;
 		wlr_seat_start_touch_drag(dnd->seat, dnd->drag, event->serial, point);
 	}
 	shale_dnd_update(s);
