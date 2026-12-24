@@ -2,7 +2,8 @@
 """Compare the names in the code with those in the docs, and generate the files that list every setting.
 
 The parser, the defaults and each `shale_config_get*` call in src/ are the truth. A table is found by its name, in any file.
-docs/ipc.md and docs/configuration-and-features.md have the words for people.
+docs/ipc.md has the words for people, and so have the pages of the config: configuration.md the calls, settings.md the keys
+and windows.md the rules.
 
   gen-reference.py --check             fail on a difference or an old generated file (make docs-check)
   gen-reference.py --lua [out.lua]     every setting with its default
@@ -18,7 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 IPC_DOC = ROOT / 'docs/ipc.md'
-CONFIG_DOC = ROOT / 'docs/configuration-and-features.md'
+CALLS_DOC = ROOT / 'docs/configuration.md'
+SETTINGS_DOC = ROOT / 'docs/settings.md'
+RULES_DOC = ROOT / 'docs/windows.md'
 LUA_CONFIG = ROOT / 'contrib/reference-config.lua'
 NIX_CONFIG = ROOT / 'nix/config.json'
 CONFIG_TABLE = 'struct default_kv defaults[] = {'
@@ -162,11 +165,16 @@ def setting_choices(config_src):
     return {key: words.split() for key, words in re.findall(r'"([^"]+)",\s*"([^"]+)"', rows)}
 
 
-def config_doc_names(heading, cell):
-    """Names in backticks in one column of the first table under a heading of the config doc."""
-    section = CONFIG_DOC.read_text().split(f'\n{heading}\n', 1)[-1]
+def call_docs():
+    """The names in the table of the calls."""
+    section = CALLS_DOC.read_text().split('\n## The calls\n', 1)[-1]
     table = re.search(r'(?:^\|.*\n)+', section, re.M).group(0)
-    return {n for row in table.splitlines() for n in re.findall(r'`([\w.]+)`', row.split('|')[cell])}
+    return {n for row in table.splitlines() for n in re.findall(r'`([\w.]+)`', row.split('|')[1])}
+
+
+def plain(text):
+    """Without the links, which lead nowhere outside docs/."""
+    return re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text)
 
 
 # ------------------------------------------------------------------ config
@@ -267,10 +275,10 @@ def config_model(sources):
                                                'value': literal(fallback)})
     docs = {}
     for row in re.findall(r'^\| `([^`]+)` \| ([^|]+) \| ([^|]+) \| (.+) \|\s*$',
-                          CONFIG_DOC.read_text(), re.M):
+                          SETTINGS_DOC.read_text(), re.M):
         key, kind, default, desc = (c.strip() for c in row)
         default = '' if default == 'empty' else default.strip('`')
-        docs[key] = {'type': kind, 'default': default, 'desc': desc}
+        docs[key] = {'type': kind, 'default': default, 'desc': plain(desc)}
     # Keys reached through a variable (e.g. a ternary choosing the colour
     # key) count as read when their literal appears outside the table.
     outside = {lit for text in sources.values() if text != config_src
@@ -290,7 +298,7 @@ def problems(subjects, ipcdocs, keys, cfgdocs, lua, literals):
     # What, the names in the code, the names in the doc, the doc.
     for what, code, doc, where in (
             ('IPC subject', set(subjects), set(ipcdocs), 'docs/ipc.md'),
-            ('Lua function', lua, config_doc_names('### Global API', 1), CONFIG_DOC.name)):
+            ('Lua function', lua, call_docs(), CALLS_DOC.name)):
         if not code:
             found.append(('empty', what, '', 'no name found in src/, the scan is broken'))
         found += [('undocumented', what, name, f'not in {where}') for name in sorted(code - doc)]
@@ -317,7 +325,7 @@ def problems(subjects, ipcdocs, keys, cfgdocs, lua, literals):
                               f'call-site fallback {fb["expr"]} differs from default {entry["default"]!r}'))
         doc = entry['doc']
         if doc is None:
-            found.append(('config-undocumented', key, '', 'no row in configuration-and-features.md'))
+            found.append(('config-undocumented', key, '', f'no row in {SETTINGS_DOC.name}'))
         elif entry['default'] is not None and not same_default(doc['default'], entry['default'], kind):
             found.append(('config-doc-default-mismatch', key, '',
                           f'documented default {doc["default"]!r} but compiled default {entry["default"]!r}'))
@@ -380,8 +388,8 @@ def render_nix(keys):
     ranges = {key: [float(low), float(high)] for key, low, high in
               rows('ranges', r'"([^"]+)", (-?[\d.]+), (-?[\d.]+)')}
     choices = setting_choices(src)
-    section = CONFIG_DOC.read_text().split('\n## Rules\n', 1)[-1].split('\n## ', 1)[0]
-    rule_help = {name: text.strip() for names, text in
+    section = RULES_DOC.read_text().split('\n## Rules\n', 1)[-1].split('\n## ', 1)[0]
+    rule_help = {name: plain(text.strip()) for names, text in
                  re.findall(r'^\| ([^|]+) \| [^|]+ \| ([^|]+) \|$', section, re.M)
                  for name in re.findall(r'`(\w+)`', names)}
     model = {

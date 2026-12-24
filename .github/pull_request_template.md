@@ -10,5 +10,5 @@
 
 - [ ] `make check` passes.
 - [ ] Each commit has a `Signed-off-by` line (`git commit -s`). Owner and agent pull requests: not needed.
-- [ ] Docs changed with the behavior (`docs/ipc.md`, `docs/configuration-and-features.md`).
+- [ ] Docs changed with the behavior (`docs/ipc.md`, `docs/settings.md`).
 - [ ] AI tools helped with this change: yes / no. If yes, I read and tested every line. Owner and agent pull requests: not needed.

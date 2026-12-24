@@ -134,7 +134,7 @@
    "key": "canvas.height",
    "type": "double",
    "default": "1",
-   "help": "Height of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1",
+   "help": "Height of a new window on a canvas as a share of the subspace, 0.05 to 1",
    "range": [
     0.05,
     1.0
@@ -144,7 +144,7 @@
    "key": "canvas.width",
    "type": "double",
    "default": "0.5",
-   "help": "Width of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1",
+   "help": "Width of a new window on a canvas as a share of the subspace, 0.05 to 1",
    "range": [
     0.05,
     1.0
@@ -224,7 +224,7 @@
    "key": "focused_border_color",
    "type": "colors",
    "default": "#5CC4C4",
-   "help": "Focused window border: one color or a [gradient](#borders)"
+   "help": "Focused window border: one color or a gradient"
   },
   {
    "key": "gapless_monocle",
@@ -236,7 +236,7 @@
    "key": "gestures.follow",
    "type": "bool",
    "default": "false",
-   "help": "Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout) or the view of a [canvas](#the-canvas); see [gestures](ipc.md)"
+   "help": "Three fingers to the side pull the next workspace in, or move a row of columns or the view of a canvas; see gestures"
   },
   {
    "key": "hdr",
@@ -449,13 +449,13 @@
    "key": "layout.mode",
    "type": "string",
    "default": "tiled",
-   "help": "The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), [a plane without an end](#the-canvas), or a [`layout()`](#layouts) of the config"
+   "help": "The layout of a subspace: a tree of tiles, one window at a time, a row of columns, a plane without an end, or a `layout()` of the config"
   },
   {
    "key": "layout.span",
    "type": "bool",
    "default": "false",
-   "help": "The monitors of a workspace [are one](#workspaces-and-monitors): a new window takes an empty one"
+   "help": "The monitors of a workspace are one: a new window takes an empty one"
   },
   {
    "key": "locked_border_color",
@@ -519,7 +519,7 @@
    "key": "overview.arrangement",
    "type": "choice",
    "default": "workspaces",
-   "help": "`workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance))",
+   "help": "`workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key (pictures of each)",
    "choices": [
     "workspaces",
     "rows",
@@ -617,7 +617,7 @@
    "key": "overview.subspace_label_height",
    "type": "int",
    "default": "40",
-   "help": "Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects))"
+   "help": "Room for the name of a workspace, which a shell draws (`label`)"
   },
   {
    "key": "overview.switch_release_key",
@@ -1046,7 +1046,7 @@
   {
    "key": "capture",
    "type": "bool_block",
-   "help": "`false`: a picture of the monitor leaves the window out and shows what is behind it. `\"block\"`: it is black there. The monitor shows it as always; see [private windows](#private-windows). Open windows follow too"
+   "help": "`false`: a picture of the monitor leaves the window out and shows what is behind it. `\"block\"`: it is black there. The monitor shows it as always; see private windows. Open windows follow too"
   },
   {
    "key": "size",
@@ -1122,17 +1122,17 @@
   {
    "key": "focused_border_color",
    "type": "colors",
-   "help": "The [border](#borders) of the window in this state"
+   "help": "The border of the window in this state"
   },
   {
    "key": "normal_border_color",
    "type": "colors",
-   "help": "The [border](#borders) of the window in this state"
+   "help": "The border of the window in this state"
   },
   {
    "key": "urgent_border_color",
    "type": "colors",
-   "help": "The [border](#borders) of the window in this state"
+   "help": "The border of the window in this state"
   },
   {
    "key": "marked_border_color",

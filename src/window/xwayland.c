@@ -9,7 +9,7 @@
 #include "shale.h"
 
 /* Xwayland's root window covers only non-negative layout space, so an X11 window on an output
- * left of or above 0,0 gets no input (shale-bf9.43). Xwayland gets the layout moved to start
+ * left of or above 0,0 gets no input. Xwayland gets the layout moved to start
  * at 0,0, and X coordinates carry the same offset. */
 static void sync_xwayland_layout(struct shale_server *server) {
 	struct wlr_box box;
@@ -76,7 +76,7 @@ void shale_xwayland_set_root_cursor(struct shale_server *server) {
 
 /* wlroots reads X events only when the socket of the xwm is readable, but each reply and each flush
  * can move events from the socket to the queue of xcb. They then wait there until other X traffic
- * comes, and a window that maps in that time is lost (shale-9yg). So when xcb read bytes, send the
+ * comes, and a window that maps in that time is lost. So when xcb read bytes, send the
  * xwm an event for no window: that makes the socket readable. A flush can move this event to the
  * queue too, so only its arrival in the xwm proves that the xwm read the queue: until then, more
  * bytes mean one more event. Its arrival also proves that X has done all that the xwm sent before

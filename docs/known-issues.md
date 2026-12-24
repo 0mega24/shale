@@ -1,23 +1,21 @@
-# Known issues of tools, dependencies and programs
+# Known issues of drivers and programs
 
-For whoever builds and tests shale. Bugs of shale itself go in issues.
+What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues.
 
-## Build and test
+## Not checked on real hardware
 
-- `no DRM FD available`, in a sandbox for example: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
-- The software renderer can crash in Mesa when it records a window whose width is no multiple of 8 pixels: the udmabuf
-  allocator of wlroots does not align the rows, and llvmpipe reads them with aligned instructions. A test that records a
-  window gives it such a width. A height that is no multiple of 4, of the window or of a monitor, crashes it too: llvmpipe
-  works on blocks of 4x4 pixels, and the last ones reach past the end of the buffer.
-- `test/support/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
-  function of shale.
-- `.gitignore` hides `.claude/`, `/prd-*.md` and `/plan-*.md`, so `git status` does not show them.
+This version of shale is tested on the software renderer and on one RTX 5060. Nobody has run it on Intel or AMD graphics, with a real
+touchpad, pen or touch panel, for a full day of work, or on a monitor that shows HDR. The tests pretend these devices. If you try
+one, an issue that says how it went helps, also when all is well.
 
 ## wlroots and drivers
 
 - **A linear dmabuf of a program can show old pixels on NVIDIA**, when the CPU wrote it (udmabuf) and the data is still in the
   cache of the CPU: the card reads the RAM (RTX 5060, driver 620.73.04). A small EGL program without shale shows it too, 40 of
   40 times, and never when the program flushes the cache first. `DMA_BUF_IOCTL_SYNC` does not help. The test client flushes.
+- **HDR has not been seen on a real HDR monitor.** On an RTX 5060 the kernel gets the right mode, colors and brightness for the
+  desktop and for a film, and nothing is refused. Whether the picture is right on the glass is open. With the driver of
+  NVIDIA shale also cannot read back how many bits the link has.
 - **No hardware cursor on a second card from NVIDIA.** The cursor plane of NVIDIA takes linear buffers only, and its
   renderer cannot draw into them, so shale lets the CPU copy the pointer (`src/render/fx/cursor.c`). With two cards wlroots
   copies the pointer to the second one itself (`drm_connector_set_cursor` in `backend/drm/drm.c`) and finds no format there:
@@ -34,12 +32,12 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   ([architecture](architecture.md#x11-windows)). A press that waits for X goes out after 2 s. Not covered are the few
   milliseconds in which the xwm starts: `xwm_get_resources` does not check the answer of xfixes, so an Xwayland that ends
   there takes shale with it, and one that hangs there holds it.
-- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts). While no cursor shows on its plane,
+- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts, seen with an older version of shale). While no cursor shows on its plane,
   wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
   a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip
   (`drm_atomic_helper_wait_for_flip_done`), and the compositor hears of the flip at the same moment. If it commits before
   the worker runs, the commit is refused. shale tries again after 1 ms. This is read from the sources of wlroots 0.20.3 and
-  Linux 7.3, and not proved on the laptop. No commit goes out while shale waits for a flip: wlroots refuses that by itself,
+  Linux 7.3, and not proved on hardware. No commit goes out while shale waits for a flip: wlroots refuses that by itself,
   with other words. On `vkms` in a VM (Linux 7.3.9), with that worker on a crowded CPU and no pointer on its plane, the
   kernel refused 4 plain frames, 3 and 6 ms after a flip that shale had heard of. It did not come again, so the
   comparison with a pointer on the plane is open. The log has a line for the first of each row,
@@ -75,4 +73,14 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
 - **The view of a game on X11 jumps once** when its window moves: X keeps the pointer where it was, at the edge of the window.
 - **An X11 game that loses the focus and gets it back within a frame** counts its own warp as motion: use `node -m MONITOR -f`.
 - **A window with very many subsurfaces costs CPU**, because shale looks at all of them for each one (`sync_content_node`): when
-  all commit, 40 take 0.25 ms and 160 take 2.5 ms (debug build on a dev VM).
+  all commit, 40 take 0.25 ms and 160 take 2.5 ms (debug build).
+
+## Build and test
+
+- `no DRM FD available`, in a sandbox for example: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
+- The software renderer can crash in Mesa when it records a window whose width is no multiple of 8 pixels: the udmabuf
+  allocator of wlroots does not align the rows, and llvmpipe reads them with aligned instructions. A test that records a
+  window gives it such a width. A height that is no multiple of 4, of the window or of a monitor, crashes it too: llvmpipe
+  works on blocks of 4x4 pixels, and the last ones reach past the end of the buffer.
+- `test/support/lsan.supp` is only for leaks in the dependencies. Remove an entry after the fix there, and never suppress a
+  function of shale.

@@ -111,8 +111,14 @@ test('lua_config', test_lua_config_exe, suite: 'unit')
 wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
 
-if wayland_client.found()
-  wlr_protocol_dir = dependency('wlr-protocols').get_variable('pkgdatadir') / 'unstable'
+# Debian has no package of it, and an install does not need the tests.
+wlr_protocols = dependency('wlr-protocols', required: false)
+if not wlr_protocols.found()
+  warning('without wlr-protocols the contract tests are left out (docs/building.md)')
+endif
+
+if wayland_client.found() and wlr_protocols.found()
+  wlr_protocol_dir = wlr_protocols.get_variable('pkgdatadir') / 'unstable'
   # wire.py reads the XML itself.
   wire_xml = [
     dependency('wayland-scanner', native: true).get_variable('pkgdatadir') / 'wayland.xml',
@@ -370,6 +376,7 @@ if wayland_client.found()
     contract_tests += {'name': 'dark_monitors', 'prog': 'contract/dark_monitors.py',
                        'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'first_config', 'prog': 'contract/first_config.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'last_focused', 'prog': 'contract/last_focused.py', 'bins': []}
     foreach seed : range(1, 9)

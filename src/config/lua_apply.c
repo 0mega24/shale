@@ -506,7 +506,7 @@ static void start_new_programs(struct shale_lua_pending *pending) {
 void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	shale_lua_resolve_pending(pending);
-	/* A session without a bind is not usable: the built-in config is only binds. Keys and
+	/* A session without a bind is not usable: it gets those of contrib/init.lua. Keys and
 	 * chains that are bound over IPC stay. */
 	pending->builtin_binds = wl_list_empty(&pending->binds);
 	if (pending->builtin_binds) {

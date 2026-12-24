@@ -757,7 +757,7 @@ bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHAL
 			continue;
 		}
 		cleared = true;
-		/* A key init.lua no longer sets returns to its built-in default (shale-43k.2). */
+		/* A key init.lua no longer sets returns to its built-in default. */
 		const char *value = shale_config_default(e->key);
 		if (value != NULL) {
 			snprintf(e->value, sizeof(e->value), "%s", value);

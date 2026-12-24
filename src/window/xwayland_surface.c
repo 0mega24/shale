@@ -291,7 +291,7 @@ static void xwayland_surface_associate(struct wl_listener *listener, void *data)
 /* wlroots has already flipped override_redirect when this fires, and shale picks the tree or the
  * unmanaged path by that flag: leave the old role with the old flag, then enter the new one.
  * shortcut: the new role starts like a first map (rules, subspace, focus); a shared detach path
- * (shale-tzy.6.5) would keep the subspace. */
+ * would keep the subspace. */
 static void xwayland_surface_set_override_redirect(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, set_override_redirect);

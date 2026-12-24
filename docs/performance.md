@@ -24,7 +24,7 @@ runtime folder, so a live session does not notice it.
 output shows its first subspace. One window of each output draws new content at each frame callback.
 Every scene draws in 12 turns, and its fastest turn counts.
 
-**Not measured:** key press to updated bar. The bar is lattice, which is another repo.
+**Not measured:** the time from a key press to an updated bar, which is a program of its own.
 
 ## What each effect costs the GPU
 
@@ -41,7 +41,7 @@ Two more rows record a monitor of 3840x2160 with ext-image-copy-capture, one of 
 rule `capture = false`. Shale then draws what is behind that window, and copies what changed in each frame: the difference
 of the two rows is the cost of both. The recorder reads the picture into memory in both, which is most of their main thread time.
 
-The [zoom](configuration-and-features.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
+The [zoom](monitors.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
 that moves. A frame then has a second pass, which fills the monitor with the crop. Compare the first with
 the row of `nothing`. The second has no such row: without the zoom a moving pointer needs no frame of its own.
 
@@ -79,55 +79,67 @@ The same build gives the same pixels each time on the software renderer (`WLR_RE
 a whole one, so a mistake in the damage does not show: `small_damage` is the test for that. The windows have opacity 0.5
 instead of 0.9, so that more of the blur comes through.
 
-### RTX 5060, 2026-12-23
+### RTX 5060, 2026-12-24
 
-Main with SceneFX (26e13527) and the renderer of shale, in turns, two rounds. The monitor has 2560x1440, the floating window
-1280x864 and a tile 1280x1440. Other work used the card at the same time (96 %).
+A card that did nothing else, driver of NVIDIA, main at 2145b381, the second of two runs. No monitor is in HDR.
+The monitor has 2560x1440, the floating window 1280x864 and a tile 1280x1440.
 
-| Effect | What changes | GPU with SceneFX, ms | GPU now, ms | Pixels with SceneFX | Pixels now |
+| Effect | The window draws: GPU, ms | Pixels drawn | Main thread, ms | 8x16 pixels change: GPU, ms | Pixels drawn |
 |---|---|---|---|---|---|
-| nothing | the window | 0.017 and 0.013 | 0.016 and 0.013 | 1105920 | 1105920 |
-| nothing | 8x16 | 0.004 and 0.004 | 0.008 and 0.006 | 128 | 128 |
-| corners | the window | 0.018 and 0.017 | 0.014 and 0.014 | 1106496 | 1106496 |
-| corners | 8x16 | 0.008 and 0.006 | 0.008 and 0.008 | 128 | 128 |
-| opacity | the window | 0.047 and 0.047 | 0.046 and 0.047 | 3317760 | 3317760 |
-| opacity | 8x16 | 0.010 and 0.010 | 0.009 and 0.009 | 384 | 384 |
-| opacity, cached blur | the window | 0.106 and 0.110 | 0.066 and 0.065 | 5529600 | 5529600 |
-| opacity, cached blur | 8x16 | 0.027 and 0.026 | 0.008 and 0.010 | 640 | 640 |
-| opacity, live blur | the window | 0.335 and 0.328 | 0.064 and 0.068 | 11266559 | 5529600 |
-| opacity, live blur | 8x16 | 0.129 and 0.125 | 0.010 and 0.010 | 846658 | 640 |
-| all | the window | 0.378 and 0.367 | 0.086 and 0.086 | 13248835 | 7171792 |
-| all | 8x16 | 0.546 and 0.122 | 0.010 and 0.010 | 910131 | 768 |
-| usual profile | the window | 0.359 and 0.362 | 0.070 and 0.070 | 11183305 | 5461245 |
-| usual profile | 8x16 | 0.129 and 0.129 | 0.010 and 0.010 | 852790 | 640 |
-| usual profile | a tile | 0.288 and 0.286 | 0.164 and 0.158 | 10089245 | 9484706 |
-| usual profile | 8x16 of a tile | 0.017 and 0.017 | 0.010 and 0.010 | 384 | 384 |
-| usual profile, 1280x720 | the window | 0.206 and 0.209 | 0.022 and 0.023 | 3571408 | 1348861 |
-| recorded, 3840x2160 | the window | 0.023 and 0.023 | 0.029 and 0.022 | 2488320 | 2488320 |
-| recorded, a window has `capture = false`, 3840x2160 | the window | 0.053 and 0.054 | 0.053 and 0.051 | 4976640 | 4976640 |
-| zoom 2 | the window | 0.079 and 0.062 | 0.058 and 0.058 | 4792320 | 4792320 |
-| zoom 2 | the pointer moves | 0.060 and 0.044 | 0.044 and 0.041 | 3686400 | 3686400 |
+| nothing | 0.012 | 1,105,920 | 1.401 | 0.003 | 128 |
+| border | 0.012 | 1,093,920 | 1.411 | 0.003 | 128 |
+| corners | 0.012 | 1,106,496 | 1.551 | 0.003 | 128 |
+| shadow | 0.012 | 1,105,920 | 1.317 | 0.003 | 128 |
+| dim | 0.021 | 2,211,840 | 1.372 | 0.003 | 256 |
+| opacity | 0.043 | 3,317,760 | 1.592 | 0.005 | 384 |
+| opacity, cached blur | 0.062 | 5,529,600 | 1.486 | 0.007 | 640 |
+| opacity, live blur | 0.062 | 5,529,600 | 1.750 | 0.008 | 640 |
+| all | 0.082 | 7,172,000 | 1.404 | 0.008 | 768 |
+| usual profile | 0.064 | 5,461,349 | 1.499 | 0.009 | 640 |
+| usual profile, a tile draws | 0.156 | 9,478,742 | 2.280 | 0.005 | 384 |
+| usual profile, on 1280x720 | 0.018 | 1,348,965 | 0.562 | 0.009 | 640 |
+| zoom 2 | 0.047 | 4,792,320 | 1.607 | – | – |
+| zoom 2, only the pointer moves | 0.035 | 3,686,400 | 0.482 | – | – |
+| zoom 8 | 0.047 | 4,792,320 | 1.455 | – | – |
+| zoom 8, only the pointer moves | 0.035 | 3,686,400 | 0.613 | – | – |
+| recorded at 3840x2160 | 0.022 | 2,488,320 | 33.243 | 0.002 | 128 |
+| the same, and another window has `capture = false` | 0.052 | 4,992,770 | 31.579 | 0.010 | 256 |
 
-The row with `capture = false` is of 2026-12-23, when shale painted the window black and drew nothing behind it. With the second
-drawing the same card takes 0.053 ms for the window, and 0.049 ms without it. For 8x16 it is 0.010 ms with and without (two
-runs each, 2026-12-24). The main thread takes the same time.
+- The usual profile takes 0.06 ms of the GPU for a frame, and a frame at 144 Hz has 6.9 ms.
+- A blur keeps its picture, so new content of the window above it draws none of it again. A tile lies under the floating
+  window, whose blur has to follow it: that is the dearest row.
+- The main thread of the recorded rows reads the whole picture into memory for this recorder ([known issue](known-issues.md#wlroots-and-drivers)).
+- Do not compare rows below 0.02 ms: the timer has steps of about 0.004 ms.
+- HDR costs nothing while it is off: before it came in, each GPU time was the same within 0.001 ms. A monitor in HDR has one
+  more pass over all of its pixels in each frame that shale draws. That pass is not measured yet.
 
-The second drawing on the software renderer of `pve-elk-dev-01`, release builds in turns, recorded at 3840x2160, in ms of
-rendering per frame:
+### Private windows in a recording, 2026-12-24
 
-| Profile | Private is | Black, before | `false` | `"block"` |
+Shale draws a second picture for a recorder while a [private window](windows.md#private-windows) is on the monitor. On the software renderer of a
+machine with 16 cores, recorded at 3840x2160, in ms of rendering per frame:
+
+| Profile | Private is | A black box in its place | `false` | `"block"` |
 |---|---|---|---|---|
 | nothing | a tile, another window draws | 2.7 | 2.9 | 2.8 |
 | nothing | the window that draws | 1.9 | 4.8 | 3.9 |
 | usual profile | a tile under the glass that draws | 9.0 | 11.9 | 12.7 |
 | usual profile | the glass that draws | 8.6 | 15.9 | 18.4 |
 
-The main thread takes up to 1.1 ms more. It also takes one more buffer of the size of the monitor, and the blurs in it, as long as
+The main thread takes up to 1.1 ms more, and it takes one more buffer of the size of the monitor with the blurs in it, as long as
 something records. Without a recording it costs nothing.
 
-A blur keeps its picture, so new content of the window above it draws none of it again, and that is most of the difference.
-A tile lies under the floating window, whose blur has to follow it. Do not compare rows below 0.02 ms: the timer has steps
-of about 0.004 ms.
+### The renderer of shale against SceneFX, 2026-12-23
+
+Shale drew with SceneFX before it had a renderer of its own. The same RTX 5060, two builds in turns, while other work used 96 % of the card:
+
+| Effect | What changes | GPU with SceneFX, ms | GPU now, ms | Pixels with SceneFX | Pixels now |
+|---|---|---|---|---|---|
+| nothing | the window | 0.017 | 0.016 | 1,105,920 | 1,105,920 |
+| opacity, cached blur | the window | 0.106 | 0.066 | 5,529,600 | 5,529,600 |
+| opacity, live blur | the window | 0.335 | 0.064 | 11,266,559 | 5,529,600 |
+| usual profile | the window | 0.359 | 0.070 | 11,183,305 | 5,461,245 |
+| usual profile | 8x16 of it | 0.129 | 0.010 | 852,790 | 640 |
+| usual profile | a tile | 0.288 | 0.164 | 10,089,245 | 9,484,706 |
 
 ### Memory of the blurs
 
@@ -141,16 +153,20 @@ The usual profile takes 27 MiB at 2560x1440 and 61 MiB at 3840x2160, and nothing
 That is 128 MiB for the blurs of all windows and bars together, which is the limit, and for each monitor its background with and
 without blur and the smaller steps of the blur: 33 MiB or 74 MiB.
 
+## Against other compositors
+
+Not measured yet. The same scene in shale and in sway, on the same card, comes here.
+
 ## Compare two builds
 
 Give both build folders to one run. They draw in turns, so other work on the machine hits both. Give the
 same folder twice to see how far the numbers of one build are apart: a smaller difference than that
 is no result.
 
-## Start, 2026-12-23
+## Frames and rest, 2026-12-23
 
-The release build of main (#310 not in it) on `pve-elk-dev-01`, 16 cores, software renderer, twice in one
-run while the machine was quiet. The largest difference is 6 %. While another build ran on the machine it was
+The release build on a machine with 16 cores, software renderer, twice in one
+run while nothing else ran. The largest difference is 6 %. While another build ran on the machine it was
 20 %, so do not compare numbers of a busy machine.
 
 | Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |
@@ -163,7 +179,7 @@ run while the machine was quiet. The largest difference is 6 %. While another bu
 One minute at rest, 3 outputs and 30 windows: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
 500 windows opened and closed: 52300 KiB before and after, 53 open files before and after.
 
-The same main on an RTX 5060, headless, load 1.7:
+The same build on an RTX 5060:
 
 | Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |
 |---|---|---|---|

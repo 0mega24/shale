@@ -1,7 +1,7 @@
 # The session
 
 Install shale ([build and install](building.md)), then choose **Shale** in the login manager, or run `shale-session`
-on a TTY. After the login, run this in a terminal:
+on a TTY. After the login, Super+Return opens a [terminal](first-steps.md#the-keys). Run this in it:
 
 ```sh
 shale-doctor
@@ -18,7 +18,8 @@ backends, PipeWire with WirePlumber, Xwayland and polkit. `gnome-keyring` stores
 of xdg-desktop-portal-wlr asks which monitor to share. `scripts/install-deps.sh` installs them on Arch, Artix and Debian,
 and the [NixOS module](building.md#nixos) switches them on.
 
-With a prefix other than `/usr` and `/usr/local`, link these files to where their readers look:
+Some login managers look only in `/usr/share/wayland-sessions`, not in `/usr/local`. For them, and with a prefix other than those two,
+link these files to where their readers look:
 
 | File | Link it into |
 |---|---|

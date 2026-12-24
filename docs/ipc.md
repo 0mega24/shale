@@ -93,7 +93,7 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `scroll` the share of a column is its width, and no other column changes. On a `canvas` it is the width of the window; `next` and `prev` take the next larger or smaller one of `scroll.widths`, and are refused in the other layouts. A layout of the config shows no split and refuses both. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole). In the layout `scroll`, `west` and `east` move it along the row: alone in its column it passes the next column, else it gets a column of its own. On a `canvas` the node goes to the next free place on that side, and never to another monitor; a floating node moves `move_step` pixels |
 | `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Rejected when the order already holds, no split fits, or a layout of the config has the target. For a drop on the middle use `-s` |
-| `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `scroll` only the left one does, on a `canvas` only this window does and it pushes what is in its way, and in a [layout of the config](configuration-and-features.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
+| `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `scroll` only the left one does, on a `canvas` only this window does and it pushes what is in its way, and in a [layout of the config](lua.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
 | `-E`, `--equalize` | | give all children of a split the same share, and so in all splits below it. `.parent` up to the top split takes the whole subspace |
 | `-B`, `--balance` | | give each leaf below a split the same room. With `layout.span` on each monitor of the workspace, for all its leaves |
@@ -134,8 +134,8 @@ A command is for the subspace named before the flags, or for the focused one; af
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay |
-| `-l`, `--layout` | `tiled\|monocle\|scroll\|canvas\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](configuration-and-features.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode`. With `layout.span` for all subspaces of the workspace |
-| `-v`, `--view` | `DX DY` | show another part of a [`canvas`](configuration-and-features.md#the-canvas): so many widths of the view to the right and heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen window, and when the view is at its end |
+| `-l`, `--layout` | `tiled\|monocle\|scroll\|canvas\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](lua.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode`. With `layout.span` for all subspaces of the workspace |
+| `-v`, `--view` | `DX DY` | show another part of a [`canvas`](windows.md#the-canvas): so many widths of the view to the right and heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen window, and when the view is at its end |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace; refused without room for two |
 
 ### `monitor` — outputs
@@ -152,7 +152,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: its EDID identity comes first in the list `monitor.primary`, and the rest stays, for when it is gone. The primary hosts the lock prompt and is what shells should treat as the main monitor |
 | `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its subspaces migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one monitor) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
-| `--zoom` | `+\|-\|N\|off` | show a part of the monitor `N` times larger, up to [`zoom.max`](configuration-and-features.md#zoom), or half a level more or less |
+| `--zoom` | `+\|-\|N\|off` | show a part of the monitor `N` times larger, up to [`zoom.max`](monitors.md#zoom), or half a level more or less |
 
 - The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
   `--enabled false` goes with no other flag.
@@ -178,7 +178,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 |---|---|---|
 | `-a`, `--activate` | `NAME` | show the workspace on each monitor that has a subspace of it. The focus stays on its monitor, also when that has none |
 
-`workspace()` in the [configuration](configuration-and-features.md#workspaces-and-monitors) says which workspaces there are
+`workspace()` in the [configuration](monitors.md#workspaces-and-monitors) says which workspaces there are
 and on which monitors. No command changes that.
 
 ### `query` — what the event stream does not have
@@ -193,7 +193,7 @@ uses `shalec watch --once`.
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
 | `--effects` | | dump the effect settings as JSON |
 | `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that output changes. A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
-| `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -w`) as `blur: window 0x… (app) old -> new`. |
+| `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
 
 `-T` without `-n` has only the tiles. A floating or fullscreen window is not in it, and the place that it keeps in the tree
 does not show in any query. `query -T -n <id>` has it.
@@ -206,7 +206,7 @@ does not show in any query. `query -T -n <id>` has it.
 | `-r`, `--remove` | `INDEX\|all` | remove one rule by index, or all rules |
 | `-l`, `--list` | | list active rules |
 
-The pattern and the options are those of `rule()` ([rules](configuration-and-features.md#rules)), as `key=value`. Effects and
+The pattern and the options are those of `rule()` ([rules](windows.md#rules)), as `key=value`. Effects and
 the border also change windows that are open.
 
 ### `config` — settings
@@ -218,7 +218,7 @@ shalec config -w <SEL> <KEY> [VALUE]  # for one workspace
 shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
 ```
 
-The keys are in the [configuration reference](configuration-and-features.md#runtime-configuration-keys). A value for a
+The keys are in the [configuration reference](settings.md). A value for a
 workspace wins over one for the monitor, then the global one. One for the name of an input device wins over
 one for its type, then the global one; the device does not have to be connected.
 
@@ -335,7 +335,7 @@ shalec overview search TEXT
 A window that is hidden or minimized has a card too, and to take it shows it again. The windows of the scratchpad have
 none. The Overview also opens without a window, and stays when the last one closes.
 
-Without `--mode` it is [`overview.arrangement`](configuration-and-features.md#scratchpad-bindings-session-and-idle).
+Without `--mode` it is [`overview.arrangement`](settings.md#scratchpad-bindings-session-and-idle).
 
 A click takes a window, a middle click closes it, and a click beside all leaves the Overview. With small workspaces also:
 
@@ -362,7 +362,7 @@ In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, an
 while the Overview is open.
 
 The settings are the
-[`overview.*` keys](configuration-and-features.md#scratchpad-bindings-session-and-idle).
+[`overview.*` keys](settings.md#scratchpad-bindings-session-and-idle).
 
 `select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
 windows with this text in their title or app id, on top of `--filter`; with small workspaces the others stay in their
@@ -378,7 +378,7 @@ shalec lua NAME [ARGS...]
 ```
 
 Calls the function that `init.lua` or a plugin named with
-[`command(NAME, function)`](configuration-and-features.md#commands). The answer is the text that it returns. An error in it, a
+[`command(NAME, function)`](lua.md#commands). The answer is the text that it returns. An error in it, a
 call that takes more than 100 ms and an unknown `NAME` are errors. No `ARGS` has a limit of its own.
 
 ## 6. JSON

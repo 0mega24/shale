@@ -175,7 +175,7 @@ struct shale_toplevel {
 
 	char animation_profile_override[64];
 
-	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
+	/* Offset of native-size content centered in its box; popups follow it. */
 	int content_pad_x, content_pad_y;
 
 	/* The client's geometry and the content box when the content was placed; no box: place it

@@ -271,7 +271,7 @@ Lost: `shalec subscribe` sent events, as text or as JSON, and `report`, the stat
 `wm -g` printed once. No event told the whole state, so a bar asked again after each one. The stream sends what an
 object is now, not what was done to it. So nothing tells of a swap of two windows as such, of the start and the end of
 a drag, or of a preselection.
-Use instead: `shalec watch`, or the socket of the [event stream](stream.md), and [`on()`](configuration-and-features.md#hooks)
+Use instead: `shalec watch`, or the socket of the [event stream](stream.md), and [`on()`](lua.md#hooks)
 in the config.
 
 | Before | Now |
@@ -295,7 +295,7 @@ Lost: `role()`, `group()` and the `desktop` list of `monitor()`, and each comman
 removed a desktop, a role or a group. The config alone says which workspaces there are and where. Also gone: the
 policy `move_to_fallback`, settings for a role, the events of a role, and the requests of `ext-workspace-v1` to
 create, assign or remove a workspace.
-Use instead: `workspace()`, see [workspaces and screens](configuration-and-features.md#workspaces-and-monitors), and a
+Use instead: `workspace()`, see [workspaces and monitors](monitors.md#workspaces-and-monitors), and a
 reload.
 
 | Before | Now |

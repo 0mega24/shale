@@ -9,7 +9,7 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 |---|---|
 | `src/` | compositor: `main.c`, and `shale.h` with the server; each folder has a header for the others |
 | `src/input/` | seat, keyboard, binds, gestures, touch, pen, drags, input methods |
-| `src/output/` | monitors and their roles, frames, mirrors, what a recording gets |
+| `src/output/` | monitors, frames, mirrors, what a recording gets |
 | `src/window/` | Wayland and X11 windows, the split tree, rules, scratchpad |
 | `src/shell/` | layer surfaces, lock, Overview, idle, protocols for bars |
 | `src/render/` | blur, borders, corners, animations |
@@ -20,13 +20,14 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 | `protocol/` | protocol XML |
 | `test/` | `unit/`; `contract/` runs a real shale headless; `clients/` and `support/` for both; `tools/` checks scripts |
 | `nix/` | package, NixOS and home modules, login test |
-| `contrib/` | session files and Lua plugins |
+| `contrib/` | session files, Lua plugins, and `init.lua`: the config that is built in and installed |
 | `subprojects/` | pinned dependencies, wraps only |
 
 | Topic | Page |
 |---|---|
 | Structure of the code | `docs/architecture.md` |
-| Commands, event stream, config | `docs/ipc.md`, `docs/stream.md`, `docs/configuration-and-features.md` |
+| Commands, event stream | `docs/ipc.md`, `docs/stream.md` |
+| Config | `docs/configuration.md`, which names the pages for settings, windows, monitors and Lua |
 | Build and test | `docs/building.md`, `docs/testing.md`, `make help` |
 | Plan and decisions | `docs/roadmap.md` |
 | What was removed, and what replaces it | `docs/removed.md` |

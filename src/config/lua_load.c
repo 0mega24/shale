@@ -6,19 +6,10 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "init-lua.h"
 #include "lua_internal.h"
 
 #define LOAD_LIMIT_MS 2000
-
-static const char *default_init_lua = "bind(\"super+Return\", \"foot\")\n"
-				      "bind(\"super+shift+q\", \"shalec node -k\")\n"
-				      "bind(\"super+h\", \"shalec node -f west\")\n"
-				      "bind(\"super+j\", \"shalec node -f south\")\n"
-				      "bind(\"super+k\", \"shalec node -f north\")\n"
-				      "bind(\"super+l\", \"shalec node -f east\")\n"
-				      "for i = 1, 9 do\n"
-				      "  bind(\"super+\" .. i, \"shalec subspace -f \" .. i)\n"
-				      "end\n";
 
 /* Callers fill obj on the C stack and link a copy as the last step: a Lua error that a pcall
  * catches then leaves nothing staged and nothing to free. */
@@ -219,6 +210,10 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 	if (path != NULL) {
 		status = luaL_loadfile(L, path);
 	} else {
+		if (pending->init_path[0] != '\0') {
+			/* The user has a config, only without a bind: its values stay. */
+			(void)luaL_dostring(L, "config = function() end");
+		}
 		status = luaL_loadstring(L, default_init_lua);
 	}
 	if (status == LUA_OK) {

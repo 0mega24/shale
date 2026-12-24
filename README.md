@@ -1,51 +1,81 @@
 # shale
 
-Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua and control it with
-`shalec`, whose commands follow bspwm.
+Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua
+and control it with `shalec`, whose commands follow bspwm.
 
-- Binary space partitioning, with floating, fullscreen, monocle and scratchpad windows.
-- Several monitors: profiles by EDID identity, workspaces over several monitors, mirroring, and windows that come home after a replug.
-- Blur, shadows, rounded corners, opacity and animations.
-- `init.lua`: binds, rules, hooks, plugins, autostart and idle policy. A reload changes only what changed in the file.
-- One socket with the full state, each change, and the commands.
-- Xwayland, session lock, screen sharing, touch, tablets and input methods.
+![A new window opens between two others, and each takes the same share of the monitor](https://github.com/0mega24/shale/blob/media/multi-split.gif?raw=true)
 
-Shale is before its 0.1 release, so expect breaking changes. It is in daily use, but the checks on real hardware are
-not finished, and nobody has checked NVIDIA.
+- Tiles in a tree that you shape yourself, a row of columns that scrolls, a plane without an end, or a layout that you write in Lua.
+- Several monitors: each keeps its settings on any port, a workspace can be on several, and windows come home after a replug.
+- An Overview of all windows, live, to drag them from one workspace to another.
+- Blur, shadows, rounded corners, borders with a gradient, and animations, each as you like it or off.
+- `init.lua`: keys, rules, hooks, plugins, programs at the start, what happens when you are away. A reload changes only what changed.
+- One socket with the full state, each change, and the commands, for a bar or a script.
+- Xwayland, session lock, screen sharing, private windows, HDR, VRR, zoom, touch, tablets and input methods.
 
-## Build
+![The Overview: a window is dragged from one workspace to another](https://github.com/0mega24/shale/blob/media/overview-drag.gif?raw=true)
 
-```sh
-nix build            # result/bin/shale
+## State
+
+Shale is before its 0.1 release, so expect breaking changes; the [changelog](CHANGELOG.md) has them. An older version, with
+another renderer, is in daily use. This one is tested on the software renderer and on one RTX 5060 with the driver of NVIDIA. It has
+never run on Intel or AMD graphics. Also not checked: a real touchpad, pen and touch panel, a full day of work, and a
+monitor that shows HDR.
+
+## Install
+
+On NixOS add the flake `github:0mega24/shale` to your inputs, and to the configuration:
+
+```nix
+{
+  imports = [ inputs.shale.nixosModules.default ];
+  programs.shale.enable = true;
+}
 ```
 
-Without Nix, on Arch or Debian testing:
+On Arch and Debian testing, in a clone of this repo:
 
 ```sh
 scripts/install-deps.sh
-meson setup build
+meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
 meson compile -C build
+sudo meson install -C build --skip-subprojects
 ```
 
-[Build and install](docs/building.md) has the distributions, the NixOS and home-manager modules, and an install that you
-can roll back.
+[Build and install](docs/building.md) has the other ways, also one that you can roll back.
 
-## Run
+## Start
 
-- In a login manager, choose **Shale**. On a TTY, run `shale-session`. See [the session](docs/session-integration.md).
-- `make run` inside a Wayland or X11 session opens shale in a window.
-- `shale -d -l shale.log` writes a verbose log.
+Install a terminal such as `foot` and a launcher such as `fuzzel`. Then choose **Shale** in the login manager, or run `shale-session`
+on a text console. Without a config of your own you have these keys, and more in [the first steps](docs/first-steps.md):
+
+| Key | |
+|---|---|
+| Super+Return | a terminal |
+| Super+D | the launcher |
+| Super+Q | close the window |
+| Super+H, J, K, L or an arrow | focus the window on that side; with Shift, move the window there |
+| Super+1 to 9, and 0 | go to a workspace; with Shift, move the window there |
+| Super+O | the Overview |
+| Super+Shift+E | quit |
+
+`make run` in a clone opens shale as a window inside your present session, to try it first.
 
 ## Configure
 
-Copy what you want to change from [contrib/reference-config.lua](contrib/reference-config.lua) to
-`~/.config/shale/init.lua`. `shale --check-config` finds mistakes without a session. Every key, rule and hook is in the
-[configuration reference](docs/configuration-and-features.md).
+The config is `~/.config/shale/init.lua`. Copy the first one and change it:
 
 ```sh
-shalec query -T              # the window tree as JSON
+mkdir -p ~/.config/shale
+cp /usr/local/share/shale/init.lua ~/.config/shale/
+shale --check-config       # finds mistakes; Super+Shift+R loads the file
+```
+
+[Configuration](docs/configuration.md) is the reference: every setting, rule and hook. `shalec` does the same from a terminal or a script:
+
+```sh
 shalec node -f west          # focus the window to the west
-shalec config border_width 2
+shalec config border_width 4
 shalec watch                 # the full state, then each change
 ```
 

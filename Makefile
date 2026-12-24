@@ -201,7 +201,7 @@ sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer b
 quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
 	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments names includes docs-check shell-check typos
 
-# Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
+# The contracts take longer, so check-full and CI run them.
 check: ## Merge gate: quick, then build, lint, unit tests and the copied-code cap in parallel (the pre-push hook runs it)
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j3 --output-sync=target lint test-unit dupes-check
