@@ -60,9 +60,9 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 
 bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel) {
 	/* A scratchpad window or an X11 menu has no subspace: it shows on the focused monitor. */
-	shale_id d = shale_toplevel_subspace(toplevel);
-	shale_id m = d != 0 ? shale_subspace_monitor(toplevel->server, d)
-			    : shale_focused_monitor(toplevel->server);
+	shale_id m = shale_toplevel_subspace(toplevel) != 0
+			 ? shale_toplevel_monitor(toplevel->server, toplevel)
+			 : shale_focused_monitor(toplevel->server);
 	return shale_monitor_live(toplevel->server, m);
 }
 
@@ -73,7 +73,7 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	}
 	shale_id subspace = shale_toplevel_subspace(toplevel);
 	if (!shale_toplevel_is_hidden(toplevel) || subspace == 0 ||
-	    !shale_monitor_live(server, shale_subspace_monitor(server, subspace)) ||
+	    !shale_monitor_live(server, shale_toplevel_monitor(server, toplevel)) ||
 	    server->session_locked) {
 		return true;
 	}

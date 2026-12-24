@@ -114,7 +114,8 @@ bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wl
 	if (!tile && !slides && !leaves) {
 		return false;
 	}
-	*limits = shale_monitor_box(server, shale_subspace_monitor(server, d));
+	*limits =
+	    shale_monitor_box(toplevel->server, shale_toplevel_monitor(toplevel->server, toplevel));
 	if (wlr_box_empty(limits)) {
 		return false; /* no monitor shows it */
 	}

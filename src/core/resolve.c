@@ -500,7 +500,7 @@ static const struct shale_monitor *newest_monitor(const struct shale_model *mode
 
 bool shale_window_is_guest(const struct shale_window *window,
 			   const struct shale_arrangement *arrangement) {
-	return window->subspace != 0 &&
+	return shale_window_follows(window) &&
 	       !arrangement->subspaces[shale_id_row(window->subspace)].visible;
 }
 

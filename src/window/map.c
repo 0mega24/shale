@@ -122,8 +122,7 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 	}
 	struct wlr_surface *focused =
 	    top->server->seat ? top->server->seat->keyboard_state.focused_surface : NULL;
-	shale_id owner = shale_toplevel_subspace(top);
-	bool visible = shale_subspace_shown(top->server, owner);
+	bool visible = shale_toplevel_workspace_shown(top);
 	bool acknowledged = visible && focused &&
 			    wlr_surface_get_root_surface(focused) == shale_toplevel_surface(top) &&
 			    top->scene_tree && top->scene_tree->node.enabled &&
@@ -154,7 +153,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct wlr_surface *kb = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel == top && kb &&
 	    wlr_surface_get_root_surface(kb) == shale_toplevel_surface(top) && top->scene_tree &&
-	    top->scene_tree->node.enabled && (!d || shale_subspace_shown(s, d))) {
+	    top->scene_tree->node.enabled && (!d || shale_toplevel_workspace_shown(top))) {
 		return true;
 	}
 	if (!shale_focus_toplevel(top, shale_toplevel_surface(top))) {
@@ -407,8 +406,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
 		      (shale_toplevel_is_hidden(toplevel) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
-	if (allow_focus && !unseen &&
-	    (owner == 0 || shale_subspace_shown(toplevel->server, owner)) &&
+	if (allow_focus && !unseen && (owner == 0 || shale_toplevel_workspace_shown(toplevel)) &&
 	    !shale_layer_defer_activation(toplevel)) {
 		if (toplevel->server->session_locked) {
 			shale_placement_focus_window(toplevel, false);

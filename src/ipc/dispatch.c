@@ -493,8 +493,7 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			shale_id d = shale_focused_subspace(server);
 			if (d != 0) {
 				shale_subspace_rotate_windows(&server->model, d, act->ivalue != 0);
-				shale_tree_relayout_monitor(server,
-							    shale_subspace_monitor(server, d));
+				shale_tree_relayout_subspace(server, d);
 			}
 			break;
 		}

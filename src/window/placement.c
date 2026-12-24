@@ -690,7 +690,7 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 	} else if (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
 		   (all.x != was.x ||
 		    all.y != was.y)) { /* also when the window itself is fullscreen and stays */
-		shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
+		shale_tree_relayout_subspace(server, d);
 	}
 	shale_focus_sync(server);
 }

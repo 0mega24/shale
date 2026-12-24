@@ -370,7 +370,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	shale_monitor_keep_reachable(toplevel->server, home, &box);
 	shale_placement_set_box(toplevel, box);
 	shale_toplevel_apply_outer_box(toplevel, box);
-	if (shale_subspace_shown(toplevel->server, shale_toplevel_subspace(toplevel))) {
+	if (shale_toplevel_workspace_shown(toplevel)) {
 		shale_floating_update_subspace(toplevel); /* a hidden one stays where it is */
 	}
 }
@@ -400,8 +400,7 @@ static void xwayland_surface_request_activate(struct wl_listener *listener, void
 		}
 		family = root == other;
 	}
-	shale_id owner = shale_toplevel_subspace(toplevel);
-	bool visible = shale_subspace_shown(toplevel->server, owner) && toplevel->scene_tree &&
+	bool visible = shale_toplevel_workspace_shown(toplevel) && toplevel->scene_tree &&
 		       toplevel->scene_tree->node.enabled;
 	shale_toplevel_apply_activation(toplevel,
 					shale_toplevel_find_activation(toplevel, family && visible),

@@ -20,6 +20,17 @@ bool shale_subspace_shown(const struct shale_server *server, shale_id d) {
 	       server->model.now.subspaces[shale_id_row(d)].visible;
 }
 
+bool shale_toplevel_workspace_shown(const struct shale_toplevel *toplevel) {
+	const struct shale_model *model = &toplevel->server->model;
+	const struct shale_subspace *subspace =
+	    shale_subspace_find(model, shale_toplevel_subspace(toplevel));
+	if (subspace == NULL) {
+		return false;
+	}
+	shale_id m = model->now.windows[shale_id_row(toplevel->id)].monitor;
+	return m != 0 && model->now.monitors[shale_id_row(m)].workspace == subspace->workspace;
+}
+
 shale_id shale_subspace_neighbour(struct shale_server *server, shale_id d, bool forward) {
 	shale_id m = shale_subspace_monitor(server, d);
 	shale_id next = d != 0 ? shale_subspace_next(server, m, d, forward) : 0;
@@ -148,7 +159,7 @@ static void redraw(struct shale_server *server, shale_id d) {
 	shale_for_each_part(part, server, d) {
 		shale_events_mark_window(shale_placement_window(server, part.window));
 	}
-	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
+	shale_tree_relayout_subspace(server, d);
 }
 
 bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, char *err,

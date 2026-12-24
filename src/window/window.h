@@ -487,6 +487,8 @@ shale_id shale_subspace_next(const struct shale_server *server, shale_id m, shal
 shale_id shale_focused_subspace(struct shale_server *server);
 /* A monitor shows it now, maybe beside another one. */
 bool shale_subspace_shown(const struct shale_server *server, shale_id d);
+/* The same for one window: its monitor shows its workspace, but it can be hidden or out of view. */
+bool shale_toplevel_workspace_shown(const struct shale_toplevel *toplevel);
 /* The next or the previous one of its monitor, or 0. After the last one, and after 0, comes
  * the first one that is not open yet. */
 shale_id shale_subspace_neighbour(struct shale_server *server, shale_id d, bool forward);
@@ -613,8 +615,6 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_topl
 struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server,
 						     struct shale_toplevel *toplevel,
 						     enum shale_direction dir, shale_id *empty);
-/* The window goes to the subspace that m shows, or to a new one there. When m is away, to the one
- * that waits for it. False: a tile is there now, or m is away and none waits. */
 /* On a canvas: a drop of this box, at the nearest free place. */
 bool shale_tree_drop_on_canvas(struct shale_server *server, struct shale_toplevel *toplevel,
 			       shale_id d, struct wlr_box box);
@@ -628,6 +628,8 @@ bool shale_tree_move_view(struct shale_server *server, shale_id d, struct shale_
 /* The window counts as if it stood so far from where it is, and a relayout takes it on from there.
  */
 void shale_toplevel_shift(struct shale_toplevel *toplevel, struct shale_ipoint by);
+/* The window goes to the subspace that m shows, or to a new one there. When m is away, to the one
+ * that waits for it. False: a tile is there now, or m is away and none waits. */
 bool shale_tree_drop_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
 				shale_id m);
 /* From a color of the config to one for a scene rect, which is premultiplied. Once for a color. */
@@ -661,6 +663,8 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 /* Every monitor, for a global change. A change of one node or subspace takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, shale_id m);
+/* All that a change of it can move. 0: what has no monitor. */
+void shale_tree_relayout_subspace(struct shale_server *server, shale_id d);
 /* After a floating window went from one subspace to another one: it takes its cell along, and a row
  * can have other columns then. */
 void shale_tree_relayout_rows(struct shale_server *server, shale_id from, shale_id to);

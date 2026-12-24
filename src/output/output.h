@@ -284,7 +284,8 @@ struct wlr_box shale_monitor_visible_part(struct shale_server *server, shale_id 
 					  struct wlr_box box);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box);
-shale_id shale_toplevel_monitor(struct shale_server *server, struct shale_toplevel *toplevel);
+shale_id shale_toplevel_monitor(const struct shale_server *server,
+				const struct shale_toplevel *toplevel);
 /* Where a window goes that is sent to the monitor. 0: it is blank. */
 shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m);
 /* All of it. Empty for 0, and before it has a size. */

@@ -146,7 +146,7 @@ static void cut_moving(struct shale_popup *popup, const struct shale_toplevel *t
 	popup->on_the_way = moves || (popup->on_the_way &&
 				      base->current.configure_serial != base->scheduled_serial);
 	if (popup->on_the_way) {
-		cut = shale_monitor_box(server, shale_subspace_monitor(server, d));
+		cut = shale_monitor_box(server, shale_toplevel_monitor(server, toplevel));
 		cut.x -= popup->tree->node.x;
 		cut.y -= popup->tree->node.y;
 	}

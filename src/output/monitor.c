@@ -75,10 +75,14 @@ void shale_monitor_press(struct shale_server *server, double lx, double ly) {
 	}
 }
 
-shale_id shale_toplevel_monitor(struct shale_server *server, struct shale_toplevel *toplevel) {
-	(void)server;
+shale_id shale_toplevel_monitor(const struct shale_server *server,
+				const struct shale_toplevel *toplevel) {
 	shale_id d = toplevel != NULL ? shale_toplevel_subspace(toplevel) : 0;
-	return d != 0 ? shale_subspace_monitor(server, d) : 0;
+	if (d == 0) {
+		return 0;
+	}
+	shale_id m = server->model.now.windows[shale_id_row(toplevel->id)].monitor;
+	return m != 0 ? m : shale_subspace_find_home(&server->model, d);
 }
 
 /* Insets use transformed, logical output coordinates. Invalid values are
@@ -205,13 +209,12 @@ shale_id shale_monitor_showing(struct shale_server *server, struct shale_topleve
 		return 0;
 	}
 	shale_id m = 0;
-	shale_id d = shale_toplevel_subspace(t);
 	if (shale_placement_is_scratch(t)) {
 		struct wlr_box box = t->box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (shale_subspace_shown(server, d) && !shale_toplevel_is_hidden(t) &&
+	} else if (shale_toplevel_workspace_shown(t) && !shale_toplevel_is_hidden(t) &&
 		   !shale_toplevel_is_scrolled_out(t)) {
-		m = shale_subspace_monitor(server, d);
+		m = shale_toplevel_monitor(server, t);
 	}
 	return shale_monitor_live(server, m) ? m : 0;
 }
