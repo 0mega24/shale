@@ -248,20 +248,24 @@ static bool at_home(const struct shale_toplevel *toplevel) {
 	       monitor->box.height == window->box_monitor_height;
 }
 
-/* A client that drew `got` for `asked` draws that for each length between them too. */
+/* A client that drew `got` for `asked` draws that for each length between them too. One that drew
+ * more than it was asked for cannot be smaller. */
 static int drawn_length(int asked, int got, int length) {
-	bool between =
-	    asked < got ? length >= asked && length <= got : length >= got && length <= asked;
-	return between ? got : length;
+	bool same = asked < got ? length <= got : length >= got && length <= asked;
+	return same ? got : length;
 }
 
 /* A terminal draws a little less than what it is asked for. */
 static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr_box box) {
 	int borders = 2 * shale_toplevel_border_width(toplevel);
 	const struct shale_isize asked = toplevel->rounded.asked, got = toplevel->rounded.got;
-	return (struct shale_isize){
-	    drawn_length(asked.width, got.width, box.width - borders) + borders,
-	    drawn_length(asked.height, got.height, box.height - borders) + borders};
+	int width = drawn_length(asked.width, got.width, box.width - borders);
+	int height = drawn_length(asked.height, got.height, box.height - borders);
+	if (toplevel->xdg_toplevel != NULL) {
+		width = max_int(width, toplevel->xdg_toplevel->current.min_width);
+		height = max_int(height, toplevel->xdg_toplevel->current.min_height);
+	}
+	return (struct shale_isize){width + borders, height + borders};
 }
 
 void shale_placement_learn_drawn(struct shale_toplevel *toplevel, struct shale_isize drawn) {

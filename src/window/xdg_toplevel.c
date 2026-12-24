@@ -48,11 +48,11 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel,
 	toplevel->last_synced_content_w = current.width;
 	toplevel->last_synced_content_h = current.height;
 	const struct shale_isize asked = toplevel->answer.asked;
-	bool smaller = current.width <= asked.width && current.height <= asked.height;
-	if (!changed && !(answers && smaller)) {
+	answers = answers && asked.width > 0 && asked.height > 0; /* else it chose */
+	if (!changed && !answers) {
 		return;
 	}
-	if (answers && asked.width > 0 && asked.height > 0) { /* else it chose */
+	if (answers) {
 		shale_placement_learn_drawn(toplevel, current);
 		const struct wlr_box given =
 		    shale_floating_keep_reachable(toplevel, toplevel->given);

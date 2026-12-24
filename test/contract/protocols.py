@@ -295,7 +295,16 @@ WINDOWS = [
      'a.attach n 0 0; a.damage 0 0 680 432; a.commit; box a 330 144 680 432; node a -t fullscreen; node a -t floating; box a 330 144 680 432'),
     ('a client that always draws the same', 'node a -t floating; buffer s 200 100; a.attach s 0 0; a.damage 0 0 200 100; a.commit; '
      'box a 540 310 200 100; drop; node a -z right 300 0; expect a.top.configure 500 100 *; a.commit; settle; box a 540 310 200 100; '
-     'node a -z right -300 0; a.commit; node a -v 100 0; node a -t tiled; box a 0 0 1280 720; node a -t floating; a.commit; box a 640 310 200 100'),
+     'node a -z right -300 0; a.commit; node a -v 100 0; node a -t tiled; box a 0 0 1280 720; node a -t floating; a.commit; box a 640 310 200 100; drop; '
+     'node a -z right -37 0; expect a.top.configure 163 100 *; a.commit; settle; box a 640 310 200 100'),
+    ('a client that cannot be so small: the box is not smaller than its picture, also in small steps', 'node a -t floating; buffer o 640 432; '
+     'buffer m 300 432; a.attach o 0 0; a.damage 0 0 640 432; a.commit; box a 320 144 640 432; drop; node a -z right -340 0; expect a.top.configure 300 432 *; a.attach m 0 0; a.damage 0 0 300 432; a.commit; '
+     'box a 320 144 300 432; ' + ''.join(f'node a -z right -20 0; expect a.top.configure {ask} 432 *; a.commit; settle; box a 320 144 300 432; '
+                                         for ask in (280, 260, 240)) +
+     'a.top.set_min_size 300 200; a.commit; node a -z bottom 0 -300; expect a.top.configure * 132 *; settle; box a 320 144 300 200'),
+    ('one that only shows its old picture first can be smaller', 'node a -t floating; buffer o 640 432; buffer m 300 432; a.attach o 0 0; a.damage 0 0 640 432; a.commit; '
+     'box a 320 144 640 432; drop; node a -z right -340 0; expect a.top.configure 300 432 *; a.commit; settle; a.attach m 0 0; a.damage 0 0 300 432; a.commit; box a 320 144 300 432; '
+     'node a -z right -50 0; settle; box a 320 144 250 432'),
     ('a tile that floated before floats there again, also after a visit to a smaller monitor', 'node a -t floating; node a -v 100 40; '
      'node a -z right -80 0; box a 420 184 560 432; node a -t tiled; box a 0 0 1280 720; node a -t floating; box a 420 184 560 432; '
      'ipc monitor HEADLESS-2 --mode 640x360; node a -t tiled; node a -m HEADLESS-2; node a -t floating; box a 1350 0 560 360; '
