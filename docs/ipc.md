@@ -233,6 +233,10 @@ one for its type, then the global one; the device does not have to be connected.
 | `--unbind` | `COMBO` | remove a binding |
 | `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a repeat of its own has `repeat_delay_ms` and `repeat_interval_ms` too |
 
+**A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
+the key has done its work before the next one. The output is dropped and an error is in the log. With anything in it for a
+shell (a quote, `$`, `|`, `;`, `*`, ...), and for `watch` or an option such as `--version`, the command is a process.
+
 **Chains and tables.** A bind has up to eight chords. `;` between them makes a chain that runs once, and `:` a
 key table that stays until Escape:
 

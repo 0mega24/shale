@@ -187,8 +187,7 @@ shadow 20 in `#0000007F` without offset, blur of 3 passes and radius 5, noise 0.
 
 - `blur.tiled_backdrop` is `wallpaper` in shale, as swayfx always does for tiles. `blur.strength` has no key in swayfx and is full.
 - `shadows_on_csd` of swayfx is on, because it takes our client for one that draws its own frame. Shale has no such key.
-- A bind of shale runs a command in a new process or a Lua function inside; sway knows only the second kind. The row `key to focus`
-  is a Lua function, and the default config of shale has the slower kind, which has a row of its own.
+- A bind of shale is a Lua function (the row `key to focus`) or a command (the row with `shalec`); sway has only commands of its own.
 - The Overview and Lua: sway has neither.
 - At scale 1 sway takes the nearest pixel of a window, shale always a linear mix. In software that is a third more work for each
   pixel, and with `scale_filter linear` sway takes as long as shale. A GPU should do both in the same time.
