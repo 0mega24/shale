@@ -153,6 +153,10 @@ void fx_node_opaque(struct wlr_scene_node *node, int x, int y, pixman_region32_t
 struct wlr_renderer *fx_renderer_create(struct wlr_backend *backend);
 /* The GLES2 renderer of wlroots inside it, or NULL. */
 struct wlr_renderer *fx_get_renderer(struct wlr_renderer *renderer);
+/* Draws a texture of the size of the frame, turned clockwise around its middle, and black beside
+ * it. False: this pass has no shaders of ours. */
+bool fx_pass_add_turned(struct wlr_render_pass *pass, struct wlr_texture *texture,
+			const pixman_region32_t *clip, double degrees);
 
 struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, double ly,
 					double *nx, double *ny);

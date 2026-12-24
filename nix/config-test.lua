@@ -5,6 +5,7 @@ rule("firefox:*:*", {
 })
 rule("mpv", {
   ["blur_xray"] = "auto",
+  ["capture"] = "block",
   ["position"] = "-20,100%",
   ["size"] = "640x50%",
   ["state"] = "floating"

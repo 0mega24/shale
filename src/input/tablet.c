@@ -177,6 +177,16 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	}
 	wlr_cursor_map_input_to_output(s->cursor, &t->tablet->wlr_tablet->base, mapped);
 	wlr_cursor_warp_absolute(s->cursor, &t->tablet->wlr_tablet->base, x, y);
+	/* A straight line of the hand is one on the glass. */
+	const struct shale_output *output =
+	    shale_monitor_output(s, shale_monitor_at(s, s->cursor->x, s->cursor->y));
+	if (output != NULL && output->tilt != 0) {
+		struct wlr_box box = shale_monitor_box(s, output->monitor);
+		struct shale_dpoint at = {s->cursor->x - box.x, s->cursor->y - box.y};
+		shale_tilt_point(output, &at);
+		wlr_cursor_warp_closest(s->cursor, NULL, box.x + fmax(0, fmin(at.x, box.width - 1)),
+					box.y + fmax(0, fmin(at.y, box.height - 1)));
+	}
 	/* shortcut: a pen display needs shale_zoom_point here, but nothing tells it from a tablet
 	 * without a monitor. A setting when somebody has one. */
 	shale_zoom_follow(s);

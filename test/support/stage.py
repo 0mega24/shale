@@ -183,7 +183,43 @@ class Stage(Session):
         x, y, w, h = ((round(n * scale)) for n in (x - box['x'], y - box['y'], w, h))
         width, height = round(box['width'] * scale), round(box['height'] * scale)
         return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
-                '270': (height - y - h, x, h, w)}[found['transform']]
+                '270': (height - y - h, x, h, w), 'flipped-90': (y, x, h, w)}[found['transform']]
+
+    def tap(self, x, y, monitor='HEADLESS-1'):
+        """A finger on a pixel of the glass, given in the layout as if nothing was larger."""
+        found = next(m for m in self.state().monitors.values() if m['connector'] == monitor)
+        width, height = (round(found['box'][k] * found['scale']) for k in ('width', 'height'))
+        if found['transform'].endswith(('90', '270')):
+            width, height = height, width
+        px, py, *_ = self.in_buffer(monitor, x, y, 0, 0)
+        self.fake('panel', monitor)
+        self.fake('touch down', 1, (px + (.5 if px < width else -.5)) / width, (py + (.5 if py < height else -.5)) / height)
+        self.fake('touch up', 1)
+
+    def reached(self, name):
+        """Where the last finger reached the window, or None."""
+        self.settle()
+        downs = [event.split() for event in self.named[name].events if event.startswith('down')]
+        self.forget()
+        return (float(downs[-1][-2]), float(downs[-1][-1])) if downs else None
+
+    def watch_glass(self):
+        """Before the start, for shown()."""
+        if FAKES:
+            self.env['LD_PRELOAD'] += ':' + os.environ['MONITOR_MEMORY_SO']
+            self.env['MONITOR_MEMORY'] = str(self.path)
+
+    def shown(self, monitor, x, y, w, h):
+        """The color on the monitor itself."""
+        path, *numbers = (self.path/monitor).read_text().split()
+        offset, stride, _, _ = map(int, numbers)
+        try:
+            with open(path, 'rb') as memory:
+                rows = [os.pread(memory.fileno(), w * 4, offset + row * stride + x * 4) for row in range(y, y + h)]
+        except OSError:
+            return 'gone'
+        colors = {row[i:i + 3][::-1].hex() for row in rows for i in range(0, w * 4, 4)}
+        return colors.pop() if len(colors) == 1 else 'mixed'
 
     def focused(self):
         return next((name for name, w in self.windows().items() if w['focused']), None)

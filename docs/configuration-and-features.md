@@ -170,7 +170,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
 | `zoom.max` | At once: a monitor with a higher level goes down to it |
 | `zoom.duration_ms`, `zoom.curve` | Next new level; a move that runs goes on with its old values |
-| `zoom.follow`, `zoom.smoothing` | At once |
+| `zoom.follow`, `zoom.smoothing`, `tilt` | At once |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run |
@@ -529,6 +529,7 @@ Ranges are still applied by the consumer through clamping.
 | `underscan.right` | integer px | `0` | Right output inset |
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
 | `underscan.left` | integer px | `0` | Left output inset |
+| `tilt` | number | `0` | Turns the picture of a monitor clockwise, -5 to 5 degrees |
 | `window_gap` | integer px | `0` | Outer edge gap |
 | `window_gap_inner` | integer px | `0` | Total gap across a sibling split fence |
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
@@ -768,3 +769,24 @@ end
 Try one edge live with `shalec config -m crt underscan.left 48`. Windows, also maximized and fullscreen ones, and layer
 surfaces stay inside. The pointer and the lock use the whole monitor. The picture is not scaled.
 The [event stream](stream.md#objects) has the inner area of a monitor as `area`.
+
+## Tilt
+
+`tilt` turns the whole picture of a monitor a little, for a tube that stands crooked: from -5 to 5 degrees, clockwise as
+you look at it, in steps as small as 0.1. It is for a monitor, not for a workspace.
+
+```lua
+config_for("Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000", "tilt", -1.5)
+```
+
+Find the angle live with `shalec config -m crt tilt -1.5`.
+
+- The picture keeps its size. What the turn moves over the edge of the glass is lost there, and the other corners are
+  black. `underscan.*` keeps the windows out of both: at 5 degrees and 1280x720 that takes 40 pixels at the sides and 70
+  at the top and the bottom.
+- The cursor is part of the picture, so clicks reach what it points at. Touches and a pen reach what the glass shows.
+- Text gets a little softer. The lock is turned too.
+- A screenshot, a recording and a mirror of the monitor are straight, and always have the cursor in them. A monitor
+  that is a mirror itself is not turned.
+- At 0 it costs nothing. At any other angle each frame has one more pass on the GPU. A fullscreen game goes through
+  it too, so it is not scanned out, and `render.allow_tearing` does nothing there.

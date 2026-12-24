@@ -116,7 +116,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	shale_session_lock_output_finish(output);
 	shale_mirror_output_finish(output);
 	shale_private_output_finish(output);
-	wlr_swapchain_destroy(output->zoom_swapchain);
+	shale_last_pass_finish(output);
 
 	if (output->monitor != 0 &&
 	    shale_monitor_output(output->server, output->monitor) == output) {
@@ -221,7 +221,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	wl_list_insert(&server->outputs, &output->link);
 	shale_session_lock_output_init(output);
-	shale_mirror_output_init(output); /* it shows the frame, so it comes first */
+	shale_last_pass_init(output); /* the others get its straight picture, so it comes first */
+	shale_mirror_output_init(output); /* it shows the frame, so it comes before private.c */
 	shale_private_output_init(output);
 
 	struct wlr_output_layout_output *l_output =
@@ -231,6 +232,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_attach_output(server, output, wlr_output->name, rect);
+	shale_tilt_configure(output);
 	char profile_err[256];
 	if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
 					 sizeof(profile_err))) {

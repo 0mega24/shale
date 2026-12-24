@@ -20,25 +20,6 @@ class Glass(Stage):
             self.ipc('config', f'zoom.{name}', str(value))
         self.ipc('monitor', monitor, '--zoom', str(level))
 
-    def tap(self, x, y, monitor=MONITOR):
-        """A finger on a pixel of the glass, given in the layout as if nothing was larger."""
-        found = next(m for m in self.state().monitors.values() if m['connector'] == monitor)
-        width, height = (round(found['box'][k] * found['scale']) for k in ('width', 'height'))
-        if found['transform'] in ('90', '270'):
-            width, height = height, width
-        px, py, *_ = self.in_buffer(monitor, x, y, 0, 0)
-        self.fake('panel', monitor)
-        self.fake('touch down', 1, (px + (.5 if px < width else -.5)) / width, (py + (.5 if py < height else -.5)) / height)
-        self.fake('touch up', 1)
-
-    def reached(self, name):
-        """Where the last finger reached the window, or None."""
-        self.settle()
-        downs = [event.split() for event in self.named[name].events if event.startswith('down')]
-        self.forget()
-        return (float(downs[-1][-2]), float(downs[-1][-1])) if downs else None
-
-
     def level(self):
         """How much larger the picture is now, by a finger 400 pixels from the pointer at 10, 10 in the window a."""
         x, y = self.at('a', 10, 10)

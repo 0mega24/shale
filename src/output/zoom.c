@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The zoom: a monitor shows a part of itself larger, and the part follows the pointer. The scene is
- * drawn as always, into a picture of our own, and a crop of it fills the frame. The cursor is part
- * of the picture, so it stays at the place that it points at. */
+ * drawn as always, and the last pass (last_pass.c) fills the frame with a crop of it. */
 #include <math.h>
 #include <string.h>
 #include <wlr/interfaces/wlr_output.h>
-#include <wlr/render/pass.h>
-#include <wlr/render/swapchain.h>
-#include <wlr/render/wlr_renderer.h>
-#include <wlr/render/wlr_texture.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/util/region.h>
 #include <wlr/util/transform.h>
@@ -142,11 +137,9 @@ static bool glide(struct shale_output *output, int smoothing, uint32_t ms) {
 
 /* Shows this level. What is under the pointer stays there. */
 static void show_level(struct shale_output *output, double level) {
-	struct wlr_output *wo = output->wlr_output;
 	if (level == output->zoom) {
 		return;
 	}
-	bool was_on = output->zoom > 1, on = level > 1;
 	struct wlr_fbox old = view_of(output);
 	struct shale_dpoint at;
 	if (!pointer_on(output, &at)) {
@@ -155,18 +148,12 @@ static void show_level(struct shale_output *output, double level) {
 	output->zoom_x.at = at.x - (at.x - old.x) * output->zoom / level;
 	output->zoom_y.at = at.y - (at.y - old.y) * output->zoom / level;
 	output->zoom = level;
-	if (was_on != on) {
-		wlr_output_lock_attach_render(wo, on); /* a window on the monitor has no crop */
-		wlr_output_lock_software_cursors(wo, on);
-	}
-	if (!on) {
-		wlr_swapchain_destroy(output->zoom_swapchain);
-		output->zoom_swapchain = NULL;
+	if (level <= 1) {
 		output->zoom_x.speed = output->zoom_y.speed = 0;
 		/* The buffers of the monitor have the large picture. */
 		shale_output_redraw(output);
 	}
-	wlr_output_update_needs_frame(wo);
+	shale_last_pass_update(output);
 }
 
 static bool step_output(struct shale_output *output, uint32_t now) {
@@ -275,73 +262,4 @@ void shale_zoom_region(struct shale_output *output, pixman_region32_t *region) {
 				  -(int)floor(crop.y * output->zoom));
 	/* The filter carries a pixel half its size further, and one more for the rounding. */
 	wlr_region_expand(region, region, (int)ceil(output->zoom / 2) + 1);
-}
-
-/* Draws the crop of the picture in the state, and gives the state that instead. */
-static bool enlarge(struct shale_output *output, struct wlr_output_state *state) {
-	struct wlr_output *wo = output->wlr_output;
-	struct wlr_scene_output *so = output->scene_output;
-	struct wlr_drm_syncobj_timeline *timeline = so->WLR_PRIVATE.in_timeline;
-	struct wlr_buffer *frame = wlr_swapchain_acquire(wo->swapchain);
-	struct wlr_texture *texture = wlr_texture_from_buffer(wo->renderer, state->buffer);
-	struct wlr_render_pass *pass = NULL;
-	if (frame != NULL && texture != NULL) {
-		struct wlr_buffer_pass_options options = {.signal_timeline = timeline};
-		if (timeline != NULL) {
-			options.signal_point = ++so->WLR_PRIVATE.in_point;
-		}
-		pass = wlr_renderer_begin_buffer_pass(wo->renderer, frame, &options);
-	}
-	bool ok = false;
-	if (pass != NULL) {
-		wlr_render_pass_add_texture(pass,
-					    &(struct wlr_render_texture_options){
-						.texture = texture,
-						.src_box = shale_zoom_crop(output),
-						.dst_box = {0, 0, frame->width, frame->height},
-						.filter_mode = WLR_SCALE_FILTER_BILINEAR,
-						.blend_mode = WLR_RENDER_BLEND_MODE_NONE,
-					    });
-		ok = wlr_render_pass_submit(pass);
-	}
-	if (ok) {
-		pixman_region32_t whole;
-		pixman_region32_init_rect(&whole, 0, 0, (unsigned)frame->width,
-					  (unsigned)frame->height);
-		wlr_output_state_set_buffer(state, frame);
-		wlr_output_state_set_damage(state, &whole);
-		pixman_region32_fini(&whole);
-		if (timeline != NULL) {
-			wlr_output_state_set_wait_timeline(state, timeline,
-							   so->WLR_PRIVATE.in_point);
-		}
-	}
-	if (texture != NULL) {
-		wlr_texture_destroy(texture);
-	}
-	if (frame != NULL) {
-		wlr_buffer_unlock(frame);
-	}
-	return ok;
-}
-
-bool shale_zoom_commit(struct shale_output *output) {
-	struct wlr_output *wo = output->wlr_output;
-	if (!wlr_scene_output_needs_frame(output->scene_output)) {
-		return true;
-	}
-	struct wlr_output_state state;
-	wlr_output_state_init(&state);
-	bool ok =
-	    wlr_output_configure_primary_swapchain(wo, &state, &wo->swapchain) &&
-	    shale_output_match_swapchain(wo, &output->zoom_swapchain, wo->width, wo->height) &&
-	    wlr_scene_output_build_state(
-		output->scene_output, &state,
-		&(struct wlr_scene_output_state_options){.swapchain = output->zoom_swapchain}) &&
-	    enlarge(output, &state);
-	output->zoom_frame = true;
-	ok = ok && shale_vrr_commit(output, &state);
-	output->zoom_frame = false;
-	wlr_output_state_finish(&state);
-	return ok;
 }

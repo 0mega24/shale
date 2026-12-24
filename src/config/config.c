@@ -68,6 +68,7 @@ static const struct default_kv defaults[] = {
     {"underscan.right", "0", CONFIG_INT},
     {"underscan.bottom", "0", CONFIG_INT},
     {"underscan.left", "0", CONFIG_INT},
+    {"tilt", "0", CONFIG_DOUBLE},
     {"window_gap", "0", CONFIG_INT},
     {"window_gap_inner", "0", CONFIG_INT},
     {"split_ratio", "0.5", CONFIG_DOUBLE},
@@ -174,6 +175,7 @@ static const struct number_range {
     {"shadow.offset_y", -10000, 10000},
     {"preview.max_fps", 1, 1000},
     {"zoom.max", 1, 8},
+    {"tilt", -5, 5},
     {"zoom.duration_ms", 0, 10000},
     {"zoom.smoothing", 0, 10000},
 };
@@ -637,6 +639,12 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	}
 	if (key == NULL || strncmp(key, "underscan.", 10) == 0) {
 		shale_layer_configure_all(server);
+	}
+	if (key == NULL || strcmp(key, "tilt") == 0) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			shale_tilt_configure(output);
+		}
 	}
 	if (key != NULL && strcmp(key, "monitor.primary") == 0) {
 		shale_placement_update(server); /* a reload does it itself */
