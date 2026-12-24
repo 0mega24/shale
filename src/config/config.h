@@ -159,5 +159,7 @@ int shale_lua_check(const char *path);
 bool shale_lua_output_config(const struct shale_output *output, struct shale_output_config *config);
 /* The name and the settings that the config has for the monitor of the output, new or back. */
 void shale_lua_output_bound(struct shale_output *output);
+/* Whether init.lua turns this setting on for all or for any monitor, also one that is not there. */
+bool shale_lua_turns_on(const struct shale_server *server, const char *key);
 
 #endif /* SHALE_CONFIG_CONFIG_H */

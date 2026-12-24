@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The last pass of a monitor. The zoom shows a part of the picture larger, and the tilt turns all
- * of it a little, for a tube that stands crooked. The scene is drawn as always, into a picture of
- * our own, and that one fills the frame. The cursor is part of the picture, so it stays at the
- * place that it points at. A client that takes a picture and a mirror get the one before the turn.
- */
+/* The last pass of a monitor. The zoom shows a part of the picture larger, the tilt turns all of
+ * it a little, for a tube that stands crooked, and HDR makes another signal of it (hdr.c). The
+ * scene is drawn as always, into a picture of our own, and that one fills the frame. The cursor is
+ * part of the picture, so it stays at the place that it points at. A client that takes a picture
+ * and a mirror get the one before the turn and before HDR. */
 #include <math.h>
 #include <stdlib.h>
 #include <wlr/interfaces/wlr_output.h>
@@ -17,19 +17,29 @@
 
 void shale_last_pass_update(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
-	bool on = output->zoom > 1 || output->tilt != 0;
+	bool holds = output->zoom > 1 || output->tilt != 0 ||
+		     (output->hdr && (!output->hdr_bits || shale_hdr_night_light(output) != NULL));
+	/* The frame that leaves HDR is one of the last pass too. */
+	bool on = holds || output->hdr || wo->image_description != NULL;
 	if (on != output->last_pass) {
 		output->last_pass = on;
-		wlr_output_lock_attach_render(wo, on); /* no window goes around the pass */
 		wlr_output_lock_software_cursors(wo, on);
+	}
+	if (holds != output->last_pass_holds) {
+		output->last_pass_holds = holds;
+		wlr_output_lock_attach_render(wo, holds); /* no window goes around the pass */
 	}
 	if (!on) {
 		wlr_swapchain_destroy(output->last_pass_swapchain);
 		output->last_pass_swapchain = NULL;
 	}
-	if (output->zoom <= 1 || output->tilt == 0) {
+	if (output->zoom <= 1 || (output->tilt == 0 && !output->hdr)) {
 		wlr_swapchain_destroy(output->straight_swapchain);
 		output->straight_swapchain = NULL;
+	}
+	if (!output->hdr) {
+		wlr_swapchain_destroy(output->hdr_swapchain);
+		output->hdr_swapchain = NULL;
 	}
 	wlr_output_update_needs_frame(wo);
 }
@@ -110,7 +120,7 @@ static void turn_region(pixman_region32_t *turned, const pixman_region32_t *regi
 }
 
 static bool draw(struct shale_output *output, const struct wlr_output_state *state,
-		 struct wlr_buffer *frame, uint64_t point, const pixman_region32_t *turned) {
+		 struct wlr_buffer *frame, uint64_t point, const pixman_region32_t *finished) {
 	struct wlr_output *wo = output->wlr_output;
 	struct wlr_texture *texture = wlr_texture_from_buffer(wo->renderer, state->buffer);
 	if (texture == NULL) {
@@ -124,25 +134,27 @@ static bool draw(struct shale_output *output, const struct wlr_output_state *sta
 	    wlr_renderer_begin_buffer_pass(wo->renderer, frame, &options);
 	/* Without our shaders the picture stays straight. */
 	if (pass != NULL &&
-	    (turned == NULL || !fx_pass_add_turned(pass, texture, turned, buffer_tilt(output)))) {
+	    (finished == NULL ||
+	     !fx_pass_add_finished(pass, texture, finished, buffer_tilt(output), output->hdr,
+				   output->hdr ? shale_hdr_night_light(output) : NULL))) {
 		wlr_render_pass_add_texture(
-		    pass,
-		    &(struct wlr_render_texture_options){
-			.texture = texture,
-			.src_box = turned == NULL ? shale_zoom_crop(output) : (struct wlr_fbox){0},
-			.dst_box = {0, 0, frame->width, frame->height},
-			.filter_mode = WLR_SCALE_FILTER_BILINEAR,
-			.blend_mode = WLR_RENDER_BLEND_MODE_NONE,
-		    });
+		    pass, &(struct wlr_render_texture_options){
+			      .texture = texture,
+			      .src_box =
+				  finished == NULL ? shale_zoom_crop(output) : (struct wlr_fbox){0},
+			      .dst_box = {0, 0, frame->width, frame->height},
+			      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
+			      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+			  });
 	}
 	bool ok = pass != NULL && wlr_render_pass_submit(pass);
 	wlr_texture_destroy(texture);
 	return ok;
 }
 
-/* Draws the picture in the state larger or turned, and gives the state that instead. */
+/* Draws the picture in the state larger, or turned and as HDR, and gives the state that instead. */
 static bool redraw(struct shale_output *output, struct wlr_output_state *state,
-		   struct wlr_swapchain *target, bool turns) {
+		   struct wlr_swapchain *target, bool finishes) {
 	struct wlr_scene_output *so = output->scene_output;
 	struct wlr_buffer *frame = wlr_swapchain_acquire(target);
 	if (frame == NULL) {
@@ -151,8 +163,12 @@ static bool redraw(struct shale_output *output, struct wlr_output_state *state,
 	pixman_region32_t changed, stale;
 	pixman_region32_init(&changed);
 	pixman_region32_init(&stale);
-	if (turns) {
-		turn_region(&changed, &state->damage, frame, buffer_tilt(output));
+	if (finishes) {
+		if (output->tilt != 0) {
+			turn_region(&changed, &state->damage, frame, buffer_tilt(output));
+		} else {
+			pixman_region32_copy(&changed, &state->damage);
+		}
 		wlr_damage_ring_add(&output->tilt_ring, &changed);
 		wlr_damage_ring_rotate_buffer(&output->tilt_ring, frame, &stale);
 	} else {
@@ -172,14 +188,14 @@ static bool redraw(struct shale_output *output, struct wlr_output_state *state,
 	}
 	struct wlr_drm_syncobj_timeline *timeline = so->WLR_PRIVATE.in_timeline;
 	uint64_t point = timeline != NULL ? ++so->WLR_PRIVATE.in_point : 0;
-	bool ok = draw(output, state, frame, point, turns ? &stale : NULL);
+	bool ok = draw(output, state, frame, point, finishes ? &stale : NULL);
 	if (ok) {
 		wlr_output_state_set_buffer(state, frame);
 		wlr_output_state_set_damage(state, &changed);
 		if (timeline != NULL) {
 			wlr_output_state_set_wait_timeline(state, timeline, point);
 		}
-	} else if (turns) {
+	} else if (finishes) {
 		wlr_damage_ring_add_whole(&output->tilt_ring);
 	}
 	pixman_region32_fini(&changed);
@@ -188,22 +204,67 @@ static bool redraw(struct shale_output *output, struct wlr_output_state *state,
 	return ok;
 }
 
+/* A client that takes pictures gets them in the format that it was told, in 8 bit, and light above
+ * white is cut there. */
+static void copy_for_capture(struct shale_output *output) {
+	struct wlr_output *wo = output->wlr_output;
+	if (!wlr_output_configure_primary_swapchain(wo, NULL, &wo->swapchain)) {
+		return;
+	}
+	struct wlr_buffer *copy = wlr_swapchain_acquire(wo->swapchain);
+	struct wlr_texture *texture = wlr_texture_from_buffer(wo->renderer, output->straight);
+	struct wlr_render_pass *pass =
+	    copy != NULL && texture != NULL
+		? wlr_renderer_begin_buffer_pass(wo->renderer, copy, NULL)
+		: NULL;
+	bool ok = false;
+	if (pass != NULL) {
+		wlr_render_pass_add_texture(pass, &(struct wlr_render_texture_options){
+						      .texture = texture,
+						      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+						  });
+		ok = wlr_render_pass_submit(pass);
+	}
+	if (texture != NULL) {
+		wlr_texture_destroy(texture);
+	}
+	if (ok) {
+		wlr_buffer_unlock(output->straight);
+		output->straight = copy;
+	} else if (copy != NULL) {
+		wlr_buffer_unlock(copy);
+	}
+}
+
 bool shale_last_pass_commit(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
 	if (!wlr_scene_output_needs_frame(output->scene_output)) {
 		return true;
 	}
-	bool zooms = output->zoom > 1, turns = output->tilt != 0;
-	struct wlr_swapchain **larger = turns ? &output->straight_swapchain : &wo->swapchain;
+	/* In HDR the scene must not give the table of a night light to the kernel. */
+	bool *new_table = &output->scene_output->WLR_PRIVATE.gamma_lut_changed;
+	bool recolors = output->hdr && *new_table;
+	if (recolors) {
+		*new_table = false;
+		shale_last_pass_update(output);
+	}
+	bool zooms = output->zoom > 1, finishes = output->tilt != 0 || output->hdr;
+	const struct wlr_drm_format *format = output->hdr ? fx_light_format(wo->renderer) : NULL;
+	struct wlr_swapchain **larger = finishes ? &output->straight_swapchain : &wo->swapchain;
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
 	output->zoom_frame = zooms;
+	fx_white = output->hdr ? (float)output->sdr_brightness : FX_WHITE;
+	bool switches = shale_hdr_switch(output, &state);
+	bool can =
+	    (output->hdr ? format != NULL && shale_hdr_make_buffers(output, &state)
+			 : wlr_output_configure_primary_swapchain(wo, &state, &wo->swapchain)) &&
+	    shale_output_match_swapchain(wo, &output->last_pass_swapchain, wo->width, wo->height,
+					 format);
 	bool ok =
-	    wlr_output_configure_primary_swapchain(wo, &state, &wo->swapchain) &&
-	    shale_output_match_swapchain(wo, &output->last_pass_swapchain, wo->width, wo->height) &&
-	    wlr_scene_output_build_state(
-		output->scene_output, &state,
-		&(struct wlr_scene_output_state_options){.swapchain = output->last_pass_swapchain});
+	    can && wlr_scene_output_build_state(output->scene_output, &state,
+						&(struct wlr_scene_output_state_options){
+						    .swapchain = output->last_pass_swapchain});
 	/* The scene takes the damage of a commit from what waits for one, and with the zoom that
 	 * has other places. */
 	pixman_region32_t *waits = &output->scene_output->WLR_PRIVATE.pending_commit_damage, before;
@@ -213,20 +274,38 @@ bool shale_last_pass_commit(struct shale_output *output) {
 		pixman_region32_subtract(waits, waits, &state.damage);
 		pixman_region32_copy(&output->zoom_damage, &state.damage);
 	}
+	/* A window with the signal of the monitor can be the frame as it is. */
+	bool drawn = ok && wlr_swapchain_has_buffer(output->last_pass_swapchain, state.buffer);
 	if (zooms) {
 		ok = ok &&
-		     (!turns || shale_output_match_swapchain(wo, larger, wo->width, wo->height)) &&
+		     (!finishes ||
+		      shale_output_match_swapchain(wo, larger, wo->width, wo->height, format)) &&
 		     redraw(output, &state, *larger, false);
 	}
-	if (ok && turns) {
+	if (ok && finishes && !drawn) {
+		wlr_damage_ring_add_whole(&output->tilt_ring);
+	} else if (ok && finishes) {
 		output->straight = wlr_buffer_lock(state.buffer);
 		pixman_region32_copy(&output->straight_damage, &state.damage);
-		ok = redraw(output, &state, wo->swapchain, true);
+		if (recolors) {
+			pixman_region32_union_rect(&state.damage, &state.damage, 0, 0,
+						   (unsigned)wo->width, (unsigned)wo->height);
+		}
+		if (output->hdr && shale_output_is_captured(output)) {
+			copy_for_capture(output);
+		}
+		ok = redraw(output, &state, output->hdr ? output->hdr_swapchain : wo->swapchain,
+			    true);
 	}
+	/* wlroots takes the bits of the cable from the buffer of a change like this one. */
+	bool widens = output->hdr && !output->hdr_bits;
+	state.allow_reconfiguration |= widens;
 	ok = ok && shale_vrr_commit(output, &state);
 	output->zoom_frame = false;
+	fx_white = FX_WHITE;
 	if (!ok) {
 		pixman_region32_union(waits, waits, &before);
+		*new_table |= recolors;
 	} else if (zooms) {
 		output->zoom_shown = shale_zoom_crop(output);
 	}
@@ -234,6 +313,12 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	wlr_buffer_unlock(output->straight);
 	output->straight = NULL;
 	wlr_output_state_finish(&state);
+	/* The kernel can be busy for a moment: that is no refusal. */
+	if (!ok && output->hdr && (!can || (switches && output->commit_failures > 1))) {
+		shale_hdr_refuse(output);
+	} else if (ok && (switches || widens)) {
+		shale_last_pass_update(output);
+	}
 	return ok;
 }
 
@@ -241,6 +326,15 @@ bool shale_last_pass_commit(struct shale_output *output) {
 static void handle_commit(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, last_pass_commit);
 	struct wlr_output_event_commit *event = data;
+	if (event->state->allow_reconfiguration) {
+		output->hdr_bits =
+		    (event->state->committed & WLR_OUTPUT_STATE_BUFFER) &&
+		    output->hdr_swapchain != NULL &&
+		    wlr_swapchain_has_buffer(output->hdr_swapchain, event->state->buffer);
+		if (output->hdr && !output->hdr_bits) {
+			shale_last_pass_update(output); /* the next frame has to be ours */
+		}
+	}
 	if (output->straight != NULL) {
 		output->straight_state = *event->state;
 		output->straight_state.buffer = output->straight;
@@ -261,6 +355,7 @@ void shale_last_pass_finish(struct shale_output *output) {
 	wl_list_remove(&output->last_pass_commit.link);
 	wlr_swapchain_destroy(output->last_pass_swapchain);
 	wlr_swapchain_destroy(output->straight_swapchain);
+	wlr_swapchain_destroy(output->hdr_swapchain);
 	wlr_damage_ring_finish(&output->tilt_ring);
 	pixman_region32_fini(&output->straight_damage);
 	pixman_region32_fini(&output->zoom_damage);

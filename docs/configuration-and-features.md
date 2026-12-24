@@ -174,6 +174,8 @@ goes to its default in the same way. A line that is the same as before does noth
 | `zoom.max` | At once: a monitor with a higher level goes down to it |
 | `zoom.duration_ms`, `zoom.curve` | Next new level; a move that runs goes on with its old values |
 | `zoom.follow`, `zoom.smoothing`, `tilt` | At once |
+| `hdr` | At once for the monitor; programs see the first one only after the next start of shale |
+| `sdr_brightness` | At once |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | A new or changed command runs at once; the others do not run again |
@@ -629,6 +631,8 @@ Ranges are still applied by the consumer through clamping.
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
 | `underscan.left` | integer px | `0` | Left output inset |
 | `tilt` | number | `0` | Turns the picture of a monitor clockwise, -5 to 5 degrees |
+| `hdr` | boolean | `false` | Drives a monitor in HDR, if it can |
+| `sdr_brightness` | number | `203` | Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own |
 | `window_gap` | integer px | `0` | Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner` |
 | `window_gap_inner` | integer px | `0` | Total gap across a sibling split fence |
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
@@ -922,3 +926,25 @@ Find the angle live with `shalec config -m crt tilt -1.5`.
   that is a mirror itself is not turned.
 - At 0 it costs nothing. At any other angle each frame has one more pass on the GPU. A fullscreen game goes through
   it too, so it is not scanned out, and `render.allow_tearing` does nothing there.
+
+## HDR
+
+`hdr` drives a monitor in HDR: PQ and BT.2020 with 10 bit.
+
+```lua
+config_for("Acme Corporation:Bright 27:0x00010000", "hdr", true)
+config_for("Acme Corporation:Bright 27:0x00010000", "sdr_brightness", 250) -- the white of the desktop, in nits
+```
+
+- The desktop is drawn as always and converted at the end. `sdr_brightness` says how bright its white is.
+- A fullscreen window that says PQ and BT.2020 goes to the monitor as it is, while no pointer and no other window lies
+  over it. The monitor gets the numbers that the window has for its brightest light, for its tone curve.
+- A screenshot, a recording and a mirror show the desktop as without HDR, in 8 bit, and no private window. Light above
+  white is cut there.
+- Any other window with HDR has its real light too, beside and below the rest. A blur over it has nothing brighter than
+  white. On a monitor without HDR the window is cut at white.
+- A night light works as on any monitor, also on the light above white. While one is on, a fullscreen window with HDR
+  is drawn by shale too.
+- Off it costs nothing. On, each frame that shale draws has one more pass on the GPU, and the pointer is drawn into the
+  frame.
+- A monitor that refuses HDR stays as it was, with an error in the log.

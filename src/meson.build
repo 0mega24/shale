@@ -77,6 +77,7 @@ shale_lib_sources = files(
   'output/frame.c',
   'output/headless.c',
   'output/mirror.c',
+  'output/hdr.c',
   'output/last_pass.c',
   'output/monitor.c',
   'output/output.c',

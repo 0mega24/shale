@@ -1098,9 +1098,14 @@ static struct ipc_response exec_config(struct shale_server *server,
 			if (strncmp(cmd->key, "underscan.", 10) == 0) {
 				shale_layer_configure_all(server);
 			}
-			if (scope_m != 0 && strcmp(cmd->key, "tilt") == 0 &&
-			    shale_monitor_output(server, scope_m) != NULL) {
-				shale_tilt_configure(shale_monitor_output(server, scope_m));
+			struct shale_output *output =
+			    scope_m != 0 ? shale_monitor_output(server, scope_m) : NULL;
+			if (output != NULL && strcmp(cmd->key, "tilt") == 0) {
+				shale_tilt_configure(output);
+			}
+			if (output != NULL && (strcmp(cmd->key, "hdr") == 0 ||
+					       strcmp(cmd->key, "sdr_brightness") == 0)) {
+				shale_hdr_configure(output);
 			}
 			if (strncmp(cmd->key, "blur.", 5) == 0) {
 				shale_fx_blur_configure(server);

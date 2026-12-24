@@ -148,12 +148,16 @@ bool fx_draw_init(void);
 void fx_draw_keep_box(const struct fx_view *view, const struct fx_rect *fx,
 		      pixman_region32_t *region);
 void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region32_t *clip);
+/* PQ or BT.2020: wlroots draws it as if it was a color of the desktop. */
+bool fx_has_light(const struct wlr_render_texture_options *options);
+/* fx: with its round corners, or NULL for one without. */
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options);
 
-/* All of a texture that is as large as the screen. */
-void fx_draw_turned(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
-		    double degrees);
+/* All of a texture that is as large as the screen. False: the shader for HDR does not work. */
+extern bool fx_draw_hdr_failed;
+bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region32_t *clip,
+		      double degrees, bool hdr, const struct wlr_gamma_control_v1 *night);
 
 /* A blur of a region of the screen. */
 struct fx_blur_job {

@@ -18,6 +18,8 @@ config({
     ["focused_border_color"] = "#5CC4C4",
     -- boolean: Remove outer gaps in monocle
     ["gapless_monocle"] = true,
+    -- boolean: Drives a monitor in HDR, if it can
+    ["hdr"] = false,
     -- color or none: The same for a locked window
     ["locked_border_color"] = "",
     -- color or none: Shown in the border of a marked window, beside the color of the focus
@@ -54,6 +56,8 @@ config({
     ["presel_feedback_color"] = "#5CC4C4",
     -- number: Preselection fill alpha
     ["presel_feedback_fill_alpha"] = 0.12,
+    -- number: Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own
+    ["sdr_brightness"] = 203,
     -- number: Initial split ratio for newly created nodes
     ["split_ratio"] = 0.5,
     -- color or none: The same for a sticky window

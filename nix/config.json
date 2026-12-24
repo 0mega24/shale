@@ -219,6 +219,12 @@
    "help": "Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md)"
   },
   {
+   "key": "hdr",
+   "type": "bool",
+   "default": "false",
+   "help": "Drives a monitor in HDR, if it can"
+  },
+  {
    "key": "idle.dim_color",
    "type": "color",
    "default": "#00000090",
@@ -765,6 +771,16 @@
    "type": "widths",
    "default": "1/3 1/2 2/3 1",
    "help": "The steps of `node -r next` and `prev`"
+  },
+  {
+   "key": "sdr_brightness",
+   "type": "double",
+   "default": "203",
+   "help": "Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own",
+   "range": [
+    80.0,
+    1000.0
+   ]
   },
   {
    "key": "session.vt_switching",

@@ -282,6 +282,8 @@ bool shale_context_works(struct wlr_output *output);
 
 /* scene.c */
 bool shale_scene_init(struct shale_server *server);
+/* What windows can say about their colors. After the config, before the first client. */
+bool shale_scene_colors_init(struct shale_server *server);
 void shale_scene_finish(struct shale_server *server);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);

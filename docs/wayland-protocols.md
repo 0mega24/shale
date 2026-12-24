@@ -21,5 +21,5 @@ These depend on the hardware or do only a part:
 | `wl_drm` | Only when the renderer has a DRM device. For old clients |
 | `wlr-gamma-control-v1` | Needs a gamma table in the output |
 | `drm-lease-v1` | Only on the DRM backend, for outputs that are no desktop, such as a headset. A lock ends the lease |
-| `color-management-v1` | SDR descriptions. No HDR and no ICC |
+| `color-management-v1` | SDR descriptions. With `hdr` in `init.lua` also PQ and BT.2020. No ICC |
 | `tearing-control-v1` | Only for a fullscreen window, with `render.allow_tearing` |

@@ -217,8 +217,8 @@ static void take_out(struct wlr_scene_node *node, enum shale_privacy privacy) {
 /* Each client that takes a picture holds this lock until it has it, or until its recording ends. A
  * mirror holds one too, and gets the frame of the monitor. The last pass and cut corners hold one,
  * and read nothing. */
-static bool takes_picture(const struct shale_output *output) {
-	int others = output->last_pass ? 1 : 0;
+bool shale_output_is_captured(const struct shale_output *output) {
+	int others = output->last_pass_holds ? 1 : 0;
 	others += fx_scene_output_holds_lock(output->scene_output) ? 1 : 0;
 	const struct shale_output *mirror;
 	wl_list_for_each(mirror, &output->server->outputs, link) {
@@ -278,7 +278,8 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	wlr_region_expand(&region, &pixels->region, (int)ceil(5 / fmin(1, wo->scale)));
 	take_out(&output->server->scene->tree.node, SHALE_PUBLIC);
 	bool ok =
-	    shale_output_match_swapchain(wo, &output->behind_swapchain, wo->width, wo->height) &&
+	    shale_output_match_swapchain(wo, &output->behind_swapchain, wo->width, wo->height,
+					 NULL) &&
 	    fx_scene_output_build_picture(
 		output->scene_output,
 		&(struct fx_picture){
@@ -323,7 +324,7 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 	struct wlr_output *wo = output->wlr_output;
 	release_picture(output);
 	struct wlr_buffer *picture = shale_output_match_swapchain(wo, &output->private_swapchain,
-								  frame->width, frame->height)
+								  frame->width, frame->height, NULL)
 					 ? wlr_swapchain_acquire(output->private_swapchain)
 					 : NULL;
 	if (picture == NULL) {
@@ -435,7 +436,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 		to_buffer(output, frame, &region);
 	}
 	output->private_shown = pixman_region32_not_empty(&region);
-	if (output->private_shown && takes_picture(output)) {
+	if (output->private_shown && shale_output_is_captured(output)) {
 		give_picture(output, event, &pixels, &region);
 	} else {
 		wlr_damage_ring_add_whole(&output->private_ring);

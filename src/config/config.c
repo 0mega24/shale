@@ -72,6 +72,8 @@ static const struct default_kv defaults[] = {
     {"underscan.bottom", "0", CONFIG_INT},
     {"underscan.left", "0", CONFIG_INT},
     {"tilt", "0", CONFIG_DOUBLE},
+    {"hdr", "false", CONFIG_BOOL},
+    {"sdr_brightness", "203", CONFIG_DOUBLE},
     {"window_gap", "0", CONFIG_INT},
     {"window_gap_inner", "0", CONFIG_INT},
     {"split_ratio", "0.5", CONFIG_DOUBLE},
@@ -194,6 +196,7 @@ static const struct number_range {
     {"zoom.max", 1, 8},
     {"scroll.width", 0.05, 1},
     {"tilt", -5, 5},
+    {"sdr_brightness", 80, 1000},
     {"move_step", 0, 10000},
     {"layout.min_window_width", 0, 10000},
     {"layout.min_window_height", 0, 10000},
@@ -718,6 +721,12 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
 			shale_tilt_configure(output);
+		}
+	}
+	if (key == NULL || strcmp(key, "hdr") == 0 || strcmp(key, "sdr_brightness") == 0) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			shale_hdr_configure(output);
 		}
 	}
 	if (key != NULL && strcmp(key, "monitor.primary") == 0) {
