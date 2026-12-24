@@ -12,6 +12,14 @@ rule("mpv", {
 })
 plugin("focus", {})
 plugin("overruled", {})
+plugin("restore", {
+  ["programs"] = {
+    ["Code"] = "code --new-window"
+  },
+  ["skip"] = {
+    "firefox"
+  }
+})
 plugin("smart_gaps", {
   ["gap"] = 12
 })

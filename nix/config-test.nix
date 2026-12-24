@@ -148,6 +148,13 @@ let
     ];
     plugins = {
       focus.src = ../contrib/plugins/focus;
+      restore = {
+        src = ../contrib/plugins/restore;
+        options = {
+          programs.Code = "code --new-window";
+          skip = [ "firefox" ];
+        };
+      };
       smart_gaps = {
         src = ../contrib/plugins/smart_gaps;
         options.gap = 12;
