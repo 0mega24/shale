@@ -151,6 +151,15 @@ struct shale_output_config {
 
 #define SHALE_OUTPUT_SCALE_MAX 8.0
 
+/* For each side of the place of an output: far more than any desk, and no sum of places overflows.
+ */
+#define SHALE_OUTPUT_PLACE_MAX 1000000
+
+static inline bool shale_output_place_valid(long x, long y) {
+	return x >= -SHALE_OUTPUT_PLACE_MAX && x <= SHALE_OUTPUT_PLACE_MAX &&
+	       y >= -SHALE_OUTPUT_PLACE_MAX && y <= SHALE_OUTPUT_PLACE_MAX;
+}
+
 static inline bool shale_output_scale_valid(double scale) {
 	return isfinite(scale) && scale >= SHALE_OUTPUT_SCALE_MIN &&
 	       scale <= SHALE_OUTPUT_SCALE_MAX;

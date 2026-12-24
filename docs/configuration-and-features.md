@@ -449,7 +449,7 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 
 | Field | Type | Values |
 | --- | --- | --- |
-| `pos` | `{x, y}` | Integer layout coordinates |
+| `pos` | `{x, y}` | Integer layout coordinates, from -1000000 to 1000000 |
 | `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
 | `vrr` | string | Variable refresh rate: `off` (default), `on`, or `fullscreen`, only while a fullscreen window is on the monitor. A monitor without support gets a line in the log and no error. See `--vrr` in [the IPC page](ipc.md) |
@@ -461,7 +461,7 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 `close`, and `geometry`. Each kind table may contain `duration_ms`,
 `opacity_from`, `opacity_to`, `scale_from`, `offset_dx`, `offset_dy`, `curve`,
 and `tracks = {"opacity", "scale", "offset"}`. A `curve` is `linear`, `ease-out` or
-`cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1.
+`cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1. An offset is from -10000 to 10000 px.
 
 The first argument is a profile name, not a kind: one call sets any
 of the five kinds. The built-in profiles are `default` (fade and scale),
@@ -567,8 +567,8 @@ Ranges are still applied by the consumer through clamping.
 | `presel_feedback_fill_alpha` | number | `0.12` | Preselection fill alpha |
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
-| `layout.min_window_width` | integer px | `80` | Absolute minimum used by split feasibility |
-| `layout.min_window_height` | integer px | `60` | Absolute minimum used by split feasibility |
+| `layout.min_window_width` | integer px | `80` | Absolute minimum used by split feasibility, clamped to 0–10000 |
+| `layout.min_window_height` | integer px | `60` | Absolute minimum used by split feasibility, clamped to 0–10000 |
 | `layout.min_window_width_ratio` | number | `0.10` | Output-relative width floor |
 | `layout.min_window_height_ratio` | number | `0.10` | Output-relative height floor |
 | `navigation.cross_monitor` | boolean | `false` | Allow unqualified directional focus to cross outputs |
@@ -585,7 +585,7 @@ Ranges are still applied by the consumer through clamping.
 | `pointer_move_preview_empty_scale` | number | `0.72` | Empty target size, clamped to 0.1–1 |
 | `pointer_move_preview_fade_duration_ms` | integer ms | `100` | Initial preview fade, clamped to 0–500 |
 | `pointer_move_preview_duration_ms` | integer ms | `120` | Preview geometry transition, clamped to 0–500 |
-| `move_step` | integer px | `20` | Distance `node -v DIR` moves a floating window |
+| `move_step` | integer px | `20` | Distance `node -v DIR` moves a floating window, clamped to 0–10000 |
 
 A click, a touch or a pen tap never moves the pointer, and a pointer that a focus change moved
 gives no focus. When the window and the monitor change together, `pointer_follows_focus` wins. The

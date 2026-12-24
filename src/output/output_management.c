@@ -90,6 +90,12 @@ static bool commit_configuration(struct shale_server *server,
 				       SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX);
 			return false;
 		}
+		if (validation_head->state.enabled &&
+		    !shale_output_place_valid(validation_head->state.x, validation_head->state.y)) {
+			shale_log_warn("output-management place must be from -%d to %d",
+				       SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);
+			return false;
+		}
 		validation_head->state.scale =
 		    (float)shale_output_scale_round(validation_head->state.scale);
 	}

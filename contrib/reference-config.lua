@@ -22,7 +22,7 @@ config({
     ["locked_border_color"] = "",
     -- color or none: Shown in the border of a marked window, beside the color of the focus
     ["marked_border_color"] = "",
-    -- integer px: Distance `node -v DIR` moves a floating window
+    -- integer px: Distance `node -v DIR` moves a floating window, clamped to 0–10000
     ["move_step"] = 20,
     -- colors: Unfocused window border
     ["normal_border_color"] = "#2F4256",
@@ -190,11 +190,11 @@ config({
     ["keyboard.variant"] = "",
 
     -- layout
-    -- integer px: Absolute minimum used by split feasibility
+    -- integer px: Absolute minimum used by split feasibility, clamped to 0–10000
     ["layout.min_window_height"] = 60,
     -- number: Output-relative height floor
     ["layout.min_window_height_ratio"] = 0.10,
-    -- integer px: Absolute minimum used by split feasibility
+    -- integer px: Absolute minimum used by split feasibility, clamped to 0–10000
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,

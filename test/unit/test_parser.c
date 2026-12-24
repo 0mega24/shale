@@ -221,6 +221,13 @@ static void test_monitor_pos_and_mode(void) {
 	CHECK(cmd.u.monitor.actions[0].x == 100);
 	CHECK(cmd.u.monitor.actions[0].y == 200);
 
+	const char *wrong[] = {"1,2abc",    "1",	  "1,",		 ",2",
+			       "1000001,0", "0,-1000001", "4294967297,0"};
+	for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+		argv[2] = (char *)wrong[i];
+		CHECK(!parse(argv, 3, &cmd));
+	}
+
 	char *argv2[] = {"monitor", "--mode", "1920x1080@60"};
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 3, &cmd2));

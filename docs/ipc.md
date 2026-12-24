@@ -145,7 +145,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `-n`, `--rename` | `NAME` | rename the monitor |
 | `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `--scale` | `FACTOR` | set output scale |
-| `--pos` | `X,Y` | set output position in the layout; its floating windows keep their place on it |
+| `--pos` | `X,Y` | set output position in the layout, each number from -1000000 to 1000000; its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--vrr` | `off\|on\|fullscreen` | variable refresh rate: never (default), always, or only while a fullscreen window is on this monitor. See the notes below |
 | `--enabled` | `true\|false` | enable or disable the physical output |

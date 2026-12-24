@@ -17,7 +17,8 @@ let
   # Whole numbers are an `int` in shale; its parser refuses more than INT_MAX.
   intMax = 2147483647;
   count = types.ints.between 0 intMax;
-  coordinate = types.ints.between (-intMax) intMax;
+  place = types.ints.between (-1000000) 1000000;
+  offset = types.ints.between (-10000) 10000;
 
   hex = "#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?";
   color = types.strMatching hex;
@@ -101,7 +102,7 @@ let
     on = mkOption {
       type = types.str;
       example = "window";
-      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `focus` or `session`.";
+      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `card`, `panel`, `focus`, `stack`, `overview`, `move` or `session`, or `exit` for the end of shale.";
     };
     lua = mkOption {
       type = types.lines;
@@ -143,7 +144,7 @@ let
   monitor = fields {
     name = optional types.str "Name of the output for the rest of the config.";
     mode = optional types.str "`WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE`.";
-    pos = optional (types.addCheck (types.listOf coordinate) (
+    pos = optional (types.addCheck (types.listOf place) (
       l: lib.length l == 2
     )) "`[ x y ]` in the layout.";
     scale = optional (types.numbers.between 0.5 8) "Scale, also a fraction such as 1.5.";
@@ -213,8 +214,8 @@ let
     opacity_from = optional types.number "Opacity at the start.";
     opacity_to = optional types.number "Opacity at the end.";
     scale_from = optional types.number "Scale at the start.";
-    offset_dx = optional coordinate "Horizontal offset at the start, in pixels.";
-    offset_dy = optional coordinate "Vertical offset at the start, in pixels.";
+    offset_dx = optional offset "Horizontal offset at the start, in pixels.";
+    offset_dy = optional offset "Vertical offset at the start, in pixels.";
     curve = optional types.str "`linear`, `ease-out` or `cubic-bezier(x1,y1,x2,y2)`.";
     tracks = optional (types.listOf (
       types.enum [

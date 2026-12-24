@@ -178,7 +178,7 @@ static int kind_field_item(lua_State *L) {
 		*(uint32_t *)out = (uint32_t)shale_lua_check_number(L, 3, field->name, 0, INT_MAX);
 		break;
 	case KIND_INT:
-		*(int *)out = (int)shale_lua_check_number(L, 3, field->name, -INT_MAX, INT_MAX);
+		*(int *)out = (int)shale_lua_check_number(L, 3, field->name, -10000, 10000);
 		break;
 	case KIND_DOUBLE:
 		*(double *)out = shale_lua_check_number(L, 3, field->name, -INT_MAX, INT_MAX);
