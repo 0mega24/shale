@@ -17,10 +17,10 @@ and control it with `shalec`, whose commands follow bspwm.
 
 ## State
 
-Shale is before its 0.1 release, so expect breaking changes; the [changelog](CHANGELOG.md) has them. It is in daily use on a laptop
-with Intel graphics. The test suite draws on the software renderer, and the drawing, the pointer, HDR and a reset of the
-card were also checked on an RTX 5060 with the driver of NVIDIA. Not checked so far: a full day of work on NVIDIA, a
-monitor that shows HDR, and AMD.
+Shale is before its 0.1 release, so expect breaking changes; the [changelog](CHANGELOG.md) has them. An older version, with
+another renderer, is in daily use. This one is tested on the software renderer and on one RTX 5060 with the driver of NVIDIA. It has
+never run on Intel or AMD graphics. Also not checked: a real touchpad, pen and touch panel, a full day of work, and a
+monitor that shows HDR.
 
 ## Install
 

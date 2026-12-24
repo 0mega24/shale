@@ -123,7 +123,7 @@ it: the view. One workspace can have it alone: `config_for("mail", "layout.mode"
   for that. With `focus_follows_pointer` a window that is partly in view gets the focus and the view stays, until a click or a key.
 - With `gestures.follow` three fingers move the view in each direction, and it stays where they let go. A workspace without a
   window is pulled as ever, and a [gesture](ipc.md) with four fingers can change the workspace. `subspace -v DX DY` moves the
-  view too: `subspace -v 0.5 0` by half of its width to the right.
+  view too: `subspace -v 0.5 0` by half of its width to the right. The fingers are tested with a pretended touchpad, not with a real one.
 - When the view leaves the window with the focus, the window nearest to the middle gets it. When none is in view, none has the
   focus, and `node focused -f` goes back to the last one. A strip of the plane with a window always stays in view.
 - `node -v DIR` moves a window to the next free place on that side, over other windows if it must. `node -s` lets two windows

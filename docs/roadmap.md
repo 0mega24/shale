@@ -25,7 +25,7 @@ Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) s
 | 7 Expose | All windows at a glance, live, drawn only on demand | Done. Left: the owner's look at OBS |
 | 8 Old code leaves | Old socket, verbs and words are gone | Done. Left: hints of the move mode in the shell |
 | 9 Features | Each has an option that is off by default | See [the wishes](#what-the-owner-asked-for) |
-| 9a Effects | An effects renderer built for shale, in place of SceneFX | Done |
+| 9a Effects | An effects renderer built for shale, in place of SceneFX | Done, checked on an RTX 5060. Left: Intel and AMD |
 | 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit done. Now: measurements, docs and the names in the code |
 
 Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost window or a click in the wrong window.
@@ -46,14 +46,15 @@ Each wish has a line here, so that none is lost between plans.
 | Smooth zoom that follows the pointer | Done | shale-5gnv |
 | Gradient and moving borders, marks for a state | Done | shale-t26a.13, .18 |
 | Apps come back after a login | Done as a plugin | shale-t26a.12 |
-| Swipes that follow the finger, VRR, settings per device | Done | shale-t26a.3, shale-m0e, shale-484 |
+| Swipes that follow the finger, VRR, settings per device | Done. Left: a real touchpad | shale-t26a.3, shale-m0e, shale-484 |
 | Labels and hints in the shell, keys in shale | Labels done, hints of the move mode left | shale-p690.3 |
 | All of it in Nix | Done, each new option too | |
 | Desktop VMs with real monitors | Done, a nightly run waits for the owner | shale-d8ho |
 | A row of columns that scrolls | Done | shale-t26a.17 |
 | Layouts in Lua | Done | shale-t26a.8 |
 | One workspace over all monitors | Done | shale-t26a.15 |
-| An endless canvas, sideways and up and down | Done | shale-t26a.19 |
+| An endless canvas, sideways and up and down | Done. Left: a real touchpad | shale-t26a.19 |
+| A row of columns over two monitors that share a workspace | In work | shale-t26a.20 |
 | HDR | Done, checked on an RTX 5060. Left: a look at a real HDR monitor | shale-t26a.14 |
 | Benchmarks against other compositors | In work, sway first | shale-y41.9.2 |
 | A picture that slides or fades at a change of workspace by key | In work | shale-9nc.12 |
@@ -71,7 +72,7 @@ Each decision that still explains the code or the plan, the newest first. How sh
 
 Shale becomes public when it is complete: all features of the table above, tested, measured and made fast, and the code
 tidy, with its names, comments and files. There is no date. The history of the repo is filtered in place first
-(decided 2026-12-08), so that old notes and screenshots leave every commit. Bugs then come as GitHub issues, and CI leaves the
+(decided 2026-12-08). Bugs then come as GitHub issues, and CI leaves the
 private machines, because a public pull request must not run code on them. No repo changes its visibility without the owner. NVIDIA must work for a
 stable release; for 0.1 its full pass on real hardware can be missing, and the notes say so.
 

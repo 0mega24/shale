@@ -2,6 +2,12 @@
 
 What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues.
 
+## Not checked on real hardware
+
+This version of shale is tested on the software renderer and on one RTX 5060. Nobody has run it on Intel or AMD graphics, with a real
+touchpad, pen or touch panel, for a full day of work, or on a monitor that shows HDR. The tests pretend these devices. If you try
+one, an issue that says how it went helps, also when all is well.
+
 ## wlroots and drivers
 
 - **A linear dmabuf of a program can show old pixels on NVIDIA**, when the CPU wrote it (udmabuf) and the data is still in the
@@ -26,7 +32,7 @@ What goes wrong around shale, and what helps. Bugs of shale itself are GitHub is
   ([architecture](architecture.md#x11-windows)). A press that waits for X goes out after 2 s. Not covered are the few
   milliseconds in which the xwm starts: `xwm_get_resources` does not check the answer of xfixes, so an Xwayland that ends
   there takes shale with it, and one that hangs there holds it.
-- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts). While no cursor shows on its plane,
+- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts, seen with an older version of shale). While no cursor shows on its plane,
   wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
   a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip
   (`drm_atomic_helper_wait_for_flip_done`), and the compositor hears of the flip at the same moment. If it commits before

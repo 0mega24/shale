@@ -32,14 +32,17 @@ Severity is the effect on the user, not the cost of the fix.
 Record the hardware, the driver, the commit and the result. A step that you cannot do is "not run", never a pass.
 
 - [ ] **Fresh install** with an empty config on Arch with greetd: log in, open windows, change workspaces.
-- [ ] **Input**: key repeat, chains, release binds, pointer drag, touch, tablet.
+- [ ] **Input**: key repeat, chains, release binds, pointer drag, touch panel, pen, and a touchpad with the gestures, the row
+      of columns and the canvas. So far the tests only pretend the last three.
 - [ ] **Lock and idle**: lock, unlock, a locker that crashes, dim, power off, suspend.
 - [ ] **Monitors**: unplug, replug, another port, a workspace that waits and one that moves, scale, rotation, VT switch, kanshi, wlr-randr.
 - [ ] **Drawing**: GTK, a terminal, a browser, dialogs, popups, Xwayland, blur, corners, shadows, animations, Overview.
 - [ ] **Capture**: grim; a monitor and a window in OBS, a browser and a video call, with the window hidden, resized and
       closed, with a hotplug, and while locked.
 - [ ] **One full working day**, then `make bench` against the last release ([performance](performance.md)).
-- [ ] **NVIDIA**: the same with the proprietary driver and three monitors. For 0.1, "not run" is allowed.
+- [ ] **Intel and AMD**: the same on each. The renderer has never run on either so far.
+- [ ] **NVIDIA**: the same with the proprietary driver and three monitors. For 0.1, "not run" is allowed. So far single features were
+      checked on one RTX 5060, no full day.
 
 ## Publish
 
