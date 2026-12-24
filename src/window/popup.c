@@ -117,7 +117,9 @@ bool shale_popups_sync(struct shale_server *s) {
 	wl_list_for_each(popup, &s->popups, link) {
 		changed |= popup_sync_tree(popup);
 		struct wlr_box box;
-		if (popup->xdg_popup->base->initialized &&
+		/* Before version 3 a popup gets one size only. */
+		if (wl_resource_get_version(popup->xdg_popup->resource) >= 3 &&
+		    popup->xdg_popup->base->initialized &&
 		    popup_constraint(s, popup->xdg_popup, &box) &&
 		    (!popup->have_constraint ||
 		     memcmp(&box, &popup->last_constraint, sizeof(box)) != 0)) {

@@ -2,7 +2,7 @@
 is a line of text.
 
   a.set_title hello              the request set_title of the object a; a new object gets the name in its place
-  bind m wp_viewporter           a global, as m; with a number, that one of several (two monitors)
+  bind m wp_viewporter           a global, as m; with a number, that one of several (two monitors), and with one more its version
   window a [WIDTH HEIGHT]        a window that is shown: the objects a, a.xdg, a.top and a.buffer
   expect a.top.configure * $w    waits for the event and drops the ones before it. * is any word, $w keeps it
   none f.*                       no such event is there
@@ -178,9 +178,9 @@ class Wire:
             self.session.wait(lambda: self.error or any(e.startswith('sync.') for e in self.events), 'the answer to a sync')
             self.events = [e for e in self.events if not e.startswith('sync.')]
 
-    def bind(self, name, interface, index='0'):
+    def bind(self, name, interface, index='0', version=None):
         number, offered = self.globals[interface][int(index)]
-        self('registry.bind', str(number), interface, str(min(offered, PROTOCOLS[interface]['version'])), name)
+        self('registry.bind', str(number), interface, version or str(min(offered, PROTOCOLS[interface]['version'])), name)
 
     def pattern(self, word):
         name, dot, event = word.partition('.')
