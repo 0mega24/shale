@@ -2,7 +2,7 @@
 """A window with the rule capture is on the monitor and in no picture of it: capture=off shows what is behind it, and
 capture=block is black (shale-t26a.7, shale-8u6h.7).
 
-private.py PART [off|block]"""
+private.py PART [off|block], or private.py matrix THIRD"""
 import itertools
 import os
 import signal
@@ -18,7 +18,7 @@ from stage import FAKES, Stage  # noqa: E402
 BLACK, GREY, WHITE = '000000', '808080', 'ffffff'  # nothing, a Wayland client, an X11 client
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 PART, KIND = (*sys.argv[1:], 'off')[:2]
-RULE, HIDDEN = f'capture={KIND}', {'off': GREY, 'block': BLACK}[KIND]  # in a picture, over the grey background
+RULE, HIDDEN = ('capture=block', BLACK) if KIND == 'block' else ('capture=off', GREY)  # in a picture, over the grey background
 CONFIG = '''profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
        ["blur.radius"] = 4, ["blur.noise"] = 0, ["zoom.max"] = 8}
@@ -229,7 +229,8 @@ def copies(stage, x):
 
 def matrix(stage, x):
     """Whole pictures, with a second private window of the other kind. What is in x and k changes nothing in them, without x they
-    are the same, and k is as a black window. A recording runs all the time, so each picture has only what changed."""
+    are the same, and k is as a black window. A recording runs all the time, so each picture has only what changed. A run takes
+    one THIRD of the looks, 0 to 2."""
     for key, value in ('border_width', '3'), ('focused_border_color', '#4080c0'), ('normal_border_color', '#4080c0'):
         stage.ipc('config', key, value)
     k, n = (stage.start(name, program='X11_TEST_CLIENT_BIN') for name in 'kn')
@@ -260,6 +261,12 @@ def matrix(stage, x):
         client('sync')
         if FAKES:
             stage.until(lambda: stage.whole(LEFT) != before, f'{name} to be {color} on the monitor')
+
+    def size_in_x(client, name):
+        client('stack')
+        sizes = {event.split()[1]: event.split()[4:] for event in client.events if event.startswith('stack ')}
+        client.events = [event for event in client.events if not event.startswith('stack ')]
+        return tuple(map(int, sizes[name]))
 
     def same(what, one, other):
         if one != other:
@@ -306,16 +313,23 @@ def matrix(stage, x):
         stage.node('x', '-t', 'floating')
 
     orders = 'nkxc', 'xnck', 'kcxn'  # from the bottom
-    for look, (blur, before, after) in looks.items():
+    for number, (look, (blur, before, after)) in enumerate(looks.items()):
+        if number * 3 // len(looks) != int(KIND):  # another third of the looks: only what it leaves behind
+            for command in *before, *after:
+                stage.ipc(*command)
+            continue
         if look == 'tiled':
             new_settings()
         for command in before:
             stage.ipc(*command)
-        if look == 'tiled':  # the larger buffers of Xwayland come later than an answer to X11 clients
+        if look == 'tiled':  # Xwayland shows old buffers for a while. What X paints after the new size is in none of them.
             stage.ipc('rule', '-r', 'all')
-            for name, color in ('x', WHITE), ('k', 'ff00ff'):
+            for client, name, color in (x, 'x', WHITE), (k, 'k', 'ff00ff'):
                 w, h = (stage.windows()[name]['box'][side] for side in ('width', 'height'))
-                stage.check(f'{name}, tiled', stage.box(name, w - 40, h - 40), color)
+                stage.until(lambda: size_in_x(client, name) == (w - 6, h - 6), f'X to have the new size of {name}')  # without the borders
+                for paint in '00ffff', color:
+                    client('color', name, paint)
+                    stage.check(f'{name}, tiled', stage.box(name, w - 40, h - 40), paint)
         for order in orders:
             what = f'{look}, {order}'
             if look not in ('the Overview', 'tiled'):

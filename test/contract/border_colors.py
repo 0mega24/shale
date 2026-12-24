@@ -241,11 +241,13 @@ def turn(stage, battery=False):
         end = time.monotonic() + 20  # shale looks for the battery every 10 s
         while time.monotonic() < end:
             count, pixels, seconds, wakeups = frames()
+            if first and pixels > count * ring_size:  # some of these frames are of the change itself
+                continue
             if want and count > 5 or not want and count == 0 and wakeups < 9:  # a timer that goes on has 17
                 break
         else:
             wrong.append(f'{what}: {count} frames and {wakeups} wakeups in {seconds:.1f} s')
-        if count > 31 * seconds + 1 or not first and pixels > count * ring_size:
+        if count > 31 * seconds + 1 or pixels > count * ring_size:
             wrong.append(f'{what}: {count} frames in {seconds:.1f} s, {pixels} pixels')
         print(f'{what}: {count} frames, {pixels} pixels', flush=True)
     if battery:
