@@ -161,31 +161,6 @@ struct shale_vrr_state {
 };
 _Static_assert(sizeof(struct shale_vrr_state) == 3, "padding");
 
-/* One monitor() field; field picks the members that hold its value. */
-enum shale_monitor_profile_field {
-	MON_PROFILE_POS,
-	MON_PROFILE_MODE,
-	MON_PROFILE_SCALE,
-	MON_PROFILE_TRANSFORM,
-	MON_PROFILE_VRR,
-	MON_PROFILE_ENABLED,
-	MON_PROFILE_NAME,
-	MON_PROFILE_CONFIG,
-};
-
-struct shale_monitor_profile_value {
-	enum shale_monitor_profile_field field;
-	int x, y;
-	int width, height, refresh_mhz;
-	double scale;
-	enum wl_output_transform transform;
-	enum shale_vrr vrr;
-	bool enabled;
-	char name[SHALE_NAME_SIZE];
-	char key[128];
-	char value[256];
-};
-
 /* capture.c */
 /* True without a scene when no capture is allowed now: locked, private or without a surface. */
 bool shale_toplevel_capture_create(struct shale_toplevel *toplevel);
@@ -198,6 +173,15 @@ void shale_capture_init(struct shale_server *server);
 void shale_capture_finish(struct shale_server *server);
 
 /* configure.c */
+/* Takes the settings that more has. Returns false when it has none. */
+bool shale_output_config_merge(struct shale_output_config *config,
+			       const struct shale_output_config *more);
+bool shale_output_config_same(const struct shale_output_config *a,
+			      const struct shale_output_config *b);
+/* Sets what a new output has for each setting of file that the output still has. Returns false
+ * when there is none: then a command set another value, and that stays. */
+bool shale_output_config_drop(struct shale_output *output, const struct shale_output_config *file,
+			      struct shale_output_config *config);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen);
 bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
@@ -305,30 +289,6 @@ void shale_monitor_rename(struct shale_server *server, shale_id m, const char *n
 bool shale_monitor_matches_name(const struct shale_server *server, shale_id m, const char *name);
 shale_id shale_monitor_by_name(struct shale_server *server, const char *name);
 bool shale_string_is_monitor_identity(const char *s);
-
-/* monitor_profile.c */
-void shale_monitor_profile_store_init(struct shale_server *server);
-void shale_monitor_profile_store_clear(struct shale_server *server);
-bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *a,
-				      const struct shale_monitor_profile_value *b);
-/* Sets the field in config. Returns false for one that is no setting of the output itself. */
-bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
-					struct shale_output_config *config);
-/* Sets the field in config to what a new output has. Returns false when the output does not have
- * the value v that the file gave it: then a command set another one, and that stays. */
-bool shale_monitor_profile_start_config(struct shale_output *output,
-					const struct shale_monitor_profile_value *v,
-					struct shale_output_config *config);
-void shale_monitor_profile_add(struct shale_server *server, const char *identity,
-			       const struct shale_monitor_profile_value *value);
-/* The stored value with the field (and the key, for MON_PROFILE_CONFIG) of want, or NULL. */
-const struct shale_monitor_profile_value *
-shale_monitor_profile_find(struct shale_server *server, const char *identity,
-			   const struct shale_monitor_profile_value *want);
-bool shale_monitor_profile_apply(struct shale_server *server, shale_id m, char *err, size_t errlen);
-void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
-bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
-					 struct shale_output_config *config);
 
 /* output.c */
 void shale_output_init(struct shale_server *server);

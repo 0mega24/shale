@@ -342,10 +342,15 @@ int main(int argc, char **argv) {
 	if (buffer == NULL) {
 		return 1;
 	}
-	/* --frames <n>: n frames in one session. After the first, each waits for new content. */
+	/* --frames <n>: n frames in one session. After the first, each waits for a line on stdin.
+	 */
 	bool many = argc > 3 && !strcmp(argv[2], "--frames");
 	int frames = many ? atoi(argv[3]) : 1;
 	for (int i = 0; i < frames; i++) {
+		char line[8];
+		if (i > 0 && fgets(line, sizeof(line), stdin) == NULL) {
+			return 1;
+		}
 		frame_ready = false;
 		struct ext_image_copy_capture_frame_v1 *frame =
 		    ext_image_copy_capture_session_v1_create_frame(session);

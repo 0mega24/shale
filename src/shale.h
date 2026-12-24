@@ -189,7 +189,6 @@ struct shale_server {
 	struct wl_list close_snapshots;
 
 	struct wl_list anim_profiles;
-	struct wl_list monitor_profiles;
 	struct wl_list autostart_commands;
 	struct shale_lua_pending
 	    *lua_applied; /* the items of init.lua that the last load applied */

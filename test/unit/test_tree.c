@@ -283,7 +283,6 @@ static void teardown_server(struct shale_server *server) {
 static void setup_no_monitor(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
-	shale_monitor_profile_store_init(server);
 	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->popups);
 	wl_list_init(&server->outputs);

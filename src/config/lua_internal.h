@@ -86,13 +86,25 @@ struct lua_pending_profile {
 	struct shale_anim_profile_def def;
 };
 
-/* monitor(identity, opts): one entry per opts field present, staged in
- * declaration order and handed to monitor_profile.c's store as-is. */
+enum lua_monitor_field {
+	MONITOR_POS,
+	MONITOR_MODE,
+	MONITOR_SCALE,
+	MONITOR_TRANSFORM,
+	MONITOR_VRR,
+	MONITOR_ENABLED,
+	MONITOR_NAME, /* the last one, and no setting of the output */
+	MONITOR_FIELD_COUNT,
+};
+
+/* One field of monitor(identity, opts), in config or in name. */
 struct lua_pending_monitor {
 	struct wl_list link;
 	int module;
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	struct shale_monitor_profile_value v;
+	enum lua_monitor_field field;
+	struct shale_output_config config;
+	char name[SHALE_NAME_SIZE];
 };
 
 struct lua_pending_autostart {
@@ -295,11 +307,17 @@ const struct lua_pending_bind *shale_lua_find_bind(const struct shale_lua_pendin
 int shale_lua_call_rule(lua_State *L);
 
 /* lua_monitor.c */
-extern const char *const shale_lua_monitor_fields[];
+extern const char *const shale_lua_monitor_fields[MONITOR_FIELD_COUNT];
 
 const struct lua_pending_monitor *shale_lua_find_monitor(const struct shale_lua_pending *set,
 							 const char *identity,
-							 enum shale_monitor_profile_field field);
+							 enum lua_monitor_field field);
+/* A config_for scope that matches a monitor() name in the same file means that monitor, also
+ * before it connects: this gives its identity. */
+const char *shale_lua_config_scope(const struct shale_lua_pending *set,
+				   const struct lua_pending_config *c);
+/* The name and the config_for() lines of the output, which can have no monitor now. */
+void shale_lua_take_monitor_lines(const struct shale_lua_pending *set, struct shale_output *output);
 void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
 				  const struct lua_pending_keep *keep);
 void shale_lua_keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);

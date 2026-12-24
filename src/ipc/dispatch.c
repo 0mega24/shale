@@ -663,34 +663,17 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		char err[256];
 		bool was_unbound = output->monitor == 0;
 		if (was_unbound && config.has_enabled && config.enabled) {
-			struct shale_output_config profile_config;
-			if (shale_monitor_profile_output_config(server, output, &profile_config)) {
-				if (!config.has_mode && profile_config.has_mode) {
-					config.has_mode = true;
-					config.width = profile_config.width;
-					config.height = profile_config.height;
-					config.refresh_mhz = profile_config.refresh_mhz;
-				}
-				if (!config.has_scale && profile_config.has_scale) {
-					config.has_scale = true;
-					config.scale = profile_config.scale;
-				}
-				if (!config.has_transform && profile_config.has_transform) {
-					config.has_transform = true;
-					config.transform = profile_config.transform;
-				}
-				if (!config.has_position && profile_config.has_position) {
-					config.has_position = true;
-					config.x = profile_config.x;
-					config.y = profile_config.y;
-				}
-			}
+			struct shale_output_config all;
+			shale_lua_output_config(output, &all);
+			all.has_vrr = false; /* it can be set while the output is off */
+			shale_output_config_merge(&all, &config);
+			config = all;
 		}
 		if (!shale_output_configure(server, output, &config, err, sizeof(err))) {
 			return resp_err("%s", err);
 		}
 		if (was_unbound && output->monitor != 0) {
-			shale_monitor_profile_apply_logical(server, output);
+			shale_lua_output_bound(output);
 		}
 		m = output->monitor;
 	}

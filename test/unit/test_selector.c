@@ -41,7 +41,6 @@ static void build_grid(struct shale_server *server) {
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->rules.rules);
 	shale_config_init(server);
-	shale_monitor_profile_store_init(server);
 	shale_scratchpad_init(server);
 	shale_placement_init(server);
 	server->scene = wlr_scene_create();

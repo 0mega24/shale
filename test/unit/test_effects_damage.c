@@ -50,7 +50,6 @@ static void run_case(int margin, double opacity) {
 	shale_config_set(&server, "border_width", "0");
 	shale_config_set(&server, "corner.radius", "0");
 	wl_list_init(&server.outputs);
-	shale_monitor_profile_store_init(&server);
 	shale_scratchpad_init(&server);
 	shale_placement_init(&server);
 	server.scene = wlr_scene_create();

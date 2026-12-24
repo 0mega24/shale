@@ -4,25 +4,96 @@
 #include "lua_internal.h"
 
 /* The monitor() option of each profile field. */
-const char *const shale_lua_monitor_fields[] = {
-    [MON_PROFILE_POS] = "pos",	       [MON_PROFILE_MODE] = "mode",
-    [MON_PROFILE_SCALE] = "scale",     [MON_PROFILE_TRANSFORM] = "transform",
-    [MON_PROFILE_ENABLED] = "enabled", [MON_PROFILE_NAME] = "name",
-    [MON_PROFILE_VRR] = "vrr",
+const char *const shale_lua_monitor_fields[MONITOR_FIELD_COUNT] = {
+    [MONITOR_POS] = "pos",	   [MONITOR_MODE] = "mode",
+    [MONITOR_SCALE] = "scale",	   [MONITOR_TRANSFORM] = "transform",
+    [MONITOR_ENABLED] = "enabled", [MONITOR_NAME] = "name",
+    [MONITOR_VRR] = "vrr",
 };
-
-#define MONITOR_FIELD_COUNT (sizeof(shale_lua_monitor_fields) / sizeof(shale_lua_monitor_fields[0]))
 
 const struct lua_pending_monitor *shale_lua_find_monitor(const struct shale_lua_pending *set,
 							 const char *identity,
-							 enum shale_monitor_profile_field field) {
+							 enum lua_monitor_field field) {
 	const struct lua_pending_monitor *m;
 	wl_list_for_each_reverse(m, &set->monitors, link) {
-		if (m->v.field == field && strcmp(m->identity, identity) == 0) {
+		if (m->field == field && strcmp(m->identity, identity) == 0) {
 			return m;
 		}
 	}
 	return NULL;
+}
+
+const char *shale_lua_config_scope(const struct shale_lua_pending *set,
+				   const struct lua_pending_config *c) {
+	const struct lua_pending_monitor *m;
+	wl_list_for_each(m, &set->monitors, link) {
+		if (m->field == MONITOR_NAME && strcmp(m->name, c->scope_name) == 0) {
+			return m->identity;
+		}
+	}
+	return c->scope_name;
+}
+
+bool shale_lua_output_config(const struct shale_output *output,
+			     struct shale_output_config *config) {
+	const struct shale_lua_pending *set = output->server->lua_applied;
+	*config = (struct shale_output_config){0};
+	if (set == NULL) {
+		return false; /* the backend starts before init.lua runs */
+	}
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
+	bool found = false;
+	const struct lua_pending_monitor *m;
+	wl_list_for_each(m, &set->monitors, link) {
+		if (strcmp(m->identity, identity) == 0) {
+			found |= shale_output_config_merge(config, &m->config);
+		}
+	}
+	return found;
+}
+
+void shale_lua_take_monitor_lines(const struct shale_lua_pending *set,
+				  struct shale_output *output) {
+	struct shale_server *server = output->server;
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
+	const struct lua_pending_monitor *name =
+	    shale_lua_find_monitor(set, identity, MONITOR_NAME);
+	if (output->monitor == 0) {
+		if (name != NULL) {
+			SHALE_STR_COPY(output->name, name->name);
+		}
+		return;
+	}
+	if (name != NULL) {
+		shale_monitor_rename(server, output->monitor, name->name);
+	}
+	const struct lua_pending_config *c;
+	wl_list_for_each(c, &set->configs, link) {
+		if (c->scope_kind == PENDING_CONFIG_MONITOR_OR_SUBSPACE &&
+		    strcmp(shale_lua_config_scope(set, c), identity) == 0) {
+			shale_config_set_for_monitor(server, output->monitor,
+						     (struct shale_config_kv){c->key, c->value},
+						     true);
+		}
+	}
+	/* Back from a mirror or from off, with the name it had, unless another monitor took that.
+	 */
+	bool taken = output->name[0] == '\0';
+	shale_for_each_monitor(other, server) {
+		taken |= other != output->monitor &&
+			 strcmp(shale_monitor_label(server, other), output->name) == 0;
+	}
+	if (!taken) {
+		shale_monitor_rename(server, output->monitor, output->name);
+	}
+}
+
+void shale_lua_output_bound(struct shale_output *output) {
+	if (output->server->lua_applied != NULL) {
+		shale_lua_take_monitor_lines(output->server->lua_applied, output);
+	}
 }
 
 void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
@@ -31,7 +102,7 @@ void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
 	if (index < 0) {
 		return;
 	}
-	enum shale_monitor_profile_field field = (enum shale_monitor_profile_field)index;
+	enum lua_monitor_field field = (enum lua_monitor_field)index;
 	const struct lua_pending_monitor *live =
 	    shale_lua_find_monitor(pending->live, keep->scope, field);
 	if (live != NULL && shale_lua_find_monitor(pending, keep->scope, field) == NULL) {
@@ -53,10 +124,10 @@ void shale_lua_keep_monitor(struct shale_lua_pending *pending,
 /* Checks and stages one monitor() field. Arguments: the identity, the field name, the value. */
 static int monitor_item(lua_State *L) {
 	static const int types[] = {
-	    [MON_PROFILE_POS] = LUA_TTABLE,	  [MON_PROFILE_MODE] = LUA_TSTRING,
-	    [MON_PROFILE_SCALE] = LUA_TNUMBER,	  [MON_PROFILE_TRANSFORM] = LUA_TSTRING,
-	    [MON_PROFILE_ENABLED] = LUA_TBOOLEAN, [MON_PROFILE_NAME] = LUA_TSTRING,
-	    [MON_PROFILE_VRR] = LUA_TSTRING,
+	    [MONITOR_POS] = LUA_TTABLE,	      [MONITOR_MODE] = LUA_TSTRING,
+	    [MONITOR_SCALE] = LUA_TNUMBER,    [MONITOR_TRANSFORM] = LUA_TSTRING,
+	    [MONITOR_ENABLED] = LUA_TBOOLEAN, [MONITOR_NAME] = LUA_TSTRING,
+	    [MONITOR_VRR] = LUA_TSTRING,
 	};
 	const char *name = shale_lua_key_name(L, 2);
 	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, name);
@@ -66,58 +137,59 @@ static int monitor_item(lua_State *L) {
 	if (lua_type(L, 3) != types[field]) {
 		return luaL_error(L, "%s must be a %s", name, lua_typename(L, types[field]));
 	}
-	struct shale_monitor_profile_value v = {.field = (enum shale_monitor_profile_field)field};
-	switch (v.field) {
-	case MON_PROFILE_POS:
+	struct lua_pending_monitor m = {.field = (enum lua_monitor_field)field};
+	struct shale_output_config *config = &m.config;
+	switch (m.field) {
+	case MONITOR_POS:
+		config->has_position = true;
 		lua_rawgeti(L, 3, 1);
-		v.x = (int)shale_lua_check_number(L, -1, "pos x", -INT_MAX, INT_MAX);
+		config->x = (int)shale_lua_check_number(L, -1, "pos x", -INT_MAX, INT_MAX);
 		lua_rawgeti(L, 3, 2);
-		v.y = (int)shale_lua_check_number(L, -1, "pos y", -INT_MAX, INT_MAX);
+		config->y = (int)shale_lua_check_number(L, -1, "pos y", -INT_MAX, INT_MAX);
 		break;
-	case MON_PROFILE_MODE: {
-		char mode_str[64];
-		STAGE_STR(L, mode_str, lua_tostring(L, 3), "mode");
-		struct shale_output_config mode = {0};
-		if (!shale_output_parse_mode(mode_str, &mode)) {
-			return luaL_error(L, "invalid mode '%s'", mode_str);
+	case MONITOR_MODE: {
+		char mode[64];
+		STAGE_STR(L, mode, lua_tostring(L, 3), "mode");
+		if (!shale_output_parse_mode(mode, config)) {
+			return luaL_error(L, "invalid mode '%s'", mode);
 		}
-		v.width = mode.width;
-		v.height = mode.height;
-		v.refresh_mhz = mode.refresh_mhz;
 		break;
 	}
-	case MON_PROFILE_SCALE:
-		v.scale = lua_tonumber(L, 3);
-		if (!shale_output_scale_valid(v.scale)) {
+	case MONITOR_SCALE:
+		config->has_scale = true;
+		config->scale = lua_tonumber(L, 3);
+		if (!shale_output_scale_valid(config->scale)) {
 			return luaL_error(L, "scale must be from %f to %f", SHALE_OUTPUT_SCALE_MIN,
 					  SHALE_OUTPUT_SCALE_MAX);
 		}
 		break;
-	case MON_PROFILE_TRANSFORM:
-		if (!shale_output_transform_parse(lua_tostring(L, 3), &v.transform)) {
+	case MONITOR_TRANSFORM:
+		config->has_transform = true;
+		if (!shale_output_transform_parse(lua_tostring(L, 3), &config->transform)) {
 			return luaL_error(L, "invalid transform '%s'", lua_tostring(L, 3));
 		}
 		break;
-	case MON_PROFILE_VRR: {
+	case MONITOR_VRR: {
 		int setting;
 		if (!ipc_value_of(ipc_vrr_settings, lua_tostring(L, 3), &setting)) {
 			return luaL_error(L, "vrr must be off, on or fullscreen, not '%s'",
 					  lua_tostring(L, 3));
 		}
-		v.vrr = (enum shale_vrr)setting;
+		config->has_vrr = true;
+		config->vrr = (enum shale_vrr)setting;
 		break;
 	}
-	case MON_PROFILE_ENABLED:
-		v.enabled = lua_toboolean(L, 3);
+	case MONITOR_ENABLED:
+		config->has_enabled = true;
+		config->enabled = lua_toboolean(L, 3);
 		break;
-	case MON_PROFILE_NAME:
-		STAGE_STR(L, v.name, lua_tostring(L, 3), "name");
+	case MONITOR_NAME:
+		STAGE_STR(L, m.name, lua_tostring(L, 3), "name");
 		break;
-	case MON_PROFILE_CONFIG:
+	case MONITOR_FIELD_COUNT:
 		break;
 	}
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
-	struct lua_pending_monitor m = {.v = v};
 	SHALE_STR_COPY(m.identity, lua_tostring(L, 1));
 	STAGE(pending, &pending->monitors, m);
 	return 0;
@@ -301,7 +373,7 @@ static bool is_known_monitor(const struct shale_lua_pending *pending, const char
 	const struct lua_pending_monitor *m;
 	wl_list_for_each(m, &pending->monitors, link) {
 		if (strcmp(m->identity, name) == 0 ||
-		    (m->v.field == MON_PROFILE_NAME && strcmp(m->v.name, name) == 0)) {
+		    (m->field == MONITOR_NAME && strcmp(m->name, name) == 0)) {
 			return true;
 		}
 	}

@@ -171,7 +171,6 @@ static void setup_server(void) {
 	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	shale_config_init(&server);
-	shale_monitor_profile_store_init(&server);
 	shale_scratchpad_init(&server);
 	shale_placement_init(&server);
 	set_lines(&server, "main any; web any");

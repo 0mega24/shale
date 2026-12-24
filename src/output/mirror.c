@@ -169,7 +169,7 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 		shale_output_sync_configuration(server, output, true, region, output->mirror_x,
 						output->mirror_y);
 		if (was_unbound && output->monitor != 0) {
-			shale_monitor_profile_apply_logical(server, output);
+			shale_lua_output_bound(output);
 		}
 	}
 	wlr_output_schedule_frame(output->wlr_output);

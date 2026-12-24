@@ -294,7 +294,6 @@ int shale_lua_check(const char *path) {
 	wl_list_init(&server.hkd.bindings);
 	shale_config_init(&server);
 	shale_anim_profile_store_init(&server);
-	shale_monitor_profile_store_init(&server);
 	shale_rule_init(&server);
 
 	struct shale_lua_pending *pending = start_load(&server);

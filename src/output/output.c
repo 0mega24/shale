@@ -234,11 +234,13 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_attach_output(server, output, wlr_output->name, rect);
 	shale_tilt_configure(output);
-	char profile_err[256];
-	if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
-					 sizeof(profile_err))) {
-		shale_log_error("monitor profile: %s", profile_err);
+	struct shale_output_config config;
+	char err[256];
+	if (shale_lua_output_config(output, &config) &&
+	    !shale_output_configure(server, output, &config, err, sizeof(err))) {
+		shale_log_error("monitor(): %s", err);
 	}
+	shale_lua_output_bound(output);
 	shale_fx_blur_output_create(output);
 
 	if (output->monitor != 0) {
