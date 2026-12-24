@@ -59,7 +59,7 @@ static void build_grid(struct shale_server *server) {
 		shale_tree_insert_toplevel_on_subspace(server, &windows[i],
 						       shale_monitor_subspace(server, server->mon));
 	}
-	shale_placement_focus_window(&windows[NW]);
+	shale_placement_focus_window(&windows[NW], false);
 }
 
 /* A window that floats beside the grid. */
@@ -67,7 +67,7 @@ static void add_floating(struct shale_server *server, struct wlr_box box) {
 	init_window(server, &extra);
 	shale_tree_add_floating_toplevel_on_subspace(
 	    server, &extra, shale_monitor_subspace(server, server->mon), box, false);
-	shale_placement_focus_window(&windows[NW]);
+	shale_placement_focus_window(&windows[NW], false);
 }
 
 static void teardown(struct shale_server *server) {
@@ -153,7 +153,7 @@ static void test_directional_crosses_active_monitors(void) {
 	init_window(&server, &east);
 	shale_tree_insert_toplevel_on_subspace(&server, &east,
 					       shale_monitor_subspace(&server, right));
-	shale_placement_focus_window(&windows[NE]);
+	shale_placement_focus_window(&windows[NE], false);
 
 	struct ipc_selector selector = sel_dir(SHALE_EAST);
 	CHECK(ipc_selector_resolve_node(&server, &selector).id == 0);

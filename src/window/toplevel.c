@@ -166,6 +166,42 @@ static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) 
 	shale_pointer_rebase(toplevel->server);
 }
 
+void shale_toplevel_come_in_view(struct shale_toplevel *toplevel) {
+	if (!toplevel->scrolled_out) {
+		return;
+	}
+	toplevel->scrolled_out = false;
+	if (shale_toplevel_hiding(toplevel)) {
+		toplevel->anim.on_complete = NULL; /* it turns round, or goes on from here */
+	}
+	if (shale_toplevel_drawn(toplevel) && !shale_toplevel_is_visible(toplevel)) {
+		shale_toplevel_set_enabled(toplevel, true);
+	}
+}
+
+/* On the way to its new place it is still cut at the edge of the monitor, as a column. */
+void shale_toplevel_leave_row(struct shale_toplevel *toplevel) {
+	toplevel->leaves_row =
+	    toplevel->in_row || (toplevel->leaves_row && shale_toplevel_scale_animating(toplevel));
+	toplevel->in_row = false;
+	shale_toplevel_come_in_view(toplevel);
+}
+
+void shale_toplevel_leave_view(struct shale_toplevel *toplevel) {
+	toplevel->scrolled_out = true;
+	if (toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled) {
+		return;
+	}
+	if (shale_toplevel_scale_animating(toplevel)) {
+		toplevel->anim.on_complete = disable_toplevel_scene;
+	} else {
+		disable_toplevel_scene(toplevel, NULL);
+	}
+	shale_events_mark_window(toplevel);
+	shale_xwayland_restack(toplevel->server);
+	shale_pointer_rebase(toplevel->server);
+}
+
 /* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;
@@ -179,8 +215,8 @@ bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel) {
 
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	if (toplevel->slide.active) { /* the next frame of a swipe takes it again */
-		shale_toplevel_set_slide(toplevel, 0);
 		toplevel->slide.active = toplevel->slide.comes_in = false;
+		shale_toplevel_set_slide(toplevel, 0);
 	}
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {

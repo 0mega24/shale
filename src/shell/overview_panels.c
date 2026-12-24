@@ -245,6 +245,25 @@ struct wlr_box shale_overview_window_box(struct shale_server *server,
 	return wlr_box_equal(&rest, &card->rest) ? card->source : rest;
 }
 
+/* A row of columns that is wider than its subspace is on the panel as a whole, so it is smaller. */
+static struct wlr_box fit_row(struct shale_server *server, const struct shale_overview_card *card,
+			      struct wlr_box box) {
+	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
+	struct shale_box row, view;
+	if (toplevel == NULL || shale_toplevel_is_floating(toplevel) ||
+	    shale_toplevel_is_fullscreen(toplevel) ||
+	    !shale_subspace_find_row(&server->model, card->subspace_id, &row, &view) ||
+	    row.width <= view.width) {
+		return box;
+	}
+	double scale = (double)view.width / row.width, middle = view.y + view.height / 2.0;
+	int left = view.x + (int)lround((box.x - row.x) * scale);
+	int right = view.x + (int)lround((box.x + box.width - row.x) * scale);
+	int top = (int)lround(middle + (box.y - middle) * scale);
+	int bottom = (int)lround(middle + (box.y + box.height - middle) * scale);
+	return (struct wlr_box){left, top, right - left, bottom - top};
+}
+
 /* The windows are where they are on the monitor. When one covers another, all are spread. */
 static void arrange_cards(struct shale_server *server, const struct shale_overview_panel *panel) {
 	size_t count = 0;
@@ -265,9 +284,11 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 			continue;
 		}
 		struct wlr_box box = shale_overview_window_box(server, card);
+		card->target = fit_row(server, card, box);
 		for (size_t j = 0; j < i; j++) {
-			struct wlr_box common, other = to_box(items[j].source);
-			covers = covers || wlr_box_intersection(&common, &other, &box);
+			struct wlr_box common;
+			covers = covers ||
+				 wlr_box_intersection(&common, &cards[j]->target, &card->target);
 		}
 		cards[i] = card;
 		items[i++] = (struct shale_overview_layout_item){.id = card->window_id,
@@ -282,10 +303,9 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 	};
 	bool spread = covers && shale_overview_layout_spread(items, count, &options);
 	for (i = 0; i < count; i++) {
-		struct wlr_box box = to_box(items[i].source);
-		cards[i]->target =
-		    spread ? to_box(items[i].target) : on_panel(panel, panel->target, box);
-		cards[i]->away = on_panel(panel, panel->away, box);
+		cards[i]->target = spread ? to_box(items[i].target)
+					  : on_panel(panel, panel->target, cards[i]->target);
+		cards[i]->away = on_panel(panel, panel->away, to_box(items[i].source));
 		cards[i]->panel = panel;
 	}
 	free((void *)cards);
@@ -454,7 +474,7 @@ static void place(struct shale_overview_panel *panel) {
 		wlr_scene_node_set_position(&picture->copy->node, x, y);
 		wlr_scene_buffer_set_dest_size(picture->copy, box.width, box.height);
 		shale_scene_buffer_set_corner_clip(
-		    picture->copy, &(struct wlr_box){-x, -y, visible.width, visible.height},
+		    picture->copy, &(struct wlr_box){-x, -y, visible.width, visible.height}, NULL,
 		    corners);
 	}
 }

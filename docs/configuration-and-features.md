@@ -58,7 +58,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.click_method` | enum | empty | Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none` |
 | `input.middle_emulation` | boolean | empty | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | The touchpad does nothing while you type |
-| `gestures.follow` | boolean | `false` | Three fingers to the side pull the next workspace in; see [gestures](ipc.md) |
+| `gestures.follow` | boolean | `false` | Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md) |
 | `input.tablet_output` | output name | empty | Map tablets to one output; empty uses the whole layout |
 | `cursor.theme` | XCursor theme | empty | Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default |
 | `cursor.size` | integer px | `24` | Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later |
@@ -163,6 +163,9 @@ goes to its default in the same way. A line that is the same as before does noth
 | `overview.*` | At once, also in an open Overview. The switch row stays the switch row until it closes |
 | `preview.max_fps` | At once |
 | `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
+| `layout.mode` | At once, where the value changes. A subspace whose layout a command set keeps it until then |
+| `scroll.width` | At once for each column whose width nobody set |
+| `scroll.widths` | Next `node -r next` or `prev` |
 | `scratch.*_ratio` | Next time a scratchpad is shown |
 | `scratchpad.*` | Next spawn; a running scratchpad stays |
 | `focus_follows_pointer`, `pointer_*`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
@@ -443,6 +446,28 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 - **A reload** matches a subspace by its workspace and the text of its first monitor, and keeps the windows, the layout and the
   place. The windows of a subspace that is gone go to another one of its workspace, else to the workspace before it.
 
+### The scrolling layout
+
+`config("layout.mode", "scroll")` puts the windows of a subspace in a row of columns that is wider than its monitor. One
+workspace can have it alone: `config_for("web", "layout.mode", "scroll")`.
+
+- A new window opens as a column of its own at the right of the focused one. No other window gets smaller.
+- The column with the focus is always whole in view, and the row moves only as far as it must for that. With
+  `focus_follows_pointer` a column that is partly in view gets the focus and stays where it is, until a click or a key.
+- A column that is wholly out of view draws nothing. One that is partly in view ends at the edge of the subspace: nothing of
+  it shows on the next monitor. A menu can lie over that edge, but while the row moves it ends at the edge of the monitor.
+- `node -f west` and `east` go along the row, and `node -v west` and `east` move a window along it: one that is alone in its
+  column passes the next column, and one of several gets a column of its own.
+- `node -D SEL north` or `south`, or a drag to the upper or lower edge of a window, puts a window into a column. A drag to the
+  left or right edge puts it between two columns.
+- `node -r 0.4` sets the width of a column, `node -r next` and `prev` step through `scroll.widths`, and a drag of an edge
+  changes only the column at its left.
+- With `gestures.follow` three fingers to the side move the row, when a column at that side is not whole in view. The row stops
+  at a column, which gets the focus. Else they pull the next workspace in.
+- In the Overview a small workspace shows its whole row, scaled to fit.
+- `subspace -l scroll` and `subspace -l tiled` change the layout of one subspace. The windows of a column are tiled as ever, and
+  no change of the layout loses a window or its place.
+
 ### Structured Lua values
 
 `monitor(identity, options)` accepts:
@@ -527,6 +552,7 @@ reported and skipped, over IPC the command returns an error.
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA`; for "color or none" also empty |
 | colors | 1 to 8 colors with `,` between them, and after them the angle of the gradient, `0deg` to `360deg`: `#5CC4C4,#C678DD,45deg` |
+| widths | 1 to 16 shares of the subspace with spaces between them, more than 0 and up to 1: `1/3 0.5 1` |
 | list of monitors | `{"desk", "laptop"}` in Lua, a list in Nix, and one text with `;` between the names over IPC |
 | text | any value |
 
@@ -549,7 +575,7 @@ Ranges are still applied by the consumer through clamping.
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
 | `underscan.left` | integer px | `0` | Left output inset |
 | `tilt` | number | `0` | Turns the picture of a monitor clockwise, -5 to 5 degrees |
-| `window_gap` | integer px | `0` | Outer edge gap |
+| `window_gap` | integer px | `0` | Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner` |
 | `window_gap_inner` | integer px | `0` | Total gap across a sibling split fence |
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
 | `borderless_monocle` | boolean | `true` | Remove borders in monocle |
@@ -567,6 +593,9 @@ Ranges are still applied by the consumer through clamping.
 | `presel_feedback_fill_alpha` | number | `0.12` | Preselection fill alpha |
 | `floating.width_ratio` | number | `0.5` | Initial floating width; invalid ratios fall back to default |
 | `floating.height_ratio` | number | `0.6` | Initial floating height; invalid ratios fall back to default |
+| `layout.mode` | `tiled`, `monocle`, `scroll` | `tiled` | The layout of a subspace: a tree of tiles, one window at a time, or [a row of columns](#the-scrolling-layout) |
+| `scroll.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |
+| `scroll.widths` | widths | `1/3 1/2 2/3 1` | The steps of `node -r next` and `prev` |
 | `layout.min_window_width` | integer px | `80` | Absolute minimum used by split feasibility, clamped to 0–10000 |
 | `layout.min_window_height` | integer px | `60` | Absolute minimum used by split feasibility, clamped to 0–10000 |
 | `layout.min_window_width_ratio` | number | `0.10` | Output-relative width floor |

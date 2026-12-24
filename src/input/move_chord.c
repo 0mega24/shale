@@ -49,6 +49,22 @@ static bool takes_part(const struct shale_toplevel *toplevel) {
 	       shale_toplevel_drawn(toplevel);
 }
 
+/* A column that is not in view is a target too. */
+static bool is_target(const struct shale_toplevel *toplevel) {
+	return takes_part(toplevel) ||
+	       (toplevel != NULL && shale_toplevel_is_scrolled_out(toplevel));
+}
+
+/* A column that is out of view, or partly, counts as if it stood at that edge of the subspace:
+ * there the user sees the preview and the letters. */
+static struct wlr_box target_box(const struct shale_toplevel *target) {
+	const struct shale_server *server = target->server;
+	shale_id d = shale_toplevel_subspace(target);
+	return shale_subspace_scrolls(server, d)
+		   ? fit_box_to_bounds(target->box, shale_subspace_layout_rect(server, d))
+		   : target->box;
+}
+
 bool shale_move_chord_has_target(const struct shale_server *server) {
 	return server->move_chord.target_id != 0 || server->move_chord.target_monitor != 0;
 }
@@ -69,7 +85,7 @@ struct wlr_box shale_move_chord_box(struct shale_server *server, enum shale_tile
 		     !shale_tree_can_move_toplevel_to_edge(server, moving, target, zone))) {
 			return nothing;
 		}
-		return shale_tiled_zone_box(target->box, zone);
+		return shale_tiled_zone_box(target_box(target), zone);
 	}
 	if (zone == SHALE_DROP_CENTER) {
 		return nothing;
@@ -78,7 +94,7 @@ struct wlr_box shale_move_chord_box(struct shale_server *server, enum shale_tile
 	struct shale_toplevel *target =
 	    shale_tree_drop_target_toward(server, moving, (enum shale_direction)(zone - 1), &empty);
 	if (target != NULL) {
-		return target->box;
+		return target_box(target);
 	}
 	return empty != 0 ? shale_monitor_free_rect(server, empty) : nothing;
 }
@@ -139,7 +155,7 @@ bool shale_move_chord_update(struct shale_server *server) {
 	shale_id m = chord->target_monitor;
 	if (m != 0 ? !shale_monitor_live(server, m) ||
 			 shale_subspace_shows_tiles(server, shale_monitor_subspace(server, m))
-		   : !takes_part(shale_placement_window(server, chord->target_id))) {
+		   : !is_target(shale_placement_window(server, chord->target_id))) {
 		forget_target(server);
 		return true;
 	}

@@ -37,7 +37,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
   Drag a window to another workspace, search, and use the bar above it.
-- `gestures.follow`: three fingers on a touchpad pull the next workspace in.
+- The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
+  monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
+- `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so
@@ -153,6 +155,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The programs that shale starts no longer have its log file open.
 - Lua: `io.output` with a pipe is an error in a call, as `io.input` is, and a `dofile` that breaks in a call is in the list of config errors.
 - The event stream and the answers of `shalec` show a broken title with the same text.
+- A menu that was moved to stay on the monitor goes back to its place when its window moves away from the edge.
 
 ### Security
 

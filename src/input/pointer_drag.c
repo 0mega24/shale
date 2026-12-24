@@ -113,7 +113,7 @@ static void process_tiled_resize(struct shale_server *server) {
 		return;
 	}
 	for (int i = 0; i < 2; i++) {
-		shale_id edge = resize->splits[i] != 0
+		shale_id edge = resize->holds[i]
 				    ? shale_node_find_edge(&server->model, window->node,
 							   resize->sides[i], resize->splits[i])
 				    : 0;
@@ -222,6 +222,7 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges) {
 				  : 0;
 		if (id != 0) {
 			int axis = sides[i].axis;
+			resize.holds[axis] = true;
 			resize.splits[axis] = shale_node_find(&server->model, id)->parent;
 			resize.sides[axis] = sides[i].side;
 			resize.offsets[axis] = edge_position(axis, &server->model, id) -
@@ -229,7 +230,7 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges) {
 		}
 	}
 	server->tiled_resize = resize;
-	if (resize.splits[0] == 0 && resize.splits[1] == 0) {
+	if (!resize.holds[0] && !resize.holds[1]) {
 		return;
 	}
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;

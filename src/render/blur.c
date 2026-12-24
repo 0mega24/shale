@@ -219,8 +219,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 				? shale_toplevel_subspace(toplevel)
 				: shale_focused_subspace(toplevel->server);
 	float opacity = (float)clamp_double(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
-	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
-	wlr_scene_blur_set_size(toplevel->blur, width, height);
+	fx_rect_place(toplevel->blur, (struct wlr_box){0, 0, width, height});
 	wlr_scene_blur_set_corner_radius(toplevel->blur,
 					 blur_corner_radius(toplevel, width, height));
 	wlr_scene_blur_set_should_only_blur_bottom_layer(

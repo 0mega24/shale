@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The commands on tiled windows. Core decides (src/core/model.h). Then the boxes follow, with
  * shale_tree_relayout_monitor. */
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -92,6 +93,11 @@ bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d) {
 	return subspace != NULL && subspace->layout == SHALE_LAYOUT_MONOCLE;
 }
 
+bool shale_subspace_scrolls(const struct shale_server *server, shale_id d) {
+	const struct shale_subspace *subspace = shale_subspace_find(&server->model, d);
+	return subspace != NULL && subspace->layout == SHALE_LAYOUT_SCROLL;
+}
+
 struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				   shale_id d) {
 	struct shale_box next;
@@ -146,6 +152,7 @@ static void float_tile(struct shale_server *server, struct shale_toplevel *tople
 		toplevel->rounded.edges = 0; /* its client draws in the middle */
 		box = default_floating_box(server, toplevel, d);
 	}
+	shale_toplevel_leave_row(toplevel);
 	start_floating(server, toplevel, box);
 	shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 	shale_scene_restack(server);
@@ -208,7 +215,15 @@ bool shale_toplevel_drawn(const struct shale_toplevel *toplevel) {
 	shale_id d = shale_toplevel_subspace(toplevel);
 	return d != 0 && shale_subspace_shown(toplevel->server, d) &&
 	       shale_monitor_live(toplevel->server, shale_subspace_monitor(toplevel->server, d)) &&
-	       !shale_toplevel_is_hidden(toplevel);
+	       !shale_toplevel_is_hidden(toplevel) && !shale_toplevel_is_scrolled_out(toplevel);
+}
+
+bool shale_toplevel_is_scrolled_out(const struct shale_toplevel *toplevel) {
+	const struct shale_server *server = toplevel->server;
+	shale_id d = shale_toplevel_subspace(toplevel);
+	return shale_subspace_scrolls(server, d) && shale_subspace_shown(server, d) &&
+	       shale_toplevel_is_tiled(toplevel) && !shale_toplevel_is_hidden(toplevel) &&
+	       !shale_placement_is_visible(toplevel);
 }
 
 /* After core moved a tiled window, maybe to another subspace. */
@@ -226,7 +241,9 @@ static void follow_move(struct shale_server *server, struct shale_toplevel *topl
 	}
 	bool was_visible = toplevel->scene_tree->node.enabled;
 	bool visible = shale_toplevel_drawn(toplevel);
-	shale_toplevel_set_enabled(toplevel, visible);
+	if (!toplevel->scrolled_out) { /* else it is off at the end of its way out */
+		shale_toplevel_set_enabled(toplevel, visible);
+	}
 	if (was_visible && !visible) {
 		shale_pointer_rebase(server);
 	}
@@ -244,6 +261,15 @@ void shale_tree_tile_toplevel(struct shale_server *server, struct shale_toplevel
 		    default_floating_box(server, toplevel, shale_toplevel_subspace(toplevel)));
 	}
 	follow_move(server, toplevel, 0);
+}
+
+void shale_tree_relayout_rows(struct shale_server *server, shale_id from, shale_id to) {
+	if (shale_subspace_scrolls(server, from)) {
+		shale_tree_relayout_monitor(server, shale_subspace_monitor(server, from));
+	}
+	if (shale_subspace_scrolls(server, to)) {
+		shale_tree_relayout_monitor(server, shale_subspace_monitor(server, to));
+	}
 }
 
 bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
@@ -265,6 +291,8 @@ bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
 			/* One that was a tile has its place there now. */
 			shale_tree_relayout_monitor(server, shale_subspace_monitor(server, src));
 			shale_tree_relayout_monitor(server, shale_subspace_monitor(server, dest));
+		} else {
+			shale_tree_relayout_rows(server, src, dest);
 		}
 		shale_effects_apply_toplevel(toplevel);
 		if (toplevel->scene_tree != NULL) {
@@ -286,6 +314,55 @@ bool shale_tree_resize_tiled(struct shale_server *server, enum shale_direction d
 		return false;
 	}
 	shale_node_move_edge(&server->model, edge, delta); /* false: it is at the minimum */
+	if (shale_subspace_scrolls(server, shale_part_subspace(server, target))) {
+		/* The pointer holds a row in its place. A command brings the focus in view. */
+		shale_window_focus(&server->model, server->model.now.focus);
+	}
+	shale_tree_relayout_part(server, target);
+	return true;
+}
+
+int shale_widths_parse(const char *text, double widths[SHALE_WIDTHS_MAX]) {
+	int count = 0;
+	for (text += strspn(text, " "); *text != '\0'; text += strspn(text, " ")) {
+		size_t length = strcspn(text, " ");
+		if (count == SHALE_WIDTHS_MAX || strspn(text, "0123456789./") < length) {
+			return 0;
+		}
+		char *end;
+		double width = strtod(text, &end);
+		if (*end == '/') {
+			width /= strtod(end + 1, &end);
+		}
+		if (end != text + length || !(width > 0 && width <= 1)) {
+			return 0;
+		}
+		widths[count++] = width;
+		text += length;
+	}
+	return count;
+}
+
+bool shale_tree_step_width(struct shale_server *server, struct shale_part target, bool forward) {
+	double widths[SHALE_WIDTHS_MAX];
+	shale_id d = shale_part_subspace(server, target);
+	const char *list = shale_config_get_for_subspace(server, d, "scroll.widths");
+	int count = shale_widths_parse(list != NULL ? list : "", widths);
+	double now = shale_node_column_width(&server->model, target.id);
+	if (now == 0 || count == 0) {
+		return false;
+	}
+	/* The nearest one on that side, or round to the other end. A pixel is no step. */
+	const double least = 0.002;
+	double next = 0, end = widths[0];
+	for (int i = 0; i < count; i++) {
+		double way = forward ? widths[i] - now : now - widths[i];
+		if (way > least && (next == 0 || way < fabs(next - now))) {
+			next = widths[i];
+		}
+		end = forward ? fmin(end, widths[i]) : fmax(end, widths[i]);
+	}
+	shale_node_set_column_width(&server->model, target.id, next != 0 ? next : end);
 	shale_tree_relayout_part(server, target);
 	return true;
 }
@@ -410,6 +487,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 		shale_id d = shale_toplevel_subspace(toplevel);
 		shale_toplevel_raise(toplevel);
 		if (tile) {
+			shale_toplevel_come_in_view(toplevel); /* it is no column now */
 			shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 		}
 		box = shale_subspace_full_rect(server, d);
@@ -439,6 +517,11 @@ static void set_hidden(struct shale_toplevel *toplevel, bool hidden) {
 	shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
 	shale_effects_apply_toplevel(toplevel);
 	if (changed) {
+		shale_id d = shale_toplevel_subspace(toplevel);
+		if (shale_subspace_scrolls(toplevel->server, d)) { /* the row can move for it */
+			shale_tree_relayout_monitor(toplevel->server,
+						    shale_subspace_monitor(toplevel->server, d));
+		}
 		shale_pointer_rebase(toplevel->server);
 	}
 }

@@ -23,7 +23,7 @@ static unsigned seed;
 static int step;
 static uint64_t random_state;
 static long round_trips, shared_monitors, parked_windows, empty_cells, preselected_empty_cells;
-static long unlisted_only, guests;
+static long unlisted_only, guests, wide_rows, cut_columns;
 static int most_children;
 
 static _Noreturn void fail(const char *rule, int line) {
@@ -127,6 +127,20 @@ static bool is_dialog_of(const struct shale_model *model, const struct shale_win
 	return window != NULL;
 }
 
+/* In scroll a column can lie partly beside its subspace, where it does not show. */
+static struct shale_box cut_to_subspace(const struct shale_model *model,
+					const struct shale_window *window, struct shale_box box) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
+	struct shale_box area = model->now.subspaces[shale_id_row(window->subspace)].area;
+	if (subspace->layout == SHALE_LAYOUT_SCROLL) {
+		int end = box.x + box.width, area_end = area.x + area.width;
+		cut_columns += box.x < area.x || end > area_end;
+		box.x = box.x > area.x ? box.x : area.x;
+		box.width = (end < area_end ? end : area_end) - box.x;
+	}
+	return box;
+}
+
 static void check_windows(const struct shale_model *model) {
 	struct shale_box tiled[WINDOWS_MAX];
 	int tiled_count = 0;
@@ -167,12 +181,15 @@ static void check_windows(const struct shale_model *model) {
 			CHECK((window->box_monitor_width == monitor->box.width &&
 			       window->box_monitor_height == monitor->box.height) ||
 			      inside(place->box, monitor->area));
-		} else {
+		} else if (scratch) {
 			CHECK(inside(place->box, monitor->area));
-		}
-		if (has_cell_mode) {
-			/* In monocle this also proves that only one is visible. */
-			tiled[tiled_count++] = place->box;
+		} else {
+			struct shale_box shown = cut_to_subspace(model, window, place->box);
+			if (shown.width > 0) {
+				CHECK(inside(shown, monitor->area));
+				/* In monocle this also proves that only one is visible. */
+				tiled[tiled_count++] = shown;
+			}
 		}
 	}
 	for (int i = 0; i < tiled_count; i++) {
@@ -180,6 +197,36 @@ static void check_windows(const struct shale_model *model) {
 			CHECK(!overlap(tiled[i], tiled[j]));
 		}
 	}
+}
+
+/* The row begins and ends at the sides of the subspace or beyond them, and the column of the newest
+ * focused window is in view. */
+static void check_row(const struct shale_model *model, const struct shale_subspace *subspace) {
+	const struct shale_node_place *nodes = model->now.nodes;
+	struct shale_box area = model->now.subspaces[shale_id_row(subspace->id)].area;
+	int inset =
+	    area.width > 2 * subspace->settings.row_inset ? subspace->settings.row_inset : 0;
+	int left = area.x + inset, right = area.x + area.width - inset;
+	const struct shale_node *root = shale_node_find(model, subspace->root);
+	const struct shale_box row = nodes[shale_id_row(root->id)].box;
+	if (nodes[shale_id_row(root->id)].cells == 0) {
+		return;
+	}
+	CHECK(row.y == area.y && row.height == area.height);
+	CHECK(row.width > right - left ? row.x <= left && row.x + row.width >= right
+				       : row.x == left);
+	wide_rows += row.width > right - left;
+	const struct shale_window *newest = shale_row_newest(model, subspace);
+	if (newest == NULL) {
+		return;
+	}
+	const struct shale_node *column = shale_node_find_column(model, newest->node);
+	const struct shale_box box = nodes[shale_id_row(column->id)].box;
+	CHECK(subspace->row_rests ? box.x < right && box.x + box.width > left
+				  : box.x >= left && box.x + box.width <= right);
+	CHECK(newest->fullscreen != 0 ||
+	      model->now.windows[shale_id_row(newest->id)].visible ==
+		  model->now.subspaces[shale_id_row(subspace->id)].visible);
 }
 
 /* Its line starts with "any", so it has no monitor of its own. */
@@ -277,6 +324,9 @@ static void check_subspaces(const struct shale_model *model) {
 			const struct shale_node *root = shale_node_find(model, subspace->root);
 			CHECK(root != NULL && root->parent == 0);
 			cells += check_tree(model, root, subspace->id, &splits);
+			if (subspace->layout == SHALE_LAYOUT_SCROLL) {
+				check_row(model, subspace);
+			}
 		}
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
@@ -569,10 +619,11 @@ static void change_cell(struct shale_model *model) {
 		shale_node_set_ratio(model, node, below(101) / 100.0);
 		break;
 	case 10:
-		shale_subspace_set_settings(model, subspace,
-					    (struct shale_subspace_settings){below(200), below(200),
-									     below(40) / 100.0,
-									     below(40) / 100.0});
+		shale_subspace_set_settings(
+		    model, subspace,
+		    (struct shale_subspace_settings){
+			below(200), below(200), below(40) / 100.0, below(40) / 100.0,
+			below(101) / 100.0, below(30) - 10, (enum shale_subspace_layout)below(3)});
 		break;
 	case 11:
 		check_next_box(model, subspace);
@@ -664,17 +715,60 @@ static void add_unknown_monitor(struct shale_model *model) {
 	}
 }
 
+/* Another layout and back: each window is where it was. */
+static void check_layout_and_back(struct shale_model *model, shale_id subspace,
+				  enum shale_subspace_layout other) {
+	enum shale_subspace_layout layout = shale_subspace_find(model, subspace)->layout;
+	struct shale_window_place was[WINDOWS_MAX * 2];
+	uint32_t count = model->now.window_count;
+	CHECK(count <= WINDOWS_MAX * 2);
+	memcpy(was, model->now.windows, count * sizeof(was[0]));
+	bool changed = shale_subspace_set_layout(model, subspace, other);
+	check_model(model);
+	CHECK(shale_subspace_set_layout(model, subspace, layout) == changed);
+	CHECK(memcmp(was, model->now.windows, count * sizeof(was[0])) == 0);
+}
+
+/* A row that is wider than its subspace stands still for a window that opens without the focus. The
+ * edges are rounded. */
+static void check_open_behind(struct shale_model *model, shale_id window) {
+	const struct shale_window *newest = shale_window_find(model, window);
+	const struct shale_subspace *subspace = shale_subspace_find(model, newest->subspace);
+	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL || newest->node == 0 ||
+	    newest->node != subspace->row_cell ||
+	    shale_node_find(model, newest->node)->preselected ||
+	    model->now.nodes[shale_id_row(subspace->root)].box.width <
+		model->now.subspaces[shale_id_row(subspace->id)].area.width + 20) {
+		return;
+	}
+	int was = model->now.nodes[shale_id_row(newest->node)].box.x;
+	shale_id id = shale_window_open(
+	    model, (struct shale_opening){.subspace = subspace->id, .leaves_focus = true});
+	newest = shale_window_find(model, window);
+	CHECK(abs(model->now.nodes[shale_id_row(newest->node)].box.x - was) <= 1);
+	CHECK(shale_window_close(model, id));
+}
+
 static void change_subspace(struct shale_model *model, shale_id window) {
 	const struct shale_subspace *subspace =
 	    shale_subspace_find(model, shale_window_find(model, window)->subspace);
 	if (subspace == NULL) {
 		return;
 	}
-	switch (below(9)) {
+	switch (below(12)) {
 	case 6:
 	case 7:
 		shale_subspace_set_layout(model, subspace->id,
-					  below(3) ? SHALE_LAYOUT_TREE : SHALE_LAYOUT_MONOCLE);
+					  (enum shale_subspace_layout)below(3));
+		break;
+	case 8:
+		check_layout_and_back(model, subspace->id, (enum shale_subspace_layout)below(3));
+		break;
+	case 9:
+		check_open_behind(model, window);
+		break;
+	case 10:
+		shale_node_set_column_width(model, window, below(101) / 100.0);
 		break;
 	case 1:
 		shale_node_flip(model, subspace->root,
@@ -773,7 +867,9 @@ static int random_step(struct shale_model *model) {
 	} else if (action == 7) {
 		/* Any window that a connected monitor can show, also a hidden one. */
 		if (model->now.windows[shale_id_row(window)].monitor != 0) {
-			CHECK(shale_window_focus(model, window) && model->now.focus == window);
+			CHECK((below(2) ? shale_window_focus
+					: shale_window_focus_in_place)(model, window) &&
+			      model->now.focus == window);
 		}
 	} else if (action == 8) {
 		shale_monitor_focus(model, pick(&model->monitors));
@@ -881,8 +977,10 @@ int main(int argc, char **argv) {
 	}
 	printf("ok: %ld steps, %ld unplug and replug round trips, %ld shared monitors, %ld parked "
 	       "windows, %ld empty cells, %ld of them with a preselection, %ld times only unlisted "
-	       "monitors, %ld subspaces opened on one, a split of %d\n",
+	       "monitors, %ld subspaces opened on one, a split of %d, %ld rows wider than the "
+	       "subspace, %ld columns cut at its side\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
-	       preselected_empty_cells, unlisted_only, guests, most_children);
+	       preselected_empty_cells, unlisted_only, guests, most_children, wide_rows,
+	       cut_columns);
 	return 0;
 }

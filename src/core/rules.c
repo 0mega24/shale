@@ -118,7 +118,8 @@ static void put_subspace(struct shale_model *model, const struct shale_rule *rul
 	}
 	bool was_any = shale_subspace_is_any(subspace);
 	if (is_new) {
-		subspace->settings = (struct shale_subspace_settings){80, 60, 0.1, 0.1};
+		subspace->settings =
+		    (struct shale_subspace_settings){80, 60, 0.1, 0.1, 0.5, 0, SHALE_LAYOUT_TREE};
 	}
 	memcpy(subspace->key, rule->key, sizeof(subspace->key));
 	memcpy(subspace->preferences, rule->preferences, sizeof(subspace->preferences));
@@ -221,7 +222,7 @@ static void drop_subspace(struct shale_model *model, struct shale_subspace *subs
 	if (used) {
 		shale_subspace_open(model, heir->id);
 	}
-	shale_model_update(model);
+	shale_model_resolve(model);
 }
 
 static void remove_unused_workspaces(struct shale_model *model) {
@@ -261,14 +262,14 @@ void shale_rules_apply(struct shale_model *model) {
 		}
 	}
 	/* A merge reads the boxes of the new subspaces. */
-	shale_model_update(model);
+	shale_model_resolve(model);
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		if (subspace->dropped) {
 			drop_subspace(model, subspace);
 		}
 	}
 	remove_unused_workspaces(model);
-	shale_model_update(model);
+	shale_model_resolve(model);
 }
 
 bool shale_model_configure(struct shale_model *model, const struct shale_subspace_rule *rules,

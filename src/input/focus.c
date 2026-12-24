@@ -148,9 +148,12 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }
 
-/* Core counts a window that it named itself as used only when the user chose it. */
+/* Who chose the window. Core counts one that it named itself as used only when the user chose it,
+ * and the pointer does not move a row of columns: it would run away under the pointer. */
+enum chosen_by { CHOSEN_BY_CORE, CHOSEN_BY_USER, CHOSEN_BY_POINTER };
+
 static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface,
-			   bool chosen) {
+			   enum chosen_by by) {
 	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
 	    shale_toplevel_is_hidden(toplevel)) {
 		return false;
@@ -170,8 +173,8 @@ static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *
 		toplevel = front;
 		surface = shale_toplevel_surface(front);
 	}
-	if (chosen || toplevel->id != server->model.now.focus) {
-		shale_placement_focus_window(toplevel);
+	if (by != CHOSEN_BY_CORE || toplevel->id != server->model.now.focus) {
+		shale_placement_focus_window(toplevel, by == CHOSEN_BY_POINTER);
 	}
 	take_keyboard(toplevel, surface);
 	/* Successful user focus acknowledges attention, including a repeat
@@ -188,7 +191,11 @@ static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *
 }
 
 bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
-	return focus_toplevel(toplevel, surface, true);
+	return focus_toplevel(toplevel, surface, CHOSEN_BY_USER);
+}
+
+bool shale_focus_toplevel_in_place(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	return focus_toplevel(toplevel, surface, CHOSEN_BY_POINTER);
 }
 
 /* The focused monitor and its current subspace are the ones of core. While all monitors are away
@@ -225,7 +232,7 @@ static void give_keyboard(struct shale_server *server) {
 	if (server->session_locked) {
 		return;
 	}
-	if (next == NULL || !focus_toplevel(next, shale_toplevel_surface(next), false)) {
+	if (next == NULL || !focus_toplevel(next, shale_toplevel_surface(next), CHOSEN_BY_CORE)) {
 		drop_keyboard(server);
 	}
 }

@@ -26,6 +26,7 @@ enum config_type {
 	CONFIG_CHOICE,	    /* one word of its row in choices[] */
 	CONFIG_SIZE,	    /* WIDTHxHEIGHT, each in px or % */
 	CONFIG_POSITION,    /* X,Y, each in px or % */
+	CONFIG_WIDTHS,	    /* parts of a whole with spaces between them: 1/3 0.5 */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -141,6 +142,9 @@ static const struct default_kv defaults[] = {
     {"overview.selection_color", "#5CC4C4FF", CONFIG_COLOR},
     {"overview.selection_width", "4", CONFIG_INT},
     {"preview.max_fps", "30", CONFIG_INT},
+    {"layout.mode", "tiled", CONFIG_CHOICE},
+    {"scroll.width", "0.5", CONFIG_DOUBLE},
+    {"scroll.widths", "1/3 1/2 2/3 1", CONFIG_WIDTHS},
     {"layout.min_window_width", "80", CONFIG_INT},
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
@@ -185,6 +189,7 @@ static const struct number_range {
     {"shadow.offset_y", -10000, 10000},
     {"preview.max_fps", 1, 1000},
     {"zoom.max", 1, 8},
+    {"scroll.width", 0.05, 1},
     {"tilt", -5, 5},
     {"move_step", 0, 10000},
     {"layout.min_window_width", 0, 10000},
@@ -200,6 +205,7 @@ static const struct choice {
 } choices[] = {
     {"input.accel_profile", "adaptive flat"},
     {"zoom.follow", "edge center"},
+    {"layout.mode", "tiled monocle scroll"},
     {"input.scroll_method", "none two_finger edge on_button_down"},
     {"input.click_method", "none button_areas clickfinger"},
     {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */
@@ -420,6 +426,8 @@ static bool value_fits(enum config_type type, const char *value) {
 		return shale_size_parse(value, (struct shale_length[2]){0});
 	case CONFIG_POSITION:
 		return shale_position_parse(value, (struct shale_length[2]){0});
+	case CONFIG_WIDTHS:
+		return shale_widths_parse(value, (double[SHALE_WIDTHS_MAX]){0}) > 0;
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
 	case CONFIG_BOOL_BLOCK:

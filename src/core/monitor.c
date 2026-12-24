@@ -63,7 +63,7 @@ shale_id shale_monitor_connect(struct shale_model *model, struct shale_display d
 	if (changed) {
 		shale_rules_apply(model);
 	} else {
-		shale_model_update(model);
+		shale_model_resolve(model);
 	}
 	/* A window can be older than the first monitor. */
 	shale_for_each(struct shale_window, window, &model->windows) {
@@ -78,7 +78,7 @@ bool shale_monitor_disconnect(struct shale_model *model, shale_id id) {
 		return false;
 	}
 	monitor->connected = false;
-	shale_model_update(model);
+	shale_model_resolve(model);
 	return true;
 }
 
@@ -134,7 +134,7 @@ bool shale_monitor_set_area(struct shale_model *model, shale_id id, struct shale
 		return false;
 	}
 	monitor->area = area;
-	shale_model_update(model);
+	shale_model_resolve(model);
 	return true;
 }
 
@@ -172,7 +172,7 @@ bool shale_monitor_set_primary(struct shale_model *model, shale_id id) {
 		return false;
 	}
 	model->primary = id;
-	shale_model_update(model);
+	shale_model_resolve(model);
 	return true;
 }
 

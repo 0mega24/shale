@@ -325,6 +325,12 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			}
 			shale_tree_preselect(server, target, NULL, &act->d1);
 			break;
+		case NACT_WIDTH:
+			if (!shale_tree_step_width(server, target, act->ivalue != 0)) {
+				return resp_err("-r next|prev steps the width of a column: the "
+						"node is in no subspace with the layout scroll");
+			}
+			break;
 		case NACT_RATIO:
 			if (!shale_node_set_ratio(&server->model, target.id, act->d1)) {
 				return resp_err("node is in no split");
@@ -563,10 +569,17 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			break;
 		}
 		case SACT_LAYOUT: {
-			/* Only two layouts exist, so next/prev both toggle. */
-			int layout = shale_subspace_is_monocle(server, target)
-					 ? SHALE_LAYOUT_TREE
-					 : SHALE_LAYOUT_MONOCLE;
+			/* next and prev: between monocle and the layout of the config. */
+			int layout = SHALE_LAYOUT_MONOCLE;
+			if (shale_subspace_is_monocle(server, target)) {
+				layout = SHALE_LAYOUT_TREE;
+				ipc_value_of(
+				    ipc_layouts,
+				    shale_config_get_for_subspace(server, target, "layout.mode"),
+				    &layout);
+				layout =
+				    layout != SHALE_LAYOUT_MONOCLE ? layout : SHALE_LAYOUT_TREE;
+			}
 			ipc_value_of(ipc_layouts, act->str, &layout);
 			shale_subspace_set_layout(&server->model, target,
 						  (enum shale_subspace_layout)layout);

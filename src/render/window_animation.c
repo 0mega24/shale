@@ -101,7 +101,11 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 	const struct wlr_scene_node *node = &toplevel->scene_tree->node;
 	struct shale_ipoint from = {node->x - toplevel->slide.x, node->y};
 	struct shale_ipoint to = {box.x + bw, box.y + bw};
-	struct shale_ipoint first = resize_position(&toplevel->anim, from, to);
+	struct wlr_box limits;
+	/* One with limits never does, and is cropped for the place where it stands. */
+	struct shale_ipoint first = shale_toplevel_find_limits(toplevel, &limits)
+					? to
+					: resize_position(&toplevel->anim, from, to);
 	shale_toplevel_set_position(toplevel, first.x, first.y);
 	shale_toplevel_sync_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
@@ -315,6 +319,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
 	shale_scene_buffer_copy_buffer(copy, buffer, NULL);
 	wlr_scene_buffer_set_corner_radii(copy, fx_buffer_corners(buffer));
+	fx_buffer_set_outside(copy, fx_buffer_outside(buffer));
 
 	struct shale_close_snapshot_buffer *rec = &snap->buffers[snap->buffer_count++];
 	rec->node = copy;

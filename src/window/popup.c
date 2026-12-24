@@ -16,6 +16,7 @@ struct shale_popup {
 	 * cover them; tree follows the parent's content tree. */
 	struct wlr_scene_tree *tree;
 
+	struct wlr_box cut; /* what of it can show while its window moves, or empty */
 	struct wlr_scene_tree *relative;
 	struct wl_listener relative_destroy;
 	struct wl_listener commit;
@@ -50,15 +51,22 @@ static bool popup_constraint(struct shale_server *s, struct wlr_xdg_popup *popup
 	}
 	int x, y;
 	wlr_scene_node_coords(&tree->node, &x, &y);
+	struct wlr_box limits = {0};
 	if (xdg) {
 		struct shale_toplevel *toplevel = tree->node.data;
+		shale_toplevel_find_limits(toplevel, &limits);
 		content_origin(toplevel, &x, &y);
 		x -= toplevel->slide.x; /* its client does not place it again for each step */
 		x -= xdg->geometry.x;
 		y -= xdg->geometry.y;
 	}
-	struct wlr_output *output = wlr_output_layout_output_at(
-	    s->output_layout, x + root->current.width / 2.0, y + root->current.height / 2.0);
+	double middle_x = x + root->current.width / 2.0, middle_y = y + root->current.height / 2.0;
+	if (!wlr_box_empty(&limits)) { /* the rest of the window can lie over the next monitor */
+		middle_x = limits.x + limits.width / 2.0;
+		middle_y = limits.y + limits.height / 2.0;
+	}
+	struct wlr_output *output =
+	    wlr_output_layout_output_at(s->output_layout, middle_x, middle_y);
 	if (!output) {
 		const struct shale_output *focused =
 		    shale_monitor_output(s, shale_focused_monitor(s));
@@ -82,6 +90,8 @@ void shale_popup_unconstrain(struct shale_server *s, struct wlr_xdg_popup *popup
 	if (!popup_constraint(s, popup, &box)) {
 		return;
 	}
+	/* From the place that its client asked for: wlroots begins where the last call ended. */
+	wlr_xdg_positioner_rules_get_geometry(&popup->scheduled.rules, &popup->scheduled.geometry);
 	wlr_xdg_popup_unconstrain_from_box(popup, &box);
 	struct shale_popup *entry;
 	wl_list_for_each(entry, &s->popups, link) {
@@ -92,21 +102,71 @@ void shale_popup_unconstrain(struct shale_server *s, struct wlr_xdg_popup *popup
 		}
 	}
 }
+
+/* Only what is in the box shows, and with an empty one all of it. */
+static void cut_tree(struct wlr_scene_tree *tree, struct wlr_box box) {
+	struct wlr_scene_node *node;
+	wl_list_for_each(node, &tree->children, link) {
+		struct wlr_scene_buffer *buffer = NULL;
+		if (node->type == WLR_SCENE_NODE_BUFFER) {
+			buffer = wlr_scene_buffer_from_node(node);
+			shale_scene_buffer_restore_clip(buffer);
+		}
+		struct wlr_box part = {box.x - node->x, box.y - node->y, box.width, box.height};
+		if (node->type == WLR_SCENE_NODE_TREE) {
+			cut_tree(wlr_scene_tree_from_node(node), part);
+		} else if (buffer != NULL && !wlr_box_empty(&box)) {
+			struct wlr_box all = {0, 0, buffer->dst_width, buffer->dst_height};
+			shale_scene_buffer_set_corner_clip(buffer, &all, &part,
+							   corner_radii_all(0));
+		}
+	}
+}
+
+static void set_cut(struct shale_popup *popup, struct wlr_box cut) {
+	/* A cut that is set again is damage: a held swipe would draw without end. */
+	if (memcmp(&cut, &popup->cut, sizeof(cut)) != 0) {
+		cut_tree(popup->tree, cut);
+		popup->cut = cut;
+	}
+}
+
+/* At rest a menu can lie over the next monitor. It does not cross that one while its window moves
+ * there with a row or a swipe. */
+static void cut_moving(struct shale_popup *popup, const struct shale_toplevel *toplevel) {
+	struct shale_server *server = popup->server;
+	shale_id d = shale_toplevel_subspace(toplevel);
+	struct wlr_box cut = {0};
+	if (toplevel->slide.active ||
+	    (shale_subspace_scrolls(server, d) && shale_toplevel_is_tiled(toplevel) &&
+	     shale_toplevel_scale_animating(toplevel))) {
+		cut = shale_monitor_box(server, shale_subspace_monitor(server, d));
+		cut.x -= popup->tree->node.x;
+		cut.y -= popup->tree->node.y;
+	}
+	set_cut(popup, cut);
+}
+
 static bool popup_sync_tree(struct shale_popup *popup) {
 	if (popup->tree == NULL) {
 		return false;
 	}
 	struct wlr_scene_node was = popup->tree->node;
+	struct shale_toplevel *toplevel = popup->tree->node.data;
 	int x = 0, y = 0;
 	bool visible =
 	    popup->relative != NULL && wlr_scene_node_coords(&popup->relative->node, &x, &y);
-	wlr_scene_node_set_enabled(&popup->tree->node, visible);
+	/* The menu of a column out of view would slide over the next monitor. */
+	wlr_scene_node_set_enabled(&popup->tree->node,
+				   visible && (toplevel == NULL || !toplevel->scrolled_out));
 	if (visible) {
-		struct shale_toplevel *toplevel = popup->tree->node.data;
 		if (toplevel != NULL) {
 			content_origin(toplevel, &x, &y);
 		}
 		wlr_scene_node_set_position(&popup->tree->node, x, y);
+		if (toplevel != NULL) {
+			cut_moving(popup, toplevel);
+		}
 	}
 	const struct wlr_scene_node *now = &popup->tree->node;
 	return now->enabled != was.enabled || now->x != was.x || now->y != was.y;
@@ -139,6 +199,9 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_popup *popup = wl_container_of(listener, popup, commit);
 
+	if (popup->tree != NULL) {
+		set_cut(popup, (struct wlr_box){0}); /* new content is not cut yet */
+	}
 	popup_sync_tree(popup);
 	if (popup->xdg_popup->base->initial_commit) {
 		shale_popup_unconstrain(popup->server, popup->xdg_popup);

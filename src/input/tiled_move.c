@@ -294,8 +294,9 @@ void shale_tiled_move_handle_motion(struct shale_server *server) {
 		server->tiled_move_target_id = other->id;
 		server->tiled_move_target_monitor = 0;
 		struct wlr_box preview;
-		server->tiled_move_target_zone = shale_tiled_drop_box(other->box, server->cursor->x,
-								      server->cursor->y, &preview);
+		server->tiled_move_target_zone =
+		    shale_tiled_drop_box(shale_toplevel_shown_box(other), server->cursor->x,
+					 server->cursor->y, &preview);
 		if (server->tiled_move_target_zone != SHALE_DROP_CENTER &&
 		    !shale_tree_can_move_toplevel_to_edge(server, dragged, other,
 							  server->tiled_move_target_zone)) {

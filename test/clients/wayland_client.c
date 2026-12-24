@@ -423,6 +423,11 @@ static bool cmd_popup(int argc, char **argv) {
 	xdg_positioner_set_anchor_rect(positioner, atoi(argv[3]), atoi(argv[4]), 1, 1);
 	xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
 	xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+	bool slides = argc > 7 && strcmp(argv[7], "slides") == 0;
+	if (slides) {
+		xdg_positioner_set_constraint_adjustment(
+		    positioner, XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X);
+	}
 	struct window *w = window_new(argv[1]);
 	window_xdg(w);
 	w->popup = xdg_surface_get_popup(w->xdg_surface, parent->xdg_surface, positioner);
@@ -431,7 +436,7 @@ static bool cmd_popup(int argc, char **argv) {
 	if (parent->layer != NULL) {
 		zwlr_layer_surface_v1_get_popup(parent->layer, w->popup);
 	}
-	if (argc > 7) {
+	if (argc > 7 && !slides) {
 		xdg_popup_grab(w->popup, input_seat(), input_serial());
 	}
 	return window_map(w, argv[1]);

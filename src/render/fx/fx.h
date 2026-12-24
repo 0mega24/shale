@@ -25,8 +25,9 @@ struct fx_view {
 /* A box with round corners, in pixels of the buffer. */
 struct fx_shape {
 	struct wlr_box box;
-	float radii[4]; /* clockwise from the top left */
-	float framed;	/* the alpha of the border that lies over its edge; 0: none */
+	struct wlr_box part; /* what of it is drawn: the rest is outside of the limits */
+	float radii[4];	     /* clockwise from the top left */
+	float framed;	     /* the alpha of the border that lies over its edge; 0: none */
 };
 
 /* A window buffer that shale rounds. */
@@ -35,6 +36,7 @@ struct fx_buffer {
 	struct wlr_scene_buffer *buffer;
 	struct wl_list link; /* fx_buffers */
 	struct fx_corner_radii corners;
+	struct fx_sides outside;
 	pixman_region32_t opaque; /* with the corners */
 	bool cut;		  /* the scene has the region without them */
 	bool all_opaque;

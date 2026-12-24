@@ -534,7 +534,7 @@ static struct fx_kept *kept_take(struct fx_output *output, const struct fx_rect 
 
 static struct wlr_box kept_box(const struct fx_view *view, const struct fx_rect *fx) {
 	struct wlr_box box =
-	    fx->kind == FX_BLUR ? fx_blur_shape(view, fx).box : fx_rect_shape(view, fx).box;
+	    fx->kind == FX_BLUR ? fx_blur_shape(view, fx).part : fx_rect_shape(view, fx).part;
 	struct wlr_box screen = {0, 0, view->width, view->height}, part = {0};
 	wlr_box_intersection(&part, &box, &screen);
 	return part;

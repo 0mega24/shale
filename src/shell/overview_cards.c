@@ -72,9 +72,45 @@ void shale_overview_card_free(struct shale_server *server, struct shale_overview
 	free(card);
 }
 
+/* A card shows all of a window, also what the edge of its monitor cuts off. */
+static struct shale_whole_buffer whole_of(struct wlr_scene_buffer *source) {
+	struct shale_whole_buffer whole;
+	if (!shale_scene_buffer_get_whole(source, &whole)) {
+		whole.box = (struct wlr_box){source->node.x, source->node.y, source->dst_width,
+					     source->dst_height};
+		whole.source = source->src_box;
+		whole.corners = fx_buffer_corners(source);
+	}
+	if (whole.box.width <= 0 && source->buffer != NULL) {
+		whole.box.width = source->buffer->width;
+	}
+	if (whole.box.height <= 0 && source->buffer != NULL) {
+		whole.box.height = source->buffer->height;
+	}
+	return whole;
+}
+
+static bool is_on(struct wlr_scene_node *node) {
+	struct shale_whole_buffer whole;
+	return node->enabled ||
+	       (node->type == WLR_SCENE_NODE_BUFFER &&
+		shale_scene_buffer_get_whole(wlr_scene_buffer_from_node(node), &whole));
+}
+
+/* What the client says about the pixels is of the cropped buffer. */
+static void copy_opaque(struct wlr_scene_buffer *copy, struct wlr_scene_buffer *source) {
+	struct shale_whole_buffer whole;
+	pixman_region32_t none;
+	pixman_region32_init(&none);
+	fx_buffer_set_opaque(
+	    copy, shale_scene_buffer_get_whole(source, &whole) ? &none : fx_buffer_opaque(source));
+	pixman_region32_fini(&none);
+}
+
 static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene_buffer *source,
 			      struct shale_ipoint pos) {
-	int x = pos.x, y = pos.y;
+	const struct shale_whole_buffer whole = whole_of(source);
+	int x = pos.x + whole.box.x, y = pos.y + whole.box.y;
 	if (source->buffer == NULL) {
 		return;
 	}
@@ -85,28 +121,27 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 		free(record);
 		return;
 	}
-	int w = source->dst_width > 0 ? source->dst_width : source->buffer->width;
-	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
+	int w = whole.box.width, h = whole.box.height;
 	wlr_scene_buffer_set_dest_size(copy, w, h);
-	fx_buffer_set_opaque(copy, fx_buffer_opaque(source));
+	copy_opaque(copy, source);
 	/* Not the live opacity: a hide animation leaves it at 0. The card has its own. */
 	wlr_scene_buffer_set_opacity(copy, 1.0f);
 	wlr_scene_buffer_set_filter_mode(copy, source->filter_mode);
 	wlr_scene_buffer_set_transfer_function(copy, source->transfer_function);
 	wlr_scene_buffer_set_primaries(copy, source->primaries);
-	wlr_scene_buffer_set_source_box(copy, &source->src_box);
+	wlr_scene_buffer_set_source_box(copy, &whole.source);
 	wlr_scene_buffer_set_transform(copy, source->transform);
 	set_content(copy, source, NULL);
-	wlr_scene_buffer_set_corner_radii(copy, fx_buffer_corners(source));
+	wlr_scene_buffer_set_corner_radii(copy, whole.corners);
 	record->scene_buffer = copy;
 	record->x = x;
 	record->y = y;
 	record->width = w;
 	record->height = h;
-	record->source = source->src_box;
+	record->source = whole.source;
 	record->buffer_width = source->buffer->width;
 	record->buffer_height = source->buffer->height;
-	record->corners = fx_buffer_corners(source);
+	record->corners = whole.corners;
 	/* Without the invisible margins of the client: the captured buffer is cropped already. */
 	wl_list_insert(card->buffers.prev, &record->link);
 	if (!card->have_bounds) {
@@ -133,11 +168,9 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 
 static void capture_node(struct shale_overview_card *card, struct wlr_scene_node *node, int x,
 			 int y, bool root) {
-	if (!root && !node->enabled) {
+	if (!root && !is_on(node)) {
 		return;
 	}
-	x += node->x;
-	y += node->y;
 	if (node->type == WLR_SCENE_NODE_BUFFER) {
 		copy_scene_buffer(card, wlr_scene_buffer_from_node(node),
 				  (struct shale_ipoint){x, y});
@@ -146,6 +179,8 @@ static void capture_node(struct shale_overview_card *card, struct wlr_scene_node
 	if (node->type != WLR_SCENE_NODE_TREE) {
 		return;
 	}
+	x += node->x;
+	y += node->y;
 	struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
 	struct wlr_scene_node *child;
 	wl_list_for_each(child, &tree->children, link) {
@@ -157,11 +192,11 @@ static void capture_node(struct shale_overview_card *card, struct wlr_scene_node
 static bool refresh_node(struct shale_server *server, struct shale_overview_card *card,
 			 struct wlr_scene_node *node, struct shale_ipoint parent,
 			 struct wl_list **next) {
-	struct shale_ipoint pos = {parent.x + node->x, parent.y + node->y};
 	if (node->type == WLR_SCENE_NODE_TREE) {
+		const struct shale_ipoint pos = {parent.x + node->x, parent.y + node->y};
 		struct wlr_scene_node *child;
 		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-			if (child->enabled && !refresh_node(server, card, child, pos, next)) {
+			if (is_on(child) && !refresh_node(server, card, child, pos, next)) {
 				return false;
 			}
 		}
@@ -179,21 +214,21 @@ static bool refresh_node(struct shale_server *server, struct shale_overview_card
 	}
 	struct shale_overview_buffer *record = wl_container_of(*next, record, link);
 	struct wlr_scene_buffer *copy = record->scene_buffer;
-	int w = source->dst_width > 0 ? source->dst_width : source->buffer->width;
-	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
-	if (record->x + card->min_x != pos.x || record->y + card->min_y != pos.y ||
-	    record->width != w || record->height != h || copy->transform != source->transform ||
+	const struct shale_whole_buffer whole = whole_of(source);
+	if (record->x + card->min_x != parent.x + whole.box.x ||
+	    record->y + card->min_y != parent.y + whole.box.y || record->width != whole.box.width ||
+	    record->height != whole.box.height || copy->transform != source->transform ||
 	    copy->filter_mode != source->filter_mode ||
 	    copy->transfer_function != source->transfer_function ||
 	    copy->primaries != source->primaries ||
-	    !wlr_fbox_equal(&record->source, &source->src_box) ||
+	    !wlr_fbox_equal(&record->source, &whole.source) ||
 	    record->buffer_width != source->buffer->width ||
 	    record->buffer_height != source->buffer->height ||
-	    !fx_corner_radii_eq(record->corners, fx_buffer_corners(source))) {
+	    !fx_corner_radii_eq(record->corners, whole.corners)) {
 		return false;
 	}
 	server->perf.card_textures += copy->buffer != source->buffer;
-	fx_buffer_set_opaque(copy, fx_buffer_opaque(source));
+	copy_opaque(copy, source);
 	bool part = card->drawn == source && !card->all_drawn;
 	set_content(copy, source, part ? &card->damage : NULL);
 	*next = record->link.next;
@@ -310,7 +345,10 @@ static void card_update(struct shale_overview_card *card, shale_id subspace,
 	card->subspace_id = subspace;
 	card->monitor_id = shale_subspace_monitor(toplevel->server, subspace);
 	card->corner_radius = shale_toplevel_effective_corner_radius(toplevel);
-	card->source_visible = toplevel->scene_tree->node.enabled;
+	/* A column that ends at the edge of its monitor would come from the next one. */
+	const struct wlr_box shown = shale_toplevel_shown_box(toplevel);
+	card->source_visible =
+	    toplevel->scene_tree->node.enabled && wlr_box_equal(&shown, &toplevel->box);
 	card->minimized = shale_toplevel_is_hidden(toplevel);
 }
 
@@ -431,7 +469,7 @@ static void place_content(struct shale_overview_card *card, struct wlr_box box,
 			    buffer->scene_buffer,
 			    &(struct wlr_box){visible.x - box.x - x, visible.y - box.y - y,
 					      visible.width, visible.height},
-			    fx_buffer_corners(buffer->scene_buffer));
+			    NULL, fx_buffer_corners(buffer->scene_buffer));
 		}
 	}
 	wlr_scene_node_set_position(&card->preview->node, box.x, box.y);

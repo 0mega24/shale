@@ -40,8 +40,10 @@ enum shale_window_mode {
 };
 
 /* Tree: each tiled window has its cell. Monocle: the newest focused one fills the subspace, and the
- * others are not visible. */
-enum shale_subspace_layout { SHALE_LAYOUT_TREE, SHALE_LAYOUT_MONOCLE };
+ * others are not visible. Scroll: the children of the top split are columns in a row that can be
+ * wider than the subspace. The column of the newest focused window is in view, and one that is all
+ * out of view is not visible. */
+enum shale_subspace_layout { SHALE_LAYOUT_TREE, SHALE_LAYOUT_MONOCLE, SHALE_LAYOUT_SCROLL };
 
 struct shale_box {
 	int x, y, width, height;
@@ -85,6 +87,9 @@ struct shale_workspace {
 struct shale_subspace_settings {
 	int min_width, min_height;
 	double min_width_ratio, min_height_ratio; /* of the subspace; the larger minimum counts */
+	double column_width;			  /* scroll: share of the subspace; 0 = a half */
+	int row_inset; /* scroll: pixels at its left and right side without a column */
+	enum shale_subspace_layout layout; /* when it changes, the subspace takes it */
 };
 
 struct shale_subspace {
@@ -92,6 +97,13 @@ struct shale_subspace {
 	shale_id root; /* node */
 	shale_id cell; /* where the last window came or had the focus, or what the user chose */
 	shale_id chosen_space; /* the user chose the preselected space of this cell */
+
+	/* Scroll. The column with this cell starts at row_x, a share of the subspace from its left
+	 * side. The row moves from there as far as it must. */
+	shale_id row_cell;
+
+	double row_x;
+	bool row_rests;	       /* a column that is partly in view is enough */
 	shale_id own_monitor;  /* from an "each" line: this monitor comes before the preferences */
 	shale_id last_monitor; /* where the user opened it: for "any", or on an unlisted monitor */
 	uint32_t order;	       /* as in the config */
@@ -115,6 +127,7 @@ struct shale_window {
 	struct shale_box box; /* floating, relative to the monitor; width 0 = default */
 	int box_monitor_width, box_monitor_height; /* the monitor size it was set on */
 	uint64_t opened, focused;		   /* model clock */
+	double width; /* of its column, on the way from one cell to the next one */
 };
 
 /* A split with two or more children, a cell with one window, or an empty cell. */
@@ -123,6 +136,7 @@ struct shale_node {
 	shale_id first; /* child: the left one, or the one at the top. 0 = not a split */
 	shale_id next;	/* the child of the same split after this one */
 	double share;	/* of the space of its split. Those of all its children together are 1 */
+	double width;	/* scroll: of a column, as a share of the subspace. 0 = the default */
 	bool stacked;	/* the children are one above the other, not side by side */
 	bool waits; /* empty cell: the next window that opens takes it. Otherwise it stays empty */
 	bool preselected;
@@ -385,6 +399,8 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 bool shale_window_close(struct shale_model *model, shale_id id);
 /* This also shows a hidden window, a hidden workspace or a scratch window. */
 bool shale_window_focus(struct shale_model *model, shale_id id);
+/* The same, but in scroll the row stays where it is while a part of the window is in view. */
+bool shale_window_focus_in_place(struct shale_model *model, shale_id id);
 /* The window that had the focus last before a clock value; 0 = from the newest one on. A scratch
  * window does not count. NULL: none. */
 const struct shale_window *shale_window_find_before(const struct shale_model *model,
@@ -476,15 +492,25 @@ bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second)
 
 /* The node before the edge that borders the cell on that side: the edge is the right or lower side
  * of that node. 0 = there is none, as in monocle. `split`: only an edge between two children of it,
- * 0 = the nearest edge. */
+ * 0 = the nearest edge. In scroll the last column has one too. */
 shale_id shale_node_find_edge(const struct shale_model *model, shale_id cell,
 			      enum shale_direction side, shale_id split);
 /* Moves the edge after the node, right or down when delta is positive. Only the node and the next
- * one change their size, down to the minimum. */
+ * one change their size, down to the minimum. Of columns only the one before the edge does. */
 bool shale_node_move_edge(struct shale_model *model, shale_id id, int delta);
 /* The share of that node in its split. The others keep their proportion. A cell and its preselected
  * space share the cell. */
 bool shale_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
+/* Scroll: the width of the column that a part is in, as a share of the subspace. 0: there is none.
+ */
+double shale_node_column_width(const struct shale_model *model, shale_id id);
+bool shale_node_set_column_width(struct shale_model *model, shale_id id, double width);
+/* The row of all columns as it is now, and the part of the subspace that shows whole ones. False:
+ * the subspace has no row. */
+bool shale_subspace_find_row(const struct shale_model *model, shale_id id, struct shale_box *row,
+			     struct shale_box *view);
+/* The node of that column. */
+shale_id shale_node_column(const struct shale_model *model, shale_id id);
 
 /* A split and all splits below it: the one of the id, or the one that a window or a cell is in. */
 bool shale_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis);

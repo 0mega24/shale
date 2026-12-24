@@ -1573,6 +1573,7 @@ FOLLOW = [[
      'node b -w two', 'b s'),
     ('fast, and then a rest', 'one', 'fingers .05 20; fingers .1 40; fake swipe end 400', 'a s'),
     ('far and back', 'one', 'fingers .8 500; fingers .2 1500; picture .2 a b; fake swipe end 1700', 'a s'),
+    ('it draws while it is still beside its monitor', 'one', 'fingers .2 900; b: draw b; edge a -256; fake swipe end 1200', 'a s'),
     ('far, and fast back', 'one', 'fingers .8 500; fingers .7 540; fake swipe end 545', 'a s'),
     ('back over the start', 'two', 'fingers .5 500; fingers -.9 1500; edge b 115; fake swipe end 1700', 'b s'),
     ('the number of fingers changes', 'one', 'fingers .6 900; fake swipe cancel 1200', 'b s'),
@@ -1599,6 +1600,8 @@ FOLLOW = [[
     ('none in the overview', 'one', 'ipc overview open; begin; fingers .6 900; fake swipe end 1200; ipc overview close', 'a s'),
     ('a fullscreen window', 'one', 'node a -t fullscreen; rest; fingers .5 900; shows 624 10 808080; shows 648 10 000000; '
      'shows 1188 340 808080; fingers .6 1000; fake swipe end 1200; key 57; node a -t tiled', 'b s'),
+    ('a fullscreen window that is smaller than its monitor', 'two', 'node b -t fullscreen; rest; b: size b 200 150; shows 640 340 808080; '
+     'fingers -.6 900; shows 1420 340 000000; shows 1900 340 808080; fake swipe end 1200; key 57; node b -t floating', 'a s'),
     ('a command to another one', 'one', 'fingers .6 900; ipc subspace -f three; fingers .9 950; fake swipe end 1200', 'c s'),
     ('the touchpad goes away', 'one', 'fingers .6 900; fake touchpad unplug; fake touchpad plug', 'b s'),
     ('the window that comes in closes', 'one', 'fingers .6 900; b: close b; heard b closed b; fake swipe end 1200', 's'),
@@ -1660,7 +1663,8 @@ class Follow(Stage):
         got = {x: self.look(f'HEADLESS-{1 + second}', x, 340, 8, 8) for x in want}
         assert got == want, f'{name} at {by}: {got}, not {want}'
         beyond = ('HEADLESS-1', 760, 0, 520, 720) if second else ('HEADLESS-2', 0, 0, 520, 720)
-        assert self.look(*beyond) == BLACK, f'{name} is over the edge of its monitor'
+        got = self.look(*beyond)
+        assert got == BLACK, f'{name} at {by} is over the edge of its monitor: {got}'
 
     def shows(self, x, y, color):
         self.still()

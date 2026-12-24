@@ -18,7 +18,8 @@ enum shale_cursor_mode {
  * between, so an edge is kept as a split and a side of its child that has the window. */
 struct shale_tiled_resize {
 	shale_id window;
-	shale_id splits[2]; /* 0 = none */
+	bool holds[2];
+	shale_id splits[2]; /* 0 = a column alone in its row */
 	enum shale_direction sides[2];
 	double offsets[2]; /* from the pointer to the edge */
 	shale_id monitor;
@@ -199,6 +200,8 @@ bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel);
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 /* The request for one window. False: it does not get the keyboard now. */
 bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
+/* The pointer moved into the window. */
+bool shale_focus_toplevel_in_place(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
 
 /* gestures.c */
@@ -309,8 +312,6 @@ void shale_pointer_rebase(struct shale_server *server);
 void shale_pointer_rebase_if_due(struct shale_server *server);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
-/* The place stays, and the picture is so far to the right of it. */
-void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x);
 /* Call after a change of the focused window or monitor. When the current event is done, the
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */

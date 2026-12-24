@@ -565,7 +565,8 @@ static void show_window(struct shale_server *server, struct shale_toplevel *topl
 	const bool *visible = data;
 	bool shown = shale_toplevel_is_visible(toplevel) && !shale_toplevel_hiding(toplevel);
 	(void)server;
-	if (shown != *visible && shale_toplevel_drawn(toplevel) == *visible) {
+	if (shown != *visible && shale_toplevel_drawn(toplevel) == *visible &&
+	    !shale_toplevel_is_scrolled_out(toplevel)) {
 		shale_toplevel_set_visible(toplevel, *visible);
 	}
 }
@@ -671,14 +672,23 @@ void shale_placement_focus_subspace(struct shale_server *server, shale_id d) {
 	shale_focus_sync(server);
 }
 
-void shale_placement_focus_window(struct shale_toplevel *toplevel) {
+void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place) {
 	struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
 	bool shown = d == 0 || shale_subspace_shown(server, d);
+	struct shale_box was, row, view;
+	bool scrolls = shale_subspace_find_row(&server->model, d, &was, &view);
 	shale_placement_tell_parent(toplevel); /* a press ends one that the client took away */
-	shale_window_focus(&server->model, toplevel->id);
+	if (in_place) {
+		shale_window_focus_in_place(&server->model, toplevel->id);
+	} else {
+		shale_window_focus(&server->model, toplevel->id);
+	}
 	if (!shown) {
 		apply_shown(server);
+	} else if (scrolls && shale_subspace_find_row(&server->model, d, &row, &view) &&
+		   row.x != was.x) { /* also when the window itself is fullscreen and stays */
+		shale_tree_relayout_monitor(server, shale_subspace_monitor(server, d));
 	}
 	shale_focus_sync(server);
 }
@@ -750,16 +760,36 @@ static double minimum_ratio(struct shale_server *server, shale_id d, const char 
 	return ratio < 0 ? 0 : ratio > 0.5 ? 0.5 : ratio;
 }
 
+static enum shale_subspace_layout layout_of(struct shale_server *server, shale_id d) {
+	const char *name = shale_config_get_for_subspace(server, d, "layout.mode");
+	if (name != NULL && strcmp(name, "scroll") == 0) {
+		return SHALE_LAYOUT_SCROLL;
+	}
+	return name != NULL && strcmp(name, "monocle") == 0 ? SHALE_LAYOUT_MONOCLE
+							    : SHALE_LAYOUT_TREE;
+}
+
+/* What the ends of a row leave free beside the gap that each column has. */
+static int row_inset(struct shale_server *server, shale_id d) {
+	return positive_or_zero(
+	    shale_config_get_int_for_subspace(server, d, "window_gap", 0) -
+	    shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0) / 2);
+}
+
 static void tell_settings(struct shale_server *server, shale_id d) {
-	shale_subspace_set_settings(
-	    &server->model, d,
-	    (struct shale_subspace_settings){
-		.min_width =
-		    shale_config_get_int_for_subspace(server, d, "layout.min_window_width", 80),
-		.min_height =
-		    shale_config_get_int_for_subspace(server, d, "layout.min_window_height", 60),
-		.min_width_ratio = minimum_ratio(server, d, "layout.min_window_width_ratio"),
-		.min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio")});
+	const struct shale_subspace_settings settings = {
+	    .min_width =
+		shale_config_get_int_for_subspace(server, d, "layout.min_window_width", 80),
+	    .min_height =
+		shale_config_get_int_for_subspace(server, d, "layout.min_window_height", 60),
+	    .min_width_ratio = minimum_ratio(server, d, "layout.min_window_width_ratio"),
+	    .min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio"),
+	    .layout = layout_of(server, d),
+	    .column_width = shale_config_get_double_for_subspace(server, d, "scroll.width", 0.5),
+	    .row_inset = row_inset(server, d)};
+	if (shale_subspace_set_settings(&server->model, d, settings)) {
+		shale_events_mark(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
+	}
 }
 
 /* Its client knows the size of the area of its subspace. */

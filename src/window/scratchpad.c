@@ -305,7 +305,7 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	struct shale_toplevel *focus = last_focus(server, toplevel);
 	show_entry(server, toplevel);
 	/* It shows at once, also when the keyboard has to wait for a layer surface. */
-	shale_placement_focus_window(focus);
+	shale_placement_focus_window(focus, false);
 	shale_scratchpad_update(server);
 	shale_toplevel_show_for_focus(focus);
 	shale_focus_toplevel(focus, shale_toplevel_surface(focus));
