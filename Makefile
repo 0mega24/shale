@@ -170,8 +170,10 @@ test-render: build ## Blur render tests (needs a GPU render node)
 
 # The sanitizers make a test several times slower, so its time limit is longer by this factor.
 SAN_TIME = 3
+# The shared UBSan beside ASan ignores log_path, which sanitize-contract needs.
+SAN_OPTIONS = -Db_sanitize=address,undefined -Db_lundef=false -Dc_link_args=-static-libubsan
 sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and a leak check of a whole session
-	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan
 	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:unit
 	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 \
@@ -179,13 +181,13 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and
 
 # 20 parts of 25 seeds (50,000 steps), each with its own seeds, on all cores.
 test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sanitizer build
-	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan test_core_cases test_core_random
 	$(B)-asan/test/unit/core/test_core_cases
 	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
 
-# An ASan report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a
-# test does not check (a client, or a shale that a test kills). UBSan beside ASan writes to stderr only.
+# A report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a test
+# does not check (a client, or a shale that a test kills).
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
 sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer build
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
