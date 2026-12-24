@@ -24,10 +24,7 @@ struct toplevel_drag {
 	struct wl_list link;
 	int32_t x_offset, y_offset;
 	bool ongoing, dropped, moving, ended;
-	struct wlr_box original_box;
-	enum shale_window_mode original_mode;
-	bool original_fullscreen;
-	shale_id original_subspace;
+	struct shale_window original; /* as it was before the drag */
 };
 struct shale_toplevel_drags {
 	struct shale_server *server;
@@ -50,20 +47,21 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	entry->moving = false;
 	shale_events_mark_window(top);
 	if (cancelled) {
-		shale_id subspace = entry->original_subspace;
+		shale_id subspace = entry->original.subspace;
 		if (!shale_subspace_find(&s->model, subspace)) {
 			subspace = 0; /* the config dropped it */
 		}
 		if (subspace) {
 			shale_window_move_to_subspace(&s->model, top->id, subspace);
 		}
-		if (entry->original_mode != SHALE_WINDOW_FLOATING && subspace) {
-			shale_tree_tile_toplevel(s, top, entry->original_mode);
+		shale_window_restore_box(&s->model, &entry->original);
+		if (entry->original.mode != SHALE_WINDOW_FLOATING && subspace) {
+			shale_tree_tile_toplevel(s, top, entry->original.mode);
 		} else {
 			shale_toplevel_set_visible(top, shale_toplevel_drawn(top));
-			shale_floating_set_box(top, entry->original_box);
+			shale_placement_place(top);
 		}
-		if (entry->original_fullscreen) {
+		if (entry->original.fullscreen != 0) {
 			shale_tree_set_fullscreen(s, top, true);
 		}
 		shale_refocus(s); /* the window with the focus can be hidden now */
@@ -87,13 +85,10 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 			continue;
 		}
 		if (!entry->moving) {
-			entry->original_mode = shale_toplevel_window(top)->mode;
-			entry->original_fullscreen = shale_toplevel_is_fullscreen(top);
-			entry->original_subspace = shale_toplevel_subspace(top);
-			if (entry->original_fullscreen) {
+			entry->original = *shale_toplevel_window(top);
+			if (entry->original.fullscreen != 0) {
 				shale_tree_set_fullscreen(s, top, false);
 			}
-			entry->original_box = top->given;
 			if (!shale_tree_float_toplevel(s, top)) {
 				continue;
 			}

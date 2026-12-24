@@ -437,6 +437,18 @@ bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_b
 	return true;
 }
 
+bool shale_window_restore_box(struct shale_model *model, const struct shale_window *was) {
+	struct shale_window *window = shale_window_find(model, was->id);
+	if (window == NULL) {
+		return false;
+	}
+	window->box = was->box;
+	window->box_monitor_width = was->box_monitor_width;
+	window->box_monitor_height = was->box_monitor_height;
+	shale_model_update(model);
+	return true;
+}
+
 bool shale_window_set_size(struct shale_model *model, shale_id id, int width, int height) {
 	struct shale_window *window = shale_window_find(model, id);
 	if (window == NULL || window->box.width == 0 || width <= 0 || height <= 0) {
