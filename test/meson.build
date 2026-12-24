@@ -480,7 +480,7 @@ if wayland_client.found()
                            'bins': devices + ['MONITOR_MEMORY_SO'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach
     endif
-    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
+    input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'covers', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
     if not bundled # they need named monitors. Without a seed it is the table, with one the random walk.
       foreach seed : ['', '1', '2']
         contract_tests += {'name': 'replug' + (seed == '' ? '' : '_' + seed), 'prog': 'contract/replug.py',

@@ -332,6 +332,38 @@ HOLDS = [
 ]
 
 
+# --- covers: what lies over the windows changes below a pointer that rests at 100 100 of a, and no window moves
+CLICK = 'settle; press; release'
+ON_BAR, ON_MENU = 'enter 100 100; press; release', 'leave; enter menu 20 30; press menu; release menu'
+ON_A = {'a': 'enter 100 100; press; release', 'bar': 'leave'}
+COVERS = [
+    ('a panel opens', f'bar: layer bar overlay 0; {CLICK}', {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('it hides', f'bar: unmap bar; {CLICK}', ON_A),
+    ('it is there again', f'bar: layer bar overlay 0; {CLICK}', {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('it gets smaller', f'bar: place bar 0 50; {CLICK}', ON_A),
+    ('it grows', f'bar: place bar 0 200; {CLICK}', {'a': 'leave', 'bar': ON_BAR}),
+    ('it moves away', f'bar: place bar 300 200; {CLICK}', ON_A),
+    ('it moves back', f'bar: place bar 60 200; {CLICK}', {'a': 'leave', 'bar': 'enter 100 40; press; release'}),
+    ('it lets the pointer through', f'bar: reach bar 20; {CLICK}', ON_A),
+    ('and no longer', f'bar: reach bar 90; {CLICK}', {'a': 'leave', 'bar': 'enter 100 40; press; release'}),
+    ('a menu of it opens and hides', f'bar: popup menu bar 80 10 60 60; {CLICK}; bar: unmap menu; {CLICK}',
+     {'bar': f'mapped menu; {ON_MENU}; leave menu; enter 100 40; press; release'}),
+    ('a menu goes', f'bar: close menu; bar: popup menu bar 80 10 60 60; {CLICK}; bar: close menu; {CLICK}',
+     {'bar': f'closed menu; mapped menu; {ON_MENU}; closed menu; enter 100 40; press; release'}),
+    ('it goes', f'bar: close bar; {CLICK}', {'a': ON_A['a'], 'bar': 'closed'}),
+    ('it opens from half its size', f'ipc config animation.profile grow; bar: layer bar overlay 0; still; {CLICK}',
+     {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    ('it opens in a hold', f'bar: close bar; settle; press; bar: layer bar overlay 0; still; release; {CLICK}',
+     {'a': 'enter 100 100; press; release; leave', 'bar': f'closed; mapped; {ON_BAR}'}),
+    ('and goes in one', f'press; bar: close bar; release; {CLICK}', {'a': ON_A['a'], 'bar': 'press; closed'}),
+    ('a menu of a window', f'a: popup menu a 80 70 60 60; {CLICK}; a: close menu; {CLICK}',
+     {'a': f'mapped menu; {ON_MENU}; closed menu; enter 100 100; press; release'}),
+    ('a game holds the pointer', f'a: lock-pointer a; bar: layer bar overlay 0; still; {CLICK}; pointer_by 5 0',
+     {'a': 'locked-pointer; press; release', 'bar': 'mapped'}),
+    ('it lets go', f'a: free; {CLICK}', {'a': 'leave', 'bar': ON_BAR}),
+]
+
+
 # --- focus: the pointer and the focus follow each other only when the user wants it
 def policy(*keys):
     return '; '.join(f'ipc config {key} {"true" if key in keys else "false"}' for key in
@@ -891,13 +923,14 @@ KEYBOARD = [
      f'to a 50 50; press; release; {MENU}; '
      'move 2000 300; bar: layer bar top 32 demand; rest',
      {'a': 'focus; press; release; mapped menu; leave', 'b': 'unfocus', 'bar': 'mapped'}),
+    # The pointer rests over s, and the menu had it: a click there is for s now
     ('one that takes it at once does', 'bar: layer bar top 32 exclusive',
-     {'a': 'closed menu; unfocus', 'bar': 'focus'}),
+     {'a': 'closed menu; unfocus', 's': 'enter 720 300', 'bar': 'focus'}),
     ('and no window gets the keyboard from it', 'node b -f; node a -f; key 48', {'bar': 'key 48 1; key 48 0'}),
     ('until the bar lets it go', 'bar: layer bar top 32 none; key 48',
      {'a': 'focus; key 48 1; key 48 0', 'bar': 'unfocus'}),
     ('a click on a bar on demand', 'bar: layer bar top 32 demand; move 100 10; press; release; key 48',
-     {'a': 'unfocus', 'bar': 'enter 100 10; focus; press; release; key 48 1; key 48 0'}),
+     {'a': 'unfocus', 's': 'leave', 'bar': 'enter 100 10; focus; press; release; key 48 1; key 48 0'}),
     ('a pen on it', 'node a -f; fake pen in .05 .02; fake pen down .05 .02; fake pen up .05 .02; fake pen out .05 .02; key 48',
      {'a': 'focus; unfocus', 'bar': 'unfocus; motion 128 14.3984; focus; press; release; key 48 1; key 48 0'}),
     ('a tap on it', 'node a -f; fake panel HEADLESS-1; fake touch down 7 .1 .02; fake touch up 7; key 48',
@@ -1578,6 +1611,14 @@ def holds():
         run(stage, HOLDS)
 
 
+def covers():
+    with Stage('profile("grow", {open = {duration_ms = 150, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n') as stage:
+        three(stage, 'pointer')
+        stage.start('bar', 'pointer')
+        stage.do('to a 100 100; press; release; forget')
+        run(stage, COVERS)
+
+
 def focus():
     with Stage(WORKSPACES) as stage:
         three(stage, 'pointer', 'keyboard')
@@ -1766,7 +1807,7 @@ def follow(rows):
         assert not wrong, '\n'.join(wrong)
 
 
-TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
+TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'covers': covers, 'focus': focus,
           'fades': fades, 'slides': slides, 'undrawn': undrawn, 'keyboard': keyboard,
           'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),

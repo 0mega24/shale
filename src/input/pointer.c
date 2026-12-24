@@ -254,9 +254,9 @@ static void put_pointer_in(struct shale_server *server, struct shale_toplevel *w
 	shale_zoom_follow(server);
 }
 
-/* A window that holds the pointer keeps it when shale moves the window away from under it. So does
- * one that held it when the session was locked: a game can need a frame to take it again. */
-static void follow_held_window(struct shale_server *server) {
+/* True: a window holds the pointer, and keeps it when shale moves the window away from under it. So
+ * does one that held it when the session was locked: a game can need a frame to take it again. */
+static bool follow_held_window(struct shale_server *server) {
 	struct shale_toplevel *window = server->focused_toplevel;
 	struct wlr_seat_pointer_state *pointer = &server->seat->pointer_state;
 	if (window == NULL || pointer->focused_surface == NULL ||
@@ -265,12 +265,13 @@ static void follow_held_window(struct shale_server *server) {
 	    wlr_surface_get_root_surface(pointer->focused_surface) !=
 		shale_toplevel_surface(window) ||
 	    shale_monitor_showing(server, window) == 0) {
-		return;
+		return false;
 	}
 	struct wlr_box box = window->box;
 	if (!wlr_box_contains_point(&box, server->cursor->x, server->cursor->y)) {
 		put_pointer_in(server, window, (struct shale_dpoint){pointer->sx, pointer->sy});
 	}
+	return true;
 }
 
 void shale_pointer_return(struct shale_server *server) {
@@ -295,9 +296,7 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	    server->seat->pointer_state.button_count > 0) {
 		return;
 	}
-	if (server->pointer_rebase_due) {
-		follow_held_window(server);
-	}
+	bool held = server->pointer_rebase_due && follow_held_window(server);
 	double sx, sy;
 	struct wlr_surface *surface = NULL, *focused = server->seat->pointer_state.focused_surface;
 	struct shale_toplevel *toplevel = shale_subspace_toplevel_at(
@@ -308,6 +307,9 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	    .focused = focused != NULL ? wlr_surface_get_root_surface(focused) : NULL,
 	    .hit = toplevel,
 	};
+	if (held && toplevel == NULL) {
+		return; /* a panel over a game does not take the pointer from it */
+	}
 	settle_find(server, server->seat, surface, &search);
 	bool x11 = toplevel != NULL && toplevel->xwayland_surface != NULL;
 	if (press && search.next != NULL) {
@@ -348,6 +350,17 @@ void shale_pointer_rebase(struct shale_server *server) {
 	}
 	server->pointer_rebase_idle = wl_event_loop_add_idle(
 	    wl_display_get_event_loop(server->wl_display), pointer_rebase, server);
+}
+
+void shale_pointer_cover_changed(struct shale_server *server, const struct wlr_surface *surface,
+				 struct wlr_box now, struct wlr_box *last) {
+	now.width = surface->current.width;
+	now.height = surface->current.height;
+	if (!wlr_box_equal(&now, last) ||
+	    (surface->current.committed & WLR_SURFACE_STATE_INPUT_REGION) != 0) {
+		*last = now;
+		shale_pointer_rebase(server);
+	}
 }
 
 void shale_pointer_rebase_if_due(struct shale_server *server) {
