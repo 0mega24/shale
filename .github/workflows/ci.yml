@@ -58,10 +58,15 @@ jobs:
     if: github.event.pull_request.draft != true
     runs-on: [self-hosted, nixmox] # any: the small runner is mostly idle
     timeout-minutes: 10
+    env:
+      BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
     steps:
       - *checkout
       - run: scripts/ci-phase.sh setup nix develop -c true
       - run: scripts/ci-phase.sh build make build-release
+      # The modules and their example config. The login in a virtual machine runs on main, and on a
+      # pull request that changes its files.
+      - run: scripts/ci-phase.sh nix make nix-check BASE="$BASE"
 
   sanitize:
     name: sanitize
