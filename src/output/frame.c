@@ -156,6 +156,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		return;
 	}
 	shale_animation_defer_watchdog(output->server, animation_active || fades);
+	shale_border_turn_start(output->server);
 	if (output->mirror_source != NULL) {
 		shale_mirror_render(output);
 		return;

@@ -89,8 +89,48 @@ void fx_rect_set_color(struct wlr_scene_rect *rect, const float color[static 4])
 	struct fx_rect *fx = fx_rect_get(rect);
 	if (fx == NULL) {
 		wlr_scene_rect_set_color(rect, color);
-	} else if (!fx_same_color(fx->color, color)) {
+	} else if (!fx_same_color(fx->color, color) || fx->paint.count > 1) {
 		memcpy(fx->color, color, sizeof(fx->color));
+		fx->paint.count = 0;
+		fx_rect_hand_over(fx);
+	}
+}
+
+static bool same_colors(const struct fx_paint *a, const struct fx_paint *b) {
+	for (int i = 0; i < a->count; i++) {
+		if (!fx_same_color(a->colors[i], b->colors[i])) {
+			return false;
+		}
+	}
+	return a->count == b->count;
+}
+
+bool fx_paint_same(const struct fx_paint *a, const struct fx_paint *b) {
+	return same_colors(a, b) && (a->count < 2 || a->degrees == b->degrees);
+}
+
+/* shortcut: the soft edge of what lies under the border counts with this one alpha. A gradient
+ * between a clear and a solid color needs that of each pixel. */
+static void mean_color(const struct fx_paint *paint, float mean[static 4]) {
+	for (int i = 0; i < 4; i++) {
+		mean[i] = 0;
+		for (int k = 0; k < paint->count; k++) {
+			mean[i] += paint->colors[k][i] / (float)paint->count;
+		}
+	}
+}
+
+void fx_rect_set_paint(struct wlr_scene_rect *rect, const struct fx_paint *paint) {
+	struct fx_rect *fx = rect_take(rect);
+	if (fx_paint_same(&fx->paint, paint)) {
+		return;
+	}
+	bool was_drawn = fx->color[3] > 0;
+	fx->paint = *paint;
+	mean_color(paint, fx->color);
+	if (was_drawn && fx->color[3] > 0 && !wlr_box_empty(&fx->hole.area)) {
+		fx_rect_repaint(fx);
+	} else {
 		fx_rect_hand_over(fx);
 	}
 }

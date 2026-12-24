@@ -10,6 +10,7 @@
  *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
  * - lid|tablet_mode on|off
+ * - session on|off: back from a text console, or to one. Only with $FAKE_SESSION
  * - unplug: the panel, the pen, the pad and the lid go away
  * - clock SECONDS: so much later for shale, not for the libraries: their timers stay right */
 #define _GNU_SOURCE
@@ -42,6 +43,7 @@ static struct wlr_tablet_tool pen = {
     .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
 
 static time_t later; /* seconds */
+static struct wlr_session console;
 
 int clock_gettime(clockid_t id, struct timespec *t) {
 	static int (*real)(clockid_t, struct timespec *);
@@ -232,6 +234,9 @@ static void run_line(const char *line) {
 			toggle.switch_state = WLR_SWITCH_STATE_ON;
 		}
 		wl_signal_emit_mutable(&lid.events.toggle, &toggle);
+	} else if (strcmp(device, "session") == 0) {
+		console.active = strcmp(what, "on") == 0;
+		wl_signal_emit_mutable(&console.events.active, NULL);
 	} else if (strcmp(device, "unplug") == 0) {
 		wlr_tablet_finish(&tablet);
 		wl_signal_emit_mutable(&pen.events.destroy, &pen);
@@ -264,7 +269,17 @@ struct wlr_backend *wlr_backend_autocreate(struct wl_event_loop *l, struct wlr_s
 	struct wlr_backend *(*real)(struct wl_event_loop *, struct wlr_session **);
 	*(void **)&real = dlsym(RTLD_NEXT, "wlr_backend_autocreate");
 	loop = l;
-	return real(l, session);
+	struct wlr_backend *backend = real(l, session);
+	if (backend != NULL && getenv("FAKE_SESSION") != NULL) {
+		console.active = true;
+		console.event_loop = l;
+		wl_list_init(&console.devices);
+		wl_signal_init(&console.events.active);
+		wl_signal_init(&console.events.add_drm_card);
+		wl_signal_init(&console.events.destroy);
+		*session = &console;
+	}
+	return backend;
 }
 
 bool wlr_backend_start(struct wlr_backend *backend) {

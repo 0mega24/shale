@@ -91,6 +91,7 @@ shale_lib_sources = files(
   'render/animation_profile.c',
   'render/blur.c',
   'render/blur_path.c',
+  'render/border_paint.c',
   'render/context.c',
   'render/fx/cursor.c',
   'render/fx/draw.c',

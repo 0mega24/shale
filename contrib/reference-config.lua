@@ -10,15 +10,21 @@ config({
     ["border_width"] = 2,
     -- boolean: Remove borders in monocle
     ["borderless_monocle"] = true,
+    -- color or none: The same for a floating window
+    ["floating_border_color"] = "",
     -- boolean: The pointer gives keyboard focus to a window it enters
     ["focus_follows_pointer"] = false,
-    -- color: Focused window border
+    -- colors: Focused window border: one color or a [gradient](#borders)
     ["focused_border_color"] = "#5CC4C4",
     -- boolean: Remove outer gaps in monocle
     ["gapless_monocle"] = true,
+    -- color or none: The same for a locked window
+    ["locked_border_color"] = "",
+    -- color or none: Shown in the border of a marked window, beside the color of the focus
+    ["marked_border_color"] = "",
     -- integer px: Distance `node -v DIR` moves a floating window
     ["move_step"] = 20,
-    -- color: Unfocused window border
+    -- colors: Unfocused window border
     ["normal_border_color"] = "#2F4256",
     -- enum: Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click
     ["pointer_action1"] = "move",
@@ -50,9 +56,11 @@ config({
     ["presel_feedback_fill_alpha"] = 0.12,
     -- number: Initial split ratio for newly created nodes
     ["split_ratio"] = 0.5,
+    -- color or none: The same for a sticky window
+    ["sticky_border_color"] = "",
     -- number: Turns the picture of a monitor clockwise, -5 to 5 degrees
     ["tilt"] = 0,
-    -- color: Urgent window border
+    -- colors: Urgent window border
     ["urgent_border_color"] = "#E5533D",
     -- integer px: Outer edge gap
     ["window_gap"] = 0,
@@ -94,6 +102,12 @@ config({
     ["blur.tiled_backdrop"] = "wallpaper",
     -- boolean: Use optimized bottom-layer blur sampling
     ["blur.xray"] = false,
+
+    -- border
+    -- integer ms: How long a border takes to other colors, 0 to 10000; `0`: at once
+    ["border.fade_ms"] = 0,
+    -- integer ms: How long one turn of the gradient of the focused window takes, 0 to 600000; `0`: it stands still
+    ["border.turn_ms"] = 0,
 
     -- corner
     -- integer px: Rounded-corner radius; `0` gives square corners

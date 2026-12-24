@@ -102,11 +102,13 @@ static void draw_feedback(struct shale_server *server, shale_id d, struct shale_
 			fx_rect_ignore_input(feedback->corner[i]);
 		}
 	}
+	struct fx_paint outline = {.count = 1};
+	memcpy(outline.colors[0], outline_color, sizeof(outline_color));
 	wlr_scene_rect_set_color(feedback->fill, fill_color);
 	wlr_scene_rect_set_size(feedback->fill, box.width, box.height);
 	wlr_scene_rect_set_corner_radius(feedback->fill, radius);
 	wlr_scene_node_set_position(&feedback->fill->node, box.x, box.y);
-	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, outline_color);
+	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, &outline);
 }
 
 static void keep_feedback(struct shale_server *server, shale_id d, shale_id id,

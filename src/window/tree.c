@@ -433,6 +433,13 @@ static void set_hidden(struct shale_toplevel *toplevel, bool hidden) {
 	}
 }
 
+/* A rule sets flags before the window has a border. */
+static void refresh_flag_color(struct shale_toplevel *toplevel) {
+	if (toplevel->border[0] != NULL) {
+		shale_border_refresh(toplevel);
+	}
+}
+
 static void set_sticky(struct shale_toplevel *toplevel, bool sticky) {
 	struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
@@ -446,6 +453,7 @@ static void set_sticky(struct shale_toplevel *toplevel, bool sticky) {
 		shale_scene_restack(server);
 	}
 	shale_placement_place(toplevel);
+	refresh_flag_color(toplevel);
 }
 
 void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value) {
@@ -466,6 +474,9 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	bool changed = ((toplevel->flags & bit) != 0) != value;
 	toplevel->flags = value ? toplevel->flags | bit : toplevel->flags & ~bit;
+	if (changed && (bit == NODE_FLAG_MARKED || bit == NODE_FLAG_LOCKED)) {
+		refresh_flag_color(toplevel);
+	}
 	if (scratch || !changed) {
 		return;
 	}

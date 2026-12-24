@@ -211,6 +211,7 @@ void shale_idle_notify_activity(struct shale_server *server) {
 				shale_output_set_power(output, true);
 			}
 		}
+		shale_border_turn_start(server);
 	}
 	if (idle->timer == NULL) {
 		return;

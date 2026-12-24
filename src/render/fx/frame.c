@@ -314,6 +314,10 @@ static struct fx_view view_of(const struct wlr_scene_output *scene_output,
 	return view;
 }
 
+struct fx_view fx_view_of(const struct wlr_scene_output *output) {
+	return view_of(output, &(struct wlr_output_state){0});
+}
+
 static bool same_view(const struct fx_view *a, const struct fx_view *b) {
 	return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height &&
 	       a->scale == b->scale && a->transform == b->transform;
@@ -322,9 +326,11 @@ static bool same_view(const struct fx_view *a, const struct fx_view *b) {
 /* --- what is on the output */
 struct seen_node {
 	struct wlr_scene_node *node;
-	struct wlr_box place;	    /* in the layout */
-	struct wlr_box box;	    /* on the screen */
-	const struct fx_rect *blur; /* FX_BLUR and FX_BACKGROUND */
+	struct wlr_box place;	      /* in the layout */
+	struct wlr_box box;	      /* on the screen */
+	const struct fx_rect *blur;   /* FX_BLUR and FX_BACKGROUND */
+	const struct fx_rect *border; /* FX_BOX */
+	uint32_t painted;
 
 	float color[4];
 	float opacity;
@@ -368,12 +374,15 @@ static void collect(const struct fx_view *view, struct wlr_scene_node *node, int
 			return;
 		}
 		memcpy(seen.color, rect->color, sizeof(seen.color));
-		seen.blur =
-		    fx != NULL && (fx->kind == FX_BLUR || fx->kind == FX_BACKGROUND) ? fx : NULL;
-		/* At a scale that does not divide this monitor the next one reaches into it. */
-		if (seen.blur != NULL && fx->kind == FX_BACKGROUND &&
-		    (x != view->x || y != view->y)) {
-			return;
+		if (fx != NULL && (fx->kind == FX_BLUR || fx->kind == FX_BACKGROUND)) {
+			seen.blur = fx;
+			/* At an uneven scale that of the next monitor reaches in here. */
+			if (fx->kind == FX_BACKGROUND && (x != view->x || y != view->y)) {
+				return;
+			}
+		} else if (fx != NULL && fx->kind == FX_BOX) {
+			seen.border = fx;
+			seen.painted = fx->painted;
 		}
 	} else {
 		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
@@ -457,6 +466,15 @@ struct frame_plan {
 static void content_change(const struct frame_plan *plan, const struct seen_node *old,
 			   const struct seen_node *now, pixman_region32_t *changed) {
 	bool other = old->buffer != now->buffer || old->commit != now->commit;
+	if (now->border != NULL && now->painted != old->painted) {
+		pixman_region32_t part;
+		pixman_region32_init(&part);
+		add_box(&part, &now->box);
+		fx_draw_keep_box(plan->view, now->border, &part);
+		pixman_region32_union(changed, changed, &part);
+		pixman_region32_fini(&part);
+		return;
+	}
 	if (now->blur != NULL || (now->buffer == NULL) || (now->has_commit && !other)) {
 		return;
 	}

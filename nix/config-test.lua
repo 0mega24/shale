@@ -18,7 +18,7 @@ plugin("smart_gaps", {
 config({
   ["animation.layer.lattice-*"] = "none",
   ["blur.enabled"] = true,
-  ["focused_border_color"] = "#112233",
+  ["focused_border_color"] = "#112233,#445566cc,45deg",
   ["keyboard.layout"] = "us",
   ["mirror.HDMI-A-1"] = "primary",
   ["monitor.primary"] = {
@@ -26,6 +26,7 @@ config({
     "laptop"
   },
   ["scratchpad.profile_notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
+  ["sticky_border_color"] = "",
   ["window_gap"] = 8
 })
 input("type:touchpad", {

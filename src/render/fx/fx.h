@@ -62,6 +62,8 @@ void fx_rect_register(struct fx_rect *fx);
 void fx_rect_unregister(struct fx_rect *fx);
 /* Gives wlroots the color that brings the rectangle to our pass, and damages it. */
 void fx_rect_hand_over(struct fx_rect *fx);
+/* The same rectangle in another paint, for one with a hole. */
+void fx_rect_repaint(struct fx_rect *fx);
 /* Such a color is never drawn as it is. */
 bool fx_color_is_ours(const struct wlr_render_color *color);
 struct fx_rect *fx_rect_from_color(const struct wlr_render_color *color);
@@ -121,6 +123,9 @@ bool fx_cursor_copy(struct wlr_buffer *base);
 
 /* --- draw.c */
 bool fx_draw_init(void);
+/* Leaves of the region what the rectangle colors, and a little more at the corners. */
+void fx_draw_keep_box(const struct fx_view *view, const struct fx_rect *fx,
+		      pixman_region32_t *region);
 void fx_draw_rect(struct fx_pass *pass, struct fx_rect *fx, const pixman_region32_t *clip);
 void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 		    const struct wlr_render_texture_options *options);
@@ -146,6 +151,8 @@ void fx_draw_copy(const struct fx_blur_job *job);
 void fx_expand(pixman_region32_t *region, int distance);
 
 /* --- frame.c */
+/* As the output is now. */
+struct fx_view fx_view_of(const struct wlr_scene_output *output);
 struct fx_kept {
 	struct wl_list link; /* fx_output.kept */
 	const struct fx_rect *owner;

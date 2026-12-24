@@ -16,7 +16,9 @@ enum config_type {
 	CONFIG_INT,
 	CONFIG_DOUBLE,
 	CONFIG_BOOL,
-	CONFIG_COLOR,	    /* #RRGGBB or #RRGGBBAA */
+	CONFIG_COLOR, /* #RRGGBB or #RRGGBBAA */
+	CONFIG_COLOR_OR_NONE,
+	CONFIG_COLORS,	    /* 1 to 8 colors with ',' between them, and then an angle: 45deg */
 	CONFIG_CURSOR_SIZE, /* integer 8 to 256 */
 	CONFIG_CURVE,	    /* an animation curve, or empty */
 	CONFIG_BOOL_AUTO,   /* a boolean or "auto" */
@@ -74,9 +76,15 @@ static const struct default_kv defaults[] = {
     {"split_ratio", "0.5", CONFIG_DOUBLE},
     {"borderless_monocle", "true", CONFIG_BOOL},
     {"gapless_monocle", "true", CONFIG_BOOL},
-    {"focused_border_color", "#5CC4C4", CONFIG_COLOR},
-    {"normal_border_color", "#2F4256", CONFIG_COLOR},
-    {"urgent_border_color", "#E5533D", CONFIG_COLOR},
+    {"focused_border_color", "#5CC4C4", CONFIG_COLORS},
+    {"normal_border_color", "#2F4256", CONFIG_COLORS},
+    {"urgent_border_color", "#E5533D", CONFIG_COLORS},
+    {"marked_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"locked_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"sticky_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"floating_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"border.fade_ms", "0", CONFIG_INT},
+    {"border.turn_ms", "0", CONFIG_INT},
     {"presel_feedback_color", "#5CC4C4", CONFIG_COLOR},
     {"presel_feedback_fill_alpha", "0.12", CONFIG_DOUBLE},
     {"opacity.enabled", "true", CONFIG_BOOL},
@@ -169,6 +177,8 @@ static const struct number_range {
     {"input.accel_speed", -1, 1},
     {"input.scroll_speed", 0, 100},
     {"border_width", 0, 10000},
+    {"border.fade_ms", 0, 10000},
+    {"border.turn_ms", 0, 600000},
     {"window_gap", 0, 10000},
     {"window_gap_inner", 0, 10000},
     {"shadow.offset_x", -10000, 10000},
@@ -234,6 +244,13 @@ static const struct rule_option {
     {"blur_ignore_transparent", CONFIG_BOOL},
     {"dim_inactive", CONFIG_DOUBLE},
     {"animation", CONFIG_STRING},
+    {"focused_border_color", CONFIG_COLORS},
+    {"normal_border_color", CONFIG_COLORS},
+    {"urgent_border_color", CONFIG_COLORS},
+    {"marked_border_color", CONFIG_COLOR_OR_NONE},
+    {"locked_border_color", CONFIG_COLOR_OR_NONE},
+    {"sticky_border_color", CONFIG_COLOR_OR_NONE},
+    {"floating_border_color", CONFIG_COLOR_OR_NONE},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */
@@ -306,6 +323,49 @@ static bool is_hex_digits(const char *s, size_t n) {
 	return true;
 }
 
+static bool is_color(const char *text, size_t length) {
+	return text[0] == '#' && (length == 7 || length == 9) &&
+	       is_hex_digits(text + 1, length - 1);
+}
+
+static void parse_color_value(const char *value, float out[4]) {
+	out[3] = 1.0f;
+	if (value == NULL || value[0] != '#' || strlen(value) < 7) {
+		out[0] = out[1] = out[2] = 0.5f;
+		return;
+	}
+	unsigned int r = 0, g = 0, b = 0, a = 255;
+	sscanf(value + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
+	out[0] = (float)r / 255.0f;
+	out[1] = (float)g / 255.0f;
+	out[2] = (float)b / 255.0f;
+	out[3] = (float)a / 255.0f;
+}
+
+bool shale_config_parse_paint(const char *text, struct fx_paint *paint) {
+	*paint = (struct fx_paint){0};
+	for (const char *at = text;; at++) {
+		at += strspn(at, " ");
+		size_t length = strcspn(at, " ,");
+		size_t digits = strspn(at, "0123456789.");
+		const char *next = at + length + strspn(at + length, " ");
+		if (is_color(at, length) && paint->count < FX_MAX_COLORS) {
+			parse_color_value(at, paint->colors[paint->count++]);
+		} else if (digits > 0 && length == digits + 3 &&
+			   strncmp(at + digits, "deg", 3) == 0 && *next == '\0') {
+			char *end;
+			paint->degrees = strtof(at, &end);
+			return end == at + digits && paint->degrees <= 360 && paint->count > 0;
+		} else {
+			return false;
+		}
+		at = next;
+		if (*at != ',') {
+			return *at == '\0';
+		}
+	}
+}
+
 static bool value_fits(enum config_type type, const char *value) {
 	char *end;
 	switch (type) {
@@ -343,11 +403,12 @@ static bool value_fits(enum config_type type, const char *value) {
 	}
 	case CONFIG_BOOL:
 		return value[0] == '\0' || shale_config_parse_bool(value, &(bool){false});
-	case CONFIG_COLOR: {
-		size_t len = strlen(value);
-		return value[0] == '#' && (len == 7 || len == 9) &&
-		       is_hex_digits(value + 1, len - 1);
-	}
+	case CONFIG_COLOR:
+		return is_color(value, strlen(value));
+	case CONFIG_COLOR_OR_NONE:
+		return value[0] == '\0' || value_fits(CONFIG_COLOR, value);
+	case CONFIG_COLORS:
+		return shale_config_parse_paint(value, &(struct fx_paint){0});
 	case CONFIG_CURVE: {
 		struct shale_curve curve;
 		return value[0] == '\0' || shale_curve_parse(value, &curve);
@@ -781,20 +842,6 @@ int shale_config_get_int(struct shale_server *server, const char *key, int fallb
 
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback) {
 	return shale_config_get_bool_for_subspace(server, 0, key, fallback);
-}
-
-static void parse_color_value(const char *value, float out[4]) {
-	out[3] = 1.0f;
-	if (value == NULL || value[0] != '#' || strlen(value) < 7) {
-		out[0] = out[1] = out[2] = 0.5f;
-		return;
-	}
-	unsigned int r = 0, g = 0, b = 0, a = 255;
-	sscanf(value + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
-	out[0] = (float)r / 255.0f;
-	out[1] = (float)g / 255.0f;
-	out[2] = (float)b / 255.0f;
-	out[3] = (float)a / 255.0f;
 }
 
 void shale_config_get_color(struct shale_server *server, const char *key, float out[4]) {
