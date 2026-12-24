@@ -905,8 +905,8 @@
   },
   {
    "key": "capture",
-   "type": "bool",
-   "help": "`false`: the window is on the monitor, and black in each picture of it; see [private windows](#private-windows). Open windows follow too"
+   "type": "bool_block",
+   "help": "`false`: a picture of the monitor leaves the window out and shows what is behind it. `\"block\"`: it is black there. The monitor shows it as always; see [private windows](#private-windows). Open windows follow too"
   },
   {
    "key": "size",

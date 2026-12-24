@@ -99,7 +99,7 @@ class EffectScene(Scene):
         self.passes = self.path/'gpu_time'
         self.env['GPU_TIME_FILE'] = str(self.passes)
         self.mode, self.recorded, self.zoom, self.steps = mode, recorded, zoom, 0
-        self.passes_per_frame = 2 if private or zoom > 1 else 1  # a copy for the recorder, or the larger picture
+        self.passes_per_frame = 3 if private else 2 if zoom > 1 else 1  # what is behind it and a copy for the recorder; the larger picture
 
     def fill(self):
         self.ipc('monitor', 'HEADLESS-1', '--mode', self.mode)

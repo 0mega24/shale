@@ -322,7 +322,9 @@ void wlr_scene_buffer_set_corner_radii(struct wlr_scene_buffer *buffer,
 	struct fx_buffer *fx = buffer_get(buffer);
 	if (fx == NULL) {
 		fx = shale_xcalloc(1, sizeof(*fx));
+		static uint32_t serial;
 		fx->buffer = buffer;
+		fx->serial = serial = serial % 0xfffff + 1; /* as a color this is black */
 		pixman_region32_init(&fx->opaque);
 		wl_list_insert(&fx_buffers, &fx->link);
 		wlr_addon_init(&fx->addon, &buffer->node.addons, NULL, &buffer_impl);

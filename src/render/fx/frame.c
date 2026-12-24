@@ -13,6 +13,7 @@
 #include <wlr/interfaces/wlr_output.h>
 #include <wlr/render/gles2.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/render/swapchain.h>
 #include <wlr/types/wlr_damage_ring.h>
 #include <wlr/util/region.h>
 #include <wlr/util/transform.h>
@@ -113,6 +114,7 @@ static void output_drop_blurs(struct fx_output *output) {
 		fx_texture_drop(&output->levels[i]);
 	}
 	output->nodes.size = 0;
+	pixman_region32_clear(&output->region);
 }
 
 void fx_textures_lost(void) {
@@ -222,10 +224,10 @@ static void set_drawing(struct fx_output *output, bool drawing) {
 	}
 }
 
-static struct fx_output *output_find(const struct wlr_scene_output *scene_output) {
+static struct fx_output *output_find(const struct wlr_scene_output *scene_output, bool picture) {
 	struct fx_output *output;
 	wl_list_for_each(output, &outputs, link) {
-		if (output->scene_output == scene_output) {
+		if (output->scene_output == scene_output && output->picture == picture) {
 			return output;
 		}
 	}
@@ -233,7 +235,7 @@ static struct fx_output *output_find(const struct wlr_scene_output *scene_output
 }
 
 bool fx_scene_output_holds_lock(const struct wlr_scene_output *scene_output) {
-	const struct fx_output *output = output_find(scene_output);
+	const struct fx_output *output = output_find(scene_output, false);
 	return output != NULL && output->drawing;
 }
 
@@ -242,6 +244,7 @@ static void output_destroy(struct fx_output *output) {
 	output_drop_blurs(output);
 	wl_array_release(&output->nodes);
 	pixman_region32_fini(&output->sampled);
+	pixman_region32_fini(&output->region);
 	wl_list_remove(&output->destroy.link);
 	wl_list_remove(&output->link);
 	free(output);
@@ -253,14 +256,16 @@ static void handle_output_destroy(struct wl_listener *listener, void *data) {
 	output_destroy(output);
 }
 
-static struct fx_output *output_get(struct wlr_scene_output *scene_output) {
-	struct fx_output *output = output_find(scene_output);
+static struct fx_output *output_get(struct wlr_scene_output *scene_output, bool picture) {
+	struct fx_output *output = output_find(scene_output, picture);
 	if (output == NULL) {
 		output = shale_xcalloc(1, sizeof(*output));
 		output->scene_output = scene_output;
+		output->picture = picture;
 		wl_list_init(&output->kept);
 		wl_array_init(&output->nodes);
 		pixman_region32_init(&output->sampled);
+		pixman_region32_init(&output->region);
 		output->destroy.notify = handle_output_destroy;
 		wl_signal_add(&scene_output->events.destroy, &output->destroy);
 		wl_list_insert(&outputs, &output->link);
@@ -268,8 +273,16 @@ static struct fx_output *output_get(struct wlr_scene_output *scene_output) {
 	return output;
 }
 
+void fx_picture_forget(struct wlr_scene_output *scene_output) {
+	struct fx_output *output = output_find(scene_output, true);
+	if (output != NULL) {
+		output_destroy(output);
+	}
+}
+
 void fx_blur_forget(struct wlr_scene_output *scene_output) {
-	struct fx_output *output = output_find(scene_output);
+	fx_picture_forget(scene_output);
+	struct fx_output *output = output_find(scene_output, false);
 	if (output != NULL) {
 		output_drop_blurs(output);
 	}
@@ -368,9 +381,16 @@ static void collect(const struct fx_view *view, struct wlr_scene_node *node, int
 		seen.src = buffer->src_box;
 		seen.transform = buffer->transform;
 		seen.filter = buffer->filter_mode;
-		seen.buffer = buffer->buffer;
-		seen.has_commit = surface != NULL;
-		seen.commit = surface != NULL ? surface->surface->current.seq : 0;
+		if (buffer->WLR_PRIVATE.is_single_pixel_buffer) { /* also fx_block_out */
+			const uint32_t *color = buffer->WLR_PRIVATE.single_pixel_buffer_color;
+			for (int i = 0; i < 4; i++) {
+				seen.color[i] = (float)color[i] / (float)UINT32_MAX;
+			}
+		} else {
+			seen.buffer = buffer->buffer;
+			seen.has_commit = surface != NULL;
+			seen.commit = surface != NULL ? surface->surface->current.seq : 0;
+		}
 	}
 	seen.box = fx_view_box(view, seen.place);
 	struct wlr_box screen = {0, 0, view->width, view->height}, part;
@@ -425,6 +445,7 @@ struct frame_plan {
 	int count;
 	struct fx_kept *background;
 	bool wants_plain;
+	const pixman_region32_t *limit; /* a picture: what else is on the screen is not shown */
 };
 
 /* The part of the node that has other content than in the last frame. */
@@ -499,8 +520,8 @@ static void make_old(struct fx_kept *kept, const pixman_region32_t *change) {
 	pixman_region32_fini(&reached);
 }
 
-/* From the bottom: which part of each blur is old. */
-static void find_old_parts(struct frame_plan *plan) {
+/* From the bottom: which part of each blur is old. all: gets what is not as in the last frame. */
+static void find_old_parts(struct frame_plan *plan, pixman_region32_t *all) {
 	struct fx_output *output = plan->output;
 	const struct seen_node *old = output->nodes.data;
 	int old_count = (int)(output->nodes.size / sizeof(*old)), first = 0, last = 0;
@@ -574,6 +595,9 @@ static void find_old_parts(struct frame_plan *plan) {
 		} else {
 			content_change(plan, before, now, &changed);
 		}
+	}
+	if (all != NULL) {
+		pixman_region32_copy(all, &changed);
 	}
 	pixman_region32_fini(&changed);
 	pixman_region32_fini(&below_background);
@@ -658,6 +682,9 @@ static void find_needs(struct frame_plan *plan) {
 		pixman_region32_t seen;
 		pixman_region32_init(&seen);
 		visible_of(plan->view, now, &seen);
+		if (plan->limit != NULL) {
+			pixman_region32_intersect(&seen, &seen, plan->limit);
+		}
 		pixman_region32_union(&seen, &seen, &shown);
 		if (fx->shares) {
 			pixman_region32_union(&background, &background, &seen);
@@ -687,9 +714,22 @@ static void find_needs(struct frame_plan *plan) {
 	pixman_region32_fini(&opaque);
 }
 
+static void end_plan(struct fx_output *output, struct wl_array nodes) {
+	struct fx_kept *kept, *next;
+	wl_list_for_each_safe(kept, next, &output->kept, link) {
+		if (!kept->used) {
+			kept_destroy(kept);
+		} else if (!kept->wants_plain) {
+			fx_texture_drop(&kept->plain);
+		}
+	}
+	wl_array_release(&output->nodes);
+	output->nodes = nodes;
+}
+
 static void prepare(struct fx_output *output) {
 	const struct fx_view *view = &output->view;
-	struct fx_kept *kept, *next;
+	struct fx_kept *kept;
 	wl_list_for_each(kept, &output->kept, link) {
 		kept->used = false;
 	}
@@ -711,18 +751,10 @@ static void prepare(struct fx_output *output) {
 		output_drop_blurs(output);
 		return;
 	}
-	find_old_parts(&plan);
+	find_old_parts(&plan, NULL);
 	find_needs(&plan);
-	wl_list_for_each_safe(kept, next, &output->kept, link) {
-		if (!kept->used) {
-			kept_destroy(kept);
-		} else if (!kept->wants_plain) {
-			fx_texture_drop(&kept->plain);
-		}
-	}
 	wlr_damage_ring_add(&output->scene_output->damage_ring, &output->sampled);
-	wl_array_release(&output->nodes);
-	output->nodes = nodes;
+	end_plan(output, nodes);
 }
 
 /* --- in the frame */
@@ -809,7 +841,7 @@ static bool needs_drawing(const struct wlr_scene_output *scene_output) {
 
 void fx_scene_output_add_drawn(const struct wlr_scene_output *scene_output,
 			       pixman_region32_t *region) {
-	const struct fx_output *output = output_find(scene_output);
+	const struct fx_output *output = output_find(scene_output, false);
 	if (output != NULL) {
 		pixman_region32_union(region, region, &output->sampled);
 	}
@@ -823,7 +855,7 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 		return wlr_scene_output_build_state(scene_output, state, options);
 	}
 	fx_handover_check(scene_output);
-	struct fx_output *output = output_get(scene_output);
+	struct fx_output *output = output_get(scene_output, false);
 	struct fx_view view = view_of(scene_output, state);
 	if (!same_view(&view, &output->view)) {
 		output_drop_blurs(output);
@@ -846,6 +878,119 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 	struct fx_kept *background = background_of(output);
 	if (ok && background != NULL) {
 		fx_rect_get(background->owner->rect)->dirty = false;
+	}
+	keep_below_limit();
+	return ok;
+}
+
+/* --- a picture without some windows */
+/* What the scene does not draw in this region because a window hid it. */
+static void show_region(const struct frame_plan *plan, const pixman_region32_t *region) {
+	pixman_region32_t open, part;
+	pixman_region32_init(&open);
+	pixman_region32_init(&part);
+	pixman_region32_copy(&open, region);
+	for (int i = plan->count - 1; i >= 0 && pixman_region32_not_empty(&open); i--) {
+		const struct seen_node *now = &plan->now[i];
+		meet_box(&part, &open, &now->place);
+		if (pixman_region32_not_empty(&part)) {
+			fx_show_hidden(now->node, &part);
+			fx_show_black(now->node);
+			fx_node_opaque(now->node, now->place.x, now->place.y, &part);
+			pixman_region32_subtract(&open, &open, &part);
+		}
+	}
+	pixman_region32_fini(&open);
+	pixman_region32_fini(&part);
+}
+
+/* The damage ring of the scene has the damage of the frame, and gets what is to draw. */
+static void prepare_picture(struct fx_output *output, const struct fx_picture *picture) {
+	struct wlr_damage_ring *ring = &output->scene_output->damage_ring;
+	struct fx_kept *kept;
+	wl_list_for_each(kept, &output->kept, link) {
+		kept->used = false;
+	}
+	struct wl_array nodes;
+	wl_array_init(&nodes);
+	collect(&output->view, &output->scene_output->scene->tree.node, 0, 0, &nodes);
+	pixman_region32_t region, *changed = picture->changed;
+	pixman_region32_init(&region);
+	pixman_region32_copy(&region, picture->region);
+	fx_view_region(&output->view, &region);
+	meet_screen(&output->view, &region);
+	struct frame_plan plan = {.output = output,
+				  .view = &output->view,
+				  .now = nodes.data,
+				  .count = (int)(nodes.size / sizeof(struct seen_node)),
+				  .limit = &region};
+	for (int i = 0; i < plan.count && !kernel_blurs(&kernel); i++) {
+		plan.now[i].blur = NULL;
+	}
+	find_old_parts(&plan, changed);
+	show_region(&plan, picture->region);
+	find_needs(&plan);
+	pixman_region32_union(changed, changed, &ring->current);
+	pixman_region32_intersect(changed, changed, &region);
+	pixman_region32_subtract(&output->region, &region, &output->region);
+	pixman_region32_union(changed, changed, &output->region);
+	pixman_region32_copy(&output->region, &region);
+	pixman_region32_union(&output->sampled, &output->sampled, changed);
+	pixman_region32_copy(&ring->current, &output->sampled);
+	pixman_region32_fini(&region);
+	end_plan(output, nodes);
+}
+
+/* wlroots draws what the damage ring of the output says, and that ring belongs to the monitor. So
+ * it gets another one for this time, which knows only this buffer. */
+bool fx_scene_output_build_picture(struct wlr_scene_output *scene_output,
+				   const struct fx_picture *picture,
+				   struct wlr_output_state *state) {
+	struct wlr_buffer *buffer =
+	    fx_handover_holds && fx_get_renderer(scene_output->output->renderer) != NULL
+		? wlr_swapchain_acquire(picture->swapchain)
+		: NULL;
+	if (buffer == NULL) {
+		return false;
+	}
+	wlr_buffer_unlock(buffer); /* the scene takes the first free one: this */
+	struct fx_output *output = output_get(scene_output, true);
+	struct fx_view view = view_of(scene_output, state);
+	if (!same_view(&view, &output->view)) {
+		output_drop_blurs(output);
+		output->view = view;
+	}
+	if (output->buffer != buffer) {
+		output->buffer = buffer;
+		pixman_region32_clear(&output->region);
+	}
+	pixman_region32_clear(&output->sampled);
+
+	struct wlr_damage_ring *ring = &scene_output->damage_ring;
+	pixman_region32_t current = ring->current, scratch;
+	struct wl_list buffers;
+	wl_list_init(&buffers);
+	wl_list_insert_list(&buffers, &ring->WLR_PRIVATE.buffers);
+	wlr_damage_ring_init(ring);
+	pixman_region32_init(&scratch);
+	wlr_damage_ring_rotate_buffer(ring, buffer, &scratch);
+	pixman_region32_fini(&scratch);
+	wlr_damage_ring_add(ring, picture->damage);
+
+	prepare_picture(output, picture);
+	fx_current = output;
+	bool ok = wlr_scene_output_build_state(
+	    scene_output, state,
+	    &(struct wlr_scene_output_state_options){.swapchain = picture->swapchain});
+	fx_current = NULL;
+	wlr_damage_ring_finish(ring);
+	ring->current = current;
+	wl_list_init(&ring->WLR_PRIVATE.buffers);
+	wl_list_insert_list(&ring->WLR_PRIVATE.buffers, &buffers);
+	ok = ok && state->buffer == buffer &&
+	     !fx_renderer_from(scene_output->output->renderer)->failed;
+	if (!ok) {
+		output_destroy(output);
 	}
 	keep_below_limit();
 	return ok;

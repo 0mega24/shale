@@ -27,7 +27,7 @@ struct shale_overview_card {
 	const struct wlr_scene_buffer *drawn; /* of the window: this one has new content */
 	pixman_region32_t damage;	      /* of it, in pixels of the buffer */
 	bool all_drawn;			      /* others too */
-	struct wlr_addon private_mark;
+	struct shale_private_mark private_mark;
 };
 
 /* A small copy of a monitor that shows one workspace; the cards are on it. */

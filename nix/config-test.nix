@@ -111,6 +111,7 @@ let
         size = "640x50%";
         position = "-20,100%";
         blur_xray = "auto";
+        capture = "block";
       }
     ];
     binds = {

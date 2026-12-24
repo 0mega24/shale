@@ -29,6 +29,7 @@ let
     {
       inherit (types) bool;
       bool_auto = types.either types.bool (types.enum [ "auto" ]);
+      bool_block = types.either types.bool (types.enum [ "block" ]);
       int = if s ? range then types.ints.between (builtins.floor low) (builtins.floor high) else count;
       double = if s ? range then types.numbers.between low high else types.number;
       cursor_size = types.ints.between 8 256;

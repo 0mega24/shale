@@ -33,8 +33,7 @@ static struct wlr_fbox view_of(struct shale_output *output) {
 	return view;
 }
 
-/* The same part in the buffer of the monitor. */
-static struct wlr_fbox crop_of(struct shale_output *output) {
+struct wlr_fbox shale_zoom_crop(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
 	struct wlr_fbox crop = view_of(output);
 	int width, height;
@@ -270,7 +269,7 @@ void shale_zoom_region(struct shale_output *output, pixman_region32_t *region) {
 	if (!output->zoom_frame) {
 		return;
 	}
-	struct wlr_fbox crop = crop_of(output);
+	struct wlr_fbox crop = shale_zoom_crop(output);
 	wlr_region_scale(region, region, (float)output->zoom);
 	pixman_region32_translate(region, -(int)floor(crop.x * output->zoom),
 				  -(int)floor(crop.y * output->zoom));
@@ -298,7 +297,7 @@ static bool enlarge(struct shale_output *output, struct wlr_output_state *state)
 		wlr_render_pass_add_texture(pass,
 					    &(struct wlr_render_texture_options){
 						.texture = texture,
-						.src_box = crop_of(output),
+						.src_box = shale_zoom_crop(output),
 						.dst_box = {0, 0, frame->width, frame->height},
 						.filter_mode = WLR_SCALE_FILTER_BILINEAR,
 						.blend_mode = WLR_RENDER_BLEND_MODE_NONE,

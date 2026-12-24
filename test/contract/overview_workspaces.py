@@ -191,7 +191,7 @@ def cursor():
 
 def swap():
     """A private window stays black in a picture when it changes its place in the open Overview."""
-    with OverviewStage(config='rule("private", {capture = false})\n') as stage:
+    with OverviewStage(config='rule("private", {capture = "block"})\n') as stage:
         stage.x11_display()
         stage.node('w3', '-g', 'hidden')
         stage.open('private', program='X11_TEST_CLIENT_BIN')  # white, and the other one is grey

@@ -38,8 +38,8 @@ profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind 
 compare the blur rows with the opacity row.
 
 Two more rows record a monitor of 3840x2160 with ext-image-copy-capture, one of them while another window has the
-rule `capture = false`. Shale then copies what changed in each frame, with that window black: the difference of the two
-rows is the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
+rule `capture = false`. Shale then draws what is behind that window, and copies what changed in each frame: the difference
+of the two rows is the cost of both. The recorder reads the picture into memory in both, which is most of their main thread time.
 
 The [zoom](configuration-and-features.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
 that moves. A frame then has a second pass, which fills the monitor with the crop. Compare the first with
@@ -107,6 +107,19 @@ Main with SceneFX (26e13527) and the renderer of shale, in turns, two rounds. Th
 | recorded, a window has `capture = false`, 3840x2160 | the window | 0.053 and 0.054 | 0.053 and 0.051 | 4976640 | 4976640 |
 | zoom 2 | the window | 0.079 and 0.062 | 0.058 and 0.058 | 4792320 | 4792320 |
 | zoom 2 | the pointer moves | 0.060 and 0.044 | 0.044 and 0.041 | 3686400 | 3686400 |
+
+The row with `capture = false` is of 2026-12-23, when shale painted the window black and drew nothing behind it. The second
+drawing on the software renderer of `pve-elk-dev-01`, release builds in turns, recorded at 3840x2160, in ms of rendering per frame:
+
+| Profile | Private is | Black, before | `false` | `"block"` |
+|---|---|---|---|---|
+| nothing | a tile, another window draws | 2.7 | 2.9 | 2.8 |
+| nothing | the window that draws | 1.9 | 4.8 | 3.9 |
+| usual profile | a tile under the glass that draws | 9.0 | 11.9 | 12.7 |
+| usual profile | the glass that draws | 8.6 | 15.9 | 18.4 |
+
+The main thread takes up to 1.1 ms more. It also takes one more buffer of the size of the monitor, and the blurs in it, as long as
+something records. Without a recording it costs nothing.
 
 A blur keeps its picture, so new content of the window above it draws none of it again, and that is most of the difference.
 A tile lies under the floating window, whose blur has to follow it. Do not compare rows below 0.02 ms: the timer has steps

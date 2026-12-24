@@ -20,6 +20,7 @@ enum config_type {
 	CONFIG_CURSOR_SIZE, /* integer 8 to 256 */
 	CONFIG_CURVE,	    /* an animation curve, or empty */
 	CONFIG_BOOL_AUTO,   /* a boolean or "auto" */
+	CONFIG_BOOL_BLOCK,  /* a boolean or "block" */
 	CONFIG_CHOICE,	    /* one word of its row in choices[] */
 	CONFIG_SIZE,	    /* WIDTHxHEIGHT, each in px or % */
 	CONFIG_POSITION,    /* X,Y, each in px or % */
@@ -218,7 +219,7 @@ static const struct rule_option {
     {"urgent", CONFIG_BOOL},
     {"hidden", CONFIG_BOOL},
     {"border", CONFIG_BOOL},
-    {"capture", CONFIG_BOOL},
+    {"capture", CONFIG_BOOL_BLOCK},
     {"size", CONFIG_SIZE},
     {"position", CONFIG_POSITION},
     {"idle_inhibit", CONFIG_CHOICE},
@@ -355,6 +356,8 @@ static bool value_fits(enum config_type type, const char *value) {
 		return shale_position_parse(value, (struct shale_length[2]){0});
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
+	case CONFIG_BOOL_BLOCK:
+		return strcmp(value, "block") == 0 || value_fits(CONFIG_BOOL, value);
 	case CONFIG_CURSOR_SIZE: {
 		long v = strtol(value, &end, 10);
 		return end != value && *end == '\0' && v >= 8 && v <= 256;

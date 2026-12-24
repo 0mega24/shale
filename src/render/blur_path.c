@@ -385,34 +385,6 @@ static void enable_cache(struct shale_output *output, bool used) {
 	}
 }
 
-/* In a picture for a client a blur shows the background in place of a private window. */
-static enum shale_blur_path without_private(struct shale_output *output,
-					    struct wlr_scene_blur *blur, enum shale_blur_path path,
-					    struct shale_blur_stats *stats) {
-	if (!shale_blur_path_is_live(path) || output->optimized_blur == NULL ||
-	    !shale_private_in_reach(output->server, blur)) {
-		return path;
-	}
-	stats->blocker = NULL;
-	return SHALE_BLUR_PATH_XRAY;
-}
-
-bool shale_fx_blur_prepare_picture(struct shale_output *output, struct wlr_scene_blur *blur) {
-	int x, y;
-	struct wlr_box part;
-	const struct wlr_box bounds = shale_monitor_box(output->server, output->monitor);
-	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y) ||
-	    !wlr_box_intersection(&part, &(struct wlr_box){x, y, blur->width, blur->height},
-				  &bounds)) {
-		return false;
-	}
-	struct shale_blur_stats stats = {0};
-	bool background = without_private(output, blur, SHALE_BLUR_PATH_LIVE_BACKDROP, &stats) ==
-			  SHALE_BLUR_PATH_XRAY;
-	wlr_scene_blur_set_should_only_blur_bottom_layer(blur, background);
-	return background;
-}
-
 void shale_fx_blur_prepare_output(struct shale_output *output) {
 	if (!output->monitor) {
 		return;
@@ -442,7 +414,6 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		if (xray) {
 			top->blur_stats.blocker = NULL;
 		}
-		path = without_private(output, top->blur, path, &top->blur_stats);
 		top->blur_automatic_cache = !xray && !shale_blur_path_is_live(path);
 		wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur,
 								 xray || top->blur_automatic_cache);
@@ -478,7 +449,6 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			layer->blur_stats.blocker = NULL;
 			path = layer->blur_xray ? SHALE_BLUR_PATH_XRAY : SHALE_BLUR_PATH_LIVE_LAYER;
 		}
-		path = without_private(output, layer->blur, path, &layer->blur_stats);
 		wlr_scene_blur_set_should_only_blur_bottom_layer(layer->blur,
 								 path == SHALE_BLUR_PATH_XRAY);
 		cache_used |= fx_rect_get(layer->blur)->background_only;
@@ -489,6 +459,5 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			       &layer->blur_stats, path, old_blocker != layer->blur_stats.blocker);
 		account_blur_frame(output, layer->blur, x, y, &layer->blur_stats);
 	}
-	cache_used |= shale_overview_prepare_blurs(output);
 	enable_cache(output, cache_used);
 }

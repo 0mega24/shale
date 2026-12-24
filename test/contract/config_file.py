@@ -80,6 +80,8 @@ rule("x", {desktop="2", sticky=true}) --> rule('x', ...): no option 'desktop' ==
 rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state, not one of: tiled floating fullscreen scratch ==> x{}
 rule("x", {layer="top"}) --> rule('x', ...): invalid value 'top' for layer, not one of: below normal above ==> x{}
 rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky ==> x{}
+rule("x", {capture="blocked"}) --> rule('x', ...): invalid value 'blocked' for capture ==> x{}
+rule("x", {capture="block"}) --> ==> x{capture=block}
 rule("x", {opacity="half"}) --> rule('x', ...): invalid value 'half' for opacity ==> x{}
 rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2147483647 ==> x{}
 rule("x", {center=true, sticky=true}) --> rule('x', ...): no option 'center' ==> x{sticky=true}
