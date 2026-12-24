@@ -43,7 +43,8 @@ static void start_floating(struct shale_server *server, struct shale_toplevel *t
 	shale_events_mark_window(toplevel);
 	shale_placement_set_box(toplevel, box);
 	if (!shale_toplevel_is_fullscreen(toplevel)) {
-		shale_toplevel_apply_outer_box(toplevel, box);
+		/* A client that is asked for the size that it had draws nothing new. */
+		shale_toplevel_apply_outer_box(toplevel, shale_placement_drawn_box(toplevel, box));
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 		shale_effects_apply_toplevel(toplevel);
 	}

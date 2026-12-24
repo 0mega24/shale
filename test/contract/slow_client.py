@@ -6,6 +6,7 @@ motion. The buffer still has a limit: an app that never reads is dropped, so sha
 A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
 A floating window that answers two resizes late keeps the last size, and its old content stays inside it.
 One of the user that is larger than the monitor stays so when its client rounds the size.
+One that is a tile for a moment has the size that its client draws.
 """
 import os
 import signal
@@ -107,7 +108,20 @@ with Slow(CONFIG) as stage:
     for width in 1544, 2448:  # 640 and 905, then 905 more, in steps of 8
         stage.until(lambda: size('cells')[0] == width, lambda: f'a width of {width}, not {size("cells")}')
         stage.node('cells', '-z', 'right', '905', '0')
-    stage.do('cells: close cells; ipc config border_width 3; ipc config window_gap 10; ipc subspace -f first-frames')
+    stage.do('cells: close cells; ipc config border_width 3')
+
+    # A tile for a moment: the client is asked for the size that it had, and draws nothing new.
+    stage.open('again')
+    stage.node('again', '-t', 'floating')
+    stage.until(lambda: size('again')[0] == 638, lambda: f'a width of 638, not {size("again")}')  # 640 in steps of 8
+    before = stage.windows()['again']['box']
+    stage.stop(stage.named['again'])
+    stage.do('node again -t tiled; node again -t floating')
+    stage.go(stage.named['again'])
+    stage.do('again: sync')
+    time.sleep(.3)  # nothing more may come
+    assert stage.windows()['again']['box'] == before, f'{before} became {stage.windows()["again"]["box"]}'
+    stage.do('again: close again; ipc config window_gap 10; ipc subspace -f first-frames')
 
     wrong = []
     for app, steps in FIRST_FRAMES.items():
