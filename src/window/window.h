@@ -212,6 +212,7 @@ struct shale_toplevel {
 	struct {
 		struct shale_isize asked, got;
 		uint32_t edges; /* that the last resize of the user moves: the others stay */
+		bool cells;	/* at rest it filled less than its box, as a terminal */
 	} rounded;
 
 	int32_t last_tiled_edges_sent;
@@ -334,9 +335,10 @@ struct wlr_box shale_placement_floating_box(struct shale_toplevel *toplevel);
 void shale_placement_learn_drawn(struct shale_toplevel *toplevel, struct shale_isize drawn);
 /* The part of this box that the client fills. The edges that the user does not move stay. */
 struct wlr_box shale_placement_drawn_box(struct shale_toplevel *toplevel, struct wlr_box box);
-/* The box that a resize of these edges starts from: small steps add up, also below a cell of a
- * terminal. */
-struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges);
+/* The box that a resize of these edges starts from. Small steps add up, also below a cell of a
+ * terminal, until the pointer grabs an edge anew. */
+struct wlr_box shale_placement_start_resize(struct shale_toplevel *toplevel, uint32_t edges,
+					    bool grab);
 /* The box to give a window whose drawn part is to be at this corner. */
 struct wlr_box shale_placement_move(const struct shale_toplevel *toplevel, struct wlr_box corner);
 /* The user or the client gave a floating window this box. A maximized one keeps the old one. */
