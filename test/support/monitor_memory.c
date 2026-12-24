@@ -2,6 +2,7 @@
 /* LD_PRELOAD shim: tells where the pixels are that a monitor shows now, so a test can compare them
  * with what a capture client gets. $MONITOR_MEMORY/NAME has the path of the memory, its offset,
  * the stride, the width and the height. It needs the udmabuf buffers of the software renderer.
+ * A real monitor waits for the GPU, and a frame is in the memory only then, so it waits here too.
  * While $MONITOR_MEMORY/no-second is there, the scene draws into no buffer but the next of the
  * monitor. */
 #define _GNU_SOURCE
@@ -17,6 +18,9 @@
 bool wlr_output_commit_state(struct wlr_output *output, const struct wlr_output_state *state) {
 	bool (*commit)(struct wlr_output *, const struct wlr_output_state *);
 	*(void **)&commit = dlsym(RTLD_NEXT, "wlr_output_commit_state");
+	void (*finish)(void);
+	*(void **)&finish = dlsym(RTLD_DEFAULT, "glFinish");
+	finish();
 	if (!commit(output, state)) {
 		return false;
 	}
