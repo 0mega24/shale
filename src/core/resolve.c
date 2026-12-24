@@ -437,6 +437,15 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->visible = place->visible && shale_row_shows(model, own, subspace->area,
 								   result->nodes, window->node);
 	}
+	if (own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0) {
+		const struct shale_box view = shale_subspace_view(own, subspace->area);
+		place->box = shale_canvas_box(own, subspace, window->spot);
+		place->visible = place->visible && place->box.x < view.x + view.width &&
+				 place->box.x + place->box.width > view.x &&
+				 place->box.y < view.y + view.height &&
+				 place->box.y + place->box.height > view.y;
+		result->nodes[shale_id_row(window->node)].content = place->box;
+	}
 	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
 		place->box = center_box(window->box, place->box);
 	}
@@ -675,6 +684,9 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		share_monitor(model, result, subspace, used);
 		if (subspace->layout == SHALE_LAYOUT_MONOCLE) {
 			place->monocle = monocle_window(model, subspace->id);
+		}
+		if (subspace->layout == SHALE_LAYOUT_CANVAS) {
+			shale_canvas_place(model, subspace, place);
 		}
 		if (subspace->root != 0) {
 			struct tiling tiling = {

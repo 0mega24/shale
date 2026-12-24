@@ -86,11 +86,15 @@ bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,
 
 void shale_model_resolve(struct shale_model *model) {
 	shale_arrangement_resolve(model, &model->now);
+	if (shale_canvas_settle(model)) {
+		shale_arrangement_resolve(model, &model->now);
+	}
 }
 
 void shale_model_update(struct shale_model *model) {
 	shale_model_resolve(model);
 	shale_rows_store(model);
+	shale_canvas_store(model);
 }
 
 void shale_model_store_focus(struct shale_model *model) {
@@ -115,6 +119,7 @@ void shale_model_store_focus(struct shale_model *model) {
 			     model->focus_subspace == model->now.focus_subspace;
 	model->focus_subspace = model->now.focus_subspace;
 	if (window != NULL) {
+		shale_canvas_pass_rest(model, window);
 		window->focused = ++model->clock;
 	}
 	shale_model_update(model); /* what is newest can decide what is in front */

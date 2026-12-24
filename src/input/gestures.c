@@ -189,13 +189,14 @@ static void hold_back_update(struct shale_gestures *g, unsigned kind, uint32_t t
 	double way = fmax(fabs(g->dx), fabs(g->dy));
 	if (g->state == WAITING && g->can_follow && way >= FOLLOW_DISTANCE &&
 	    !is_bound(g, direction(g, kind))) {
-		if (direction(g, kind) >= SHALE_SWIPE_UP) {
+		if (direction(g, kind) >= SHALE_SWIPE_UP &&
+		    !shale_workspace_swipe_pans(g->server)) {
 			hand_over(&g->targets[kind], time);
 			return;
 		}
 		g->state = FOLLOWED;
 		shale_workspace_swipe_start(g->server, g->dx < 0);
-		shale_workspace_swipe_move(g->server, g->dx, time);
+		shale_workspace_swipe_move(g->server, (struct shale_dpoint){g->dx, g->dy}, time);
 		return;
 	}
 	bool far = way >= SWIPE_DISTANCE;
@@ -247,7 +248,8 @@ static bool hold_back(struct shale_gestures *g, unsigned event_kind, void *data)
 	case 1: {
 		const struct wlr_pointer_swipe_update_event *e = data;
 		if (g->state == FOLLOWED) {
-			shale_workspace_swipe_move(g->server, e->dx, e->time_msec);
+			shale_workspace_swipe_move(g->server, (struct shale_dpoint){e->dx, e->dy},
+						   e->time_msec);
 			return true;
 		}
 		g->touchpad = &e->pointer->base;

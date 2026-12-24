@@ -10,6 +10,7 @@
 
 /* Pixel arguments are cast to int; this bound keeps the cast defined. */
 #define PIXEL_ARG_MAX 1000000.0
+#define VIEW_ARG_MAX 1000.0
 
 static bool parse_place(const char *text, struct ipc_monitor_action *act) {
 	char *comma, *end;
@@ -527,8 +528,9 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 			}
 			i++;
 		} else if (flag_is(a, "-l", "--layout")) {
-			if (!take_arg(argc, &i, "-l requires tiled|monocle|scroll|NAME|next|prev",
-				      err, errlen)) {
+			if (!take_arg(argc, &i,
+				      "-l requires tiled|monocle|scroll|canvas|NAME|next|prev", err,
+				      errlen)) {
 				return false;
 			}
 			act->kind = SACT_LAYOUT;
@@ -536,6 +538,19 @@ static bool parse_subspace(int argc, char **argv, struct ipc_subspace_command *o
 				return false;
 			}
 			i++;
+		} else if (flag_is(a, "-v", "--view")) {
+			act->kind = SACT_MOVE_VIEW;
+			if (i + 2 >= argc) {
+				snprintf(err, errlen, "-v requires DX DY");
+				return false;
+			}
+			if (!parse_double("-v", argv[i + 1], -VIEW_ARG_MAX, VIEW_ARG_MAX,
+					  &act->right, err, errlen) ||
+			    !parse_double("-v", argv[i + 2], -VIEW_ARG_MAX, VIEW_ARG_MAX,
+					  &act->down, err, errlen)) {
+				return false;
+			}
+			i += 3;
 		} else if (strcmp(a, "--add-void") == 0) {
 			act->kind = SACT_ADD_VOID;
 			i++;

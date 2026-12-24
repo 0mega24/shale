@@ -120,7 +120,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `workspace` | the one that it is a part of. Each workspace has at least one, also when no monitor of its lists is there. One with only `each("external")` comes with the first external monitor |
 | `monitor` | `null` while it is parked |
 | `order` | its place on its monitor, from 0 |
-| `layout` | `tiled`, `monocle`, `scroll`, or the name of a [`layout()`](configuration-and-features.md#layouts). While that one has no answer, the windows are tiled and the name stays |
+| `layout` | `tiled`, `monocle`, `scroll`, `canvas`, or the name of a [`layout()`](configuration-and-features.md#layouts). While that one has no answer, the windows are tiled and the name stays |
 | `shown` | its monitor shows it now. A connected monitor shows one, or more of one workspace side by side, or none when it is blank |
 
 | Window | |
@@ -131,7 +131,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
 | `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
 | `fullscreen`, `maximized` | |
-| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. In the layout `scroll` a window whose column is out of view is not visible, and its box is then beside the subspace |
+| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. In the layouts `scroll` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |

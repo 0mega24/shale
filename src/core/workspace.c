@@ -314,13 +314,17 @@ shale_id shale_subspace_find_for_tile(const struct shale_model *model, shale_id 
 }
 
 /* The shares are for one function, and wait for it while the subspace has another layout. */
-static bool take_layout(struct shale_subspace *subspace, enum shale_subspace_layout layout,
-			const char *function) {
+static bool take_layout(struct shale_model *model, struct shale_subspace *subspace,
+			enum shale_subspace_layout layout, const char *function) {
 	bool other = layout == SHALE_LAYOUT_FUNCTION && strcmp(subspace->function, function) != 0;
 	if (subspace->layout == layout && !other) {
 		return false;
 	}
+	if (layout == SHALE_LAYOUT_CANVAS) {
+		shale_canvas_enter(model, subspace);
+	}
 	subspace->layout = layout;
+	subspace->scroll.rests = 0; /* it was the view of the other layout */
 	if (other) {
 		shale_text_copy(subspace->function, sizeof(subspace->function), function);
 		memset(subspace->shares, 0, sizeof(subspace->shares));
@@ -331,7 +335,8 @@ static bool take_layout(struct shale_subspace *subspace, enum shale_subspace_lay
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
 			       enum shale_subspace_layout layout, const char *function) {
 	struct shale_subspace *subspace = shale_subspace_find(model, id);
-	if (subspace == NULL || !take_layout(subspace, layout, function != NULL ? function : "")) {
+	if (subspace == NULL ||
+	    !take_layout(model, subspace, layout, function != NULL ? function : "")) {
 		return false;
 	}
 	shale_model_update(model);
@@ -349,12 +354,13 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	    now->min_width_ratio == settings.min_width_ratio &&
 	    now->min_height_ratio == settings.min_height_ratio &&
 	    now->column_width == settings.column_width && now->row_inset == settings.row_inset &&
-	    now->layout == settings.layout && strcmp(now->function, settings.function) == 0 &&
-	    now->spans == settings.spans) {
+	    now->canvas_width == settings.canvas_width &&
+	    now->canvas_height == settings.canvas_height && now->layout == settings.layout &&
+	    strcmp(now->function, settings.function) == 0 && now->spans == settings.spans) {
 		return false;
 	}
 	if (now->layout != settings.layout || strcmp(now->function, settings.function) != 0) {
-		take_layout(subspace, settings.layout, settings.function);
+		take_layout(model, subspace, settings.layout, settings.function);
 	}
 	subspace->settings = settings;
 	shale_model_update(model);
@@ -374,14 +380,12 @@ bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id sec
 	a->root = b->root;
 	a->cell = b->cell;
 	a->chosen_space = b->chosen_space;
-	a->row_cell = b->row_cell;
-	a->row_x = b->row_x;
+	a->scroll = b->scroll;
 	b->root = was.root;
 	b->cell = was.cell;
 	b->chosen_space = was.chosen_space;
-	b->row_cell = was.row_cell;
-	b->row_x = was.row_x;
-	a->row_rests = b->row_rests = false;
+	b->scroll = was.scroll;
+	a->scroll.rests = b->scroll.rests = 0;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == first) {
 			window->subspace = second;

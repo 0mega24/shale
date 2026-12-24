@@ -59,11 +59,11 @@ CONFIG = '''config{["gestures.follow"] = true, ["border.fade_ms"] = 60, focused_
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
                   for m, scale in zip(MONITORS, (1, 1, 1.5, 1)))
-# A third of the walks has rows and moves its windows: a column on its way out can get the focus.
+# A third of the walks has rows or canvases and moves its windows: one on its way out can get the focus.
 # It has no swipes: after one the focus changes only when the workspace has arrived.
 MOVES = SEED % 3 == 0
 if MOVES:
-    CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "scroll"}'
+    CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "%s"}' % ('canvas' if SEED % 2 else 'scroll')
 CONFIG += '''
 -- The first window at the left, the others beside it. Now and then it fails.
 layout("stack", function(area, windows)
@@ -525,8 +525,8 @@ class Walk:
         for monitor in monitors:
             stack = [self.stream.windows[str(id)] for id in monitor['stack']]
             shown = [s for s in self.stream.subspaces.values() if s['monitor'] == monitor['id'] and s['shown']]
-            if len(shown) > 1 and any(s['layout'] == 'scroll' for s in shown):
-                continue  # the stream does not say where a column ends that the row beside it cuts
+            if len(shown) > 1 and any(s['layout'] in ('scroll', 'canvas') for s in shown):
+                continue  # the stream does not say where a window ends that the subspace beside it cuts
             for box in [w['box'] for w in stack]:
                 x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
                 there = [w for w in stack if covers(w['box'], x, y)]
@@ -554,7 +554,8 @@ class Walk:
 
     def subspaces(self):
         a, b = self.subspace(), self.subspace()
-        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'stack', 'tiled']))])
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'canvas', 'stack', 'tiled'])),
+                                   (a, '-v', self.rng.choice([-1, -0.3, 0, 0.5]), self.rng.choice([-0.4, 0, 0.6, 2]))])
         self.try_ipc('subspace', *command)
         return command
 

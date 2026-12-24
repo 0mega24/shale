@@ -259,6 +259,8 @@ struct shale_server {
 	float tiled_move_preview_color[4];
 	shale_id tiled_move_target_id;	    /* a window */
 	shale_id tiled_move_target_monitor; /* a drop there, where no tile is */
+	shale_id tiled_move_target_canvas;  /* a subspace: a drop there, where the pointer is */
+	uint32_t tiled_move_scrolled_ms;    /* when the view last moved for it; 0 = it rests */
 	enum shale_tiled_drop_zone tiled_move_target_zone;
 
 	struct wlr_output_layout *output_layout;

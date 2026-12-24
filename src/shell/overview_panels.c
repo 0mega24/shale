@@ -245,22 +245,27 @@ struct wlr_box shale_overview_window_box(struct shale_server *server,
 	return wlr_box_equal(&rest, &card->rest) ? card->source : rest;
 }
 
-/* A row of columns that is wider than its subspace is on the panel as a whole, so it is smaller. */
-static struct wlr_box fit_row(struct shale_server *server, const struct shale_overview_card *card,
+/* A layout that is larger than its subspace is on the panel as a whole, so it is smaller. */
+static struct wlr_box fit_all(struct shale_server *server, const struct shale_overview_card *card,
 			      struct wlr_box box) {
 	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-	struct shale_box row, view;
+	struct shale_box all, view;
 	if (toplevel == NULL || shale_toplevel_is_floating(toplevel) ||
 	    shale_toplevel_is_fullscreen(toplevel) ||
-	    !shale_subspace_find_row(&server->model, card->subspace_id, &row, &view) ||
-	    row.width <= view.width) {
+	    !shale_subspace_find_scroll(&server->model, card->subspace_id, &all, &view)) {
 		return box;
 	}
-	double scale = (double)view.width / row.width, middle = view.y + view.height / 2.0;
-	int left = view.x + (int)lround((box.x - row.x) * scale);
-	int right = view.x + (int)lround((box.x + box.width - row.x) * scale);
-	int top = (int)lround(middle + (box.y - middle) * scale);
-	int bottom = (int)lround(middle + (box.y + box.height - middle) * scale);
+	double scale = fmin((double)view.width / all.width, (double)view.height / all.height);
+	if (scale >= 1) {
+		return box;
+	}
+	/* In the middle of the panel. */
+	double x = view.x + (view.width - all.width * scale) / 2;
+	double y = view.y + (view.height - all.height * scale) / 2;
+	int left = (int)lround(x + (box.x - all.x) * scale);
+	int right = (int)lround(x + (box.x + box.width - all.x) * scale);
+	int top = (int)lround(y + (box.y - all.y) * scale);
+	int bottom = (int)lround(y + (box.y + box.height - all.y) * scale);
 	return (struct wlr_box){left, top, right - left, bottom - top};
 }
 
@@ -284,7 +289,7 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 			continue;
 		}
 		struct wlr_box box = shale_overview_window_box(server, card);
-		card->target = fit_row(server, card, box);
+		card->target = fit_all(server, card, box);
 		for (size_t j = 0; j < i; j++) {
 			struct wlr_box common;
 			covers = covers ||

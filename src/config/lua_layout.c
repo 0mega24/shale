@@ -70,7 +70,8 @@ void shale_lua_check_layouts(struct shale_lua_pending *pending) {
 		}
 		char err[512];
 		snprintf(err, sizeof(err),
-			 "%slayout.mode: '%s' is not tiled, monocle or scroll, and no layout() has "
+			 "%slayout.mode: '%s' is not tiled, monocle, scroll or canvas, and no "
+			 "layout() has "
 			 "this name",
 			 c->where, c->value);
 		shale_lua_report_error(pending, err);

@@ -359,6 +359,7 @@ void shale_pointer_rebase_if_due(struct shale_server *server) {
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) {
 	struct wlr_scene_node *node = &toplevel->scene_tree->node;
 	x += toplevel->slide.x;
+	y += toplevel->slide.y;
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
 		shale_pointer_geometry_changed(toplevel);
@@ -754,6 +755,8 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 				} else {
 					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
 					server->grabbed_toplevel = toplevel;
+					server->grab_x = server->cursor->x - toplevel->box.x;
+					server->grab_y = server->cursor->y - toplevel->box.y;
 					shale_tiled_move_preview_begin(server);
 					shale_cursor_set_xcursor(server, "grab");
 					wlr_seat_pointer_notify_clear_focus(server->seat);

@@ -74,7 +74,19 @@ static int gather_candidates(struct shale_server *server, struct shale_part *out
 	return n;
 }
 
-/* What of a part shows: the edge of its subspace cuts a column. False: nothing. */
+/* A window on a canvas. */
+static bool is_on_canvas(const struct shale_server *server, struct shale_part part) {
+	const struct shale_toplevel *window = shale_placement_window(server, part.window);
+	return window != NULL && shale_toplevel_is_tiled(window) &&
+	       shale_subspace_is_canvas(server, shale_toplevel_subspace(window));
+}
+
+/* It can lie out of view, in a row of columns or on a canvas. */
+static bool is_in_layout(const struct shale_server *server, struct shale_part part) {
+	return shale_node_column(&server->model, part.id) != 0 || is_on_canvas(server, part);
+}
+
+/* What of a part shows: the edge of its subspace cuts it. False: nothing. */
 static bool find_shown_box(struct shale_server *server, struct shale_part part,
 			   struct shale_box *shown) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
@@ -82,7 +94,7 @@ static bool find_shown_box(struct shale_server *server, struct shale_part part,
 	struct wlr_box box = shale_part_rect(server, part);
 	bool shows =
 	    window != NULL ? shale_toplevel_drawn(window) : shale_subspace_shown(server, d);
-	if (shale_node_column(&server->model, part.id) != 0) {
+	if (is_in_layout(server, part)) {
 		const struct wlr_box area = shale_subspace_layout_rect(server, d);
 		shows = shows && wlr_box_intersection(&box, &box, &area);
 	}
@@ -106,20 +118,21 @@ static struct shale_box part_box(struct shale_server *server, struct shale_part 
 	return (struct shale_box){box.x, box.y, box.width, box.height};
 }
 
-/* In a row of columns: a part of the row on that side, in view or not. North and south stay in the
- * column. */
-static struct shale_part find_in_row(struct shale_server *server, const struct ipc_selector *sel,
-				     struct shale_part focus, const struct shale_part *candidates,
-				     int candidate_count) {
+/* In a row of columns or on a canvas: a part on that side, in view or not. In a row north and south
+ * stay in the column. */
+static struct shale_part find_in_layout(struct shale_server *server, const struct ipc_selector *sel,
+					struct shale_part focus,
+					const struct shale_part *candidates, int candidate_count) {
 	const struct shale_model *model = &server->model;
 	shale_id own = shale_node_column(model, focus.id);
 	const struct shale_box from = part_box(server, focus);
 	struct shale_part best = {0};
 	struct shale_box best_box = {0};
-	for (int i = 0; i < candidate_count && own != 0; i++) {
+	const bool canvas = is_on_canvas(server, focus);
+	for (int i = 0; i < candidate_count && (own != 0 || canvas); i++) {
 		struct shale_part candidate = candidates[i];
 		shale_id column = shale_node_column(model, candidate.id);
-		if (candidate.id == focus.id || column == 0 ||
+		if (candidate.id == focus.id || !is_in_layout(server, candidate) ||
 		    shale_part_subspace(server, candidate) != shale_part_subspace(server, focus) ||
 		    ((sel->dir == SHALE_NORTH || sel->dir == SHALE_SOUTH) && column != own) ||
 		    !part_matches(server, candidate, sel)) {
@@ -144,11 +157,11 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		return focus;
 	}
 	shale_id focus_subspace = shale_part_subspace(server, focus);
-	struct shale_part best = find_in_row(server, sel, focus, candidates, candidate_count);
+	struct shale_part best = find_in_layout(server, sel, focus, candidates, candidate_count);
 	if (best.id != 0) {
 		return best;
 	}
-	bool in_row = shale_node_column(&server->model, focus.id) != 0;
+	bool in_layout = is_in_layout(server, focus);
 	struct shale_box from;
 	if (!find_shown_box(server, focus, &from)) {
 		from = part_box(server, focus);
@@ -169,8 +182,8 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		if (sel->local && candidate_subspace != focus_subspace) {
 			continue;
 		}
-		if (in_row && candidate_subspace == focus_subspace &&
-		    shale_node_column(&server->model, candidate.id) != 0) {
+		if (in_layout && candidate_subspace == focus_subspace &&
+		    is_in_layout(server, candidate)) {
 			continue;
 		}
 		if (!cross_monitor && candidate_subspace != 0 &&

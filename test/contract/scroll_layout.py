@@ -91,6 +91,9 @@ POINTER = [
     ('over the edge is the window of the next monitor', f'{WIDE}; node b -f; node a -f; move 1300 300; press; release; heard w press n; focus n; row n 1280 640'),
     ('its menu opens on its own monitor', f'{WIDE}; w: popup menu b 600 100 200 60 slides; heard w mapped menu; move 1100 130; '
      'heard w enter menu 20 24'),
+    ('a resize on the other monitor leaves the row, and the focus brings its column in', f'{WIDE}; ipc subspace -f side; open m; ipc subspace -f one; node a -f; '
+     'ipc config focus_follows_pointer true; move 300 300; move 900 300; focus b; row a 0 640, b 640 896; node n -z right -100 0; box m 1820 0 640 720; row a 0 640, b 640 896; '
+     'node b -f; row a -256 640, b 384 896'),
     ('a drag of an edge changes the column at its left', f'{WIDE}; ipc config pointer_action3 resize_side; hand: modifiers 64; move 600 300; press 273; '
      'move 500 300; row a 0 540, b 540 896; move 560 300; release 273; hand: modifiers 0; row a 0 600, b 600 896'),
 ]
@@ -482,7 +485,8 @@ def side_by_side(stage):
     assert not wrong, '\n'.join(wrong)
 
 
-with Row(CONFIG) as stage:
-    {'commands': lambda: table(stage, COMMANDS), 'pointer': lambda: table(stage, POINTER), 'x11': lambda: table(stage, X11),
-     'private': lambda: private(stage), 'side_by_side': lambda: side_by_side(stage), 'overview': lambda: overview(stage), 'swipe': lambda: swipe(stage), 'menus': lambda: menus(stage), 'leaves': lambda: leaves(stage),
-     'edge': lambda: edges(stage, sys.argv[2])}[sys.argv[1]]()
+if __name__ == '__main__':
+    with Row(CONFIG) as stage:
+        {'commands': lambda: table(stage, COMMANDS), 'pointer': lambda: table(stage, POINTER), 'x11': lambda: table(stage, X11),
+         'private': lambda: private(stage), 'side_by_side': lambda: side_by_side(stage), 'overview': lambda: overview(stage), 'swipe': lambda: swipe(stage), 'menus': lambda: menus(stage), 'leaves': lambda: leaves(stage),
+         'edge': lambda: edges(stage, sys.argv[2])}[sys.argv[1]]()

@@ -33,6 +33,7 @@ const struct ipc_name ipc_dirs[] = {{SHALE_WEST, "west"},
 const struct ipc_name ipc_layouts[] = {{SHALE_LAYOUT_TREE, "tiled"},
 				       {SHALE_LAYOUT_MONOCLE, "monocle"},
 				       {SHALE_LAYOUT_SCROLL, "scroll"},
+				       {SHALE_LAYOUT_CANVAS, "canvas"},
 				       {0, NULL}};
 
 const struct ipc_name ipc_vrr_settings[] = {

@@ -113,6 +113,12 @@ config({
     -- integer ms: How long one turn of the gradient of the focused window takes, 0 to 600000; `0`: it stands still
     ["border.turn_ms"] = 0,
 
+    -- canvas
+    -- number: Height of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1
+    ["canvas.height"] = 1,
+    -- number: Width of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1
+    ["canvas.width"] = 0.5,
+
     -- corner
     -- integer px: Rounded-corner radius; `0` gives square corners
     ["corner.radius"] = 0,
@@ -140,7 +146,7 @@ config({
     ["floating.width_ratio"] = 0.5,
 
     -- gestures
-    -- boolean: Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md)
+    -- boolean: Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout) or the view of a [canvas](#the-canvas); see [gestures](ipc.md)
     ["gestures.follow"] = false,
 
     -- idle
@@ -204,7 +210,7 @@ config({
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
-    -- `tiled`, `monocle`, `scroll` or a name: The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config
+    -- `tiled`, `monocle`, `scroll`, `canvas` or a name: The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), [a plane without an end](#the-canvas), or a [`layout()`](#layouts) of the config
     ["layout.mode"] = "tiled",
     -- boolean: The monitors of a workspace [are one](#workspaces-and-monitors): a new window takes an empty one
     ["layout.span"] = false,

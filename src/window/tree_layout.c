@@ -16,13 +16,13 @@ struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct
 		box = area;
 		outer = gapless ? 0 : outer;
 	}
-	/* In a row of columns core leaves the rest of the outer gap at the ends of the row, so a
-	 * column has one width wherever the row stands. */
-	bool row = shale_subspace_scrolls(server, d);
+	/* Core leaves the rest of the outer gap at the ends of a row of columns, and at each side
+	 * of a canvas, so a window has one size wherever the view stands. */
+	bool row = shale_subspace_scrolls(server, d), canvas = shale_subspace_is_canvas(server, d);
 	int left = box.x == area.x && !row ? outer : inner;
-	int top = box.y == area.y ? outer : inner;
+	int top = box.y == area.y && !canvas ? outer : inner;
 	int right = box.x + box.width == area.x + area.width && !row ? outer : inner;
-	int bottom = box.y + box.height == area.y + area.height ? outer : inner;
+	int bottom = box.y + box.height == area.y + area.height && !canvas ? outer : inner;
 	return (struct wlr_box){box.x + left, box.y + top,
 				positive_or_one(box.width - left - right),
 				positive_or_one(box.height - top - bottom)};
@@ -48,30 +48,35 @@ struct wlr_box shale_part_rect(struct shale_server *server, struct shale_part pa
 		   : gapped(server, d, box);
 }
 
-/* How far a row that still moves is from its place. A column that comes in starts so far from its
+/* How far a view that still moves is from its place. A window that comes in starts so far from its
  * own place too, else it would lie over the one beside it. */
-static int row_lag(struct shale_server *server, shale_id d) {
+static struct shale_ipoint view_lag(struct shale_server *server, shale_id d) {
+	const struct shale_ipoint none = {0};
 	if (!shale_subspace_scrolls(server, d)) {
-		return 0;
+		return none;
 	}
 	shale_for_each_part(part, server, d) {
 		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
 		if (toplevel != NULL && toplevel->scene_tree != NULL &&
 		    toplevel->scene_tree->node.enabled &&
 		    shale_toplevel_scale_animating(toplevel)) {
-			return shale_toplevel_effect_box(toplevel).x - toplevel->box.x;
+			const struct wlr_box now = shale_toplevel_effect_box(toplevel);
+			return (struct shale_ipoint){now.x - toplevel->box.x,
+						     now.y - toplevel->box.y};
 		}
 	}
-	return 0;
+	return none;
 }
 
-/* A column moves in and out of view with its row, and draws nothing while it is out. */
-static void place_in_row(struct shale_toplevel *toplevel, struct wlr_box box, int lag) {
+/* A window moves in and out of view with the others, and draws nothing while it is out. */
+static void place_in_view(struct shale_toplevel *toplevel, struct wlr_box box,
+			  struct shale_ipoint lag) {
 	toplevel->in_row = true;
 	bool on = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
 	if (shale_toplevel_drawn(toplevel)) {
 		if (toplevel->scrolled_out && !on) {
-			toplevel->box.x += lag;
+			toplevel->box.x += lag.x;
+			toplevel->box.y += lag.y;
 		}
 		shale_toplevel_come_in_view(toplevel);
 		shale_toplevel_apply_outer_box(toplevel, box);
@@ -88,7 +93,7 @@ static void place_in_row(struct shale_toplevel *toplevel, struct wlr_box box, in
 
 /* A hidden window gets a new box at once. Without a monitor a window keeps the box that it has. */
 static void place_window(struct shale_server *server, shale_id d, struct shale_toplevel *toplevel,
-			 struct shale_part part, int lag) {
+			 struct shale_part part, struct shale_ipoint lag) {
 	if (server->model.now.subspaces[shale_id_row(d)].monitor == 0 &&
 	    !wlr_box_empty(&toplevel->box)) {
 		return;
@@ -101,7 +106,7 @@ static void place_window(struct shale_server *server, shale_id d, struct shale_t
 	toplevel->given = box;
 	if (shale_subspace_scrolls(server, d) && shale_subspace_shown(server, d) &&
 	    !shale_toplevel_is_hidden(toplevel)) {
-		place_in_row(toplevel, box, lag);
+		place_in_view(toplevel, box, lag);
 	} else if (shale_subspace_shown(server, d)) {
 		shale_toplevel_leave_row(toplevel);
 		shale_toplevel_apply_outer_box(toplevel, box);
@@ -188,8 +193,8 @@ void shale_feedback_update(struct shale_server *server) {
 	wl_list_init(&kept);
 	shale_for_each(struct shale_subspace, subspace, &server->model.subspaces) {
 		shale_id d = subspace->id;
-		if (!shale_subspace_shown(server, d)) {
-			continue;
+		if (!shale_subspace_shown(server, d) || shale_subspace_is_canvas(server, d)) {
+			continue; /* empty cells are for the other layouts */
 		}
 		shale_for_each_part(part, server, d) {
 			if (part.kind == SHALE_PART_SPACE ||
@@ -490,7 +495,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, shale_id m) {
 		return;
 	}
 	shale_for_each_subspace(d, server, m) {
-		const int lag = row_lag(server, d);
+		const struct shale_ipoint lag = view_lag(server, d);
 		shale_for_each_part(part, server, d) {
 			struct shale_toplevel *toplevel =
 			    shale_placement_window(server, part.window);

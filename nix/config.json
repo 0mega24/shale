@@ -131,6 +131,26 @@
    "help": "Remove borders in monocle"
   },
   {
+   "key": "canvas.height",
+   "type": "double",
+   "default": "1",
+   "help": "Height of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1",
+   "range": [
+    0.05,
+    1.0
+   ]
+  },
+  {
+   "key": "canvas.width",
+   "type": "double",
+   "default": "0.5",
+   "help": "Width of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1",
+   "range": [
+    0.05,
+    1.0
+   ]
+  },
+  {
    "key": "corner.radius",
    "type": "int",
    "default": "0",
@@ -216,7 +236,7 @@
    "key": "gestures.follow",
    "type": "bool",
    "default": "false",
-   "help": "Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout); see [gestures](ipc.md)"
+   "help": "Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout) or the view of a [canvas](#the-canvas); see [gestures](ipc.md)"
   },
   {
    "key": "hdr",
@@ -429,7 +449,7 @@
    "key": "layout.mode",
    "type": "string",
    "default": "tiled",
-   "help": "The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), or a [`layout()`](#layouts) of the config"
+   "help": "The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), [a plane without an end](#the-canvas), or a [`layout()`](#layouts) of the config"
   },
   {
    "key": "layout.span",

@@ -203,7 +203,7 @@ bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel) {
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	if (toplevel->slide.active) { /* the next frame of a swipe takes it again */
 		toplevel->slide.active = toplevel->slide.comes_in = false;
-		shale_toplevel_set_slide(toplevel, 0);
+		shale_toplevel_set_slide(toplevel, 0, 0);
 	}
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {
