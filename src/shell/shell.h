@@ -197,6 +197,7 @@ bool shale_overview_set_search(struct shale_server *server, const char *search, 
 void shale_session_lock_init(struct shale_server *server);
 void shale_session_lock_finish(struct shale_server *server);
 void shale_session_lock_restack(struct shale_server *server);
+void shale_session_lock_leave_out_windows(struct shale_server *server, bool out);
 /* Each surface gets its size once more, also when it has it. */
 void shale_session_lock_configure_all(struct shale_server *server);
 void shale_session_lock_output_update(struct shale_output *output);
