@@ -15,7 +15,7 @@ static bool check_monitors(struct shale_server *server) {
 }
 
 /* The keyboard is with the window that core says, or with none: a panel, the lock or an X11 menu
- * can have it. An open Overview and a grab keep it with the window that has it, until they end. */
+ * can have it. */
 static bool check_focus(struct shale_server *server) {
 	shale_id m = shale_placement_focused(server);
 	if (m != 0 && m != server->mon) {
@@ -24,8 +24,7 @@ static bool check_focus(struct shale_server *server) {
 	}
 	const struct shale_toplevel *focused = server->focused_toplevel;
 	if (server->seat != NULL && focused != NULL && focused->id != 0 &&
-	    focused->id != server->model.now.focus && !server->overview.active &&
-	    server->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
+	    focused->id != server->model.now.focus) {
 		shale_log_error("model: window %u has the keyboard, against core", focused->id);
 		return false;
 	}

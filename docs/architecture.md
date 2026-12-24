@@ -306,7 +306,7 @@ floating, else none. A fullscreen window in front of that window gets the focus 
 | A hidden window shows again (`hidden=off`) | Unchanged, but when no window has the focus: that window | Unchanged |
 | A scratchpad window shows | That window. When it hides: the window that had the focus before. It hides when the focus goes to a window outside its family | Unchanged: it shows on the focused one |
 | Switch to a subspace (IPC, protocol, Overview) | The window of the subspace | The one that has the subspace |
-| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, but while the Overview is open or a window is dragged or resized only at the end of that | That one |
+| Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, also while the Overview is open or a window is dragged or resized | That one |
 | `workspace -a` | The window of the subspace on the focused monitor | Unchanged |
 | A shown subspace moves or is swapped (`subspace -s`, a reload) | Unchanged while the focused window is on screen, else the window of the subspace on the focused monitor | The one that now shows the focused window |
 | A window moves (`node -w`, `-m`, `-n`, `-v`) | Unchanged while the focused window is on the focused monitor, else the window of the subspace there | Unchanged. It goes along with the focused window when that floats and `-v` moves it |
