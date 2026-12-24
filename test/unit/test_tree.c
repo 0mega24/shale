@@ -280,7 +280,7 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	output = (struct shale_output){0};
 	setup_no_monitor(server);
 	wl_list_insert(&server->outputs, &output.link);
-	shale_monitor_bind_output(server, &output, "A", (struct wlr_box){0, 0, w, h});
+	bind_output(server, &output, "A", (struct wlr_box){0, 0, w, h});
 }
 
 /* The border-rect helper skips empty slots and clears the ones it destroys. */
@@ -555,7 +555,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	struct shale_output other = {.server = &server};
 	wl_list_insert(&server.outputs, &other.link);
-	shale_monitor_bind_output(&server, &other, "B", (struct wlr_box){1280, 0, 1280, 800});
+	bind_output(&server, &other, "B", (struct wlr_box){1280, 0, 1280, 800});
 	wlr_scene_node_set_position(&top.scene_tree->node, 1200, 40); /* the plug laid it out */
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT);
@@ -956,8 +956,7 @@ static void test_session_resume(void) {
 		for (int i = 0; i < 2; i++) {
 			before[i] = (struct shale_output){.wlr_output = &wlr[i]};
 			wl_list_insert(&server.outputs, &before[i].link);
-			m[i] =
-			    shale_monitor_bind_output(&server, &before[i], wlr[i].name, boxes[i]);
+			m[i] = bind_output(&server, &before[i], wlr[i].name, boxes[i]);
 			shown[i] = shale_monitor_subspace(&server, m[i]);
 		}
 		for (int i = 0; i < 2; i++) { /* as output_destroy() while the session is away */
@@ -968,8 +967,7 @@ static void test_session_resume(void) {
 		for (int i = count - 1; i >= 0; i--) {
 			after[i] = (struct shale_output){.wlr_output = &wlr[i]};
 			wl_list_insert(&server.outputs, &after[i].link);
-			CHECK(shale_monitor_bind_output(&server, &after[i], wlr[i].name,
-							boxes[i]) == m[i]);
+			CHECK(bind_output(&server, &after[i], wlr[i].name, boxes[i]) == m[i]);
 			CHECK(shale_monitor_output(&server, m[i]) == &after[i] &&
 			      shale_monitor_subspace(&server, m[i]) == shown[i]);
 		}
@@ -997,7 +995,7 @@ static void test_session_resume_of_twins(void) {
 	for (int i = 0; i < 2; i++) {
 		outputs[i] = (struct shale_output){.wlr_output = &wlr[i]};
 		wl_list_insert(&server.outputs, &outputs[i].link);
-		m[i] = shale_monitor_bind_output(&server, &outputs[i], wlr[i].name, boxes[i]);
+		m[i] = bind_output(&server, &outputs[i], wlr[i].name, boxes[i]);
 	}
 	CHECK(m[0] != m[1] && shale_monitor_focus(&server.model, m[0]));
 	wl_list_remove(&outputs[1].link);
@@ -1007,7 +1005,7 @@ static void test_session_resume_of_twins(void) {
 	for (int i = 1; i >= 0; i--) {
 		again[i] = (struct shale_output){.wlr_output = &wlr[i]};
 		wl_list_insert(&server.outputs, &again[i].link);
-		CHECK(shale_monitor_bind_output(&server, &again[i], wlr[i].name, boxes[i]) == m[i]);
+		CHECK(bind_output(&server, &again[i], wlr[i].name, boxes[i]) == m[i]);
 		CHECK(shale_monitor_live(&server, m[0]) && shale_focused_monitor(&server) == m[0]);
 	}
 	shale_output_reconcile_session_resume(&server);

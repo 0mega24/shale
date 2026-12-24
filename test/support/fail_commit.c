@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim: no frame reaches the monitor whose name is in the file $FAIL_COMMIT, as when the
- * GPU refuses the commit, and each frame has new damage. With "once" after the name it is one
- * frame, and with "busy" one that the kernel refuses because of the one before. An empty file:
- * every monitor works. */
+ * GPU refuses the commit, and each frame has new damage. It does not light up either. With "once"
+ * after the name it is one frame, and with "busy" one that the kernel refuses because of the one
+ * before. An empty file: every monitor works. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -26,7 +26,9 @@ bool wlr_output_commit_state(struct wlr_output *output, const struct wlr_output_
 		}
 		fclose(f);
 	}
-	if ((state->committed & WLR_OUTPUT_STATE_BUFFER) && strcmp(output->name, name) == 0) {
+	bool wakes = (state->committed & WLR_OUTPUT_STATE_ENABLED) && state->enabled;
+	if (((state->committed & WLR_OUTPUT_STATE_BUFFER) || wakes) &&
+	    strcmp(output->name, name) == 0) {
 		if (once[0] != '\0') {
 			(void)truncate(path, 0);
 		}

@@ -155,8 +155,6 @@ struct shale_server {
 	/* XDG and Xwayland, also unmapped. The last one is in front of the others of its layer. */
 	struct wl_list capture_toplevels;
 
-	int demand; /* of all windows: 0 = nobody asks for frames of a hidden one */
-
 	struct shale_scratchpad scratchpad;
 	struct wl_list feedbacks; /* shale_feedback.link */
 

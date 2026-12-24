@@ -352,6 +352,7 @@ static int recover(void *data) {
 		output->retry_waits = false;
 		wlr_output_schedule_frame(output->wlr_output);
 	}
+	shale_output_wake_again(server, 0);
 	/* The only call that gives each output the picture of the cursor again. */
 	wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
 	shale_transient_seats_cursor_reload(server);

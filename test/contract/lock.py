@@ -12,7 +12,7 @@ from session import Failed  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 from wire import Wire  # noqa: E402
 
-WINDOW, LOCK, BLACK = '808080', '404040', '000000'
+WINDOW, LOCK, BLACK, RED = '808080', '404040', '000000', 'ff0000'
 KEY_A, KEY_B = 30, 48
 HOME = (1900, 600)  # on the second monitor, which has no window
 AREA = (0, 500, 280, 150)  # of each monitor: without the pointer and the X11 window
@@ -345,10 +345,15 @@ def edge():
 
 def dims():
     """What darkens all monitors reaches over the last pixel too: no line of a window stays bright there."""
-    for what, rule, start in (('the idle time', 'idle({{timeout_ms = 1000, action = "dim"}})', ()),
-                              ('the switch row', '', ('overview', 'open', '--mode', 'switch'))):
+    def idle(stage):
+        """Not in the config from the start: a slow client opens after the dim."""
+        with open(stage.path/'config/shale/init.lua', 'a') as config:
+            config.write('\nidle({{timeout_ms = 1, action = "dim"}})\n')
+        stage.signal(signal.SIGUSR1)
+
+    for what, start in (('the idle time', idle), ('the switch row', lambda stage: stage.ipc('overview', 'open', '--mode', 'switch'))):
         with Glass('config{["animation.profile"] = "none", border_width = 0, ["idle.dim_color"] = "#00000080", '
-                   f'["idle.fade_duration_ms"] = 0, ["overview.dim_color"] = "#00000080"}}\n{rule}', WLR_HEADLESS_OUTPUTS='1') as stage:
+                   '["idle.fade_duration_ms"] = 0, ["overview.dim_color"] = "#00000080"}', WLR_HEADLESS_OUTPUTS='1') as stage:
             stage.x11_display()
             stage.ipc('monitor', 'HEADLESS-1', '--scale', '1.75')
             stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)('color', 'x', 'ff0000')
@@ -356,10 +361,51 @@ def dims():
             left, top = stage.at('x', 0, 0)
             stage.node('x', '-v', str(731 - 100 - left), str(411 - 100 - top))
             stage.until(lambda: ends_of(stage, 'HEADLESS-1', 200), f'the window at the edge, before {what}')
-            if start:
-                stage.ipc(*start)
+            start(stage)
             stage.until(lambda: not ends_of(stage, 'HEADLESS-1', 200),
                         lambda: f'{what}: {ends_of(stage, "HEADLESS-1", 200)} bright pixels at the edge')
+
+
+def fade():
+    """The black that comes before a monitor is off reaches over its last pixel, and not over the monitor beside it (shale-x14s)."""
+    left, right = 'HEADLESS-1', 'HEADLESS-2'
+    with Stage('config{["animation.profile"] = "none", border_width = 0}') as stage:
+        stage.x11_display()
+        wire = Wire(stage)
+        for step in 'bind m zwlr_output_power_manager_v1', 'bind o wl_output', 'm.get_output_power p o':
+            wire(*step.split(' '))
+        stage.ipc('monitor', left, '-f')
+        stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)('color', 'x', 'ff0000')
+
+        def power(mode, fade_ms):
+            stage.ipc('config', 'idle.power_fade_duration_ms', str(fade_ms))
+            wire('p.set_mode', mode)
+
+        def corner():
+            """The last ten columns and rows of the left monitor: one color, or 'mixed'. In a picture: shale draws each frame into the
+            same memory, so a look there can find half of one."""
+            return stage.look(left, 1270, 710, 10, 10)
+
+        def beside():
+            return stage.look(right, 0, box['height'] - 30, 1, 1)
+        for scale in '1.1', '1.75', '2.25':
+            stage.ipc('monitor', left, '--scale', scale)
+            stage.measure()
+            box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == left)
+            x, y = stage.at('x', 0, 0)
+            stage.node('x', '-v', str(box['x'] + box['width'] - 60 - x), str(box['y'] + box['height'] - 60 - y))
+            stage.until(lambda: corner() == beside() == RED, lambda: f'the window over the edge at scale {scale}: {corner()}, {beside()}')
+            power('0', 10000)
+            stage.until(lambda: stage.look(left, 1260, 700, 8, 8) < 'd00000', 'the fade')
+            assert corner() != 'mixed', f'scale {scale}: in the fade the last column and row have another color than the rest'
+            assert beside() == RED, f'scale {scale}: {beside()} beside a monitor that fades'
+            power('1', 0)
+            power('0', 0)
+            wire('expect', 'p.mode', '0')
+            assert beside() == RED, f'scale {scale}: {beside()} beside a monitor that is off'
+            power('1', 0)
+            wire('expect', 'p.mode', '1')
+            stage.until(lambda: corner() == RED, 'the window after the monitor is on again')
 
 
 def main():
@@ -396,4 +442,4 @@ def main():
     asleep()
 
 
-{'edge': edge, 'dims': dims}[sys.argv[1]]() if sys.argv[1:] else main()
+{'edge': edge, 'dims': dims, 'fade': fade}[sys.argv[1]]() if sys.argv[1:] else main()

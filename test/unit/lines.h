@@ -1,4 +1,4 @@
-/* workspace() lines for a unit test. */
+/* A monitor and workspace() lines for a unit test. */
 #ifndef SHALE_TEST_LINES_H
 #define SHALE_TEST_LINES_H
 
@@ -6,6 +6,13 @@
 #include <string.h>
 
 #include "shale.h"
+
+static inline shale_id bind_output(struct shale_server *server, struct shale_output *output,
+				   const char *name, struct wlr_box rect) {
+	shale_id m = shale_monitor_attach_output(server, output, name, rect);
+	shale_monitors_place(server);
+	return m;
+}
 
 /* "1 A,any; 1 B; 2 @A" is workspace("1", {"A", "any"}, {"B"}) and workspace("2", each("external",
  * "A")). */

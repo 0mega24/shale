@@ -341,7 +341,7 @@ if wayland_client.found()
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
       contract_tests += {'name': 'cursor_plane', 'prog': 'contract/cursor_plane.py', 'bins': ['WAYLAND_CLIENT_BIN', 'LINEAR_CURSOR_SO', 'GPU_RESET_SO']}
-      foreach part : ['windows', 'states', 'in_between', 'no_buffer', 'lock']
+      foreach part : ['windows', 'states', 'in_between', 'dark', 'no_buffer', 'lock']
         contract_tests += {'name': 'gpu_reset_' + part, 'prog': 'contract/gpu_reset.py', 'args': [part],
                            'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'GPU_RESET_SO'],
                            'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
@@ -427,7 +427,7 @@ if wayland_client.found()
                          'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endforeach
     contract_tests += {'name': 'capture', 'prog': 'contract/capture.py', 'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']}
-    contract_tests += {'name': 'blur_cache', 'prog': 'contract/blur_cache.py', 'bins': devices,
+    contract_tests += {'name': 'blur_cache', 'prog': 'contract/blur_cache.py', 'bins': devices + ['SCREENCOPY_CLIENT_BIN'],
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'capture_hidden', 'prog': 'contract/capture_hidden.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
@@ -444,7 +444,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     if not bundled
-      foreach part : ['edge', 'dims']
+      foreach part : ['edge', 'dims', 'fade']
         contract_tests += {'name': 'lock_' + part, 'prog': 'contract/lock.py', 'args': [part], 'timeout': 120,
                            'bins': devices + ['MONITOR_MEMORY_SO'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach

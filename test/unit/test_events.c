@@ -6,6 +6,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "lines.h"
 #include "ipc/ipc.h"
 #include "shale.h"
 
@@ -136,7 +137,7 @@ int main(void) {
 	struct shale_output out = {.server = &s, .wlr_output = &wlr};
 	setup_server(&s);
 	wl_list_insert(&s.outputs, &out.link);
-	shale_monitor_bind_output(&s, &out, wlr.name, (struct wlr_box){0, 0, 400, 300});
+	bind_output(&s, &out, wlr.name, (struct wlr_box){0, 0, 400, 300});
 	struct shale_toplevel window;
 	add_window(&s, &window, s.mon);
 	window.xdg_toplevel = &client;

@@ -88,6 +88,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A recording of a hidden window goes on after another window closed in the open Overview. Before, it could stop until a monitor drew.
 - While the Overview is open or a window is dragged, a window that is no longer on the focused monitor does not keep the focus.
 - After a reset of the GPU (a crash of its driver, some resumes) shale makes a new renderer, and all windows show again.
   Before, the monitors stood still for good.
@@ -119,6 +120,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - shale stopped with the zoom or a region mirror of a turned monitor, and with a window that turns its own buffer.
 - The open Overview follows a window that a command sends to another workspace, and a monitor that changes.
 - A picture beside a private window has no old strips at a small zoom.
+- The fade before a monitor turns off reaches over its last row and column too, at a scale that is not whole.
+- At a scale that is not whole, a monitor at rest draws no frames while it is recorded and a window with a blur is on the monitor beside it.
+- A monitor that cannot light up, for example after a reset of the GPU while it was dark, does so with the new renderer or with a later input.
 - A picture shows no line of a private window under a half-transparent border at a scale that is not whole.
 - Under a lock no frame draws a window: at a scale that is not whole, the last row and column could show one for a moment.
 - The idle dim and the dark of the Overview reach over the last row and column of a scaled monitor.

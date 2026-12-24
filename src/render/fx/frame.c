@@ -367,6 +367,12 @@ static void collect(const struct fx_view *view, struct wlr_scene_node *node, int
 	}
 	struct seen_node seen = {.node = node, .place = {.x = x, .y = y}};
 	fx_node_size(node, &seen.place.width, &seen.place.height);
+	/* At an uneven scale one on the next monitor reaches into the last pixel, and the scene
+	 * does not draw it here: a blur would wait for that in each frame. */
+	struct wlr_box logical = fx_view_logical(view), part;
+	if (!wlr_box_intersection(&part, &seen.place, &logical)) {
+		return;
+	}
 	if (node->type == WLR_SCENE_NODE_RECT) {
 		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
 		const struct fx_rect *fx = fx_rect_get(rect);
@@ -376,10 +382,6 @@ static void collect(const struct fx_view *view, struct wlr_scene_node *node, int
 		memcpy(seen.color, rect->color, sizeof(seen.color));
 		if (fx != NULL && (fx->kind == FX_BLUR || fx->kind == FX_BACKGROUND)) {
 			seen.blur = fx;
-			/* At an uneven scale that of the next monitor reaches in here. */
-			if (fx->kind == FX_BACKGROUND && (x != view->x || y != view->y)) {
-				return;
-			}
 		} else if (fx != NULL && fx->kind == FX_BOX) {
 			seen.border = fx;
 			seen.painted = fx->painted;
@@ -407,7 +409,7 @@ static void collect(const struct fx_view *view, struct wlr_scene_node *node, int
 		}
 	}
 	seen.box = fx_view_box(view, seen.place);
-	struct wlr_box screen = {0, 0, view->width, view->height}, part;
+	struct wlr_box screen = {0, 0, view->width, view->height};
 	if (!wlr_box_intersection(&part, &seen.box, &screen)) {
 		return;
 	}

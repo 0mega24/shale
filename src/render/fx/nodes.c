@@ -464,11 +464,13 @@ void fx_view_layout(const struct fx_view *view, pixman_region32_t *region) {
 	pixman_region32_translate(region, view->x, view->y);
 }
 
+struct wlr_box fx_view_logical(const struct fx_view *view) {
+	return (struct wlr_box){view->x, view->y, (int)((float)view->turned_width / view->scale),
+				(int)((float)view->turned_height / view->scale)};
+}
+
 void fx_view_rest(const struct fx_view *view, pixman_region32_t *region) {
-	/* As wlroots makes the logical size of an output. */
-	struct wlr_box box = {view->x, view->y, (int)((float)view->turned_width / view->scale),
-			      (int)((float)view->turned_height / view->scale)};
-	box = fx_view_box(view, box);
+	struct wlr_box box = fx_view_box(view, fx_view_logical(view));
 	pixman_region32_t all;
 	pixman_region32_init_rect(&all, 0, 0, (unsigned)view->width, (unsigned)view->height);
 	pixman_region32_clear(region);
