@@ -85,7 +85,7 @@ void shale_row_place(const struct shale_model *model, const struct shale_subspac
 	if (front != NULL) {
 		struct shale_box box = places[shale_id_row(front->id)].box;
 		bool seen = x + box.x < view.width && x + box.x + box.width > 0;
-		if (!subspace->row_rests || !seen) {
+		if (subspace->row_rests != newest->id || !seen) {
 			x = x + box.x + box.width > view.width ? view.width - box.x - box.width : x;
 			x = x + box.x < 0 ? -box.x : x;
 		}
@@ -215,7 +215,7 @@ bool shale_node_set_column_width(struct shale_model *model, shale_id id, double 
 		return false;
 	}
 	column->width = width;
-	shale_node_find_subspace(model, column->id)->row_rests = false;
+	shale_node_find_subspace(model, column->id)->row_rests = 0;
 	shale_model_update(model);
 	return true;
 }
@@ -233,7 +233,8 @@ bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, i
 	/* Its left side stays, also when the window with the focus is in the one beside it. */
 	subspace->row_cell = other_cell(model, column->id, 0);
 	subspace->row_x = now_at(model, subspace, column);
-	subspace->row_rests = true;
+	const struct shale_window *newest = shale_row_newest(model, subspace);
+	subspace->row_rests = newest != NULL ? newest->id : 0;
 	column->width = width / view.width;
 	shale_model_update(model);
 	return true;

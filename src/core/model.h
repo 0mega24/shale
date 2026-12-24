@@ -112,7 +112,8 @@ struct shale_subspace {
 	shale_id row_cell;
 
 	double row_x;
-	bool row_rests;	       /* a column that is partly in view is enough */
+	/* While this window is the newest one, it is enough that its column is partly in view. */
+	shale_id row_rests;
 	shale_id own_monitor;  /* from an "each" line: this monitor comes before the preferences */
 	shale_id last_monitor; /* where the user opened it: for "any", or on an unlisted monitor */
 	uint32_t order;	       /* as in the config */

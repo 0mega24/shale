@@ -257,8 +257,8 @@ static void check_row(const struct shale_model *model, const struct shale_subspa
 	}
 	const struct shale_node *column = shale_node_find_column(model, newest->node);
 	const struct shale_box box = nodes[shale_id_row(column->id)].box;
-	CHECK(subspace->row_rests ? box.x < right && box.x + box.width > left
-				  : box.x >= left && box.x + box.width <= right);
+	CHECK(subspace->row_rests == newest->id ? box.x < right && box.x + box.width > left
+						: box.x >= left && box.x + box.width <= right);
 	CHECK(newest->fullscreen != 0 ||
 	      model->now.windows[shale_id_row(newest->id)].visible ==
 		  model->now.subspaces[shale_id_row(subspace->id)].visible);

@@ -22,14 +22,18 @@ static void enter_subspace(struct shale_model *model, struct shale_window *windo
 static void end_row_rest(struct shale_model *model, const struct shale_window *window) {
 	struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
 	if (subspace != NULL && shale_window_has_space(window)) {
-		subspace->row_rests = false;
+		subspace->row_rests = 0;
 	}
 }
 
 /* After shale_model_store_focus. It counts as focused before the calculation, because monocle shows
- * the newest one. */
-static void take_focus(struct shale_model *model, struct shale_window *window) {
+ * the newest one. `in_place`: its row does not move. */
+static void take_focus(struct shale_model *model, struct shale_window *window, bool in_place) {
 	window->focused = ++model->clock;
+	end_row_rest(model, window);
+	if (in_place) {
+		shale_subspace_find(model, window->subspace)->row_rests = window->id;
+	}
 	if (shale_window_is_tiled(window)) {
 		struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
 		subspace->cell = window->node;
@@ -101,7 +105,7 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 	bool covered = model->now.focus_monitor != 0 && monitor->cover != 0 &&
 		       !shale_window_is_in_family(model, window, monitor->cover);
 	if (subspace == focused_subspace && !covered && !opening.hidden && !opening.leaves_focus) {
-		take_focus(model, window);
+		take_focus(model, window, false);
 		return id;
 	}
 	shale_model_update(model);
@@ -133,7 +137,7 @@ bool shale_window_close(struct shale_model *model, shale_id id) {
 	return true;
 }
 
-static bool give_focus(struct shale_model *model, shale_id id) {
+static bool give_focus(struct shale_model *model, shale_id id, bool in_place) {
 	struct shale_window *window = shale_window_find(model, id);
 	shale_subspace_open(model, window != NULL ? window->subspace : 0);
 	if (window == NULL || place_of(model, id)->monitor == 0) {
@@ -151,7 +155,7 @@ static bool give_focus(struct shale_model *model, shale_id id) {
 	    !model->now.subspaces[shale_id_row(subspace->id)].visible) {
 		shale_workspace_touch(model, subspace->workspace);
 	}
-	take_focus(model, window);
+	take_focus(model, window, in_place);
 	if (covered || model->now.focus != id) {
 		/* The user chose it, so a fullscreen window in front does not get the focus. */
 		window->focused = ++model->clock; /* also for its row, which shows the newest one */
@@ -164,21 +168,14 @@ static bool give_focus(struct shale_model *model, shale_id id) {
 }
 
 bool shale_window_focus(struct shale_model *model, shale_id id) {
-	const struct shale_window *window = shale_window_find(model, id);
-	if (window != NULL && place_of(model, id)->monitor != 0) {
-		end_row_rest(model, window);
-	}
-	return give_focus(model, id);
+	return give_focus(model, id, false);
 }
 
 bool shale_window_focus_in_place(struct shale_model *model, shale_id id) {
 	const struct shale_window *window = shale_window_find(model, id);
-	struct shale_subspace *subspace =
-	    shale_subspace_find(model, window != NULL ? window->subspace : 0);
-	if (subspace != NULL && shale_window_has_space(window) && place_of(model, id)->visible) {
-		subspace->row_rests = true;
-	}
-	return give_focus(model, id);
+	return give_focus(model, id,
+			  window != NULL && window->subspace != 0 &&
+			      shale_window_has_space(window) && place_of(model, id)->visible);
 }
 
 const struct shale_window *shale_window_find_before(const struct shale_model *model,
@@ -357,7 +354,7 @@ static bool leave_scratch(struct shale_model *model, struct shale_window *window
 	if (mode != SHALE_WINDOW_FLOATING && !shale_node_insert(model, window, true)) {
 		window->mode = SHALE_WINDOW_FLOATING;
 	}
-	take_focus(model, window);
+	take_focus(model, window, false);
 	return true;
 }
 

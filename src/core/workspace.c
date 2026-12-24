@@ -381,7 +381,7 @@ bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id sec
 	b->chosen_space = was.chosen_space;
 	b->row_cell = was.row_cell;
 	b->row_x = was.row_x;
-	a->row_rests = b->row_rests = false;
+	a->row_rests = b->row_rests = 0;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == first) {
 			window->subspace = second;
