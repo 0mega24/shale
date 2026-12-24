@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """shale-4cn, shale-u6x: a window that changes its box in a fade still ends the fade, visible or
 hidden, and at its new box."""
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import subprocess
-import tempfile
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config, read_state  # noqa: E402
+from session import pixel  # noqa: E402
+from stage import Stage  # noqa: E402
 
 # Slow and linear: the change comes in the fade. A run that misses it runs again, four times as slow.
 SLOW = 'duration_ms=4000, curve="linear"'
@@ -18,22 +17,21 @@ STANDS = 'duration_ms=600000, curve="cubic-bezier(0, 1.7, 0, 0.5)"'
 SLIDE = f'profile("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
 NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
 PLACE = f'profile("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
-FULLSCREEN = ['node', 'ID', '-t', 'fullscreen']
-BACK = ['subspace', '-f', '1']
-MOVE = ['node', 'ID', '-v', '20', '0']
+FULLSCREEN, BACK, MOVE = 'node w -t fullscreen', 'ipc subspace -f 1', 'node w -v 20 0'
+GREY, BLACK = (128, 128, 128), (0, 0, 0)
 # name: profile, state of the window, change in the open fade, changes after a switch of the subspace
 # (None waits for the end of the hide), the subspace that then has the window (it is visible only on
 # the one on screen)
 CASES = {
-    'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
-    'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
+    'tiled': (FADE, 'tiled', 'ipc monitor HEADLESS-1 --scale 2', [], None),
+    'gap': (SLIDE, 'tiled', 'ipc config window_gap 200', [], None),
     'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], '1'),
-    'sent': (FADE, 'tiled', None, [['node', 'ID', '-w', '2']], '2'),
-    'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-w', '2']], '2'),
+    'sent': (FADE, 'tiled', None, ['node w -w 2'], '2'),
+    'floating, sent': (FADE, 'floating', None, ['node w -w 2'], '2'),
     'floating, no animation': (NONE, 'floating', None, [MOVE], '1'),
-    'fullscreen': (FADE, 'floating', FULLSCREEN, [['node', 'ID', '-t', 'floating']], '1'),
+    'fullscreen': (FADE, 'floating', FULLSCREEN, ['node w -t floating'], '1'),
     'fullscreen in the hide, back': (PLACE, 'floating', None, [FULLSCREEN, BACK], '1'),
-    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['subspace', '-f', '2'], None, BACK], '1'),
+    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, 'ipc subspace -f 2', None, BACK], '1'),
 }
 
 
@@ -42,73 +40,63 @@ class Missed(Exception):
 
 
 def in_fade(color):
-    if color == 255:
+    if color == GREY[0]:
         raise Missed
 
 
 def run(slower, name, profile, state, change, late, owner):
-    wait = 10 * slower
-    with tempfile.TemporaryDirectory(prefix='shale-fade-') as runtime:
-        env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_COLOR='00ff00')
-        write_config(env, f'{profile.replace("=4000", f"={4000 * slower}")}\nconfig("animation.profile", "test")\nconfig("xwayland.enabled", "false")\nrule("*", {{state="{state}"}})\n')
-        server = start_shale(env, Path(runtime, 'shale.log'))
-        client = None
-        try:
-            def shalec(*args):
-                return subprocess.check_output([env['SHALEC_BIN'], *args], env=env)
+    config = (f'{profile.replace("=4000", f"={4000 * slower}")}\nconfig("animation.profile", "test")\nconfig("xwayland.enabled", "false")\n'
+              f'rule("*", {{state = "{state}"}})\n')
+    with Stage(config, WLR_HEADLESS_OUTPUTS='1') as stage:
+        def shown():
+            """The color in the center of the window and 10 px left of it."""
+            box = stage.windows()['w']['box']
+            frame = stage.capture()
+            scale = frame[0] / stage.width
+            y = int((box['y'] + box['height'] / 2) * scale)
+            return [pixel(frame, int(x * scale), y) for x in (box['x'] + box['width'] / 2, max(box['x'] - 10, 0))]
 
-            def window():
-                return read_state(env).listed()[0]
+        def around():
+            """The colors across both edges of the content in a fullscreen window."""
+            frame = stage.capture()
+            return [pixel(frame, 640 + d, 360 + d) for d in (-85, -65, 65, 85)]
 
-            def shown():
-                """The color in the center of the window and 10 px left of it."""
-                box = window()['box']
-                frame = capture(env)
-                scale = frame[0] / next(iter(read_state(env).monitors.values()))['box']['width']
-                y = int((box['y'] + box['height'] / 2) * scale)
-                return [pixel(frame, int(x * scale), y) for x in (box['x'] + box['width'] / 2, max(box['x'] - 10, 0))]
+        def seen(condition, what):
+            """The first picture with it."""
+            found = []
+            stage.until(lambda: found.append(shown()) or condition(found[-1]), lambda: f'{what}, last {found[-1]}')
+            return found[-1]
 
-            def around():
-                """The colors across both edges of the content in a fullscreen window."""
-                frame = capture(env)
-                return [pixel(frame, 640 + d, 360 + d) for d in (-60, -40, 40, 60)]
-
-            def act(command):
-                shalec(*(str(window()['id']) if arg == 'ID' else arg for arg in command))
-
-            client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
-                                      stdout=subprocess.DEVNULL)
-            wait_until(lambda: read_state(env).listed(), desc='the window')
-            if change:
-                in_fade(wait_until(lambda: shown()[0][1], desc='the fade'))
-                act(change)
-                if name == 'gap':
-                    inside, left = wait_until(lambda: (now := shown())[0][1] > 128 and now, desc='half of the fade')
-                    assert inside[1] < 255, f'the fade was over before the picture, {inside} {left}'
-                    assert left == (0, 0, 0), f'drawn at the old box in the fade, {inside} {left}'
-                    return  # the other cases wait for the end of a fade
-            wait_until(lambda: shown()[0] == (0, 255, 0), wait, lambda: f'full opacity, last {shown()}')
-            if not late:
-                return
-            shalec('subspace', '-f', '2')
-            if profile != NONE:
-                in_fade(wait_until(lambda: 255 - shown()[0][1], desc='the hide'))
-            for command in late:
-                if command:
-                    act(command)
-                else:
-                    wait_until(lambda: (colors := capture(env)[2])[::3] == colors[1::3], wait, 'the end of the hide')  # only the white cursor is left
-            color = (0, 255, 0) if owner == '2' or BACK in late else (0, 0, 0)
-            wait_until(lambda: shown()[0] == color, wait, lambda: f'{color} on {owner}, last {shown()}')
-            if BACK in late:  # the client draws 100x100, which stays in the center of the window
-                wait_until(lambda: around() == [(0, 0, 0), color, color, (0, 0, 0)], 3, lambda: f'the new box, last {around()}')
-            assert window()['subspace']['name'] == owner, window()['subspace']
-        finally:
-            if client:
-                client.kill()
-                client.wait()
-            server.terminate()
-            server.wait(10)
+        stage.move(1279, 719)
+        client = stage.start('w')
+        client('open', 'w')
+        client('size', 'w', '200', '150')  # and it keeps that
+        client('freeze', 'w')
+        if change:
+            in_fade(seen(lambda colors: colors[0][1], 'the fade')[0][1])
+            stage.do(change)
+            stage.width = next(iter(stage.state().monitors.values()))['box']['width']
+            if name == 'gap':
+                inside, left = seen(lambda colors: colors[0][1] > GREY[1] / 2, 'half of the fade')
+                assert inside != GREY, f'the fade was over before the picture, {inside} {left}'
+                assert left == BLACK, f'drawn at the old box in the fade, {inside} {left}'
+                return  # the other cases wait for the end of a fade
+        seen(lambda colors: colors[0] == GREY, 'full opacity')
+        if not late:
+            return
+        stage.ipc('subspace', '-f', '2')
+        if profile != NONE:
+            in_fade(seen(lambda colors: colors[0] != GREY, 'the hide')[0][1] or GREY[0])
+        for command in late:
+            if command:
+                stage.do(command)
+            else:
+                stage.until(lambda: not any(stage.capture()[2][:-3 * 1280 * 40]), 'the end of the hide')  # the cursor is below
+        color = GREY if owner == '2' or BACK in late else BLACK
+        seen(lambda colors: colors[0] == color, f'{color} on {owner}')
+        if BACK in late:  # the client draws 200x150, which stays in the center of the window
+            stage.until(lambda: around() == [BLACK, color, color, BLACK], lambda: f'the new box, last {around()}')
+        assert stage.windows()['w']['subspace']['name'] == owner, stage.windows()['w']
 
 
 def result(name):
@@ -125,4 +113,3 @@ def result(name):
 with ThreadPoolExecutor() as pool:
     failed = [error for error in pool.map(result, CASES) if error]
 assert not failed, '\n'.join(failed)
-print('open fade OK')

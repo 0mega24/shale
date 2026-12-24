@@ -249,24 +249,6 @@ static struct content_surface *content_surface_get(struct shale_toplevel *toplev
 	return content;
 }
 
-/* The iterators of wlroots skip a subsurface that is not mapped yet. Its first commit maps it, and
- * that commit needs the listener too. */
-static void attach_content(struct shale_toplevel *toplevel, struct wlr_surface *root,
-			   struct wlr_scene_node *node) {
-	if (node->type == WLR_SCENE_NODE_TREE) {
-		struct wlr_scene_node *child;
-		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-			attach_content(toplevel, root, child);
-		}
-	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
-		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
-		struct wlr_scene_surface *scene = wlr_scene_surface_try_from_buffer(buffer);
-		if (scene != NULL && wlr_surface_get_root_surface(scene->surface) == root) {
-			content_surface_get(toplevel, buffer, scene->surface);
-		}
-	}
-}
-
 static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, void *data) {
 	struct content_transform_ctx *ctx = data;
 	struct wlr_scene_buffer *buffer = ctx->buffer;
@@ -336,14 +318,23 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	content->placed = (struct shale_ipoint){buffer->node.x, buffer->node.y};
 }
 
-static void sync_content_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
-	(void)sx;
-	(void)sy;
-	struct content_transform_ctx *ctx = data;
-	ctx->buffer = buffer;
-	/* Popups have separate root surfaces and remain outside this transform.
-	 */
-	wlr_surface_for_each_surface(ctx->surface, apply_content_surface, ctx);
+/* The iterators of wlroots skip a hidden window, which has a card in the Overview, and a subsurface
+ * that is not mapped yet, whose first commit needs the listener. Popups have root surfaces of their
+ * own and stay outside. */
+static void sync_content_node(struct content_transform_ctx *ctx, struct wlr_scene_node *node) {
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			sync_content_node(ctx, child);
+		}
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		ctx->buffer = wlr_scene_buffer_from_node(node);
+		struct wlr_scene_surface *scene = wlr_scene_surface_try_from_buffer(ctx->buffer);
+		if (scene != NULL && wlr_surface_get_root_surface(scene->surface) == ctx->surface) {
+			content_surface_get(ctx->toplevel, ctx->buffer, scene->surface);
+		}
+		wlr_surface_for_each_surface(ctx->surface, apply_content_surface, ctx);
+	}
 }
 
 /* keep_pad: old content that waits for the client does not jump to the middle of a larger box. */
@@ -401,8 +392,7 @@ void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, in
 		wlr_scene_node_set_position(&toplevel->content_tree->node, geo.x + (x > 0 ? x : 0),
 					    geo.y + (y > 0 ? y : 0));
 	}
-	attach_content(toplevel, surface, &toplevel->scene_tree->node);
-	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
+	sync_content_node(&ctx, &toplevel->scene_tree->node);
 	shale_popups_sync(toplevel->server);
 	shale_input_method_update_popups(toplevel->server);
 }

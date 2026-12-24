@@ -158,7 +158,7 @@ static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) 
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
-	place_at_rest(toplevel); /* first: the content of a disabled window stays as it is */
+	place_at_rest(toplevel);
 	shale_toplevel_set_enabled(toplevel, false);
 	shale_effects_apply_toplevel(toplevel);
 	shale_pointer_rebase(toplevel->server);
@@ -192,6 +192,7 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	if (entering) {
 		/* Undo the partial fade of a hide: SceneFX skips a disabled window. */
 		shale_effects_apply_toplevel(toplevel);
+		shale_pointer_rebase(toplevel->server); /* it can be below a pointer that rests */
 	}
 	shale_xwayland_restack(toplevel->server);
 }

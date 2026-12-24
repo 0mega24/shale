@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture  # noqa: E402
 from stage import Stage  # noqa: E402
 
 GREY, HALF = '808080', '404040'  # a window; the same color, half-transparent, over black
@@ -112,7 +111,7 @@ def main():
         stage.ipc('overview', 'close')
         end, lightest = time.monotonic() + FADE / 1000, []
         while time.monotonic() < end:
-            lightest.append(max(capture(stage.env, 'HEADLESS-1')[2]))
+            lightest.append(max(stage.capture('HEADLESS-1')[2]))
         if max(lightest) > 0x81:
             wrong.append(f'the lightest color in each picture of the closing Overview: {bytes(lightest).hex(" ")}')
 

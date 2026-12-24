@@ -60,6 +60,7 @@ class OverviewStage(Stage):
         return self.windows()[window]['subspace']['name']
 
     def to_middle(self, box, dx=0, dy=0):
+        self.look('HEADLESS-1', 0, 0, 1, 1)  # the stream has the new place at once, the pointer finds it with the next frame
         self.move(box['x'] + box['width'] // 2 + dx, box['y'] + box['height'] // 2 + dy)
         self.settle()
 

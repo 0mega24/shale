@@ -8,8 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, pixel  # noqa: E402
-from session import Failed  # noqa: E402
+from session import Failed, pixel  # noqa: E402
 from stage import Stage  # noqa: E402
 
 PLACES = {(0, 0, 1280, 720): 'west', (1280, 0, 1280, 720): 'east', (0, 0, 640, 720): 'left', (640, 0, 640, 720): 'right',
@@ -62,7 +61,7 @@ class Moves(Stage):
         left, top = box['x'] + box['width'] // 2 - 5, box['y'] + box['height'] // 2 - 7
 
         def lit():
-            frame = capture(self.env)
+            frame = self.capture()
             if max(pixel(frame, left - 5, top - 4)) > 20:
                 return None
             return ' '.join(''.join('X' if min(pixel(frame, left + 2 * x, top + 2 * y)) > 250 else '.' for x in range(5))

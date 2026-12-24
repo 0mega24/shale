@@ -4,7 +4,7 @@
 # which belong to the network namespace. No PID namespace: tests read /proc, and a CI container may
 # not mount a new one. If a namespace cannot be made, the test fails.
 set -eu
-ulimit -c 0 # a test that aborts on purpose must not wait for its core dump
+ulimit -S -c 0 # a test that aborts on purpose must not wait for its core dump
 export TMPDIR=/tmp
 # The mount needs a capability. setpriv drops it again, so file permissions count for the test.
 # shellcheck disable=SC2016 # the inner shell expands "$@"

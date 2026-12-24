@@ -4,25 +4,32 @@ opacity of a rule at once, and gives its room to the content when a rule takes i
 color of the focus when the window starts to float."""
 import math
 import signal
-from pathlib import Path
-import subprocess
-import tempfile
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config, read_state  # noqa: E402
+from session import pixel  # noqa: E402
+from stage import Stage  # noqa: E402
 
-BORDER, RADIUS, GAP = 2, 14, 20
-CONFIG = f'''
-config("border_width", {BORDER})
-config("corner.radius", {RADIUS})
-config("window_gap", {GAP})
-config("animation.profile", "none")
-config("borderless_monocle", false)
-config("gapless_monocle", false)
-config("focused_border_color", "#FF0000")
-config("normal_border_color", "#FF0000")
+BORDER, RADIUS = 4, 14  # with the gap of 20 the client draws the whole width of its window, with and without a border
+CONFIG = f'''config{{border_width = {BORDER}, ["corner.radius"] = {RADIUS}, window_gap = 20, borderless_monocle = false,
+    gapless_monocle = false, focused_border_color = "#FF0000", normal_border_color = "#FF0000"}}
 '''
+RED, HALF, CONTENT = (255, 0, 0), (128, 0, 0), (128, 128, 128)
+ROWS = [  # the steps, and the color in the middle of each edge
+    ('a reload adds opacity', 'rules opacity = 0.5', HALF),
+    ('a reload drops it', 'rules', RED),
+    ('a command adds opacity', 'ipc rule -a * opacity=0.5', HALF),
+    ('a command drops it', 'ipc rule -r all', RED),
+    ('a reload takes the border', 'rules border = false', CONTENT),
+    ('an equal reload', 'rules border = false', CONTENT),
+    ('a window opens under it', 'a: close a; a: open a', CONTENT),
+    ('a reload drops the rule', 'rules', RED),
+    ('a command takes the border', 'ipc rule -a * border=off', CONTENT),
+    ('monocle', 'ipc subspace -l monocle', CONTENT),
+    ('a command drops the rule', 'ipc rule -r all', RED),
+    ('the focused window floats', 'ipc config normal_border_color #00FF00; node a -t floating', RED),
+]
 
 
 def border_width_at(red, angle, radius):
@@ -38,96 +45,44 @@ def border_width_at(red, angle, radius):
                for a in rays for s in steps) / 20 / len(rays)
 
 
-failures = []
-with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
-    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_COLOR='0000ff',
-                       SHALE_HEADLESS_BENCHMARK='1')
-    write_config(env, CONFIG)
-    server = start_shale(env, Path(runtime, 'shale.log'))
-    client = None
-    try:
-        def windows():
-            return read_state(env).listed()
-        # The default 1920x1080 buffer is larger than the tile, so the content reaches every corner.
-        client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
-                                  stdout=subprocess.DEVNULL)
-        wait_until(windows, desc='the window')
-        box = windows()[0]['box']
-        left, top = box['x'], box['y']
-        right, bottom = left + box['width'] - 1, top + box['height'] - 1
+class Edges(Stage):
+    border = BORDER
 
-        def painted():
-            frame = capture(env)
-            inside = pixel(frame, left + RADIUS, top + RADIUS)
-            return frame if inside == (0, 0, 255) and pixel(frame, left, top + 60) == (255, 0, 0) else None
-        frame = wait_until(painted, desc='the painted window')
-        corners = {'nw': (left, 1, top, 1), 'ne': (right, -1, top, 1),
-                   'se': (right, -1, bottom, -1), 'sw': (left, 1, bottom, -1)}
-        for name, (x, dx, y, dy) in corners.items():
-            for angle in range(5, 90, 10):
-                width = border_width_at(lambda i, j: pixel(frame, x + dx * i, y + dy * j)[0] / 255,
-                                        angle, RADIUS + BORDER)
-                if abs(width - BORDER) > .1:
-                    failures.append(f'{name} at {angle} degrees: {width:.2f} px, want {BORDER}')
+    def rules(self, *rule):
+        (self.path/'config/shale/init.lua').write_text(CONFIG + (f'rule("*", {{{" ".join(rule)}}})' if rule else ''))
+        self.signal(signal.SIGUSR1)
 
-        def reload(rule):
-            write_config(env, CONFIG + rule)
-            server.send_signal(signal.SIGUSR1)
+    def edges(self):
+        """The outer pixel in the middle of each edge."""
+        frame, box = self.capture('HEADLESS-1'), self.windows()['a']['box']
+        x, y, right, bottom = box['x'], box['y'], box['x'] + box['width'] - 1, box['y'] + box['height'] - 1
+        return [pixel(frame, *at) for at in ((x, (y + bottom) // 2), (right, (y + bottom) // 2), ((x + right) // 2, y), ((x + right) // 2, bottom))]
 
-        def ipc(*args):
-            subprocess.check_call([env['SHALEC_BIN'], *args], env=env)
 
-        def reopen():
-            global client
-            client.kill()
-            client.wait()
-            wait_until(lambda: not windows(), desc='no window')
-            client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
-                                      stdout=subprocess.DEVNULL)
-            wait_until(windows, desc='the window')
-
-        def edges_are(color):
-            """The outer pixel in the middle of each edge."""
-            def check():
-                frame = capture(env)
-                box = windows()[0]['box']
-                left, top = box['x'], box['y']
-                right, bottom = left + box['width'] - 1, top + box['height'] - 1
-                x, y = (left + right) // 2, (top + bottom) // 2
-                return all(abs(got - want) <= 2
-                           for p in ((left, y), (right, y), (x, top), (x, bottom))
-                           for got, want in zip(pixel(frame, *p), color))
-            return check
-
-        def floats():
-            ipc('config', 'normal_border_color', '#00FF00')
-            ipc('node', '-t', 'floating')
-        border, content = (255, 0, 0), (0, 0, 255)
-        no_border = 'rule("*", {border = false})'
-        half = (128, 0, 0)
-        for what, change, color in (
-                ('reload adds opacity', lambda: reload('rule("*", {opacity = 0.5})'), half),
-                ('reload drops opacity', lambda: reload(''), border),
-                ('IPC adds opacity', lambda: ipc('rule', '-a', '*', 'opacity=0.5'), half),
-                ('IPC drops opacity', lambda: ipc('rule', '-r', 'all'), border),
-                ('reload adds border=false', lambda: reload(no_border), content),
-                ('an equal reload', lambda: reload(no_border), content),
-                ('a window opens under it', reopen, content),
-                ('reload drops the rule', lambda: reload(''), border),
-                ('IPC adds border=off', lambda: ipc('rule', '-a', '*', 'border=off'), content),
-                ('monocle', lambda: ipc('subspace', '-l', 'monocle'), content),
-                ('IPC drops the rule', lambda: ipc('rule', '-r', 'all'), border),
-                ('the focused window floats', floats, border)):
-            change()
-            try:
-                wait_until(edges_are(color), 2, f'edges of {color}')
-            except AssertionError as e:
-                failures.append(f'{what}: {e}')
-    finally:
-        if client:
-            client.kill()
-            client.wait()
-        server.terminate()
-        server.wait(10)
-assert not failures, '\n'.join(failures)
-print('border corner OK')
+with Edges(CONFIG) as stage:
+    stage.move(1900, 600)
+    stage.ipc('monitor', '-f', 'HEADLESS-1')
+    stage.open('a')
+    stage.until(lambda: stage.edges() == [RED] * 4, lambda: f'the window, {stage.edges()}')
+    stage.rest()
+    stage.still()
+    wrong = []
+    frame, box = stage.capture('HEADLESS-1'), stage.windows()['a']['box']
+    left, top, right, bottom = box['x'], box['y'], box['x'] + box['width'] - 1, box['y'] + box['height'] - 1
+    for corner, x, dx, y, dy in (('nw', left, 1, top, 1), ('ne', right, -1, top, 1), ('se', right, -1, bottom, -1), ('sw', left, 1, bottom, -1)):
+        def red(i, j):
+            red, green, _ = pixel(frame, x + dx * i, y + dy * j)  # the content is grey
+            return (red - green) / 255
+        for angle in range(5, 90, 10):
+            width = border_width_at(red, angle, RADIUS + BORDER)
+            if abs(width - BORDER) > .1:
+                wrong.append(f'{corner} at {angle} degrees: {width:.2f} px, not {BORDER}')
+    for what, steps, want in ROWS:
+        stage.do(steps)
+        for _ in range(20):  # each picture is a frame, and the first one can be too early
+            got = stage.edges()
+            if all(abs(a - b) <= 2 for edge in got for a, b in zip(edge, want)):
+                break
+        else:
+            wrong.append(f'{what}: the edges are {got}, not {want}')
+    assert not wrong, '\n'.join(wrong)

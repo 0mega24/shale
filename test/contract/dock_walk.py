@@ -10,7 +10,6 @@ from pathlib import Path
 import random
 import shutil
 import signal
-import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -47,7 +46,7 @@ class Walk:
         self.dock = dock
         self.exist, self.on = [1], {1}  # outputs of the backend, oldest first; the enabled ones
         self.parked = False  # the laptop is off and no output has taken its windows
-        self.clients, self.home = [], dict(HOME)
+        self.client, self.home = session.client(), dict(HOME)
 
     def state(self):
         return self.session.state()
@@ -148,8 +147,7 @@ class Walk:
                     self.home[app] = self.home[other]
 
     def open(self, app):
-        self.clients.append(subprocess.Popen([os.environ['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
-                                             env=self.session.env | {'SHALE_HEADLESS_APP_ID': app}))
+        self.client('open', app)
         self.session.wait(lambda: app in [w['app_id'] for w in self.state().listed() if w['focused'] or
                                           self.shared('fullscreen')], app)
 
@@ -287,9 +285,6 @@ def walk(seed, dock=True):
         except (AssertionError, Failed) as error:
             raise AssertionError(f'seed {seed}, dock {dock}: {", ".join(w.steps)}') from error
         finally:
-            for client in w.clients:
-                client.kill()
-                client.wait()
             if keep := os.environ.get('WALK_LOG'):  # for a developer: the log of shale stays
                 shutil.copy(session.log, keep)
 

@@ -8,7 +8,6 @@
 #include <xcb/xcb.h>
 
 static volatile sig_atomic_t running = 1;
-static xcb_window_t kept_tool;
 
 static void handle_signal(int signal_number) {
 	(void)signal_number;
@@ -237,15 +236,6 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *monitor,
 			     final);
 	xcb_flush(c);
 	assert_geometry(c, tool, (struct geometry){80, 90, 200, 120, 0});
-	if (getenv("SHALE_KEEP_TOOL")) {
-		kept_tool = tool;
-		uint32_t mask = XCB_EVENT_MASK_BUTTON_PRESS;
-		xcb_change_window_attributes(c, tool, XCB_CW_EVENT_MASK, &mask);
-		xcb_flush(c);
-		printf("tool-ready %u\n", tool);
-		fflush(stdout);
-		return;
-	}
 	xcb_destroy_window(c, tool);
 	xcb_flush(c);
 	printf("floating client content geometry preserved across four "
@@ -267,22 +257,6 @@ static bool wait_extents(xcb_connection_t *c, xcb_window_t win, struct geometry 
 		usleep(50000);
 	}
 	return false;
-}
-
-/* An empty cursor, or none: the window then shows the cursor of the root window. */
-static void set_cursor(xcb_connection_t *c, xcb_window_t win, bool hidden) {
-	xcb_cursor_t cursor = XCB_CURSOR_NONE;
-	if (hidden) {
-		xcb_pixmap_t empty = xcb_generate_id(c);
-		xcb_gcontext_t gc = xcb_generate_id(c);
-		xcb_rectangle_t pixel = {0, 0, 1, 1};
-		cursor = xcb_generate_id(c);
-		xcb_create_pixmap(c, 1, empty, win, 1, 1);
-		xcb_create_gc(c, gc, empty, 0, NULL); /* the default foreground is 0 */
-		xcb_poly_fill_rectangle(c, empty, gc, 1, &pixel);
-		xcb_create_cursor(c, cursor, empty, empty, 0, 0, 0, 0, 0, 0, 0, 0);
-	}
-	xcb_change_window_attributes(c, win, XCB_CW_CURSOR, &cursor);
 }
 
 /* Owns the clipboard until one client has read text (up to 10 s). The NUL goes along. */
@@ -345,49 +319,6 @@ static bool paste_text(xcb_connection_t *c, xcb_window_t win, const char *text) 
 	return false;
 }
 
-/* Prints each mapped window, bottom to top, as the X server has it: id and geometry. */
-static bool print_stack(xcb_connection_t *c, xcb_window_t root) {
-	xcb_query_tree_reply_t *tree = xcb_query_tree_reply(c, xcb_query_tree(c, root), NULL);
-	if (tree == NULL) {
-		return false;
-	}
-	xcb_window_t *windows = xcb_query_tree_children(tree);
-	for (int i = 0; i < xcb_query_tree_children_length(tree); i++) {
-		xcb_get_window_attributes_reply_t *state = xcb_get_window_attributes_reply(
-		    c, xcb_get_window_attributes(c, windows[i]), NULL);
-		xcb_get_geometry_reply_t *box =
-		    xcb_get_geometry_reply(c, xcb_get_geometry(c, windows[i]), NULL);
-		if (state != NULL && box != NULL && state->map_state == XCB_MAP_STATE_VIEWABLE) {
-			printf("stack %u %d %d %u %u\n", windows[i], box->x, box->y, box->width,
-			       box->height);
-		}
-		free(state);
-		free(box);
-	}
-	free(tree);
-	return true;
-}
-
-/* Waits for a press in the window and prints its place and the modifiers. */
-static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
-	xcb_flush(c);
-	xcb_generic_event_t *event;
-	while ((event = xcb_wait_for_event(c)) != NULL) {
-		xcb_button_press_event_t *press = (void *)event;
-		bool found =
-		    (event->response_type & 127) == XCB_BUTTON_PRESS && press->event == win;
-		if (found) {
-			printf("press %d %d %x\n", press->event_x, press->event_y, press->state);
-			fflush(stdout);
-		}
-		free(event);
-		if (found) {
-			return true;
-		}
-	}
-	return false;
-}
-
 /* After a round trip, an X error is in the event queue. Drops all events that came until then. */
 static bool requests_worked(xcb_connection_t *c) {
 	free(xcb_get_input_focus_reply(c, xcb_get_input_focus(c), NULL));
@@ -422,32 +353,6 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *monitor, int argc, char 
 			i++;
 			set_string_property(c, win, XCB_ATOM_WM_NAME, a);
 			printf("window %u\n", win);
-		} else if (strcmp(step, "maximize") == 0) {
-			send_state(c, (struct state_request){
-					  monitor->root, win,
-					  atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
-		} else if (strcmp(step, "maximized-is") == 0) {
-			ok = wait_state(
-			    c, (struct state_request){monitor->root, win,
-						      atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"),
-						      strcmp(a, "on") == 0});
-			i++;
-		} else if (strcmp(step, "fullscreen") == 0 ||
-			   strcmp(step, "maximized") == 0) { /* before map: it opens so */
-			xcb_atom_t state = atom(c, step[0] == 'f' ? "_NET_WM_STATE_FULLSCREEN"
-								  : "_NET_WM_STATE_MAXIMIZED_HORZ");
-			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, atom(c, "_NET_WM_STATE"),
-					    XCB_ATOM_ATOM, 32, 1, &state);
-		} else if (strcmp(step, "color") == 0) {
-			ok = parse_int(a, &x);
-			i++;
-			uint32_t values[] = {(uint32_t)x, XCB_EVENT_MASK_BUTTON_PRESS};
-			xcb_change_window_attributes(c, win, XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK,
-						     values);
-		} else if (strcmp(step, "press") == 0) {
-			ok = wait_press(c, win);
-		} else if (strcmp(step, "stack") == 0) {
-			ok = print_stack(c, monitor->root);
 		} else if (strcmp(step, "unmap") == 0) {
 			xcb_unmap_window(c, win);
 		} else if (strcmp(step, "destroy") == 0) {
@@ -459,21 +364,14 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *monitor, int argc, char 
 			if (ok) {
 				xcb_change_window_attributes(c, win, XCB_CW_OVERRIDE_REDIRECT, &on);
 			}
-		} else if (strcmp(step, "move") == 0 || strcmp(step, "resize") == 0) {
+		} else if (strcmp(step, "move") == 0) {
 			ok = parse_int(a, &x) && parse_int(b, &y);
 			i += 2;
 			uint32_t values[] = {(uint32_t)x, (uint32_t)y};
-			uint16_t mask = XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y;
-			if (step[0] == 'r') {
-				mask = XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT;
-			}
 			if (ok) {
-				xcb_configure_window(c, win, mask, values);
+				xcb_configure_window(
+				    c, win, XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, values);
 			}
-		} else if (strcmp(step, "urgent") == 0) {
-			uint32_t hints[9] = {1u << 8}; /* XUrgencyHint */
-			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_HINTS,
-					    XCB_ATOM_WM_HINTS, 32, 9, hints);
 		} else if (strcmp(step, "atom") == 0) {
 			ok = *a != '\0';
 			i++;
@@ -490,15 +388,6 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *monitor, int argc, char 
 		} else if (strcmp(step, "paste") == 0) {
 			ok = *a != '\0' && paste_text(c, win, a);
 			i++;
-		} else if (strcmp(step, "hide-cursor") == 0 || strcmp(step, "show-cursor") == 0) {
-			set_cursor(c, win, step[0] == 'h');
-		} else if (strcmp(step, "warp") == 0) {
-			ok = parse_int(a, &x) && parse_int(b, &y);
-			i += 2;
-			if (ok) {
-				xcb_warp_pointer(c, XCB_NONE, win, 0, 0, 0, 0, (int16_t)x,
-						 (int16_t)y);
-			}
 		} else if (strcmp(step, "sleep") == 0) {
 			ok = parse_int(a, &x) && x >= 0;
 			i++;
@@ -613,22 +502,7 @@ int main(int argc, char **argv) {
 	fflush(stdout);
 
 	while (running) {
-		xcb_generic_event_t *event = xcb_poll_for_event(conn);
-		if (event && (event->response_type & 127) == XCB_BUTTON_PRESS) {
-			xcb_button_press_event_t *button = (void *)event;
-			if (button->event == kept_tool) {
-				printf("tool-click %d %d\n", button->event_x, button->event_y);
-				fflush(stdout);
-			}
-		}
-		if (event && (event->response_type & 127) == XCB_CONFIGURE_NOTIFY) {
-			xcb_configure_notify_event_t *configure = (void *)event;
-			if (kept_tool && configure->above_sibling == kept_tool) {
-				printf("parent-raised\n");
-				fflush(stdout);
-			}
-		}
-		free(event);
+		free(xcb_poll_for_event(conn));
 		usleep(10000);
 	}
 

@@ -1,251 +1,142 @@
 #!/usr/bin/env python3
-"""Render and click a Wine-style undecorated palette; test rule precedence."""
-import re
+"""The palettes, menus and games of X11 programs: what the monitor shows of them, to the pixel, and where a click arrives."""
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import DesktopSession, count_color, wait_until  # noqa: E402
-from session import write_cursor_theme  # noqa: E402
-try:
-    import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
-except ImportError:
-    print('SKIP: Pillow (python-pillow) is not installed')
-    raise SystemExit(77)
+from session import HANG, pixels_of, write_cursor_theme  # noqa: E402
+from stage import Stage  # noqa: E402
+
+PALETTE, MENU = 200 * 150, 320 * 240
+# Above the 4096 bytes of a Wayland message: shale cuts the copy for the list of the windows, or no client can connect.
+TITLE = ''.join(map(chr, range(1, 32))) + '"q\\b' + 'x' * 5000
+CLICK, KEY = 'press; release', 'key 30'
+# P is a program with the palette T, both green on nothing; x and y are X11 clients. A row goes on from the one before.
+ROWS = [
+    # The first and the last pixel find a rounded clip or an old place of the content, which a picture alone can miss
+    ('a palette without a border',
+     f'x: open P; x: color P 0000ff; node P -t floating; x: open T bare fixed child P; x: color T 00ff00; x: box T 80 90 200 150; x_box T 80 90 200 150; '
+     f'move 600 700; green {PALETTE}; frame T 0; forget; move 80 90; {CLICK}; move 279 239; {CLICK}', {'x': 'press T 0 0; release T 0 0; press T 199 149; release T 199 149'}),
+    # shale-bf9.16. Until Xwayland sets the cursor shale shows its own; the click comes after that.
+    ('the cursor of the root window', f'ipc config cursor.theme squares; move 600 700; move 100 100; {CLICK}; green {PALETTE - 24 * 24}; '
+     f'ipc config cursor.size 48; move 600 700; move 100 100; {CLICK}; green {PALETTE - 48 * 48}; move 600 700', {'x': '; '.join(['press T 20 10; release T 20 10'] * 2)}),
+    ('its program has the focus and a new size', f'x: box P 0 0 1000 600; node P -f; content P 1000 600; green {PALETTE}', {'x': 'unfocus T; focus P'}),
+    ('a long title', f'title P; green {PALETTE}', {}),
+    ('it stays as large when its program asks for less', 'x: box T 90 95 119 34; x_box T 90 95 200 150; x: box T 80 90 119 34; x_box T 80 90 200 150', {}),
+    ('a rule goes before the hints of the program',
+     f"ipc rule -a * border=on; frame T 2; x_box T 80 90 200 150; ipc rule -r all; frame T 0; x_box T 80 90 200 150; green {PALETTE}", {}),
+    ('it asks for the focus, as the program in front', 'x: activate T; is_ T focused True; x: activate T; flags T', {'x': 'unfocus P; focus T'}),
+    # shale-bf9.43: the root window has no place left of 0,0, so shale moves the layout for Xwayland only
+    ('a monitor left of 0,0', f'ipc monitor HEADLESS-1 --pos 0,0; ipc monitor HEADLESS-2 --pos -1280,0; measure; x_box T 1360 90 200 150; is_box T 80 90; to T 10 10; {CLICK}; '
+     f'node T -v -1280 0; x_box T 80 90 200 150; to T 10 10; {CLICK}', {'x': '; '.join(['press T 10 10; release T 10 10'] * 2)}),
+    ('the monitor goes back', f'node T -v 1280 0; ipc monitor HEADLESS-2 --pos 1280,0; measure; x_box T 80 90 200 150; to T 10 10; {CLICK}',
+     {'x': 'press T 10 10; release T 10 10'}),
+    # shale-6hj: without a new enter wlroots drops the motion, and Xwayland clicks at the old place
+    ('the pointer follows it to the same point', f'to T 10 10; node T -v 1280 0; x_box T 1360 90 200 150; to T 10 10; {CLICK}; node T -v -1280 0; x_box T 80 90 200 150',
+     {'x': 'press T 10 10; release T 10 10'}),
+    ('it moves and still has the pointer', f'to T 50 60; node T -v 20 0; x_box T 100 90 200 150; to T 50 60; {CLICK}; node T -v -20 0; x_box T 80 90 200 150',
+     {'x': 'press T 50 60; release T 50 60'}),
+    ('it goes under the still pointer', f'move 1150 300; x: box T 1090 245 200 150; x_box T 1090 245 200 150; {CLICK}; x: box T 80 90 200 150; x_box T 80 90 200 150',
+     {'x': 'press T 60 55; release T 60 55'}),
+    # The press would go to P if it is above T only for a moment
+    ('a click does not raise its program', f'x: listen order; to T 10 10; {CLICK}; never_above P T', {'x': 'press T 10 10; release T 10 10'}),
+    ('a scratchpad window without a border fills its box', 'node P -f; ipc scratchpad move probe; edges P 2; ipc rule -a P border=off; '
+     'ipc scratchpad hide probe; ipc scratchpad toggle probe; edges P 0; ipc rule -r all; x: close T; x: close P', None),
+
+    # It lies on both monitors. The place of the release says that the menu has the pointer all the time.
+    ('a menu that takes the keyboard', f'ipc rule -a V focus=true; menu y V utility; y: color V 00ff00; y: box V 1200 50 320 240; green {MENU}; listed 0; forget; {KEY}; '
+     f'move 1230 80; press; green {MENU - 48 * 48}; move 1330 160; release; move 600 700; green {MENU}',
+     {'y': 'key V 30 1; key V 30 0; press V 30 30; release V 130 110'}),
+    ('a menu of Wine, which takes no keyboard', f'y: close V; ipc rule -r all; y: open O; y: color O 0000ff; is_ O focused True; menu y V still child O; y: color V 00ff00; '
+     f'y: box V 1200 50 320 240; green {MENU}; listed 1; forget; {KEY}; move 1230 80; press; green {MENU - 48 * 48}; move 1330 160; release; move 600 700; green {MENU}',
+     {'y': 'key O 30 1; key O 30 0; press V 30 30; release V 130 110'}),
+    # Wine shows a menu again with the same id while Xwayland replaces its surface
+    ('it goes and comes', '; '.join([f'y: unmap V; menu y V; green {MENU}'] * 12) + f'; {KEY}; y: unmap V; green 0', {'y': 'key O 30 1; key O 30 0'}),
+    # As in Wine: the menu comes with the press on its bar, and the release must not take the keyboard from the program
+    ('it opens while the button is down', f'move 1000 600; press; menu y V; release; move 600 700; green {MENU}; is_ O focused True; {KEY}; y: unmap V; green 0',
+     {'y': 'press O 998 598; release O 998 598; key O 30 1; key O 30 0'}),
+    ('the list of a dialog', f'y: open D fixed child O; menu y L still child D; y: color L 00ff00; y: box L 1200 50 320 240; green {MENU}; is_ D focused True; '
+     f'forget; {KEY}; move 1230 80; {CLICK}; is_ D focused True; y: close L; is_ D focused True; move 600 700',
+     {'y': 'key D 30 1; key D 30 0; press L 30 30; release L 30 30; closed L'}),
+    # shale-bf9.16: a game hides the pointer and moves it to its middle, so Xwayland locks it
+    ('a game hides the pointer', 'y: close D; is_ O focused True; menu y V; y: color V 00ff00; y: box V 200 200 320 240; move 300 300; green 74496; y: turn V; '
+     f'green {MENU}; move 310 310; green {MENU}; ipc config cursor.size 24; green {MENU}; y: ungrab V; move 300 300; green {MENU - 24 * 24}', None),
+]
 
 
-# This fixture asks for square content and tests Motif border geometry.
-# Rounded styling is independent of Motif and covered by test_tree.
-s = DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfig("shadow.enabled", true)\n')
-s.env['XCURSOR_PATH'] = str(s.path/'icons')
-write_cursor_theme(s.path/'icons/squares/cursors', (24, 48))
-with s:
-    env = s.env
+class Tool(Stage):
+    border = 2
 
-    def wait(predicate):
-        def done():
-            assert s.compositor.poll() is None
-            return predicate()
-        wait_until(done)
+    def green(self, count):
+        """The two monitors have so many green pixels."""
+        got = []
 
-    def command(text):
-        s.input(text, settle=0)  # each test step waits for its own result
-
-    def green_pixels(label, ok):
-        """Capture until ok(green pixel count) holds (a new frame may be pending)."""
-        count = []
         def counted():
-            image = s.capture(label)
-            assert image.size == (3840, 720)
-            count[:] = [count_color(image, (0, 255, 0))]
-            return ok(count[0])
-        wait_until(counted, desc=lambda: '%s green pixels, last count %s' % (label, count))
+            got[:] = [pixels_of(self.capture(), '00ff00')]
+            return got == [int(count)]
+        self.until(counted, lambda: f'{count} green pixels, not {got}')
 
-    env['SHALE_KEEP_TOOL'] = '1'
-    overlay, overlay_log = s.start([env['X11_CLIENT_BIN']], 'overlay')
-    wait(lambda: 'tool-ready' in overlay_log.read_text())
-    s.start_input()
-    command('move 600 400 3840 720')  # else the cursor covers a part of the palette
-    green_pixels('before', lambda n: n == 200 * 120)
-    # Input at the top-left pixel catches an invisible rounded clip or
-    # stale frame/content offset that a rectangle-only assertion misses.
-    command('move 80 90 3840 720')
-    command('button 1')
-    command('button 0')
-    wait(lambda: 'tool-click 0 0' in overlay_log.read_text())
-    command('move 90 100 3840 720')
-    command('button 1')
-    command('button 0')
-    wait(lambda: 'tool-click 10 10' in overlay_log.read_text())
-    # shale-bf9.16: the client sets no cursor, so Xwayland shows the one of the root window.
-    green_pixels('pointer', lambda n: 0 < n < 200 * 120)
-    def ipc(*args):
-        return subprocess.check_output([env['SHALEC_BIN'], *map(str, args)], env=env, text=True)
-    # The root cursor follows the config. Until Xwayland sets it, the compositor shows its own new
-    # cursor: enter the window again and wait for the click, which comes after that.
-    for clicks, (key, value, size) in enumerate((('theme', 'squares', 24), ('size', '48', 48)), 1):
-        ipc('config', 'cursor.' + key, value)
-        command('move 600 400 3840 720')
-        command('move 120 120 3840 720')
-        command('button 1')
-        command('button 0')
-        wait(lambda: overlay_log.read_text().count('tool-click 40 30') == clicks)
-        green_pixels('cursor.' + key, lambda n: n == 200 * 120 - size * size)
-    command('move 600 400 3840 720')
-    green_pixels('clicked', lambda n: n == 200 * 120)
-    def xdotool_geometry(xid):
-        return subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', xid], env=env, text=True)
-    def probe():
-        return next((w for w in s.state().listed() if w['app_id'] == 'XProbe'), None)
-    # The compositor manages XProbe at its own pace: under load the tool window can come first.
-    wait(probe)
-    parent = probe()
-    ipc('node',parent['id'],'-t','floating')
-    parent_xid=subprocess.check_output(['xdotool','search','--class','XProbe'],env=env,text=True).strip().splitlines()[0]
-    subprocess.run(['xdotool','windowmove',parent_xid,'0','0','windowsize',parent_xid,'1000','600'],env=env,check=True)
-    wait(lambda: 'WIDTH=1000' in xdotool_geometry(parent_xid))
-    # json.loads is the independent decoder: a 5035-byte title with control bytes, quotes and a
-    # backslash comes back whole over IPC. Above the 4096-byte Wayland message limit, so grim (an
-    # ext-foreign-toplevel client) below still connects only if shale cuts the protocol copy.
-    title = ''.join(map(chr, range(1, 32))) + '"q\\b' + 'x' * 5000
-    subprocess.run(['xdotool', 'set_window', '--name', title, parent_xid], env=env, check=True)
-    wait(lambda: s.root(parent['id'])['client']['title'] == title)
-    # The X geometry changes before Xwayland delivers the resized buffer: wait until the
-    # compositor has the 1000x600 buffer, so the capture below is not a stale frame.
-    wait(lambda: s.root(parent['id'])['content_size'] == {'width': 1000, 'height': 600})
-    ipc('node','-f',parent['id'])
-    green_pixels('parent-focused', lambda n: n == 200 * 120)  # else the parent obscured its tool palette
-    tool_xid = re.search(r'tool-ready (\d+)', overlay_log.read_text())[1]
-    def assert_client_frame(border):
-        state = []
-        def frame_is_ready():
-            values = dict(line.split('=') for line in xdotool_geometry(tool_xid).splitlines())
-            extents = subprocess.check_output(['xprop', '-id', tool_xid, '_NET_FRAME_EXTENTS'],
-                                              env=env, text=True).split('=', 1)[1]
-            state[:] = [values, extents]
-            return (tuple(int(values[k]) for k in ('X', 'Y', 'WIDTH', 'HEIGHT')) == (80, 90, 200, 120)
-                    and [int(v) for v in extents.split(',')] == [border] * 4)
-        wait_until(frame_is_ready, desc=lambda: 'client frame %s, last %s' % (border, state))
-    assert_client_frame(0)
-    tool_window = next(w for w in s.state().listed() if w['id'] != parent['id'])
-    owner = tool_window['monitor']['name'] + '/' + tool_window['subspace']['name']
-    ipc('subspace', '-f', '2')
-    assert s.state().focused('subspace') == '2', s.state().listed()
-    subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
-    time.sleep(.15)  # nothing happens: the activation must not steal focus, so there is no state to wait for
-    assert s.state().focused('subspace') == '2', ('background X11 activation stole focus', s.state().listed())
-    assert 'urgent' in s.root(tool_window['id'])['flags']
-    # A subspace switch rebases pointer focus, so the cursor now shows; keep it off the palette.
-    command('move 600 400 3840 720')
-    ipc('subspace', '-f', owner)
-    green_pixels('workspace-restored', lambda n: n == 200 * 120)
-    ipc('node', tool_window['id'], '-g', 'urgent=on')
-    command('move 90 100 3840 720')
-    command('button 1')
-    command('button 0')
-    assert 'urgent' not in s.root(tool_window['id'])['flags'], s.state().listed()
-    subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
-    time.sleep(.1)  # nothing happens: activation must not clear urgent, so there is no state to wait for
-    assert 'urgent' not in s.root(tool_window['id'])['flags'], s.state().listed()
-    command('move 600 400 3840 720')
-    # Dynamic explicit rules override Motif and can be removed again.
-    ipc('rule', '-a', '*', 'border=on')
-    green_pixels('forced-border', lambda n: n > 0)
-    assert_client_frame(2)
-    ipc('rule', '-r', 'all')
-    green_pixels('restored', lambda n: n == 200 * 120)
-    assert_client_frame(0)
-    def wait_x(x):
-        """A click goes to the place where the X server has the window: wait for each move."""
-        wait_until(lambda: 'X=%d' % x in xdotool_geometry(tool_xid).split(),
-                   desc=lambda: 'X=%d in %s' % (x, xdotool_geometry(tool_xid)))
-    # shale-bf9.43: Xwayland's root covers only non-negative layout space, so shale shifts
-    # the layout back to 0,0. A palette on a monitor moved left of 0,0 still gets clicks.
-    clicks = overlay_log.read_text().count('tool-click 10 10')
-    ipc('monitor', 'HEADLESS-3', '--pos', '-1280,0')
-    # The window stays put on screen; only its X coordinates take the offset.
-    wait_x(1360)
-    # Only Xwayland sees the shifted layout; other clients see the real one.
-    mons = s.state().monitors.values()
-    assert next(m for m in mons if m['connector'] == 'HEADLESS-3')['box']['x'] == -1280, mons
-    ipc('node', tool_window['id'], '-v', '-1280', '0')
-    wait_x(80)
-    command('move 90 100 3840 720')
-    command('button 1')
-    command('button 0')
-    wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
-    # Back at 0,0 the offset goes away and the palette still gets clicks. The output of the palette
-    # has an automatic position: it makes room, and the palette moves with it.
-    clicks = overlay_log.read_text().count('tool-click 10 10')
-    ipc('node', tool_window['id'], '-v', '1280', '0')
-    wait_x(1360)
-    ipc('monitor', 'HEADLESS-3', '--pos', '0,0')
-    wait_until(lambda: s.root(tool_window['id'])['rectangle']['x'] == 1360,
-               desc='the palette on its moved output')
-    ipc('node', tool_window['id'], '-v', '-1280', '0')
-    wait_x(80)
-    command('move 90 100 3840 720')
-    command('button 1')
-    command('button 0')
-    wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
-    # shale-6hj: the pointer follows the moved palette to the same point in it. Without a new enter
-    # wlroots drops the motion, and Xwayland clicks at the old place.
-    clicks = overlay_log.read_text().count('tool-click 10 10')
-    ipc('node', tool_window['id'], '-v', '1280', '0')
-    wait_x(1360)
-    command('move 1370 100 3840 720')
-    command('button 1')
-    command('button 0')
-    wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
-    ipc('node', tool_window['id'], '-v', '-1280', '0')
-    wait_x(80)
-    # The same, but the palette still covers the pointer after the move, so there is no new enter.
-    command('move 130 150 3840 720')
-    ipc('node', tool_window['id'], '-v', '20', '0')
-    wait_x(100)
-    # A click must not raise the parent over the palette, not even for a moment: the press would go
-    # to the parent.
-    raised = overlay_log.read_text().count('parent-raised')
-    command('move 150 150 3840 720')
-    command('button 1')
-    command('button 0')
-    wait(lambda: 'tool-click 50 60' in overlay_log.read_text())
-    ipc('node', tool_window['id'], '-v', '-20', '0')
-    wait_x(80)
-    assert overlay_log.read_text().count('parent-raised') == raised, 'the click raised the parent'
-    # shale-6lb: the palette moves itself under the still pointer, where no window was.
-    command('move 1150 300 3840 720')
-    subprocess.run(['xdotool', 'windowmove', tool_xid, '1090', '245'], env=env, check=True)
-    wait_x(1090)
-    time.sleep(.4)  # the geometry animation (~200 ms) has no observable end
-    command('button 1')
-    command('button 0')
-    wait(lambda: 'tool-click 60 55' in overlay_log.read_text())
-    subprocess.run(['xdotool', 'windowmove', tool_xid, '80', '90'], env=env, check=True)
-    wait_x(80)
-    # A scratchpad window keeps its 2 px border inset; with no border it fills the whole box.
-    def xgeometry(xid):
-        values = dict(line.split('=') for line in xdotool_geometry(xid).splitlines())
-        return tuple(int(values[k]) for k in ('X', 'Y', 'WIDTH', 'HEIGHT'))
-    ipc('node', '-f', parent['id'])
-    ipc('scratchpad', 'move', 'probe')
-    wait_until(lambda: xgeometry(parent_xid)[2:] != (1000, 600),
-               desc=lambda: 'scratchpad geometry, last %s' % (xgeometry(parent_xid),))
-    x, y, w, h = xgeometry(parent_xid)
-    ipc('rule', '-a', 'XProbe', 'border=off')
-    ipc('scratchpad', 'hide', 'probe')
-    ipc('scratchpad', 'toggle', 'probe')
-    wait_until(lambda: xgeometry(parent_xid) == (x - 2, y - 2, w + 4, h + 4),
-               desc=lambda: 'borderless scratchpad %s, bordered was %s' %
-               (xgeometry(parent_xid), (x, y, w, h)))
-    ipc('rule', '-r', 'all')
-    # shale-bf9.16, what a game does: hide the cursor and warp it, which makes Xwayland lock the
-    # pointer. The pointer stays hidden and comes back with the menu.
-    go = [str(s.path/name) for name in ('go-hide', 'go-show', 'go-end')]
-    game, game_log = s.start([env['X11_CLIENT_BIN'], 'override-redirect', 'on', 'move', '1400', '300', 'map',
-                              'wait-file', go[0], 'hide-cursor', 'warp', '100', '60',
-                              'wait-file', go[1], 'show-cursor', 'wait-file', go[2]], 'game')
-    def pointer_shown(label, shown):
-        """The game window is one color, so a second color near the pointer is the cursor."""
-        wait_until(lambda: (len(s.capture(label).crop((1490, 350, 1530, 390)).getcolors()) > 1) == shown,
-                   desc=lambda: '%s: pointer shown=%s' % (label, shown))
-    wait(lambda: 'step map' in game_log.read_text())
-    command('move 1500 360 3840 720')
-    pointer_shown('game-menu', True)
-    Path(go[0]).touch()
-    wait(lambda: 'step warp' in game_log.read_text())
-    pointer_shown('game-play', False)
-    command('move 1505 365 3840 720')
-    pointer_shown('game-play-motion', False)
-    ipc('config', 'cursor.size', '24')
-    pointer_shown('game-play-cursor-size', False)
-    Path(go[1]).touch()
-    pointer_shown('game-menu-again', True)
-    Path(go[2]).touch()
-    assert game.wait(timeout=5) == 0, game_log.read_text()
-    assert overlay.poll() is None
-    print('PASS: fixed client hints, partial configure positions, dynamic Motif/frame extents; '
-          '24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal; '
-          'pointer delivery on a monitor left of 0,0; borderless scratchpad fills its box')
+    def in_x(self, name):
+        """The box that the X server has for the window."""
+        client = self.named['x']
+        client('stack')
+        boxes = [event.split()[2:] for event in client.events if event.startswith(f'stack {name} ')]
+        client.events[:] = [event for event in client.events if not event.startswith('stack ')]
+        return [int(n) for box in boxes for n in box]
+
+    def x_box(self, name, *want):
+        self.until(lambda: self.in_x(name) == [*map(int, want)], lambda: f'{name} at {want} in X, not {self.in_x(name)}')
+
+    def frame(self, name, width):
+        """_NET_FRAME_EXTENTS, by which a program knows its border."""
+        want = '= ' + ', '.join([width] * 4)
+        self.until(lambda: self.property('x', name, '_NET_FRAME_EXTENTS').strip().endswith(want), f'a frame of {width} of {name}')
+
+    def content(self, name, width, height):
+        self.until(lambda: self.root(self.windows()[name]['id'])['content_size'] == {'width': int(width), 'height': int(height)},
+                   f'{name} to draw {width}x{height}')
+
+    def edges(self, name, width):
+        """The X window fills its box up to a border of this width."""
+        width = int(width)
+
+        def fills():
+            box, = [w['box'] for w in self.state().windows.values() if w['app_id'] == name]
+            return self.in_x(name) == [box['x'] + width, box['y'] + width, box['width'] - 2 * width, box['height'] - 2 * width]
+        self.until(fills, lambda: f'{name} to fill its box up to {width}, not {self.in_x(name)}')
+
+    def title(self, name):
+        subprocess.run(['xdotool', 'set_window', '--name', TITLE, self.x_id('x', name)], env=self.env, check=True, timeout=HANG)
+        self.until(lambda: self.root(self.windows()[name]['id'])['client']['title'] == TITLE, 'the long title')
+
+    def is_box(self, name, x, y):
+        box = self.windows()[name]['box']
+        assert (box['x'], box['y']) == (int(x), int(y)), box
+
+    def never_above(self, name, below):
+        self.settle()
+        client = self.named['x']
+        assert f'above {name} {below}' not in client.events, client.events
+        client.events[:] = [event for event in client.events if not event.startswith('above ')]
+
+    def listed(self, count):
+        """--perf counts each window once, and a menu is none."""
+        counted = [id for id, _ in self.query('--perf')['windows'].items()]
+        assert sorted(counted) == sorted(str(w['id']) for w in self.state().listed()) and len(counted) == int(count), counted
+
+
+with Tool('config("corner.radius", 0)\nconfig("shadow.enabled", true)\n') as stage:
+    write_cursor_theme(stage.path/'data/icons/squares/cursors', (24, 48))
+    stage.x11_display()
+    for client in 'x', 'y':
+        stage.start(client, program='X11_TEST_CLIENT_BIN')
+    for what, steps, want in ROWS:
+        try:
+            stage.do(steps)
+        except AssertionError as error:
+            raise AssertionError(f'{what}: {error}') from error
+        if want is None:
+            stage.forget()
+        else:
+            stage.expect(what, **want)

@@ -5,15 +5,30 @@ from pathlib import Path
 import resource
 import socket
 import stat
+import subprocess
 import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import DesktopSession  # noqa: E402
+from session import HANG, Session  # noqa: E402
 from stream import KINDS, SINGLES, Stream  # noqa: E402
 
-CLIENT = os.environ['HEADLESS_CLIENT_BIN']
 LIMIT = 64 * 1024
+
+
+def start(session, name, *args, **env):
+    """Another program with its own log."""
+    log = session.path/f'{name}.log'
+    with log.open('w') as output:
+        process = subprocess.Popen(args, env=session.env | env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+    return process, log
+
+
+def titled(session, title):
+    client = session.client()
+    client('open', 'app')
+    client('title', 'app', title)
+    return client
 
 
 def titles(windows):
@@ -22,13 +37,12 @@ def titles(windows):
 
 def memory(session):
     """What only this shale holds, in KiB."""
-    rollup = Path(f'/proc/{session.compositor.pid}/smaps_rollup').read_text()
+    rollup = Path(f'/proc/{session.server.pid}/smaps_rollup').read_text()
     return int(rollup.split('Private_Dirty:')[1].split()[0])
 
 
 def check_state(session):
-    first, _ = session.start([CLIENT], 'one', extra={'SHALE_HEADLESS_TITLE': 'one', 'SHALE_HEADLESS_APP_ID': 'app'})
-    session.wait(lambda: session.state().windows)
+    first = titled(session, 'one')
     stream = Stream(session)
     assert stream.apply()['type'] == 'full'
     (window,) = stream.windows.values()
@@ -36,7 +50,8 @@ def check_state(session):
     # A title of X11 can have any bytes: a lone one, a cut character, a surrogate, a too long form.
     bad = b'a\xff b\xe2\x82 c\xed\xa0\x80 d\xc0\xaf \xf0\x9f\x98\x80'
     valid = 'a\ufffd b\ufffd\ufffd c\ufffd\ufffd\ufffd d\ufffd\ufffd \U0001f600'
-    session.start([os.environ['X11_CLIENT_BIN'], 'name', bad, 'map', 'sleep', '60000'], 'bad')
+    session.x11_display()
+    x11, _ = start(session, 'bad', os.environ['X11_CLIENT_BIN'], 'name', bad, 'map', 'sleep', '60000')
     stream.until(lambda windows: valid in titles(windows))
     # The id stays when the window goes to the scratchpad and back, and is not used again.
     node = next(w['id'] for w in session.state().listed() if w['title'] == 'one')
@@ -49,10 +64,10 @@ def check_state(session):
     stream.catch_up()
     now = stream.windows[str(window['id'])]
     assert (now['title'], now['mode']) == ('one', 'tiled'), now
-    first.terminate()
+    first.kill()
     stream.until(lambda windows: 'one' not in titles(windows))
     assert str(window['id']) not in stream.windows
-    session.start([CLIENT], 'two', extra={'SHALE_HEADLESS_TITLE': 'two'})
+    titled(session, 'two')
     stream.until(lambda windows: 'two' in titles(windows))
     assert next(w['id'] for w in stream.windows.values() if w['title'] == 'two') > max(
         w['id'] for w in stream.windows.values() if w['title'] != 'two')
@@ -61,8 +76,10 @@ def check_state(session):
     stream.catch_up()
     assert all(getattr(late, key) == getattr(stream, key) for key in (*KINDS, *SINGLES, 'revision'))
     late.send(b'{"type":"a word of a later version"}\n')
-    session.start([CLIENT], 'three', extra={'SHALE_HEADLESS_TITLE': 'three'})
+    titled(session, 'three')
     late.until(lambda windows: 'three' in titles(windows))
+    x11.kill()
+    x11.wait()
 
 
 def check_broken(session):
@@ -80,11 +97,11 @@ def check_broken(session):
     longest.send(b'"watch"}'.rjust(LIMIT - 9) + b'\n')
     assert longest.apply()['type'] == 'full'
     longest.close()
-    # 64 can watch, of the 256 that can connect, and shale serves them all the time.
+    # 64 can watch, of the 256 that can connect, and shale serves them all the time. The session is one that watches.
     others = [Stream(session, watch=False) for _ in range(256 - 65)]
     for number, stream in enumerate(others):
         stream.send((b'{"ty', b'{"type":"do","args":["query","-T"]}\n', b'')[number % 3])
-    watching = [Stream(session) for _ in range(64)]
+    watching = [Stream(session) for _ in range(64 - 1)]
     assert all(stream.apply()['type'] == 'full' for stream in watching)
     last = Stream(session)
     assert last.error() == 'too many clients'
@@ -97,13 +114,13 @@ def check_broken(session):
     for stream in others:
         stream.close()
     watching.pop().close()
-    session.ipc('query', '-T')
+    watching[0].do('query', '-T')  # shale has seen them leave
     assert Stream(session).apply()['type'] == 'full'
 
 
 def check_no_descriptors(session):
     """Without a free descriptor shale does not take a client, waits without work, and takes it when it has one."""
-    pid = session.compositor.pid
+    pid = session.server.pid
     limit = resource.prlimit(pid, resource.RLIMIT_NOFILE)
     used = {int(fd.name) for fd in Path(f'/proc/{pid}/fd').iterdir()}
     resource.prlimit(pid, resource.RLIMIT_NOFILE, (min({*range(len(used) + 1)} - used), limit[1]))
@@ -124,7 +141,7 @@ def check_no_descriptors(session):
 
 def check_stuck(session, changes):
     """A client that stops reading costs one message, not one for each change."""
-    session.start([CLIENT], 'long', extra={'SHALE_HEADLESS_TITLE': 'x' * 2000})
+    titled(session, 'x' * 2000)
     reader = Stream(session)
     reader.until(lambda windows: any(len(window['title']) == 2000 for window in windows.values()))
     stuck = Stream(session)
@@ -142,7 +159,7 @@ def check_stuck(session, changes):
     print(f'{changes} changes of 2 kB with a stuck client: {before} -> {after} KiB')
     # The sanitizer build keeps freed memory back; there the one big step below is the proof.
     assert after - before < 1024 or 'ASAN_OPTIONS' in os.environ, (before, after)
-    late, _ = session.start([CLIENT], 'late', extra={'SHALE_HEADLESS_TITLE': 'late'})
+    titled(session, 'late')
     reader.until(lambda windows: 'late' in titles(windows))
     steps = []
     while stuck.revision < reader.revision:
@@ -160,15 +177,17 @@ def check_socket(session):
     assert stat.S_ISSOCK(first.st_mode) and stat.S_IMODE(first.st_mode) == 0o600, oct(first.st_mode)
     # A second shale in the same runtime folder takes its own name and leaves the first alone. The path is there only
     # when it listens, and this one is slow to do so.
-    second, _ = session.start([session.env['SHALE_BIN'], '-s', 'echo "$SHALE_STREAM" > "$XDG_RUNTIME_DIR/second"'], 'second',
-                              extra={'LD_PRELOAD': os.environ['SLOW_LISTEN_SO']})
+    says = session.path/'second'
+    second, log = start(session, 'second', os.environ['SHALE_BIN'], '-s', f'echo "$SHALE_STREAM" > {says}', LD_PRELOAD=os.environ['SLOW_LISTEN_SO'])
     own = session.path/f'shale-stream-{second.pid}'
-    session.wait(own.exists)
-    session.ipc('query', '-T', extra={'SHALE_STREAM': str(own)})
-    session.wait(lambda: (session.path/'second').exists() and (session.path/'second').read_text())
-    assert (session.path/'second').read_text().strip() == str(own)
-    session.ipc('wm', '-q', extra={'SHALE_STREAM': str(own)})
-    assert second.wait(10) == 0 and not own.exists()
+    end = time.monotonic() + HANG
+    while not own.exists() or not says.exists() or not says.read_text():  # nothing tells that they are there
+        assert second.poll() is None and time.monotonic() < end, log.read_text()[-2000:]
+        time.sleep(.01)
+    assert says.read_text().strip() == str(own)
+    subprocess.run([os.environ['SHALEC_BIN'], 'query', '-T'], env=session.env | {'SHALE_STREAM': str(own)}, stdout=subprocess.DEVNULL, check=True)
+    second.terminate()  # as at a logout; `wm -q` ends the first one
+    assert second.wait(HANG) == 0 and not own.exists()
     assert (session.path/'shale-stream').stat().st_ino == first.st_ino and Stream(session).apply()['type'] == 'full'
     assert not list(session.path.glob('shale-stream*.tmp'))
 
@@ -180,13 +199,13 @@ def check_start_errors(session):
               ('failed to start the event stream', {'XDG_RUNTIME_DIR': str(session.path/'used')})]
     if not os.environ['BUNDLED']:
         starts.append(('failed to start the backend', {'LD_PRELOAD': os.environ['FAIL_BACKEND_START_SO']}))
-    started = [(text, *session.start([session.env['SHALE_BIN']], text.replace(' ', '-'), extra=extra)) for text, extra in starts]
+    started = [(text, *start(session, text.replace(' ', '-'), os.environ['SHALE_BIN'], **env)) for text, env in starts]
     for text, process, log in started:
         assert process.wait(20) == 1 and text in log.read_text(), (text, process.returncode, log.read_text()[-2000:])
 
 
 if __name__ == '__main__':
-    session = DesktopSession('config("animation.profile", "none")\n', input_first=False)
+    session = Session()
     stale = socket.socket(socket.AF_UNIX)  # as a crash leaves it: a file, and nobody listens
     stale.bind(str(session.path/'shale-stream'))
     stale.close()
@@ -197,7 +216,3 @@ if __name__ == '__main__':
         check_broken(session)
         check_no_descriptors(session)
         check_stuck(session, int(os.environ.get('STREAM_CHANGES', 3000)))
-        session.compositor.terminate()
-        assert session.compositor.wait(10) == 0
-        assert not (session.path/'shale-stream').exists()
-    print('PASS: stream')

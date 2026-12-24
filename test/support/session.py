@@ -50,6 +50,20 @@ def write_cursor_theme(cursors, sizes):
     (cursors/'default').write_bytes(struct.pack('<4s3I', b'Xcur', 16, 0x10000, len(sizes)) + toc + chunks)
 
 
+def pixel(frame, x, y):
+    """The (r, g, b) of one pixel of a picture of Session.capture."""
+    width, _, pixels = frame
+    offset = (y * width + x) * 3
+    return tuple(pixels[offset:offset + 3])
+
+
+def pixels_of(frame, color):
+    """How many pixels have this color, RRGGBB."""
+    reds, greens, blues = (int.from_bytes(frame[2][i::3].translate(bytes(value == want for value in range(256))))
+                           for i, want in enumerate(bytes.fromhex(color)))
+    return (reds & greens & blues).bit_count()
+
+
 class Client:
     """A program of test/clients: `client('open', 'a')` returns when shale has handled the command."""
 
@@ -195,6 +209,15 @@ class Session:
         """What `query -T` has of a window, which is more than the stream: its effects, and the size that it drew."""
         return self.query('-T', '-n', window)['root']
 
+    def capture(self, monitor=None):
+        """One picture of a monitor or of all of them, as (width, height, RGB bytes)."""
+        data = subprocess.run(['grim', '-t', 'ppm', *(['-o', monitor] if monitor else []), '-'], env=self.env,
+                              check=True, capture_output=True, timeout=HANG).stdout
+        magic, size, maximum, pixels = data.split(b'\n', 3)  # split() alone would also eat pixels that are white space
+        width, height = map(int, size.split())
+        assert (magic, maximum, len(pixels)) == (b'P6', b'255', width * height * 3), data[:32]
+        return width, height, pixels
+
     def config_errors(self):
         """What is wrong in init.lua: the first 32."""
         config = self.state().session['config']
@@ -245,10 +268,13 @@ class Session:
                                            stdout=log, stderr=subprocess.STDOUT)
         try:
             end = time.monotonic() + HANG
-            while not (self.path/'shale-stream').exists():  # nothing tells that it is there
+            self.stream = None
+            while not self.stream:  # nothing tells that it is there
                 assert self.server.poll() is None and time.monotonic() < end, 'shale does not start'
-                time.sleep(.005)
-            self.stream = Stream(self)
+                try:
+                    self.stream = Stream(self)
+                except (FileNotFoundError, ConnectionRefusedError):
+                    time.sleep(.005)
             self.stream.apply()
             self.events = self.stream.socket  # each change wakes `wait`
             self.watch(self.events, self.read_events)

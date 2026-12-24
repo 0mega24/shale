@@ -1,6 +1,7 @@
 """A session with two monitors and a hand: it moves the devices, and the clients say what reaches them."""
 import os
 import signal
+import subprocess
 import time
 from pathlib import Path
 
@@ -65,7 +66,8 @@ class Stage(Session):
     def measure(self):
         """After a change of the monitors."""
         boxes = [m['box'] for m in self.state().monitors.values() if m['on']]
-        self.width = max(box['x'] + box['width'] for box in boxes)
+        self.left = min(box['x'] for box in boxes)
+        self.width = max(box['x'] + box['width'] for box in boxes) - self.left
         self.height = max(box['y'] + box['height'] for box in boxes)
 
     def at(self, name, x=10, y=10):
@@ -74,7 +76,7 @@ class Stage(Session):
         return box['x'] + x, box['y'] + y
 
     def move(self, x, y):
-        self.hand('pointer', str(x), str(y), str(self.width), str(self.height))
+        self.hand('pointer', str(int(x) - self.left), str(y), str(self.width), str(self.height))
 
     def press(self, button=LEFT):
         self.hand('button', str(button), '1')
@@ -105,6 +107,16 @@ class Stage(Session):
         """The X server does nothing from 'stop' to 'go'."""
         server, = [pid for pid, name in own_processes().items() if name == 'Xwayland']
         os.kill(server, signal.SIGSTOP if what == 'stop' else signal.SIGCONT)
+
+    def x_id(self, client, window):
+        """For xprop and xdotool."""
+        self.named[client]('id', window)
+        event = next(event for event in self.named[client].events if event.startswith(f'id {window} '))
+        self.named[client].events.remove(event)
+        return event.split()[2]
+
+    def property(self, client, window, name):
+        return subprocess.check_output(['xprop', '-id', self.x_id(client, window), name], env=self.env, text=True, timeout=HANG)
 
     # --- what the clients say
     def settle(self):
@@ -199,6 +211,11 @@ class Stage(Session):
                 self.ipc('node', *(ids.get(arg, arg) for arg in args))
             else:
                 getattr(self, word)(*args)
+
+    def menu(self, client, name, *kind):
+        """A menu of an X11 client: no list of shale has it."""
+        self.named[client]('open', name, *(kind or ['menu']))
+        self.wait(lambda: self.named[client].take(f'mapped {name}'), f'the menu {name}')
 
     def box(self, name, *want):
         self.until(lambda: list(self.windows()[name]['box'].values()) == [*map(int, want)],

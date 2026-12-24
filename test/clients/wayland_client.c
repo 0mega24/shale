@@ -91,6 +91,7 @@ struct wl_display *display;
 struct wl_compositor *compositor;
 static struct wl_subcompositor *subcompositor;
 bool says_states;
+bool says_sizes;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
@@ -195,6 +196,10 @@ static void window_draw(struct window *w, bool only_cursor) {
 }
 
 static void window_show(struct window *w) {
+	if (says_sizes &&
+	    (!w->mapped || w->width != w->drawn_width || w->height != w->drawn_height)) {
+		say("size %s %d %d", w->name, w->width, w->height);
+	}
 	w->drawn_width = w->width;
 	w->drawn_height = w->height;
 	if (w->content != NULL) {

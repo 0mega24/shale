@@ -44,6 +44,7 @@ struct command {
 extern struct wl_display *display;
 extern struct wl_compositor *compositor;
 extern bool says_states; /* suspended NAME, resumed NAME */
+extern bool says_sizes;	 /* size NAME WIDTH HEIGHT */
 
 void *must(void *object);
 struct window *find_window(const char *name);

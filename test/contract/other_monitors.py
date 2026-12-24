@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture  # noqa: E402
 from session import HANG, Session  # noqa: E402
 
 RULES = ''.join(f'rule("{monitor}{i}", {{workspace = "{monitor}"}})\n' for monitor in 'abc' for i in range(5))
@@ -92,7 +91,7 @@ for case, (state, back) in AGAIN.items():
         def size():
             """In the picture: no query knows a window in the scratchpad."""
             frames(session, .1)
-            width, _, pixels = capture(session.env)
+            width, _, pixels = session.capture()
             inside = [i // 3 for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
             return [inside[-1] % width - inside[0] % width + 1, inside[-1] // width - inside[0] // width + 1]
         client('open', 'w')

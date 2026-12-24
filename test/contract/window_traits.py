@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """What a rule or the user gives a window goes along when the window changes its place (shale-abk6.6)."""
-import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import DesktopSession, wait_until  # noqa: E402
+from session import Failed  # noqa: E402
+from stage import Stage  # noqa: E402
 
 CONFIG = '''
-workspace("shown", {"any"}) workspace("hidden", {"any"})
+workspace("shown", {"HEADLESS-1"}) workspace("hidden", {"HEADLESS-1"})
 config("blur.enabled", true)
 rule("a", {opacity = 0.4, corner = 9, border = "off", layer = "above"})
 rule("b", {blur = "on", opacity = 0.7})
@@ -18,81 +16,47 @@ rule("starts-hidden", {state = "scratch", border = "off", layer = "above", marke
 '''
 # a and b are side by side on the shown subspace, c is on a hidden one.
 MOVES = [
-    ('swap', ['node', 'a', '-s', 'b']),
-    ('swap with a hidden subspace', ['node', 'a', '-s', 'c']),
-    ('rotate the windows forward', ['node', 'a', '-C', 'forward']),
-    ('rotate the windows back', ['node', 'a', '-C', 'backward']),
-    ('drop on an edge', ['node', 'a', '-D', 'b', 'east']),
-    ('swap the subspaces', ['subspace', 'shown', '-s', 'hidden']),
-    ('to another subspace', ['node', 'a', '-w', 'hidden']),
-    ('float', ['node', 'a', '-t', 'floating']),
-    ('back to a tile', ['node', 'a', '-t', 'tiled']),
+    ('swap', 'node a -s b'),
+    ('swap with a hidden subspace', 'node a -s c'),
+    ('rotate the windows forward', 'node a -C forward'),
+    ('rotate the windows back', 'node a -C backward'),
+    ('drop on an edge', 'node a -D b east'),
+    ('swap the subspaces', 'ipc subspace shown -s hidden'),
+    ('to another subspace', 'node a -w hidden'),
+    ('float', 'node a -t floating'),
+    ('back to a tile', 'node a -t tiled'),
+    ('scratchpad and back', 'node a -f; ipc scratchpad move pad; ipc scratchpad toggle pad; ipc scratchpad move'),
 ]
 
-
-def nodes(tree):
-    if tree is None:
-        return []
-    if tree['type'] == 'leaf':
-        return [tree] if tree['client'] else []
-    return sum(map(nodes, tree['children']), [])
-
-
-with DesktopSession(CONFIG, input_first=False) as session:
-    def windows():
-        return {w['app_id']: w for w in session.state().listed()}
-
+with Stage(CONFIG) as stage:
     def traits():
-        found = {}
-        for app, window in windows().items():
-            node = json.loads(session.ipc('query', '-T', '-n', window['id']))['root']
-            found[app] = {key: node[key] for key in ('effects', 'layer', 'flags')}
-        return found
+        return {name: {key: stage.root(w['id'])[key] for key in ('effects', 'layer', 'flags')} for name, w in stage.windows().items()}
 
-    def run(args):
-        ids = {app: w['id'] for app, w in windows().items()}
-        session.ipc(*[ids.get(arg, arg) for arg in args])
-
-    for app in 'abc':
-        session.start([os.environ['HEADLESS_CLIENT_BIN']], app, extra={'SHALE_HEADLESS_APP_ID': app})
-        wait_until(lambda app=app: app in windows(), desc=app)
-    run(['node', 'c', '-w', 'hidden'])
-    run(['node', 'a', '-g', 'marked=on'])
-    run(['node', 'b', '-g', 'locked=on'])
+    stage.ipc('subspace', '-f', 'shown')
+    for name in 'abc':
+        stage.open(name)
+    stage.do('node c -w hidden; node a -g marked=on; node b -g locked=on')
     want = traits()
     assert want['a'] != want['b'] != want['c'] != want['a'], want
-    failures = []
-    for name, move in MOVES:
+    wrong = []
+    for what, steps in MOVES:
         try:
-            run(move)
-        except subprocess.CalledProcessError as error:
-            failures.append(f'{name}: {error}')
+            stage.do(steps)
+        except Failed as error:
+            wrong.append(f'{what}: {error}')
             continue
         got = traits()
-        if got != want:
-            failures += [f'{name}: {app} has {got.get(app)}, not {want[app]}' for app in want if got.get(app) != want[app]]
-            want = got  # the next row checks its own move only
-    run(['node', 'a', '-f'])
-    for command in ('move', 'toggle', 'move'):
-        run(['scratchpad', command, 'pad'])
-    if traits() != want:
-        failures.append(f"scratchpad and back: a has {traits()['a']}, not {want['a']}")
+        wrong += [f'{what}: {name} has {got.get(name)}, not {want[name]}' for name in want if got.get(name) != want[name]]
+        want = got  # the next row checks its own move only
     # A window that opens in the scratchpad has its first cell only after move.
-    app = 'starts-hidden'
-    session.start([os.environ['HEADLESS_CLIENT_BIN']], app, extra={'SHALE_HEADLESS_APP_ID': app})
-
-    def shown():  # not before it is mapped
-        run(['scratchpad', 'toggle', app])
-        return any(w['app_id'] == app and w['visible'] for w in session.state().windows.values())
-
-    wait_until(shown, desc=app)
-    run(['scratchpad', 'move'])
-    got = traits()[app]
+    client = stage.start('hidden')
+    client('open', 'starts-hidden')
+    stage.do('ipc scratchpad toggle starts-hidden; ipc scratchpad move')
+    got = traits()['starts-hidden']
     if (got['layer'], got['flags']) != ('above', ['marked', 'borderless']):
-        failures.append(f'opens in the scratchpad: {got}')
-    # The capture client picks the window from the list that a taskbar reads.
-    for name in ('b', app):
-        client, log = session.start([os.environ['EXT_IMAGE_COPY_CLIENT_BIN'], name], f'capture-{name}')
-        if client.wait(20) != 0:
-            failures.append(f'{name} is not in the window list: {log.read_text().strip()}')
-    assert not failures, '\n'.join(failures)
+        wrong.append(f'opens in the scratchpad: {got}')
+    client('list')  # what a taskbar reads
+    listed = sorted(event.split()[1] for event in client.events if event.startswith('listed '))
+    if listed != ['a', 'b', 'c', 'starts-hidden']:
+        wrong.append(f'the window list has {listed}')
+    assert not wrong, '\n'.join(wrong)

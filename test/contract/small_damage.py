@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture  # noqa: E402
 from session import Session  # noqa: E402
 
 PLAIN = {'opacity': '1.0', 'corner': '0', 'border': '"off"'}
@@ -58,7 +57,7 @@ with Session(RULES) as session:
         client('open', window, *how)
         drawn()
         pixels = change('draw', window)
-        pictures = [capture(session.env)]
+        pictures = [session.capture()]
         for _ in range(2):  # on and off again
             pixels = drawn()
             pixels = change('blink', window) - pixels
@@ -66,7 +65,7 @@ with Session(RULES) as session:
             # A scaled edge reaches one pixel further. wlroots moves a subsurface at each commit, and shale moves it back.
             if pixels > 10*18 and 'subsurface' not in case:
                 wrong.append(f'{case}: shale draws {pixels} pixels for a change of 8x16')
-            pictures.append(capture(session.env))
+            pictures.append(session.capture())
         boxes = changed(pictures[0], pictures[1]), changed(pictures[0], pictures[2])
         if 'blur' not in case and boxes[0][2:] != (8, 16) or boxes[1][2:] != (0, 0):
             wrong.append(f'{case}: the cursor changes {boxes[0][2:]} pixels of the monitor, and {boxes[1][2:]} stay')
@@ -94,7 +93,7 @@ with Session(RULES) as session:
     client('freeze', 'w0')
     client('close', 'w1')
     change('draw', 'w0')
-    width, height, pixels = capture(session.env)
+    width, height, pixels = session.capture()
     inside = [i for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
     left, right = min(i//3 % width for i in inside), max(i//3 % width for i in inside)
     if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
