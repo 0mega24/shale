@@ -80,6 +80,10 @@ void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct sha
 	}
 }
 
+bool shale_scroll_is_rounded(double share, double now, int size, int exact_size) {
+	return size != exact_size && fabs(share - now) * size < 2;
+}
+
 static int round_edge(double edge) { return (int)lround(edge + 1e-6); }
 
 void shale_row_place(const struct shale_model *model, const struct shale_subspace *subspace,
@@ -147,10 +151,20 @@ void shale_rows_store(struct shale_model *model) {
 			continue;
 		}
 		const struct shale_window *newest = shale_row_newest(model, subspace);
-		if (newest != NULL) {
-			subspace->scroll.cell = newest->node;
-			subspace->scroll.x =
-			    now_at(model, subspace, shale_node_find_column(model, newest->node));
+		if (newest == NULL) {
+			continue;
+		}
+		struct shale_scroll *scroll = &subspace->scroll;
+		const int width =
+		    shale_subspace_view(subspace,
+					model->now.subspaces[shale_id_row(subspace->id)].area)
+			.width;
+		double x = now_at(model, subspace, shale_node_find_column(model, newest->node));
+		if (scroll->cell != newest->node ||
+		    !shale_scroll_is_rounded(scroll->x, x, width, scroll->view_width)) {
+			scroll->cell = newest->node;
+			scroll->x = x;
+			scroll->view_width = width;
 		}
 	}
 }

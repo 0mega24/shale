@@ -150,6 +150,10 @@ shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, sh
 void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
 			 bool rests);
 
+/* The share is still right for a view of another size, where rounded edges can move all by a pixel.
+ * So it has the same place again when the monitor comes back. */
+bool shale_scroll_is_rounded(double share, double now, int size, int exact_size);
+
 /* The part of the subspace that shows whole windows. */
 struct shale_box shale_subspace_view(const struct shale_subspace *subspace, struct shale_box area);
 

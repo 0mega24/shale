@@ -2147,6 +2147,14 @@ static const struct test_case CANVAS_CASES[] = {
      "primary 1: a 0,0 300x600, *b 500,0 500x600"},
     {"the sides stay free for the gaps", "one", "inset 10; canvas; open a; open b; open c",
      "primary 1: b 10,10 490x580, *c 500,10 490x580; hidden a"},
+    {"a monitor comes back and the view is where it was, to the pixel", "one",
+     "new-size 0.5002 1; canvas; open a; open b; unplug primary; parent a b; "
+     "plug primary",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"and so does a row", "one",
+     "scroll; open a; open b; open c; width a 0.5002; width b 0.5002; focus a; focus b; "
+     "unplug primary; parent a b; plug primary",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600; hidden c"},
     /* other layouts */
     {"at first each window has the box that it had", "one", "open a; open b; open c; canvas",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
