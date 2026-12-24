@@ -345,10 +345,15 @@ def edge():
 
 def dims():
     """What darkens all monitors reaches over the last pixel too: no line of a window stays bright there."""
-    for what, rule, start in (('the idle time', 'idle({{timeout_ms = 1000, action = "dim"}})', ()),
-                              ('the switch row', '', ('overview', 'open', '--mode', 'switch'))):
+    def idle(stage):
+        """Not in the config from the start: a slow client opens after the dim."""
+        with open(stage.path/'config/shale/init.lua', 'a') as config:
+            config.write('\nidle({{timeout_ms = 1, action = "dim"}})\n')
+        stage.signal(signal.SIGUSR1)
+
+    for what, start in (('the idle time', idle), ('the switch row', lambda stage: stage.ipc('overview', 'open', '--mode', 'switch'))):
         with Glass('config{["animation.profile"] = "none", border_width = 0, ["idle.dim_color"] = "#00000080", '
-                   f'["idle.fade_duration_ms"] = 0, ["overview.dim_color"] = "#00000080"}}\n{rule}', WLR_HEADLESS_OUTPUTS='1') as stage:
+                   '["idle.fade_duration_ms"] = 0, ["overview.dim_color"] = "#00000080"}', WLR_HEADLESS_OUTPUTS='1') as stage:
             stage.x11_display()
             stage.ipc('monitor', 'HEADLESS-1', '--scale', '1.75')
             stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)('color', 'x', 'ff0000')
@@ -356,8 +361,7 @@ def dims():
             left, top = stage.at('x', 0, 0)
             stage.node('x', '-v', str(731 - 100 - left), str(411 - 100 - top))
             stage.until(lambda: ends_of(stage, 'HEADLESS-1', 200), f'the window at the edge, before {what}')
-            if start:
-                stage.ipc(*start)
+            start(stage)
             stage.until(lambda: not ends_of(stage, 'HEADLESS-1', 200),
                         lambda: f'{what}: {ends_of(stage, "HEADLESS-1", 200)} bright pixels at the edge')
 
