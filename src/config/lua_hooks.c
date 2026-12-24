@@ -9,6 +9,8 @@
 
 /* A pattern on a longer text can stop shale for seconds: the time limit does not reach into it. */
 #define TEXT_BYTES 200
+/* on("exit"): no kind of record, and the turns pass it by. */
+#define KIND_EXIT SHALE_RECORD_KINDS
 
 /* The object as a table. A null is no key. */
 static void push_value(lua_State *L, yyjson_mut_val *value) {
@@ -62,15 +64,16 @@ static enum shale_record_kind check_kind(lua_State *L) {
 	}
 	luaL_error(L,
 		   "no kind '%s', only monitor, workspace, subspace, window, card, panel, focus, "
-		   "stack, overview and session",
+		   "stack, overview and session, and exit for on()",
 		   name);
 	return SHALE_RECORD_KINDS;
 }
 
-/* on("window", function(new, old) ... end) */
+/* on("window", function(new, old) ... end), on("exit", function() ... end) */
 int shale_lua_call_on(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
-	struct lua_pending_hook hook = {.kind = (int)check_kind(L)};
+	bool at_exit = strcmp(luaL_checkstring(L, 1), "exit") == 0;
+	struct lua_pending_hook hook = {.kind = (int)(at_exit ? KIND_EXIT : check_kind(L))};
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 	shale_lua_push_where(L);
 	SHALE_STR_COPY(hook.where, lua_tostring(L, -1));
@@ -184,7 +187,8 @@ static int take_changes(lua_State *L, struct shale_lua_pending *config,
 /* The time limit is for all calls of the turn: a hundred windows can change in one. */
 static void run_hook(lua_State *L, struct lua_pending_hook *hook, int count) {
 	struct shale_lua_pending *config = shale_lua_pending_from_registry(L);
-	const char *what = lua_pushfstring(L, "on('%s'): ", shale_record_types[hook->kind].name);
+	const char *name = hook->kind == KIND_EXIT ? "exit" : shale_record_types[hook->kind].name;
+	const char *what = lua_pushfstring(L, "on('%s'): ", name);
 	shale_lua_start_call(config);
 	for (int i = 0; i < count && !config->fatal; i++) {
 		lua_rawgeti(L, LUA_REGISTRYINDEX, hook->function);
@@ -241,4 +245,24 @@ void shale_lua_run_hooks(struct shale_server *server, bool call) {
 	/* Protected: without memory for an object, Lua would end shale. */
 	shale_lua_end_call(config, lua_cpcall(config->L, run_turn, &turn), "on(): ");
 	config->seen_revision = server->events->revision;
+}
+
+static int run_exit(lua_State *L) {
+	struct shale_lua_pending *config = lua_touserdata(L, 1);
+	lua_settop(L, 0);
+	lua_newtable(L); /* no new and no old */
+	struct lua_pending_hook *hook;
+	wl_list_for_each(hook, &config->hooks, link) {
+		if (hook->kind == KIND_EXIT) {
+			run_hook(L, hook, 1);
+		}
+	}
+	return 0;
+}
+
+void shale_lua_run_exit(struct shale_server *server) {
+	struct shale_lua_pending *config = server->lua_applied;
+	if (config != NULL && config->L != NULL && !server->hooks_off) {
+		shale_lua_end_call(config, lua_cpcall(config->L, run_exit, config), "on(): ");
+	}
 }

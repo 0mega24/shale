@@ -213,7 +213,7 @@ the port of a monitor that is not there. `shale.monitors()` returns an empty lis
 | --- | --- | --- |
 | `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `panel`, the `focus`, the `stack`, the `session` or the `overview`: [hooks](#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](#commands). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -333,6 +333,9 @@ field that is `null` in the stream is `nil`, and a text ends after 200 bytes. Al
 - **Start and reload:** what is there when the config loads calls no hook. A reload takes the old hooks away.
 - **Time:** the 100 ms are for all calls of one hook after a change; the calls that are left do not run. A hook that is
   too slow three times in a row is off until the next load, with an error that says so.
+- **The end:** `on("exit", function() ... end)` runs once when shale ends by `shalec wm -q`, SIGTERM or SIGINT, before it closes the
+  windows. It has the time and the limits of each other hook, and its errors are only in the log. A program that it starts ends with
+  shale, and `shale.after` comes too late. A crash or a SIGKILL calls nothing, and neither does a reload.
 - `shale --no-hooks` starts a session that calls none of them, and none of `shale.after`.
 
 ### Later
