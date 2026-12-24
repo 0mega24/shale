@@ -364,6 +364,10 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		if (had_tile && toplevel->xdg_toplevel != NULL) {
 			shale_toplevel_ask_dialog_size(toplevel);
 		}
+	} else if (floating) { /* never in the tree: there it would move the others for a moment */
+		shale_tree_add_floating_toplevel_on_subspace(
+		    toplevel->server, toplevel, dest,
+		    default_floating_box(toplevel->server, toplevel, dest), false);
 	} else {
 		toplevel->opened.box = transient_floating_box(toplevel, dest);
 		shale_tree_insert_toplevel_on_subspace(toplevel->server, toplevel, dest);
@@ -371,9 +375,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		toplevel->opened.msec = shale_now_msec();
 	}
 	shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
-	if (floating && !transient) {
-		shale_tree_float_toplevel(toplevel->server, toplevel);
-	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
+	if ((transient || !floating) &&
+	    shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
