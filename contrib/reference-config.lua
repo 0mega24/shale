@@ -14,7 +14,7 @@ config({
     ["floating_border_color"] = "",
     -- boolean: The pointer gives keyboard focus to a window it enters
     ["focus_follows_pointer"] = false,
-    -- colors: Focused window border: one color or a [gradient](#borders)
+    -- colors: Focused window border: one color or a gradient
     ["focused_border_color"] = "#5CC4C4",
     -- boolean: Remove outer gaps in monocle
     ["gapless_monocle"] = true,
@@ -114,9 +114,9 @@ config({
     ["border.turn_ms"] = 0,
 
     -- canvas
-    -- number: Height of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1
+    -- number: Height of a new window on a canvas as a share of the subspace, 0.05 to 1
     ["canvas.height"] = 1,
-    -- number: Width of a new window on a [canvas](#the-canvas) as a share of the subspace, 0.05 to 1
+    -- number: Width of a new window on a canvas as a share of the subspace, 0.05 to 1
     ["canvas.width"] = 0.5,
 
     -- corner
@@ -146,7 +146,7 @@ config({
     ["floating.width_ratio"] = 0.5,
 
     -- gestures
-    -- boolean: Three fingers to the side pull the next workspace in, or move a [row of columns](#the-scrolling-layout) or the view of a [canvas](#the-canvas); see [gestures](ipc.md)
+    -- boolean: Three fingers to the side pull the next workspace in, or move a row of columns or the view of a canvas; see gestures
     ["gestures.follow"] = false,
 
     -- idle
@@ -210,9 +210,8 @@ config({
     ["layout.min_window_width"] = 80,
     -- number: Output-relative width floor
     ["layout.min_window_width_ratio"] = 0.10,
-    -- `tiled`, `monocle`, `scroll`, `canvas` or a name: The layout of a subspace: a tree of tiles, one window at a time, [a row of columns](#the-scrolling-layout), [a plane without an end](#the-canvas), or a [`layout()`](#layouts) of the config
     ["layout.mode"] = "tiled",
-    -- boolean: The monitors of a workspace [are one](#workspaces-and-monitors): a new window takes an empty one
+    -- boolean: The monitors of a workspace are one: a new window takes an empty one
     ["layout.span"] = false,
 
     -- monitor
@@ -232,7 +231,7 @@ config({
     -- overview
     -- profile: Open, close, and geometry animation profile
     ["overview.animation"] = "skippy",
-    -- enum: `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key ([pictures of each](ipc.md#overview--all-windows-at-a-glance))
+    -- enum: `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key (pictures of each)
     ["overview.arrangement"] = "workspaces",
     -- boolean: Blur behind cards
     ["overview.blur"] = false,
@@ -260,7 +259,7 @@ config({
     ["overview.selection_width"] = 4,
     -- integer px: Gap between the workspaces
     ["overview.subspace_gap"] = 32,
-    -- integer px: Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects))
+    -- integer px: Room for the name of a workspace, which a shell draws (`label`)
     ["overview.subspace_label_height"] = 40,
     -- keysym: Release-to-commit key in switch mode
     ["overview.switch_release_key"] = "Super_L",

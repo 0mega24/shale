@@ -26,7 +26,8 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 | Topic | Page |
 |---|---|
 | Structure of the code | `docs/architecture.md` |
-| Commands, event stream, config | `docs/ipc.md`, `docs/stream.md`, `docs/configuration-and-features.md` |
+| Commands, event stream | `docs/ipc.md`, `docs/stream.md` |
+| Config | `docs/configuration.md`, which names the pages for settings, windows, monitors and Lua |
 | Build and test | `docs/building.md`, `docs/testing.md`, `make help` |
 | Plan and decisions | `docs/roadmap.md` |
 | What was removed, and what replaces it | `docs/removed.md` |

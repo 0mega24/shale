@@ -109,7 +109,7 @@ programs.shale = {
 
 | Option | Lua |
 |---|---|
-| `settings` | `config()`: every key of the [reference](configuration-and-features.md#runtime-configuration-keys) |
+| `settings` | `config()`: every key of the [reference](settings.md) |
 | `mirrors`, `scratchpads`, `layerAnimations` | the keys `mirror.*`, `scratchpad.profile_*` and `animation.layer.*` |
 | `scopes` | `config_for()` |
 | `inputs` | `input()` |

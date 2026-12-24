@@ -18,7 +18,7 @@ gates || { cat out; echo "the unchanged tree fails"; exit 1; }
 
 name=$(grep -m1 '^Names:' docs/removed.md | cut -d'`' -f2)
 here=$(grep -m1 '^Names here:' docs/removed.md | cut -d'`' -f2)
-api=docs/configuration-and-features.md
+api=docs/configuration.md
 script=bench # not with its suffix, or this file would count as a caller
 # File, sed script, and the text that the gate must print.
 planted() { # in a copy of its own, so that the cases run side by side

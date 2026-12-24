@@ -40,7 +40,7 @@ can roll back.
 
 Copy what you want to change from [contrib/reference-config.lua](contrib/reference-config.lua) to
 `~/.config/shale/init.lua`. `shale --check-config` finds mistakes without a session. Every key, rule and hook is in the
-[configuration reference](docs/configuration-and-features.md).
+[configuration reference](docs/configuration.md).
 
 ```sh
 shalec query -T              # the window tree as JSON

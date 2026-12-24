@@ -4,7 +4,7 @@ For users:
 
 - [Build and install](building.md)
 - [The session](session-integration.md): login, portals, screen sharing, `shale-doctor`
-- [Configuration](configuration-and-features.md): `init.lua`, every key, rules, hooks
+- [Configuration](configuration.md): `init.lua`, every key, rules, hooks
 - [IPC](ipc.md): `shalec`, selectors, queries, events
 - [Event stream](stream.md): the full state, then each change
 - [Wayland protocols](wayland-protocols.md)

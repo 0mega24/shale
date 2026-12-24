@@ -409,7 +409,7 @@ calls no hook in compiled code.
 `plugin()` is `require()` with a time limit and a module number of its own. Each staged item has the number of the module
 that set it, so after an error exactly those of the plugin go. Its limit of 500 ms is inside that of the load: without
 it, a loop in a plugin would cost the whole config. What a user sees of all this is in the
-[configuration reference](configuration-and-features.md).
+[configuration reference](configuration.md).
 
 ## Start, children and shutdown
 

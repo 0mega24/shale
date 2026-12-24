@@ -257,7 +257,7 @@ in
         window_gap = 8;
         blur.enabled = true;
       };
-      description = "`config()`: the settings of docs/configuration-and-features.md. One that is left out keeps shale's default.";
+      description = "`config()`: the settings of docs/settings.md. One that is left out keeps shale's default.";
     };
     scopes = set settings {
       desk.window_gap = 12;

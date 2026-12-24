@@ -207,7 +207,7 @@ scope: the area that panels reserve, and an event for `--enabled false`.
 
 Every setting was measured in headless sessions: a reload with it, a reload without it, and a fresh start to
 compare with. The result is the table "What a reload changes at once" in
-`docs/configuration-and-features.md`. Thirteen gaps have an issue with a proposal; the owner picks which ones to
+`docs/configuration.md`. Thirteen gaps have an issue with a proposal; the owner picks which ones to
 close. Closed: shale-0wq (`rule()` `border`), shale-h5c (the desktop list of `monitor()`), shale-tay (borders
 under a changed rule), shale-gb6 (a dropped mirror line), shale-q0h (roles and groups from IPC), shale-niq
 (`xwayland.enabled`). New code without a relogin is not planned; the

@@ -120,7 +120,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `workspace` | the one that it is a part of. Each workspace has at least one, also when no monitor of its lists is there. One with only `each("external")` comes with the first external monitor |
 | `monitor` | `null` while it is parked |
 | `order` | its place on its monitor, from 0 |
-| `layout` | `tiled`, `monocle`, `scroll`, `canvas`, or the name of a [`layout()`](configuration-and-features.md#layouts). While that one has no answer, the windows are tiled and the name stays |
+| `layout` | `tiled`, `monocle`, `scroll`, `canvas`, or the name of a [`layout()`](lua.md#layouts). While that one has no answer, the windows are tiled and the name stays |
 | `shown` | its monitor shows it now. A connected monitor shows one, or more of one workspace side by side, or none when it is blank |
 
 | Window | |
@@ -170,7 +170,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `filter` | which windows it takes: `all-workspaces`, `current-workspace` or `current-app` |
 | `search` | the text that was typed or came with `overview search`, `""` for none |
 | `selected` | the window that Enter takes. `null` when there is no window, or the search finds none |
-| `move` | the ms that a card takes from its old `box` to a new one, from the patch on; 0: it is there at once. Its curve is `3t² - 2t³`, and after the open the one of the [`overview.animation`](configuration-and-features.md#effects-and-animations) profile, which is the same unless you change it |
+| `move` | the ms that a card takes from its old `box` to a new one, from the patch on; 0: it is there at once. Its curve is `3t² - 2t³`, and after the open the one of the [`overview.animation`](settings.md#effects-and-animations) profile, which is the same unless you change it |
 
 | Move | A window that [`node --chord`](ipc.md#node--windows-and-the-cells-of-the-tree) moves with the keys. `null` while there is none |
 |---|---|

@@ -41,7 +41,7 @@ Two more rows record a monitor of 3840x2160 with ext-image-copy-capture, one of 
 rule `capture = false`. Shale then draws what is behind that window, and copies what changed in each frame: the difference
 of the two rows is the cost of both. The recorder reads the picture into memory in both, which is most of their main thread time.
 
-The [zoom](configuration-and-features.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
+The [zoom](monitors.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
 that moves. A frame then has a second pass, which fills the monitor with the crop. Compare the first with
 the row of `nothing`. The second has no such row: without the zoom a moving pointer needs no frame of its own.
 

@@ -747,7 +747,7 @@ class Table:
 
     def docs(self):
         """The example of the docs loads. The file with every setting loads too, and changes nothing."""
-        text = (HOME/'docs/configuration-and-features.md').read_text().split('Example covering every Lua API:')[1]
+        text = (HOME/'docs/configuration.md').read_text().split('\n## Example\n')[1]
         text = text.split('```lua\n')[1].split('```')[0].replace('DEL:U2720Q:ABC123', '@')
         self.row('the example of the docs', [({'init': text, 'common': 'return {terminal = "foot"}'}, '')])
         assert 'autostart(' in text and 'idle(' in text, text
