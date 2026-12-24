@@ -7,9 +7,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import Stage  # noqa: E402
+from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-CONFIG = '''config{["animation.profile"] = "none", border_width = 6, window_gap = 20, ["corner.radius"] = 12, ["zoom.max"] = 8,
+CONFIG = '''config{["animation.profile"] = "none", border_width = 6, window_gap = 20, ["corner.radius"] = 12, ["zoom.max"] = 8, ["idle.power_fade_duration_ms"] = 0,
        ["shadow.enabled"] = true, ["blur.enabled"] = true, ["blur.noise"] = 0, ["opacity.default"] = 0.8}
 rule("top", {state = "floating", size = "400x300", position = "300,200", blur = true})
 rule("float", {state = "floating", size = "300x211", position = "31,401"})
@@ -141,6 +142,26 @@ def in_between(stage):
         stage.do(f'{name}: draw {name}')
     stage.do('a: blink a')
     stage.same(after, 'the windows that changed while there was no renderer')
+    # All monitors sleep when the new renderer comes
+    wire = Wire(stage)
+    for step in ('bind m zwlr_output_power_manager_v1', 'bind o wl_output', 'bind r wl_output 1', 'm.get_output_power p o',
+                 'm.get_output_power q r', 'expect q.mode 1'):
+        wire(*step.split(' '))
+
+    def power(mode):
+        for monitor in 'pq':
+            wire(f'{monitor}.set_mode', mode)
+            wire('expect', f'{monitor}.mode', mode)
+    stage.do('a: draw a')
+    before = stage.both()
+    refusals = stage.log.read_text().count('try 1')
+    stage.reset(1)
+    stage.do('a: draw a')
+    stage.until(lambda: stage.log.read_text().count('try 1') > refusals, 'the refusal')
+    power('0')
+    stage.back()
+    power('1')
+    stage.same(before, 'the reset while the monitors sleep')
 
 
 def no_buffer(stage):

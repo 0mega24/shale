@@ -182,7 +182,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
-		shale_context_keep(output->wlr_output);
+		shale_context_keep(output->server);
 		output->frames_rendered++;
 		output->server->perf.frames_rendered++;
 		fx_scene_output_add_drawn(output->scene_output, &drawn);

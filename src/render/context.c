@@ -166,12 +166,15 @@ static void new_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.destroy, &entry->destroy);
 }
 
-/* Only a render pass shows the context, and this one draws nothing. A GPU that comes or goes takes
- * the context away, so each drawn frame looks. */
-void shale_context_keep(struct wlr_output *output) {
-	if (eglGetCurrentContext() == EGL_NO_CONTEXT) {
-		shale_context_works(output);
+/* A GPU that comes or goes takes the context away, so each drawn frame looks. */
+void shale_context_keep(struct shale_server *server) {
+	struct wlr_renderer *renderer = fx_get_renderer(server->renderer);
+	if (eglGetCurrentContext() != EGL_NO_CONTEXT || renderer == NULL) {
+		return;
 	}
+	struct wlr_egl *egl = wlr_gles2_renderer_get_egl(renderer);
+	eglMakeCurrent(wlr_egl_get_display(egl), EGL_NO_SURFACE, EGL_NO_SURFACE,
+		       wlr_egl_get_context(egl));
 }
 
 bool shale_context_works(struct wlr_output *output) {
@@ -333,10 +336,7 @@ static int recover(void *data) {
 		return 0;
 	}
 	uploads->refusals = 0;
-	struct shale_output *output;
-	wl_list_for_each(output, &server->outputs, link) {
-		shale_context_keep(output->wlr_output); /* for the alpha of the surfaces */
-	}
+	shale_context_keep(server); /* for the alpha of the surfaces */
 	wl_list_for_each(entry, &uploads->surfaces, link) {
 		load_again(entry);
 	}
@@ -345,6 +345,7 @@ static int recover(void *data) {
 	}
 	drop_lost_pictures(server);
 	shale_overview_abort(server); /* its texts are gone */
+	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		shale_output_redraw(output);
 		output->mirror_stale = true;

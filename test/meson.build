@@ -343,7 +343,8 @@ if wayland_client.found()
       contract_tests += {'name': 'cursor_plane', 'prog': 'contract/cursor_plane.py', 'bins': ['WAYLAND_CLIENT_BIN', 'LINEAR_CURSOR_SO', 'GPU_RESET_SO']}
       foreach part : ['windows', 'states', 'in_between', 'no_buffer', 'lock']
         contract_tests += {'name': 'gpu_reset_' + part, 'prog': 'contract/gpu_reset.py', 'args': [part],
-                           'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'GPU_RESET_SO']}
+                           'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO', 'MONITOR_MEMORY_SO', 'GPU_RESET_SO'],
+                           'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach
       contract_tests += {'name': 'larger_mode', 'prog': 'contract/larger_mode.py', 'bins': ['WAYLAND_CLIENT_BIN', 'KERNEL_MODES_SO'],
                          'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
