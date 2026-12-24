@@ -134,6 +134,11 @@ hardware, the protocols and X11, and its scene still finds the damage and the or
 shale logs it once and draws plain windows. If these fields ever become a problem, only the scene code of wlroots moves into
 shale, and nothing else of wlroots.
 
+At a scale that is not whole a logical pixel ends inside a pixel of the screen, and one rule says who gets that one: what is
+drawn and what is damaged is rounded to the outside, what counts as covered to the inside (`fx_view_covered`). wlroots
+rounds what is covered to the outside, so it left pixels of the last frame below the edges of windows. So our pass clears the
+frame itself, before the first window (`fx_view_open`). `test/contract/old_pixels.py` compares each pixel.
+
 ### Blur
 
 Each output keeps one blurred picture of its background, and a window that shows it costs little. Any other blur is

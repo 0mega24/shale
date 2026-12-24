@@ -243,6 +243,7 @@ static void output_destroy(struct fx_output *output) {
 	set_drawing(output, false);
 	output_drop_blurs(output);
 	wl_array_release(&output->nodes);
+	pixman_region32_fini(&output->damage);
 	pixman_region32_fini(&output->sampled);
 	pixman_region32_fini(&output->region);
 	wl_list_remove(&output->destroy.link);
@@ -264,6 +265,7 @@ static struct fx_output *output_get(struct wlr_scene_output *scene_output, bool 
 		output->picture = picture;
 		wl_list_init(&output->kept);
 		wl_array_init(&output->nodes);
+		pixman_region32_init(&output->damage);
 		pixman_region32_init(&output->sampled);
 		pixman_region32_init(&output->region);
 		output->destroy.notify = handle_output_destroy;
@@ -665,18 +667,9 @@ static void find_needs(struct frame_plan *plan) {
 			pixman_region32_fini(&layout);
 			fx_node_opaque(now->node, now->place.x, now->place.y, &opaque);
 			if (pixman_region32_not_empty(&opaque)) {
-				/* Rounded to the inside. */
-				struct fx_view exact = *plan->view;
-				pixman_region32_t all, rest;
-				pixman_region32_init(&all);
-				pixman_region32_init(&rest);
-				add_box(&all, &now->place);
-				pixman_region32_subtract(&rest, &all, &opaque);
-				fx_view_region(&exact, &rest);
-				meet_box(&opaque, &looks_at, &now->box);
-				pixman_region32_subtract(&opaque, &opaque, &rest);
-				pixman_region32_fini(&all);
-				pixman_region32_fini(&rest);
+				fx_view_covered(plan->view,
+						&(struct seen_place){now->place, now->box},
+						&opaque);
 				pixman_region32_union(&output->sampled, &output->sampled,
 						      &looks_at);
 				pixman_region32_subtract(&looks_at, &looks_at, &opaque);
@@ -778,7 +771,6 @@ static void prepare(struct fx_output *output) {
 	}
 	find_old_parts(&plan, NULL);
 	find_needs(&plan);
-	wlr_damage_ring_add(&output->scene_output->damage_ring, &output->sampled);
 	end_plan(output, nodes);
 }
 
@@ -872,15 +864,21 @@ void fx_scene_output_add_drawn(const struct wlr_scene_output *scene_output,
 	}
 }
 
-/* The scene rounds what an opaque node hides to the outside, and what it draws not. So it does not
- * clear the rest of the screen, and a window that was there would stay. Each frame draws it again.
- * What the scene tells the monitor of its damage comes from elsewhere. */
-static void draw_rest_again(struct fx_output *output) {
-	pixman_region32_t rest;
+/* The rest of the screen belongs to what lies at its last logical pixels: when those are drawn, so
+ * is the rest. */
+static void draw_rest(struct fx_output *output, const pixman_region32_t *damage) {
+	pixman_region32_t rest, touched;
 	pixman_region32_init(&rest);
+	pixman_region32_init(&touched);
 	fx_view_rest(&output->view, &rest);
-	wlr_damage_ring_add(&output->scene_output->damage_ring, &rest);
+	pixman_region32_copy(&touched, &rest);
+	fx_expand(&touched, 1);
+	pixman_region32_intersect(&touched, &touched, damage);
+	if (pixman_region32_not_empty(&touched)) {
+		pixman_region32_union(&output->sampled, &output->sampled, &rest);
+	}
 	pixman_region32_fini(&rest);
+	pixman_region32_fini(&touched);
 }
 
 bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
@@ -899,7 +897,9 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 	}
 	pixman_region32_clear(&output->sampled);
 	prepare(output);
-	draw_rest_again(output);
+	struct wlr_damage_ring *ring = &scene_output->damage_ring;
+	draw_rest(output, &ring->current);
+	wlr_damage_ring_add(ring, &output->sampled);
 	set_drawing(output, needs_drawing(scene_output));
 	fx_current = output;
 	bool ok = wlr_scene_output_build_state(scene_output, state, options);
@@ -973,12 +973,7 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 	pixman_region32_union(changed, changed, &output->region);
 	pixman_region32_copy(&output->region, &region);
 	pixman_region32_union(&output->sampled, &output->sampled, changed);
-	pixman_region32_t rest;
-	pixman_region32_init(&rest);
-	fx_view_rest(&output->view, &rest);
-	pixman_region32_intersect(&rest, &rest, &region);
-	pixman_region32_union(&output->sampled, &output->sampled, &rest);
-	pixman_region32_fini(&rest);
+	draw_rest(output, changed);
 	pixman_region32_copy(&ring->current, &output->sampled);
 	pixman_region32_fini(&region);
 	end_plan(output, nodes);

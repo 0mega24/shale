@@ -480,6 +480,21 @@ void fx_view_rest(const struct fx_view *view, pixman_region32_t *region) {
 	pixman_region32_fini(&all);
 }
 
+void fx_view_covered(const struct fx_view *view, const struct seen_place *seen,
+		     pixman_region32_t *region) {
+	pixman_region32_t open;
+	pixman_region32_init_rect(&open, seen->place.x, seen->place.y, (unsigned)seen->place.width,
+				  (unsigned)seen->place.height);
+	pixman_region32_subtract(&open, &open, region);
+	fx_view_region(view, &open);
+	pixman_region32_clear(region);
+	pixman_region32_union_rect(region, region, seen->box.x, seen->box.y,
+				   (unsigned)positive_or_zero(seen->box.width),
+				   (unsigned)positive_or_zero(seen->box.height));
+	pixman_region32_subtract(region, region, &open);
+	pixman_region32_fini(&open);
+}
+
 /* From a box that is not turned yet, with its radii. */
 static struct fx_shape turn_shape(const struct fx_view *view, struct wlr_box box,
 				  const float radii[4]) {
@@ -608,6 +623,81 @@ struct fx_shape fx_buffer_shape(const struct fx_view *view, const struct fx_buff
 
 struct fx_shape fx_blur_shape(const struct fx_view *view, const struct fx_rect *fx) {
 	return framed_shape(view, &fx->rect->node, fx->corners);
+}
+
+/* The scene can leave out what is black: the background is it already. */
+static bool is_black(const struct wlr_scene_node *node) {
+	if (node->type == WLR_SCENE_NODE_RECT) {
+		const float *color = wlr_scene_rect_from_node((struct wlr_scene_node *)node)->color;
+		return color[0] == 0 && color[1] == 0 && color[2] == 0;
+	}
+	const struct wlr_scene_buffer *buffer =
+	    wlr_scene_buffer_from_node((struct wlr_scene_node *)node);
+	const uint32_t *color = buffer->WLR_PRIVATE.single_pixel_buffer_color;
+	return buffer->WLR_PRIVATE.is_single_pixel_buffer && color[0] == 0 && color[1] == 0 &&
+	       color[2] == 0;
+}
+
+/* near: around the open region, in the layout. */
+static void take_covered(const struct fx_view *view, struct wlr_scene_node *node, int x, int y,
+			 const pixman_box32_t *near, pixman_region32_t *open) {
+	if (!node->enabled || !pixman_region32_not_empty(open)) {
+		return;
+	}
+	x += node->x;
+	y += node->y;
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each_reverse(child, &wlr_scene_tree_from_node(node)->children, link) {
+			take_covered(view, child, x, y, near, open);
+		}
+		return;
+	}
+	struct seen_place seen = {.place = {.x = x, .y = y}};
+	fx_node_size(node, &seen.place.width, &seen.place.height);
+	if (x >= near->x2 || y >= near->y2 || x + seen.place.width <= near->x1 ||
+	    y + seen.place.height <= near->y1 || is_black(node)) {
+		return;
+	}
+	const struct fx_buffer *fx = node->type == WLR_SCENE_NODE_BUFFER
+					 ? buffer_get(wlr_scene_buffer_from_node(node))
+					 : NULL;
+	seen.box =
+	    fx != NULL && fx->cut ? fx_buffer_shape(view, fx).box : fx_view_box(view, seen.place);
+	const struct wlr_box *box = &seen.box;
+	const pixman_box32_t area = {box->x, box->y, box->x + box->width, box->y + box->height};
+	if (wlr_box_empty(box) ||
+	    pixman_region32_contains_rectangle(open, &area) == PIXMAN_REGION_OUT) {
+		return;
+	}
+	pixman_region32_t covered;
+	pixman_region32_init(&covered);
+	fx_node_opaque(node, x, y, &covered);
+	pixman_region32_intersect(&covered, &covered, &node->WLR_PRIVATE.visible);
+	if (pixman_region32_not_empty(&covered)) {
+		fx_view_covered(view, &seen, &covered);
+		pixman_region32_subtract(open, open, &covered);
+	}
+	pixman_region32_fini(&covered);
+}
+
+void fx_view_open(const struct fx_view *view, const struct wlr_scene *scene,
+		  pixman_region32_t *region) {
+	if (floorf(view->scale) == view->scale) { /* nothing is rounded */
+		pixman_region32_t rest;
+		pixman_region32_init(&rest);
+		fx_view_rest(view, &rest);
+		pixman_region32_intersect(region, region, &rest);
+		pixman_region32_fini(&rest);
+		return;
+	}
+	pixman_region32_t near;
+	pixman_region32_init(&near);
+	pixman_region32_copy(&near, region);
+	fx_view_layout(view, &near);
+	take_covered(view, (struct wlr_scene_node *)&scene->tree.node, 0, 0,
+		     pixman_region32_extents(&near), region);
+	pixman_region32_fini(&near);
 }
 
 /* --- input */

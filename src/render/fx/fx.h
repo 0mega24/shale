@@ -48,6 +48,18 @@ void fx_view_region(const struct fx_view *view, pixman_region32_t *region);
 void fx_view_layout(const struct fx_view *view, pixman_region32_t *region);
 /* Its box in the layout, as wlroots makes it: what lies outside is not drawn. */
 struct wlr_box fx_view_logical(const struct fx_view *view);
+struct seen_place {
+	struct wlr_box place; /* in the layout */
+	struct wlr_box box;   /* on the screen, as it is drawn */
+};
+/* From what a node hides in the layout to the pixels that it covers for sure: rounded to the
+ * inside. All else in this file goes to the outside, so what is drawn and what is cleared can
+ * overlap, and leave nothing between them. */
+void fx_view_covered(const struct fx_view *view, const struct seen_place *seen,
+		     pixman_region32_t *region);
+/* Leaves of the region the pixels that no opaque node covers, and that the scene may not clear. */
+void fx_view_open(const struct fx_view *view, const struct wlr_scene *scene,
+		  pixman_region32_t *region);
 /* The last row and column of a screen that the scale does not divide, where no wallpaper ends. */
 void fx_view_rest(const struct fx_view *view, pixman_region32_t *region);
 
@@ -60,6 +72,7 @@ bool fx_buffer_is_empty(const struct wlr_scene_buffer *buffer);
 
 /* --- handover.c */
 extern bool fx_handover_holds;
+extern bool fx_damage_holds; /* fx_frame_damage is right */
 void fx_rect_register(struct fx_rect *fx);
 void fx_rect_unregister(struct fx_rect *fx);
 /* Gives wlroots the color that brings the rectangle to our pass, and damages it. */
@@ -82,6 +95,9 @@ void fx_handover_give_up(void);
 void fx_handover_forget_check(void);
 /* The pass that notes for the check what it gets, or NULL. */
 struct wlr_render_pass *fx_handover_pass(void);
+/* What the scene is about to draw into this buffer. */
+void fx_frame_damage(const struct wlr_damage_ring *ring, const struct wlr_buffer *buffer,
+		     pixman_region32_t *damage);
 /* What an opaque window hides in this region (of the layout) is drawn in the next frame too. */
 void fx_show_hidden(struct wlr_scene_node *node, const pixman_region32_t *region);
 /* And this node, if it is black. */
@@ -178,7 +194,8 @@ struct fx_output {
 	struct fx_texture levels[FX_MAX_PASSES];
 	struct wl_array nodes; /* struct seen_node: the last frame, from the bottom */
 	bool drawing;
-	pixman_region32_t sampled; /* what this frame draws because a blur looks at it */
+	pixman_region32_t damage;  /* what this frame draws */
+	pixman_region32_t sampled; /* what of it because a blur looks at it */
 
 	bool picture;		   /* for fx_scene_output_build_picture */
 	struct wlr_buffer *buffer; /* a picture: the last one, only to compare */

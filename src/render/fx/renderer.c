@@ -65,7 +65,8 @@ static void add_plain_rect(struct fx_pass *pass, const struct wlr_render_rect_op
 	pixman_region32_t clip, rest;
 	pixman_region32_init(&clip);
 	pixman_region32_init(&rest);
-	fx_view_rest(&pass->output->view, &rest); /* each frame draws it again */
+	fx_view_rest(&pass->output->view, &rest);
+	pixman_region32_intersect(&rest, &rest, &pass->output->damage);
 	pixman_region32_union(&clip, options->clip, &rest);
 	whole.box = (struct wlr_box){0, 0, pass->buffer->width, pass->buffer->height};
 	whole.clip = &clip;
@@ -171,11 +172,20 @@ static struct wlr_render_pass *begin_pass(struct wlr_renderer *base, struct wlr_
 	pass->output = fx_current;
 	fx_textures_collect();
 	if (pass->output != NULL) {
-		/* The scene leaves out the background where an opaque window hides it. */
+		/* The scene does it too, but not under the edges of what is opaque, nor where a
+		 * blur looks at what an opaque window hides. */
+		struct fx_output *output = pass->output;
+		if (fx_damage_holds) {
+			fx_frame_damage(&output->scene_output->damage_ring, target,
+					&output->damage);
+		} else {
+			pixman_region32_copy(&output->damage, &output->sampled);
+		}
 		pixman_region32_t open;
 		pixman_region32_init(&open);
-		fx_view_rest(&pass->output->view, &open);
-		pixman_region32_union(&open, &open, &pass->output->sampled);
+		pixman_region32_copy(&open, &output->damage);
+		fx_view_open(&output->view, output->scene_output->scene, &open);
+		pixman_region32_union(&open, &open, &output->sampled);
 		if (pixman_region32_not_empty(&open)) {
 			wlr_render_pass_add_rect(inner,
 						 &(struct wlr_render_rect_options){

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""No pixel of what was there before stays on a monitor, at any scale (shale-qmib). After a switch the memory of the
+monitor is bit for bit that of the same windows drawn into a new buffer, also when a client draws the same again, and
+around a small fullscreen window."""
+import itertools
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from stage import Stage  # noqa: E402
+
+LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
+SCALES = '0.75', '1', '1.1', '1.25', '1.333', '1.5', '1.75', '2'
+WIDTH, HEIGHT = 1280, 720
+ROUNDS = 3  # a monitor has more than one buffer
+CONFIG = f'''config{{["animation.profile"] = "none", normal_border_color = "#a0a0a0", focused_border_color = "#a0a0a0"}}
+workspace("new", {{"{LEFT}"}}) workspace("old", {{"{LEFT}"}}) workspace("small", {{"{LEFT}"}}) workspace("beside", {{"{RIGHT}"}})
+rule("p", {{state = "fullscreen"}}) rule("s", {{state = "fullscreen"}})
+'''
+
+
+class Glass(Stage):
+    def __init__(self, *args, **env):
+        super().__init__(*args, **env)
+        self.watch_glass()
+
+    def glass(self):
+        """What the monitor shows, without the unused byte of each pixel."""
+        while True:
+            path, *numbers = (self.path/LEFT).read_text().split()
+            offset, stride, width, height = map(int, numbers)
+            try:
+                with open(path, 'rb') as memory:
+                    data = bytearray(os.pread(memory.fileno(), stride * height, offset))
+            except OSError:  # there is a new one
+                continue
+            assert (stride, len(data)) == (width * 4, stride * height)
+            data[3::4] = bytes(width * height)
+            return width, bytes(data)
+
+    def soon(self, right):
+        """right() within a second. A frame takes some ms."""
+        end = time.monotonic() + 1
+        while not (is_right := right()) and time.monotonic() < end:
+            self.settle()
+        return is_right
+
+    def new_buffers(self):
+        """The same picture, drawn into memory that has nothing."""
+        for height in HEIGHT + 8, HEIGHT:
+            self.ipc('monitor', LEFT, '--mode', f'{WIDTH}x{height}')
+        assert self.soon(lambda: len(self.glass()[1]) == WIDTH * HEIGHT * 4), 'the monitor does not get its size back'
+        self.still()
+        return self.glass()
+
+
+def differ(a, b):
+    """How many pixels, the box around them and the first one."""
+    width = a[0]
+    at = [i // 4 for i in range(0, len(a[1]), 4) if a[1][i:i + 4] != b[1][i:i + 4]]
+    if not at:
+        return 'nothing differs now'
+    xs, ys = [i % width for i in at], [i // width for i in at]
+    first = at[0] * 4
+    return (f'{len(at)} pixels in {min(xs)},{min(ys)} to {max(xs)},{max(ys)}, the first {a[1][first:first + 3][::-1].hex()} '
+            f'and not {b[1][first:first + 3][::-1].hex()}')
+
+
+def compare(stage, workspace, window, what):
+    """The faults of this workspace after a switch from another one, and after its window has drawn the same again."""
+    stage.ipc('workspace', '-a', workspace)
+    whole = stage.new_buffers()
+    for _ in range(ROUNDS):
+        stage.ipc('workspace', '-a', 'old')
+        assert stage.soon(lambda: stage.glass() != whole), 'the other workspace does not show'
+        stage.settle()
+        stage.ipc('workspace', '-a', workspace)
+        if not stage.soon(lambda: stage.glass() == whole):
+            yield f'{what}, after a switch: ' + differ(stage.glass(), whole)
+            break
+    for _ in range(ROUNDS):
+        stage.named[window]('draw', window)
+        stage.wait(lambda: stage.named[window].take(f'frame {window}'), 'the frame')
+    if not stage.soon(lambda: stage.glass() == whole):
+        yield f'{what}, drawn again: ' + differ(stage.glass(), whole)
+
+
+def main(scales):
+    wrong = []
+    with Glass(CONFIG) as stage:
+        stage.ipc('monitor', LEFT, '-f')
+        for workspace, windows in ('new', 'ab'), ('small', 's'), ('old', 'p'):
+            stage.ipc('workspace', '-a', workspace)
+            for window in windows:
+                stage.open(window, fixed=window == 's')
+        stage.named['p']('blink', 'p')  # else it can look like the others
+        for scale, turn in itertools.product(scales, ('normal', '90')):
+            stage.ipc('monitor', LEFT, '--scale', scale, '--transform', turn)
+            wrong += compare(stage, 'small', 's', f'scale {scale}, {turn}, black around a small window')
+            for corner, (border, gap) in itertools.product((0, 5, 13), ((0, 1), (1, 1), (2, 0))):
+                for key, value in ('corner.radius', corner), ('border_width', border), ('window_gap', gap):
+                    stage.ipc('config', key, str(value))
+                wrong += compare(stage, 'new', 'a', f'scale {scale}, {turn}, corner {corner}, border {border}, gap {gap}')
+    assert not wrong, '\n'.join(['old pixels stay:', *wrong])
+
+
+main(sys.argv[1].split(',') if len(sys.argv) > 1 else SCALES)
