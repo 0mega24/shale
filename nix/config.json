@@ -155,6 +155,16 @@
    "help": "Unfocused dim strength, clamped to 0\u20131"
   },
   {
+   "key": "dim_inactive.fade_ms",
+   "type": "int",
+   "default": "0",
+   "help": "How long the dimming takes to change, for example when the focus goes, 0 to 10000; `0`: at once",
+   "range": [
+    0.0,
+    10000.0
+   ]
+  },
+  {
    "key": "dim_inactive.unfocused_color",
    "type": "color",
    "default": "#000000FF",
@@ -778,7 +788,7 @@
    "key": "shadow.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Enable window shadows"
+   "help": "Enable window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can lie over the next one"
   },
   {
    "key": "shadow.offset_x",

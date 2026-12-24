@@ -702,6 +702,7 @@ to no action.
 | `shadow.offset_y` | integer px | `0` | Vertical shadow offset |
 | `shadow.color` | color | `#0000007F` | Shadow color and alpha |
 | `dim_inactive.default` | number | `0.0` | Unfocused dim strength, clamped to 0–1 |
+| `dim_inactive.fade_ms` | integer ms | `0` | How long the dimming takes to change, for example when the focus goes, 0 to 10000; `0`: at once |
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |

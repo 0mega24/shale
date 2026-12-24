@@ -153,7 +153,7 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
-	struct shale_border_paint border_paint;
+	struct shale_border_paint border_paint, dim_paint;
 	struct wl_event_source *close_timeout_timer;
 
 	/* Reconciled from the backdrop before rendering. */

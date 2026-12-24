@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The colors of a window border: what the settings and the rules say, the fade from one paint to
- * the next, and the gradient of the focused window that turns. */
+ * the next, also of the dimming, and the gradient of the focused window that turns. */
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -135,18 +135,24 @@ static struct fx_paint paint_at(struct shale_border_paint *state, uint32_t now) 
 			    : state->to;
 }
 
-struct fx_paint shale_border_fade_to(struct shale_toplevel *toplevel, const struct fx_paint *paint,
-				     bool at_once) {
-	struct shale_border_paint *state = &toplevel->border_paint;
+/* How long a fade takes that starts now. 0: at once, as is the first paint. */
+static int fade_ms(struct shale_toplevel *toplevel, const struct shale_border_paint *state,
+		   const char *key) {
+	shale_id d = shale_toplevel_config_subspace(toplevel);
+	return state->to.count == 0
+		   ? 0
+		   : shale_config_get_int_for_subspace(toplevel->server, d, key, 0);
+}
+
+static struct fx_paint fade_to(struct shale_server *server, struct shale_border_paint *state,
+			       const struct fx_paint *paint, int duration) {
 	uint32_t now = shale_now_msec();
 	struct fx_paint shown = paint_at(state, now);
 	struct fx_paint before = state->to;
 	before.degrees = paint->degrees; /* only colors fade */
 	bool other = !fx_paint_same(&before, paint);
-	int duration = shale_config_get_int_for_subspace(
-	    toplevel->server, shale_toplevel_config_subspace(toplevel), "border.fade_ms", 0);
 	state->to = *paint;
-	if (at_once || shown.count == 0 || duration <= 0 || !fx_rect_is_seen(toplevel->border[0])) {
+	if (duration <= 0) {
 		state->fades = false;
 	} else if (other) {
 		state->fades = !fx_paint_same(&shown, paint);
@@ -154,10 +160,31 @@ struct fx_paint shale_border_fade_to(struct shale_toplevel *toplevel, const stru
 		state->start_ms = now;
 		state->duration_ms = (uint32_t)duration;
 		if (state->fades) {
-			shale_animation_kick(toplevel->server);
+			shale_animation_kick(server);
 		}
 	}
 	return paint_at(state, now);
+}
+
+struct fx_paint shale_border_fade_to(struct shale_toplevel *toplevel, const struct fx_paint *paint,
+				     bool at_once) {
+	struct shale_border_paint *state = &toplevel->border_paint;
+	int duration = at_once ? 0 : fade_ms(toplevel, state, "border.fade_ms");
+	if (duration > 0 && !fx_rect_is_seen(toplevel->border[0])) {
+		duration = 0;
+	}
+	return fade_to(toplevel->server, state, paint, duration);
+}
+
+void shale_dim_fade_to(struct shale_toplevel *toplevel, float color[static 4]) {
+	struct shale_border_paint *state = &toplevel->dim_paint;
+	int x, y;
+	bool is_shown = wlr_scene_node_coords(&toplevel->scene_tree->node, &x, &y);
+	int duration = is_shown ? fade_ms(toplevel, state, "dim_inactive.fade_ms") : 0;
+	struct fx_paint paint = {.count = 1};
+	memcpy(paint.colors[0], color, sizeof(paint.colors[0]));
+	paint = fade_to(toplevel->server, state, &paint, duration);
+	memcpy(color, paint.colors[0], sizeof(paint.colors[0]));
 }
 
 static void show_paint(struct shale_toplevel *toplevel, struct fx_paint paint) {
@@ -165,13 +192,17 @@ static void show_paint(struct shale_toplevel *toplevel, struct fx_paint paint) {
 	fx_rect_set_paint(toplevel->border[0], &paint);
 }
 
-bool shale_border_fade_tick(struct shale_toplevel *toplevel) {
-	if (!toplevel->border_paint.fades || toplevel->border[0] == NULL) {
-		return false;
-	}
+bool shale_toplevel_fade_tick(struct shale_toplevel *toplevel) {
 	/* Not the time of the animation step: the step itself can start a fade, after that time. */
-	show_paint(toplevel, paint_at(&toplevel->border_paint, shale_now_msec()));
-	return toplevel->border_paint.fades;
+	uint32_t now = shale_now_msec();
+	if (toplevel->border_paint.fades && toplevel->border[0] != NULL) {
+		show_paint(toplevel, paint_at(&toplevel->border_paint, now));
+	}
+	if (toplevel->dim_paint.fades && toplevel->dim_overlay != NULL) {
+		struct fx_paint dim = paint_at(&toplevel->dim_paint, now);
+		wlr_scene_rect_set_color(toplevel->dim_overlay, dim.colors[0]);
+	}
+	return toplevel->border_paint.fades || toplevel->dim_paint.fades;
 }
 
 void shale_paint_apply_opacity(struct fx_paint *paint, double opacity) {

@@ -469,7 +469,7 @@ bool shale_animation_tick(struct shale_server *server) {
 	wl_list_for_each_safe(top, top_tmp, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top)) {
 			animation_apply_one(top, ctx.now, &ctx.any_active);
-			ctx.any_active |= shale_border_fade_tick(top);
+			ctx.any_active |= shale_toplevel_fade_tick(top);
 		}
 	}
 	struct shale_layer_surface *layer_surface;

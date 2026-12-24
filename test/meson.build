@@ -434,7 +434,7 @@ if wayland_client.found()
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}
-    foreach part : ['gradient', 'states', 'fade', 'turn', 'battery'] + (bundled ? [] : ['places'])
+    foreach part : ['gradient', 'states', 'fade', 'dim', 'turn', 'battery'] + (bundled ? [] : ['places'])
       contract_tests += {'name': 'border_colors_' + part, 'prog': 'contract/border_colors.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach

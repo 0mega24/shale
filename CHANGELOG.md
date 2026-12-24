@@ -48,6 +48,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so
   on), and turn slowly around the focused window (`border.turn_ms`). All of it is off until it is set.
+- `dim_inactive.fade_ms`: the dimming of a window without the focus comes and goes slowly. Off until it is set.
 - `tilt`: turns the picture of a monitor by up to 5 degrees, for a tube that stands crooked.
 - The plugin `restore` in `contrib/plugins`: after a login the programs of the last session start again, and their windows go to
   their old places.

@@ -252,6 +252,7 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r
 	}
 	float dim_color[4];
 	shale_toplevel_dim_color(toplevel, focused, urgent, dim_color);
+	shale_dim_fade_to(toplevel, dim_color);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
 	fx_rect_place(toplevel->dim_overlay, (struct wlr_box){-bw, -bw, r.width, r.height});
 	wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
