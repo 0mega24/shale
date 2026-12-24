@@ -17,6 +17,7 @@ struct shale_popup {
 	struct wlr_scene_tree *tree;
 
 	struct wlr_box cut; /* what of it can show while its window moves, or empty */
+	bool on_the_way;    /* until its client has answered the last place of that */
 	struct wlr_scene_tree *relative;
 	struct wl_listener relative_destroy;
 	struct wl_listener commit;
@@ -133,14 +134,18 @@ static void set_cut(struct shale_popup *popup, struct wlr_box cut) {
 }
 
 /* At rest a menu can lie over the next monitor. It does not cross that one while its window moves
- * there with a row or a swipe. */
+ * there with a row or a swipe, nor until its client has answered where it comes to rest. */
 static void cut_moving(struct shale_popup *popup, const struct shale_toplevel *toplevel) {
 	struct shale_server *server = popup->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
+	const struct wlr_xdg_surface *base = popup->xdg_popup->base;
 	struct wlr_box cut = {0};
-	if (toplevel->slide.active ||
-	    (shale_subspace_scrolls(server, d) && shale_toplevel_is_tiled(toplevel) &&
-	     shale_toplevel_scale_animating(toplevel))) {
+	bool moves = toplevel->slide.active ||
+		     (shale_subspace_scrolls(server, d) && shale_toplevel_is_tiled(toplevel) &&
+		      shale_toplevel_scale_animating(toplevel));
+	popup->on_the_way = moves || (popup->on_the_way &&
+				      base->current.configure_serial != base->scheduled_serial);
+	if (popup->on_the_way) {
 		cut = shale_monitor_box(server, shale_subspace_monitor(server, d));
 		cut.x -= popup->tree->node.x;
 		cut.y -= popup->tree->node.y;
@@ -176,7 +181,6 @@ bool shale_popups_sync(struct shale_server *s) {
 	bool changed = false;
 	struct shale_popup *popup;
 	wl_list_for_each(popup, &s->popups, link) {
-		changed |= popup_sync_tree(popup);
 		struct wlr_box box;
 		/* Before version 3 a popup gets one size only. */
 		if (wl_resource_get_version(popup->xdg_popup->resource) >= 3 &&
@@ -187,6 +191,7 @@ bool shale_popups_sync(struct shale_server *s) {
 			shale_popup_unconstrain(s, popup->xdg_popup);
 			changed = true;
 		}
+		changed |= popup_sync_tree(popup);
 	}
 	return changed;
 }
