@@ -166,7 +166,6 @@ struct shale_server {
 	struct shale_subspace_line *lines;
 	size_t line_count;
 	uint32_t next_line_key;
-	uint32_t next_monitor_id;
 	uint32_t animation_tick_ms;
 	bool animation_tick_valid;
 	bool animation_tick_any_active;

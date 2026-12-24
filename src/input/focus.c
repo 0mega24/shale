@@ -283,7 +283,7 @@ void shale_refocus(struct shale_server *server) {
 
 void shale_refocus_monitor(struct shale_server *server) {
 	if (shale_monitor_live(server->mon) && shale_placement_focused(server) != server->mon) {
-		shale_core_monitor_focus(&server->model, server->mon->core_monitor);
+		shale_core_monitor_focus(&server->model, server->mon->id);
 	}
 	shale_refocus(server);
 }

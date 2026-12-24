@@ -15,7 +15,7 @@ bool shale_monitor_has_place(const struct shale_monitor *m) {
 
 struct shale_monitor *shale_monitor_next(struct shale_server *server,
 					 const struct shale_monitor *after, bool forward) {
-	shale_id id = after != NULL ? after->core_monitor : 0;
+	shale_id id = after != NULL ? after->id : 0;
 	while ((id = shale_core_monitor_next(&server->model, id, forward)) != 0) {
 		struct shale_monitor *m = shale_placement_monitor(server, id);
 		if (m != NULL && shale_monitor_has_place(m)) {
@@ -27,8 +27,7 @@ struct shale_monitor *shale_monitor_next(struct shale_server *server,
 
 shale_id shale_subspace_next(const struct shale_server *server, const struct shale_monitor *m,
 			     shale_id after, bool forward) {
-	return shale_core_subspace_next_on(&server->model, m != NULL ? m->core_monitor : 0, after,
-					   forward);
+	return shale_core_subspace_next_on(&server->model, m != NULL ? m->id : 0, after, forward);
 }
 
 static void cache_output_identity(struct shale_monitor *m, const struct wlr_output *output) {
@@ -84,7 +83,7 @@ shale_id shale_focused_subspace(struct shale_server *server) {
 }
 
 shale_id shale_monitor_subspace(const struct shale_monitor *m) {
-	return m->server->model.now.monitors[shale_id_row(m->core_monitor)].subspace;
+	return m->server->model.now.monitors[shale_id_row(m->id)].subspace;
 }
 
 void shale_monitor_set_usable(struct shale_monitor *m, struct wlr_box usable) {
@@ -290,7 +289,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL || m->output == NULL) {
 		return false;
 	}
-	shale_core_monitor_focus(&server->model, m->core_monitor);
+	shale_core_monitor_focus(&server->model, m->id);
 	shale_focus_sync(server);
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
@@ -348,7 +347,7 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 /* Also without an output while the console shows another session: that comes back. */
 bool shale_monitor_live(const struct shale_monitor *m) {
 	const struct shale_core_monitor *monitor =
-	    m != NULL ? shale_core_monitor_find(&m->server->model, m->core_monitor) : NULL;
+	    m != NULL ? shale_core_monitor_find(&m->server->model, m->id) : NULL;
 	return monitor != NULL && monitor->connected;
 }
 

@@ -12,6 +12,15 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 The small numbers of the monitors
+
+Last commit with it: b0f369d4.
+Lost: a monitor had the id 2, 3 and so on in the [event stream](stream.md#objects). It has the id of core now, as a
+subspace and a window: 65536, 65537 and so on. As before it stays while shale runs, also when the monitor goes and comes back.
+Use instead: nothing changes for a client that takes the id from the stream. One that has a number in its code takes the
+`connector`, the `name` or the `identity`.
+Names: `next_monitor_id`
+
 ## 2026-12-23 SceneFX
 
 Last commit with it: c7dc0fae.

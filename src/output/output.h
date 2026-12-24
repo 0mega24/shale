@@ -25,7 +25,7 @@ struct shale_spring {
 /* It stays when its output leaves, with its id and its settings. */
 struct shale_monitor {
 	struct shale_server *server;
-	uint32_t id;
+	shale_id id; /* of core */
 	char name[128];
 	char connector[64];
 	char make[64];
@@ -37,8 +37,7 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output; /* NULL: it is away, or the console shows another session */
 
-	shale_id core_monitor; /* of core */
-	struct wl_list known;  /* server->known_monitors */
+	struct wl_list known; /* server->known_monitors */
 };
 
 enum shale_vrr {
