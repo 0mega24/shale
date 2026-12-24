@@ -157,6 +157,7 @@ int shale_lua_call_spawn(lua_State *L) {
 enum guard_kind {
 	GUARD_NEVER, /* waits for a process, or ends shale */
 	GUARD_PATH,  /* a path at 1: only a plain file does not wait */
+	GUARD_NAMED, /* the same, and without a path it does not wait */
 	GUARD_FILE,  /* a file at 1 */
 };
 
@@ -165,10 +166,11 @@ static const struct guard {
 	const char *name;
 	enum guard_kind kind;
 } guards[] = {
-    {"os", "execute", GUARD_NEVER}, {"os", "exit", GUARD_NEVER},  {"io", "popen", GUARD_NEVER},
-    {"io", "read", GUARD_NEVER},    {"io", "open", GUARD_PATH},	  {"io", "lines", GUARD_PATH},
-    {"io", "input", GUARD_PATH},    {"_G", "dofile", GUARD_PATH}, {"_G", "loadfile", GUARD_PATH},
-    {NULL, "read", GUARD_FILE},	    {NULL, "lines", GUARD_FILE},  {NULL, "close", GUARD_FILE},
+    {"os", "execute", GUARD_NEVER}, {"os", "exit", GUARD_NEVER},   {"io", "popen", GUARD_NEVER},
+    {"io", "read", GUARD_NEVER},    {"io", "open", GUARD_PATH},	   {"io", "lines", GUARD_PATH},
+    {"io", "input", GUARD_NAMED},   {"io", "output", GUARD_NAMED}, {"_G", "dofile", GUARD_PATH},
+    {"_G", "loadfile", GUARD_PATH}, {NULL, "read", GUARD_FILE},	   {NULL, "lines", GUARD_FILE},
+    {NULL, "close", GUARD_FILE},
 };
 
 static bool would_block(lua_State *L, enum guard_kind kind) {
@@ -176,9 +178,12 @@ static bool would_block(lua_State *L, enum guard_kind kind) {
 	if (kind == GUARD_NEVER) {
 		return true;
 	}
-	if (kind == GUARD_PATH) {
+	if (kind == GUARD_PATH || kind == GUARD_NAMED) {
 		const char *path = lua_tostring(L, 1);
-		return path == NULL || (stat(path, &st) == 0 && !S_ISREG(st.st_mode));
+		if (path == NULL) {
+			return kind == GUARD_PATH;
+		}
+		return stat(path, &st) == 0 && !S_ISREG(st.st_mode);
 	}
 	FILE **file = (FILE **)luaL_checkudata(L, 1, LUA_FILEHANDLE);
 	return *file != NULL && (fstat(fileno(*file), &st) != 0 || !S_ISREG(st.st_mode));

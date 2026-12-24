@@ -151,6 +151,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A second shale starts also when the first one hangs, and the start and a restart of Xwayland wait at most 5 s for the
   session bus.
 - The programs that shale starts no longer have its log file open.
+- Lua: `io.output` with a pipe is an error in a call, as `io.input` is, and a `dofile` that breaks in a call is in the list of config errors.
 
 ### Security
 

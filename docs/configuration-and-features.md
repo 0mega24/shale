@@ -268,8 +268,8 @@ everything else until it returns. These rules keep a mistake from costing the se
 - **Time:** a call that needs more than 100 ms of processor time ends with an error.
 - **Errors:** an error ends only that call, and the repeat of a held key. The other functions go on. It is in the list of config errors
   (`config.errors` of the [event stream](stream.md)) until the next load.
-- **Waiting:** what waits for a program or a pipe is an error in a call: `os.execute`, `io.popen`, `io.read`, and a file
-  that is no plain file. `os.exit` too. `shale.spawn` starts a program.
+- **Waiting:** what waits for a program or a pipe is an error in a call: `os.execute`, `io.popen`, `io.read`, and to read
+  or write a file that is no plain file. `os.exit` too. `shale.spawn` starts a program.
 - **Loading:** `bind`, `config` and the other calls of the table above, and a first `require` of a module, work only
   while the config loads.
 - **Reading:** `shale.get` has the windows, monitors and workspaces. The tree, the input devices and the effects are in
