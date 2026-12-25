@@ -60,11 +60,16 @@ yyjson_mut_val *shale_chain_value(yyjson_mut_doc *doc, struct shale_server *serv
 		yyjson_mut_obj_add_val(doc, entry, "key", chord_text(doc, b, depth));
 		if (!last) {
 			yyjson_mut_obj_add_null(doc, entry, "command");
+			yyjson_mut_obj_add_null(doc, entry, "label");
 			continue;
 		}
 		char command[SHALE_BINDING_COMMAND_SIZE];
 		shale_binding_command_text(b, command);
 		yyjson_mut_obj_add_val(doc, entry, "command", shale_text_value(doc, command));
+		yyjson_mut_obj_add_val(doc, entry, "label",
+				       b->options.label[0] != '\0'
+					   ? shale_text_value(doc, b->options.label)
+					   : yyjson_mut_null(doc));
 	}
 	return chord;
 }

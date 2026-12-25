@@ -102,8 +102,11 @@ let
     inherit command;
   });
 
+  label = optional types.str "What it does, for a panel that shows the keys, such as `Terminal`.";
+
   bind = fields {
     inherit (action) command lua;
+    inherit label;
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
@@ -313,7 +316,7 @@ in
     binds = set (orCommand bind) {
       "super+Return" = "ghostty";
     } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
-    gestures = set (orCommand (fields action)) {
+    gestures = set (orCommand (fields (action // { inherit label; }))) {
       "swipe:3:left" = "shalec subspace -f next";
     } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
     hooks = list hook [

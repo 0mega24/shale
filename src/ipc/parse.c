@@ -756,13 +756,28 @@ static bool parse_config(struct words *in, struct ipc_command *cmd) {
 	return count_left(in) == 0 || fail(in, "unexpected trailing arguments to config");
 }
 
-/* [--repeat-delay MS] [--repeat-interval MS] */
-static bool read_repeat(struct words *in, struct ipc_wm_command *out) {
-	out->repeat_delay_ms = -1;
-	out->repeat_interval_ms = -1;
+static bool read_label(struct words *in, char *label, size_t size) {
+	const char *text = in->argv[in->next + 1];
+	if (text[0] == '\0' || strlen(text) >= size) {
+		return fail(in, "--label takes a text of 1 to %zu bytes", size - 1);
+	}
+	snprintf(label, size, "%s", text);
+	in->next += 2;
+	return true;
+}
+
+/* [--label TEXT] [--repeat-delay MS] [--repeat-interval MS] */
+static bool read_bind_options(struct words *in, struct shale_bind_options *out) {
+	*out = SHALE_BIND_OPTIONS_NONE;
 	while (count_left(in) > 1 && strcmp(in->argv[in->next], "--") != 0) {
 		const char *flag = in->argv[in->next];
 		int *field;
+		if (strcmp(flag, "--label") == 0) {
+			if (!read_label(in, out->label, sizeof(out->label))) {
+				return false;
+			}
+			continue;
+		}
 		if (strcmp(flag, "--repeat-delay") == 0) {
 			field = &out->repeat_delay_ms;
 		} else if (strcmp(flag, "--repeat-interval") == 0) {
@@ -785,12 +800,13 @@ static bool read_repeat(struct words *in, struct ipc_wm_command *out) {
 
 static bool read_bind(struct words *in, struct ipc_wm_command *out) {
 	static const char usage[] =
-	    "--bind requires COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...";
+	    "--bind requires COMBO [--label TEXT] [--repeat-delay MS] [--repeat-interval MS] "
+	    "-- CMD...";
 	if (count_left(in) < 3) {
 		return fail(in, "%s", usage);
 	}
 	if (!copy_word(in, in->argv[in->next++], out->combo, sizeof(out->combo)) ||
-	    !read_repeat(in, out)) {
+	    !read_bind_options(in, &out->options)) {
 		return false;
 	}
 	if (count_left(in) < 2 || strcmp(in->argv[in->next++], "--") != 0) {

@@ -167,7 +167,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `lock_program` | The program that locked: `none` without a lock, `running`, or `gone`. With `gone` it died, the monitors stay covered, and only a new lock program can unlock. A [hook](lua.md#hooks) can start one |
 | `xwayland_hangs` | how many times shale ended an Xwayland that hung, with all X11 programs. Say so when it goes up |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
-| `chain` | a [chain or a table](ipc.md#wm--shale-itself) that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
+| `chain` | a [chain or a table](ipc.md#wm--shale-itself) that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command","label"}`. `command` is as in `wm --binds`, and `null` when more keys follow. `label` is what the bind says that it does, or `null` |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
 
 | Card | A window in the open [Overview](ipc.md#overview--all-windows-at-a-glance). Its `id` is that of the window |

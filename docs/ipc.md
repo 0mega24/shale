@@ -244,11 +244,12 @@ one for its type, then the global one; the device does not have to be connected.
 | Flag | Args | Description |
 |---|---|---|
 | `-q`, `--quit` | | end the session |
-| `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
+| `--bind` | `COMBO [--label TEXT] [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
+| `--label` | `TEXT` | with `--bind`: what the bind does, in 1 to 127 bytes for people, such as `Terminal`. A panel that helps with the keys shows it |
 | `--repeat-delay` | `MS` | with `--bind`: the time before its first repeat; `0` turns the repeat off |
 | `--repeat-interval` | `MS` | with `--bind`: the time between two repeats |
 | `--unbind` | `COMBO` | remove a bind |
-| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a repeat of its own has `repeat_delay_ms` and `repeat_interval_ms` too |
+| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a label has `label`, and one with a repeat of its own `repeat_delay_ms` and `repeat_interval_ms` too |
 
 **A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
 the key has done its work before the next one. The output is dropped and an error is in the log. With anything in it for a

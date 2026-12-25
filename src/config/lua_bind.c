@@ -34,15 +34,26 @@ void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pen
 	}
 }
 
-/* Reads bind()'s options table at index 3. A field left out stays -1 and inherits the global
- * value when the key fires; repeats=false wins over the timing fields. A bad option is skipped:
- * its field keeps the live value, and the key still works. */
-static void bind_options(lua_State *L, struct lua_pending_bind *b) {
+/* The text of the option at the top of the stack, or false for anything that is no label. */
+static bool read_label(lua_State *L, char *label, size_t size) {
+	size_t length = 0;
+	const char *text = lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : "";
+	if (length == 0 || length >= size || strlen(text) != length) {
+		return false;
+	}
+	memcpy(label, text, length + 1);
+	return true;
+}
+
+/* Reads the options table of bind() or gesture() at index 3. A field left out stays -1 and inherits
+ * the global value when the key fires; repeats=false wins over the timing fields. A bad option is
+ * skipped: its field keeps the live value, and the key still works. */
+static void bind_options(lua_State *L, struct lua_pending_bind *b, const char *caller) {
 	if (lua_isnoneornil(L, 3)) {
 		return;
 	}
 	if (lua_type(L, 3) != LUA_TTABLE) {
-		shale_lua_item_error(L, "bind() options must be a table");
+		shale_lua_item_error(L, "%s() options must be a table", caller);
 		return;
 	}
 	const struct lua_pending_bind *live =
@@ -53,33 +64,45 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 		const char *key = shale_lua_key_name(L, -2);
 		lua_Number n = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : -1;
 		bool is_ms = n >= 0 && n <= INT_MAX && n == floor(n);
-		if (strcmp(key, "repeats") == 0) {
+		if (strcmp(key, "label") == 0) {
+			if (!read_label(L, b->options.label, sizeof(b->options.label))) {
+				shale_lua_item_error(
+				    L, "%s() option 'label' must be a text of 1 to %d bytes",
+				    caller, (int)sizeof(b->options.label) - 1);
+				SHALE_STR_COPY(b->options.label,
+					       live != NULL ? live->options.label : "");
+			}
+		} else if (strcmp(caller, "gesture") == 0) { /* it is not held */
+			shale_lua_item_error(L, "gesture() has no option '%s'", key);
+		} else if (strcmp(key, "repeats") == 0) {
 			if (lua_type(L, -1) == LUA_TBOOLEAN) {
 				disable = !lua_toboolean(L, -1);
 			} else {
 				shale_lua_item_error(L,
 						     "bind() option 'repeats' must be a boolean");
-				disable = live != NULL && live->repeat_delay_ms == 0;
+				disable = live != NULL && live->options.repeat_delay_ms == 0;
 			}
 		} else if (strcmp(key, "repeat_delay_ms") == 0 && is_ms) {
-			b->repeat_delay_ms = (int)n;
+			b->options.repeat_delay_ms = (int)n;
 		} else if (strcmp(key, "repeat_interval_ms") == 0 && is_ms) {
-			b->repeat_interval_ms = (int)n;
+			b->options.repeat_interval_ms = (int)n;
 		} else if (strcmp(key, "repeat_delay_ms") == 0) {
 			shale_lua_item_error(
 			    L, "bind() option '%s' must be an integer of 0 or more", key);
-			b->repeat_delay_ms = live != NULL ? live->repeat_delay_ms : -1;
+			b->options.repeat_delay_ms =
+			    live != NULL ? live->options.repeat_delay_ms : -1;
 		} else if (strcmp(key, "repeat_interval_ms") == 0) {
 			shale_lua_item_error(
 			    L, "bind() option '%s' must be an integer of 0 or more", key);
-			b->repeat_interval_ms = live != NULL ? live->repeat_interval_ms : -1;
+			b->options.repeat_interval_ms =
+			    live != NULL ? live->options.repeat_interval_ms : -1;
 		} else {
 			shale_lua_item_error(L, "bind() has no option '%s'", key);
 		}
 		lua_pop(L, 1);
 	}
 	if (disable) {
-		b->repeat_delay_ms = 0;
+		b->options.repeat_delay_ms = 0;
 	}
 }
 
@@ -101,7 +124,7 @@ static void bind_function(lua_State *L, struct lua_pending_bind *b) {
 	b->function = luaL_ref(L, LUA_REGISTRYINDEX);
 }
 
-int shale_lua_call_bind(lua_State *L) {
+static int stage_bind(lua_State *L, const char *caller) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	const char *combo = luaL_checkstring(L, 1);
 	bool function = lua_isfunction(L, 2);
@@ -114,8 +137,8 @@ int shale_lua_call_bind(lua_State *L) {
 		return luaL_error(L, "bind('%s'): %s", combo, err);
 	}
 
-	struct lua_pending_bind b = {.repeat_delay_ms = -1, .repeat_interval_ms = -1};
-	bind_options(L, &b);
+	struct lua_pending_bind b = {.options = SHALE_BIND_OPTIONS_NONE};
+	bind_options(L, &b, caller);
 	STAGE_STR(L, b.combo, combo, "bind combo");
 	if (function) {
 		bind_function(L, &b);
@@ -129,6 +152,8 @@ int shale_lua_call_bind(lua_State *L) {
 	return 0;
 }
 
+int shale_lua_call_bind(lua_State *L) { return stage_bind(L, "bind"); }
+
 /* gesture("swipe:3:left", command or function): a bind with the name of a gesture for its keys. */
 int shale_lua_call_gesture(lua_State *L) {
 	const char *name = luaL_checkstring(L, 1);
@@ -139,8 +164,7 @@ int shale_lua_call_gesture(lua_State *L) {
 		    "fingers) or pinch:2:in (or out; 2 to 5)",
 		    name);
 	}
-	lua_settop(L, 2);
-	return shale_lua_call_bind(L);
+	return stage_bind(L, "gesture");
 }
 
 void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern) {

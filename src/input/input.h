@@ -40,6 +40,15 @@ struct shale_chord {
 	unsigned int flags; /* enum shale_chord_flag bitmask */
 };
 
+/* What bind() takes in its table and wm --bind as flags. */
+struct shale_bind_options {
+	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
+	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
+	char label[128];	/* for people, or empty */
+};
+#define SHALE_BIND_OPTIONS_NONE                                                                    \
+	((struct shale_bind_options){.repeat_delay_ms = -1, .repeat_interval_ms = -1})
+
 /* One already brace-expanded binding (Lua's bind() stages one entry per call
  * directly). */
 struct shale_binding {
@@ -50,9 +59,8 @@ struct shale_binding {
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
 	bool from_lua;
-	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
-	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
-	int lua_function;	/* what bind() got in place of a command, or 0 */
+	struct shale_bind_options options;
+	int lua_function; /* what bind() got in place of a command, or 0 */
 	struct wl_list link;
 };
 

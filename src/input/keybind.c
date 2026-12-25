@@ -278,8 +278,8 @@ static int repeat_timer_cb(void *data) {
 		return 0;
 	}
 	struct shale_binding *b = binds->repeat_binding;
-	int interval = b->repeat_interval_ms >= 0
-			   ? b->repeat_interval_ms
+	int interval = b->options.repeat_interval_ms >= 0
+			   ? b->options.repeat_interval_ms
 			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (interval > 0) {
 		wl_event_source_timer_update(binds->repeat_timer, interval);
@@ -292,11 +292,11 @@ static int repeat_timer_cb(void *data) {
 
 static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 	/* -1 inherits the global value, read when the key fires. */
-	int delay = b->repeat_delay_ms >= 0
-			? b->repeat_delay_ms
+	int delay = b->options.repeat_delay_ms >= 0
+			? b->options.repeat_delay_ms
 			: shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
-	int interval = b->repeat_interval_ms >= 0
-			   ? b->repeat_interval_ms
+	int interval = b->options.repeat_interval_ms >= 0
+			   ? b->options.repeat_interval_ms
 			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
 		stop_repeat(&server->binds);
@@ -436,8 +436,7 @@ static bool bindings_add(struct shale_server *server, const char *combo, char **
 		snprintf(b->command_argv[i], sizeof(b->command_argv[i]), "%s", argv[i]);
 	}
 	b->from_lua = from_lua;
-	b->repeat_delay_ms = -1;
-	b->repeat_interval_ms = -1;
+	b->options = SHALE_BIND_OPTIONS_NONE;
 
 	wl_list_insert(server->binds.bindings.prev, &b->link);
 	return true;
@@ -539,11 +538,16 @@ char *shale_bindings_list(struct shale_server *server) {
 		json_escape_append(&sb, b->combo);
 		sb_append(&sb, ",\"command\":");
 		json_escape_append(&sb, command);
-		if (b->repeat_delay_ms >= 0) {
-			sb_appendf(&sb, ",\"repeat_delay_ms\":%d", b->repeat_delay_ms);
+		if (b->options.label[0] != '\0') {
+			sb_append(&sb, ",\"label\":");
+			json_escape_append(&sb, b->options.label);
 		}
-		if (b->repeat_interval_ms >= 0) {
-			sb_appendf(&sb, ",\"repeat_interval_ms\":%d", b->repeat_interval_ms);
+		if (b->options.repeat_delay_ms >= 0) {
+			sb_appendf(&sb, ",\"repeat_delay_ms\":%d", b->options.repeat_delay_ms);
+		}
+		if (b->options.repeat_interval_ms >= 0) {
+			sb_appendf(&sb, ",\"repeat_interval_ms\":%d",
+				   b->options.repeat_interval_ms);
 		}
 		sb_append(&sb, "}");
 	}

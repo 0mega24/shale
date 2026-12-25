@@ -355,8 +355,7 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 
 /* Two functions count as the same: Lua can not compare those of two loads. */
 static bool same_bind(const struct lua_pending_bind *old, const struct lua_pending_bind *b) {
-	if (old == NULL || old->repeat_delay_ms != b->repeat_delay_ms ||
-	    old->repeat_interval_ms != b->repeat_interval_ms) {
+	if (old == NULL || memcmp(&old->options, &b->options, sizeof(b->options)) != 0) {
 		return false;
 	}
 	if (old->function != 0 || b->function != 0) {
@@ -404,8 +403,7 @@ static void apply_binds(struct shale_lua_pending *pending) {
 		}
 		live = shale_bindings_find(server, b->combo);
 		take_function(live, b);
-		live->repeat_delay_ms = b->repeat_delay_ms;
-		live->repeat_interval_ms = b->repeat_interval_ms;
+		live->options = b->options;
 	}
 }
 

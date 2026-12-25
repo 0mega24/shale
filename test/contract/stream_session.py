@@ -13,7 +13,7 @@ from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 CONFIG = '''config("bindings.chain_timeout_ms", 600000)
-bind("super+w;h", "true left")
+bind("super+w;h", "true left", {label = "To the \\"left\\""})
 bind("super+w;@l", "true right")
 bind("super+w;r;s", "true small")
 bind("super+w;r;b", "true big")
@@ -22,9 +22,12 @@ bind("super+m:x", "true again")
 KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'shift': 42, 'x': 45, 'm': 50}
 
 
+LABELS = {'true left': 'To the "left"'}  # the others have none
+
+
 def next_keys(*keys):
     """A command as in `wm --binds`: a string of the config runs in a shell."""
-    return [{'key': key, 'command': command and f'/bin/sh -c {command}'} for key, command in keys]
+    return [{'key': key, 'command': command and f'/bin/sh -c {command}', 'label': LABELS.get(command)} for key, command in keys]
 
 
 FIRST = {'keys': ['super+w'], 'next': next_keys(('h', 'true left'), ('@l', 'true right'), ('r', None))}
@@ -39,8 +42,8 @@ CHORDS = [
     ('super+m', TABLE), ('shift', TABLE), ('x', TABLE), ('shift', TABLE), ('escape', None),
     # A bind that goes ends the chord that could still reach it: its memory is gone.
     ('super+w', FIRST), ('wm --unbind super+w;h', None),
-    ('super+w', {**FIRST, 'next': FIRST['next'][1:]}), ('wm --bind super+w;@l -- true new', None),
-    ('super+w', {**FIRST, 'next': [*next_keys(('r', None)), {'key': '@l', 'command': 'true new'}]}), ('config bindings.chain_timeout_ms 1', ...),
+    ('super+w', {**FIRST, 'next': FIRST['next'][1:]}), ('wm --bind super+w;@l --label New -- true new', None),
+    ('super+w', {**FIRST, 'next': [*next_keys(('r', None)), {'key': '@l', 'command': 'true new', 'label': 'New'}]}), ('config bindings.chain_timeout_ms 1', ...),
     ('shift', None), ('super+w', None),  # the timeout ends it, and Shift starts the time again
 ]
 
