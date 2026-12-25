@@ -245,12 +245,13 @@ one for its type, then the global one; the device does not have to be connected.
 | Flag | Args | Description |
 |---|---|---|
 | `-q`, `--quit` | | end the session |
-| `--bind` | `COMBO [--label TEXT] [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
+| `--bind` | `COMBO [--label TEXT] [--while-locked] [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
 | `--label` | `TEXT` | with `--bind`: what the bind does, in 1 to 127 bytes for people, such as `Terminal`. A panel that helps with the keys shows it |
+| `--while-locked` | | with `--bind`: the bind runs [while the session is locked](#a-bind-that-works-under-the-lock) too |
 | `--repeat-delay` | `MS` | with `--bind`: the time before its first repeat; `0` turns the repeat off |
 | `--repeat-interval` | `MS` | with `--bind`: the time between two repeats |
 | `--unbind` | `COMBO` | remove a bind |
-| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a label has `label`, and one with a repeat of its own `repeat_delay_ms` and `repeat_interval_ms` too |
+| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a label has `label`, one that runs under a lock `while_locked`, and one with a repeat of its own `repeat_delay_ms` and `repeat_interval_ms` too |
 
 **A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
 the key has done its work before the next one. The output is dropped. A command that can never work, such as one with an unknown flag, is in the errors of
@@ -320,6 +321,23 @@ has the shortcuts, buttons and scrolls work without binds.
 
 A bind fires once for a press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
 repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape in a table and a lock end a repeat.
+
+#### A bind that works under the lock
+
+While the session is locked, the lock program gets every key and no bind runs. A bind with `while_locked = true` runs all the
+same, for the volume, the brightness and the music:
+
+```lua
+bind("XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_SINK@ 5%+", {while_locked = true})
+bind("XF86AudioPlay", "playerctl play-pause", {while_locked = true})
+```
+
+- It is one key with its modifiers, also with `@` or `~`. A chain, a table, a button, a scroll and a gesture are refused.
+  The lid and tablet mode need no mark: their binds always run.
+- The lock program does not get this key, but with `~`. So give no key the mark that a password can have.
+- The lock stays as it is: no window shows, and none gets a key. A window that the command opens is there after the unlock.
+- Whoever stands at the locked machine can run the command. Give the mark to no command that unlocks, shows something private
+  or opens a program.
 
 ### `scratchpad` — windows on call
 

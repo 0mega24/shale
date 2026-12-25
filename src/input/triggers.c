@@ -92,6 +92,8 @@ xkb_keysym_t shale_gesture_from_name(const char *name) {
 
 bool shale_trigger_has_release(xkb_keysym_t sym) { return sym < TRIGGER_SCROLL; }
 
+bool shale_trigger_is_other(xkb_keysym_t sym) { return sym >= TRIGGER_BUTTON; }
+
 bool shale_trigger_is_switch(xkb_keysym_t sym) {
 	return sym >= TRIGGER_LID_OPEN && sym <= TRIGGER_TABLET_ON;
 }

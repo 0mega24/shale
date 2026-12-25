@@ -323,12 +323,20 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	}
 
 	if (server->session_locked) {
-		bool vt_handled = false;
+		bool handled = false, forward = false;
 		for (int i = 0; i < nsyms; i++) {
-			vt_handled |= handle_vt_switch(server, modifiers, released, syms[i]);
+			bool replay = false;
+			handled |= handle_vt_switch(server, modifiers, released, syms[i]) ||
+				   shale_bindings_handle_key(server, modifiers, syms[i], released,
+							     &replay);
+			forward |= replay;
 		}
-		if (!vt_handled && shale_session_lock_surface_allowed(
-				       server, seat->keyboard_state.focused_surface)) {
+		if (handled && !released) {
+			set_key_forwarded(keyboard, event->keycode, false);
+		}
+		if ((released || !handled || forward) &&
+		    shale_session_lock_surface_allowed(server,
+						       seat->keyboard_state.focused_surface)) {
 			forward_key(keyboard, event);
 		}
 		return;

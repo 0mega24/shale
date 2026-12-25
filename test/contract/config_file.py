@@ -35,6 +35,13 @@ bind("super+c", "true", {repeat_delay_ms=-1}) --> bind() option 'repeat_delay_ms
 bind("super+c", "true", {label="Close it"}) config("no.key", 5) --> config: unknown config key 'no.key' ==> c/Close it
 bind("super+c", "true", {label=5}) --> bind() option 'label' must be a text of 1 to 127 bytes ==> c
 bind("super+c", "true", {label=long}) --> bind() option 'label' must be a text of 1 to 127 bytes ==> c
+bind("super+c", "true", {while_locked=true}) config("no.key", 5) --> config: unknown config key 'no.key' ==> c/True
+bind("super+c", "true", {while_locked=1}) --> bind() option 'while_locked' must be a boolean ==> c
+bind("super+c;d", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'super+c;d' ==> c;d
+bind("super+c:d", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'super+c:d' ==> c:d
+bind("super+scroll_up", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'super+scroll_up' ==> scroll_up
+bind("lid_close", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'lid_close' ==> lid_close
+gesture("swipe:3:up", "true", {while_locked=true}) --> gesture() has no option 'while_locked' ==> swipe:3:up
 gesture("swipe:3:up", "true", {label="Up"}) config("no.key", 5) --> config: unknown config key 'no.key' ==> swipe:3:up/Up
 gesture("swipe:3:up", "true", {repeats=false}) --> gesture() has no option 'repeats' ==> swipe:3:up
 pcall(os.exit) config("inner_gap", 4) --> os.exit would end the session ==> inner_gap=4

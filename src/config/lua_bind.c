@@ -74,6 +74,22 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b, const char *c
 			}
 		} else if (strcmp(caller, "gesture") == 0) { /* it is not held */
 			shale_lua_item_error(L, "gesture() has no option '%s'", key);
+		} else if (strcmp(key, "while_locked") == 0) {
+			b->options.while_locked = lua_toboolean(L, -1) != 0;
+			const char *combo = lua_tostring(L, 1);
+			if (lua_type(L, -1) != LUA_TBOOLEAN) {
+				shale_lua_item_error(
+				    L, "bind() option 'while_locked' must be a boolean");
+				b->options.while_locked =
+				    live != NULL && live->options.while_locked;
+			} else if (b->options.while_locked &&
+				   !shale_binding_can_run_locked(combo)) {
+				shale_lua_item_error(L,
+						     "bind() option 'while_locked' is for one key "
+						     "with its modifiers, not for '%s'",
+						     combo);
+				b->options.while_locked = false;
+			}
 		} else if (strcmp(key, "repeats") == 0) {
 			if (lua_type(L, -1) == LUA_TBOOLEAN) {
 				disable = !lua_toboolean(L, -1);

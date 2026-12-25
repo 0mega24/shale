@@ -107,6 +107,7 @@ let
   bind = fields {
     inherit (action) command lua;
     inherit label;
+    while_locked = optional types.bool "Whether it runs while the session is locked too. Only for one key with its modifiers.";
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";

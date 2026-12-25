@@ -261,6 +261,55 @@ def focus_behind():
         assert not wrong, '\n' + '\n'.join(wrong)
 
 
+def marked():
+    """Under a lock only the binds run that say so, each as on the open session. The lock program gets every other key."""
+    count = 'function() n = (n or 0) + 1; shale.run("config", "outer_gap", n) end'
+    f5, f6, f7, f8, f9, f10 = range(63, 69)
+    with Stage('\n'.join(f'bind("{keys}", {count}, {{{options}}})' for keys, options in (
+            ('F5', 'while_locked = true'), ('F6', ''), ('shift+F7', 'while_locked = true'), ('~F8', 'while_locked = true'),
+            ('@F9', 'while_locked = true'), ('F10', 'while_locked = true, repeat_delay_ms = 30, repeat_interval_ms = 30'),
+            ('F11;F5', '')))) as stage:
+        stage.open('a')
+
+        def total():
+            return int(stage.ipc('config', 'outer_gap'))
+
+        def tap(code):
+            before = total()
+            stage.key(code)
+            return total() - before
+        assert [tap(code) for code in (f5, f6, f8, f9)] == [1, 1, 1, 1]
+        locker = lock(stage)
+        for state in 'locked', 'the lock program is gone', 'locked again':
+            stage.forget()
+            assert [tap(code) for code in (f5, f8, f9)] == [1, 1, 1], state
+            assert [tap(code) for code in (f6, f7, KEY_A)] == [0, 0, 0], f'{state}: a bind without the mark runs'
+            assert [tap(code) for code in (87, f5)] == [0, 1], f'{state}: a chain'
+            stage.hand('modifiers', '1')
+            assert tap(f7) == 1, state
+            stage.hand('modifiers', '0')
+            before = total()
+            stage.hand('key', str(f10), '1')
+            stage.wait(lambda: total() > before + 2, 'the repeat')  # noqa: B023
+            stage.hand('key', str(f10), '0')
+            before = total()
+            time.sleep(0.1)
+            assert total() == before, f'{state}: the repeat goes on'
+            stage.expect(state, a='')
+            if state == 'the lock program is gone':
+                locker = lock(stage)
+                continue
+            locker('sync')
+            got = [event for event in locker.events if event.startswith('key')]
+            want = [f'key HEADLESS-1 {code} {down}' for code in (f8, f6, f7, KEY_A, 87) for down in (1, 0)]
+            assert got == want, f'{state}: the lock program got {got}'
+            if state == 'locked':
+                locker.kill()
+                stage.wait(lambda: stage.state().session['lock_program'] == 'gone', 'the end of the lock program')
+        locker('unlock')
+        locker.kill()
+
+
 def asleep():
     """The monitors go to sleep before the frame with the cover shows, as with `swaylock & wlopm --off`: then no window shows
     either."""
@@ -455,6 +504,7 @@ def main():
         lock(stage)  # and shale ends while it is locked
     focus_behind()
     asleep()
+    marked()
 
 
 # All that a pen and its pad can do, at 128 72 and 256 72, and what a client hears of it

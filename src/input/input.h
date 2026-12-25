@@ -44,6 +44,7 @@ struct shale_chord {
 struct shale_bind_options {
 	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
 	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
+	bool while_locked;	/* it runs under a lock too */
 	char label[128];	/* for people, or empty */
 };
 #define SHALE_BIND_OPTIONS_NONE                                                                    \
@@ -281,6 +282,8 @@ bool shale_bindings_add(struct shale_server *server, const char *combo, char **a
 			char *err, size_t errlen);
 /* True when combo parses as a binding; else false with the reason in err. */
 bool shale_binding_check(const char *combo, char *err, size_t errlen);
+/* Whether a bind of these keys can have the option while_locked. */
+bool shale_binding_can_run_locked(const char *combo);
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
@@ -487,6 +490,8 @@ bool shale_transient_seats_add_device(struct shale_server *server, struct wlr_se
 xkb_keysym_t shale_trigger_from_name(const char *name);
 bool shale_trigger_has_release(xkb_keysym_t sym);
 bool shale_trigger_is_switch(xkb_keysym_t sym);
+/* A button, a scroll, a switch or a gesture, and no key. */
+bool shale_trigger_is_other(xkb_keysym_t sym);
 /* True when a binding took the event, so no window gets it. */
 bool shale_trigger_button(struct shale_server *server,
 			  const struct wlr_pointer_button_event *event);

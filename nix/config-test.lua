@@ -68,6 +68,9 @@ workspace("2", {
 })
 workspace("1", (each("external", "desk")))
 config_for("desk", "outer_gap", 12)
+bind("XF86AudioPlay", "playerctl play-pause", {
+  ["while_locked"] = true
+})
 bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
   ["label"] = "Lock",

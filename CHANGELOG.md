@@ -97,6 +97,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A window has the `pid` of its process in the event stream, in `shale.get` and in the hooks.
 - `label` for `bind()`, `gesture()` and `wm --bind`: what a key does, in words for people. `wm --binds` and `chain` in the event stream
   have it, so a panel says `Terminal` and not the command.
+- `while_locked` for `bind()` and `--while-locked` for `wm --bind`: a key such as the volume runs its bind while the session is locked.
+  No other bind does, and the lock program gets every other key.
 - The errors of `config` in the event stream, which a shell shows, have also a bind whose command can never work, and a line for
   a monitor or a mirror that a new monitor refuses. Before, they were only in the log.
 - `shalec monitor --awake false` turns a monitor off now, and `shalec monitor all --awake false` all of them. The next input wakes them,

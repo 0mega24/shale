@@ -768,12 +768,17 @@ static bool read_label(struct words *in, char *label, size_t size) {
 	return true;
 }
 
-/* [--label TEXT] [--repeat-delay MS] [--repeat-interval MS] */
+/* [--label TEXT] [--while-locked] [--repeat-delay MS] [--repeat-interval MS] */
 static bool read_bind_options(struct words *in, struct shale_bind_options *out) {
 	*out = SHALE_BIND_OPTIONS_NONE;
 	while (count_left(in) > 1 && strcmp(in->argv[in->next], "--") != 0) {
 		const char *flag = in->argv[in->next];
 		int *field;
+		if (strcmp(flag, "--while-locked") == 0) {
+			out->while_locked = true;
+			in->next++;
+			continue;
+		}
 		if (strcmp(flag, "--label") == 0) {
 			if (!read_label(in, out->label, sizeof(out->label))) {
 				return false;
@@ -802,8 +807,8 @@ static bool read_bind_options(struct words *in, struct shale_bind_options *out) 
 
 static bool read_bind(struct words *in, struct ipc_wm_command *out) {
 	static const char usage[] =
-	    "--bind requires COMBO [--label TEXT] [--repeat-delay MS] [--repeat-interval MS] "
-	    "-- CMD...";
+	    "--bind requires COMBO [--label TEXT] [--while-locked] [--repeat-delay MS] "
+	    "[--repeat-interval MS] -- CMD...";
 	if (count_left(in) < 3) {
 		return fail(in, "%s", usage);
 	}

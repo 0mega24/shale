@@ -118,6 +118,10 @@ let
       }
     ];
     binds = {
+      XF86AudioPlay = {
+        command = "playerctl play-pause";
+        while_locked = true;
+      };
       "super+Return" = "ghostty";
       "super+l" = {
         command = "latticectl lock";

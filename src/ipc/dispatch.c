@@ -653,6 +653,11 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 		for (int i = 0; i < cmd->command_argc; i++) {
 			argv[i] = (char *)cmd->command_argv[i];
 		}
+		if (cmd->options.while_locked && !shale_binding_can_run_locked(cmd->combo)) {
+			return resp_err("--while-locked is for one key with its modifiers, not for "
+					"'%s'",
+					cmd->combo);
+		}
 		char bind_err[256];
 		if (!shale_bindings_add(server, cmd->combo, argv, cmd->command_argc, bind_err,
 					sizeof(bind_err))) {
