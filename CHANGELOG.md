@@ -11,6 +11,11 @@ and fixes to a security boundary are Security.
 
 ## [Unreleased]
 
+## [0.1.0-rc.2] - 2026-12-25
+
+The second version to try. It repairs rows and canvases over several monitors, and helps with the first start. How to install it is in the
+[README](https://github.com/0mega24/shale/blob/v0.1.0-rc.2/README.md#install). What shale can do is in the list of 0.1.0-rc.1 below.
+
 ### Added
 
 - **The first terminal** opens by itself in a session without a config, with the keys to begin with and the way to a config of your own.
@@ -40,6 +45,31 @@ and fixes to a security boundary are Security.
 - A `shalec node` command that is refused no longer ends the maximized state of the window.
 - `shalec` refuses a command without a flag (`node focused`) and one with a word too many (`rule -r all extra`). Before, both did nothing or a part and ended with 0.
 - `node -r` and `node -v` name a node that is not there, and a keyboard setting that makes no keymap is said with its key and value.
+
+### Known bugs
+
+- What you drag out of an X11 program does not arrive in a Wayland window. Copy and paste works.
+- An Xwayland that hangs stops shale for 10 to 12 seconds. Then the X11 programs end, and the rest goes on.
+- After a reset of the GPU a window can be missing or old until its program draws again.
+- On Intel a frame can come one refresh late, some times an hour. On NVIDIA the login form once took 10 seconds to come after a logout.
+  Both were seen with an older version.
+- Without a GPU, recording a window can end shale when its width or height is no multiple of 4, and shale can crash, about once in some
+  thousand starts, when it ends or a monitor goes.
+
+[Known issues](https://github.com/0mega24/shale/blob/v0.1.0-rc.2/docs/known-issues.md) has the details, what helps, and the faults of single programs.
+
+### Not run on real hardware
+
+The tests run on the software renderer, and single features ran on one RTX 5060 with the driver of NVIDIA. Nobody has done this yet:
+
+- Any run on Intel or AMD graphics.
+- A fresh install with a login manager on Arch. The build is tested there and on Debian testing, in containers.
+- A real touchpad, pen or touch panel, and a monitor that shows HDR. The tests pretend them.
+- Suspend, a change of the console, and a replug with real monitors.
+- Screen sharing with OBS, a browser and a video call.
+- A full day of work, and a session with three monitors on NVIDIA.
+
+An issue that says how it went helps, also when all is well.
 
 ## [0.1.0-rc.1] - 2026-12-25
 

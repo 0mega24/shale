@@ -27,7 +27,7 @@
         pkgs:
         pkgs.stdenv.mkDerivation {
           pname = "shale";
-          version = "0.1.0-rc.1";
+          version = "0.1.0-rc.2";
           src = pkgs.lib.cleanSource ./.;
 
           strictDeps = true;

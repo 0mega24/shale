@@ -17,7 +17,7 @@ and control it with `shalec`, whose commands follow bspwm.
 
 ## State
 
-The first release, 0.1.0-rc.1, is one to try. Expect breaking changes before 1.0; the [changelog](CHANGELOG.md) has them, and the
+The newest release, 0.1.0-rc.2, is one to try. Expect breaking changes before 1.0; the [changelog](CHANGELOG.md) has them, and the
 known bugs. An older version, with another renderer, is in daily use. This one is tested on the software renderer and on one RTX 5060
 with the driver of NVIDIA. It has never run on Intel or AMD graphics. Also not checked: a real touchpad, pen and touch panel, a full day
 of work, and a monitor that shows HDR.
@@ -27,7 +27,7 @@ of work, and a monitor that shows HDR.
 Take a [release](https://github.com/0mega24/shale/releases), a tag `vX.Y.Z`. The branch `main` is the development version: it can be broken
 at any time.
 
-On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.1` to your inputs, and to the configuration:
+On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.2` to your inputs, and to the configuration:
 
 ```nix
 {
@@ -41,7 +41,7 @@ On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.1` to your inputs, and to
 On Arch and Debian testing:
 
 ```sh
-git clone --branch v0.1.0-rc.1 https://github.com/0mega24/shale
+git clone --branch v0.1.0-rc.2 https://github.com/0mega24/shale
 cd shale
 scripts/install-deps.sh
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20

@@ -26,7 +26,7 @@ Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) s
 | 8 Old code leaves | Old socket, verbs and words are gone | Done |
 | 9 Features | Each has an option that is off by default | See [the wishes](#what-the-owner-asked-for) |
 | 9a Effects | An effects renderer built for shale, in place of SceneFX | Done, checked on an RTX 5060. Left: Intel and AMD |
-| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit, measurements and docs done. Now: 0.1.0-rc.1, then the hardware checks |
+| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit, measurements and docs done. Now: 0.1.0-rc.2, then the hardware checks |
 
 Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost window or a click in the wrong window.
 
@@ -67,7 +67,7 @@ Each wish has a line here, so that none is lost between plans.
 | Small gaps between Lua, `shalec`, the stream and the rules | In work | shale-t26a.26 |
 | Remote desktop with Sunshine and Moonlight | Waits for the owner | shale-azbh |
 | No gap around a lone window | Done as a plugin. No border there: on hold (owner) | shale-t26a.6 |
-| Public release | In preparation, first 0.1.0-rc.1 | shale-nj1 |
+| Public release | In preparation, now 0.1.0-rc.2 | shale-nj1 |
 
 ## Decision record
 

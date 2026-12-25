@@ -24,7 +24,7 @@ the optional packages: a terminal, a launcher, and what sound, screen sharing an
 On Arch and Debian testing:
 
 ```sh
-git clone --branch v0.1.0-rc.1 https://github.com/0mega24/shale
+git clone --branch v0.1.0-rc.2 https://github.com/0mega24/shale
 cd shale
 scripts/install-deps.sh      # pacman or apt; --dry-run prints the commands
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
@@ -113,7 +113,7 @@ Remove an older `shale` from `/usr/local/bin`, because it comes first on `PATH`.
 Add the flake to your inputs:
 
 ```nix
-inputs.shale.url = "github:0mega24/shale/v0.1.0-rc.1";   # for a newer release change the tag
+inputs.shale.url = "github:0mega24/shale/v0.1.0-rc.2";   # for a newer release change the tag
 ```
 
 A module gets `inputs` as an argument only when `nixosSystem` has the line `specialArgs = { inherit inputs; };`.

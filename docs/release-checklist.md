@@ -26,6 +26,7 @@ Severity is the effect on the user, not the cost of the fix.
 ## Checks
 
 - [ ] In a fresh clone on Arch: `make check-full DEV=`, the only run with the tools of a distribution.
+      Its newer clang-format and shellcheck complain about code that is right for the pinned ones: that is no failure, the rest is.
 - [ ] The [revert gate](testing.md#ci) is green on the commit: its job `verdict`.
 
 ## By hand, on real hardware
