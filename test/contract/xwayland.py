@@ -119,6 +119,7 @@ def life():
         stage.ipc('rule', '-a', 'XStep', 'state=floating')
         steps = Steps(stage, 'map wait move -5000 -5000 wait move -50 100 wait destroy')
         there(stage)
+        assert stage.state().windows[str(stage.windows()['XStep']['id'])]['instance'] == 'step'
         for x, y in (0, 0), (-50 - BORDER, 100 - BORDER):
             steps.go()
             steps.did('move')

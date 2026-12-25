@@ -15,13 +15,21 @@ struct shale_record {
 	uint64_t revision; /* of the turn that changed the record last */
 };
 
+/* All 0 when it was never seen. */
+struct shale_mode {
+	int width, height;
+	int refresh; /* mHz; 0 = not known */
+};
+
 struct shale_monitor_record {
 	struct shale_record head;
 	const char *identity, *connector, *name;
 	uint32_t mirror_of; /* the monitor whose picture it shows */
 	const char *stack; /* the ids of its shown windows with a comma between them, front first */
 	bool in_use, awake, primary; /* awake: not asleep by idle or by a power client */
-	struct wlr_box box, area;    /* of the last time that it was connected, as the next line */
+	struct wlr_box box, area;    /* of the last time that it was connected, as the next lines */
+	struct wlr_box window_area;  /* the area without the room of the bars */
+	struct shale_mode mode;
 	float scale;
 	enum wl_output_transform transform;
 	struct shale_vrr_state vrr;
@@ -50,7 +58,9 @@ struct shale_window_record {
 	uint32_t subspace; /* 0 = scratchpad */
 	uint32_t monitor;  /* 0 = scratchpad, or its subspace is parked */
 	uint32_t parent;   /* the window that it is a dialog of, or 0 */
-	const char *title, *app_id, *identifier;
+	const char *title, *app_id, *identifier, *instance;
+	const char *scratchpad;	     /* its name, NULL outside of it */
+	uint32_t scratchpad_monitor; /* where it shows now, 0 = it hides */
 	enum shale_window_state state;
 	bool fullscreen, maximized;
 	bool visible; /* also while the animation of its hide runs */
@@ -157,8 +167,9 @@ struct shale_records {
 
 enum shale_field_kind {
 	SHALE_FIELD_TEXT,
-	SHALE_FIELD_IDS, /* the text of a list. Up to here the record owns a string */
-	SHALE_FIELD_ID,	 /* of another record; 0 = none */
+	SHALE_FIELD_NAME, /* a text or NULL */
+	SHALE_FIELD_IDS,  /* the text of a list. Up to here the record owns a string */
+	SHALE_FIELD_ID,	  /* of another record; 0 = none */
 	SHALE_FIELD_NUMBER,
 	SHALE_FIELD_SCALE,
 	SHALE_FIELD_BOOL,
@@ -166,6 +177,7 @@ enum shale_field_kind {
 	SHALE_FIELD_NEXT, /* a box for each key: the words are the keys, a value is an index */
 	SHALE_FIELD_TRANSFORM,
 	SHALE_FIELD_VRR,
+	SHALE_FIELD_MODE,
 	SHALE_FIELD_WORD,  /* an enum */
 	SHALE_FIELD_FLAGS, /* bits */
 	SHALE_FIELD_IDLE,  /* from here on: changes with what session.c writes */

@@ -14,8 +14,12 @@ static char **string_of(const struct shale_record_field *field, void *row) {
 static void own_strings(const struct shale_record_type *type, void *was, void *now) {
 	for (size_t i = 0; i < type->field_count && type->fields[i].kind <= SHALE_FIELD_IDS; i++) {
 		char **to = string_of(&type->fields[i], now);
-		if (was != NULL && strcmp(*string_of(&type->fields[i], was), *to) == 0) {
-			*to = *string_of(&type->fields[i], was);
+		char *old = was != NULL ? *string_of(&type->fields[i], was) : NULL;
+		if (*to == NULL) {
+			continue;
+		}
+		if (old != NULL && strcmp(old, *to) == 0) {
+			*to = old;
 			continue;
 		}
 		size_t length = strlen(*to) + 1;

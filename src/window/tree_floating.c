@@ -81,6 +81,16 @@ bool shale_position_parse(const char *text, struct shale_length position[2]) {
 	return parse_pair(text, ',', position);
 }
 
+bool shale_place_parse(const char *text, struct shale_length place[4]) {
+	const char *comma = strrchr(text, ',');
+	char position[32];
+	if (comma == NULL || (size_t)(comma - text) >= sizeof(position)) {
+		return false;
+	}
+	snprintf(position, sizeof(position), "%.*s", (int)(comma - text), text);
+	return shale_position_parse(position, place) && shale_size_parse(comma + 1, place + 2);
+}
+
 static int resolve_size(struct shale_length length, int room) {
 	return length.percent ? (int)((long)room * length.value / 100) : length.value;
 }
@@ -130,6 +140,20 @@ struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box 
 	if (shale_rule_get_position(toplevel, position)) {
 		box = shale_box_move(box, position, bounds);
 	}
+	return box;
+}
+
+struct wlr_box shale_floating_resolve_place(struct shale_toplevel *toplevel,
+					    const struct shale_length place[4]) {
+	const struct wlr_box room =
+	    shale_subspace_layout_rect(toplevel->server, shale_toplevel_subspace(toplevel));
+	struct wlr_box box = toplevel->box;
+	if (!shale_toplevel_has_fixed_size(toplevel)) {
+		box.width = max_int(resolve_size(place[2], room.width), 1);
+		box.height = max_int(resolve_size(place[3], room.height), 1);
+	}
+	box.x = room.x + resolve_offset(place[0], room.width - box.width);
+	box.y = room.y + resolve_offset(place[1], room.height - box.height);
 	return box;
 }
 

@@ -48,6 +48,14 @@ static void push_value(lua_State *L, yyjson_mut_val *value) {
 	}
 }
 
+void shale_lua_push_json(lua_State *L, const char *text, size_t length) {
+	yyjson_doc *answer = yyjson_read(text, length, 0);
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(answer, NULL);
+	yyjson_doc_free(answer);
+	push_value(L, yyjson_mut_doc_get_root(doc));
+	yyjson_mut_doc_free(doc);
+}
+
 static void push_record(lua_State *L, const struct shale_events *events,
 			enum shale_record_kind kind, const struct shale_record *record) {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);

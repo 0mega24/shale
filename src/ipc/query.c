@@ -225,6 +225,32 @@ char *ipc_json_devices(struct shale_server *server) {
 	return sb.data;
 }
 
+char *ipc_json_layer_surfaces(struct shale_server *server, shale_id m) {
+	static const char *const layers[] = {"background", "bottom", "top", "overlay"};
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	const char *comma = "";
+	struct shale_layer_surface *layer;
+	wl_list_for_each_reverse(layer, &server->layer_surfaces, link) { /* the oldest one first */
+		const struct wlr_layer_surface_v1 *surface = layer->layer_surface;
+		const shale_id on = shale_layer_monitor(layer);
+		if (on == 0 || (m != 0 && on != m)) {
+			continue;
+		}
+		const struct wlr_box box = shale_layer_box(layer);
+		sb_appendf(&sb, "%s{\"namespace\":", comma);
+		json_escape_append(&sb, surface->namespace);
+		sb_appendf(&sb, ",\"layer\":\"%s\",\"monitor\":", layers[surface->current.layer]);
+		json_escape_append(&sb, shale_monitor_label(server, on));
+		sb_appendf(&sb, ",\"box\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}}", box.x,
+			   box.y, box.width, box.height);
+		comma = ",";
+	}
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
 static void append_blur_stats(struct strbuf *sb, struct shale_server *server, struct fx_blur *blur,
 			      const struct shale_blur_stats *stats) {
 	char blocker[160];

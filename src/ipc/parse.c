@@ -299,6 +299,16 @@ static bool read_move(struct words *in, const char *word, struct ipc_action *act
 	return take_pair(in, "-v", PIXEL_ARG_MAX, act);
 }
 
+static const char place_usage[] = "--place requires X,Y,WIDTHxHEIGHT, each in pixels or %";
+
+static bool read_place_box(struct words *in, const char *word, struct ipc_action *act) {
+	struct shale_length place[4];
+	if (strlen(word) >= sizeof(act->str) || !shale_place_parse(word, place)) {
+		return fail(in, "%s, got '%.64s'", place_usage, word);
+	}
+	return copy_word(in, word, act->str, sizeof(act->str));
+}
+
 /* [DIR] */
 static bool read_pick_place(struct words *in, const char *word, struct ipc_action *act) {
 	(void)word;
@@ -469,6 +479,7 @@ static const struct flag node_flags[] = {
     {"-r", "--ratio", NACT_RATIO, .takes = OWN, .missing = "-r requires a ratio, next or prev",
      .read = read_ratio},
     {"-v", "--move", NACT_MOVE, .takes = OWN, .read = read_move},
+    {NULL, "--place", NACT_PLACE, .takes = OWN, .missing = place_usage, .read = read_place_box},
     {NULL, "--pick-place", NACT_PICK_PLACE, .takes = OWN, .read = read_pick_place},
     {"-D", "--drop", NACT_DROP, .takes = OWN, .missing = drop_usage, .read = read_drop},
     {"-z", "--resize", NACT_RESIZE, .takes = OWN, .read = read_resize},
@@ -635,6 +646,8 @@ static bool parse_query(struct words *in, struct ipc_command *cmd) {
 			out->blur = true;
 		} else if (strcmp(a, "--devices") == 0) {
 			out->devices = true;
+		} else if (strcmp(a, "--layer-surfaces") == 0) {
+			out->layer_surfaces = true;
 		} else if (strcmp(a, "-m") == 0) {
 			out->has_m_sel = true;
 			ok = take_selector(in, "-m requires a monitor selector", &out->m_sel);
@@ -651,8 +664,10 @@ static bool parse_query(struct words *in, struct ipc_command *cmd) {
 			return false;
 		}
 	}
-	if (!out->tree && !out->effects && !out->perf && !out->blur && !out->devices) {
-		return fail(in, "query requires one of -T/--devices/--effects/--perf/--blur");
+	if (!out->tree && !out->effects && !out->perf && !out->blur && !out->devices &&
+	    !out->layer_surfaces) {
+		return fail(in, "query requires one of "
+				"-T/--devices/--layer-surfaces/--effects/--perf/--blur");
 	}
 	return true;
 }

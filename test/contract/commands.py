@@ -114,6 +114,12 @@ NODE = [
     # the place of a floating window
     ('move and resize', 'ipc config border_width 0; open a; node -t floating; box a 320 144 640 432; '
      'refused a_number_from_-1000000_to_1000000,_got node -v 2000000 0; node -v 15 20; box a 335 164 640 432; node -z left 16 0; box a 351 164 624 432; node -z bottom 0 12; box a 351 164 624 444'),
+    ('--place', 'ipc config border_width 0; start bar; tell bar layer bar top 20; open a; node -t floating; node --place 100,50,640x400; box a 100 70 640 400; '
+     'node a --place -20,-40,640x400; box a 620 280 640 400; node a --place 50%,100%,50%x50%; box a 320 370 640 350; '
+     'node a --place 9000,0,640x400; box a 640 20 640 400; '
+     'refused --place_requires_X,Y,WIDTHxHEIGHT,_each_in_pixels_or_%,_got_\'1,2\' node a --place 1,2; refused _got_ node a --place 1,2,0x5; '
+     'refused _got_ node a --place 1,2,3x4x5; refused _got_ node a --place 1,2,300%x5; refused --place_requires_X,Y,WIDTHxHEIGHT node a --place; '
+     'node a -t tiled; refused --place_only_applies_to_floating_nodes node a --place 0,0,640x400; box a 0 20 1280 700'),
     # flags and layers
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),
@@ -185,6 +191,10 @@ QUERY = [
      'ipc config blur.enabled true; ipc config blur.strength 5; ipc config animation.profile slide-up; '
      'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; '
      'has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
+    ('layer surfaces', 'says [] query --layer-surfaces; start bar; tell bar layer bar top 32; get query --layer-surfaces; has 0.namespace bar; has 0.layer top; '
+     'has 0.monitor HEADLESS-1; has 0.box.width 1280; has 0.box.height 32; has 0.box.y 0; '
+     'tell bar layer wall background 0 wall; get query --layer-surfaces; has 0.namespace bar; has 1.namespace wall; has 1.layer background; '
+     'has 1.box.height 688; tell bar close bar; tell bar close wall; says [] query --layer-surfaces'),
     ('text in JSON', 'ipc config animation.profile x"\\\x01y; get query --effects; has animation.profile x"\\\x01y; get query -T')]
 
 RULES = [

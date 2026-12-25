@@ -464,6 +464,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (cmd->devices) {
 		return resp_ok(ipc_json_devices(server));
 	}
+	if (cmd->layer_surfaces) {
+		return resp_ok(ipc_json_layer_surfaces(server, scope_m));
+	}
 	if (cmd->blur) {
 		return resp_ok(ipc_json_blur(server));
 	}

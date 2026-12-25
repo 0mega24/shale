@@ -108,6 +108,8 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, bars and the menus of X11 are not in it |
 | `primary` | the first one in use of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
 | `box`, `area` | the whole monitor, and the part without the underscan |
+| `window_area` | the part of `area` that the bars leave free, before the gaps |
+| `mode` | what the monitor shows: `width` and `height` in its real pixels, before `scale` and `transform`, and `refresh_rate` in Hz, such as `59.951`, or `null` when it is not known. `vrr` can be active below that rate |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |
 | `zoom` | how much larger the monitor shows a part of itself, `1.0` for not. While it moves, the level that it goes to. The boxes do not change with it |
@@ -129,10 +131,13 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
+| `instance` | of an X11 window: the first part of `WM_CLASS`, as a program names one of its windows. `null` for a Wayland window |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
-| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while no monitor is there for it. With [columns over several monitors](#columns-over-several-monitors) the monitor can be another one than that of the subspace |
+| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows: `scratchpad_monitor` says where. `monitor` is `null` while no monitor is there for it. With [columns over several monitors](#columns-over-several-monitors) the monitor can be another one than that of the subspace |
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
 | `state` | `tiled`, `pseudo_tiled`, `floating` or `scratchpad`. A fullscreen or maximized window has the state that it returns to |
+| `scratchpad` | the name of the scratchpad that has the window, or `null` |
+| `scratchpad_monitor` | the monitor that this scratchpad shows on now, or `null` while it is hidden |
 | `fullscreen`, `maximized` | Both can be `true`: then the window is maximized again after fullscreen |
 | `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. A tile on a monitor that a maximized one fills is not visible. In the layouts `columns` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |

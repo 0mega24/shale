@@ -121,6 +121,10 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   a monitor or a mirror that a new monitor refuses. Before, they were only in the log.
 - `shalec monitor --awake false` turns a monitor off now, and `shalec monitor all --awake false` all of them. The next input wakes them,
   but not the release of the key that did it.
+- For shells and plugins: the event stream has the `mode` of a monitor with its `refresh_rate`, its `window_area` (what the bars leave
+  free), the `instance` of an X11 window, and `scratchpad` and `scratchpad_monitor` of a window. `shalec query --layer-surfaces` lists
+  the bars and other layer surfaces, `shale.query` gives Lua the answer of `shalec query` as a table, and
+  `shalec node --place X,Y,WIDTHxHEIGHT` puts a floating window at an exact box.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed
