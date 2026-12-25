@@ -393,6 +393,9 @@ MONITORS = [
      'node @p --place 1200,0,600x200; node @p -f; placed p 1200 0 600 200; pad_on HEADLESS-1; ipc scratchpad hide; pad_on -; '
      'ipc monitor -f HEADLESS-2; node @p -f; placed p 2480 0 600 200; pad_on HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; '
      'pad_on HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; pad_on HEADLESS-1'),
+    ('the monitor of a scratchpad window goes, and its dialogs come along', 'ipc monitor -f HEADLESS-2; open p; ipc scratchpad move S; ipc scratchpad toggle S; '
+     'tell p open d child p; tell p open e child d; lies d side 1820,285; move 1620 200; press; release; ipc monitor HEADLESS-2 --enabled false; '
+     'middle p HEADLESS-1; lies d home 540,285; lies e home 540,285; ipc monitor HEADLESS-2 --enabled true; middle p HEADLESS-1; lies d home 540,285'),
     ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --position 5000,0; '
      'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
      'ipc monitor HEADLESS-1 --position 0,0; middle p HEADLESS-1'),

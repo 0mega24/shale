@@ -93,7 +93,7 @@ src/shell/                   @base stream_* capture xwayland_life
 
 # Windows
 src/window/xwayland          @base xwayland_* x11_* input_dialogs_x11 scroll_layout_x11 canvas_x11 urgent_ways resize_frames_drag
-src/window/scratchpad.c      @base commands rule_options_places places input_holds input_covers other_monitors
+src/window/scratchpad.c      @base commands input_dialogs* rule_options_places places input_holds input_covers other_monitors
 src/window/tabs.c            @base tabs_* resize_frames_together_part_0 old_pixels_1_25_part_0
 src/window/ping.c            @base border_colors_answers x11_hang_ends
 src/window/shown_states.c    @base border_colors_*
