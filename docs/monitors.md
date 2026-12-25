@@ -166,7 +166,8 @@ clockwise as you face the monitor, in steps as small as 0.1. It can be set for a
 config_for("Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000", "tilt", -1.5)
 ```
 
-Find the angle live with `shalec config -m crt tilt -1.5`.
+Find the angle live with `shalec config -m crt tilt -1.5`. Screenshots, recordings and mirrors show the image without the
+tilt.
 
 - The image keeps its size. What the rotation moves past the edge of the screen is lost, and the other corners are black.
   `underscan.*` keeps the windows out of both areas: at 5 degrees and 1280x720 that takes 40 pixels at the sides and 70 at the top

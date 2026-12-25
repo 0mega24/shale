@@ -241,8 +241,8 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 	}
 }
 
-/* Demo pages use a wider column, so the clips are larger at wide windows. */
-[data-has-sidebar] main:has(.clip) {
+/* Demo pages and their overview use a wider column, so the clips and stills are larger at wide windows. */
+[data-has-sidebar] main:has(.clip, .demo-cards) {
 	--sl-content-width: 60rem;
 }
 
