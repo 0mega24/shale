@@ -48,12 +48,12 @@ shale-session
 
 ## A debug log
 
-`shale -d -l FILE` writes a debug log, here of a nested session on the monitor named `desk`. Good to attach to a bug report.
+`shale -d -l FILE` writes a debug log, here of a nested session that starts `foot`. Good to attach to a bug report.
 
 <Clip name="session" alt="A nested shale starts with a debug log, and its last lines are printed." shows={['program:shale -d', 'program:shale -l', 'program:shale -s']}>
 
 ```sh
-shale -d -l shale.log -s desk &
+shale -d -l shale.log -s foot &
 tail -n 5 shale.log
 ```
 

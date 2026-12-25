@@ -17,7 +17,9 @@ for (const f of readdirSync(src, { recursive: true })) {
 		// A literal name only: DemoCards has the tag in a regular expression.
 		const name = tag.match(/name="([\w.-]+)"/)?.[1];
 		if (!name) continue;
-		const files = [`${name}-still.jpg`, ...(/\sstill(?=[\s/>])/.test(tag) ? [] : [`${name}-web.av1.mp4`, `${name}-web.mp4`])];
+		// The attribute still, not the word in an alt text: quoted strings are left out of the test.
+		const bare = tag.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+		const files = [`${name}-still.jpg`, ...(/\sstill(?=[\s/>])/.test(bare) ? [] : [`${name}-web.av1.mp4`, `${name}-web.mp4`])];
 		for (const file of files) named.add(file);
 		pageFiles.set(f, [...(pageFiles.get(f) ?? []), ...files]);
 	}

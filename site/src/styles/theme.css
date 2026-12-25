@@ -275,7 +275,7 @@ site-search button[data-open-modal] > * {
 }
 
 /* The copy button sits over the top right of a code block. Long lines wrap (astro.config.mjs), and the first two lines
-   wrap before the button, so it never covers text. */
+   wrap half a rem before the button (2.5rem, set in from the edge), so it never covers or touches text. */
 .expressive-code .ec-line:nth-child(-n + 2) .code {
-	padding-inline-end: 3rem;
+	padding-inline-end: 3.5rem;
 }

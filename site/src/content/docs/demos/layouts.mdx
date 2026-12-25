@@ -32,7 +32,7 @@ bind("super+shift+v", "shalec node focused.parent -F vertical")
 
 Mark where the next window goes before you open it, keep an empty place for it, or split a cell into equal parts. Good for building a layout on purpose rather than in the order windows open.
 
-<Clip name="presel" alt="A colored area marks where the next window goes, the new window takes 30 % of the height, and a cell splits into three." shows={['setting:preselect.color', 'setting:preselect.fill_alpha', 'shalec:node --preselect', 'shalec:node --preselect-ratio', 'shalec:node --insert-slot', 'shalec:node --split', 'shalec:subspace --add-spacer']}>
+<Clip name="presel" alt="A colored area marks where the next window goes, the focused window keeps 30 % of the height and the new one gets the rest, and a cell splits into three." shows={['setting:preselect.color', 'setting:preselect.fill_alpha', 'shalec:node --preselect', 'shalec:node --preselect-ratio', 'shalec:node --insert-slot', 'shalec:node --split', 'shalec:subspace --add-spacer']}>
 
 ```sh
 shalec node -p south        # the next window opens below this one

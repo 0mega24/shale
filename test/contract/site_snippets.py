@@ -12,8 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 
 PAGES = Path(__file__).resolve().parents[2]/'site/src/content/docs'
-# How shale words a command that it does not understand; a refusal for the state reads "no such ...", "not in ...".
-WORDS = re.compile(r"^(unknown|invalid)\b|\brequires\b|not one of")
+# How shale words a command that it does not understand: also "no option", "no layout" and "must be". A refusal for the state
+# reads "no such ...", "not in ...".
+WORDS = re.compile(r"^(unknown|invalid)\b|^no (option|layout)\b|\brequires\b|not one of|must be")
 # What shalec does itself, without shale.
 OWN = {'watch'}
 # What would end this session before the other commands run.

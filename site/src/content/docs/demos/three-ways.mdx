@@ -48,7 +48,7 @@ shalec config -m desk outer_gap 16
 
 ## Every Nix option
 
-This home-manager config uses every option of `programs.shale`. Below it is the `init.lua` that the module writes from it. On NixOS, `extraSessionCommands` and `extraPackages` add to the session.
+This home-manager config uses every option of `programs.shale`. Below it is the `init.lua` that the module writes from it. On NixOS, `extraSessionCommands` runs before the session starts, and `extraPackages` is the list of programs installed with shale, which you replace (default: `xdg-user-dirs`).
 
 <Example shows={['nix:programs.shale.extendFirstConfig', 'nix:programs.shale.settings', 'nix:programs.shale.scopes', 'nix:programs.shale.inputs', 'nix:programs.shale.mirrors', 'nix:programs.shale.scratchpads', 'nix:programs.shale.layerAnimations', 'nix:programs.shale.animations', 'nix:programs.shale.monitors', 'nix:programs.shale.workspaces', 'nix:programs.shale.rules', 'nix:programs.shale.binds', 'nix:programs.shale.gestures', 'nix:programs.shale.hooks', 'nix:programs.shale.commands', 'nix:programs.shale.layouts', 'nix:programs.shale.autostart', 'nix:programs.shale.idle', 'nix:programs.shale.extraLua', 'nix:programs.shale.plugins', 'nix:programs.shale.luaModules', 'nix:programs.shale.enable', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.package']}>
 

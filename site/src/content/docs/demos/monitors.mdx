@@ -11,7 +11,7 @@ import Example from '../../../components/Example.astro';
 import FileCode from '../../../components/FileCode.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Most of these clips show one monitor and switch to the other when something happens there. Columns, a canvas and a mirror across two monitors are shown side by side. [Monitors and workspaces](../../docs/monitors/) has the details.
+[Monitors and workspaces](../../docs/monitors/) has the details.
 
 ## Unplug a monitor and reconnect it
 
@@ -153,7 +153,7 @@ config_for("DEL:U2720Q:ABC123", "tilt", -1.5)
 
 </Clip>
 
-A screen recording shows the image without the tilt, so this clip was made another way than the others.
+A screen recording shows the image without the tilt.
 
 ## Zoom
 
@@ -196,7 +196,7 @@ config({recording_border_color = "#F43F5E", private_border_color = "#A78BFA"})
 
 ## Tearing and variable refresh rate
 
-`render.allow_tearing` lets a fullscreen game that asks for it show frames at once. `vrr` is a monitor option, also at runtime with `shalec monitor desk --vrr fullscreen`. The event stream reports both for each monitor:
+`render.allow_tearing` lets a fullscreen game that asks for it show frames at once. `vrr` is a monitor option, also at runtime with `shalec monitor desk --vrr fullscreen`. The event stream reports `vrr` for each monitor:
 
 <Example shows={['setting:render.allow_tearing', 'shalec:monitor --vrr']}>
 

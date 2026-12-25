@@ -10,7 +10,7 @@ import Clip from '../../../components/Clip.astro';
 import Example from '../../../components/Example.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Each effect can be tuned or turned off. Each clip starts from the same look and changes only its own settings, live with `shalec config`.
+Each effect can be tuned or turned off.
 
 ## Gaps and borders
 
@@ -64,12 +64,13 @@ rule("foot", {opacity = 0.85, blur = true})
 
 ## Blur, and an animation for the launcher
 
-Blur turns on behind the windows, and the launcher slides up with an animation of its own. A setting does it for anything a desktop shell draws, by its namespace; `shalec query --layer-surfaces` lists them.
+Blur turns on behind the windows, and the launcher slides up with an animation of its own. `animation.layer.<namespace>` sets the animation of anything a desktop shell draws; `shalec query --layer-surfaces` lists the namespaces.
 
 <Clip name="glass" alt="Blur turns on behind the windows, and the launcher slides up from the bottom with an animation of its own." shows={['setting:animation.layer.<name>', 'example:look-glass.lua']}>
 
 ```lua
 config({["blur.enabled"] = true, ["animation.layer.quickshell-launcher"] = "slide-up"})
+rule("foot", {opacity = 0.85, blur = true})
 ```
 
 </Clip>
