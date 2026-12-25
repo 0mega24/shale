@@ -314,6 +314,9 @@ ROWS = [
      'show desk/code laptop/code; go 3; at c1 laptop/code; at c2 laptop/code; beside c1 c2; !show laptop/mail; at c2 laptop/code hidden; '
      '!show code; beside c1 c2; !show laptop/mail; !by_id c2; focus laptop c2; refused subspace -f 0xffffff; !show laptop/code; '
      'come desk side tv; at c1 laptop/code; at c2 desk/code; show desk/web laptop/mail'),
+    ('a maximized one of two parts that are side by side fills the monitor, also when it is hidden',
+     'show desk/code laptop/code; go 3; !node c1 -t maximized; box c1 0 0 1280 720; !show laptop/mail; box c1 0 0 1280 720; !show laptop/code; box c1 0 0 1280 720; '
+     '!node c1 -t maximized; beside c1 c2; come desk side tv; show desk/web laptop/mail'),
     ('a guest with the focus goes home', f'go 3; !show laptop/full; focus laptop full-1; come desk side tv; focus laptop a-laptop; at full-1 side/full hidden'),
     ('locked', f'lock; go 4; {ALL}; unlock'),
     ('the lock comes with one monitor', 'go 3; lock; come tv desk side; unlock'),

@@ -25,6 +25,7 @@ and fixes to a security boundary are Security.
 - `shale-doctor` names a program for the notifications that are missing.
 - A window that leaves fullscreen and gets smaller again on the way no longer shows two pictures when its program is late.
 - A floating window whose middle is outside of all monitors keeps its place after a replug, and after fullscreen.
+- A maximized window fills its monitor also when two parts of a workspace are side by side there. It took one half.
 
 ## [0.1.0-rc.1] - 2026-12-25
 
