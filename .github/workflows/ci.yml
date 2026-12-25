@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, 'release-*']
+    branches: [main, 'release/*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -143,7 +143,7 @@ jobs:
   verdict:
     name: verdict
     needs: [contract-1, contract-2, sanitize, analyze, release, nix]
-    if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-'))
+    if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: *any
     timeout-minutes: 5
     permissions:
