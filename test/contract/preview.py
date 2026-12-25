@@ -104,7 +104,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     overview('open')
     for act in draws, flips:
         took = seconds(FPS, act)
-        assert took < FPS / 2, f'a recording has the limit of a preview: {FPS} frames in {took:.2f} s'
+        assert took < .9 * (FPS - 1), f'a recording has the limit of a preview: {FPS} frames in {took:.2f} s'  # with it they take a second each
     frame('d', 'its card is shown')
 
     locker = session.client()

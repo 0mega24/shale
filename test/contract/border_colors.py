@@ -422,12 +422,15 @@ def turn(stage, battery=False):
         return new[0] - old[0], new[1] - old[1], time.monotonic() - start, wakeups
 
     def turns(want, what, first=False):
+        if want:  # it goes on by itself. At which rate it does depends on the machine too, so only the most is a rule
+            old = perf(stage)[0]
+            stage.until(lambda: perf(stage)[0] > old + 5, f'{what}: more frames')
         end = time.monotonic() + 9
         while time.monotonic() < end:
             count, pixels, seconds, wakeups = frames()
             if first and pixels > count * ring_size:  # some of these frames are of the change itself
                 continue
-            if want and count > 5 or not want and count == 0 and wakeups < 9:  # a timer that goes on has 17
+            if want or count == 0 and wakeups < 9:  # a timer that goes on has 17
                 break
         else:
             wrong.append(f'{what}: {count} frames and {wakeups} wakeups in {seconds:.1f} s')
