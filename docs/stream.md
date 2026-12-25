@@ -44,13 +44,13 @@ shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":
          "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false,"pid":4242}},
          "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"mode":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}}}
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false,"pid":4242}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
@@ -136,6 +136,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
 | `private` | `true` while no picture of the monitor shows the window, by the rule option `capture`: `false` and `"block"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
+| `pid` | the process that opened the window: the one at the other end of the Wayland connection, or for an X11 window the one that the X server names. `0` when it is not known. For a program behind a proxy, as some sandboxes have one, it is that of the proxy |
 
 | Focus | |
 |---|---|

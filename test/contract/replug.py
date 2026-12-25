@@ -263,7 +263,7 @@ class Desk(Session):
             if monitor['name'] in HERE:
                 found |= flat(f'{monitor["name"]}.', monitor)
         for window in state.windows.values():
-            found |= flat(f'{window["app_id"]}.', window | {'identifier': bool(window['identifier'])})
+            found |= flat(f'{window["app_id"]}.', window | {'identifier': bool(window['identifier']), 'pid': bool(window['pid'])})
         for space in state.subspaces.values():
             found |= flat(f'subspace {space["name"]}#{space["id"]}.', space)
         return found | flat('focus.', state.focus | {'window': names.get(state.focus['window'])}) \
