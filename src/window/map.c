@@ -350,6 +350,36 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	wlr_xdg_toplevel_set_size(xdg, box.width, box.height);
 }
 
+/* follow: the user goes to the window where it would not get the focus by itself. */
+static void focus_new_window(struct shale_toplevel *toplevel, bool allow_focus, bool follow) {
+	shale_id owner = shale_toplevel_subspace(toplevel);
+	if (!allow_focus && follow && owner != 0) {
+		shale_subspace_show(toplevel->server, owner);
+		allow_focus = true;
+	}
+	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
+	 * when a launcher gave it an activation token. */
+	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
+		      (shale_toplevel_is_minimized(toplevel) ||
+		       shale_toplevel_covered_by(toplevel, owner) != NULL);
+	if (allow_focus && !unseen && (owner == 0 || shale_toplevel_workspace_shown(toplevel)) &&
+	    !shale_layer_defer_activation(toplevel)) {
+		if (toplevel->server->session_locked) {
+			shale_placement_focus_window(toplevel, false);
+		}
+		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
+	}
+	if (toplevel->activation_pending || toplevel->activation_urgent) {
+		enum shale_activation activation =
+		    shale_toplevel_find_activation(toplevel, toplevel->activation_pending);
+		if (unseen && activation == SHALE_ACTIVATION_FOCUS) {
+			activation = SHALE_ACTIVATION_URGENT;
+		}
+		toplevel->activation_pending = toplevel->activation_urgent = false;
+		shale_toplevel_apply_activation(toplevel, activation, "xdg-initial-activation");
+	}
+}
+
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	toplevel_reset_state(toplevel);
 	shale_toplevel_raise(toplevel);
@@ -430,32 +460,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_toplevel_start_open_animation(toplevel);
 	}
 	shale_effects_apply_toplevel(toplevel);
-	shale_id owner = shale_toplevel_subspace(toplevel);
-	if (!allow_focus && follow && owner != 0) {
-		shale_subspace_show(toplevel->server, owner);
-		allow_focus = true;
-	}
-	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
-	 * when a launcher gave it an activation token. */
-	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
-		      (shale_toplevel_is_minimized(toplevel) ||
-		       shale_toplevel_covered_by(toplevel, owner) != NULL);
-	if (allow_focus && !unseen && (owner == 0 || shale_toplevel_workspace_shown(toplevel)) &&
-	    !shale_layer_defer_activation(toplevel)) {
-		if (toplevel->server->session_locked) {
-			shale_placement_focus_window(toplevel, false);
-		}
-		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
-	}
-	if (toplevel->activation_pending || toplevel->activation_urgent) {
-		enum shale_activation activation =
-		    shale_toplevel_find_activation(toplevel, toplevel->activation_pending);
-		if (unseen && activation == SHALE_ACTIVATION_FOCUS) {
-			activation = SHALE_ACTIVATION_URGENT;
-		}
-		toplevel->activation_pending = toplevel->activation_urgent = false;
-		shale_toplevel_apply_activation(toplevel, activation, "xdg-initial-activation");
-	}
+	focus_new_window(toplevel, allow_focus, follow);
 	shale_overview_request_rebuild(toplevel->server);
 }
 
