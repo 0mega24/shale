@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """The two gates of CI. ci-verdict.py on a git repo that plays main and an object that plays GitHub: what it takes back, what it
-leaves, and what it tells. ci-twice.py with a make that is red once, twice, or for lack of a network. And test/touches is whole.
+leaves, and what it tells. ci-twice.py with a make that is red once, twice, or for lack of a network. test/touches is whole, and the
+nightly runs all of make check-full.
 usage: ci_gates.py BUILD_DIR"""
 import contextlib
 import io
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -188,6 +190,32 @@ def twice(folder):
         assert got == (status, output, calls), f'{case}: {got}, not {(status, output, calls)}\n{done.stdout}{done.stderr}'
 
 
+def targets(text):
+    """The targets of each call of make in it: {name: its slices}. A call without a slice runs all of it."""
+    found = {}
+    for call in re.findall(r'(?:\$\(MAKE\)|\bmake)((?: +[-\w=/]+)+)', text):
+        words = call.split()
+        part = next((word[6:] for word in words if word.startswith('SLICE=')), '1/1')
+        for word in words:
+            if word[0] != '-' and '=' not in word:
+                found.setdefault(word, set()).add(part)
+    return found
+
+
+def nightly_is_whole():
+    makefile = (ROOT/'Makefile').read_text()
+    whole = targets(re.search(r'^check-full:.*\n((?:\t.*\n)+)', makefile, re.M)[1])
+    assert len(whole) > 9, whole
+    jobs = targets(re.sub(r'^ *#.*', '', (ROOT/'.github/workflows/nightly.yml').read_text(), flags=re.M))
+    if 'check-full' in jobs:
+        return
+    for name in whole:
+        parts = jobs.get(name, set())
+        count = max((int(part.split('/')[1]) for part in parts), default=0)
+        assert count and parts == {f'{i}/{count}' for i in range(1, count + 1)}, f'make check-full has {name}, and the nightly runs {sorted(parts) or "no part"} of it'
+
+
+nightly_is_whole()
 with tempfile.TemporaryDirectory() as folder:
     for key in [key for key in os.environ if key.startswith('GIT_')]:
         del os.environ[key]

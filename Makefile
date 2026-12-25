@@ -62,8 +62,10 @@ help: ## Show this help
 
 ##@ Build
 RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
+# With these the steps of test-core take less than half the time. Meson finds gcc-ar for LTO by itself, but the Nix shell names ar.
+CORE = -Doptimization=2 -Db_lto=true
 %/build.ninja:
-	$(DEV) meson setup $* $(if $(findstring release,$*),$(RELEASE))
+	$(DEV) $(if $(filter %-core,$*),env AR=gcc-ar) meson setup $* $(if $(findstring release,$*),$(RELEASE)) $(if $(filter %-core,$*),$(CORE))
 
 .PHONY: build build-release run run-release promote rollback release clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
@@ -91,7 +93,7 @@ release: ## Check that this commit is ready for a release, then make its tag (VE
 	scripts/release.sh "$(VERSION)"
 
 clean: ## Remove every build dir (host and Nix sets)
-	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
+	rm -rf build build-release build-asan build-cov build-core build-nix build-nix-release build-nix-asan build-nix-cov build-nix-core
 
 ##@ Quality
 .PHONY: fmt fmt-check comments licenses names includes lint lint-nix lint-actions lint-scripts typos analyze docs-check shell-check
@@ -162,7 +164,8 @@ shell-check: ## bash -n on every shell script
 	$(SHELL_FILES) | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-# TESTS="NAME ..." runs these in place of the whole suite, SLICE=1/2 the first half of it, for two machines.
+# TESTS="NAME ..." runs these in place of the whole suite, SLICE=1/2 the first half of it, for two machines. test-contract,
+# sanitize-contract and test-core know SLICE.
 TESTS ?=
 SLICE ?=
 .PHONY: test test-unit test-core test-contract test-touched test-random test-release test-render sanitize sanitize-contract
@@ -201,13 +204,16 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and
 	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 $(SAN_TEST) $(or $(TESTS),shale:stream_clients_1)
 
 # Parts of 25 seeds (50,000 steps), each with its own seeds, on all cores. Some faults need more seeds
-# than the sanitizers have time for, so the debug build runs the first 2500.
-test-core: build $(B)-asan/build.ninja ## Random steps of src/core: a million with sanitizers, five million without
+# than the sanitizers have time for, so an optimized build with the same asserts runs the first 2500.
+PART = $(subst /, ,$(or $(SLICE),1/1))
+first_seeds = seq $$((25 * $(word 1,$(PART)) - 24)) $$((25 * $(word 2,$(PART)))) $(1) | xargs -P "$$(nproc)" -n 1
+test-core: $(B)-core/build.ninja $(B)-asan/build.ninja ## Random steps of src/core: a million with sanitizers, five million without
+	$(DEV) meson compile -C $(B)-core test_core_random
 	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan test_core_cases test_core_random
 	$(B)-asan/test/unit/core/test_core_cases
-	seq 1 25 500 | xargs -P "$$(nproc)" -n 1 $(B)-asan/test/unit/core/test_core_random 50000
-	seq 1 25 2500 | xargs -P "$$(nproc)" -n 1 $(B)/test/unit/core/test_core_random 50000
+	$(call first_seeds,500) $(B)-asan/test/unit/core/test_core_random 50000
+	$(call first_seeds,2500) $(B)-core/test/unit/core/test_core_random 50000
 
 # A report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a test
 # does not check (a client, or a shale that a test kills).
@@ -216,7 +222,7 @@ sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer b
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
 	status=0; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:verify_asan_link_order=0:log_path=$(SAN_LOGS)/asan \
 	  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \
-	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:contract --suite shale:stress \
+	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:contract --suite shale:stress $(if $(SLICE),--slice $(SLICE)) \
 	  || status=$$?; \
 	if [ -n "$$(ls -A $(SAN_LOGS))" ]; then cat $(SAN_LOGS)/*; echo "error: sanitizer reports above"; exit 1; fi; \
 	exit $$status
@@ -232,6 +238,7 @@ check: ## Merge gate: quick, then build, lint, unit tests, the copied-code cap, 
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j5 --output-sync=target lint test-unit dupes-check test-touched nix-config BASE=$(or $(BASE),origin/main)
 
+# The nightly runs these targets in jobs side by side, and test/tools/ci_gates.py checks that none is missing there.
 check-full: ## All files and all suites: check, contracts, the release build, the analyzer, the sanitizer runs and test-core
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j3 --output-sync=target lint test-unit dupes-check
