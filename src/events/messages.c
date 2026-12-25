@@ -175,6 +175,18 @@ static yyjson_mut_val *next_value(yyjson_mut_doc *doc, const struct ipc_name *ke
 	return list;
 }
 
+/* KEY=VALUE KEY=VALUE */
+static yyjson_mut_val *options_value(yyjson_mut_doc *doc, const char *options) {
+	yyjson_mut_val *object = yyjson_mut_obj(doc);
+	for (const char *at = options; at != NULL && *at != '\0';) {
+		const size_t key = strcspn(at, "="), length = strcspn(at, " ");
+		yyjson_mut_obj_add(object, yyjson_mut_strncpy(doc, at, key),
+				   yyjson_mut_strncpy(doc, at + key + 1, length - key - 1));
+		at += length + (at[length] == ' ');
+	}
+	return object;
+}
+
 static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_events *events,
 				   const struct shale_record_field *field, const void *at) {
 	switch (field->kind) {
@@ -184,6 +196,8 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_event
 		return *(const char *const *)at != NULL
 			   ? shale_text_value(doc, *(const char *const *)at)
 			   : yyjson_mut_null(doc);
+	case SHALE_FIELD_OPTIONS:
+		return options_value(doc, *(const char *const *)at);
 	case SHALE_FIELD_IDS:
 		return ids_value(doc, *(const char *const *)at);
 	case SHALE_FIELD_ID:

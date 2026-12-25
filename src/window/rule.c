@@ -5,6 +5,8 @@
 #include <string.h>
 #include "shale.h"
 
+#define OPTIONS_SIZE sizeof(((struct shale_rule *)0)->options)
+
 void shale_rule_init(struct shale_server *server) {
 	wl_list_init(&server->rules.rules);
 	server->rules.next_index = 1;
@@ -110,7 +112,7 @@ static bool pattern_matches(const char *pattern, struct shale_toplevel *toplevel
 }
 
 bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key) {
-	char buf[512];
+	char buf[OPTIONS_SIZE];
 	const char *safe_options = "";
 	if (options != NULL) {
 		safe_options = options;
@@ -146,6 +148,9 @@ bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *
 
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
 			     const char *key, char *out, size_t out_len) {
+	if (shale_rule_option_value(toplevel->overrides, out, out_len, key)) {
+		return true;
+	}
 	struct shale_rule *rule;
 	wl_list_for_each(rule, &server->rules.rules, link) {
 		if (pattern_matches(rule->pattern, toplevel) &&
@@ -164,7 +169,65 @@ bool shale_rule_has_option(struct shale_server *server, const char *key) {
 			return true;
 		}
 	}
+	const struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (shale_rule_option_value(toplevel->overrides, value, sizeof(value), key)) {
+			return true;
+		}
+	}
 	return false;
+}
+
+/* The options without this key, and then `more`, as a new text. */
+static char *options_with(const char *options, const char *key, const char *more) {
+	const size_t key_length = strlen(key), room = strlen(options) + strlen(more) + 2;
+	char *kept = shale_xcalloc(1, room);
+	size_t used = 0;
+	for (const char *at = options; *at != '\0';) {
+		const size_t length = strcspn(at, " ");
+		if (strncmp(at, key, key_length) != 0 || at[key_length] != '=') {
+			used += (size_t)snprintf(kept + used, room - used, "%s%.*s",
+						 used != 0 ? " " : "", (int)length, at);
+		}
+		at += length + (at[length] == ' ');
+	}
+	if (more[0] != '\0') {
+		snprintf(kept + used, room - used, "%s%s", used != 0 ? " " : "", more);
+	}
+	return kept;
+}
+
+bool shale_rule_set_override(struct shale_toplevel *toplevel, const char *option) {
+	char key[64];
+	snprintf(key, sizeof(key), "%.*s", (int)strcspn(option, "="), option);
+	char *options =
+	    options_with(toplevel->overrides != NULL ? toplevel->overrides : "", key, option);
+	if (strlen(options) >= OPTIONS_SIZE) {
+		free(options);
+		return false;
+	}
+	free(toplevel->overrides);
+	toplevel->overrides = options;
+	shale_events_changed_window(toplevel);
+	return true;
+}
+
+bool shale_rule_clear_override(struct shale_toplevel *toplevel, const char *key) {
+	char value[8];
+	if (toplevel->overrides == NULL ||
+	    (key != NULL &&
+	     !shale_rule_option_value(toplevel->overrides, value, sizeof(value), key))) {
+		return false;
+	}
+	char *options = key != NULL ? options_with(toplevel->overrides, key, "") : NULL;
+	if (options != NULL && options[0] == '\0') {
+		free(options);
+		options = NULL;
+	}
+	free(toplevel->overrides);
+	toplevel->overrides = options;
+	shale_events_changed_window(toplevel);
+	return true;
 }
 
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,

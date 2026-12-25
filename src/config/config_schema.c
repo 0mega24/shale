@@ -592,6 +592,33 @@ bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen
 	return false;
 }
 
+const char *shale_rule_option_instead(const char *key) {
+	static const struct {
+		const char *key, *instead;
+	} at_open[] = {
+	    {"workspace", "node -w does that"},
+	    {"monitor", "node -m does that"},
+	    {"state", "node -t does that"},
+	    {"level", "node -l does that"},
+	    {"go_to_window", "node -f does that"},
+	    {"x11_popup_focus", "rule -a does that"},
+	    {"sticky", "node -g does that"},
+	    {"protected", "node -g does that"},
+	    {"marked", "node -g does that"},
+	    {"urgent", "node -g does that"},
+	    {"minimized", "node -g does that"},
+	    {"size", "node --place does that"},
+	    {"position", "node --place does that"},
+	    {"blur_strength", "only a layer surface has it"},
+	};
+	for (size_t i = 0; i < sizeof(at_open) / sizeof(at_open[0]); i++) {
+		if (strcmp(at_open[i].key, key) == 0) {
+			return at_open[i].instead;
+		}
+	}
+	return NULL;
+}
+
 const char *const shale_keymap_keys[SHALE_KEYMAP_KEYS] = {
     "keyboard.rules", "keyboard.model", "keyboard.layout", "keyboard.variant", "keyboard.options"};
 

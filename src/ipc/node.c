@@ -603,6 +603,35 @@ static const char *split_node(struct node_run *run) {
 		   : "cannot split node";
 }
 
+static const char *set_override(struct node_run *run) {
+	if (run->window == NULL) {
+		return run->target.id == 0 ? no_node : no_window;
+	}
+	if (run->act->kind == NACT_CLEAR_OVERRIDE) {
+		const char *key = run->act->option;
+		if (!shale_rule_clear_override(run->window, key[0] != '\0' ? key : NULL)) {
+			snprintf(run->error, sizeof(run->error), "the window has no override%s%s",
+				 key[0] != '\0' ? " of " : "", key);
+			return run->error;
+		}
+	} else {
+		char animation[64];
+		if (shale_rule_option_value(run->act->option, animation, sizeof(animation),
+					    "animation") &&
+		    !ipc_has_animation(run->server, animation)) {
+			snprintf(run->error, sizeof(run->error), "no animation '%s'%s", animation,
+				 ipc_renamed("animation", animation));
+			return run->error;
+		}
+		if (!shale_rule_set_override(run->window, run->act->option)) {
+			return "the window has too many overrides: --clear-override takes them "
+			       "back";
+		}
+	}
+	shale_rule_effects_apply_all(run->server);
+	return NULL;
+}
+
 static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_FOCUS] = focus_node,
     [NACT_TO_WORKSPACE] = send_to_workspace,
@@ -634,6 +663,8 @@ static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_KILL] = kill_node,
     [NACT_INSERT_SLOT] = insert_slot,
     [NACT_SPLIT] = split_node,
+    [NACT_OVERRIDE] = set_override,
+    [NACT_CLEAR_OVERRIDE] = set_override,
 };
 
 static const char *take_out(struct node_run *run, shale_id d) {
@@ -650,6 +681,8 @@ static const char *act_on_scratchpad(struct node_run *run) {
 	case NACT_FOCUS:
 	case NACT_CLOSE:
 	case NACT_KILL:
+	case NACT_OVERRIDE:
+	case NACT_CLEAR_OVERRIDE:
 		return node_actions[act->kind](run);
 	case NACT_FLAG: {
 		int flag = 0;

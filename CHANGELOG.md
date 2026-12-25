@@ -129,6 +129,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   do it for all windows of a workspace; protected and sticky ones stay.
 - `shalec node ID` takes a scratchpad window too: show it, close it, protect it, send it to a workspace, or give it a place of its own
   with `--place`. What it cannot do says why. Without an ID the one in front is meant, and no longer the tile behind it.
+- `shalec node --override OPTION=VALUE` sets a rule option for one window alone, such as `opacity=0.8` or `private=hide`. It wins over the
+  rules until `--clear-override`, and the event stream has it in `overrides`.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed

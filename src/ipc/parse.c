@@ -447,6 +447,38 @@ static bool read_zoom(struct words *in, const char *word, struct ipc_action *act
 	return true;
 }
 
+/* KEY=VALUE, checked as an option of rule() in Lua. */
+static bool check_option(struct words *in, const char *word) {
+	const char *value = strchr(word, '=');
+	char key[64], why[384];
+	snprintf(key, sizeof(key), "%.*s", (int)strcspn(word, "="), word);
+	struct shale_config_kv option = {key, value != NULL ? value + 1 : ""};
+	if (!shale_rule_option_check(option, why, sizeof(why))) {
+		return fail(in, "%s", why);
+	}
+	return value != NULL || fail(in, "option '%s' has no value", key);
+}
+
+/* Without a word it means all. */
+static bool read_clear_override(struct words *in, const char *word, struct ipc_action *act) {
+	(void)word;
+	if (count_left(in) == 0 || in->argv[in->next][0] == '-') {
+		return true;
+	}
+	return copy_word(in, in->argv[in->next++], act->option, sizeof(act->option));
+}
+
+static bool read_override(struct words *in, const char *word, struct ipc_action *act) {
+	if (!check_option(in, word) || !copy_word(in, word, act->option, sizeof(act->option))) {
+		return false;
+	}
+	char key[64];
+	snprintf(key, sizeof(key), "%.*s", (int)strcspn(word, "="), word);
+	const char *instead = shale_rule_option_instead(key);
+	return instead == NULL ||
+	       fail(in, "--override cannot change '%s' of an open window: %s", key, instead);
+}
+
 static const struct ipc_name axes[] = {
     {SHALE_TOP_BOTTOM, "horizontal"}, {SHALE_LEFT_RIGHT, "vertical"}, {0, NULL}};
 static const struct ipc_name turns[] = {{1, "forward"}, {0, "backward"}, {0, NULL}};
@@ -493,6 +525,9 @@ static const struct flag node_flags[] = {
     {"-k", "--kill", NACT_KILL, .takes = NOTHING},
     {"-i", "--insert-slot", NACT_INSERT_SLOT, .takes = NOTHING},
     {NULL, "--split", NACT_SPLIT, .takes = OWN, .read = read_split},
+    {NULL, "--override", NACT_OVERRIDE, .takes = OWN, .missing = "--override requires OPTION=VALUE",
+     .read = read_override},
+    {NULL, "--clear-override", NACT_CLEAR_OVERRIDE, .takes = OWN, .read = read_clear_override},
     {.long_name = NULL},
 };
 
@@ -703,18 +738,10 @@ static bool join_options(struct words *in, char *dst, size_t dstlen) {
 	return true;
 }
 
-/* Each word is KEY=VALUE, checked as an option of rule() in Lua. */
 static bool check_options(struct words *in) {
 	for (int i = in->next; i < in->argc; i++) {
-		const char *value = strchr(in->argv[i], '=');
-		char key[64], why[384];
-		snprintf(key, sizeof(key), "%.*s", (int)strcspn(in->argv[i], "="), in->argv[i]);
-		struct shale_config_kv option = {key, value != NULL ? value + 1 : ""};
-		if (!shale_rule_option_check(option, why, sizeof(why))) {
-			return fail(in, "%s", why);
-		}
-		if (value == NULL) {
-			return fail(in, "option '%s' has no value", key);
+		if (!check_option(in, in->argv[i])) {
+			return false;
 		}
 	}
 	return true;

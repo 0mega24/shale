@@ -27,6 +27,7 @@ client: {"type":"watch"}
 shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "window_area":{"x":0,"y":0,"width":1280,"height":720},"mode":{"width":1280,"height":720,"refresh_rate":null},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "workspaces":{"65536":{"id":65536,"name":"1","order":0},"65537":{"id":65537,"name":"2","order":1}},
@@ -40,19 +41,22 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[65536],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "window_area":{"x":0,"y":0,"width":1280,"height":720},"mode":{"width":1280,"height":720,"refresh_rate":null},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
+         "windows":{"65536":{"id":65536,"title":"","app_id":"editor","instance":"",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"scratchpad":null,"scratchpad_monitor":null,
+         "state":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"overrides":{},"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
          "monitor_focused":false,"unresponsive":false,"pid":4242}},
          "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
-shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
+shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor","instance":"",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"scratchpad":null,"scratchpad_monitor":null,
+         "state":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"overrides":{},"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
          "monitor_focused":false,"unresponsive":false,"pid":4242}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
@@ -61,6 +65,7 @@ shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","
 shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "window_area":{"x":0,"y":0,"width":1280,"height":720},"mode":{"width":1280,"height":720,"refresh_rate":null},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "windows":{"65536":null},"focus":{"window":null,"monitor":65536,"subspace":65546},"stack":{"windows":[]}}
@@ -143,6 +148,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
 | `level` | `below`, `normal` or `above` |
 | `flags` | a list with any of `minimized`, `sticky`, `protected`, `marked`, `urgent`, `borderless` |
+| `overrides` | the options that `node --override` set for this window alone, such as `{"opacity": "0.8"}`, with the words of the command as text. Empty for none |
 | `private` | `true` while no picture of the monitor shows the window, by the rule option `private`: `"hide"` and `"black"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 | `recording` | `true` while a program [records](windows.md#states-in-the-border) the window, itself or with its monitor. It is the window that is being recorded, not the program that records |
 | `keyboard_grabbed` | `true` while the window gets the keys of the bindings too, because its program asked for them |

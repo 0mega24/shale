@@ -199,8 +199,11 @@ struct shale_toplevel {
 	struct shale_rule_effects rule_effects;
 	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
+	char *overrides; /* KEY=VALUE with a space between them, NULL for none */
+
 	/* The profile stays outside of the scratchpad, so the window keeps its key. */
 	char scratchpad_profile[64];
+
 	struct shale_length scratchpad_place[4]; /* node --place in there, once it is set */
 	bool scratchpad_placed;
 
@@ -520,6 +523,10 @@ bool shale_rule_has_option(struct shale_server *server,
 			   const char *key); /* true: some rule has it */
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
 			     const char *key, char *out, size_t out_len);
+/* KEY=VALUE for this window alone. It wins over the rules. False: no room for one more. */
+bool shale_rule_set_override(struct shale_toplevel *toplevel, const char *option);
+/* key NULL: all of them. False: there is none. */
+bool shale_rule_clear_override(struct shale_toplevel *toplevel, const char *key);
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,
 				   const char *key, char *out, size_t out_len);
 
