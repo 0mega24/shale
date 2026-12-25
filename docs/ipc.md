@@ -84,7 +84,7 @@ the same on another connector. A monitor without a usable EDID is `unknown:unkno
 | `-w`, `--to-workspace` | `SEL` | move the node to a workspace: `3`, or `desk/3` for its subspace on that monitor. The focused monitor stays with `-w`, `-m` and `-n`: when the focused window leaves it, the keyboard goes to the next window there, or to none. With `-f` after it the window keeps the keyboard, and its monitor is the focused one |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `--tab` | `SEL` | put a tiled node into the row of [tabs](windows.md#tabs) of a tiled target, right after it. The target can be a lone window. Refused without `tabs.enabled` there |
-| `--untab` | | take the window out of its row of tabs, beside the others |
+| `--untab` | | take the window out of its row of tabs, beside the others. Refused while it is fullscreen |
 | `--tab-show` | `next\|prev` | show another tab of the row and give it the focus. After the last one comes the first one |
 | `--tab-order` | `N\|next\|prev` | give the tab another place in its row, from 0. A larger `N` is the last place |
 | `-n`, `--to-node` | `SEL` | move a tiled node beside a tiled target, on the subspace of the target; refused when the target has no room for two windows of the minimum size (`layout.min_window_*`) |
@@ -437,7 +437,7 @@ Each answer has `version` and `type` at its root.
 }
 ```
 
-A cell with [tabs](windows.md#tabs) has them in `"tabs"`, by id from left to right, as `["0x1c", "0x1d"]`. The rest of it is that of the tab that shows.
+A cell with [tabs](windows.md#tabs) has them in `"tabs"`, by id from left to right, as `["0x1c", "0x1d"]`. The rest of it is that of the tab that shows, and while that one is fullscreen, of the newest other one.
 
 Without a window, `root` is `null`. A split has `"type": "split"` with `split` and `children` in place of `window`,
 and no `id`. `split` is the direction of the cut, as in bspwm: with `horizontal` the children are one above the other, with `vertical` side by side. `children` has two or more, from left to right or from top to bottom, and each has its `share` of the split,

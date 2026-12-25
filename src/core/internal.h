@@ -139,6 +139,10 @@ static inline bool shale_window_is_front(const struct shale_model *model,
 void shale_tabs_pick(struct shale_model *model);
 /* Another window has space in the same cell. */
 bool shale_window_shares_cell(const struct shale_model *model, const struct shale_window *window);
+/* The one that shows in the cell. While that one is fullscreen it is the newest one of the others,
+ * and NULL when all are. */
+const struct shale_window *shale_node_find_tile(const struct shale_model *model,
+						const struct shale_node *cell);
 /* False: it is the only window of its cell, and stays in it. */
 bool shale_tabs_leave(struct shale_model *model, struct shale_window *window);
 /* The window has no cell. As in shale_window_move_to_tabs. */
@@ -157,7 +161,7 @@ bool shale_node_takes_neighbor(const struct shale_model *model,
 			       const struct shale_subspace *subspace, shale_id cell);
 bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *window,
 			       shale_id cell);
-/* It can be split and swapped: it is empty, or its window is tiled. */
+/* It can be split and swapped: it is empty, or a window in it is tiled. */
 bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
 struct shale_subspace *shale_node_find_subspace(const struct shale_model *model, shale_id id);
 /* The first empty cell in or below this node that waits for a window, or 0. */

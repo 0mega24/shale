@@ -523,7 +523,13 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->box = result->nodes[shale_id_row(window->node)].content;
 	}
 	if (subspace->monocle != 0) {
-		place->visible = place->visible && subspace->monocle == window->id;
+		const bool front = subspace->monocle == window->id;
+		/* A row of tabs is below the tiles, so none of them can stay behind it. */
+		place->behind =
+		    place->behind ||
+		    (place->visible && !front &&
+		     shale_node_has_tabs(model, shale_window_find(model, subspace->monocle)->node));
+		place->visible = place->visible && front;
 		place->box = subspace->area;
 	}
 	const bool canvas = own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0;

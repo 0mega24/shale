@@ -240,8 +240,9 @@ void shale_focus_update_monitor(struct shale_server *server) {
 		shale_model_store_focus(&server->model);
 	}
 	server->focused_monitor = m;
-	if (scrolls && shale_subspace_find_pan(&server->model, d, &all, &view) &&
-	    (all.x != was.x || all.y != was.y)) {
+	const bool moved = scrolls && shale_subspace_find_pan(&server->model, d, &all, &view) &&
+			   (all.x != was.x || all.y != was.y);
+	if (shale_tree_follow_fill(server) || moved) { /* a fullscreen tab can be in front now */
 		shale_tree_relayout_subspace(server, d);
 	}
 	shale_events_changed(server, SHALE_EVENTS_FOCUS);

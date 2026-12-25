@@ -12,6 +12,7 @@ import maximize  # noqa: E402
 import scroll_layout  # noqa: E402
 from maximize import LAYOUTS, Maximize  # noqa: E402
 from session import pixel, pixels_of  # noqa: E402
+from stage import FAKES  # noqa: E402
 
 CONFIG = maximize.CONFIG + '''config{["tabs.enabled"] = true, ["tabs.new_window"] = "beside",
     ["tabs.focused_color"] = "#7D4A5F", ["tabs.shown_color"] = "#4A3A55", ["tabs.hidden_color"] = "#2B2034", ["tabs.urgent_color"] = "#900000"}
@@ -39,6 +40,12 @@ COMMANDS = [
     ('floating, and back in the row', f'{THREE}; node b -t floating; tabs a *c; is_ b visible True; node b -t tiled; tabs a b *c; node b -f; tabs a *b c'),
     ('fullscreen has no row', f'{TWO}; node b -t fullscreen; tabs none; box b 0 0 1280 720; is_ a visible False; node b -t fullscreen; tabs a *b; box b 10 28 1260 682'),
     ('and another tab shows then', f'{TWO}; node b -t fullscreen; node a -f; is_ b fullscreen True; node b -t fullscreen; node a -f; tabs *a b'),
+    ('two are fullscreen, and one ends', f'{THREE}; node c -t fullscreen; node a -t fullscreen; node a -t fullscreen; is_ c fullscreen True; is_ a fullscreen False; '
+     'node c -t fullscreen; node c -f; tabs a b *c'),
+    ('a new window joins behind a fullscreen one', f'ipc config tabs.new_window join; {TWO}; node b -t fullscreen; open c; box c 10 28 1260 682; node b -t fullscreen; node b -f; tabs a *b c'),
+    ('a fullscreen one stays in its row', f'{TWO}; node b -t fullscreen; says node b --untab: a fullscreen window stays in its row; node b -t fullscreen; tabs a *b'),
+    ('each one has a card, also behind a fullscreen or a maximized one', f'{THREE}; ' + '; '.join(
+        f'{how}ipc overview open --style windows; has_cards a b c; ipc overview close; still' for how in ('', 'node c -t fullscreen; ', 'node c -t fullscreen; node c -t maximized; '))),
     ('maximized has no row', f'{SIDE}; node b -t maximized; tabs none; box b 10 10 1260 700; is_ a visible False; is_ c visible False; node b -t maximized; tabs a *b; is_ c visible True'),
     ('the focus on another tab ends it', f'{SIDE}; node b -t maximized; node a -f; is_ b maximized False; tabs *a b; is_ c visible True'),
     ('minimized', f'{THREE}; node c -g minimized=on; tabs a *b; node b -g minimized=on; tabs none; box a 10 10 1260 700; node c -f; tabs a *c; node b -f; tabs a *b c'),
@@ -53,6 +60,7 @@ COMMANDS = [
     ('the setting ends', f'{THREE}; ipc config tabs.enabled false; tabs none; is_ a visible True; is_ b visible True; is_ c visible True; ipc config tabs.enabled true; tabs none'),
     ('a reload', f'{THREE}; reload; tabs a b *c'),
     ('its monitor goes and comes back', 'ipc subspace -f side; open a; open b; open c; node b --tab a; tabs a *b; monitors SIGHUP 1; monitors SIGUSR2 2; tabs a *b; is_ c visible True'),
+    ('while its monitor is away no other one shows', f'ipc subspace -f side; {TWO}; monitors SIGHUP 1; says node b --tab-show next: the monitor is not in use; monitors SIGUSR2 2; tabs a *b'),
     # Last: the setting of the monitor stays.
     ('one monitor alone', f'ipc config tabs.enabled false; ipc config -m HEADLESS-2 tabs.enabled true; open a; open b; fails node b --tab a; ipc subspace -f side; '
      'open s; open t; node t --tab s; tabs s *t; ipc config -m HEADLESS-2 tabs.enabled false; tabs none'),
@@ -71,8 +79,10 @@ ROW = [
      f'colors a {FOCUSED} b {URGENT}; ipc config tabs.shown_color #112233; node c -f; colors a 112233 b {URGENT}; ipc config tabs.shown_color #4A3A55'),
     ('the colors of the border', f'{SIDE}; plain; ipc config focused_border_color #AA0000; ipc config unfocused_border_color #008800; colors a 004400 b 008800; node b -f; colors a 004400 b aa0000'),
     ('a click', f'{SIDE}; forget; click a; focus a; tabs *a b; colors a {FOCUSED} b {HIDDEN}; click a; click b; focus b; tabs a *b; silence'),
-    ('a finger', f'{THREE}; finger_on a; focus a; tabs *a b c; finger_on c; focus c'),
-    ('a pen', f'{THREE}; pen_on a; focus a; tabs *a b c; pen_on b; focus b'),
+    *([('a finger', f'{THREE}; finger_on a; focus a; tabs *a b c; finger_on c; focus c'),
+       ('a pen', f'{THREE}; pen_on a; focus a; tabs *a b c; pen_on b; focus b')] if FAKES else []),
+    ('in monocle no other window lies over it', f'ipc subspace -l monocle; {SIDE}; focus c; node b -f; colors a {HIDDEN} b {FOCUSED}; click a; focus a; tabs *a b; hold a; onto b; release; tabs b *a; '
+     f'node c -f; pixel_at 100 5 {WINDOW}; node a -f; colors b {HIDDEN} a {FOCUSED}'),
     ('a click on the row of the other monitor', f'{TWO}; ipc subspace -f side; open s; open t; node t --tab s; click a; focus a; click s; focus s; tabs *a b, *s t'),
     ('a floating window lies over it', f'{TWO}; open f fixed; node f -v -300 -270; still; click a at 260 25; focus f; tabs a *b'),
     ('it moves with its window', f'{SIDE}; node b -z right 200 0; colors a {HIDDEN} b {SHOWN}; click a; focus a; ipc subspace -f two; empty; ipc subspace -f one; colors a {FOCUSED} b {HIDDEN}'),
@@ -177,6 +187,25 @@ class Tabs(Maximize):
             frame = self.capture()
             return {name: bytes(pixel(frame, int(self.field(name)[0]) - 40, int(self.field(name)[1]))).hex() for name in want}
         self.until(lambda: got() == want, lambda: f'the fields {want}, not {got()}')
+
+    def named_command(self, *command):
+        ids = {name: window['id'] for name, window in self.windows().items()}
+        return self.command(*(ids.get(word, word) for word in command))
+
+    def fails(self, *command):
+        assert not self.named_command(*command)['ok'], f'{" ".join(command)} works'
+
+    def says(self, *words):
+        """`says node b --untab: the error`"""
+        command, error = ' '.join(words).split(': ')
+        got = self.named_command(*command.split())
+        assert not got['ok'] and got['error'] == error, got
+
+    def has_cards(self, *want):
+        def got():
+            state = self.state()
+            return sorted(state.windows[id]['app_id'] for id in state.cards)
+        self.until(lambda: got() == list(want), lambda: f'the cards {want}, not {got()}')
 
     def x11(self, name):
         self.x11_display()

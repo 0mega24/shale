@@ -58,6 +58,19 @@ bool shale_window_shares_cell(const struct shale_model *model, const struct shal
 	return false;
 }
 
+const struct shale_window *shale_node_find_tile(const struct shale_model *model,
+						const struct shale_node *cell) {
+	const struct shale_window *tile = NULL;
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (window->node == cell->id && shale_window_is_tiled(window) &&
+		    (tile == NULL || window->id == cell->window ||
+		     (tile->id != cell->window && is_before(window, tile)))) {
+			tile = window;
+		}
+	}
+	return tile;
+}
+
 bool shale_tabs_leave(struct shale_model *model, struct shale_window *window) {
 	struct shale_node *cell = shale_node_find(model, window->node);
 	const bool shares = shale_window_shares_cell(model, window);

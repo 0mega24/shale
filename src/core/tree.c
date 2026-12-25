@@ -76,7 +76,7 @@ static int tiled_below(const struct shale_model *model, shale_id id) {
 		return 0;
 	}
 	if (node->window != 0) {
-		return shale_window_is_tiled(shale_window_find(model, node->window));
+		return shale_node_find_tile(model, node) != NULL;
 	}
 	int count = 0;
 	shale_for_each_child(child, model, node) { count += tiled_below(model, child->id); }
@@ -158,15 +158,15 @@ shale_id shale_node_ref_node(const struct shale_model *model, shale_id id) {
 	return node->id;
 }
 
-static struct shale_node_ref cell_part(const struct shale_node *cell) {
-	return cell->window != 0
-		   ? (struct shale_node_ref){cell->window, cell->id, cell->window,
-					     SHALE_NODE_REF_WINDOW}
-		   : (struct shale_node_ref){cell->id, cell->id, 0, SHALE_NODE_REF_EMPTY};
-}
-
 static struct shale_node_ref tab_part(const struct shale_window *tab) {
 	return (struct shale_node_ref){tab->id, tab->node, tab->id, SHALE_NODE_REF_WINDOW};
+}
+
+static struct shale_node_ref cell_part(const struct shale_model *model,
+				       const struct shale_node *cell) {
+	const struct shale_window *tile = shale_node_find_tile(model, cell);
+	return tile != NULL ? tab_part(tile)
+			    : (struct shale_node_ref){cell->id, cell->id, 0, SHALE_NODE_REF_EMPTY};
 }
 
 /* A tile of the cell with a higher rank than the window, also a minimized one. NULL: the first
@@ -187,7 +187,7 @@ static const struct shale_window *next_tile(const struct shale_model *model, sha
 static struct shale_node_ref first_part(const struct shale_model *model,
 					const struct shale_node *cell) {
 	const struct shale_window *first = next_tile(model, cell->id, NULL);
-	return first != NULL ? tab_part(first) : cell_part(cell);
+	return first != NULL ? tab_part(first) : cell_part(model, cell);
 }
 
 static struct shale_node_ref space_part(const struct shale_node *cell) {
@@ -212,7 +212,7 @@ struct shale_node_ref shale_node_ref_find(const struct shale_model *model, shale
 	if (node->first != 0 || (id & SHALE_KIND_MASK) == SHALE_KIND_SPACE_SPLIT) {
 		return (struct shale_node_ref){id, node->id, 0, SHALE_NODE_REF_SPLIT};
 	}
-	return shale_node_is_empty(node) ? cell_part(node) : (struct shale_node_ref){0};
+	return shale_node_is_empty(node) ? cell_part(model, node) : (struct shale_node_ref){0};
 }
 
 static shale_id next_open_cell(const struct shale_model *model, shale_id id) {
@@ -278,7 +278,8 @@ static struct shale_node_ref shown_below(const struct shale_model *model, shale_
 		shale_id split = (id & ~SHALE_KIND_MASK) | SHALE_KIND_SPACE_SPLIT;
 		return (struct shale_node_ref){split, id, 0, SHALE_NODE_REF_SPLIT};
 	}
-	return shale_node_is_open_cell(model, node) ? cell_part(node) : (struct shale_node_ref){0};
+	return shale_node_is_open_cell(model, node) ? cell_part(model, node)
+						    : (struct shale_node_ref){0};
 }
 
 struct shale_node_ref shale_subspace_find_root(const struct shale_model *model, shale_id subspace) {
@@ -295,7 +296,7 @@ struct shale_node_ref shale_node_ref_find_child(const struct shale_model *model,
 		*share = index == 0 ? node->preselect_ratio : 1 - node->preselect_ratio;
 		return index > 1		     ? (struct shale_node_ref){0}
 		       : (index == 0) == space_first ? space_part(node)
-						     : cell_part(node);
+						     : cell_part(model, node);
 	}
 	shale_for_each_child(child, model, node) {
 		struct shale_node_ref part = shown_below(model, child->id);
@@ -582,7 +583,8 @@ struct shale_node_ref shale_subspace_find_chosen(const struct shale_model *model
 	if (cell == NULL) {
 		return (struct shale_node_ref){0};
 	}
-	return space_is_chosen(model, subspace, cell->id) ? space_part(cell) : cell_part(cell);
+	return space_is_chosen(model, subspace, cell->id) ? space_part(cell)
+							  : cell_part(model, cell);
 }
 
 bool shale_node_choose(struct shale_model *model, shale_id id) {
@@ -704,7 +706,7 @@ bool shale_node_is_open_cell(const struct shale_model *model, const struct shale
 	if (node == NULL || node->window == 0) {
 		return node != NULL && shale_node_is_empty(node);
 	}
-	return shale_window_is_tiled(shale_window_find(model, node->window));
+	return shale_node_find_tile(model, node) != NULL;
 }
 
 bool shale_node_takes_neighbor(const struct shale_model *model,

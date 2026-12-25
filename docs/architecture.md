@@ -270,8 +270,8 @@ that it makes have ids of their own, made from the cell that keeps the space. Th
 two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
 
 **Tabs.** The windows of a row name the same cell in core, and each has its rank there. The one with the newest focus shows. The others get
-the same box and the mark `behind`, so they are off, as the tiles below a maximized one. `window/tabs.c` takes the height of the row
-from the window and says where each field is, for the picture, the pointer and the stream alike. The fields have a layer of the
+the same box and the mark `behind`, so they are off, as the tiles below a maximized one. In monocle the other cells are off too
+while a row shows. `window/tabs.c` takes the height of the row from the window and says where each field is, for the picture, the pointer and the stream alike. The fields have a layer of the
 scene between the layers `background` and `bottom` of the shells.
 
 **State of a window.** Only core has its state, and whether it is fullscreen, maximized, snapped to a half, minimized or sticky. Fullscreen lies over the

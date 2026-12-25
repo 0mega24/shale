@@ -120,10 +120,13 @@ the same border, has a field for each. One workspace or one monitor can have it 
 - **Their order**: drag a tab along the row, or `node --tab-order 0`, `next` or `prev`.
 - **Out of it**: drag the tab to the edge of a window, also of its own, or to another monitor. By command `node --untab`. Each command
   that moves a window (`-v`, `-n`, `-D`, `-w`, `-m`) takes the tab alone, and `-s` changes the places of two windows.
+  Monocle has no edges, and in a layout of the config that drag swaps the two windows: there `--untab` takes the tab out.
 - A row with one tab left is an ordinary window. A tab that floats or is minimized has its place in the row again when it comes back.
-- A fullscreen or maximized tab has no row. The focus on another tab ends maximize, and not fullscreen.
+- A fullscreen or maximized tab has no row. The focus on another tab ends maximize, and not fullscreen. A fullscreen window is no
+  tile: it does not join or leave a row until it ends.
 - A hidden tab gets no frames, as on a hidden workspace. The Overview has a card for each tab, and no row.
-- `config("tabs.enabled", false)` puts the windows of each row beside each other.
+- `config("tabs.enabled", false)` puts the windows of each row beside each other: first the one that shows, then the others in
+  their order.
 
 The row has the [colors](settings.md#tree-layout-navigation-and-pointer) of the border, unless `tabs.focused_color`, `tabs.shown_color`,
 `tabs.hidden_color` or `tabs.urgent_color` says something else. Shale writes no titles.

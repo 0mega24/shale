@@ -80,7 +80,7 @@ static bool balance_node(struct shale_server *server, struct shale_node_ref targ
 }
 
 /* Each action returns why it is refused, or NULL. */
-static const char no_node[] = "no matching node",
+static const char no_node[] = "no matching node", no_monitor[] = "the monitor is not in use",
 		  no_window[] = "the node is a cell without a window";
 
 static const char *focus_node(struct node_run *run) {
@@ -93,14 +93,14 @@ static const char *focus_node(struct node_run *run) {
 	struct shale_toplevel *other = shale_placement_window(server, part.window);
 	if (other != NULL) {
 		if (!shale_toplevel_has_monitor(other)) {
-			return "the monitor is not in use";
+			return no_monitor;
 		}
 		shale_toplevel_show_for_focus(other);
 		shale_focus_toplevel(other, shale_toplevel_surface(other));
 		return NULL;
 	}
 	if (!shale_focus_subspace(server, shale_node_ref_subspace(server, part))) {
-		return "the monitor is not in use";
+		return no_monitor;
 	}
 	shale_node_choose(&server->model, part.id);
 	if (part.kind == SHALE_NODE_REF_EMPTY) {
@@ -199,6 +199,9 @@ static const char *show_tab(struct node_run *run) {
 		return no_tab;
 	}
 	struct shale_toplevel *window = shale_placement_window(run->server, tab);
+	if (!shale_toplevel_has_monitor(window)) {
+		return no_monitor;
+	}
 	shale_workspace_change_finish(run->server); /* as focus_node */
 	shale_toplevel_show_for_focus(window);
 	shale_focus_toplevel(window, shale_toplevel_surface(window));
@@ -219,6 +222,9 @@ static const char *order_tab(struct node_run *run) {
 static const char *leave_tabs(struct node_run *run) {
 	if (shale_toplevel_tab_order(run->window) < 0) {
 		return no_tab;
+	}
+	if (shale_toplevel_is_fullscreen(run->window)) {
+		return "a fullscreen window stays in its row";
 	}
 	if (!shale_tree_move_toplevel_next_to(run->server, run->window, run->target)) {
 		return "no room for two windows there";
