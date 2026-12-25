@@ -5,6 +5,8 @@
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { themes } from './src/code-themes.mjs';
+import { shortTables } from './src/plugins/short-tables.mjs';
+import { satteri } from '@astrojs/markdown-satteri';
 
 const docs = (...items) => items.map(([label, slug]) => ({ label, slug: slug ? `docs/${slug}` : 'docs' }));
 
@@ -14,7 +16,7 @@ export default defineConfig({
 	base: process.env.SITE_BASE || '/',
 	trailingSlash: 'always',
 	// No typographic quotes or dashes: "--" stays as in the docs, and so do the heading ids that GitHub makes from it.
-	markdown: { smartypants: false },
+	markdown: { smartypants: false, processor: satteri({ hastPlugins: [shortTables], features: { smartPunctuation: false } }) },
 	// The site has no images to optimise, and sharp cannot be fetched in the Nix build.
 	image: { service: passthroughImageService() },
 	integrations: [

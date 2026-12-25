@@ -29,7 +29,7 @@ buildNpmPackage {
     );
   };
   sourceRoot = "source/site";
-  npmDepsHash = "sha256-DVzxeRXoY3nFWfeG9psJ0HTIJSW+nqI9hikYUSyILTk=";
+  npmDepsHash = "sha256-vR4NdsmIjmPoOcNFMgE+P16/Cnh7FX0LEcbVc4bZAnI=";
   env = {
     ASTRO_TELEMETRY_DISABLED = "1";
     SITE_URL = url;

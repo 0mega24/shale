@@ -139,7 +139,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 	border-radius: var(--shale-radius);
 }
 
-/* Cards: a panel with a coral edge on the left. */
+/* Cards: a panel with a thin line; the title is coral. */
 .cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
@@ -152,7 +152,6 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 .card {
 	background: var(--sl-color-gray-6);
 	border: 1px solid var(--sl-color-hairline);
-	border-inline-start: 4px solid var(--shale-coral);
 	border-radius: var(--shale-radius);
 	padding: 1rem 1.25rem;
 	color: var(--sl-color-gray-3);
@@ -161,7 +160,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 	display: block;
 	margin: 0 0 0.25rem;
 	font-size: var(--sl-text-lg);
-	color: var(--sl-color-white);
+	color: var(--shale-coral);
 }
 .sl-markdown-content .card p {
 	margin: 0;
@@ -178,8 +177,6 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 	margin: 0;
 }
 .layouts .card {
-	border-inline-start: 1px solid var(--sl-color-hairline);
-	border-top: 4px solid var(--shale-coral);
 	padding: 0 0 1.25rem;
 	overflow: hidden;
 }
@@ -242,8 +239,25 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 }
 
 /* Demo pages and their overview use a wider column, so the clips and stills are larger at wide windows. */
-[data-has-sidebar] main:has(.clip, .demo-cards) {
+/* Set on the root, so the header (Starlight's Header.astro) puts the search box at the left edge of this column too. */
+:root[data-has-sidebar]:has(main .clip, main .demo-cards) {
 	--sl-content-width: 60rem;
+}
+
+/* The search box: icon, text and keys on one line, in the middle of its height. */
+site-search button[data-open-modal] {
+	align-items: center;
+	line-height: 1;
+}
+site-search button[data-open-modal] > * {
+	align-self: center;
+}
+
+/* Tables: a short head or first-column cell (src/plugins/short-tables.mjs) stays on one line where there is room. */
+@media (min-width: 50rem) {
+	.sl-markdown-content :is(th, td).short {
+		white-space: nowrap;
+	}
 }
 
 /* docs/colors.md: a swatch before each color value. */

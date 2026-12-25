@@ -3,7 +3,8 @@
 // One clip from the media folder: NAME-web.av1.mp4, or NAME-web.mp4 (H.264) where AV1 does not play, with NAME-still.jpg
 // as its poster. The box has the clip's shape before anything loads, so the page never jumps. A clip loads and plays
 // only while it is near the view and pauses when it leaves; with reduced motion it waits for a click. A click or Enter
-// stops it and starts it. Below it the children (a short config that gives this result), then the items it shows.
+// stops it and starts it. The alt text sits on the panel behind the picture, so a still that loads late, or is missing in a
+// preview without every file, leaves a calm box and never a broken picture. Below it the children (a short config that gives this result), then the items it shows.
 import { media } from '../media';
 import Shows from './Shows.astro';
 
@@ -19,10 +20,10 @@ const { name, alt, shows = [], ratio = '16 / 9', still = false } = Astro.props;
 ---
 
 <figure class="clip">
-	<div class="frame" style={`aspect-ratio: ${ratio}`}>
+	<div class="frame" data-title={alt} style={`aspect-ratio: ${ratio}`}>
 		{
 			still ? (
-				<img src={`${media}${name}-still.jpg`} alt={alt} loading="lazy" decoding="async" />
+				<img src={`${media}${name}-still.jpg`} alt={alt} loading="lazy" decoding="async" onerror="this.remove()" />
 			) : (
 				<video poster={`${media}${name}-still.jpg`} muted loop playsinline preload="none" aria-label={alt} tabindex="0">
 					<source data-src={`${media}${name}-web.av1.mp4`} type='video/mp4; codecs="av01.0.08M.10"' />
@@ -82,6 +83,18 @@ const { name, alt, shows = [], ratio = '16 / 9', still = false } = Astro.props;
 		border-radius: var(--shale-radius);
 		overflow: hidden;
 		transition: border-color 0.15s;
+		display: grid;
+		place-items: center;
+		text-align: center;
+		color: var(--sl-color-gray-3);
+	}
+	.frame::before {
+		content: attr(data-title);
+		padding: 1rem;
+	}
+	.frame::before,
+	.frame > * {
+		grid-area: 1 / 1;
 	}
 	.frame:hover {
 		border-color: var(--shale-coral);

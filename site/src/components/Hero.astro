@@ -1,8 +1,7 @@
 ---
 // SPDX-License-Identifier: BSD-2-Clause
-// The first screen of the start page (Starlight's Hero, replaced): the text and buttons on the left and the main clip on
-// the right at wide windows; on small ones the clip comes right below the buttons. The title may hold one <em>, drawn in
-// coral.
+// The first screen of the start page (Starlight's Hero, replaced): the title, the text and the buttons, then the main clip
+// at the full width of the column, beside the sidebar as on every page. The title may hold one <em>, drawn in coral.
 import { LinkButton } from '@astrojs/starlight/components';
 import Clip from './Clip.astro';
 
@@ -86,15 +85,5 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 	}
 	:global([data-theme='light']) .main-clip :global(.frame) {
 		box-shadow: 0 0.75rem 2rem -1.25rem color-mix(in srgb, var(--shale-text) 25%, transparent);
-	}
-	@media (min-width: 60rem) {
-		.hero {
-			--pad: 4rem;
-			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-			padding-block: var(--pad);
-		}
-		.main-clip {
-			padding: 0;
-		}
 	}
 </style>
