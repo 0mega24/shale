@@ -266,7 +266,7 @@ struct shale_window_place {
 	bool visible;
 	bool covered;	/* visible, but below a fullscreen window */
 	bool maximized; /* false also while another tile there is newer */
-	bool behind;	/* a tile that is not visible, as a maximized one fills the monitor */
+	bool behind;	/* a tile that a maximized one or another tab of its cell hides */
 	struct shale_box box;
 };
 

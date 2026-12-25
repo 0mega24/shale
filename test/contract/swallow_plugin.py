@@ -47,6 +47,10 @@ ROWS = [
         ('a column', ''), ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('in a column', 'node t -D a south; node a -r 0.3; '))),
     *((f'a canvas: {what}', f'ipc subspace -l canvas; {BESIDE}; {steps}{FULL}') for what, steps in (
         ('a window', ''), ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('low', 'node t -z bottom 0 -200; '), ('high', 'node a -c; node b -c; gone a; gone b; node t -r 1; node t -z bottom 0 200; '))),
+    *((f'a tab, and a new window goes {way}', f'ipc config tabs.enabled true; ipc config tabs.new_window {way}; {BESIDE}; node b --tab a; node t --tab a; tabs a t b; {FULL}; tabs a t b')
+      for way in ('join', 'beside')),
+    ('tabs, and the terminal is none', f'ipc config tabs.enabled true; {BESIDE}; node b --tab a; node t -f; tabs a b; {FULL}; tabs a b'),
+    ('tabs, and the focus is elsewhere', f'ipc config tabs.enabled true; {BESIDE}; node b --tab a; node b -f; mark; run t p; took p t; tabs a b; end p; back t'),
     ('floating', f'{BESIDE}; node t -t floating; node t -v 33 -21; node t -z right -80 0; {FULL}'),
     ('floating, and the program moves', f'{BESIDE}; node t -t floating; mark; run t p; took p t; node p -v 50 60; mark; end p; took t p'),
     ('fullscreen', f'{BESIDE}; node t -t fullscreen; {FULL}'),
@@ -133,6 +137,10 @@ class Desk(Stage):
 
     def gone(self, name):
         self.wait(lambda: name not in self.windows(), f'the end of {name}')
+
+    def tabs(self, *names):
+        windows = {w['id']: name for name, w in self.windows().items()}
+        self.until(lambda: [windows[tab['id']] for tab in sorted(self.state().tabs.values(), key=lambda tab: tab['order'])] == [*names], f'the row {names}')
 
     def mark(self):
         self.before = self.look()

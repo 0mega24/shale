@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """contrib/plugins/restore: the programs of the last session start again, and each window goes to its old place. A session
-here ends as in a crash, by SIGKILL, unless a row needs the usual end. `places`: what comes back. `starts`: which program
+here ends as in a crash, by SIGKILL, unless a row needs the usual end. `places`: what comes back. `tabs`: their rows. `starts`: which program
 starts, how often, and with which words. `files`: what is written, and when. `ends`: a
 logout and a crash. `early`: what happens before the restore has ended."""
+import re
 import shutil
 import signal
 import stat
@@ -121,6 +122,43 @@ def places(home):
     with home.session(monitors='1') as session:  # the second monitor is away
         session.wait(lambda: time.sleep(.1) is None and session.query('-T') and len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
         assert [w[4] for w in windows(session) if w[0] == 'plain'] == ['side'], windows(session)
+        assert session.config_errors() == [], session.config_errors()
+
+
+TABS = 'config{["tabs.enabled"] = true, ["tabs.new_window"] = "join"}'
+
+
+def tabs(home):
+    """A row comes back with its order, also on a workspace that no monitor shows, whichever program is first."""
+    names = 'a', 'b', 'c', 'd', 'alone', 'x', 'y'
+    for i, app in enumerate(names):
+        home.script(app, f'sleep {(len(names) - i) * .2:.1f}; (echo "open {app}"; exec sleep 40) | "$WAYLAND_CLIENT_BIN" > /dev/null')
+
+    def rows(session):
+        app = {w['id']: w['app_id'] for w in session.state().listed()}
+        return sorted([app[int(tab, 16)] for tab in re.findall('0x[0-9a-f]+', row)] for name in ('one', 'two')
+                      for row in re.findall(r'"tabs":\[(.*?)\]', session.ipc('query', '-T', '-w', name)))
+    want = [['c', 'a', 'd', 'b'], ['y', 'x']]
+    session = home.session(more=TABS)
+    session.__enter__()
+    client = session.client()
+
+    def node(name, *args):
+        ids = {w['app_id']: w['id'] for w in session.state().listed()}
+        session.ipc('node', ids[name], *(ids.get(arg, arg) for arg in args))
+    for name in names:
+        client('open', name)
+        node(name, *(['-w', 'two'] if name in 'xy' else ['--tab', 'a'] if name == 'b' else ['--tab-order', '0'] if name == 'c' else ['--untab'] if name == 'alone' else ['-f']))
+    node('y', '--tab', 'x')
+    node('y', '--tab-order', '0')
+    node('d', '--tab', 'a')
+    assert rows(session) == want, rows(session)
+    wait_saved(session, home, 7, 'the file')
+    session.wait(lambda: session.query('-T') and time.sleep(.1) is None and sum(line.count('\t') == 6 for line in home.saved()) == 6, 'the rows in the file')
+    crash(session)
+    with home.session(more=TABS) as session:
+        session.wait(lambda: time.sleep(.1) is None and session.query('-T') and len(session.state().listed()) == 7 and rows(session) == want,
+                     lambda: f'{rows(session)}, not {want}: {home.saved()}')
         assert session.config_errors() == [], session.config_errors()
 
 
@@ -289,4 +327,4 @@ def early(home):
 
 
 with tempfile.TemporaryDirectory() as folder:
-    {'places': places, 'starts': starts, 'files': files, 'ends': ends, 'early': early}[sys.argv[1]](Home(folder))
+    {'places': places, 'tabs': tabs, 'starts': starts, 'files': files, 'ends': ends, 'early': early}[sys.argv[1]](Home(folder))

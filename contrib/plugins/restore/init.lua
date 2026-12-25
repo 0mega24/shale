@@ -127,10 +127,28 @@ return function(options)
         return text
     end
 
+    -- The number of its row of tabs, and its place in it. The stream has only the rows that a monitor shows.
+    local function read_rows()
+        local rows, count = {}, 0
+        for id, window in pairs(shale.get("window")) do
+            local row = not rows[id] and window.state ~= "floating" and shale.run("query", "-T", "-n", id):match('"tabs":%[(.-)%]')
+            if row then
+                count = count + 1
+                local place = 0
+                for tab in row:gmatch("0x%x+") do
+                    rows[tonumber(tab)] = { count, place }
+                    place = place + 1
+                end
+            end
+        end
+        return rows
+    end
+
     -- Two files in turn: a crash in the middle leaves the other one whole.
     local function save()
         due = false
         local subspaces, monitors, list = shale.get("subspace"), shale.get("monitor"), {}
+        local rows = read_rows()
         for id, window in pairs(shale.get("window")) do
             local subspace = subspaces[window.subspace]
             if subspace and not window.parent and window.app_id ~= "" and not (window.app_id .. subspace.name):find("%c") then
@@ -146,21 +164,28 @@ return function(options)
                     end
                 end
                 local line = { window.app_id, subspace.name, monitor and monitor.name or "", window.state, table.concat(flags, " "), place }
-                list[#list + 1] = { workspace = subspace.name, x = box.x, y = box.y, id = id, line = table.concat(line, "\t") }
+                line = table.concat(line, "\t")
+                local row = rows[id]
+                list[#list + 1] = { workspace = subspace.name, x = box.x, y = box.y, row = row and row[1] or 0, place = row and row[2] or 0, id = id, line = line }
             end
         end
         -- The order in the tree, when each new window halved the one before it.
         table.sort(list, function(a, b)
-            for _, key in ipairs({ "workspace", "x", "y" }) do
+            for _, key in ipairs({ "workspace", "x", "y", "row", "place" }) do
                 if a[key] ~= b[key] then
                     return a[key] < b[key]
                 end
             end
             return a.id < b.id
         end)
-        local text = ""
+        local text, count, row = "", 0, 0
         for _, window in ipairs(list) do
-            text = text .. window.line .. "\n"
+            text = text .. window.line
+            if window.row > 0 then -- counted anew: the same windows are the same text
+                count, row = window.row == row and count or count + 1, window.row
+                text = text .. ("\t%d %d"):format(count, window.place)
+            end
+            text = text .. "\n"
         end
         if text ~= saved then
             number, saved = number + 1, text
@@ -195,6 +220,27 @@ return function(options)
         end
     end
 
+    local taken = {} -- app and place by window
+
+    -- Each tab goes to those of its row that are there. A window without a row leaves the one that it opened in.
+    local function join_row(id, place)
+        local before, after
+        for other, was in pairs(taken) do
+            if other ~= id and place.row and was.place.row == place.row then
+                if was.place.order > place.order then
+                    after = other
+                elseif not before or was.place.order > taken[before].place.order then
+                    before = other
+                end
+            end
+        end
+        if not (before or after) then
+            pcall(shale.run, "node", id, "--untab")
+        elseif pcall(shale.run, "node", id, "--tab", before or after) and not before then
+            shale.run("node", id, "--tab-order", 0)
+        end
+    end
+
     local function put(window, place)
         local monitors, target = shale.get("monitor"), nil
         for id, subspace in pairs(shale.get("subspace")) do
@@ -209,6 +255,7 @@ return function(options)
         if place.state ~= window.state then
             shale.run("node", window.id, "-t", place.state)
         end
+        join_row(window.id, place)
         for flag in place.flags:gmatch("%a+") do
             flag = flag == "hidden" and "minimized" or flag -- in a file of before 2026-12-24
             if flag == "fullscreen" then
@@ -225,7 +272,6 @@ return function(options)
     end
 
     local now, settled = 0, 0 -- seconds of the restore, and when its last window is no longer new
-    local taken = {} -- app and place by window
 
     -- The place on the workspace of that name, else the first one.
     local function take(window, workspace)
@@ -311,8 +357,8 @@ return function(options)
             io.stderr:write("restore: the last session ended while its programs started, so none starts now\n")
         end
         waiting = {}
-        local line = "([^\t\n]+)\t([^\t\n]+)\t([^\t\n]*)\t([%a_]+)\t([%a ]*)\t(%-?%d+) (%-?%d+) (%d+) (%d+)\n"
-        for name, workspace, monitor, state, flags, x, y, width, height in saved:gmatch(line) do
+        local line = "([^\t\n]+)\t([^\t\n]+)\t([^\t\n]*)\t([%a_]+)\t([%a ]*)\t(%-?%d+) (%-?%d+) (%d+) (%d+)\t?(%d*) ?(%d*)\n"
+        for name, workspace, monitor, state, flags, x, y, width, height, row, order_in_row in saved:gmatch(line) do
             if not waiting[name] then
                 local command = starts and not skip[name] and (programs[name] or find_command(name)) or nil
                 waiting[name] = { places = {}, start_at = wait, command = command }
@@ -322,6 +368,7 @@ return function(options)
             places[#places + 1] = {
                 workspace = workspace, monitor = monitor, state = state, flags = flags,
                 x = tonumber(x), y = tonumber(y), width = tonumber(width), height = tonumber(height),
+                row = tonumber(row), order = tonumber(order_in_row),
             }
         end
         if reload then -- in the middle of a restore: what is there has its place

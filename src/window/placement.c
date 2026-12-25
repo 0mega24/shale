@@ -875,6 +875,7 @@ static int row_inset(struct shale_server *server, shale_id d) {
 }
 
 static bool tell_settings(struct shale_server *server, shale_id d) {
+	const char *new_window = shale_config_get_for_subspace(server, d, "tabs.new_window");
 	struct shale_subspace_settings settings = {
 	    .min_width =
 		shale_config_get_int_for_subspace(server, d, "layout.min_window_width", 80),
@@ -886,6 +887,8 @@ static bool tell_settings(struct shale_server *server, shale_id d) {
 	    .canvas_width = shale_config_get_double_for_subspace(server, d, "canvas.width", 0.5),
 	    .canvas_height = shale_config_get_double_for_subspace(server, d, "canvas.height", 1),
 	    .row_inset = row_inset(server, d),
+	    .tabs = shale_config_get_bool_for_subspace(server, d, "tabs.enabled", false),
+	    .opens_beside_tabs = new_window != NULL && strcmp(new_window, "beside") == 0,
 	    .spans = shale_config_get_bool_for_subspace(server, d, "layout.span", false)};
 	read_layout(server, d, &settings);
 	return shale_subspace_set_settings(&server->model, d, settings);

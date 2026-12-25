@@ -258,6 +258,25 @@ static bool read_ratio(struct words *in, const char *word, struct ipc_action *ac
 	return read_double(in, "-r", word, 0.0, 1.0, &act->d1);
 }
 
+static const char tab_order_usage[] = "--tab-order requires a number from 0, next or prev";
+static const struct ipc_name tab_steps[] = {{1, "next"}, {0, "prev"}, {0, NULL}};
+
+/* N|next|prev */
+static bool read_tab_order(struct words *in, const char *word, struct ipc_action *act) {
+	int next;
+	if (ipc_value_of(tab_steps, word, &next)) {
+		act->d1 = next ? 1 : -1;
+		return true;
+	}
+	char *end = NULL;
+	long place = strtol(word, &end, 10);
+	if (end == word || *end != '\0' || place < 0 || place > SHALE_TAB_ORDER_MAX) {
+		return fail(in, "%s, got '%s'", tab_order_usage, word);
+	}
+	act->ivalue = (int)place;
+	return true;
+}
+
 /* DX DY */
 static bool take_pair(struct words *in, const char *flag, double max, struct ipc_action *act) {
 	const char *x = in->argv[in->next++], *y = in->argv[in->next++];
@@ -429,6 +448,12 @@ static const struct flag node_flags[] = {
     {"-m", "--to-monitor", NACT_TO_MONITOR, .takes = SELECTOR,
      .missing = "-m requires a monitor selector"},
     {"-n", "--to-node", NACT_TO_NODE, .takes = SELECTOR, .missing = "-n requires a selector"},
+    {NULL, "--tab", NACT_TAB, .takes = SELECTOR, .missing = "--tab requires a selector"},
+    {NULL, "--tab-show", NACT_TAB_SHOW, .takes = WORD, .missing = "--tab-show requires next|prev",
+     .words = tab_steps},
+    {NULL, "--tab-order", NACT_TAB_ORDER, .takes = OWN, .missing = tab_order_usage,
+     .read = read_tab_order},
+    {NULL, "--untab", NACT_UNTAB, .takes = NOTHING},
     {"-s", "--swap", NACT_SWAP, .takes = SELECTOR, .missing = "-s requires a selector"},
     {"-g", "--flag", NACT_FLAG, .takes = OWN, .missing = "-g requires FLAG[=on|off|toggle]",
      .read = read_node_flag},

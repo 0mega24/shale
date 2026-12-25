@@ -67,6 +67,21 @@ static void append_window(struct strbuf *sb, struct shale_toplevel *window) {
 }
 
 /* `share`: of the split above, for a child of one that is in the answer. */
+static void append_tabs(struct strbuf *sb, const struct shale_server *server,
+			struct shale_node_ref part) {
+	const struct shale_model *model = &server->model;
+	if (part.window == 0 || !shale_node_has_tabs(model, part.node)) {
+		return;
+	}
+	const char *start = "\"tabs\":[";
+	shale_id tab = shale_node_next_tab(model, part.node, 0, true);
+	for (; tab != 0; tab = shale_node_next_tab(model, part.node, tab, true)) {
+		sb_appendf(sb, "%s\"0x%x\"", start, tab);
+		start = ",";
+	}
+	sb_append(sb, "],");
+}
+
 static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_node_ref part,
 			const double *share) {
 	if (part.id == 0) {
@@ -86,6 +101,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 		   box.width, box.height);
 	/* A split and an empty cell show as a normal tiled window. */
 	enum shale_window_state state = SHALE_WINDOW_TILED;
+	append_tabs(sb, server, part);
 	enum shale_level level = SHALE_LEVEL_NORMAL;
 	unsigned int flags = 0;
 	if (window != NULL) {

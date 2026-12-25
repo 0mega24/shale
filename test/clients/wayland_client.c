@@ -17,6 +17,7 @@
  * height 0 over all of it; again: another keyboard mode.
  * - layer NAME LAYER HEIGHT bar: 32 rows are opaque and keep the windows away, the next 32 are a
  * glass, and the rest is transparent.
+ * - fields NAME [X Y W H RRGGBB]...: the layer surface has these fields, and is clear elsewhere.
  * - layer NAME background 0 wall: a wallpaper in a darker grey than the windows.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
  * - pace: from now on a window draws a new size only after the frame of the one before, as GTK.
@@ -576,6 +577,32 @@ static bool cmd_place(UNUSED int argc, char **argv) {
 						       ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
 	zwlr_layer_surface_v1_set_margin(w->layer, atoi(argv[2]), 0, 0, 0);
 	zwlr_layer_surface_v1_set_size(w->layer, 0, (uint32_t)atoi(argv[3]));
+	wl_surface_commit(w->surface);
+	return true;
+}
+
+/* fields <layer surface> [<x> <y> <width> <height> <RRGGBB>]...: nothing else is drawn. */
+static bool cmd_fields(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	uint32_t *pixels;
+	struct wl_buffer *buffer =
+	    make_buffer(w->width, w->height, WL_SHM_FORMAT_ARGB8888, &pixels, 0);
+	const int count = w->width * w->height;
+	for (int i = 2; i + 4 < argc; i += 5) {
+		const int left = atoi(argv[i]), top = atoi(argv[i + 1]);
+		const int right = left + atoi(argv[i + 2]), bottom = top + atoi(argv[i + 3]);
+		const uint32_t color = 0xff000000 | (uint32_t)strtoul(argv[i + 4], NULL, 16);
+		for (int at = 0; at < count; at++) {
+			const int x = at % w->width, y = at / w->width;
+			if (x >= left && x < right && y >= top && y < bottom) {
+				pixels[at] = color;
+			}
+		}
+	}
+	munmap(pixels, (size_t)count * sizeof(*pixels));
+	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
+	wl_surface_attach(w->surface, buffer, 0, 0);
+	wl_surface_damage(w->surface, 0, 0, INT32_MAX, INT32_MAX);
 	wl_surface_commit(w->surface);
 	return true;
 }
@@ -1244,7 +1271,7 @@ static const struct command commands[] = {
     {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
     {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
     {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},	      {"stripes", 1, cmd_stripes},
-    {"pace", 1, cmd_pace},
+    {"pace", 1, cmd_pace},	 {"fields", 2, cmd_fields},
 };
 
 static bool run_command(int argc, char **argv) {

@@ -206,10 +206,10 @@ static void take_turn(struct shale_events *events) {
 	shale_resizes_settle(events->server); /* it can hide a window */
 	update_marked(events);
 	update_followed(events);
-	/* These are few, and any other change can move the focus, change a stack or change what a
-	 * key of a move takes. */
+	/* These are few, and any other change can move the focus, change a stack, move a row of
+	 * tabs or change what a key of a move takes. */
 	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_STACK |
-			      SHALE_EVENTS_MONITORS | SHALE_EVENTS_PICK_PLACE;
+			      SHALE_EVENTS_MONITORS | SHALE_EVENTS_PICK_PLACE | SHALE_EVENTS_TABS;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {

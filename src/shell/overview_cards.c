@@ -534,8 +534,9 @@ static void place_effects(struct shale_overview_card *card, struct shale_topleve
 		      !(cut && card->thumbnail != NULL && card->thumbnail->touches);
 	wlr_scene_node_set_enabled(&card->shadow->node, shadow);
 	if (shadow) {
-		shale_toplevel_place_shadow(toplevel, card->shadow, outer, place->radius + width,
-					    place->scale, place->opacity);
+		shale_toplevel_place_shadow(toplevel, card->shadow, outer,
+					    corner_radii_all(place->radius + width), place->scale,
+					    place->opacity);
 	}
 
 	struct fx_corner_radii corners = shale_overview_corners(

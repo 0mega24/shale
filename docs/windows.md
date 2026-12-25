@@ -1,4 +1,4 @@
-# Windows: rules, borders, and the layouts columns and canvas
+# Windows: rules, borders, tabs, and the layouts columns and canvas
 
 ## Rules
 
@@ -105,6 +105,42 @@ left, right, upper or lower one, inside the gaps and below the bars. The preview
   opens or the gaps change. Fullscreen lies over it. Maximize ends it.
 - A window that cannot be so large stands in the middle of the half.
 - A window that a program carries along with a drag, as a browser with a tab, does not snap.
+
+## Tabs
+
+With `config("tabs.enabled", true)` several tiled windows can share one cell. One of them shows, and a flat row above it, inside
+the same border, has a field for each. One workspace or one monitor can have it alone:
+`config_for("web", "tabs.enabled", true)`. It works in each layout.
+
+- **Into a row**: drag a window onto the row, to the place where you want it, or onto the top of a window without a row. By
+  command `node A --tab B`, and `t` as the second key of `node --pick-place`. A new window joins the row that has the focus. With
+  `tabs.new_window` `beside` it opens beside it.
+- **Another tab**: click it, or `node --tab-show next` and `prev`, or give the window the focus in any other way. `node -f west` goes from the
+  row to the window beside it, not along the tabs.
+- **Their order**: drag a tab along the row, or `node --tab-order 0`, `next` or `prev`.
+- **Out of it**: drag the tab to the edge of a window, also of its own, or to another monitor. By command `node --untab`. Each command
+  that moves a window (`-v`, `-n`, `-D`, `-w`, `-m`) takes the tab alone, and `-s` changes the places of two windows.
+- A row with one tab left is an ordinary window. A tab that floats or is minimized has its place in the row again when it comes back.
+- A fullscreen or maximized tab has no row. The focus on another tab ends maximize, and not fullscreen.
+- A hidden tab gets no frames, as on a hidden workspace. The Overview has a card for each tab, and no row.
+- `config("tabs.enabled", false)` puts the windows of each row beside each other.
+
+The row has the [colors](settings.md#tree-layout-navigation-and-pointer) of the border, unless `tabs.focused_color`, `tabs.shown_color`,
+`tabs.hidden_color` or `tabs.urgent_color` says something else. Shale writes no titles.
+
+### A shell that draws the tabs
+
+The [event stream](stream.md#objects) has each tab with its place, and each thing that the row does is a command.
+
+- **Letters on the fields of shale**: a surface in the layer `bottom` with an empty input region. The fields lie just below that
+  layer, and the clicks go to shale.
+- **All of it**: with `tabs.drawn_by` `shell` shale keeps the space free and draws nothing there. A surface that takes input over the row
+  gets the clicks: `node ID -f` shows a tab, `--tab-order N` moves it, `--tab` and `--untab` take it to another place. Without
+  input there shale does what it does with its own row.
+- **Somewhere else**: with `tabs.height` `0` no space is lost, and the tabs work as before. The stream still has their order.
+- The place of a tab is where it rests: while a window glides, the letters are there already. Another surface of the
+  layer `bottom` can lie over the row.
+- The title of a [private window](#private-windows) must not get into the picture. Write its app there.
 
 ## The columns
 

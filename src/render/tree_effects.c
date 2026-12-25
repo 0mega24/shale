@@ -139,7 +139,8 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 /* Parts of shale_border_update_box(); it alone passes bw and radius, in this order. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct fx_shadow *shadow,
-				 struct wlr_box outer, int radius, double scale, double opacity) {
+				 struct wlr_box outer, struct fx_corner_radii corners, double scale,
+				 double opacity) {
 	struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_config_subspace(toplevel);
 	float sigma = (float)fmax(
@@ -161,17 +162,25 @@ void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct fx_shad
 		      (struct wlr_box){outer.x + offset_x - margin, outer.y + offset_y - margin,
 				       outer.width + margin * 2, outer.height + margin * 2});
 	fx_shadow_set_blur_sigma(shadow, sigma);
-	fx_shadow_set_corner_radius(shadow, radius);
+	fx_shadow_set_corner_radius(shadow, corners.bottom_left);
 	fx_shadow_set_color(shadow, color);
 	fx_shadow_set_clipped_region(
 	    shadow, (struct clipped_region){
-			.corners = corner_radii_all(radius),
+			.corners = corners,
 			.area = {margin - offset_x, margin - offset_y, outer.width, outer.height},
 		    });
 }
 
-static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
-				 int radius) {
+/* A row of tabs is above it. */
+struct fx_corner_radii shale_toplevel_content_corners(const struct shale_toplevel *toplevel,
+						      int radius) {
+	const int top = shale_toplevel_tabs_height(toplevel) > 0 ? 0 : radius;
+	return corner_radii_new(top, top, radius, radius);
+}
+
+/* outer: in the tree of the window, as below. */
+static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box outer,
+				 struct fx_corner_radii corners) {
 	/* Lazily create effects; restack_toplevel_effects() restores their
 	 * order. */
 	if (toplevel->shadow == NULL) {
@@ -184,9 +193,8 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box
 	bool shadow_enabled = shale_toplevel_effective_shadow(toplevel);
 	wlr_scene_node_set_enabled(&toplevel->shadow->node, shadow_enabled);
 	if (shadow_enabled) {
-		shale_toplevel_place_shadow(toplevel, toplevel->shadow,
-					    (struct wlr_box){-bw, -bw, r.width, r.height}, radius,
-					    1.0, shale_toplevel_render_opacity(toplevel));
+		shale_toplevel_place_shadow(toplevel, toplevel->shadow, outer, corners, 1.0,
+					    shale_toplevel_render_opacity(toplevel));
 	}
 }
 
@@ -220,8 +228,8 @@ void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, boo
 				       focused ? 0.0 : toplevel_effective_dim_unfocused(toplevel));
 }
 
-static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
-			       int radius, bool focused, bool urgent) {
+static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box outer,
+			       struct fx_corner_radii corners, bool focused, bool urgent) {
 	if (toplevel->dim_overlay == NULL) {
 		float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->dim_overlay =
@@ -233,26 +241,35 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r
 	shale_toplevel_dim_color(toplevel, focused, urgent, dim_color);
 	shale_dim_fade_to(toplevel, dim_color);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
-	fx_rect_place(toplevel->dim_overlay, (struct wlr_box){-bw, -bw, r.width, r.height});
-	fx_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
+	fx_rect_place(toplevel->dim_overlay, outer);
+	fx_rect_set_corner_radii(toplevel->dim_overlay, corners);
 	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
-/* The first rectangle is the whole border, with a hole for the content. */
+/* The whole border, with a hole for the content. */
+static void place_border(struct wlr_scene_rect *border, struct wlr_box box, int bw,
+			 struct fx_corner_radii corners, const struct fx_paint *paint) {
+	fx_rect_place(border, box);
+	fx_rect_set_corner_radii(border, corners);
+	fx_rect_set_clipped_region(
+	    border, (struct clipped_region){
+			.area = {bw, bw, positive_or_zero(box.width - 2 * bw),
+				 positive_or_zero(box.height - 2 * bw)},
+			.corners = corner_radii_new(positive_or_zero(corners.top_left - bw),
+						    positive_or_zero(corners.top_right - bw),
+						    positive_or_zero(corners.bottom_right - bw),
+						    positive_or_zero(corners.bottom_left - bw)),
+		    });
+	fx_rect_set_paint(border, paint);
+}
+
+/* The first rectangle is the border. */
 /* shortcut: the seven others stay empty, they go when all callers have one rectangle. */
 void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      struct wlr_box box, int bw, int radius,
 			      const struct fx_paint *paint) {
 	(void)corners;
-	fx_rect_place(edges[0], box);
-	fx_rect_set_corner_radii(edges[0], corner_radii_all(radius));
-	fx_rect_set_clipped_region(edges[0],
-				   (struct clipped_region){
-				       .area = {bw, bw, positive_or_zero(box.width - 2 * bw),
-						positive_or_zero(box.height - 2 * bw)},
-				       .corners = corner_radii_all(positive_or_zero(radius - bw)),
-				   });
-	fx_rect_set_paint(edges[0], paint);
+	place_border(edges[0], box, bw, corner_radii_all(radius), paint);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
@@ -283,9 +300,17 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 		radius = r.height / 2;
 	}
 
-	border_shadow_update(toplevel, r, bw, radius);
+	/* The scene tree of the window starts at its content, below its tabs. */
+	const int tabs = shale_toplevel_tabs_height(toplevel);
+	const struct wlr_box outer = {-bw, -bw - tabs, r.width, r.height + tabs};
+	/* A row takes the whole of the round corners above it. */
+	const int top = tabs > 0 ? min_int(radius, tabs + bw) : radius;
+	const struct fx_corner_radii corners = corner_radii_new(top, top, radius, radius);
+	border_shadow_update(toplevel, outer, corners);
 	border_nodes_create(toplevel);
-	dim_overlay_update(toplevel, r, bw, radius, focused, urgent);
+	dim_overlay_update(toplevel, outer, corners, focused, urgent);
+	/* The fields go on a bit below the border: else the background shows between them. */
+	shale_tab_row_draw(toplevel, r, positive_or_zero(top - 2 * bw));
 	shale_toplevel_fade_backdrop(toplevel);
 
 	enum shale_rects_op op = SHALE_RECTS_SHOW;
@@ -298,9 +323,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 		return;
 	}
 
-	/* The scene tree of the window starts at its content. */
-	shale_border_rects_place(toplevel->border, toplevel->border_corner,
-				 (struct wlr_box){-bw, -bw, r.width, r.height}, bw, radius, &paint);
+	place_border(toplevel->border[0], outer, bw, corners, &paint);
 }
 
 static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {

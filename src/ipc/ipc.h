@@ -64,6 +64,10 @@ enum ipc_node_action_kind {
 	NACT_TO_WORKSPACE,
 	NACT_TO_MONITOR,
 	NACT_TO_NODE,
+	NACT_TAB,
+	NACT_TAB_SHOW,	/* ivalue: the next one, else the one before */
+	NACT_TAB_ORDER, /* ivalue: the place, or with d1 != 0 so many steps */
+	NACT_UNTAB,
 	NACT_SWAP,
 	NACT_FLAG,
 	NACT_LEVEL,

@@ -168,6 +168,65 @@ static const char *send_to_node(struct node_run *run) {
 	return NULL;
 }
 
+static const char no_tab[] = "the window is in no row of tabs";
+
+static const char *join_tabs(struct node_run *run) {
+	struct shale_server *server = run->server;
+	if (run->target.id == 0) {
+		return no_node;
+	}
+	struct shale_node_ref other = ipc_selector_resolve_node(server, &run->act->sel);
+	if (other.id == 0 || other.id == run->target.id) {
+		return "no matching node to join";
+	}
+	if (run->window == NULL) {
+		return no_window;
+	}
+	if (run->target.node == 0 || other.node == 0 || other.window == 0) {
+		return "--tab needs two tiled windows";
+	}
+	if (!shale_subspace_has_tabs(server, shale_node_ref_subspace(server, other))) {
+		return "tabs.enabled is false there";
+	}
+	/* False: it is there already. */
+	run->moved_any = shale_tree_move_toplevel_to_tabs(server, run->window, other.window, -1);
+	return NULL;
+}
+
+static const char *show_tab(struct node_run *run) {
+	shale_id tab = shale_toplevel_next_tab(run->window, run->act->ivalue != 0);
+	if (tab == 0) {
+		return no_tab;
+	}
+	struct shale_toplevel *window = shale_placement_window(run->server, tab);
+	shale_workspace_change_finish(run->server); /* as focus_node */
+	shale_toplevel_show_for_focus(window);
+	shale_focus_toplevel(window, shale_toplevel_surface(window));
+	return NULL;
+}
+
+static const char *order_tab(struct node_run *run) {
+	const int step = (int)run->act->d1, order = shale_toplevel_tab_order(run->window);
+	if (order < 0) {
+		return no_tab;
+	}
+	const int place = step != 0 ? order + step : run->act->ivalue;
+	bool moved = place >= 0 && shale_tree_move_toplevel_to_tabs(run->server, run->window,
+								    run->window->id, place);
+	return moved || step == 0 ? NULL : "the tab is at that end of its row";
+}
+
+static const char *leave_tabs(struct node_run *run) {
+	if (shale_toplevel_tab_order(run->window) < 0) {
+		return no_tab;
+	}
+	if (!shale_tree_move_toplevel_next_to(run->server, run->window, run->target)) {
+		return "no room for two windows there";
+	}
+	run->moved_any = true;
+	return NULL;
+}
+
 static const char *swap_nodes(struct node_run *run) {
 	struct shale_node_ref target = run->target;
 	if (target.id == 0) {
@@ -483,6 +542,10 @@ static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_TO_WORKSPACE] = send_to_workspace,
     [NACT_TO_MONITOR] = send_to_monitor,
     [NACT_TO_NODE] = send_to_node,
+    [NACT_TAB] = join_tabs,
+    [NACT_TAB_SHOW] = show_tab,
+    [NACT_TAB_ORDER] = order_tab,
+    [NACT_UNTAB] = leave_tabs,
     [NACT_SWAP] = swap_nodes,
     [NACT_FLAG] = set_flag,
     [NACT_LEVEL] = set_level,

@@ -214,7 +214,7 @@ Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/s
   brings the windows back.
 - `swallow`: a program that you start from a terminal takes the place of the terminal, and the terminal comes back there when the
   program closes. This works in the tree, in columns, on the canvas and in a layout of the config, and a floating, fullscreen or
-  maximized terminal gives its box or its state on. The columns and the canvas can show another part of themselves for it.
+  maximized terminal gives its box or its state on. The program of a terminal in a row of [tabs](windows.md#tabs) takes its place in the row. The columns and the canvas can show another part of themselves for it.
   - Only a program that the terminal waits for. With `&`, `setsid`, or when it hands over to a copy that runs already (as a
     browser does), you have your prompt back, and the terminal stays. In `tmux` and over `ssh` it stays too.
   - A window that floats when it opens, such as a dialog, a splash screen, or one without room for its tile, takes no place.
@@ -228,7 +228,7 @@ Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/s
   - It goes by the [`pid`](stream.md#objects) of the windows. A program behind the proxy of a sandbox can have that of the proxy, and then nothing
     happens.
 - `restore`: after a login the programs of the last session start again, and each window goes back to its workspace, with its state
-  and, when it floats, its box. What a program had open is its own job. The splits and the ratios of the tiles do not come
+  and, when it floats, its box. [Tabs](windows.md#tabs) come back in their row and order. What a program had open is its own job. The splits and the ratios of the tiles do not come
   back: the programs start in the order that the windows had in the tree, and the faster one is there first.
   - Options: `programs = {["app-id"] = "command"}` for a program without a file `APP-ID.desktop`, or one that runs in a
     terminal; `skip = {"app-id"}` for what `autostart` or systemd starts: it gets its place and no second copy; `wait` (3), the

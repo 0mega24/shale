@@ -364,6 +364,7 @@ void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) 
 	y += toplevel->slide.y;
 	if (node->x != x || node->y != y) {
 		wlr_scene_node_set_position(node, x, y);
+		shale_tab_row_follow(toplevel);
 		shale_pointer_geometry_changed(toplevel);
 		if (shale_toplevel_subspace(toplevel) != 0) {
 			shale_overview_mark_dirty(toplevel->server, toplevel->id);
@@ -498,8 +499,20 @@ struct shale_toplevel *shale_window_at(struct shale_server *server, double x, do
 	return search.next;
 }
 
+bool shale_press_tab(struct shale_server *server, struct shale_dpoint at) {
+	struct shale_toplevel *tab = shale_tab_at(server, at);
+	if (tab == NULL) {
+		return false;
+	}
+	shale_focus_toplevel(tab, shale_toplevel_surface(tab));
+	return true;
+}
+
 void shale_press_focus(struct shale_server *server, struct shale_dpoint at,
 		       struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	if (toplevel == NULL && surface == NULL && shale_press_tab(server, at)) {
+		return;
+	}
 	if (toplevel == NULL) {
 		shale_monitor_press(server, at.x, at.y);
 	}

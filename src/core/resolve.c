@@ -518,6 +518,7 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		return;
 	}
 	if (!shale_window_is_front(model, window)) {
+		place->behind = place->visible;
 		place->visible = false;
 		place->box = result->nodes[shale_id_row(window->node)].content;
 	}

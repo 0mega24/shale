@@ -125,6 +125,8 @@ goes to its default in the same way. A line that is the same as before does noth
 | `columns.width` | At once for each column whose width nobody set |
 | `columns.widths` | Next `node -r next` or `prev` |
 | `canvas.width`, `canvas.height` | Next window; open windows keep their size |
+| `tabs.new_window` | Next window |
+| `tabs.*`, the others | At once. Without `tabs.enabled` each tab gets a cell of its own, and they stay apart when it is on again |
 | `scratchpad.*_ratio` | Next time a scratchpad is shown |
 | `scratchpad.*` | Next spawn; a running scratchpad stays |
 | `focus_follows_pointer`, `pointer_*`, `floating.snap`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |

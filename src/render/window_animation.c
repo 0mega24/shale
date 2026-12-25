@@ -130,7 +130,7 @@ void shale_toplevel_end_scale(struct shale_toplevel *toplevel) {
 /* It is in a tree, floating or in the scratchpad: not closed, and not an X11 popup. */
 bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
 
-/* The maximized window that it goes behind does not fill the monitor yet. */
+/* What it goes behind is still on its way: a maximized window, or the tab that shows now. */
 static bool stands_behind(const struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct shale_toplevel *front;
@@ -138,8 +138,10 @@ static bool stands_behind(const struct shale_toplevel *toplevel) {
 		return false;
 	}
 	wl_list_for_each(front, &server->capture_toplevels, capture_link) {
-		if (front->anim.active && !shale_toplevel_hiding(front) &&
-		    shale_toplevel_is_maximized(front) && shale_toplevel_is_tiled(front) &&
+		const bool shows = shale_toplevel_is_maximized(front) ||
+				   shale_toplevel_is_tab_with(front, toplevel);
+		if (front != toplevel && front->anim.active && !shale_toplevel_hiding(front) &&
+		    shows && shale_toplevel_is_tiled(front) &&
 		    shale_toplevel_monitor(server, front) ==
 			shale_toplevel_monitor(server, toplevel)) {
 			return true;

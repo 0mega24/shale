@@ -89,7 +89,7 @@ and a move with the keys (`records.h`), in the words of the [roadmap](roadmap.md
 ## Scene
 
 `enum shale_fx_layer` in `render/render.h` is the stacking order, from the background to the lock: layer-shell
-background and bottom, the blur cache, tiled, floating, scratchpad, layer-shell top, fullscreen, popups,
+background, the rows of tabs, layer-shell bottom, the blur cache, tiled, floating, scratchpad, layer-shell top, fullscreen, popups,
 fades, layer-shell overlay, shale's own marks (drag icon, drop preview, input-method popup, idle dim), the Overview,
 the lock. While the Overview is open, layer-shell top and overlay are above it (`shale_fx_raise_shell`). `shale_scene_restack` puts the
 windows of a layer in order after each change of focus, state or layout.
@@ -268,6 +268,11 @@ Queries, selectors and commands name one by its id. A window has the id of the w
 it on each move. The others have the id of their node. A preselected space is no cell in core: the space and the split
 that it makes have ids of their own, made from the cell that keeps the space. The top two bits of an id tell its kind, so
 two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
+
+**Tabs.** The windows of a row name the same cell in core, and each has its rank there. The one with the newest focus shows. The others get
+the same box and the mark `behind`, so they are off, as the tiles below a maximized one. `window/tabs.c` takes the height of the row
+from the window and says where each field is, for the picture, the pointer and the stream alike. The fields have a layer of the
+scene between the layers `background` and `bottom` of the shells.
 
 **State of a window.** Only core has its state, and whether it is fullscreen, maximized, snapped to a half, minimized or sticky. Fullscreen lies over the
 state, so when it ends, the window is tiled, pseudo-tiled or floating as before. Shale reads all of them with

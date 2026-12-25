@@ -315,10 +315,39 @@ static void collect_pick_place(struct shale_server *server, const struct shale_r
 	}
 }
 
+static void collect_tabs(struct shale_server *server, const struct shale_records *was,
+			 struct shale_records *now) {
+	(void)was;
+	const struct shale_model *model = &server->model;
+	struct shale_toplevel *front;
+	wl_list_for_each(front, &server->capture_toplevels, capture_link) {
+		int order = -1, place = 0;
+		if (!shale_toplevel_shows_tabs(front)) {
+			continue;
+		}
+		const int count = shale_toplevel_count_tabs(front, &order);
+		const struct wlr_box row = shale_toplevel_tabs_box(front, front->box);
+		const shale_id cell = shale_toplevel_window(front)->node;
+		shale_id tab = shale_node_next_tab(model, cell, 0, true);
+		for (; tab != 0; tab = shale_node_next_tab(model, cell, tab, true)) {
+			struct shale_tab_record *r = shale_records_add(now, tab);
+			r->group = cell;
+			r->order = (uint32_t)place;
+			r->box = shale_tab_box(row, place++, count);
+			r->shown = tab == front->id;
+		}
+	}
+}
+
 static const struct ipc_name pick_place_steps[] = {{0, "target"}, {1, "edge"}, {0, NULL}};
 static const struct ipc_name pick_place_keys[] = {
-    {SHALE_DROP_WEST, "h"}, {SHALE_DROP_SOUTH, "j"},	  {SHALE_DROP_NORTH, "k"},
-    {SHALE_DROP_EAST, "l"}, {SHALE_DROP_CENTER, "space"}, {0, NULL},
+    {SHALE_DROP_WEST, "h"},
+    {SHALE_DROP_SOUTH, "j"},
+    {SHALE_DROP_NORTH, "k"},
+    {SHALE_DROP_EAST, "l"},
+    {SHALE_DROP_CENTER, "space"},
+    {SHALE_DROP_TABS, "t"},
+    {0, NULL},
 };
 
 #define FIELD(record, member, kind)                                                                \
@@ -404,6 +433,13 @@ static const struct shale_record_field pick_place_fields[] = {
     WORDS(pick_place, next, NEXT, pick_place_keys),
 };
 
+static const struct shale_record_field tab_fields[] = {
+    FIELD(tab, group, ID),
+    FIELD(tab, order, NUMBER),
+    FIELD(tab, box, BOX),
+    FIELD(tab, shown, BOOL),
+};
+
 #define TYPE(word, single, collect)                                                                \
 	{#word,		sizeof(struct shale_##word##_record),                                      \
 	 word##_fields, sizeof(word##_fields) / sizeof(word##_fields[0]),                          \
@@ -421,4 +457,5 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
     [SHALE_RECORD_STACK] = TYPE(stack, true, collect_stack),
     [SHALE_RECORD_PICK_PLACE] = TYPE(pick_place, true, collect_pick_place),
+    [SHALE_RECORD_TAB] = TYPE(tab, false, collect_tabs),
 };

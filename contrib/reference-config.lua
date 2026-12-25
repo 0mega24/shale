@@ -311,6 +311,24 @@ config({
     -- integer px: How far the shadow is down
     ["shadow.offset_y"] = 0,
 
+    -- tabs
+    -- `shale`, `shell`: Who draws the row. With `shell` shale keeps its space free and draws nothing there
+    ["tabs.drawn_by"] = "shale",
+    -- boolean: Windows can share a cell as tabs
+    ["tabs.enabled"] = false,
+    -- color or none: The tab with the focus. Empty: the first color of `focused_border_color`
+    ["tabs.focused_color"] = "",
+    -- integer px: Height of the row of tabs, 0 to 200. With `0` there is no row, and the tabs work as before
+    ["tabs.height"] = 18,
+    -- color or none: The other tabs. Empty: the first color of `unfocused_border_color`, half as solid
+    ["tabs.hidden_color"] = "",
+    -- `join`, `beside`: A new window becomes a tab of the row with the focus, or gets a cell beside it
+    ["tabs.new_window"] = "join",
+    -- color or none: The tab that shows, without the focus. Empty: the first color of `unfocused_border_color`
+    ["tabs.shown_color"] = "",
+    -- color or none: The tab of an urgent window. Empty: the first color of `urgent_border_color`
+    ["tabs.urgent_color"] = "",
+
     -- underscan
     -- integer px: Free room at the bottom edge
     ["underscan.bottom"] = "0",

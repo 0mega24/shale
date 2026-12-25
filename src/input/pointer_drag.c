@@ -19,6 +19,7 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	bool grabbed = server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
+	server->pressed_tab = 0;
 	server->tiled_resize = (struct shale_tiled_resize){0};
 	server->snap = (struct shale_half){0};
 	shale_drop_preview_end(server);
@@ -191,7 +192,25 @@ static void process_tiled_resize(struct shale_server *server) {
 	shale_tree_relayout_subspace(server, shale_toplevel_subspace(toplevel));
 }
 
+/* A press on a tab shows it, and a longer way with the button drags it. */
+static void drag_tab(struct shale_server *server) {
+	static const double REACH = 8;
+	const double x = server->cursor->x - server->pressed_at.x;
+	const double y = server->cursor->y - server->pressed_at.y;
+	if (server->pressed_tab == 0 || hypot(x, y) < REACH) {
+		return;
+	}
+	struct shale_toplevel *tab = shale_placement_window(server, server->pressed_tab);
+	server->pressed_tab = 0;
+	if (tab != NULL && shale_toplevel_is_tiled(tab) &&
+	    server->cursor_mode == SHALE_CURSOR_PASSTHROUGH && !server->session_locked) {
+		shale_gestures_cancel(server);
+		shale_tile_drag_begin(tab);
+	}
+}
+
 bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
+	drag_tab(server);
 	switch (server->cursor_mode) {
 	case SHALE_CURSOR_PASSTHROUGH:
 		return false;

@@ -60,6 +60,7 @@ enum shale_blur_path {
  * ordering because backdrop blur samples at its scene position. */
 enum shale_fx_layer {
 	SHALE_FX_BACKGROUND,
+	SHALE_FX_TABS,
 	SHALE_FX_BOTTOM,
 	SHALE_FX_BLUR_CACHE,
 	SHALE_FX_TILED_BELOW,
@@ -373,6 +374,8 @@ bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
+struct fx_corner_radii shale_toplevel_content_corners(const struct shale_toplevel *toplevel,
+						      int radius);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
 /* The one that it would have there. */
 int shale_toplevel_border_width_on(struct shale_toplevel *toplevel, shale_id d);
@@ -381,7 +384,8 @@ void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, boo
 /* The shadow of the window for a picture of it at this scale. outer: with the border, in the tree
  * of the shadow. */
 void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct fx_shadow *shadow,
-				 struct wlr_box outer, int radius, double scale, double opacity);
+				 struct wlr_box outer, struct fx_corner_radii corners, double scale,
+				 double opacity);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);

@@ -17,8 +17,9 @@ enum shale_tiled_drop_zone {
 	SHALE_DROP_EAST = 1 + SHALE_EAST,
 	SHALE_DROP_SOUTH = 1 + SHALE_SOUTH,
 	SHALE_DROP_WEST = 1 + SHALE_WEST,
+	SHALE_DROP_TABS, /* into the row of tabs */
 };
-#define SHALE_DROP_ZONES 5
+#define SHALE_DROP_ZONES 6
 
 enum shale_level {
 	SHALE_LEVEL_BELOW,
@@ -155,6 +156,8 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
 	struct shale_border_paint border_paint, dim_paint;
+	int tabs_height; /* of the row in its cell, above its box */
+	struct wlr_scene_tree *tab_row;
 
 	/* Reconciled from the backdrop before rendering. */
 	struct shale_blur_stats blur_stats;
@@ -242,7 +245,7 @@ struct shale_toplevel {
 	bool activation_pending, activation_urgent;
 	bool minimized, last_suspended;
 	bool told_maximized;	 /* what its client and the taskbars know */
-	bool behind;		 /* off, or on the way out, below a maximized tile */
+	bool behind;		 /* off, or on the way out, below a maximized tile or another tab */
 	bool shrinks;		 /* it was maximized, and is on the way back to its tile */
 	bool scrolled_out;	 /* off, or on the way out, because its column is not in view */
 	shale_id told_monitor;	 /* the scale and the frames of its client are of this one */
@@ -404,7 +407,7 @@ struct shale_half {
 };
 /* It floats, and fills a half of the area of its monitor, or will after fullscreen. */
 bool shale_toplevel_is_snapped(const struct shale_toplevel *toplevel);
-/* A tile that does not show, because a maximized one fills the monitor. */
+/* A tile that does not show, because of a maximized one or of another tab of its cell. */
 bool shale_toplevel_is_behind(const struct shale_toplevel *toplevel);
 /* All enum shale_window_flag of it, also those of core. */
 unsigned int shale_toplevel_flags(const struct shale_toplevel *toplevel);
@@ -647,6 +650,9 @@ void shale_tree_swap(struct shale_server *server, struct shale_node_ref a, struc
 /* Into the preselected space of target, else on its longer side. False: no room for two. */
 bool shale_tree_move_toplevel_next_to(struct shale_server *server, struct shale_toplevel *toplevel,
 				      struct shale_node_ref target);
+/* As shale_window_move_to_tabs. */
+bool shale_tree_move_toplevel_to_tabs(struct shale_server *server, struct shale_toplevel *toplevel,
+				      shale_id target, int place);
 bool shale_tree_can_move_toplevel_to_edge(struct shale_server *server,
 					  struct shale_toplevel *toplevel,
 					  struct shale_toplevel *target,
@@ -734,13 +740,49 @@ struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    shale_id d);
 
+/* tabs.c */
+enum { SHALE_TAB_ORDER_MAX = 65535 };
+
+bool shale_subspace_has_tabs(const struct shale_server *server, shale_id d);
+bool shale_toplevel_is_tab_with(const struct shale_toplevel *a, const struct shale_toplevel *b);
+/* The tabs of its cell. order: its own place from 0, or -1. */
+int shale_toplevel_count_tabs(const struct shale_toplevel *toplevel, int *order);
+/* From 0. -1: it is alone in its cell, floats, is minimized or is NULL. */
+int shale_toplevel_tab_order(const struct shale_toplevel *toplevel);
+/* It goes round. 0: there is no other one. */
+shale_id shale_toplevel_next_tab(const struct shale_toplevel *toplevel, bool forward);
+/* Takes the row off the top of the box of its cell and returns the height. */
+int shale_toplevel_cut_tabs(const struct shale_toplevel *toplevel, struct wlr_box *box);
+/* It is the tab that shows, on a monitor and not maximized. Its row can have the height 0. */
+bool shale_toplevel_shows_tabs(const struct shale_toplevel *toplevel);
+/* 0 where the window has no row: also while it is maximized or fullscreen. */
+int shale_toplevel_tabs_height(const struct shale_toplevel *toplevel);
+/* The row above a window with this outer box, inside its border. */
+struct wlr_box shale_toplevel_tabs_box(struct shale_toplevel *toplevel, struct wlr_box window);
+struct wlr_box shale_tab_box(struct wlr_box row, int order, int count);
+/* Where a drop makes the window a tab of the other one: its row, or without one the top of this box
+ * of it. Empty: no tabs there, or it is one already. */
+struct wlr_box shale_tabs_drop_box(const struct shale_toplevel *moving,
+				   struct shale_toplevel *other, struct wlr_box box);
+/* window: the outer box, on its way too. radius: that of the content. */
+void shale_tab_row_draw(struct shale_toplevel *toplevel, struct wlr_box window, int radius);
+/* After its scene tree moved, or was switched on or off. */
+void shale_tab_row_follow(struct shale_toplevel *toplevel);
+void shale_tab_row_destroy(struct shale_toplevel *toplevel);
+/* The window below the row that is at this place at rest, or NULL. order: of the tab there. The
+ * caller knows that nothing lies over it. */
+struct shale_toplevel *shale_tab_row_at(struct shale_server *server, struct shale_dpoint at,
+					int *order);
+struct shale_toplevel *shale_tab_at(struct shale_server *server, struct shale_dpoint at);
+
 /* tree_layout.c */
 /* Every monitor, for a global change. A change of one node or subspace takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, shale_id m);
 /* All that a change of it can move. 0: what has no monitor. */
 void shale_tree_relayout_subspace(struct shale_server *server, shale_id d);
-/* Hides the tiles behind a maximized one, and shows them when that ends or they leave the tree.
+/* Hides the tiles behind a maximized one or another tab, and shows them when that ends or they
+ * leave the tree.
  * True: there were some. */
 bool shale_tree_follow_fill(struct shale_server *server);
 /* After a floating window went from one subspace to another one: it takes its cell along, and a row

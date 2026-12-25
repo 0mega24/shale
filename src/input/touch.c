@@ -290,6 +290,8 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 			wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
 			shale_overview_handle_button(server, BTN_LEFT, true);
 			point->mode = SHALE_TOUCH_CONTACT_OVERVIEW;
+		} else if (!server->overview.active && !server->session_locked) {
+			shale_press_tab(server, (struct shale_dpoint){lx, ly});
 		}
 		return;
 	}

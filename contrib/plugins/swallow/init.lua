@@ -108,6 +108,11 @@ return function(options)
     end
 
     local function take_cell(program, terminal, from, to) -- the last two are their boxes
+        local in_row = shale.run("query", "-T", "-n", terminal.id):find('"tabs"', 1, true)
+        if in_row and try(program.id, "--tab", terminal.id) then
+            node(terminal.id, "-t", "floating")
+            return true
+        end
         local layout = shale.get("subspace")[terminal.subspace].layout
         local in_column = layout == "columns" and shares_column(terminal, to)
         if not (in_column and try(program.id, "-D", terminal.id, "south") or try(program.id, "-n", terminal.id)) then

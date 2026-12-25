@@ -10,7 +10,7 @@ line is reported and skipped, and `shalec config` returns an error.
 
 | Type | Accepted values |
 |---|---|
-| integer | decimal digits, 0 or more, in the 32-bit range, or empty. `border_width`, `outer_gap` and `inner_gap` go up to 10000, `shadow.offset_x` and `shadow.offset_y` from -10000 to 10000. |
+| integer | decimal digits, 0 or more, in the 32-bit range, or empty. `border_width`, `outer_gap` and `inner_gap` go up to 10000, `tabs.height` to 200, `shadow.offset_x` and `shadow.offset_y` from -10000 to 10000. |
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA`; for "color or none" also empty |
@@ -108,6 +108,14 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `floating.width_ratio` | number | `0.5` | Width of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default |
 | `floating.height_ratio` | number | `0.6` | Height of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default |
 | `floating.snap` | boolean | `false` | A floating window that is dragged to an edge of the monitor [fills that half](windows.md#half-of-the-monitor) |
+| `tabs.enabled` | boolean | `false` | Windows can share a cell as [tabs](windows.md#tabs) |
+| `tabs.new_window` | `join`, `beside` | `join` | A new window becomes a tab of the row with the focus, or gets a cell beside it |
+| `tabs.height` | integer px | `18` | Height of the row of tabs, 0 to 200. With `0` there is no row, and the tabs work as before |
+| `tabs.drawn_by` | `shale`, `shell` | `shale` | Who draws the row. With `shell` shale keeps its space free and draws nothing there |
+| `tabs.focused_color` | color or none | empty | The tab with the focus. Empty: the first color of `focused_border_color` |
+| `tabs.shown_color` | color or none | empty | The tab that shows, without the focus. Empty: the first color of `unfocused_border_color` |
+| `tabs.hidden_color` | color or none | empty | The other tabs. Empty: the first color of `unfocused_border_color`, half as solid |
+| `tabs.urgent_color` | color or none | empty | The tab of an urgent window. Empty: the first color of `urgent_border_color` |
 | `layout.default` | `tree`, `monocle`, `columns`, `canvas` or a name | `tree` | The layout of a subspace: a tree of tiles, one window at a time, [columns side by side](windows.md#the-columns), [a plane without an end](windows.md#the-canvas), or a [`layout()`](lua.md#layouts) of the config |
 | `layout.span` | boolean | `false` | The monitors of a workspace [are one](monitors.md#workspaces-and-monitors): a new window takes an empty one, and the columns of `columns` [go over all of them](windows.md#columns-over-several-monitors), the windows of `canvas` on [one plane](windows.md#one-canvas-over-several-monitors) |
 | `columns.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |

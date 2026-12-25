@@ -20,7 +20,7 @@ WAITS, AT_ONCE = 20, 100
 OPEN = 'open'
 W, H, ROW = 1280, 720, 360
 MINIMUM = 640  # of the window m
-CONFIG = '''config{["corner.radius"] = 0}
+CONFIG = '''config{["corner.radius"] = 0, ["tabs.enabled"] = true, ["tabs.new_window"] = "beside"}
 animation("glide", {open = {duration_ms = 0}, close = {duration_ms = 0},
                   geometry = {tracks = {"scale"}, duration_ms = 240, curve = "linear"}})
 animation("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000, curve = "linear"}})
@@ -156,6 +156,10 @@ CHANGES = {
     'one of three is maximized': ('open a; open b; node b -p east; open c', 'node b -t maximized', 'b'),
     'a program is wider than its tile': ('open a; open m; node a -r 0.3', 'node a -r 0.7', 'm'),
     'two unequal tiles swap': ('open a; open b; node a -r 0.7; node a -f; node a -p south; node a -o 0.3; open c', 'node c -s b', 'b', OPEN),
+    'another tab': ('open a; open b; node b --tab a', 'node a -f', ''),
+    'another tab, and the row changes its size': ('open a; open b; node b --tab a; open c', 'close c; node a -f', 'ab', OPEN),
+    'the tab that shows closes': ('open a; open b; node b --tab a', 'close b', ''),
+    'the tab that shows leaves': ('open a; open b; node b --tab a', 'node b --untab', 'ab', OPEN),
     'its content is a surface of its own': ('open a gtk; open b gtk', 'node a -r 0.3', 'ab'),
 }
 

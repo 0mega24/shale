@@ -505,6 +505,7 @@ void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel) {
 		return;
 	}
 	shale_toplevel_drop_picture(toplevel);
+	shale_tab_row_destroy(toplevel);
 	wlr_scene_node_destroy(&toplevel->scene_tree->node);
 	toplevel->scene_tree = NULL;
 	toplevel->content_tree = NULL;

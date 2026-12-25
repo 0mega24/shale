@@ -4,7 +4,7 @@ import json
 import select
 import socket
 
-KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'cards', 'thumbnails')
+KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'tabs', 'cards', 'thumbnails')
 SINGLES = ('focus', 'stack', 'session', 'overview', 'pick_place')
 
 
