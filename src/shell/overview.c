@@ -461,78 +461,52 @@ static void select_focused(struct shale_server *server) {
 	shale_overview_select_card(server, initial);
 }
 
-bool shale_overview_open_with_options(struct shale_server *server,
-				      const struct shale_overview_options *requested, char *err,
-				      size_t errlen) {
-	shale_dnd_cancel(server);
-	shale_workspace_change_stop(server);
-	shale_bindings_stop_repeat(server);
-	shale_pick_place_cancel(server);
-	const char *style = requested != NULL && requested->style != NULL
-				? requested->style
-				: shale_config_get(server, "overview.style");
-	const char *filter = requested != NULL && requested->filter != NULL
-				 ? requested->filter
-				 : shale_config_get(server, "overview.filter");
-	if (style == NULL || style[0] == '\0') {
-		style = "workspaces";
+/* What the caller gives, and else what the config says. */
+static bool read_options(struct shale_server *server,
+			 const struct shale_overview_options *requested,
+			 struct shale_overview_options *options, char *err, size_t errlen) {
+	*options = requested != NULL ? *requested : (struct shale_overview_options){0};
+	if (options->style == NULL) {
+		options->style = shale_config_get(server, "overview.style");
 	}
-	if (filter == NULL || filter[0] == '\0') {
-		filter = "all-workspaces";
+	if (options->filter == NULL) {
+		options->filter = shale_config_get(server, "overview.filter");
 	}
-	const struct shale_overview_options resolved = {.style = style, .filter = filter};
-	if (!options_valid(&resolved, err, errlen)) {
-		return false;
+	if (options->style == NULL || options->style[0] == '\0') {
+		options->style = "workspaces";
 	}
-	if (server->overview.phase == SHALE_OVERVIEW_CLOSING &&
-	    (strcmp(server->overview.style, style) != 0 ||
-	     strcmp(server->overview.filter, filter) != 0)) {
-		shale_overview_destroy(server); /* another one comes in its place */
+	if (options->filter == NULL || options->filter[0] == '\0') {
+		options->filter = "all-workspaces";
 	}
-	if (server->overview.active) {
-		if (server->overview.phase == SHALE_OVERVIEW_CLOSING) { /* as a new one */
-			server->overview.chosen_id = 0;
-			server->overview.phase = SHALE_OVERVIEW_OPENING;
-			server->overview.search[0] = '\0';
-			if (!shale_overview_update_cards(server)) {
-				shale_overview_destroy(server);
-				snprintf(err, errlen, "failed to build overview previews");
-				return false;
-			}
-			select_focused(server);
-			start_transition(server, SHALE_OVERVIEW_OPENING);
+	return options_valid(options, err, errlen);
+}
+
+/* The Overview is there already. One that closes opens again, as a new one, and the switcher goes
+ * on to the next window. */
+static bool open_again(struct shale_server *server, const struct shale_overview_options *options,
+		       char *err, size_t errlen) {
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
+		server->overview.chosen_id = 0;
+		server->overview.phase = SHALE_OVERVIEW_OPENING;
+		server->overview.search[0] = '\0';
+		if (!shale_overview_update_cards(server)) {
+			shale_overview_destroy(server);
+			snprintf(err, errlen, "failed to build overview previews");
+			return false;
 		}
-		if (strcmp(server->overview.style, "switcher") == 0 &&
-		    strcmp(style, "switcher") == 0) {
-			shale_overview_select_next(
-			    server, requested != NULL && requested->reverse ? -1 : 1);
-		}
-		return true;
+		select_focused(server);
+		start_transition(server, SHALE_OVERVIEW_OPENING);
 	}
-	if (server->scene == NULL) {
-		snprintf(err, errlen, "scene is not initialized");
-		return false;
+	if (strcmp(server->overview.style, "switcher") == 0 &&
+	    strcmp(options->style, "switcher") == 0) {
+		shale_overview_select_next(server, options->reverse ? -1 : 1);
 	}
-	if (server->session_locked) {
-		snprintf(err, errlen, "session is locked");
-		return false;
-	}
-	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
-		snprintf(err, errlen, "interactive move or resize is active");
-		return false;
-	}
-	shale_id monitor = shale_focused_monitor(server);
-	struct wlr_box bounds;
-	if (monitor == 0 || !overview_bounds(server, &bounds)) {
-		snprintf(err, errlen, "no connected monitor has usable geometry");
-		return false;
-	}
-	snprintf(server->overview.style, sizeof(server->overview.style), "%s", style);
-	server->overview.style_given = requested != NULL && requested->style != NULL;
-	snprintf(server->overview.filter, sizeof(server->overview.filter), "%s", filter);
-	server->overview.app_id[0] = '\0';
-	server->overview.search[0] = '\0';
-	server->overview.reverse = requested != NULL && requested->reverse;
+	return true;
+}
+
+/* The trees, from the back: backdrop, blur, dim, thumbnails. */
+static bool create_scene(struct shale_server *server, struct wlr_box bounds, char *err,
+			 size_t errlen) {
 	server->overview.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_MODAL));
 	if (server->overview.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create overview overlay");
@@ -556,17 +530,74 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		return false;
 	}
 	server->overview.thumbnail_tree = wlr_scene_tree_create(server->overview.scene_tree);
-	const char *app_id = NULL;
-	if (strcmp(filter, "current-app") == 0 && server->focused_toplevel != NULL) {
-		app_id = shale_toplevel_app_id(server->focused_toplevel);
+	return true;
+}
+
+/* For the filter current-app: the app of the focused window. */
+static bool read_app_id(struct shale_server *server, char *err, size_t errlen) {
+	server->overview.app_id[0] = '\0';
+	if (strcmp(server->overview.filter, "current-app") != 0) {
+		return true;
 	}
-	if (strcmp(filter, "current-app") == 0 && (app_id == NULL || app_id[0] == '\0')) {
+	const char *app_id = server->focused_toplevel != NULL
+				 ? shale_toplevel_app_id(server->focused_toplevel)
+				 : NULL;
+	if (app_id == NULL || app_id[0] == '\0') {
 		snprintf(err, errlen, "current-app requires a focused app id");
-		shale_overview_destroy(server);
 		return false;
 	}
-	if (app_id != NULL) {
-		snprintf(server->overview.app_id, sizeof(server->overview.app_id), "%s", app_id);
+	snprintf(server->overview.app_id, sizeof(server->overview.app_id), "%s", app_id);
+	return true;
+}
+
+bool shale_overview_open_with_options(struct shale_server *server,
+				      const struct shale_overview_options *requested, char *err,
+				      size_t errlen) {
+	shale_dnd_cancel(server);
+	shale_workspace_change_stop(server);
+	shale_bindings_stop_repeat(server);
+	shale_pick_place_cancel(server);
+	struct shale_overview_options options;
+	if (!read_options(server, requested, &options, err, errlen)) {
+		return false;
+	}
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING &&
+	    (strcmp(server->overview.style, options.style) != 0 ||
+	     strcmp(server->overview.filter, options.filter) != 0)) {
+		shale_overview_destroy(server); /* another one comes in its place */
+	}
+	if (server->overview.active) {
+		return open_again(server, &options, err, errlen);
+	}
+	if (server->scene == NULL) {
+		snprintf(err, errlen, "scene is not initialized");
+		return false;
+	}
+	if (server->session_locked) {
+		snprintf(err, errlen, "session is locked");
+		return false;
+	}
+	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+		snprintf(err, errlen, "interactive move or resize is active");
+		return false;
+	}
+	shale_id monitor = shale_focused_monitor(server);
+	struct wlr_box bounds;
+	if (monitor == 0 || !overview_bounds(server, &bounds)) {
+		snprintf(err, errlen, "no connected monitor has usable geometry");
+		return false;
+	}
+	snprintf(server->overview.style, sizeof(server->overview.style), "%s", options.style);
+	server->overview.style_given = requested != NULL && requested->style != NULL;
+	snprintf(server->overview.filter, sizeof(server->overview.filter), "%s", options.filter);
+	server->overview.search[0] = '\0';
+	server->overview.reverse = options.reverse;
+	if (!create_scene(server, bounds, err, errlen)) {
+		return false;
+	}
+	if (!read_app_id(server, err, errlen)) {
+		shale_overview_destroy(server);
+		return false;
 	}
 	/* A picture of a window in the middle of an animation is not that of the window. */
 	shale_animation_finish(server);
@@ -583,7 +614,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	server->overview.phase = SHALE_OVERVIEW_OPENING;
 	place_all(server, 0.0, 0.0);
 	select_focused(server);
-	if (strcmp(style, "switcher") == 0) {
+	if (strcmp(options.style, "switcher") == 0) {
 		shale_overview_select_next(server, server->overview.reverse ? -1 : 1);
 		const char *release = shale_config_get(server, "overview.switcher_release_key");
 		if (release == NULL || release[0] == '\0') {
