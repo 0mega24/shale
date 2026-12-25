@@ -29,98 +29,120 @@ static struct ipc_response exec_node(struct shale_server *server,
 	return ipc_exec_node(server, cmd, err, sizeof(err)) ? resp_ok(NULL) : resp_err("%s", err);
 }
 
+/* The rest of the command is for the subspace that then has the focus. */
+static struct ipc_response focus_subspace(struct shale_server *server, shale_id *target,
+					  const struct ipc_action *act) {
+	*target = ipc_selector_resolve_subspace(server, &act->sel);
+	if (*target == 0) {
+		return resp_err("no such subspace");
+	}
+	if (!shale_focus_subspace(server, *target)) {
+		return resp_err("the monitor is not in use");
+	}
+	*target = shale_focused_subspace(server);
+	return resp_ok(NULL);
+}
+
+static struct ipc_response swap_subspace(struct shale_server *server, shale_id target,
+					 const struct ipc_action *act) {
+	shale_id other = ipc_selector_resolve_subspace(server, &act->sel);
+	char err[256];
+	if (!shale_swap_subspaces(server, target, other, err, sizeof(err))) {
+		return resp_err("%s", err);
+	}
+	return resp_ok(NULL);
+}
+
+/* next and prev: between monocle and the layout of the config. */
+static struct ipc_response set_layout(struct shale_server *server, shale_id target,
+				      const struct ipc_action *act) {
+	const struct shale_subspace_settings *config =
+	    &shale_subspace_find(&server->model, target)->settings;
+	const char *custom_layout = act->str;
+	int layout = SHALE_LAYOUT_MONOCLE;
+	bool steps = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
+	if (steps && shale_subspace_is_monocle(server, target)) {
+		custom_layout = config->custom_layout;
+		layout = (int)config->layout;
+		layout = layout != SHALE_LAYOUT_MONOCLE ? layout : SHALE_LAYOUT_TREE;
+	} else if (!steps && !ipc_value_of(ipc_layouts, act->str, &layout)) {
+		layout = SHALE_LAYOUT_CUSTOM;
+	}
+	if (layout == SHALE_LAYOUT_CUSTOM && !shale_lua_has_layout(server, custom_layout)) {
+		return resp_err("no layout '%s'%s", custom_layout,
+				ipc_renamed("layout", custom_layout));
+	}
+	shale_subspace_set_layout(&server->model, target, (enum shale_subspace_layout)layout,
+				  custom_layout);
+	shale_events_changed(server, SHALE_EVENTS_SUBSPACES);
+	shale_placement_relayout(server);
+	return resp_ok(NULL);
+}
+
+static struct ipc_response move_view(struct shale_server *server, shale_id target,
+				     const struct ipc_action *act) {
+	if (!shale_subspace_is_canvas(server, target)) {
+		return resp_err("only a canvas has a view to move");
+	}
+	const struct wlr_box view = shale_subspace_layout_rect(server, target);
+	if (!shale_tree_move_view(server, target,
+				  (struct shale_ipoint){(int)lround(act->d1 * view.width),
+							(int)lround(act->d2 * view.height)},
+				  false)) {
+		return resp_err("the view does not move");
+	}
+	return resp_ok(NULL);
+}
+
+static struct ipc_response add_spacer(struct shale_server *server, shale_id target,
+				      const struct ipc_action *act) {
+	shale_placement_open(server, target);
+	/* The default is the focused cell of the target. */
+	bool own_cell = act->sel.ref == SEL_FOCUSED && target != shale_focused_subspace(server);
+	struct shale_node_ref cell = {0};
+	if (!own_cell) {
+		cell = ipc_selector_resolve_node(server, &act->sel);
+	}
+	if (cell.id == 0 && !own_cell && shale_subspace_shows_tiles(server, target)) {
+		return resp_err("no matching node");
+	}
+	if (!shale_tree_insert_spacer(server, target, cell)) {
+		return resp_err("no room for an empty cell beside that node");
+	}
+	return resp_ok(NULL);
+}
+
 static struct ipc_response exec_subspace(struct shale_server *server,
 					 const struct ipc_action_command *cmd) {
 	if (server->focused_monitor == 0) {
 		return resp_err("no subspace: no monitor is connected");
 	}
 	shale_id target = ipc_selector_resolve_subspace(server, &cmd->target);
-	for (int i = 0; i < cmd->action_count; i++) {
+	struct ipc_response result = resp_ok(NULL);
+	for (int i = 0; i < cmd->action_count && result.ok; i++) {
 		const struct ipc_action *act = &cmd->actions[i];
 		if (target == 0 && act->kind != SACT_FOCUS) {
 			return resp_err("no such subspace");
 		}
 		switch ((enum ipc_subspace_action_kind)act->kind) {
-		case SACT_FOCUS: {
-			target = ipc_selector_resolve_subspace(server, &act->sel);
-			if (target == 0) {
-				return resp_err("no such subspace");
-			}
-			if (!shale_focus_subspace(server, target)) {
-				return resp_err("the monitor is not in use");
-			}
-			target = shale_focused_subspace(server);
+		case SACT_FOCUS:
+			result = focus_subspace(server, &target, act);
 			break;
-		}
-		case SACT_SWAP: {
-			shale_id other = ipc_selector_resolve_subspace(server, &act->sel);
-			char err[256];
-			if (!shale_swap_subspaces(server, target, other, err, sizeof(err))) {
-				return resp_err("%s", err);
-			}
+		case SACT_SWAP:
+			result = swap_subspace(server, target, act);
 			break;
-		}
-		case SACT_LAYOUT: {
-			/* next and prev: between monocle and the layout of the config. */
-			const struct shale_subspace_settings *config =
-			    &shale_subspace_find(&server->model, target)->settings;
-			const char *custom_layout = act->str;
-			int layout = SHALE_LAYOUT_MONOCLE;
-			bool steps = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
-			if (steps && shale_subspace_is_monocle(server, target)) {
-				custom_layout = config->custom_layout;
-				layout = (int)config->layout;
-				layout =
-				    layout != SHALE_LAYOUT_MONOCLE ? layout : SHALE_LAYOUT_TREE;
-			} else if (!steps && !ipc_value_of(ipc_layouts, act->str, &layout)) {
-				layout = SHALE_LAYOUT_CUSTOM;
-			}
-			if (layout == SHALE_LAYOUT_CUSTOM &&
-			    !shale_lua_has_layout(server, custom_layout)) {
-				return resp_err("no layout '%s'%s", custom_layout,
-						ipc_renamed("layout", custom_layout));
-			}
-			shale_subspace_set_layout(&server->model, target,
-						  (enum shale_subspace_layout)layout,
-						  custom_layout);
-			shale_events_changed(server, SHALE_EVENTS_SUBSPACES);
-			shale_placement_relayout(server);
+		case SACT_LAYOUT:
+			result = set_layout(server, target, act);
 			break;
-		}
-		case SACT_MOVE_VIEW: {
-			if (!shale_subspace_is_canvas(server, target)) {
-				return resp_err("only a canvas has a view to move");
-			}
-			const struct wlr_box view = shale_subspace_layout_rect(server, target);
-			if (!shale_tree_move_view(
-				server, target,
-				(struct shale_ipoint){(int)lround(act->d1 * view.width),
-						      (int)lround(act->d2 * view.height)},
-				false)) {
-				return resp_err("the view does not move");
-			}
+		case SACT_MOVE_VIEW:
+			result = move_view(server, target, act);
 			break;
-		}
-		case SACT_ADD_SPACER: {
-			shale_placement_open(server, target);
-			/* The default is the focused cell of the target. */
-			bool own_cell =
-			    act->sel.ref == SEL_FOCUSED && target != shale_focused_subspace(server);
-			struct shale_node_ref cell = {0};
-			if (!own_cell) {
-				cell = ipc_selector_resolve_node(server, &act->sel);
-			}
-			if (cell.id == 0 && !own_cell &&
-			    shale_subspace_shows_tiles(server, target)) {
-				return resp_err("no matching node");
-			}
-			if (!shale_tree_insert_spacer(server, target, cell)) {
-				return resp_err("no room for an empty cell beside that node");
-			}
-		} break;
+		case SACT_ADD_SPACER:
+			result = add_spacer(server, target, act);
+			break;
 		}
 	}
-	return resp_ok(NULL);
+	return result;
 }
 
 /* shalec monitor, in four steps. A step that refuses ends the command. */

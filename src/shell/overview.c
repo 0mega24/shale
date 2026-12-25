@@ -182,73 +182,57 @@ static void cover_monitors(struct shale_server *server) {
 	}
 }
 
-bool shale_overview_arrange(struct shale_server *server, bool animate) {
-	int count = card_count(server);
-	cover_monitors(server);
-	if (count == 0 && !shale_overview_wants_thumbnails(server)) {
-		return true; /* no window, or a search that finds none */
-	}
-	struct shale_overview_layout_item *items = shale_xcalloc((size_t)count + 1, sizeof(*items));
-	int i = 0;
+/* The cards of one monitor. */
+static bool arrange_cards(struct shale_server *server, shale_id monitor, bool animate) {
+	struct shale_overview_layout_item *items =
+	    shale_xcalloc((size_t)card_count(server) + 1, sizeof(*items));
+	size_t count = 0;
 	struct shale_overview_card *card;
-	bool ok = true;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (card->monitor_id == monitor) {
+			items[count++] = (struct shale_overview_layout_item){
+			    .id = card->window_id,
+			    .subspace_id = card->subspace_id,
+			    .source = {card->source.x, card->source.y, card->source.width,
+				       card->source.height}};
+		}
+	}
+	bool ok = count == 0 ||
+		  layout_items(server, items, count, shale_monitor_content_rect(server, monitor));
+	int i = 0;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (ok && card->monitor_id == monitor) {
+			card_set_target(server, card, items[i++].target, animate);
+		}
+	}
+	free(items);
+	return ok;
+}
+
+bool shale_overview_arrange(struct shale_server *server, bool animate) {
+	struct shale_overview_card *card;
+	cover_monitors(server);
 	if (shale_overview_wants_thumbnails(server)) {
 		shale_overview_thumbnails_arrange(server);
 		wl_list_for_each(card, &server->overview.cards, link) {
 			card_start(card, animate);
 		}
+	} else if (wl_list_empty(&server->overview.cards)) {
+		return true; /* no window, or a search that finds none */
 	} else if (is_switcher(server)) {
 		wl_list_for_each(card, &server->overview.cards, link) {
 			card->monitor_id = server->overview.monitor_id;
-			items[i++] = (struct shale_overview_layout_item){
-			    .id = card->window_id,
-			    .subspace_id = 0,
-			    .source = {card->source.x, card->source.y, card->source.width,
-				       card->source.height}};
 		}
-		ok = layout_items(server, items, (size_t)count,
-				  shale_monitor_content_rect(server, server->overview.monitor_id));
-		if (ok) {
-			i = 0;
-			wl_list_for_each(card, &server->overview.cards, link) {
-				card_set_target(server, card, items[i++].target, animate);
-			}
+		if (!arrange_cards(server, server->overview.monitor_id, animate)) {
+			return false;
 		}
 	} else {
 		shale_for_each_monitor(m, server) {
-			if (!ok || !shale_overview_uses_monitor(server, m)) {
-				continue;
-			}
-			i = 0;
-			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id != m) {
-					continue;
-				}
-				items[i++] = (struct shale_overview_layout_item){
-				    .id = card->window_id,
-				    .subspace_id = card->subspace_id,
-				    .source = {card->source.x, card->source.y, card->source.width,
-					       card->source.height}};
-			}
-			if (i == 0) {
-				continue;
-			}
-			struct wlr_box bounds = shale_monitor_content_rect(server, m);
-			ok = layout_items(server, items, (size_t)i, bounds);
-			if (!ok) {
-				break;
-			}
-			int j = 0;
-			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id == m) {
-					card_set_target(server, card, items[j++].target, animate);
-				}
+			if (shale_overview_uses_monitor(server, m) &&
+			    !arrange_cards(server, m, animate)) {
+				return false;
 			}
 		}
-	}
-	free(items);
-	if (!ok) {
-		return false;
 	}
 	shale_events_changed(server, PLACES);
 
@@ -526,78 +510,51 @@ static void select_first(struct shale_server *server, bool reverse) {
 	}
 }
 
-bool shale_overview_open_with_options(struct shale_server *server,
-				      const struct shale_overview_options *requested, char *err,
-				      size_t errlen) {
-	shale_dnd_cancel(server);
-	shale_workspace_change_stop(server);
-	shale_bindings_stop_repeat(server);
-	shale_pick_place_cancel(server);
-	const char *style = requested != NULL && requested->style != NULL
-				? requested->style
-				: shale_config_get(server, "overview.style");
-	const char *filter = requested != NULL && requested->filter != NULL
-				 ? requested->filter
-				 : shale_config_get(server, "overview.filter");
-	if (style == NULL || style[0] == '\0') {
-		style = "workspaces";
+/* What the caller gives, and else what the config says. */
+static bool read_options(struct shale_server *server,
+			 const struct shale_overview_options *requested,
+			 struct shale_overview_options *options, char *err, size_t errlen) {
+	*options = requested != NULL ? *requested : (struct shale_overview_options){0};
+	if (options->style == NULL) {
+		options->style = shale_config_get(server, "overview.style");
 	}
-	if (filter == NULL || filter[0] == '\0') {
-		filter = "all-workspaces";
+	if (options->filter == NULL) {
+		options->filter = shale_config_get(server, "overview.filter");
 	}
-	const struct shale_overview_options resolved = {.style = style, .filter = filter};
-	if (!options_valid(&resolved, err, errlen)) {
-		return false;
+	if (options->style == NULL || options->style[0] == '\0') {
+		options->style = "workspaces";
 	}
-	if (server->overview.phase == SHALE_OVERVIEW_CLOSING &&
-	    (strcmp(server->overview.style, style) != 0 ||
-	     strcmp(server->overview.filter, filter) != 0)) {
-		shale_overview_destroy(server); /* another one comes in its place */
+	if (options->filter == NULL || options->filter[0] == '\0') {
+		options->filter = "all-workspaces";
 	}
-	if (server->overview.active) {
-		if (server->overview.phase == SHALE_OVERVIEW_CLOSING) { /* as a new one */
-			server->overview.chosen_id = 0;
-			server->overview.phase = SHALE_OVERVIEW_OPENING;
-			server->overview.search[0] = '\0';
-			server->overview.monitor_id = shale_focused_monitor(server);
-			if (!shale_overview_update_cards(server)) {
-				shale_overview_destroy(server);
-				snprintf(err, errlen, "failed to build overview previews");
-				return false;
-			}
-			select_first(server, requested != NULL && requested->reverse);
-			start_transition(server, SHALE_OVERVIEW_OPENING);
-		} else if (is_switcher(server) && strcmp(style, "switcher") == 0) {
-			shale_overview_select_next(
-			    server, requested != NULL && requested->reverse ? -1 : 1);
+	return options_valid(options, err, errlen);
+}
+
+/* The Overview is there already. One that closes opens again, as a new one, and the switcher goes
+ * on to the next window. */
+static bool open_again(struct shale_server *server, const struct shale_overview_options *options,
+		       char *err, size_t errlen) {
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
+		server->overview.chosen_id = 0;
+		server->overview.phase = SHALE_OVERVIEW_OPENING;
+		server->overview.search[0] = '\0';
+		server->overview.monitor_id = shale_focused_monitor(server);
+		if (!shale_overview_update_cards(server)) {
+			shale_overview_destroy(server);
+			snprintf(err, errlen, "failed to build overview previews");
+			return false;
 		}
-		return true;
+		select_first(server, options->reverse);
+		start_transition(server, SHALE_OVERVIEW_OPENING);
+	} else if (is_switcher(server) && strcmp(options->style, "switcher") == 0) {
+		shale_overview_select_next(server, options->reverse ? -1 : 1);
 	}
-	if (server->scene == NULL) {
-		snprintf(err, errlen, "scene is not initialized");
-		return false;
-	}
-	if (server->session_locked) {
-		snprintf(err, errlen, "session is locked");
-		return false;
-	}
-	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
-		snprintf(err, errlen, "interactive move or resize is active");
-		return false;
-	}
-	shale_id monitor = shale_focused_monitor(server);
-	struct wlr_box bounds;
-	if (monitor == 0 || !overview_bounds(server, &bounds)) {
-		snprintf(err, errlen, "no connected monitor has usable geometry");
-		return false;
-	}
-	snprintf(server->overview.style, sizeof(server->overview.style), "%s", style);
-	server->overview.style_given = requested != NULL && requested->style != NULL;
-	snprintf(server->overview.filter, sizeof(server->overview.filter), "%s", filter);
-	server->overview.app_id[0] = '\0';
-	server->overview.search[0] = '\0';
-	server->overview.reverse = requested != NULL && requested->reverse;
-	server->overview.monitor_id = monitor;
+	return true;
+}
+
+/* The trees, from the back: backdrop, blur, dim, thumbnails. */
+static bool create_scene(struct shale_server *server, struct wlr_box bounds, char *err,
+			 size_t errlen) {
 	server->overview.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_MODAL));
 	if (server->overview.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create overview overlay");
@@ -621,17 +578,75 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		return false;
 	}
 	server->overview.thumbnail_tree = wlr_scene_tree_create(server->overview.scene_tree);
-	const char *app_id = NULL;
-	if (strcmp(filter, "current-app") == 0 && server->focused_toplevel != NULL) {
-		app_id = shale_toplevel_app_id(server->focused_toplevel);
+	return true;
+}
+
+/* For the filter current-app: the app of the focused window. */
+static bool read_app_id(struct shale_server *server, char *err, size_t errlen) {
+	server->overview.app_id[0] = '\0';
+	if (strcmp(server->overview.filter, "current-app") != 0) {
+		return true;
 	}
-	if (strcmp(filter, "current-app") == 0 && (app_id == NULL || app_id[0] == '\0')) {
+	const char *app_id = server->focused_toplevel != NULL
+				 ? shale_toplevel_app_id(server->focused_toplevel)
+				 : NULL;
+	if (app_id == NULL || app_id[0] == '\0') {
 		snprintf(err, errlen, "current-app requires a focused app id");
-		shale_overview_destroy(server);
 		return false;
 	}
-	if (app_id != NULL) {
-		snprintf(server->overview.app_id, sizeof(server->overview.app_id), "%s", app_id);
+	snprintf(server->overview.app_id, sizeof(server->overview.app_id), "%s", app_id);
+	return true;
+}
+
+bool shale_overview_open_with_options(struct shale_server *server,
+				      const struct shale_overview_options *requested, char *err,
+				      size_t errlen) {
+	shale_dnd_cancel(server);
+	shale_workspace_change_stop(server);
+	shale_bindings_stop_repeat(server);
+	shale_pick_place_cancel(server);
+	struct shale_overview_options options;
+	if (!read_options(server, requested, &options, err, errlen)) {
+		return false;
+	}
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING &&
+	    (strcmp(server->overview.style, options.style) != 0 ||
+	     strcmp(server->overview.filter, options.filter) != 0)) {
+		shale_overview_destroy(server); /* another one comes in its place */
+	}
+	if (server->overview.active) {
+		return open_again(server, &options, err, errlen);
+	}
+	if (server->scene == NULL) {
+		snprintf(err, errlen, "scene is not initialized");
+		return false;
+	}
+	if (server->session_locked) {
+		snprintf(err, errlen, "session is locked");
+		return false;
+	}
+	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+		snprintf(err, errlen, "interactive move or resize is active");
+		return false;
+	}
+	shale_id monitor = shale_focused_monitor(server);
+	struct wlr_box bounds;
+	if (monitor == 0 || !overview_bounds(server, &bounds)) {
+		snprintf(err, errlen, "no connected monitor has usable geometry");
+		return false;
+	}
+	snprintf(server->overview.style, sizeof(server->overview.style), "%s", options.style);
+	server->overview.style_given = requested != NULL && requested->style != NULL;
+	snprintf(server->overview.filter, sizeof(server->overview.filter), "%s", options.filter);
+	server->overview.search[0] = '\0';
+	server->overview.reverse = options.reverse;
+	server->overview.monitor_id = monitor;
+	if (!create_scene(server, bounds, err, errlen)) {
+		return false;
+	}
+	if (!read_app_id(server, err, errlen)) {
+		shale_overview_destroy(server);
+		return false;
 	}
 	/* A picture of a window in the middle of an animation is not that of the window. */
 	shale_animation_finish(server);
@@ -812,6 +827,33 @@ void shale_overview_for_each_thumbnail(struct shale_server *server,
 	}
 }
 
+/* A commit of a window only sets dirty, so a card takes its content once in a frame. */
+static void update_dirty_cards(struct shale_server *server) {
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (!card->dirty) {
+			continue;
+		}
+		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
+		if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0 ||
+		    toplevel->scene_tree == NULL) {
+			continue;
+		}
+		struct wlr_box old = card->source;
+		if (shale_overview_card_update(server, card, toplevel)) {
+			continue;
+		}
+		server->perf.card_rebuilds++;
+		if (shale_overview_card_capture(card, toplevel)) {
+			shale_overview_card_apply_box(server, card, card->current,
+						      card_opacity(server, card, 1.0));
+			if (!wlr_box_equal(&old, &card->source)) {
+				shale_overview_arrange(server, true);
+			}
+		}
+	}
+}
+
 bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 	if (server == NULL || !server->overview.active) {
 		return false;
@@ -880,28 +922,6 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		}
 		server->overview.layout_animating = false;
 	}
-	struct shale_overview_card *card;
-	/* A commit of a window only sets dirty, so a card takes its content once in a frame. */
-	wl_list_for_each(card, &server->overview.cards, link) {
-		if (!card->dirty) {
-			continue;
-		}
-		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0 &&
-		    toplevel->scene_tree != NULL) {
-			struct wlr_box old = card->source;
-			if (shale_overview_card_update(server, card, toplevel)) {
-				continue;
-			}
-			server->perf.card_rebuilds++;
-			if (shale_overview_card_capture(card, toplevel)) {
-				shale_overview_card_apply_box(server, card, card->current,
-							      card_opacity(server, card, 1.0));
-				if (!wlr_box_equal(&old, &card->source)) {
-					shale_overview_arrange(server, true);
-				}
-			}
-		}
-	}
+	update_dirty_cards(server);
 	return server->overview.layout_animating;
 }

@@ -294,6 +294,45 @@ bool shale_output_configure(struct shale_server *server, struct shale_output *ou
 	return shale_output_configure_many(server, outputs, config, 1, err, errlen);
 }
 
+static bool leaves_one_on(struct shale_server *server, struct shale_output *const *outputs,
+			  const struct shale_output_config *configs, size_t count) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		bool enabled = shale_output_in_use(output);
+		for (size_t i = 0; i < count; i++) {
+			if (outputs[i] == output && configs[i].has_enabled) {
+				enabled = configs[i].enabled;
+				break;
+			}
+		}
+		if (enabled) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* What the hardware has to do for the config. */
+static void init_state(struct wlr_output_state *state, struct shale_output *output,
+		       const struct shale_output_config *config) {
+	wlr_output_state_init(state);
+	if (config->has_enabled) {
+		wlr_output_state_set_enabled(state, config->enabled);
+	}
+	if (config->has_enabled ? !config->enabled : !shale_output_in_use(output)) {
+		return;
+	}
+	if (config->has_mode) {
+		shale_output_set_mode(state, output->wlr_output, config);
+	}
+	if (config->has_scale) {
+		wlr_output_state_set_scale(state, (float)shale_output_scale_round(config->scale));
+	}
+	if (config->has_transform) {
+		wlr_output_state_set_transform(state, config->transform);
+	}
+}
+
 bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
 				 const struct shale_output_config *configs, size_t count, char *err,
 				 size_t errlen) {
@@ -306,21 +345,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			return false;
 		}
 	}
-	int enabled_count = 0;
-	struct shale_output *candidate;
-	wl_list_for_each(candidate, &server->outputs, link) {
-		bool enabled = shale_output_in_use(candidate);
-		for (size_t i = 0; i < count; i++) {
-			if (outputs[i] == candidate && configs[i].has_enabled) {
-				enabled = configs[i].enabled;
-				break;
-			}
-		}
-		if (enabled) {
-			enabled_count++;
-		}
-	}
-	if (enabled_count == 0) {
+	if (!leaves_one_on(server, outputs, configs, count)) {
 		snprintf(err, errlen, "the last monitor that is on cannot be turned off");
 		return false;
 	}
@@ -334,24 +359,9 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 		if (!has_hardware_state) {
 			continue;
 		}
-		bool enabled =
-		    config->has_enabled ? config->enabled : shale_output_in_use(outputs[i]);
 		struct wlr_backend_output_state *state = &states[state_count++];
 		state->output = outputs[i]->wlr_output;
-		wlr_output_state_init(&state->base);
-		if (config->has_enabled) {
-			wlr_output_state_set_enabled(&state->base, config->enabled);
-		}
-		if (enabled && config->has_mode) {
-			shale_output_set_mode(&state->base, state->output, config);
-		}
-		if (enabled && config->has_scale) {
-			wlr_output_state_set_scale(&state->base,
-						   (float)shale_output_scale_round(config->scale));
-		}
-		if (enabled && config->has_transform) {
-			wlr_output_state_set_transform(&state->base, config->transform);
-		}
+		init_state(&state->base, outputs[i], config);
 	}
 	bool ok = shale_output_commit_states(server, states, state_count, false);
 	for (size_t i = 0; i < state_count; i++) {

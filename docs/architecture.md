@@ -148,7 +148,7 @@ frame itself, before the first window (`fx_view_open`). `test/contract/old_pixel
 ### Blur
 
 Each output keeps one blurred picture of its background, and a window that shows it costs little. Any other blur is
-live and keeps its own picture: only the part within reach of a change below it is drawn again (`frame.c`). The kept
+live and keeps its own picture: only the part within reach of a change below it is drawn again (`blur_frame.c`). The kept
 blurs of windows and bars take 128 MiB at most on all outputs together, the one drawn longest ago goes first, and one that no
 output shows takes nothing. The pictures of the background come on top ([numbers](performance.md#memory-of-the-blurs)).
 `backdrop_path()` in `blur_path.c` decides for each window:

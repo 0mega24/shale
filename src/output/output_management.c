@@ -76,48 +76,51 @@ static void take_vrr(struct shale_server *server,
 	shale_vrr_set(output, on ? SHALE_VRR_ON : SHALE_VRR_OFF);
 }
 
+/* Its scales and places are within the limits, and one monitor stays on. Says why not. */
+static bool can_apply(struct shale_server *server,
+		      const struct wlr_output_configuration_v1 *config) {
+	const struct wlr_output_configuration_head_v1 *head;
+	wl_list_for_each(head, &config->heads, link) {
+		if (head->state.enabled && !shale_output_scale_valid(head->state.scale)) {
+			shale_log_warn("output-management scale must be from %.1f to %.1f",
+				       SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX);
+			return false;
+		}
+		if (head->state.enabled &&
+		    !shale_output_place_valid(head->state.x, head->state.y)) {
+			shale_log_warn("output-management place must be from -%d to %d",
+				       SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);
+			return false;
+		}
+	}
+	const struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		bool enabled = shale_output_in_use(output);
+		wl_list_for_each(head, &config->heads, link) {
+			if (head->state.output == output->wlr_output) {
+				enabled = head->state.enabled;
+				break;
+			}
+		}
+		if (enabled) {
+			return true;
+		}
+	}
+	shale_log_warn("a client asked to turn all monitors off: refused");
+	return false;
+}
+
 static bool commit_configuration(struct shale_server *server,
 				 struct wlr_output_configuration_v1 *config, bool test_only) {
 	if (server->backend == NULL) {
 		return false;
 	}
-	struct wlr_output_configuration_head_v1 *validation_head;
-	wl_list_for_each(validation_head, &config->heads, link) {
-		if (validation_head->state.enabled &&
-		    !shale_output_scale_valid(validation_head->state.scale)) {
-			shale_log_warn("output-management scale must be from "
-				       "%.1f to %.1f",
-				       SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX);
-			return false;
-		}
-		if (validation_head->state.enabled &&
-		    !shale_output_place_valid(validation_head->state.x, validation_head->state.y)) {
-			shale_log_warn("output-management place must be from -%d to %d",
-				       SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);
-			return false;
-		}
-		validation_head->state.scale =
-		    (float)shale_output_scale_round(validation_head->state.scale);
-	}
-	int enabled_count = 0;
-	struct shale_output *projected_output;
-	wl_list_for_each(projected_output, &server->outputs, link) {
-		bool enabled = shale_output_in_use(projected_output);
-		struct wlr_output_configuration_head_v1 *projected_head;
-		wl_list_for_each(projected_head, &config->heads, link) {
-			if (projected_head->state.output == projected_output->wlr_output) {
-				enabled = projected_head->state.enabled;
-				break;
-			}
-		}
-		if (enabled) {
-			enabled_count++;
-		}
-	}
-	if (enabled_count == 0) {
-		shale_log_warn("a client asked to turn all monitors off: "
-			       "refused");
+	if (!can_apply(server, config)) {
 		return false;
+	}
+	struct wlr_output_configuration_head_v1 *head;
+	wl_list_for_each(head, &config->heads, link) {
+		head->state.scale = (float)shale_output_scale_round(head->state.scale);
 	}
 	size_t states_len = 0;
 	struct wlr_backend_output_state *states =
@@ -146,7 +149,6 @@ static bool commit_configuration(struct shale_server *server,
 	/* Make newly-enabled outputs available as workspace migration targets
 	 * before applying disables from the same client transaction. */
 	for (int enabled_pass = 1; enabled_pass >= 0; enabled_pass--) {
-		struct wlr_output_configuration_head_v1 *head;
 		wl_list_for_each(head, &config->heads, link) {
 			if (head->state.enabled != (enabled_pass != 0)) {
 				continue;
@@ -154,7 +156,6 @@ static bool commit_configuration(struct shale_server *server,
 			apply_layout_head(server, head);
 		}
 	}
-	struct wlr_output_configuration_head_v1 *head;
 	wl_list_for_each(head, &config->heads, link) {
 		take_vrr(server, head);
 	}

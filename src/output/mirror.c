@@ -230,14 +230,71 @@ static bool region_boxes(struct shale_output *output, struct wlr_texture *textur
 	return true;
 }
 
+/* False: the mirror is black. A frame of the source from before the lock would show windows. */
+static bool can_show_source(const struct shale_output *output) {
+	const struct shale_output *source = output->mirror_source;
+	if (!source->wlr_output->enabled || source->mirror_frame == NULL ||
+	    output->power_off_pending) {
+		return false;
+	}
+	return !output->server->session_locked ||
+	       (source->lock_presented &&
+		(int32_t)(source->mirror_frame_seq - source->lock_commit_seq) >= 0);
+}
+
+/* The picture as large as it fits, in the middle. */
+static struct wlr_box fit_box(const struct wlr_texture *texture, const struct wlr_buffer *buffer,
+			      enum wl_output_transform transform) {
+	int tw = (int)texture->width, th = (int)texture->height;
+	if (transform & WL_OUTPUT_TRANSFORM_90) {
+		int swap = tw;
+		tw = th;
+		th = swap;
+	}
+	double scale = (double)buffer->width / tw;
+	if ((double)buffer->height / th < scale) {
+		scale = (double)buffer->height / th;
+	}
+	int w = (int)(tw * scale), h = (int)(th * scale);
+	return (struct wlr_box){(buffer->width - w) / 2, (buffer->height - h) / 2, w, h};
+}
+
+/* Returns what it drew, which the pass needs until it is submitted, or NULL. */
+static struct wlr_texture *draw_source(struct shale_output *output, struct wlr_render_pass *pass,
+				       struct wlr_buffer *buffer) {
+	struct wlr_output *wo = output->wlr_output;
+	struct shale_output *source = output->mirror_source;
+	struct wlr_texture *texture = wlr_texture_from_buffer(wo->renderer, source->mirror_frame);
+	if (texture == NULL) {
+		return NULL;
+	}
+	/* Undo the source's transform, then apply the mirror's own. */
+	enum wl_output_transform transform = wlr_output_transform_compose(
+	    wlr_output_transform_invert(source->wlr_output->transform), wo->transform);
+	struct wlr_fbox src_box = {0};
+	struct wlr_box dst_box;
+	if (!output->mirror_region) {
+		dst_box = fit_box(texture, buffer, transform);
+	} else if (!region_boxes(output, texture, buffer, &src_box, &dst_box)) {
+		wlr_texture_destroy(texture);
+		return NULL;
+	}
+	wlr_render_pass_add_texture(pass, &(struct wlr_render_texture_options){
+					      .texture = texture,
+					      .src_box = src_box,
+					      .dst_box = dst_box,
+					      .transform = transform,
+					      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
+					  });
+	return texture;
+}
+
 void shale_mirror_render(struct shale_output *output) {
 	struct shale_server *server = output->server;
 	struct shale_output *source = output->mirror_source;
 	struct wlr_output *wo = output->wlr_output;
 	bool lock_attempt =
 	    server->session_locked && !output->lock_presented && !output->lock_frame_pending;
-	bool show = source->wlr_output->enabled && source->mirror_frame != NULL &&
-		    !output->power_off_pending;
 	/* Each commit brings the next frame event: without this a mirror draws at full rate for
 	 * ever. A recording that missed a frame asks for one (needs_frame). */
 	if (!output->mirror_stale && !wo->needs_frame &&
@@ -245,70 +302,25 @@ void shale_mirror_render(struct shale_output *output) {
 	    !(output->power_off_pending && !output->power_black_committed)) {
 		return;
 	}
-	if (server->session_locked &&
-	    (!source->lock_presented ||
-	     (int32_t)(source->mirror_frame_seq - source->lock_commit_seq) < 0)) {
-		show = false;
-	}
-
+	bool show = can_show_source(output);
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
 	struct wlr_buffer *buffer = NULL;
-	struct wlr_texture *texture = NULL;
 	shale_hdr_switch(output, &state);
 	bool ok = wlr_output_configure_primary_swapchain(wo, &state, &wo->swapchain) &&
 		  (buffer = wlr_swapchain_acquire(wo->swapchain)) != NULL;
 	struct wlr_render_pass *pass =
 	    ok ? wlr_renderer_begin_buffer_pass(wo->renderer, buffer, NULL) : NULL;
-	ok = ok && pass != NULL;
-	if (ok) {
+	ok = pass != NULL;
+	bool source_shown = false;
+	if (pass != NULL) {
 		wlr_render_pass_add_rect(pass, &(struct wlr_render_rect_options){
 						   .box = {0, 0, buffer->width, buffer->height},
 						   .color = {0, 0, 0, 1},
 					       });
-		if (show) {
-			texture = wlr_texture_from_buffer(wo->renderer, source->mirror_frame);
-		}
-	}
-	struct wlr_fbox src_box = {0};
-	struct wlr_box dst_box = {0};
-	if (texture != NULL && output->mirror_region &&
-	    !region_boxes(output, texture, buffer, &src_box, &dst_box)) {
-		wlr_texture_destroy(texture);
-		texture = NULL;
-	}
-	bool texture_shown = texture != NULL;
-	if (texture != NULL) {
-		/* Undo the source's transform, then apply the mirror's own. */
-		enum wl_output_transform transform = wlr_output_transform_compose(
-		    wlr_output_transform_invert(source->wlr_output->transform), wo->transform);
-		if (!output->mirror_region) {
-			int tw = (int)texture->width, th = (int)texture->height;
-			if (transform & WL_OUTPUT_TRANSFORM_90) {
-				int swap = tw;
-				tw = th;
-				th = swap;
-			}
-			double scale = (double)buffer->width / tw;
-			if ((double)buffer->height / th < scale) {
-				scale = (double)buffer->height / th;
-			}
-			int w = (int)(tw * scale), h = (int)(th * scale);
-			dst_box = (struct wlr_box){(buffer->width - w) / 2,
-						   (buffer->height - h) / 2, w, h};
-		}
-		wlr_render_pass_add_texture(pass, &(struct wlr_render_texture_options){
-						      .texture = texture,
-						      .src_box = src_box,
-						      .dst_box = dst_box,
-						      .transform = transform,
-						      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
-						  });
-	}
-	if (pass != NULL) {
-		ok = wlr_render_pass_submit(pass) && ok;
-	}
-	if (texture != NULL) {
+		struct wlr_texture *texture = show ? draw_source(output, pass, buffer) : NULL;
+		source_shown = texture != NULL;
+		ok = wlr_render_pass_submit(pass);
 		wlr_texture_destroy(texture);
 	}
 	if (buffer != NULL) {
@@ -333,7 +345,7 @@ void shale_mirror_render(struct shale_output *output) {
 	shale_output_commit_succeeded(output);
 	output->mirror_stale = false;
 	output->mirror_frames++;
-	output->mirror_showing = texture_shown;
+	output->mirror_showing = source_shown;
 	if (output->power_off_pending && !output->power_animation.active) {
 		output->power_black_committed = true;
 	}
@@ -415,17 +427,10 @@ static void overlap_box(struct shale_output *output, struct wlr_box *box) {
 	wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, box);
 }
 
-void shale_mirror_update_overlap(struct shale_server *server) {
-	if (server->mirror_overlap_reconciling) {
-		return;
-	}
-	server->mirror_overlap_reconciling = true;
-	int length = wl_list_length(&server->outputs);
-	struct shale_output **order =
-	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*order));
-	struct shale_output **hosts =
-	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
-	int count = 0, host_count = 0;
+/* Largest first, so a smaller output placed on a larger one mirrors it; equal sizes favour the
+ * primary, then the earlier-connected output. Returns how many there are. */
+static int sort_by_size(struct shale_server *server, struct shale_output **order) {
+	int count = 0;
 	shale_id primary = shale_primary_monitor(server);
 	struct shale_output *output;
 	/* Oldest first: the list keeps new outputs at its head. */
@@ -437,9 +442,6 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 		    (output->mirror_source != NULL && !output->mirror_region)) {
 			continue;
 		}
-		/* Largest first, so a smaller output placed on a larger one
-		 * mirrors it; equal sizes favour the primary, then the
-		 * earlier-connected output. */
 		int area = box.width * box.height, i = count++;
 		bool is_primary = primary != 0 && output->monitor == primary;
 		for (; i > 0; i--) {
@@ -453,8 +455,22 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 		}
 		order[i] = output;
 	}
+	return count;
+}
+
+void shale_mirror_update_overlap(struct shale_server *server) {
+	if (server->mirror_overlap_reconciling) {
+		return;
+	}
+	server->mirror_overlap_reconciling = true;
+	int length = wl_list_length(&server->outputs);
+	struct shale_output **order =
+	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*order));
+	struct shale_output **hosts =
+	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
+	int count = sort_by_size(server, order), host_count = 0;
 	for (int i = 0; i < count; i++) {
-		output = order[i];
+		struct shale_output *output = order[i];
 		struct wlr_box box, host_box, overlap;
 		overlap_box(output, &box);
 		struct shale_output *host = NULL;

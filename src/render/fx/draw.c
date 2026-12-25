@@ -768,6 +768,30 @@ static struct wlr_texture *mask_texture(struct fx_pass *pass, const struct fx_re
 	return texture != NULL && wlr_texture_is_gles2(texture) ? texture : NULL;
 }
 
+/* The second texture of the program: what of the window lets the blur be seen. */
+static void bind_mask(struct fx_pass *pass, const struct fx_rect *fx, const struct program *program,
+		      struct wlr_texture *mask) {
+	struct wlr_gles2_texture_attribs attribs;
+	wlr_gles2_texture_get_attribs(mask, &attribs);
+	struct wlr_fbox src = fx->mask->src_box;
+	if (wlr_fbox_empty(&src)) {
+		src = size_of(mask);
+	}
+	enum wl_output_transform turn = wlr_output_transform_compose(
+	    wlr_output_transform_invert(fx->mask->transform), pass->output->view.transform);
+	struct from from =
+	    from_box(fx_rect_shape(&pass->output->view, fx).part, src, size_of(mask), turn);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(attribs.target, attribs.tex);
+	/* Nobody has drawn it yet, perhaps: without these it reads as opaque. */
+	glTexParameteri(attribs.target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(attribs.target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(attribs.target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glUniform1i(program->mask, 1);
+	glUniform3fv(program->mask_x, 1, from.x);
+	glUniform3fv(program->mask_y, 1, from.y);
+}
+
 static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
 			 const pixman_region32_t *clip) {
 	struct fx_kept *kept = fx_kept_draw(pass, fx);
@@ -804,23 +828,7 @@ static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
 	}
 	set_shape(program, &shape);
 	if (mask != NULL) {
-		struct wlr_fbox src = fx->mask->src_box;
-		if (wlr_fbox_empty(&src)) {
-			src = size_of(mask);
-		}
-		enum wl_output_transform turn = wlr_output_transform_compose(
-		    wlr_output_transform_invert(fx->mask->transform), pass->output->view.transform);
-		struct from from =
-		    from_box(fx_rect_shape(&pass->output->view, fx).part, src, size_of(mask), turn);
-		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(mask_attribs.target, mask_attribs.tex);
-		/* Nobody has drawn it yet, perhaps: without these it reads as opaque. */
-		glTexParameteri(mask_attribs.target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-		glTexParameteri(mask_attribs.target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-		glTexParameteri(mask_attribs.target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-		glUniform1i(program->mask, 1);
-		glUniform3fv(program->mask_x, 1, from.x);
-		glUniform3fv(program->mask_y, 1, from.y);
+		bind_mask(pass, fx, program, mask);
 	}
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, kept->blurred.texture);

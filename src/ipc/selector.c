@@ -335,6 +335,88 @@ static shale_id next_subspace(struct shale_server *server, shale_id m, bool forw
 	return next != 0 ? next : shale_subspace_next(server, m, 0, forward);
 }
 
+/* The MONITOR of `MONITOR/SUBSPACE`: a name, a number after ^, or a place next to the focus. */
+static shale_id find_prefix_monitor(struct shale_server *server, const char *name) {
+	if (strcmp(name, "focused") == 0) {
+		return shale_focused_monitor(server);
+	}
+	if (strcmp(name, "next") == 0 || strcmp(name, "prev") == 0) {
+		return other_monitor(server, strcmp(name, "next") == 0);
+	}
+	shale_id m = 0;
+	if (name[0] == '^') {
+		char *end;
+		unsigned long index = strtoul(name + 1, &end, 10);
+		for (unsigned long i = 0; *end == '\0' && i < index; i++) {
+			m = shale_monitor_next_placed(server, m, true);
+			if (m == 0) {
+				return 0;
+			}
+		}
+		return m;
+	}
+	shale_for_each_monitor(candidate, server) {
+		if (shale_monitor_matches_name(server, candidate, name)) {
+			return candidate;
+		}
+	}
+	return 0;
+}
+
+/* Two monitors can each have a subspace with this name. `MONITOR/SUBSPACE` says which one, and
+ * `0x<id>` also reaches one whose monitor is unplugged. Only the 0x makes an id of a number. */
+static shale_id find_named_subspace(struct shale_server *server, const struct ipc_selector *sel) {
+	if (strncmp(sel->name, "0x", 2) == 0) {
+		char *end;
+		unsigned long id = strtoul(sel->name, &end, 0);
+		if (*end == '\0' && id <= UINT32_MAX &&
+		    shale_subspace_find(&server->model, (shale_id)id) != NULL) {
+			return (shale_id)id;
+		}
+	}
+	const char *name = sel->name, *slash = strrchr(sel->name, '/');
+	shale_id m = sel->local || name[0] == '^' ? shale_focused_monitor(server) : 0;
+	if (slash != NULL) {
+		char prefix[128];
+		size_t len = (size_t)(slash - sel->name);
+		if (len == 0 || len >= sizeof(prefix) || slash[1] == '\0') {
+			return 0;
+		}
+		memcpy(prefix, sel->name, len);
+		prefix[len] = '\0';
+		name = slash + 1;
+		m = find_prefix_monitor(server, prefix);
+		if (m == 0) {
+			return 0;
+		}
+	}
+
+	if (name[0] == '^') {
+		char *end;
+		unsigned long index = strtoul(name + 1, &end, 10);
+		if (index == 0 || *end != '\0') {
+			return 0;
+		}
+		shale_id d = 0;
+		for (unsigned long i = 0; m != 0 && i < index; i++) {
+			d = shale_subspace_next(server, m, d, true);
+			if (d == 0) {
+				break;
+			}
+		}
+		return d;
+	}
+	if (m == 0) {
+		return shale_placement_find(server, name);
+	}
+	shale_for_each_subspace(d, server, m) {
+		if (strcmp(name, shale_subspace_name(server, d)) == 0) {
+			return d;
+		}
+	}
+	return 0;
+}
+
 shale_id ipc_selector_resolve_subspace(struct shale_server *server,
 				       const struct ipc_selector *sel) {
 	if (sel->parents > 0) {
@@ -349,90 +431,8 @@ shale_id ipc_selector_resolve_subspace(struct shale_server *server,
 	case SEL_NEXT:
 	case SEL_PREV:
 		return m != 0 ? next_subspace(server, m, sel->ref == SEL_NEXT) : 0;
-	case SEL_NAME: {
-		/* A subspace name is only globally unique by convention.  Accept
-		 * MONITOR/SUBSPACE so duplicate names in per-monitor rings
-		 * remain addressable, including relative focused/next/prev
-		 * monitors. */
-		const char *subspace_name = sel->name;
-		/* `0x<id>` reaches a guest subspace that shares its name after an
-		 * unplug.  Names stay decimal-safe: only the 0x prefix is an id. */
-		if (strncmp(sel->name, "0x", 2) == 0) {
-			char *end;
-			unsigned long id = strtoul(sel->name, &end, 0);
-			if (*end == '\0' && id <= UINT32_MAX &&
-			    shale_subspace_find(&server->model, (shale_id)id) != NULL) {
-				return (shale_id)id;
-			}
-		}
-		const char *slash = strrchr(sel->name, '/');
-		if (slash != NULL) {
-			char monitor_name[128];
-			size_t len = (size_t)(slash - sel->name);
-			if (len == 0 || len >= sizeof(monitor_name) || slash[1] == '\0') {
-				return 0;
-			}
-			memcpy(monitor_name, sel->name, len);
-			monitor_name[len] = '\0';
-			subspace_name = slash + 1;
-			if (strcmp(monitor_name, "focused") == 0) {
-				m = shale_focused_monitor(server);
-			} else if (strcmp(monitor_name, "next") == 0) {
-				m = other_monitor(server, true);
-			} else if (strcmp(monitor_name, "prev") == 0) {
-				m = other_monitor(server, false);
-			} else if (monitor_name[0] == '^') {
-				char *end;
-				unsigned long index = strtoul(monitor_name + 1, &end, 10);
-				m = 0;
-				for (unsigned long i = 0; *end == '\0' && i < index; i++) {
-					m = shale_monitor_next_placed(server, m, true);
-					if (m == 0) {
-						return 0;
-					}
-				}
-			} else {
-				m = 0;
-				shale_for_each_monitor(candidate, server) {
-					if (shale_monitor_matches_name(server, candidate,
-								       monitor_name)) {
-						m = candidate;
-						break;
-					}
-				}
-			}
-			if (m == 0) {
-				return 0;
-			}
-		} else if (!sel->local && sel->name[0] != '^') {
-			m = 0;
-		}
-
-		if (subspace_name[0] == '^') {
-			char *end;
-			unsigned long index = strtoul(subspace_name + 1, &end, 10);
-			if (index == 0 || *end != '\0') {
-				return 0;
-			}
-			shale_id d = 0;
-			for (unsigned long i = 0; m != 0 && i < index; i++) {
-				d = shale_subspace_next(server, m, d, true);
-				if (d == 0) {
-					break;
-				}
-			}
-			return d;
-		}
-		if (m == 0) {
-			return shale_placement_find(server, subspace_name);
-		}
-		shale_for_each_subspace(d, server, m) {
-			if (strcmp(subspace_name, shale_subspace_name(server, d)) == 0) {
-				return d;
-			}
-		}
-		return 0;
-	}
+	case SEL_NAME:
+		return find_named_subspace(server, sel);
 	default:
 		return 0;
 	}
