@@ -2321,6 +2321,10 @@ static const struct test_case SPAN_CASES[] = {
      "show 4; span; open a; open b; open c; open d; open e; fullscreen a",
      "primary 4: a 0,0 1000x600, ~b 0,0 500x600, ~c 500,0 500x600; secondary 4: d 1000,0 500x600, "
      "*e 1500,0 500x600"},
+    {"a pseudo-tiled window is out of view before its column is", "pair",
+     "show 4; span; open a; float a; box a 0,0 200x200; pseudo a; open b; width b 0.7; open c; "
+     "width c 0.7; open d",
+     "primary 4: b 100,0 700x600; secondary 4: c 800,0 700x600, *d 1500,0 500x600; hidden a"},
     {"a column moves along the row over both", "pair",
      "show 4; span; open a; open b; open c; focus b; move-toward b east",
      "primary 4: a 0,0 500x600, c 500,0 500x600; secondary 4: *b 1000,0 500x600"},
@@ -2353,6 +2357,9 @@ static const struct test_case PLANE_CASES[] = {
     {"a new one opens in view on its monitor first", "pair",
      "show 4; new-size 0.5 0.5; go 4/secondary; new-size 0.5 0.5; plane; open a; open b; open c",
      "primary 4; secondary 4: a 1000,0 500x300, b 1500,0 500x300, *c 1500,300 500x300"},
+    {"nobody sees a pseudo-tiled window when only a strip of its cell is in view", "pair",
+     "show 4; plane; open a; float a; box a 0,0 200x200; pseudo a; view 400 0",
+     "primary 4; secondary 4; hidden a"},
     {"a size is a share of the narrowest monitor", "wide", "show 4; plane; open a; open b; open c",
      "primary 4: a -200,0 400x600, b 200,0 400x600, *c 600,0 400x600; narrow 4"},
     {"the other monitor shows something else, and this one stays as it is", "pair",

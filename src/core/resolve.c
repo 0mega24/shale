@@ -371,6 +371,11 @@ static struct shale_box center_box(struct shale_box box, struct shale_box area) 
 	return box;
 }
 
+bool shale_box_overlaps(struct shale_box a, struct shale_box b) {
+	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
+	       b.y < a.y + a.height;
+}
+
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area) {
 	box.width = clamp_position(box.width, 1, area.width - 1);
 	box.height = clamp_position(box.height, 1, area.height - 1);
@@ -499,14 +504,25 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->visible = place->visible && subspace->monocle == window->id;
 		place->box = subspace->area;
 	}
-	if (subspace->span.unit != 0 && window->node != 0) {
-		place->visible = place->visible && place_in_span(model, window, result)->in_view;
-	}
-	if (own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0) {
+	const bool canvas = own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0;
+	const struct shale_node_place *cell = subspace->span.unit != 0 && window->node != 0
+						  ? place_in_span(model, window, result)
+						  : NULL;
+	const int cell_x = cell == NULL ? 0 : canvas ? cell->content.x : cell->box.x;
+	place->visible = place->visible && (cell == NULL || cell->in_view);
+	if (canvas) {
 		place->box = result->nodes[shale_id_row(window->node)].content;
 	}
 	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
 		place->box = center_box(window->box, place->box);
+		/* A part of its cell can be in view without it. The view is that of its cell, which
+		 * can be larger than the monitor: with a gap below 0, or over several of them. */
+		if (cell != NULL) {
+			struct shale_box seen = place->box;
+			seen.x += subspace->span.view.x + cell->along - cell_x;
+			place->visible =
+			    place->visible && shale_box_overlaps(seen, subspace->span.view);
+		}
 	}
 }
 

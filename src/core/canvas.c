@@ -30,11 +30,6 @@ static bool is_whole_in(struct shale_spot spot, struct shale_spot view) {
 	       spot.y + TINY > view.y && spot.y + spot.height < view.y + view.height + TINY;
 }
 
-static bool boxes_overlap(struct shale_box a, struct shale_box b) {
-	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
-	       b.y < a.y + a.height;
-}
-
 static struct shale_box box_around(struct shale_box a, struct shale_box b) {
 	int right = a.x + a.width, bottom = a.y + a.height;
 	right = b.x + b.width > right ? b.x + b.width : right;
@@ -441,7 +436,7 @@ static struct shale_box find_plane(const struct shale_model *model, const struct
 	if (rests && span->member_count > 1) {
 		const struct shale_box all = {plane.x + extent.x, plane.y + extent.y, extent.width,
 					      extent.height};
-		if (boxes_overlap(all, view)) {
+		if (shale_box_overlaps(all, view)) {
 			return plane;
 		}
 		rests = false; /* all of them were on the monitor that went */
@@ -480,7 +475,7 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_span
 		box.x += plane.x;
 		box.y += plane.y;
 		place->along = box.x - view.x;
-		place->in_view = boxes_overlap(box, view);
+		place->in_view = shale_box_overlaps(box, view);
 		const struct shale_span_part *part =
 		    shale_span_part_at(span, place->along, box.width);
 		place->monitor = part->monitor;
