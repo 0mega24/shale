@@ -1,7 +1,8 @@
 # First steps
 
 Shale is [installed](building.md), and you chose **Shale** in the login manager or ran `shale-session` on a text console.
-The monitor is black and empty: shale draws windows, and all else is a program that you choose.
+Until you have a config of your own, a terminal opens with the first keys in it. The rest of the monitor is black: shale draws windows,
+and all else is a program that you choose.
 
 ## The keys
 
@@ -15,8 +16,8 @@ The [key map](keys.md) has all keys, and those of the [examples](keys.md#more-ke
 
 With the mouse: Super and the left button drags a window, Super and the right button changes its size.
 
-When no terminal is installed, go to another text console with Ctrl+Alt+F3, log in and install one. Ctrl+Alt+F1, or the console
-that you came from, brings you back.
+When no terminal is installed, `shale-session` says so, and the monitor stays empty. Go to another text console with Ctrl+Alt+F3,
+log in and install one. Ctrl+Alt+F1, or the console that you came from, brings you back.
 
 ## Your own config
 
@@ -112,6 +113,6 @@ rule("*", {blur = true})
 ## When something is wrong
 
 - `shale-doctor` names what is missing for screen sharing, passwords and X11 programs ([the session](session-integration.md)).
-- No terminal opens: none of those above is installed. Shale shows no message for this, and the log has none.
+- A key opens no program: the log has `found no program` with the names that shale looked for.
 - The log is `~/.local/state/shale/shale.log`. `shalec watch --once` has the mistakes of the config, under `config`.
 - [Known issues](known-issues.md) has what we know of drivers and programs. Otherwise open an issue.

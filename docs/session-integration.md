@@ -1,7 +1,7 @@
 # The session
 
 Install shale ([build and install](building.md)), then choose **Shale** in the login manager, or run `shale-session`
-on a TTY. After the login, Super+Enter opens a [terminal](first-steps.md#the-keys). Run this in it:
+on a TTY. A [terminal](first-steps.md#the-keys) opens by itself, or with Super+Enter when you have a config. Run this in it:
 
 ```sh
 shale-doctor

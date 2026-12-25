@@ -29,15 +29,13 @@ A mistake in such a file costs only that file. With Nix:
 
 ```nix
 programs.shale = {
+  extendFirstConfig = true;
   luaModules.zoom = "${config.programs.shale.package}/share/shale/examples/zoom.lua";
-  extraLua = ''
-    dofile("${config.programs.shale.package}/share/shale/init.lua")
-    require("zoom")
-  '';
+  extraLua = "require('zoom')";
 };
 ```
 
-The `dofile` line is for the keys of the first config, which are gone [with the first bind of another file](building.md#the-configuration-in-nix).
+`extendFirstConfig` is for the keys of the first config, which are gone [with the first bind of another file](building.md#the-configuration-in-nix).
 Leave it out when your config has all keys that you need.
 
 ## The first config: init.lua
