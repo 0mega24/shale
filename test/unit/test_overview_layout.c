@@ -88,7 +88,8 @@ static void test_rows_use_the_monitor(void) {
 	}
 	assert(shale_overview_layout_rows(items, 6, &base_options));
 	assert_valid(items, 6, &base_options, true);
-	/* Six halves of a monitor fit in two rows. An equal band for each subspace gave 280 px. */
+	/* Six halves of a monitor fit in two rows. Equal bands for the subspaces would leave 280
+	 * px. */
 	assert(items[0].target.height > 400);
 }
 

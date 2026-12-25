@@ -602,7 +602,7 @@ static void test_malformed_inputs(void) {
 	}
 }
 
-/* Number arguments are checked; atof() took 'banana' as 0. */
+/* Number arguments are checked; atof() takes 'banana' as 0. */
 static void test_node_number_arguments(void) {
 	static const struct {
 		char *argv[5];

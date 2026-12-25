@@ -16,7 +16,7 @@
 
       # wlroots drops a client whose buffer size is not a multiple of its buffer scale. With a
       # viewport the scale has no effect on the size, and gpui apps (Zed, Herdr) set both at a
-      # fractional scale, so an odd-sized window ended them.
+      # fractional scale, so an odd-sized window ends them.
       wlrootsFor =
         pkgs:
         pkgs.wlroots_0_20.overrideAttrs (old: {

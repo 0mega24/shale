@@ -229,8 +229,8 @@ static void report(const uint8_t *pixels) {
 }
 
 /* Captures and copies exactly one frame from target_output, reusing the
- * connection's globals. Returns 0 on success, matching main()'s original
- * single-shot exit codes (1 = transport/setup error, 2 = frame failure). */
+ * connection's globals. Returns 0 on success, else the
+ * exit status (1 = transport/setup error, 2 = frame failure). */
 static int capture_one_frame(struct wl_display *display) {
 	have_buffer_info = false;
 	frame_ready = false;
@@ -314,10 +314,8 @@ int main(int argc, char **argv) {
 	 * asks for this part of the output only. --damage: each frame waits for a change. */
 	/* Optional trailing "--frames N [DELAY_MS]" repeats the whole
 	 * capture_output/copy/ready cycle N times, each preceded by a sleep,
-	 * to prove sustained capture over an otherwise-idle/undamaged scene
-	 * keeps working -- the original single-shot form only ever proved
-	 * the first frame, which let a "no retry after a failed output
-	 * commit" bug in the compositor's frame loop go unnoticed. */
+	 * to prove that captures go on over an idle scene: one frame alone
+	 * does not show a frame loop that stops after a failed commit. */
 	int frame_count = 1;
 	int delay_ms = 0;
 	for (int i = 1; i < argc; i++) {

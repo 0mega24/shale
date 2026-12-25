@@ -44,7 +44,7 @@ RULES = {
     'dark': {'hidden': True},
     'pad': {'state': 'scratch', 'layer': 'below', 'border': 'off', 'opacity': 0.7},
 }
-# As fake_edid.so reads them. One is longer than most: 128 bytes did not hold it.
+# As fake_edid.so reads them. One is longer than most, over 128 bytes.
 MONITORS = ['DP-1 Acme One 1', f'DP-2 {"Long" * 15} {"Name" * 15} {"2" * 30}', 'DP-3 Acme Three 3', 'DP-4 Acme Four 4']
 
 

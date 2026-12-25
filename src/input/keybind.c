@@ -620,9 +620,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 
 	/* Releasing keys from a completed prefix must not abort the chain. Real
 	 * input necessarily delivers (for example) W and Super releases between
-	 * `super+w` and a plain `e`; unit callers used to skip those events and
-	 * hid this bug. Only process a release while a chain is active when the
-	 * next chord explicitly uses the @ release form. */
+	 * `super+w` and a plain `e`. Only process a release while a chain is
+	 * active when the next chord explicitly uses the @ release form. */
 	if (released && hkd->depth > 0) {
 		struct shale_binding **base = hkd->candidates;
 		int base_count = hkd->candidate_count;

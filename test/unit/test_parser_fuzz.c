@@ -233,7 +233,7 @@ int main(void) {
 		}
 	}
 
-	/* This many brackets overran the stack. */
+	/* Without a limit on the depth so many brackets overrun the stack. */
 	char *deep = malloc(300001);
 	memset(deep, '[', 300000);
 	deep[300000] = '\0';
