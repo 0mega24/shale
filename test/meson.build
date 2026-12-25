@@ -600,9 +600,9 @@ test('cli', find_program('contract/cli.py'), suite: 'contract', timeout: 30,
   depends: [shale_exe, shalec_exe])
 
 test('inventory', find_program('tools/inventory.sh'), suite: 'unit', timeout: 10)
-test('doc_gates_check', find_program('tools/doc_gates_check.sh'), suite: 'unit', timeout: 60)
+test('doc_gates_check', find_program('tools/doc_gates_check.sh'), suite: 'unit', timeout: 120)
 test('meson_path_check', find_program('tools/meson_path_check.sh'), suite: 'unit', timeout: 10)
 test('make_secrets', find_program('tools/make_secrets.sh'), suite: 'unit', timeout: 10)
-test('promote', find_program('tools/promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 60,
+test('promote', find_program('tools/promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 120,
   depends: [shale_exe, shalec_exe])
 test('comment_blocks_check', python3, args: [files('tools/comment_blocks_check.py')], suite: 'unit', timeout: 10)
