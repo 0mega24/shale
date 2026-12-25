@@ -631,7 +631,7 @@ static bool parse_actions(struct words *in, const char *subject, const struct fl
 			return false;
 		}
 	}
-	return true;
+	return out->action_count > 0 || fail(in, "%s requires a flag", subject);
 }
 
 /* --- the other subjects */
@@ -671,7 +671,7 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 			return false;
 		}
 	}
-	return true;
+	return out->action_count > 0 || fail(in, "workspace requires a flag");
 }
 
 static bool take_selector(struct words *in, const char *missing, struct ipc_selector *sel) {
@@ -807,11 +807,8 @@ static bool parse_config(struct words *in, struct ipc_command *cmd) {
 		return false;
 	}
 	out->has_value = count_left(in) > 0;
-	if (out->has_value &&
-	    !copy_word(in, in->argv[in->next++], out->value, sizeof(out->value))) {
-		return false;
-	}
-	return count_left(in) == 0 || fail(in, "unexpected trailing arguments to config");
+	return !out->has_value ||
+	       copy_word(in, in->argv[in->next++], out->value, sizeof(out->value));
 }
 
 static bool read_label(struct words *in, char *label, size_t size) {
@@ -993,8 +990,9 @@ static bool parse_overview(struct words *in, struct ipc_command *cmd) {
 			return fail(in, "overview %s takes one value", verb);
 		}
 		out->verb = selects ? OVERVIEW_SELECT : OVERVIEW_SEARCH;
-		return selects ? read_selector(in, in->argv[1], &out->target)
-			       : copy_word(in, in->argv[1], out->search, sizeof(out->search));
+		const char *value = in->argv[in->next++];
+		return selects ? read_selector(in, value, &out->target)
+			       : copy_word(in, value, out->search, sizeof(out->search));
 	}
 	if (strcmp(verb, "open") == 0) {
 		out->verb = OVERVIEW_OPEN;
@@ -1015,6 +1013,7 @@ static bool parse_scratchpad(struct words *in, struct ipc_command *cmd) {
 	if (strcmp(verb, "toggle") == 0) {
 		out->verb = SCRATCH_TOGGLE;
 		out->last = count_left(in) > 0 && strcmp(in->argv[in->next], "last") == 0;
+		in->next += out->last;
 	} else if (strcmp(verb, "hide") == 0) {
 		out->verb = SCRATCH_HIDE;
 	} else if (strcmp(verb, "move") == 0) {
@@ -1027,12 +1026,13 @@ static bool parse_scratchpad(struct words *in, struct ipc_command *cmd) {
 	}
 	out->has_profile = count_left(in) > 0 && !out->last;
 	return !out->has_profile ||
-	       copy_word(in, in->argv[in->next], out->profile, sizeof(out->profile));
+	       copy_word(in, in->argv[in->next++], out->profile, sizeof(out->profile));
 }
 
 static bool parse_lua(struct words *in, struct ipc_command *cmd) {
 	const char *name = take_word(in, "lua needs the NAME of a command");
 	cmd->u.lua = (struct ipc_lua_command){name, in->argv + in->next, count_left(in)};
+	in->next = in->argc;
 	return name != NULL;
 }
 
@@ -1069,10 +1069,12 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 		}
 		out->subject = subjects[i].subject;
 		/* node, subspace and monitor have the same struct in the union. */
-		return subjects[i].flags != NULL
-			   ? parse_actions(&in, subjects[i].name, subjects[i].flags,
-					   subjects[i].max_actions, &out->u.node)
-			   : subjects[i].parse(&in, out);
+		bool parsed = subjects[i].flags != NULL
+				  ? parse_actions(&in, subjects[i].name, subjects[i].flags,
+						  subjects[i].max_actions, &out->u.node)
+				  : subjects[i].parse(&in, out);
+		return parsed && (count_left(&in) == 0 ||
+				  fail(&in, "unexpected trailing arguments to %s", argv[0]));
 	}
 	return fail(&in, "unknown subject '%s'", argv[0]);
 }

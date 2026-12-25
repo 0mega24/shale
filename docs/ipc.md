@@ -19,6 +19,9 @@ names here with the code.
 
 The text of an error is for people. Only the status is part of the contract.
 
+A command that says nothing to do (`shalec node focused`) or has a word too many is refused. A refused command
+changes nothing, but with several flags in one command those before the refused one stay done.
+
 ## 2. Limits
 
 A command has 1 to 64 words of valid UTF-8, and at most 65535 bytes as a line of the stream. An answer has any length. A
