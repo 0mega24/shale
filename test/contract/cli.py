@@ -21,7 +21,7 @@ LINES = [
     ([SHALE, '--help'], 0, '.*--version', '$'),
     ([SHALE, '-h'], 0, '.*--version', '$'),
     ([SHALE, '--version'], 0, r'shale \d+\.\d+\.\d+ \(wlroots ', '$'),
-    ([SHALE, '--no-such-option'], 2, '$', '.*no-such-option'),
+    ([SHALE, '--no-such-option'], 3, '$', '.*no-such-option'),
     ([SHALE, 'stray'], 2, '$', ".*unexpected argument 'stray'"),
     ([SHALEC, '--help'], 0, 'usage: ', '$'),
     ([SHALEC, '--version'], 0, r'shalec \d+\.\d+\.\d+\n$', '$'),
