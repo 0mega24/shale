@@ -326,7 +326,7 @@ nix-build: ## Build the Nix package (result/bin/shale)
 	nix build .#default -L
 
 # What the login in the virtual machine depends on. It takes over a minute, the rest some 15 s.
-nix-check: ## nix flake check, with a NixOS login in a virtual machine
+nix-check: ## nix flake check: the package, the modules, the docs site, a NixOS login in a virtual machine
 	nix flake check -L
 
 nix-config: ## The modules and their example config, if a file of theirs differs from BASE

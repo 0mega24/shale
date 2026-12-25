@@ -124,6 +124,8 @@
 
           nixos = pkgs.testers.runNixOSTest (import ./nix/login-test.nix self.nixosModules.default);
           site = pkgs.testers.runNixOSTest (import ./nix/site-test.nix self.nixosModules.site);
+          # The site as published, under /shale: its coverage, link and media path checks run in the build.
+          docs = self.packages.${pkgs.stdenv.hostPlatform.system}.docs;
         }
       );
 
