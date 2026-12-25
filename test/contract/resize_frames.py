@@ -4,6 +4,8 @@
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
 
 resize_frames.py together|limit|drag|ends|fills|again"""
+import os
+import signal
 import sys
 import time
 from pathlib import Path
@@ -74,6 +76,13 @@ class Frames(Stage):
             else:
                 self.named[name]('thaw', name)
 
+    def stop(self, name):
+        """It answers nothing before go, and then one request after the other, as a busy program does."""
+        os.kill(self.named[name].process.pid, signal.SIGSTOP)
+
+    def go(self, name):
+        os.kill(self.named[name].process.pid, signal.SIGCONT)
+
     def frames(self, since):
         """[(ms, {letter: (x, width, width of its content)}, ground, wrong)] of each frame since then. A window whose
         box still gets smaller has its new content, and beside it the old picture: then the width is of that."""
@@ -132,6 +141,9 @@ class Frames(Stage):
 CHANGES = {
     'a split moves': ('open a; open b', 'node a -r 0.3', 'b'),
     'both are late': ('open a; open b', 'node a -r 0.7', 'ab'),
+    'a split moves two times': ('open a; open b', 'stop a; node a -r 0.3; node a -r 0.7; go a', 'b'),
+    'it draws only after a frame': ('open a; open b; a: pace', 'stop a; node a -r 0.3; node a -r 0.7; go a', 'b'),
+    'it moves and comes back': ('open a; open b', 'stop a; node a -r 0.3; node a -r 0.5; go a', 'b'),
     'a neighbour closes': ('open a; open b; node b -p east; open c', 'close c', 'b', OPEN),
     'a neighbour opens': ('open a; open b; node b -p east', 'open c', 'b'),
     'a float becomes a tile': ('open a; open b; node b -t floating; node b -v 0 -100', 'node b -t tiled', 'ab', OPEN),

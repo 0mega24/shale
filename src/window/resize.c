@@ -3,7 +3,8 @@
  * each client has drawn its new size, and after LIMIT_MS without the late ones. Until then the
  * picture stands: its box does not move, and a client that has answered has its commit held. A
  * window that shrinks needs no answer if it is animated, nor when a window opens beside it, which
- * comes at once: its old picture fills what its new content leaves free in the box.
+ * comes at once: its old picture fills what its new content leaves free in the box. An answer to
+ * an older request is held too, and the window waits on.
  *
  * A held commit is a program that stands still, so each end of the wait lets go of it. */
 #include <stdlib.h>
@@ -69,11 +70,42 @@ struct size_change {
 	bool grows, shrinks;
 };
 
+static bool asks_more(const struct wlr_xdg_toplevel *xdg, int32_t width, int32_t height) {
+	return xdg->scheduled.width > width || xdg->scheduled.height > height;
+}
+
+/* Asked two times in a row, a program first draws the size that it was asked for before. When that
+ * is less than the box, the picture stands until the last answer. */
+static bool find_outdated(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	const struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	if (xdg == NULL) {
+		return false;
+	}
+	if (!toplevel->resize.answered && find_held(toplevel->server, toplevel, surface) != NULL) {
+		return true;
+	}
+	if (xdg->base->pending.configure_serial != xdg->base->current.configure_serial &&
+	    asks_more(xdg, xdg->pending.width, xdg->pending.height)) {
+		return true;
+	}
+	const struct wlr_xdg_surface_configure *sent;
+	wl_list_for_each(sent, &xdg->base->configure_list, link) {
+		if (asks_more(xdg, sent->toplevel_configure->width,
+			      sent->toplevel_configure->height)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* From the picture that it has to the size that it was asked for. A client can have drawn less
  * than it was asked for, as a terminal: only another size than the last one is a change. */
 static struct size_change find_change(struct shale_toplevel *toplevel) {
 	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 	const struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	if (surface != NULL && find_outdated(toplevel, surface)) {
+		return (struct size_change){.grows = true};
+	}
 	if (surface == NULL || !shale_toplevel_awaits_size(toplevel, surface) ||
 	    (xdg != NULL && xdg->scheduled.width == xdg->current.width &&
 	     xdg->scheduled.height == xdg->current.height)) {
@@ -277,12 +309,21 @@ void shale_resize_handle_commit(struct shale_toplevel *toplevel, struct wlr_surf
 	}
 	bool answers =
 	    next->width != surface->current.width || next->height != surface->current.height;
+	bool is_outdated = false;
 	if (root && toplevel->xdg_toplevel != NULL) {
 		uint32_t serial = toplevel->xdg_toplevel->base->pending.configure_serial;
+		is_outdated = answers && resize->waits && (int32_t)(serial - resize->serial) < 0;
 		answers = (int32_t)(serial - resize->serial) >= 0;
 	}
-	if (!answers) {
+	if (!answers && !is_outdated) {
 		return;
+	}
+	if (is_outdated) { /* many draw the next size only after the frame of this one */
+		struct wl_resource *callback, *tmp;
+		wl_resource_for_each_safe(callback, tmp, &next->frame_callback_list) {
+			wl_callback_send_done(callback, shale_now_msec());
+			wl_resource_destroy(callback);
+		}
 	}
 	if (resize->waits && find_held(server, toplevel, surface) == NULL) {
 		struct held_commit *held = shale_xcalloc(1, sizeof(*held));
@@ -297,7 +338,7 @@ void shale_resize_handle_commit(struct shale_toplevel *toplevel, struct wlr_surf
 		resize->full = true;
 		schedule_settle(server);
 	}
-	if (root) {
+	if (root && !is_outdated) {
 		resize->late = false;
 		resize->answered = true;
 		if (resize->waits) {

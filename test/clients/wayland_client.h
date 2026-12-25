@@ -39,6 +39,8 @@ struct window {
 	bool vanishes;	 /* it hides itself when it is asked for the next size */
 	bool frozen;	 /* answers no configure until it thaws */
 	uint32_t serial; /* of the configure that waits */
+	uint32_t answered;
+	struct wl_callback *size_frame; /* with pace: of its last size, until it is shown */
 };
 
 struct command {
