@@ -1171,7 +1171,11 @@ static void check_part_away(struct shale_model *model, shale_id subspace) {
 			const struct shale_window_place *now =
 			    &model->now.windows[shale_id_row(window->id)];
 			const struct shale_window_place *then = &was[shale_id_row(window->id)];
-			if (then->visible && then->monitor == stays && window->node != 0) {
+			/* One that fills a monitor goes back to that one. */
+			const bool returns = (window->fullscreen != 0 || window->maximized != 0) &&
+					     window->filled_monitor != stays;
+			if (then->visible && then->monitor == stays && window->node != 0 &&
+			    !returns) {
 				struct shale_box box = now->box;
 				box.x = x_seen_from(model, window, stays);
 				CHECK(now->visible && memcmp(&box, &then->box, sizeof(box)) == 0);
