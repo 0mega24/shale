@@ -599,7 +599,111 @@ def covered(stage, x):
     assert not wrong, '\n'.join(wrong)
 
 
-PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends, changes, covered)}
+def recorded(stage, x):
+    """A client draws below a private window that covers it: with capture=off a recording shows that, and else nothing draws."""
+    a = stage.open('a', fixed=True)
+    stage.do('node x -f; rest')
+    place = stage.box('a', 40, 40, 8, 16)
+
+    def frames(monitor=LEFT):
+        return stage.query('--perf')['monitors'][monitor]['frames_rendered']
+
+    def nothing(what, command=None, name='a'):
+        """The client draws and no monitor does: not one of them even looks whether it has to."""
+        stage.still()
+        before = stage.query('--perf')['frames']
+        for _ in range(5):
+            if command:
+                stage.named[name](command, name)
+            stage.named[name]('sync')
+            time.sleep(.03)
+        stage.still()
+        assert (now := stage.query('--perf')['frames']) == before, f'{what}: {now - before} frames'
+    nothing('without a recorder', 'blink')
+    recorder = stage.client()
+    recorder('watch', LEFT, *map(str, place))
+    damage = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], LEFT, '--damage', '--area', *map(str, place),
+                               '--frames', '100000'], env=stage.env, stdout=subprocess.PIPE, text=True)
+
+    def shows(color):
+        """The last picture of the recording."""
+        stage.wait(lambda: [e for e in recorder.events if e.startswith('watch')][-1:] == [f'watch {LEFT} {color}'],
+                   lambda: f'the recording to be {color}, after {recorder.events[-3:]}')
+    shows(HIDDEN if KIND == 'block' else WHITE)  # after five blinks
+    nothing('the client rests')
+    nothing('a commit with nothing new', 'commit')
+    if KIND == 'block':
+        nothing('below a black window', 'blink')
+    else:
+        a.events.clear()
+        for color in [GREY, WHITE] * 5:
+            a('blink', 'a')
+            shows(color)
+            stage.wait(lambda: a.take('frame a'), 'the answer to its frame callback')
+        stage.still()
+        before, start = frames(), time.monotonic()
+        a('play', 'a', '60', '60', 'blink')
+        stage.wait(lambda: any(e.startswith('played a') for e in a.events), 'a client that waits for each frame')
+        while time.monotonic() < start + 2:  # one that does not wait
+            a('blink', 'a')
+            a('sync')
+        # wlr-screencopy gives no picture for a change between two requests, until the next frame
+        while (line := damage.stdout.readline()) != f'color {GREY}\n':
+            assert line, 'the recorder ended'
+        most = 60 * (time.monotonic() - start) + 5
+        assert 60 <= frames() - before <= most, f'{frames() - before} frames of the monitor, at most {most}'
+        stage.open('k', program='X11_TEST_CLIENT_BIN', fixed=True)
+        stage.do('node x -f; rest')
+        nothing('below a public window too', 'blink')
+
+        # The window between them goes, and the recording has the node of it in its last picture
+        a('draw', 'a')
+        stage.do('k: color k ff0000')
+        shows('ff0000')
+        stage.do('node k -g hidden=on')
+        shows(GREY)
+        stage.do('node k -g hidden=off; node x -f')
+        shows('ff0000')
+        stage.do('k: close k')
+        shows(GREY)
+
+        # Another monitor with a private window, and nobody records it
+        stage.ipc('rule', '-a', 'y', RULE)
+        stage.ipc('monitor', RIGHT, '-f')
+        stage.open('b', fixed=True)
+        stage.open('y', program='X11_TEST_CLIENT_BIN', fixed=True)
+        stage.do('node y -f; rest')
+        nothing('on the monitor that nobody records', 'blink', 'b')
+        before = frames(RIGHT)
+        a('blink', 'a')
+        shows(WHITE)
+        assert frames(RIGHT) == before, 'the other monitor draws for the recording'
+
+        # The recording ends while a client waits, and the client goes on when it is on the monitor again
+        damage.kill()
+        recorder.kill()
+        a.events.clear()
+        nothing('after the recording', 'draw')
+        assert 'frame a' not in a.events, 'a frame callback, and nobody sees the window'
+        stage.do('node x -g hidden=on')
+        stage.wait(lambda: a.take('frame a'), 'the answer on the monitor')
+        stage.do('node x -g hidden=off; node x -f; rest')
+
+        # A client that ends
+        recorder = stage.client()
+        recorder('watch', LEFT, *map(str, place))
+        shows(GREY)
+        a('blink', 'a')
+        shows(WHITE)
+        a.kill()
+        shows(GREY)
+        nothing('without the client', None, 'b')
+    damage.kill()
+    damage.wait()
+    recorder.kill()
+
+
+PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends, changes, covered, recorded)}
 
 
 def main(stage, part):

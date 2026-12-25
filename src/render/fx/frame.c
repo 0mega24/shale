@@ -344,6 +344,7 @@ struct seen_node {
 	const struct wlr_buffer *buffer;
 	uint32_t commit;
 	bool has_commit;
+	bool shown; /* in the picture without some windows */
 };
 
 static bool same_look(const struct seen_node *a, const struct seen_node *b) {
@@ -931,18 +932,32 @@ bool fx_scene_output_build_state(struct wlr_scene_output *scene_output,
 }
 
 /* --- a picture without some windows */
-/* What the scene does not draw in this region because a window hid it. */
-static void show_region(const struct frame_plan *plan, const pixman_region32_t *region) {
+static void collect_picture(const struct fx_output *output, struct wl_array *nodes) {
+	wl_array_init(nodes);
+	collect(&output->view, &output->scene_output->scene->tree.node, 0, 0, nodes);
+	struct seen_node *seen;
+	wl_array_for_each(seen, nodes) {
+		seen->blur = kernel_blurs(&kernel) ? seen->blur : NULL;
+	}
+}
+
+/* Finds what the region shows. draws: also what the scene does not draw there because a window hid
+ * it. */
+static void show_region(const struct frame_plan *plan, const pixman_region32_t *region,
+			bool draws) {
 	pixman_region32_t open, part;
 	pixman_region32_init(&open);
 	pixman_region32_init(&part);
 	pixman_region32_copy(&open, region);
 	for (int i = plan->count - 1; i >= 0 && pixman_region32_not_empty(&open); i--) {
-		const struct seen_node *now = &plan->now[i];
+		struct seen_node *now = &plan->now[i];
 		meet_box(&part, &open, &now->place);
-		if (pixman_region32_not_empty(&part)) {
-			fx_show_hidden(now->node, &part);
-			fx_show_black(now->node);
+		now->shown = pixman_region32_not_empty(&part);
+		if (now->shown) {
+			if (draws) {
+				fx_show_hidden(now->node, &part);
+				fx_show_black(now->node);
+			}
 			fx_node_opaque(now->node, now->place.x, now->place.y, &part);
 			pixman_region32_subtract(&open, &open, &part);
 		}
@@ -959,8 +974,7 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 		kept->used = false;
 	}
 	struct wl_array nodes;
-	wl_array_init(&nodes);
-	collect(&output->view, &output->scene_output->scene->tree.node, 0, 0, &nodes);
+	collect_picture(output, &nodes);
 	pixman_region32_t region, *changed = picture->changed;
 	pixman_region32_init(&region);
 	pixman_region32_copy(&region, picture->region);
@@ -971,11 +985,8 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 				  .now = nodes.data,
 				  .count = (int)(nodes.size / sizeof(struct seen_node)),
 				  .limit = &region};
-	for (int i = 0; i < plan.count && !kernel_blurs(&kernel); i++) {
-		plan.now[i].blur = NULL;
-	}
 	find_old_parts(&plan, changed);
-	show_region(&plan, picture->region);
+	show_region(&plan, picture->region, true);
 	find_needs(&plan);
 	pixman_region32_union(changed, changed, &ring->current);
 	/* A new setting makes a blur other than it was, and nothing below it changed. */
@@ -991,6 +1002,70 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 	pixman_region32_copy(&ring->current, &output->sampled);
 	pixman_region32_fini(&region);
 	end_plan(output, nodes);
+}
+
+static struct wlr_surface *surface_of(const struct seen_node *seen) {
+	return seen->has_commit
+		   ? wlr_scene_surface_try_from_buffer(wlr_scene_buffer_from_node(seen->node))
+			 ->surface
+		   : NULL;
+}
+
+/* A client that only the picture shows waits for it as for a monitor. */
+static struct wlr_surface *waiting_surface(const struct seen_node *seen) {
+	struct wlr_surface *surface = seen->shown ? surface_of(seen) : NULL;
+	if (surface == NULL) {
+		return NULL;
+	}
+	bool waits = !wl_list_empty(&surface->current.frame_callback_list);
+	return waits && shale_capture_answers(surface, NULL) ? surface : NULL;
+}
+
+/* A commit with nothing new makes no picture old. */
+static bool same_commit(struct seen_node *old, const struct seen_node *now) {
+	if (now->has_commit && now->commit == old->commit + 1 && old->buffer == now->buffer &&
+	    pixman_region32_empty(&surface_of(now)->buffer_damage)) {
+		old->commit = now->commit;
+	}
+	return old->buffer == now->buffer && old->commit == now->commit;
+}
+
+bool fx_picture_is_old(const struct wlr_scene_output *scene_output, const pixman_region32_t *region,
+		       pixman_region32_t *changed) {
+	const struct fx_output *output = output_find(scene_output, true);
+	if (output == NULL) {
+		return false;
+	}
+	struct wl_array nodes;
+	collect_picture(output, &nodes);
+	const struct frame_plan plan = {.now = nodes.data,
+					.count = (int)(nodes.size / sizeof(struct seen_node))};
+	show_region(&plan, region, false);
+	struct seen_node *old = output->nodes.data, *end;
+	wl_array_for_each(end, &output->nodes) {
+	}
+	const struct seen_node *now = plan.now, *now_end = now + plan.count;
+	bool waits = false;
+	while (true) { /* the nodes that each of them shows, in their order */
+		for (; now < now_end && !now->shown; now++) {
+		}
+		for (; old < end && !old->shown; old++) {
+		}
+		if (now == now_end && old == end) {
+			break;
+		}
+		if (now == now_end || old == end || !same_look(old, now) ||
+		    !same_commit(old, now) || old->painted != now->painted) {
+			add_gone(&output->view, old, old < end ? 1 : 0, changed);
+			add_gone(&output->view, now, now < now_end ? 1 : 0, changed);
+		}
+		waits |= now < now_end && waiting_surface(now) != NULL;
+		now += now < now_end ? 1 : 0;
+		old += old < end ? 1 : 0;
+	}
+	meet_screen(&output->view, changed);
+	wl_array_release(&nodes);
+	return waits || pixman_region32_not_empty(changed);
 }
 
 /* wlroots draws what the damage ring of the output says, and that ring belongs to the monitor. So
@@ -1040,6 +1115,15 @@ bool fx_scene_output_build_picture(struct wlr_scene_output *scene_output,
 	wl_list_init(&ring->WLR_PRIVATE.buffers);
 	wl_list_insert_list(&ring->WLR_PRIVATE.buffers, &buffers);
 	ok = ok && state->buffer == buffer && !fx_draw_failed;
+	const struct seen_node *seen;
+	wl_array_for_each(seen, &output->nodes) {
+		struct wlr_surface *surface = ok ? waiting_surface(seen) : NULL;
+		if (surface != NULL) {
+			struct timespec now;
+			clock_gettime(CLOCK_MONOTONIC, &now);
+			wlr_surface_send_frame_done(surface, &now);
+		}
+	}
 	if (!ok) {
 		output_destroy(output);
 	}

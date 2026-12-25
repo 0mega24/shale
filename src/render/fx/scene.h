@@ -223,6 +223,10 @@ struct fx_picture {
 bool fx_scene_output_build_picture(struct wlr_scene_output *output,
 				   const struct fx_picture *picture,
 				   struct wlr_output_state *state);
+/* The next picture has something else in the region, or a client waits for it. changed: gets the
+ * boxes of what is new, on the screen. */
+bool fx_picture_is_old(const struct wlr_scene_output *output, const pixman_region32_t *region,
+		       pixman_region32_t *changed);
 /* No picture comes after the last one. */
 void fx_picture_forget(struct wlr_scene_output *output);
 /* Off in the next picture, with all that is in it. */

@@ -114,6 +114,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A recording shows what moves behind a private window (`capture = false`). A video or a browser that was all behind it stood still.
 - A picture of the monitor shows no window that is gone from below a private one (`capture = false`): hidden, closed or on another workspace.
 - An urgent window that gets the focus only because its workspace shows keeps its mark until the first key, click or pointer move in it.
 - What a program calls opaque but has not drawn is black. Before, pixels of the frame before stayed there.

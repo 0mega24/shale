@@ -264,6 +264,13 @@ static void forget_behind(struct shale_output *output) {
 	}
 }
 
+/* The zoom mixes a pixel with those beside it. */
+static void expand_behind(const struct shale_output *output, const struct private_pixels *pixels,
+			  pixman_region32_t *region) {
+	wlr_region_expand(region, &pixels->region,
+			  (int)ceil(5 / fmin(1, output->wlr_output->scale)));
+}
+
 /* Draws the region without the private windows into the state. False: it cannot. */
 static bool draw_behind(struct shale_output *output, const struct private_pixels *pixels,
 			struct wlr_output_state *state) {
@@ -274,8 +281,7 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	pixman_region32_t region, changed;
 	pixman_region32_init(&region);
 	pixman_region32_init(&changed);
-	/* The zoom mixes a pixel with those beside it. */
-	wlr_region_expand(&region, &pixels->region, (int)ceil(5 / fmin(1, wo->scale)));
+	expand_behind(output, pixels, &region);
 	take_out(&output->server->scene->tree.node, SHALE_PUBLIC);
 	bool ok =
 	    shale_output_match_swapchain(wo, &output->behind_swapchain, wo->width, wo->height,
@@ -445,6 +451,47 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	pixman_region32_fini(&region);
 	pixman_region32_fini(&pixels.region);
 	pixman_region32_fini(&pixels.below);
+}
+
+static bool is_recorded(const struct shale_output *output) {
+	return output->private_shown && output->scene_output != NULL &&
+	       shale_output_is_captured(output);
+}
+
+void shale_private_surface_committed(struct shale_server *server) {
+	const struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (is_recorded(output)) {
+			shale_events_mark(server, 0);
+			return;
+		}
+	}
+}
+
+/* The scene makes no frame for what a private window hides, and a recording can show it. */
+void shale_private_end_turn(struct shale_server *server) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (!is_recorded(output)) {
+			continue;
+		}
+		struct private_pixels pixels = {.blur = blur_reach(output)};
+		pixman_region32_init(&pixels.region);
+		pixman_region32_init(&pixels.below);
+		collect_pixels(&server->scene->tree.node, 0, 0, SHALE_PUBLIC, &pixels);
+		expand_behind(output, &pixels, &pixels.region);
+		take_out(&server->scene->tree.node, SHALE_PUBLIC);
+		/* The clients learn from this damage what is new, and the monitor draws nothing. */
+		pixman_region32_t *damage =
+		    &output->scene_output->WLR_PRIVATE.pending_commit_damage;
+		bool old = fx_picture_is_old(output->scene_output, &pixels.region, damage);
+		fx_hide_again();
+		if (old) {
+			wlr_output_schedule_frame(output->wlr_output);
+		}
+		pixman_region32_fini(&pixels.region);
+		pixman_region32_fini(&pixels.below);
+	}
 }
 
 void shale_private_output_init(struct shale_output *output) {

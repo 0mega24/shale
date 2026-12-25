@@ -223,6 +223,7 @@ static void take_turn(struct shale_events *events) {
 		events->revision++;
 		shale_workspaces_schedule(events->server);
 	}
+	shale_private_end_turn(events->server);
 	shale_stream_publish(events); /* also without a change: a command can wait for its answer */
 }
 
