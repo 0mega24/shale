@@ -103,7 +103,10 @@
           unit = shale.overrideAttrs {
             pname = "shale-unit";
             doCheck = true;
-            nativeCheckInputs = [ pkgs.util-linux ]; # test/support/isolate.sh
+            nativeCheckInputs = [
+              pkgs.util-linux # test/support/isolate.sh
+              pkgs.gitMinimal # test/tools/ci_gates.py
+            ];
             # The sandbox has no /usr/bin/env for the script tests.
             postPatch = "patchShebangs test scripts";
             mesonCheckFlags = [

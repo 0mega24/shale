@@ -2,17 +2,17 @@
 
 `make` runs every layer, and `make help` lists the targets. It enters `nix develop` when needed; `DEV=` uses the tools of the host.
 
-| Layer | Command | Run time | In CI |
+| Layer | Command | Run time | When CI runs it |
 |---|---|---|---|
-| Format, comments, docs, spelling, shell syntax | `make quick` | seconds | yes |
-| Lint: clang-tidy, Nix, workflows, scripts | `make lint` | 10 s | yes |
-| Unit | `make test-unit` | 5 s | yes |
-| **Merge gate**: the three above, and the cap on copied code | `make check` | 30 s | yes, and in the pre-push hook |
-| Contracts: a real shale without a monitor | `make test-contract` | 1 min | yes |
-| Static analyzer | `make analyze` | 1 min | yes |
-| Address and undefined behavior sanitizer: the unit suite, and a session that must free all it took | `make sanitize` | 1 min | yes |
-| Release build, whose `-O3` finds warnings that the debug build does not | `make build-release` | 25 s | yes |
-| Nix: the modules, the example config, and a login in a virtual machine (needs KVM) | `make nix-check` | 15 s, with the login 100 s | yes; the login when `nix/`, `contrib/` or `src/config/` changes, on main, and each night |
+| Format, comments, docs, spelling, shell syntax | `make quick` | seconds | pull request |
+| Lint: clang-tidy, Nix, workflows, scripts | `make lint` | 10 s | pull request |
+| Unit | `make test-unit` | 5 s | pull request |
+| **Merge gate**: the three above, the cap on copied code, and the contracts of what changed | `make check` | 30 s | pull request, and the pre-push hook |
+| Contracts: a real shale without a monitor | `make test-contract` | 1 min | main |
+| Static analyzer | `make analyze` | 1 min | main |
+| Address and undefined behavior sanitizer: the unit suite, and a session that must free all it took | `make sanitize` | 1 min | main |
+| Release build, whose `-O3` finds warnings that the debug build does not | `make build-release` | 25 s | main |
+| Nix: the modules, the example config, and a login in a virtual machine (needs KVM) | `make nix-check` | 100 s | main, and each night |
 | Random steps of the window model: a million with sanitizers, and five million without | `make test-core` | 2 min | each night |
 | All of the above but Nix, the suites on the release build, and the contracts and random walks with sanitizers | `make check-full` | 6 min | each night |
 | Pixels of the blur and the effects, and explicit sync with the driver, on the GPU of the machine | `make test-render` | 1 min | no |
@@ -97,8 +97,7 @@ A test on the headless backend says nothing about the kernel driver, a real pane
 
 ## The docs
 
-`make analyze BASE=origin/main`, as a pull request runs it, reads the C files that changed and those that include a changed
-header. A change of `src/shale.h` is most of the tree.
+`make analyze BASE=origin/main` reads the C files that changed and those that include a changed header. A change of `src/shale.h` is most of the tree.
 
 `make docs-check` is part of `make quick`:
 
@@ -109,7 +108,24 @@ header. A change of `src/shale.h` is most of the tree.
 
 ## CI
 
-Each pull request runs `make check analyze`, `make test-contract`, `make build-release nix-check` and `make sanitize`, side by
-side in the Nix shell, so a green run at home means a green run there. The contracts need `/dev/udmabuf`, where wlroots puts
-the pictures when there is no GPU. The nightly run is `make check-full`, `make nix-check` with the login, and a build with the
-newest wlroots.
+CI runs the make targets in the Nix shell, so a green run at home means a green run there. The contracts need `/dev/udmabuf`,
+where wlroots puts the pictures when there is no GPU.
+
+**Merge gate** (`ci-passed`), on each pull request: `make check`. clang-tidy reads the changed files, and the contracts are those
+that the change touches. [`test/touches`](../test/touches) says which: a row has a path and its tests, and the first row that fits
+a file counts. A file without a row runs all of them. The run prints each file with its row. After a change of `test/touches`,
+`python3 scripts/pick-tests.py build-nix --check` says if a name in it is wrong.
+
+**Revert gate**, on each commit of main and of a branch `release-*`, one after another: all contracts, the sanitizers, the analyzer on all files, the release
+build and `make nix-check`. What is red runs once more, alone.
+
+| The second time | What happens |
+|---|---|
+| Green | The test is flaky. Main stays, and the issue `flaky: NAME` counts it. |
+| Red | CI takes the merge back with `revert(scope): title (#N)` and says so in the pull request. Its branch stays: the work goes on in a new pull request. |
+
+CI takes nothing back when main was red before, when a later merge has changed the same lines, when the red commit is such a revert
+itself, or when a runner broke. The job `verdict` says in its first line which of these it was: `green`, `flaky`, `a test broke` or
+`the runner broke`. GitHub lets no job push a change of `.github/workflows`, so a person takes such a merge back.
+
+The nightly run is `make check-full`, `make nix-check`, and a build with the newest wlroots.

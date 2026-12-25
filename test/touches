@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Which contracts the merge gate (make check) runs for a change. scripts/pick-tests.py reads it.
+# Left a folder or a file of the repo, right names of tests; * stands for anything. For each changed file the first row that fits
+# counts, and the rows of all changed files add up. A file without a row gets @all, which is every test. NAME_part_0 is a part of
+# a long table, NAME all of them. main runs all tests after each merge.
+# A test that main finds and this table did not: add it to the row.
+#
+# By themselves, without a row: a file of test/contract/ runs its own tests, and those of the files that import it.
+
+# Sets. The first four are samples: one or two short tests of each family, so that a change in many files stays under a minute.
+@base        cli stream_commands stream_changes stream_session protocols tabs_commands input_targets window_traits random_session_24
+@layouts     tabs_commands tabs_hands scroll_layout_commands scroll_layout_pointer scroll_layout_overview scroll_span_commands scroll_span_told canvas_commands canvas_pointer canvas_span_told maximize_commands lua_layouts_commands tiled_place
+@monitors    monitors places_part_0 replug_part_0 replug_walk_1 primary last_focused dark_monitors monitor_mirror
+@pixels      old_pixels_1_25_part_* small_damage_part_0 opaque_alpha colors corner_position open_fade border_corner_part_0 border_colors_states border_colors_fade private_edge private_rules_* resize_frames_drag resize_frames_together_part_0 layer_effects gpu_reset_windows zoom_places tilt_straight hdr_window overview_cards
+@wide        @base @layouts @monitors commands input_moves input_stays input_changes input_covers input_focus input_drags input_touch input_keyboard input_triggers input_slides input_dialogs input_follow_3 devices_keyboard devices_laptop keyboard_move config_lines lua_calls lua_plugins rule_options_places lock private_rules_* private_covered_black overview_workspaces overview_switcher overview_table_workspaces_horizontal border_colors_states border_colors_shown old_pixels_1_25_part_0 opaque_alpha resize_frames_drag resize_frames_together_part_0 urgent_ways xwayland_life x11_stack_swaps capture stream_example stream_layout stream_overview stream_clients_1 zoom_places gpu_reset_windows random_session_9
+# Too long for a sample, and no single file is theirs: only main runs those that no row has.
+@main        old_pixels_* random_session_*
+
+# What everything stands on
+src/core/tabs.c              @wide tabs_*
+src/core/tree.c              @wide tabs_* tile_edge
+src/core/columns.c           @wide scroll_layout_* scroll_span_*
+src/core/span.c              @wide scroll_span_* canvas_span_*
+src/core/canvas              @wide canvas_*
+src/core/custom_layout.c     @wide lua_layouts_*
+src/core/monitor.c           @wide replug replug_walk_* places dock_walk
+src/core/workspace           @wide replug config_files places
+src/core/                    @wide
+src/base/                    @wide
+src/main.c                   @wide
+src/meson.build              @wide
+src/shale.h                  @wide
+*.h                          @wide
+
+# The commands and the stream
+shalec/                      @base stream_* config_lines lua_calls run_session_nested
+src/ipc/node.c               @base commands @layouts keyboard_move places
+src/ipc/                     @base commands stream_* config_lines lua_calls monitors
+src/events/                  @base commands stream_* preview calm_reload border_colors_shown border_colors_unplugged
+
+# The config and Lua
+src/config/lua_layout.c      @base lua_layouts_* lua_plugins
+src/config/lua_monitor.c     @base config_lines config_files monitors primary
+src/config/                  @base config_* first_config calm_reload lua_* rule_options_places restore_plugin_starts swallow_plugin_part_0 input_settings input_triggers
+
+# Input
+src/input/tile_drag.c        @base @layouts maximize_hands tile_edge input_drags input_moves input_snap keyboard_move
+src/input/pick_place.c       @base keyboard_move input_drags tile_edge scroll_layout_pointer canvas_pointer tabs_hands
+src/input/gestures.c         @base input_gestures input_follow_* input_triggers scroll_layout_swipe canvas_swipe scroll_span_swipe canvas_span_swipe maximize_swipe
+src/input/keybind.c          @base input_keyboard input_triggers repeat lua_calls config_lines
+src/input/triggers.c         @base input_triggers input_gestures input_keyboard config_lines
+src/input/tablet.c           @base devices_monitor devices_shape devices_part input_touch input_panels input_games input_travels lock_pen tilt_pointers
+src/input/touch.c            @base devices_monitor devices_shape devices_part input_touch input_panels input_travels tilt_pointers lock zoom_places
+src/input/keyboard_layout.c  @base devices_* input_keyboard lua_calls
+src/input/input_devices      @base devices_* input_settings input_touch lua_calls
+src/input/input_map.c        @base devices_* input_touch input_panels input_travels tilt_pointers lock_pen
+src/input/text_input.c       @base input_keyboard input_focus lock
+src/input/input_method.c     @base input_keyboard input_focus lock
+src/input/                   @base input_moves input_stays input_changes input_holds input_covers input_focus input_drags input_games input_touch input_panels input_keyboard input_undrawn input_travels input_settings input_triggers input_dialogs_* input_dialogs input_snap devices_* keyboard_move slow_client tilt_pointers lock lock_pen urgent_ways scroll_layout_pointer canvas_pointer zoom_places overview_activation rule_options_places
+
+# Monitors and frames
+src/output/zoom              @base zoom_* private_matrix tilt_pointers input_touch
+src/output/hdr.c             @base hdr_* gpu_reset_states
+src/output/last_pass.c       @base tilt_* zoom_* hdr_* private_edge
+src/output/private.c         @base private_* scroll_layout_private canvas_span_private scroll_span_private capture capture_hidden
+src/output/capture.c         @base capture capture_hidden private_* preview border_colors_unplugged
+src/output/recording.c       @base capture capture_hidden private_recorded_* border_colors_shown border_colors_unplugged
+src/output/mirror.c          @base monitor_mirror private_copies_* private_covered_* private_recorded_* lock hdr_window
+src/output/vrr.c             @base vrr failed_commit
+src/output/power.c           @base dark_monitors lock lock_fade gpu_reset_dark larger_mode
+src/output/frame.c           @base @pixels vrr failed_commit cursor_plane other_monitors preview capture larger_mode lock
+src/output/                  @base @monitors failed_commit larger_mode vrr cursor_plane stream_layout gpu_reset_plug tilt_settings
+
+# Drawing
+src/render/border_paint.c    @base border_* colors old_pixels_1_25 private_border_*
+src/render/syncobj.c         @base gpu_reset_windows
+src/render/swipe.c           @base input_follow_* input_change_1 input_gestures *_swipe
+src/render/workspace_change.c  @base input_follow_* input_change_* scroll_span_change canvas_span_change old_pixels_1_25
+src/render/blur              @base @pixels blur_cache
+src/render/fx/blur_frame.c   @base @pixels blur_cache
+src/render/fx/cursor.c       @base cursor_plane gpu_reset_plug zoom_places
+src/render/animation         @base @pixels opacity_range other_monitors input_fades input_slides config_lines
+src/render/window_           @base @pixels resize_frames_* opacity_range other_monitors
+src/render/                  @base @pixels blur_cache opacity_range gpu_reset_states input_slides
+
+# The lock, bars and the Overview
+src/shell/session_lock.c     @base lock lock_* gpu_reset_lock primary run_session_nested
+src/shell/overview           @base overview_* *_overview preview blur_cache colors
+src/shell/layer.c            @base layer_effects tiled_place maximize_commands input_focus input_covers places_part_0 lock scroll_layout_edge_* canvas_edges
+src/shell/battery.c          @base devices_laptop border_colors_battery lua_hooks
+src/shell/idle.c             @base rule_options_places dark_monitors x11_hang_idle lock lua_hooks border_colors_battery devices_laptop
+src/shell/                   @base stream_* capture xwayland_life
+
+# Windows
+src/window/xwayland          @base xwayland_* x11_* input_dialogs_x11 scroll_layout_x11 canvas_x11 urgent_ways resize_frames_drag
+src/window/scratchpad.c      @base commands rule_options_places places input_holds input_covers other_monitors
+src/window/tabs.c            @base tabs_* resize_frames_together_part_0 old_pixels_1_25_part_0
+src/window/ping.c            @base border_colors_answers x11_hang_ends
+src/window/shown_states.c    @base border_colors_*
+src/window/rule.c            @base commands rule_options_* config_lines private_rules_* layer_effects
+src/window/resize.c          @base resize_frames_* slow_client xwayland_life
+src/window/content.c         @base resize_frames_together resize_frames_drag resize_frames_again @pixels
+src/window/popup.c           @base input_holds input_covers scroll_layout_menus gpu_reset_menus lock
+src/window/                  @wide urgent_ends open_fade
+
+# What is installed
+contrib/plugins/restore/     restore_plugin_* lua_plugins
+contrib/plugins/swallow/     swallow_plugin lua_plugins
+contrib/plugins/             lua_plugins lua_layouts_*
+contrib/examples/            first_config session_packaging
+contrib/init.lua             first_config calm_reload config_files session_packaging
+contrib/                     session_packaging run_session_nested
+nix/config.json              rule_options_*
+protocol/                    @wide
+
+# The tests: their programs and libraries
+test/support/overview_stage.py  overview_*
+test/support/fake_hdr.c      hdr_*
+test/support/fake_vrr.c      vrr
+test/support/gpu_reset.c     gpu_reset_* cursor_plane hdr_*
+test/support/kernel_modes.c  larger_mode
+test/support/linear_cursor.c  cursor_plane
+test/support/half_position.c  corner_position
+test/support/queue_x11_events.c  xwayland_*
+test/support/slow_listen.c   stream_connection
+test/support/fail_backend_start.c  stream_connection
+test/clients/x11             x11_* xwayland_* preview input_dialogs_x11 private_matrix
+test/clients/screencopy_client.c  capture private_* border_* blur_cache hdr_*
+test/clients/ext_image_copy_client.c  capture xwayland_*
+test/tools/session_packaging.py  session_packaging
+test/tools/run_session_nested.sh  run_session_nested
+test/support/                @wide timeout
+test/clients/                @wide
+test/meson.build             @wide
+Makefile                     @wide
+
+# No contract sees these: make check has a check of its own for each, or they are for a person
+docs/                        -
+*.md                         -
+.github/                     -
+.githooks/                   -
+scripts/run-session.sh       run_session_nested
+scripts/                     -
+test/unit/                   -
+test/tools/                  -
+test/touches                 -
+nix/                         -
+flake.lock                   @all
+flake.nix                    @all
+meson.build                  @all
+subprojects/                 @all
+LICENSE                      -
+NOTICE                       -
+.gitignore                   -
+.git-blame-ignore-revs       -
+.editorconfig                -
+_typos.toml                  -
+ruff.toml                    -
+.clang-format                -
+.clang-tidy                  -
+.shellcheckrc                -
