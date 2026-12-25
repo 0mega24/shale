@@ -109,6 +109,7 @@ shale_lib_sources = files(
   'render/fx/handover.c',
   'render/fx/nodes.c',
   'render/fx/renderer.c',
+  'render/fx/shapes.c',
   'render/scene.c',
   'render/scene_effects.c',
   'render/swipe.c',
