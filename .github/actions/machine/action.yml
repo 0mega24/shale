@@ -1,0 +1,12 @@
+name: machine
+description: What a job needs of its machine before a make target runs. The only place, beside the two labels in ci.yml, that knows which machine it is.
+
+runs:
+  using: composite
+  steps:
+    # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
+    # A missing device fails this step, not a test.
+    - run: test -c /dev/udmabuf
+      shell: bash
+    - run: scripts/ci-phase.sh setup nix develop -c true
+      shell: bash

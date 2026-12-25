@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release-*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -10,70 +10,154 @@ on:
 permissions:
   contents: read
 
+# Each commit on main gets its own verdict: the runs wait for each other and none is cancelled. A pull request waits for nobody.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  queue: max
 
-# Each job runs make targets in the Nix dev shell, so a green local run of the same target means a
-# green job. Phase times (setup, build, test) go to the job summary. There is no detect job: a
-# docs-only run costs less than the checkout and diff of a detect job.
+env:
+  # A checkout that gets less than 1000 bytes/s for 15 s ends, and the action tries again.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 15
+
+# Two gates (docs/testing.md). Each job runs make targets in the Nix dev shell, so a green local run of the same target means a green
+# job. Phase times (setup, build, test) go to the job summary. The labels &big and &any, and .github/actions/machine, say which
+# machines run it all.
 jobs:
-  check:
-    name: check
-    if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
+  # The merge gate: what the pull request touches. Its token can only read, and no secret is there.
+  ci-passed:
+    name: ci-passed
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    # Code from a fork never runs on our machines.
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted", "nixmox", "big"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
-    env:
-      BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+    concurrency:
+      group: gate-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
+      - if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::A pull request from a fork gets no run. A maintainer reads it and pushes its branch to this repository."
+          exit 1
       - &checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          fetch-depth: 0
+          fetch-depth: 2 # the merge, and main before it
           persist-credentials: false
-      - run: scripts/ci-phase.sh setup nix develop -c true
-      - run: scripts/ci-phase.sh build make build
-      - run: scripts/ci-phase.sh check make check
-      # The analyzer reads only the changed files on a pull request, all files on main.
-      - run: scripts/ci-phase.sh analyze make analyze BASE="$BASE"
+      - &machine
+        uses: ./.github/actions/machine # zizmor: ignore[self-repository] actionlint 1.7.12 does not know $/
+      - &build
+        run: scripts/ci-phase.sh build make build
+      - run: scripts/ci-phase.sh check make check BASE=HEAD^1
+      - run: "! test -e build-nix/meson-logs/touched.json || python3 scripts/ci-skip-gate.py build-nix/meson-logs/touched.json"
 
-  contract:
-    name: contract
-    if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 10
+  # The revert gate: everything, on each commit of main.
+  contract-1:
+    name: contract-1
+    if: &main github.event_name != 'pull_request'
+    runs-on: &big [self-hosted, nixmox, big]
+    timeout-minutes: &limit 10
+    env:
+      HALF: 1
+      SLICE: 1/2
+    outputs: &found
+      red: ${{ steps.twice.outputs.red }}
+      flaky: ${{ steps.twice.outputs.flaky }}
+      unpicked: ${{ steps.twice.outputs.unpicked }}
+    steps: &contract
+      - *checkout
+      - *machine
+      - *build
+      - id: twice
+        run: scripts/ci-phase.sh test python3 scripts/ci-twice.py HEAD^1 test-contract
+      - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
+
+  contract-2:
+    name: contract-2
+    if: *main
+    runs-on: *big
+    timeout-minutes: *limit
+    env:
+      HALF: 1
+      SLICE: 2/2
+    outputs: *found
+    steps: *contract
+
+  sanitize:
+    name: sanitize
+    if: *main
+    runs-on: *big
+    timeout-minutes: *limit
+    env: &half
+      HALF: 1
+    outputs: *found
     steps:
       - *checkout
-      # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
-      # A missing device fails this step, not a test.
-      - run: test -c /dev/udmabuf
-      - run: scripts/ci-phase.sh setup nix develop -c true
-      - run: scripts/ci-phase.sh build make build
-      - run: scripts/ci-phase.sh test make test-contract
-      - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
+      - *machine
+      - id: twice
+        run: scripts/ci-phase.sh sanitize python3 scripts/ci-twice.py HEAD^1 sanitize
+
+  analyze:
+    name: analyze
+    if: *main
+    runs-on: *big
+    timeout-minutes: *limit
+    env: *half
+    outputs: *found
+    steps:
+      - *checkout
+      - *machine
+      - *build
+      - id: twice
+        run: scripts/ci-phase.sh analyze python3 scripts/ci-twice.py HEAD^1 analyze
 
   # -O3 finds warnings that the debug build does not, and make promote needs this build.
   release:
     name: release
-    if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox] # any: the small runner is mostly idle
-    timeout-minutes: 10
-    env:
-      BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+    if: *main
+    runs-on: &any [self-hosted, nixmox] # the small runner is mostly idle
+    timeout-minutes: *limit
+    env: *half
+    outputs: *found
     steps:
       - *checkout
-      - run: scripts/ci-phase.sh setup nix develop -c true
-      - run: scripts/ci-phase.sh build make build-release
-      # The modules and their example config. The login in a virtual machine runs on main, and on a
-      # pull request that changes its files.
-      - run: scripts/ci-phase.sh nix make nix-check BASE="$BASE"
+      - *machine
+      - id: twice
+        run: scripts/ci-phase.sh build python3 scripts/ci-twice.py HEAD^1 build-release
 
-  sanitize:
-    name: sanitize
-    if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 10
+  nix:
+    name: nix
+    if: *main
+    runs-on: *any
+    timeout-minutes: *limit
+    env: *half
+    outputs: *found
     steps:
       - *checkout
-      - run: scripts/ci-phase.sh setup nix develop -c true
-      - run: scripts/ci-phase.sh sanitize make sanitize
+      - *machine
+      - id: twice
+        run: scripts/ci-phase.sh nix python3 scripts/ci-twice.py HEAD^1 nix-check
+
+  # It takes a merge back that broke a test, and says what happened. Only this job may write, and it runs only on a branch that takes
+  # no code from a pull request before the merge. It runs no code but its own script, which gives no title to a shell.
+  verdict:
+    name: verdict
+    needs: [contract-1, contract-2, sanitize, analyze, release, nix]
+    if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-'))
+    runs-on: *any
+    timeout-minutes: 5
+    permissions:
+      contents: write # the revert
+      pull-requests: write # the comment
+      issues: write # one for each flaky test
+      actions: write # a push with this token starts no run, so it starts the one of the revert
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 100
+          persist-credentials: false
+      - run: python3 scripts/ci-verdict.py
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
