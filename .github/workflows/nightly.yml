@@ -18,7 +18,7 @@ env: # as in ci.yml
 jobs:
   sanitize-1:
     runs-on: &big [self-hosted, nixmox, big]
-    timeout-minutes: 15
+    timeout-minutes: 11
     env: &half
       HALF: 1
     steps:
@@ -32,7 +32,7 @@ jobs:
 
   sanitize-2:
     runs-on: *big
-    timeout-minutes: 15
+    timeout-minutes: 11
     env: *half
     steps:
       - *checkout
@@ -41,7 +41,7 @@ jobs:
 
   coverage:
     runs-on: *big
-    timeout-minutes: 15
+    timeout-minutes: 10
     env: *half
     steps:
       - *checkout
@@ -50,7 +50,7 @@ jobs:
 
   core-1:
     runs-on: *big
-    timeout-minutes: 15
+    timeout-minutes: 8
     env: *half
     steps:
       - *checkout
@@ -59,7 +59,7 @@ jobs:
 
   core-2:
     runs-on: *big
-    timeout-minutes: 15
+    timeout-minutes: 8
     env: *half
     steps:
       - *checkout
@@ -68,7 +68,7 @@ jobs:
 
   release:
     runs-on: *big
-    timeout-minutes: 15
+    timeout-minutes: 6
     env: *half
     steps:
       - *checkout
@@ -77,7 +77,7 @@ jobs:
 
   contract-1:
     runs-on: *big
-    timeout-minutes: 10
+    timeout-minutes: 6
     env: *half
     steps:
       - *checkout
@@ -86,7 +86,7 @@ jobs:
 
   contract-2:
     runs-on: *big
-    timeout-minutes: 10
+    timeout-minutes: 6
     env: *half
     steps:
       - *checkout
@@ -95,16 +95,17 @@ jobs:
 
   analyze:
     runs-on: *big
-    timeout-minutes: 10
+    timeout-minutes: 6
     env: *half
     steps:
       - *checkout
       - *machine
       - run: scripts/ci-phase.sh analyze make analyze
 
+  # The small runner has time for the last three, so the big ones are free for the long jobs.
   check:
-    runs-on: &any [self-hosted, nixmox]
-    timeout-minutes: 10
+    runs-on: &small [self-hosted, nixmox, fast]
+    timeout-minutes: 6
     env: *half
     steps:
       - *checkout
@@ -115,8 +116,8 @@ jobs:
 
   # Also the unit suite in the Nix build sandbox, which has only the tools that flake.nix names.
   nix-check:
-    runs-on: *any
-    timeout-minutes: 15
+    runs-on: *small
+    timeout-minutes: 6
     env: *half
     steps:
       - *checkout
@@ -125,8 +126,8 @@ jobs:
 
   # Early warning of what the next pin needs. It may fail: the pins still build.
   newest-deps:
-    runs-on: *any
-    timeout-minutes: 15
+    runs-on: *small
+    timeout-minutes: 10
     env: *half
     continue-on-error: true
     steps:
