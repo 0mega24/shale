@@ -83,13 +83,29 @@ jobs:
     outputs: *found
     steps: *contract
 
-  sanitize:
-    name: sanitize
+  # The seeds of the random walks that are not among the contracts.
+  stress:
+    name: stress
     if: *main
     runs-on: *big
     timeout-minutes: *limit
     env: &half
       HALF: 1
+    outputs: *found
+    steps:
+      - *checkout
+      - *machine
+      - *build
+      - id: twice
+        run: scripts/ci-phase.sh test python3 scripts/ci-twice.py HEAD^1 test-stress
+      - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
+
+  sanitize:
+    name: sanitize
+    if: *main
+    runs-on: *big
+    timeout-minutes: *limit
+    env: *half
     outputs: *found
     steps:
       - *checkout
@@ -142,7 +158,7 @@ jobs:
   # no code from a pull request before the merge. It runs no code but its own script, which gives no title to a shell.
   verdict:
     name: verdict
-    needs: [contract-1, contract-2, sanitize, analyze, release, nix]
+    needs: [contract-1, contract-2, stress, sanitize, analyze, release, nix]
     if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: *any
     timeout-minutes: 5
