@@ -310,6 +310,9 @@ bool shale_pick_place_update(struct shale_server *server);
 void shale_pointer_return(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy);
+/* The same for what lies under the cursor. Returns the surface there, or NULL. */
+struct wlr_surface *shale_pointer_enter_at_cursor(struct shale_server *server, double *sx,
+						  double *sy, struct shale_toplevel **toplevel);
 void shale_pointer_hold_here(struct shale_server *server);
 bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time);
 void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
@@ -318,6 +321,8 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
  * without pointer motion, so a hidden surface keeps no focus or constraint.
  * Runs once when the current event is done, however many windows changed. */
 void shale_pointer_schedule_lookup(struct shale_server *server);
+/* The lookup itself, if one is due, or for a press also when none is. */
+void shale_pointer_lookup(struct shale_server *server, bool press);
 /* Call at each commit of a surface that lies over windows. now has its place, last is what the
  * call before left there. */
 void shale_pointer_cover_changed(struct shale_server *server, const struct wlr_surface *surface,
@@ -349,9 +354,11 @@ struct shale_toplevel *shale_subspace_toplevel_at_for_seat(struct shale_server *
 							   double *sx, double *sy);
 void shale_cursor_handle_motion(struct wl_listener *listener, void *data);
 void shale_cursor_handle_motion_absolute(struct wl_listener *listener, void *data);
-void shale_cursor_handle_button(struct wl_listener *listener, void *data);
 void shale_cursor_handle_axis(struct wl_listener *listener, void *data);
 void shale_cursor_handle_frame(struct wl_listener *listener, void *data);
+
+/* pointer_button.c */
+void shale_cursor_handle_button(struct wl_listener *listener, void *data);
 
 /* pointer_drag.c */
 void shale_reset_cursor_mode(struct shale_server *server);
