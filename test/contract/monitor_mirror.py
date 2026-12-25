@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """A mirror leaves the layout and shows its source; it is never the primary monitor, and it stays one through a lock.
 A monitor that is placed over another one mirrors that part. When it is a monitor again, or its source is
-unplugged, each name, subspace and window is where it was. The pictures of a mirror are in zoom.py and private.py."""
+unplugged, each name, subspace and window is where it was. Turned monitors show the same picture, also in their mirrors;
+what a mirror does with the zoom and with private windows is in zoom.py and private.py."""
+import array
+import os
 import signal
 import sys
 import time
@@ -10,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed  # noqa: E402
-from stage import Stage  # noqa: E402
+from stage import FAKES, Stage  # noqa: E402
 
 LEFT, RIGHT = (f'monitor("unknown:unknown:HEADLESS-{i}", {{name = "%s"%s}}) ' for i in (1, 2))
 NAMES = LEFT % ('left', '') + RIGHT % ('right', '')
@@ -159,3 +162,82 @@ with Mirror(NAMES) as stage:
         stage.do(steps)
         got = stage.says()
         assert want in (None, got), f'{what}:\n  got  {got}\n  want {want}'
+
+
+TURNS = ('normal', '90', '180', '270', 'flipped', 'flipped-90', 'flipped-180', 'flipped-270')
+SOURCE, WHOLE, PART = 'HEADLESS-1', 'HEADLESS-2', 'HEADLESS-3'
+CUT = 400, 200, 320, 240  # what PART shows: over a corner of SOURCE, so that some of it is black
+
+
+class Turned(Stage):
+    border = 4
+
+    def turn(self, monitor, turn, width, height):
+        """It is as large as before for the windows."""
+        mode = f'{height}x{width}' if turn.endswith(('90', '270')) else f'{width}x{height}'
+        self.ipc('monitor', monitor, '--mode', mode, '--transform', turn)
+
+    def upright(self, monitor, turn):
+        """The rows of pixels as a person sees them on the turned glass, from the memory of the monitor."""
+        path, *numbers = (self.path/monitor).read_text().split()
+        offset, stride, width, height = map(int, numbers)
+        try:
+            with open(path, 'rb') as memory:
+                pixels = array.array('I', os.pread(memory.fileno(), stride * height, offset))
+        except OSError:  # there is a newer one
+            return []
+        if turn.endswith(('90', '270')):
+            rows = [pixels[x::stride // 4] for x in range(width)]
+        else:
+            rows = [pixels[y * stride // 4:][:width] for y in range(height)]
+        return [row[::-1] if turn in ('90', '180', 'flipped', 'flipped-270') else row
+                for row in (rows[::-1] if turn in ('180', '270', 'flipped-180', 'flipped-270') else rows)]
+
+
+def difference(got, want):
+    """The largest one of a color. The blur of a turned monitor rounds another way: at most 2."""
+    if [*map(len, got)] != [*map(len, want)]:
+        return 255  # a frame of before
+    pixels = {(a, b) for one, other in zip(got, want) if one != other for a, b in zip(one, other) if a != b}
+    return max((abs((a >> byte & 255) - (b >> byte & 255)) for a, b in pixels for byte in (0, 8, 16)), default=0)
+
+
+def turns(stage):
+    """The source in each turn, one mirror with black above and below, and one of a part, both with a turn of their own."""
+    stage.start('a')
+    stage.do('a: layer back background 0; a: layer glass top 96 bar; a: open a; a: open b; a: open c; node c --place 240,100,160x120; a: blink b; rest; '
+             f'ipc monitor {SOURCE} --mode 640x360; ipc monitor {WHOLE} --mode 640x640; '
+             f'ipc monitor {WHOLE} --mirror {SOURCE}; ipc monitor {SOURCE} --position 0,0; ipc monitor {PART} --position {CUT[0]},{CUT[1]}')
+    stage.still()
+    straight = stage.upright(SOURCE, 'normal')
+    assert len(set().union(*straight)) > 100, 'no blur and no round corners'
+    left, top, width, height = CUT
+
+    def beyond(source):
+        rows = [[pixel & 0xffffff for pixel in row[left:]] + [0] * (left + width - 640) for row in source[top:]]
+        return rows + [[0] * width] * (top + height - 360)
+
+    for i, turn in enumerate(TURNS):
+        whole, part = TURNS[(3 * i + 1) % 8], TURNS[(5 * i + 2) % 8]
+        stage.turn(SOURCE, turn, 640, 360)
+        stage.turn(WHOLE, whole, 640, 640)
+        stage.turn(PART, part, width, height)
+
+        def wrong():
+            source, copy, cut = stage.upright(SOURCE, turn), stage.upright(WHOLE, whole), stage.upright(PART, part)
+            return {name: by for name, by, most in (
+                (f'{turn}', difference(source, straight), 2),
+                (f'its mirror in {whole}', difference(copy[140:500], source), 0),
+                ('black above and below it', max((pixel & 0xffffff for pixel in set().union(*copy[:140], *copy[500:])), default=0), 0),
+                (f'its part in {part}', difference([[pixel & 0xffffff for pixel in row] for row in cut], beyond(source)), 0)) if by > most}
+        stage.until(lambda: not wrong(), lambda: f'the picture of the turned monitors: {wrong()}')
+
+
+if FAKES:  # the release build tells nothing about the glass
+    with_turns = Turned('''config{["corner.radius"] = 24, focused_border_color = "#5CC4C4,#C678DD,#FFFFFF,30deg", ["blur.enabled"] = true, ["blur.noise"] = 0, inner_gap = 10,
+    ["underscan.left"] = 30, ["underscan.top"] = 50, ["underscan.right"] = 12}
+rule("glass", {blur = true, blur_ignore_transparent = true})
+rule("c", {state = "floating", opacity = 0.6, blur = true})''', WLR_HEADLESS_OUTPUTS='3')
+    with_turns.watch_glass()
+    with with_turns:
+        turns(with_turns)
