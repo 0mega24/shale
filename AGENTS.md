@@ -20,7 +20,7 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 | `protocol/` | protocol XML |
 | `test/` | `unit/`; `contract/` runs a real shale headless; `clients/` and `support/` for both; `tools/` checks scripts |
 | `nix/` | package, NixOS and home modules, login test |
-| `contrib/` | session files, Lua plugins, and `init.lua`: the config that is built in and installed |
+| `contrib/` | session files, Lua plugins, `examples/` of configs, and `init.lua`: the config that is built in and installed |
 | `subprojects/` | pinned dependencies, wraps only |
 
 | Topic | Page |

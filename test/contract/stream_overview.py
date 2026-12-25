@@ -77,6 +77,11 @@ STEPS = [
     ('keys esc', 'windows', 'all-workspaces', '', ALL, 'apple'),  # first the text
     ('keys tab', 'windows', 'all-workspaces', '', ALL, 'pear'),
     ('keys shift+tab', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ctrl+tab', 'windows', 'all-workspaces', '', ALL, 'pear'),  # no bind has it
+    ('keys ctrl+shift+tab', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys super+tab', None, None, None, '', None),  # the bind that is there with each config
+    ('keys super+tab', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+tab', 'windows', 'all-workspaces', '', ALL, 'apple'),
     ('keys ctrl+l', 'windows', 'all-workspaces', '', ALL, 'pear'),
     ('keys ctrl+h', 'windows', 'all-workspaces', '', ALL, 'apple'),
     ('keys right', 'windows', 'all-workspaces', '', ALL, 'pear'),
@@ -91,6 +96,8 @@ STEPS = [
     ('overview search ', 'switcher', 'current-workspace', '', 'apple pear', 'apple'),
     ('keys shift+tab', 'switcher', 'current-workspace', '', 'apple pear', 'pear'),
     ('keys l', 'switcher', 'current-workspace', '', 'apple pear', 'apple'),
+    ('keys super+tab', 'switcher', 'current-workspace', '', 'apple pear', 'pear'),  # not the bind: with a held key it goes on
+    ('keys super+shift+tab', 'switcher', 'current-workspace', '', 'apple pear', 'apple'),
     ('keys h h', 'switcher', 'current-workspace', '', 'apple pear', 'pear'),
     ('keys l', 'switcher', 'current-workspace', '', 'apple pear', 'apple'),
     ('keys space', None, None, None, '', None),

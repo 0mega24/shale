@@ -18,6 +18,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The config that shale has by itself is `contrib/init.lua`, installed in `share/shale` to copy, with keys for a terminal, a launcher,
   close, fullscreen, floating, focus, move, ten workspaces, the Overview, reload and quit. `share/shale` has the plugins and the
   file with every setting too.
+- Examples to add to a config, in `contrib/examples` and installed in `share/shale/examples`: other monitors, columns and the canvas, zoom,
+  media keys, a laptop, private windows, border states, three looks, scratchpads and plugins. `docs/keys.md` has all keys of the first config
+  and of each example. In the first config each key has a label, Quit takes Super+Shift+E twice, and Kill is on Super+Ctrl+Q.
 - The configuration in Nix: `programs.shale` for NixOS and home-manager writes a checked `init.lua` from typed options.
 - BSP window tree from a tinywl base: split, rotate, flip, equalize, balance, circulate,
   preselection with visual feedback, slots, spacers, count split and monocle.
@@ -157,6 +160,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- In the open Overview Tab with Super, Ctrl or Alt runs its bind, so `super+Tab` closes the Overview that it opened. Before, it moved the
+  selection. It still does so without a bind, and in the style `switcher`.
 - The Overview in the style `switcher` is on the focused monitor alone, not across the edge between two monitors. Its windows are in the order of
   the last use, so a press and a release go back to the window before, and `current-workspace` takes only the workspace of that monitor.
 - A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
