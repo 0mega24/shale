@@ -206,7 +206,11 @@ def nightly_is_whole():
     makefile = (ROOT/'Makefile').read_text()
     whole = targets(re.search(r'^check-full:.*\n((?:\t.*\n)+)', makefile, re.M)[1])
     assert len(whole) > 9, whole
-    jobs = targets(re.sub(r'^ *#.*', '', (ROOT/'.github/workflows/nightly.yml').read_text(), flags=re.M))
+    flow = re.sub(r'^ *#.*', '', (ROOT/'.github/workflows/nightly.yml').read_text(), flags=re.M)
+    # A job with `part: [1, 2]` is two jobs.
+    flow = ''.join(job.replace('${{ matrix.part }}', part) for job in re.split(r'^(?=  [-\w]+:$)', flow, flags=re.M)
+                   for part in (re.findall(r'^ +part: \[(.*)\]', job, re.M) or [''])[0].split(', '))
+    jobs = targets(flow)
     if 'check-full' in jobs:
         return
     for name in whole:
