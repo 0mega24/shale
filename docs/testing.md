@@ -15,7 +15,7 @@
 | Nix: the modules, the example config, and a login in a virtual machine (needs KVM) | `make nix-check` | 15 s, with the login 100 s | yes; the login when `nix/`, `contrib/` or `src/config/` changes, on main, and each night |
 | Random steps of the window model: a million with sanitizers, and five million without | `make test-core` | 2 min | each night |
 | All of the above but Nix, the suites on the release build, and the contracts and random walks with sanitizers | `make check-full` | 6 min | each night |
-| Pixels of the blur and the effects, on the GPU of the machine | `make test-render` | 1 min | no |
+| Pixels of the blur and the effects, and explicit sync with the driver, on the GPU of the machine | `make test-render` | 1 min | no |
 | By hand on real hardware | [release checklist](release-checklist.md) | hours | no |
 
 The run times are from 16 cores that do nothing else. One test alone:

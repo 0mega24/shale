@@ -221,14 +221,14 @@ class Wire:
         with open(int(file)) as stream:
             assert (got := stream.read()) == want, f'{got}, not {want}'
 
-    def buffer(self, name, width, height, color='ff808080'):
+    def buffer(self, name, width, height, color='ff808080', opaque='0'):
         size = int(width) * int(height)
         file = os.memfd_create('buffer')
         os.write(file, bytes.fromhex(color)[::-1] * size)
         if 'shm' not in self.names:
             self.bind('shm', 'wl_shm')
         self('shm.create_pool', 'pool', str(file), str(size * 4))
-        self('pool.create_buffer', name, '0', width, height, str(int(width) * 4), '0')
+        self('pool.create_buffer', name, '0', width, height, str(int(width) * 4), opaque)
 
     def surface(self, name):
         if 'compositor' not in self.names:
