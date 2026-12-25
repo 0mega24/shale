@@ -107,6 +107,7 @@ src/window/                  @wide urgent_ends open_fade
 contrib/plugins/restore/     restore_plugin_* lua_plugins
 contrib/plugins/swallow/     swallow_plugin lua_plugins
 contrib/plugins/             lua_plugins lua_layouts_*
+contrib/examples/            first_config session_packaging
 contrib/init.lua             first_config calm_reload config_files session_packaging
 contrib/                     session_packaging run_session_nested
 nix/config.json              rule_options_*
