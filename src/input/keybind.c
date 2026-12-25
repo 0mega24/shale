@@ -601,6 +601,180 @@ static bool is_modifier(xkb_keysym_t keysym) {
 	       keysym == XKB_KEY_Mode_switch || keysym == XKB_KEY_Num_Lock;
 }
 
+struct chord_key {
+	uint32_t modifiers;
+	xkb_keysym_t keysym;
+	bool released;
+};
+
+/* The binds that the keys so far match, or those of the open table, and which chord is next. */
+struct open_chain {
+	struct shale_binding **binds;
+	int count, next;
+	bool is_table;
+};
+
+static struct open_chain get_open_chain(const struct shale_binds *binds) {
+	if (binds->table_depth >= 0) {
+		return (struct open_chain){binds->table_candidates, binds->table_candidate_count,
+					   binds->table_depth, true};
+	}
+	return (struct open_chain){binds->candidates, binds->candidate_count, binds->depth, false};
+}
+
+/* The first bind that has no chord after the next one, or NULL. */
+static struct shale_binding *find_complete(const struct open_chain *chain) {
+	for (int i = 0; i < chain->count; i++) {
+		if (chain->binds[i]->chord_count == chain->next + 1) {
+			return chain->binds[i];
+		}
+	}
+	return NULL;
+}
+
+/* What the last chord of a bind says about its key. The command comes later: it can change the
+ * chain, so that has to be done before. */
+static void take_last_key(struct shale_server *server, struct shale_binding *b, bool released,
+			  bool *out_replay) {
+	unsigned flags = b->chords[b->chord_count - 1].flags;
+	*out_replay = (flags & CHORD_REPLAY) != 0;
+	if (!released && (flags & CHORD_RELEASE) == 0) {
+		start_repeat(server, b);
+	}
+}
+
+static bool start_chain(struct shale_server *server, const struct chord_key *key,
+			bool *out_replay) {
+	struct shale_binds *binds = &server->binds;
+	struct shale_binding **matches = NULL;
+	int count = 0, cap = 0;
+	struct shale_binding *b;
+	wl_list_for_each(b, &binds->bindings, link) {
+		if (chord_matches(&b->chords[0], key->modifiers, key->released, key->keysym)) {
+			append_candidate(&matches, &count, &cap, b);
+		}
+	}
+	if (count == 0) {
+		wl_list_for_each(b, &binds->bindings, link) {
+			if (press_of_release_chord(&b->chords[0], key->modifiers, key->released,
+						   key->keysym, out_replay)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	struct shale_binding *complete =
+	    find_complete(&(struct open_chain){matches, count, 0, false});
+	if (complete != NULL) {
+		free((void *)matches);
+		take_last_key(server, complete, key->released, out_replay);
+		run_command(server, complete);
+		return true;
+	}
+
+	binds->candidates = matches;
+	binds->candidate_count = count;
+	binds->depth = 1;
+	chain_changed(binds);
+	start_chain_timeout(server);
+	return true;
+}
+
+/* A press that no bind of the chain has next. */
+static bool handle_other_press(struct shale_server *server, const struct open_chain *chain,
+			       const struct chord_key *key, bool *out_replay) {
+	/* The next chord can start with a modifier, which is no key of the chain: the window gets
+	 * it, and the time for the next key starts again. */
+	bool modifier = is_modifier(key->keysym);
+	if (modifier && !chain->is_table) {
+		start_chain_timeout(server);
+	}
+	for (int i = 0; i < chain->count; i++) {
+		if (press_of_release_chord(&chain->binds[i]->chords[chain->next], key->modifiers,
+					   key->released, key->keysym, out_replay)) {
+			return true;
+		}
+	}
+	if (modifier) {
+		return false;
+	}
+	if (chain->is_table) {
+		return true;
+	}
+	reset_chain(&server->binds);
+	return start_chain(server, key, out_replay);
+}
+
+/* The chain ends with a complete bind, but for a table: that stays open for its next key. */
+static void leave_chain(struct shale_binds *binds, const struct open_chain *chain,
+			const struct shale_binding *complete) {
+	assert(chain->next > 0);
+	/* the separator before the last chord */
+	if (!complete->table_after[chain->next - 1]) {
+		reset_chain(binds);
+		return;
+	}
+	if (!chain->is_table) {
+		binds->table_candidates = chain->binds;
+		binds->table_candidate_count = chain->count;
+		binds->table_depth = chain->next;
+		binds->candidates = NULL;
+		binds->candidate_count = 0;
+	}
+	binds->depth = chain->next + 1;
+	chain_changed(binds);
+	wl_event_source_timer_update(binds->chain_timeout, 0);
+}
+
+static bool continue_chain(struct shale_server *server, const struct chord_key *key,
+			   bool *out_replay) {
+	struct shale_binds *binds = &server->binds;
+	if (!key->released && key->keysym == XKB_KEY_Escape && without_locks(key->modifiers) == 0) {
+		reset_chain(binds);
+		return true;
+	}
+
+	const struct open_chain chain = get_open_chain(binds);
+	struct shale_binding **matches = NULL;
+	int count = 0, cap = 0;
+	for (int i = 0; i < chain.count; i++) {
+		if (chord_matches(&chain.binds[i]->chords[chain.next], key->modifiers,
+				  key->released, key->keysym)) {
+			append_candidate(&matches, &count, &cap, chain.binds[i]);
+		}
+	}
+	if (count == 0) {
+		/* The keys of the chords before go up now, as W and Super between `super+w` and
+		 * `e`. That ends no chain. */
+		return key->released || handle_other_press(server, &chain, key, out_replay);
+	}
+
+	struct shale_binding *complete =
+	    find_complete(&(struct open_chain){matches, count, chain.next, chain.is_table});
+	if (complete != NULL) {
+		free((void *)matches);
+		take_last_key(server, complete, key->released, out_replay);
+		leave_chain(binds, &chain, complete);
+		run_command(server, complete);
+		return true;
+	}
+
+	free((void *)chain.binds);
+	chain_changed(binds);
+	if (chain.is_table) {
+		binds->table_candidates = matches;
+		binds->table_candidate_count = count;
+		binds->table_depth = chain.next + 1;
+	} else {
+		binds->candidates = matches;
+		binds->candidate_count = count;
+		binds->depth = chain.next + 1;
+		start_chain_timeout(server);
+	}
+	return true;
+}
+
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay) {
 	struct shale_binds *binds = &server->binds;
@@ -609,7 +783,6 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		shale_bindings_cancel(server);
 		return false;
 	}
-
 	if (released) {
 		bool had_repeat = binds->repeat_binding != NULL;
 		stop_repeat(binds);
@@ -617,179 +790,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			return true;
 		}
 	}
-
-	/* Releasing keys from a completed prefix must not abort the chain. Real
-	 * input necessarily delivers (for example) W and Super releases between
-	 * `super+w` and a plain `e`. Only process a release while a chain is
-	 * active when the next chord explicitly uses the @ release form. */
-	if (released && binds->depth > 0) {
-		struct shale_binding **base = binds->candidates;
-		int base_count = binds->candidate_count;
-		int check_depth = binds->depth;
-		if (binds->table_depth >= 0) {
-			base = binds->table_candidates;
-			base_count = binds->table_candidate_count;
-			check_depth = binds->table_depth;
-		}
-		bool expects_release = false;
-		for (int i = 0; i < base_count; i++) {
-			if ((base[i]->chords[check_depth].flags & CHORD_RELEASE) &&
-			    chord_matches(&base[i]->chords[check_depth], modifiers, true, keysym)) {
-				expects_release = true;
-				break;
-			}
-		}
-		if (!expects_release) {
-			return true;
-		}
-	}
-
-	if (binds->depth == 0) {
-		struct shale_binding **cands = NULL;
-		int count = 0, cap = 0;
-		struct shale_binding *b;
-		wl_list_for_each(b, &binds->bindings, link) {
-			if (chord_matches(&b->chords[0], modifiers, released, keysym)) {
-				append_candidate(&cands, &count, &cap, b);
-			}
-		}
-		if (count == 0) {
-			free((void *)cands);
-			wl_list_for_each(b, &binds->bindings, link) {
-				if (press_of_release_chord(&b->chords[0], modifiers, released,
-							   keysym, out_replay)) {
-					return true;
-				}
-			}
-			return false;
-		}
-
-		struct shale_binding *fire = NULL;
-		for (int i = 0; i < count; i++) {
-			if (cands[i]->chord_count == 1) {
-				fire = cands[i];
-				break;
-			}
-		}
-		if (fire != NULL) {
-			*out_replay = (fire->chords[0].flags & CHORD_REPLAY) != 0;
-			if (!released && (fire->chords[0].flags & CHORD_RELEASE) == 0) {
-				start_repeat(server, fire);
-			}
-			free((void *)cands);
-			run_command(server, fire);
-			return true;
-		}
-
-		binds->candidates = cands;
-		binds->candidate_count = count;
-		binds->depth = 1;
-		chain_changed(binds);
-		start_chain_timeout(server);
-		return true;
-	}
-
-	if (!released && keysym == XKB_KEY_Escape && without_locks(modifiers) == 0) {
-		reset_chain(binds);
-		return true;
-	}
-
-	bool was_locked = binds->table_depth >= 0;
-	struct shale_binding **base = binds->candidates;
-	int base_count = binds->candidate_count;
-	int check_depth = binds->depth;
-	if (was_locked) {
-		base = binds->table_candidates;
-		base_count = binds->table_candidate_count;
-		check_depth = binds->table_depth;
-	}
-
-	assert(check_depth >= 0);
-	struct shale_binding **next = NULL;
-	int next_count = 0, next_cap = 0;
-	for (int i = 0; i < base_count; i++) {
-		if (chord_matches(&base[i]->chords[check_depth], modifiers, released, keysym)) {
-			append_candidate(&next, &next_count, &next_cap, base[i]);
-		}
-	}
-
-	if (next_count == 0) {
-		free((void *)next);
-		/* The next chord can start with a modifier, which is no key of the chain: the
-		 * window gets it, and the time for the next key starts again. */
-		bool modifier = is_modifier(keysym);
-		if (modifier && !was_locked) {
-			start_chain_timeout(server);
-		}
-		for (int i = 0; i < base_count; i++) {
-			if (press_of_release_chord(&base[i]->chords[check_depth], modifiers,
-						   released, keysym, out_replay)) {
-				return true;
-			}
-		}
-		if (modifier) {
-			return false;
-		}
-		if (was_locked) {
-			return true;
-		}
-		reset_chain(binds);
-		return shale_bindings_handle_key(server, modifiers, keysym, released, out_replay);
-	}
-
-	struct shale_binding *fire = NULL;
-	for (int i = 0; i < next_count; i++) {
-		if (next[i]->chord_count == check_depth + 1) {
-			fire = next[i];
-			break;
-		}
-	}
-
-	if (fire != NULL) {
-		*out_replay = (fire->chords[check_depth].flags & CHORD_REPLAY) != 0;
-		if (!released && (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
-			start_repeat(server, fire);
-		}
-		free((void *)next);
-
-		/* table_after[check_depth - 1]: the separator before
-		 * chords[check_depth] */
-		if (fire->table_after[check_depth - 1]) {
-			if (!was_locked) {
-				/* Move ownership to the locked chain. */
-				binds->table_candidates = base;
-				binds->table_candidate_count = base_count;
-				binds->table_depth = check_depth;
-				binds->candidates = NULL;
-				binds->candidate_count = 0;
-			}
-			binds->depth = check_depth + 1;
-			chain_changed(binds);
-			wl_event_source_timer_update(binds->chain_timeout, 0);
-		} else {
-			free((void *)base);
-			if (was_locked) {
-				binds->table_candidates = NULL;
-			} else {
-				binds->candidates = NULL;
-			}
-			reset_chain(binds);
-		}
-		run_command(server, fire);
-		return true;
-	}
-
-	free((void *)base);
-	chain_changed(binds);
-	if (was_locked) {
-		binds->table_candidates = next;
-		binds->table_candidate_count = next_count;
-		binds->table_depth = check_depth + 1;
-	} else {
-		binds->candidates = next;
-		binds->candidate_count = next_count;
-		binds->depth = check_depth + 1;
-		start_chain_timeout(server);
-	}
-	return true;
+	const struct chord_key key = {modifiers, keysym, released};
+	return binds->depth == 0 ? start_chain(server, &key, out_replay)
+				 : continue_chain(server, &key, out_replay);
 }
