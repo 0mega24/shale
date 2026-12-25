@@ -127,9 +127,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, stru
 	if (!was_visible) {
 		int fade_duration = shale_config_get_int_for_subspace(
 		    server, d, "pointer_move_preview_fade_duration_ms", 100);
-		if (fade_duration < 0) {
-			fade_duration = 0;
-		} else if (fade_duration > 500) {
+		if (fade_duration > 500) {
 			fade_duration = 500;
 		}
 		server->tiled_move_preview_anim.active = false;
@@ -148,9 +146,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, stru
 	} else if (!wlr_box_equal(&current_target, &box)) {
 		int duration = shale_config_get_int_for_subspace(
 		    server, d, "pointer_move_preview_duration_ms", 120);
-		if (duration < 0) {
-			duration = 0;
-		} else if (duration > 500) {
+		if (duration > 500) {
 			duration = 500;
 		}
 		server->tiled_move_preview_anim = (struct shale_animation_state){
@@ -172,9 +168,6 @@ void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, stru
 		}
 	}
 	int radius = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
-	if (radius < 0) {
-		radius = 0;
-	}
 	if (radius > box.width / 2) {
 		radius = box.width / 2;
 	}

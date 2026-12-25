@@ -10,9 +10,6 @@ static void animate_dim(struct shale_server *server, double target) {
 	uint32_t now = shale_now_msec();
 	double from = shale_animation_opacity_at(&idle->dim_animation, now);
 	int duration = shale_config_get_int(server, "idle.fade_duration_ms", 500);
-	if (duration < 0) {
-		duration = 0;
-	}
 	if (duration > 60000) {
 		duration = 60000;
 	}
