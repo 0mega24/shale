@@ -192,14 +192,21 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 }
 
 /* Resolve on every event so hotplug, position, scale and transform changes
- * take effect together. An explicit backend association always wins. */
+ * take effect together. The user's choice wins, then what the device says. */
 static struct wlr_output *touch_output(struct shale_server *server, struct wlr_touch *touch) {
 	struct wlr_output *single = NULL, *internal = NULL;
 	unsigned count = 0, internal_count = 0;
+	const char *chosen = shale_input_monitor(server, &touch->base);
 	shale_for_each_monitor(m, server) {
 		const struct shale_output *shown = shale_monitor_output(server, m);
 		struct wlr_output *output = shown ? shown->wlr_output : NULL;
 		if (!output || !output->enabled) {
+			continue;
+		}
+		if (chosen[0] != '\0') {
+			if (shale_monitor_matches_name(server, m, chosen)) {
+				return output;
+			}
 			continue;
 		}
 		if (touch->output_name && touch->output_name[0]) {
@@ -217,10 +224,16 @@ static struct wlr_output *touch_output(struct shale_server *server, struct wlr_t
 			internal_count++;
 		}
 	}
-	if (touch->output_name && touch->output_name[0]) {
+	if (chosen[0] != '\0' || (touch->output_name && touch->output_name[0])) {
 		return NULL;
 	}
-	return count == 1 ? single : internal_count == 1 ? internal : NULL;
+	if (count != 1) {
+		single = internal_count == 1 ? internal : NULL;
+	}
+	if (single == NULL && count > 1) {
+		shale_input_touch_is_lost(server, &touch->base);
+	}
+	return single;
 }
 
 static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *touch, double x,

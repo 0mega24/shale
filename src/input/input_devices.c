@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <libudev.h>
+#include <linux/input.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_pointer.h>
@@ -22,6 +25,14 @@ enum device_option {
 	OPTION_CLICK_METHOD,
 	OPTION_MIDDLE_EMULATION,
 	OPTION_TYPING,
+	OPTION_MONITOR,
+	OPTION_ENABLED,
+	OPTION_DISABLE_WITH_MOUSE,
+	OPTION_LAYOUT,
+	OPTION_VARIANT,
+	OPTION_XKB_OPTIONS,
+	OPTION_MODEL,
+	OPTION_RULES,
 	OPTION_COUNT,
 };
 
@@ -55,12 +66,24 @@ static const struct {
 			      {"clickfinger", LIBINPUT_CONFIG_CLICK_METHOD_CLICKFINGER}}},
     [OPTION_MIDDLE_EMULATION] = {.key = "input.middle_emulation"},
     [OPTION_TYPING] = {.key = "input.disable_while_typing"},
+    [OPTION_MONITOR] = {.key = "input.monitor"},
+    [OPTION_ENABLED] = {.key = "input.enabled"},
+    [OPTION_DISABLE_WITH_MOUSE] = {.key = "input.disable_with_mouse"},
+    [OPTION_LAYOUT] = {.key = "keyboard.layout"},
+    [OPTION_VARIANT] = {.key = "keyboard.variant"},
+    [OPTION_XKB_OPTIONS] = {.key = "keyboard.options"},
+    [OPTION_MODEL] = {.key = "keyboard.model"},
+    [OPTION_RULES] = {.key = "keyboard.rules"},
 };
 
 #define WORD_COUNT (sizeof(options[0].words) / sizeof(options[0].words[0]))
 
 static bool is_pointer(const struct wlr_input_device *device) {
 	return device->type == WLR_INPUT_DEVICE_POINTER;
+}
+
+static bool can_have_monitor(const struct wlr_input_device *device) {
+	return device->type == WLR_INPUT_DEVICE_TOUCH || device->type == WLR_INPUT_DEVICE_TABLET;
 }
 
 static struct libinput_device *libinput_of(struct wlr_input_device *device) {
@@ -92,14 +115,90 @@ const char *shale_input_device_type(struct wlr_input_device *device) {
 	return "pointer";
 }
 
-const char *shale_input_type_of(struct shale_server *server, const char *name) {
-	struct input_record *record;
-	wl_list_for_each(record, &server->input_state->devices, link) {
-		if (record->device->name != NULL && strcmp(record->device->name, name) == 0) {
-			return shale_input_device_type(record->device);
+/* The kernel makes a device for each part of a USB or Bluetooth board, and adds such a word when
+ * one interface has several of them (hidinput_allocate). The letters can come from two of them: QMK
+ * sends more than six keys at once from a part of its own. */
+static void cut_part_words(char *name) {
+	static const char *const words[] = {" Keyboard",
+					    " Keypad",
+					    " Mouse",
+					    " Stylus",
+					    " Pen",
+					    " Touchscreen",
+					    " Touchpad",
+					    " System Control",
+					    " Consumer Control",
+					    " Wireless Radio Control",
+					    " System Multi Axis"};
+	bool cut;
+	do { /* a board can have such a name itself */
+		cut = false;
+		for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+			size_t length = strlen(name), word = strlen(words[i]);
+			if (length > word && strcmp(name + length - word, words[i]) == 0) {
+				name[length - word] = '\0';
+				cut = true;
+			}
+		}
+	} while (cut);
+}
+
+void shale_input_device_identify(struct input_record *record) {
+	const char *name = record->device->name != NULL ? record->device->name : "";
+	snprintf(record->board, sizeof(record->board), "%s", name);
+	cut_part_words(record->board);
+	struct libinput_device *libinput = libinput_of(record->device);
+	unsigned int vendor = libinput != NULL ? libinput_device_get_id_vendor(libinput) : 0;
+	unsigned int product = libinput != NULL ? libinput_device_get_id_product(libinput) : 0;
+	if (vendor == 0 && product == 0) {
+		snprintf(record->identity, sizeof(record->identity), "unknown:unknown:%s",
+			 record->board);
+		return;
+	}
+	/* uniq is the serial number of USB, and over Bluetooth the address. */
+	struct udev_device *node = libinput_device_get_udev_device(libinput);
+	struct udev_device *input =
+	    node != NULL ? udev_device_get_parent_with_subsystem_devtype(node, "input", NULL)
+			 : NULL;
+	const char *serial = input != NULL ? udev_device_get_sysattr_value(input, "uniq") : NULL;
+	if (node != NULL && (serial == NULL || serial[0] == '\0')) {
+		serial = udev_device_get_property_value(node, "ID_SERIAL_SHORT");
+	}
+	bool has_serial = serial != NULL && serial[0] != '\0';
+	snprintf(record->identity, sizeof(record->identity), "%04x:%04x:%s%s%s", vendor, product,
+		 record->board, has_serial ? ":" : "", has_serial ? serial : "");
+	udev_device_unref(node);
+}
+
+struct shale_config_device shale_input_config_device(const struct input_record *record) {
+	return (struct shale_config_device){
+	    .identity = record->identity,
+	    .name = record->device->name != NULL ? record->device->name : "",
+	    .board = record->board,
+	    .type = shale_input_device_type(record->device)};
+}
+
+struct shale_config_device shale_input_find_config_device(struct shale_server *server,
+							  const char *match) {
+	const struct input_record *record;
+	wl_list_for_each_reverse(record, &server->input_state->devices, link) {
+		const char *name = record->device->name;
+		if (strcmp(record->identity, match) == 0 || strcmp(record->board, match) == 0 ||
+		    (name != NULL && strcmp(name, match) == 0)) {
+			return shale_input_config_device(record);
 		}
 	}
-	return NULL;
+	return (struct shale_config_device){.name = match};
+}
+
+/* A line for a board is for the devices of it that have the option. */
+static bool is_for_board(struct input_record *record, const char *key, const char *text) {
+	const struct shale_config_device all = shale_input_config_device(record);
+	struct shale_config_device whole = {.identity = all.identity};
+	if (strcmp(all.board, all.name) != 0) {
+		whole.board = all.board;
+	}
+	return shale_config_get_for_device(record->server, whole, key) == text;
 }
 
 static bool device_has(struct libinput_device *device, enum device_option option) {
@@ -122,7 +221,15 @@ static bool device_has(struct libinput_device *device, enum device_option option
 		return libinput_device_config_middle_emulation_is_available(device) != 0;
 	case OPTION_TYPING:
 		return libinput_device_config_dwt_is_available(device) != 0;
-	case OPTION_SCROLL_SPEED: /* of shale, not of libinput */
+	case OPTION_SCROLL_SPEED: /* these are of shale, not of libinput */
+	case OPTION_MONITOR:
+	case OPTION_ENABLED:
+	case OPTION_DISABLE_WITH_MOUSE:
+	case OPTION_LAYOUT: /* and these of xkb */
+	case OPTION_VARIANT:
+	case OPTION_XKB_OPTIONS:
+	case OPTION_MODEL:
+	case OPTION_RULES:
 	case OPTION_COUNT:
 		break;
 	}
@@ -230,14 +337,73 @@ static int parse_value(enum device_option option, const char *text) {
 	return value;
 }
 
+/* Not one with keys: it is the way back, and the one into a locked session. */
+static bool can_be_off(struct wlr_input_device *device) {
+	struct libinput_device *libinput = libinput_of(device);
+	return libinput != NULL && device->type != WLR_INPUT_DEVICE_SWITCH &&
+	       !libinput_device_has_capability(libinput, LIBINPUT_DEVICE_CAP_KEYBOARD) &&
+	       (libinput_device_config_send_events_get_modes(libinput) &
+		LIBINPUT_CONFIG_SEND_EVENTS_DISABLED) != 0;
+}
+
+/* The pointer inside a laptop, such as a trackpoint, is on no such bus. The media keys of a
+ * keyboard are a pointer with a wheel and no button. */
+static bool is_mouse(struct wlr_input_device *device) {
+	struct libinput_device *libinput = libinput_of(device);
+	if (libinput == NULL || strcmp(shale_input_device_type(device), "pointer") != 0) {
+		return false;
+	}
+	unsigned int bus = libinput_device_get_id_bustype(libinput);
+	return (bus == BUS_USB || bus == BUS_BLUETOOTH) &&
+	       libinput_device_pointer_has_button(libinput, BTN_LEFT) == 1;
+}
+
+void shale_input_update_active(struct shale_server *server) {
+	bool mouse = false;
+	struct input_record *record;
+	wl_list_for_each(record, &server->input_state->devices, link) {
+		mouse = mouse || (is_mouse(record->device) && !record->disabled);
+	}
+	wl_list_for_each(record, &server->input_state->devices, link) {
+		bool active = !record->disabled && !(record->disabled_with_mouse && mouse);
+		if (active != record->active) {
+			record->active = active;
+			libinput_device_config_send_events_set_mode(
+			    libinput_of(record->device),
+			    active ? LIBINPUT_CONFIG_SEND_EVENTS_ENABLED
+				   : LIBINPUT_CONFIG_SEND_EVENTS_DISABLED);
+			shale_events_changed(server, SHALE_EVENTS_DEVICES);
+		}
+	}
+}
+
 /* Sets the option to the text of the config; empty is the default. False if the device cannot. */
 static bool apply_option(struct input_record *record, enum device_option option, const char *text) {
+	if (option >= OPTION_LAYOUT) { /* shale_input_apply_keyboard sets them all at once */
+		return record->device->type == WLR_INPUT_DEVICE_KEYBOARD && !record->is_virtual;
+	}
 	if (option == OPTION_SCROLL_SPEED) {
 		record->scroll_speed = 1;
 		if (text[0] != '\0') {
 			record->scroll_speed = atof(text);
 		}
 		return is_pointer(record->device);
+	}
+	if (option == OPTION_MONITOR) {
+		snprintf(record->monitor, sizeof(record->monitor), "%s", text);
+		record->lost_touch = false;
+		return can_have_monitor(record->device);
+	}
+	if (option == OPTION_ENABLED) {
+		bool off = text[0] != '\0' && parse_value(option, text) == 0;
+		record->disabled = off && can_be_off(record->device);
+		return record->disabled == off;
+	}
+	if (option == OPTION_DISABLE_WITH_MOUSE) {
+		bool off = text[0] != '\0' && parse_value(option, text) != 0;
+		record->disabled_with_mouse =
+		    off && can_be_off(record->device) && !is_mouse(record->device);
+		return record->disabled_with_mouse == off;
 	}
 	struct libinput_device *device = libinput_of(record->device);
 	if (device == NULL || !device_has(device, option)) {
@@ -260,11 +426,7 @@ static bool apply_option(struct input_record *record, enum device_option option,
 
 void shale_input_device_configure(struct input_record *record) {
 	struct shale_server *server = record->server;
-	const char *name = record->device->name;
-	if (name == NULL) {
-		name = "";
-	}
-	struct shale_config_device device = {name, shale_input_device_type(record->device)};
+	const struct shale_config_device device = shale_input_config_device(record);
 	record->lacks = 0;
 	for (int i = 0; i < OPTION_COUNT; i++) {
 		const char *global = shale_config_get(server, options[i].key);
@@ -275,8 +437,10 @@ void shale_input_device_configure(struct input_record *record) {
 			continue;
 		}
 		record->lacks |= 1U << i;
-		if ((record->told & (1U << i)) == 0) {
-			shale_log_warn("input: '%s' has no %s = %s", name, options[i].key, text);
+		if ((record->told & (1U << i)) == 0 &&
+		    !is_for_board(record, options[i].key, text)) {
+			shale_log_warn("input: '%s' has no %s = %s", device.name, options[i].key,
+				       text);
 		}
 	}
 	record->told = record->lacks;
@@ -288,11 +452,34 @@ bool shale_input_device_setting(struct input_record *record, size_t index,
 		return false;
 	}
 	enum device_option option = (enum device_option)index;
-	*out = (struct shale_input_setting){.name = options[option].key + strlen("input."),
+	*out = (struct shale_input_setting){.name = strchr(options[option].key, '.') + 1,
 					    .lacks = (record->lacks & (1U << index)) != 0};
+	if (option >= OPTION_LAYOUT) {
+		out->has = record->device->type == WLR_INPUT_DEVICE_KEYBOARD && !record->is_virtual;
+		out->is_word = true;
+		snprintf(out->text, sizeof(out->text), "%s",
+			 shale_config_get_for_device(record->server,
+						     shale_input_config_device(record),
+						     options[option].key));
+		return true;
+	}
 	if (option == OPTION_SCROLL_SPEED) {
 		out->has = is_pointer(record->device);
 		snprintf(out->text, sizeof(out->text), "%g", record->scroll_speed);
+		return true;
+	}
+	if (option == OPTION_MONITOR) {
+		out->has = can_have_monitor(record->device);
+		out->is_word = true;
+		snprintf(out->text, sizeof(out->text), "%s", record->monitor);
+		return true;
+	}
+	if (option == OPTION_ENABLED || option == OPTION_DISABLE_WITH_MOUSE) {
+		bool value =
+		    option == OPTION_ENABLED ? !record->disabled : record->disabled_with_mouse;
+		out->has = can_be_off(record->device) &&
+			   (option == OPTION_ENABLED || !is_mouse(record->device));
+		snprintf(out->text, sizeof(out->text), "%s", value ? "true" : "false");
 		return true;
 	}
 	struct libinput_device *device = libinput_of(record->device);
@@ -322,12 +509,34 @@ bool shale_input_device_setting(struct input_record *record, size_t index,
 	return true;
 }
 
-double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer) {
+static struct input_record *record_of(struct shale_server *server,
+				      const struct wlr_input_device *device) {
 	struct input_record *record;
 	wl_list_for_each(record, &server->input_state->devices, link) {
-		if (record->device == &pointer->base) {
-			return record->scroll_speed;
+		if (record->device == device) {
+			return record;
 		}
 	}
-	return 1;
+	return NULL;
+}
+
+double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer) {
+	const struct input_record *record = record_of(server, &pointer->base);
+	return record != NULL ? record->scroll_speed : 1;
+}
+
+const char *shale_input_monitor(struct shale_server *server,
+				const struct wlr_input_device *device) {
+	const struct input_record *record = record_of(server, device);
+	return record != NULL ? record->monitor : "";
+}
+
+void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_input_device *device) {
+	struct input_record *record = record_of(server, device);
+	if (record != NULL && !record->lost_touch) {
+		record->lost_touch = true;
+		shale_log_warn("input: '%s' is dead: there are several monitors, and none is known "
+			       "for it; input.monitor of the device names it",
+			       device->name != NULL ? device->name : "");
+	}
 }

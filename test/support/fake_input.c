@@ -8,9 +8,13 @@
  * - pad attach, pad ring, pad button NUMBER STATE
  * - swipe|pinch|hold begin FINGERS, swipe update DX DY TIME, pinch update DX DY SCALE,
  *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
- * - keys plug|unplug, keys layout NUMBER: a keyboard, and a layout that the user chose on it
+ * - keys plug|unplug, keys layout NUMBER [LOCKS]: a keyboard, a layout that the user chose on it,
+ *   and the modifiers that are locked as bits
+ * - board plug|unplug|type NUMBER: a keyboard of the list in fake_libinput.c, and its key A
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
+ * - wheel plug|unplug: the media keys of a keyboard, which the kernel gives a wheel
  * - lid|tablet_mode on|off
+ * - power changed: udev tells of the files in $SHALE_POWER_SUPPLY_DIR
  * - session on|off: back from a text console, or to one. Only with $FAKE_SESSION
  * - unplug: the panel, the pen, the pad and the lid go away
  * - clock SECONDS [MS]: so much later for shale, not for the libraries: their timers stay right.
@@ -18,6 +22,8 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <libudev.h>
+#include <linux/input-event-codes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,7 +45,7 @@ static struct wl_event_loop *loop;
 static struct wlr_touch panel;
 static struct wlr_tablet tablet;
 static struct wlr_tablet_pad pad;
-static struct wlr_pointer touchpad, mouse;
+static struct wlr_pointer touchpad, mouse, wheel;
 static struct wlr_keyboard keys;
 static struct wlr_switch lid;
 static struct wlr_backend *first_backend;
@@ -66,6 +72,23 @@ int clock_gettime(clockid_t id, struct timespec *t) {
 		t->tv_nsec = ms % 1000 * 1000000 + t->tv_nsec % 1000000;
 	}
 	return result;
+}
+
+/* The monitor of udev: nothing plugs a battery in here. */
+static int power_pipe[2] = {-1, -1};
+
+int udev_monitor_get_fd(struct udev_monitor *monitor) {
+	(void)monitor;
+	return power_pipe[0] >= 0 || pipe2(power_pipe, O_CLOEXEC | O_NONBLOCK) == 0 ? power_pipe[0]
+										    : -1;
+}
+
+struct udev_device *udev_monitor_receive_device(struct udev_monitor *monitor) {
+	(void)monitor;
+	char byte;
+	while (read(power_pipe[0], &byte, 1) == 1) {
+	}
+	return NULL;
 }
 
 /* The shims are for shale alone. A command that it starts takes the /bin/sh of the host, and that
@@ -186,6 +209,9 @@ static void gesture(char kind, const char *what, struct gesture_numbers by) {
 
 static const struct wlr_pointer_impl pointer_impl = {.name = "fake"};
 void fake_libinput_plug(const struct wlr_input_device *input); /* fake_libinput.c */
+bool fake_libinput_sends(const struct wlr_input_device *input);
+const char *fake_board_name(int number);
+extern struct wlr_keyboard fake_board_keys[];
 
 static void pointer_do(struct wlr_pointer *pointer, const char *what, double distance,
 		       double steps) {
@@ -200,18 +226,20 @@ static void pointer_do(struct wlr_pointer *pointer, const char *what, double dis
 		scroll.orientation = WL_POINTER_AXIS_HORIZONTAL_SCROLL;
 	}
 	if (strcmp(what, "plug") == 0) {
-		wlr_pointer_init(pointer, &pointer_impl, "fake mouse");
+		wlr_pointer_init(pointer, &pointer_impl,
+				 pointer == &wheel ? "fake wheel" : "fake mouse");
 		fake_libinput_plug(&pointer->base);
 		wl_signal_emit_mutable(&first_backend->events.new_input, &pointer->base);
 	} else if (strcmp(what, "unplug") == 0) {
 		wlr_pointer_finish(pointer);
-	} else {
+	} else if (fake_libinput_sends(&pointer->base)) {
 		wl_signal_emit_mutable(&pointer->events.axis, &scroll);
 		wl_signal_emit_mutable(&pointer->events.frame, pointer);
 	}
 }
 
-static void keys_do(const char *what, uint32_t layout) {
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the order of the line */
+static void keys_do(const char *what, uint32_t layout, uint32_t locked) {
 	static const struct wlr_keyboard_impl keyboard_impl = {.name = "fake"};
 	if (strcmp(what, "plug") == 0) {
 		wlr_keyboard_init(&keys, &keyboard_impl, "fake keys");
@@ -219,7 +247,25 @@ static void keys_do(const char *what, uint32_t layout) {
 	} else if (strcmp(what, "unplug") == 0) {
 		wlr_keyboard_finish(&keys);
 	} else {
-		wlr_keyboard_notify_modifiers(&keys, 0, 0, 0, layout);
+		wlr_keyboard_notify_modifiers(&keys, 0, 0, locked, layout);
+	}
+}
+
+/* A press and a release of the key A, or a board that comes or goes. */
+static void board_do(const char *what, int number) {
+	static const struct wlr_keyboard_impl keyboard_impl = {.name = "fake"};
+	struct wlr_keyboard *board = &fake_board_keys[number];
+	if (strcmp(what, "plug") == 0) {
+		wlr_keyboard_init(board, &keyboard_impl, fake_board_name(number));
+		wl_signal_emit_mutable(&first_backend->events.new_input, &board->base);
+	} else if (strcmp(what, "unplug") == 0) {
+		wlr_keyboard_finish(board);
+	} else {
+		struct wlr_keyboard_key_event press = {
+		    .time_msec = 10, .keycode = KEY_A, .state = WL_KEYBOARD_KEY_STATE_PRESSED};
+		wlr_keyboard_notify_key(board, &press);
+		press.state = WL_KEYBOARD_KEY_STATE_RELEASED;
+		wlr_keyboard_notify_key(board, &press);
 	}
 }
 
@@ -251,9 +297,13 @@ static void run_line(const char *line) {
 			wl_signal_emit_mutable(&pad.events.ring, &ring);
 		}
 	} else if (strcmp(device, "keys") == 0) {
-		keys_do(what, (uint32_t)a);
+		keys_do(what, (uint32_t)a, (uint32_t)b);
+	} else if (strcmp(device, "board") == 0) {
+		board_do(what, (int)a);
 	} else if (strcmp(device, "mouse") == 0) {
 		pointer_do(&mouse, what, a, b);
+	} else if (strcmp(device, "wheel") == 0) {
+		pointer_do(&wheel, what, a, b);
 	} else if (strcmp(device, "touchpad") == 0) {
 		pointer_do(&touchpad, what, a, b);
 	} else if (strcmp(device, "lid") == 0 || strcmp(device, "tablet_mode") == 0) {
@@ -265,6 +315,10 @@ static void run_line(const char *line) {
 			toggle.switch_state = WLR_SWITCH_STATE_ON;
 		}
 		wl_signal_emit_mutable(&lid.events.toggle, &toggle);
+	} else if (strcmp(device, "power") == 0) {
+		if (write(power_pipe[1], "", 1) != 1) {
+			abort();
+		}
 	} else if (strcmp(device, "session") == 0) {
 		console.active = strcmp(what, "on") == 0;
 		wl_signal_emit_mutable(&console.events.active, NULL);

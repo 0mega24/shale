@@ -219,7 +219,7 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	struct shale_server *server = client->events->server;
 	char *argv[IPC_MAX_ARGV];
 	int argc;
-	struct ipc_response response = {false, NULL};
+	struct ipc_response response = {.ok = false};
 	const char *text = "args must be a list of 1 to 64 texts";
 	if (read_words(yyjson_obj_get(root, "args"), argv, &argc)) {
 		response = shale_ipc_run(server, argc, argv);

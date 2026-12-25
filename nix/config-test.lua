@@ -38,6 +38,9 @@ config({
   ["scratchpad.command.notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
   ["sticky_border_color"] = ""
 })
+input("1d50:615e:ZMK Project Corne:0A1B2C3D", {
+  ["layout"] = "de"
+})
 input("type:touchpad", {
   ["scroll_method"] = "edge",
   ["tap_to_click"] = false
@@ -68,8 +71,12 @@ workspace("2", {
 })
 workspace("1", (each("external", "desk")))
 config_for("desk", "outer_gap", 12)
+bind("XF86AudioPlay", "playerctl play-pause", {
+  ["while_locked"] = true
+})
 bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
+  ["label"] = "Lock",
   ["repeats"] = false
 })
 bind("super+scroll_up", "shalec subspace -f prev")
@@ -79,7 +86,9 @@ end))
 gesture("pinch:2:in", "shalec overview open")
 gesture("swipe:3:left", (function()
 shale.run("subspace", "-f", "next")
-end))
+end), {
+  ["label"] = "Next workspace"
+})
 on("window", (function(new, old)
 if not old then shale.spawn('true') end
 end))
@@ -96,6 +105,11 @@ idle({
   {
     ["action"] = "dim",
     ["timeout_ms"] = 300000
+  },
+  {
+    ["action"] = "off",
+    ["power"] = "battery",
+    ["timeout_ms"] = 600000
   }
 })
 require('extra').setup()

@@ -234,7 +234,10 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 		char combo[sizeof(b->combo)];
 		memcpy(combo, b->combo, sizeof(combo));
 		struct ipc_response response = shale_ipc_run(server, count, words);
-		if (!response.ok) {
+		if (response.wrong_words) {
+			shale_config_report_error(server, "bind('%s'): %s", combo,
+						  response.payload);
+		} else if (!response.ok) {
 			shale_log_error("bind('%s'): %s", combo, response.payload);
 		}
 		free(response.payload);
@@ -273,13 +276,14 @@ void shale_bindings_stop_repeat(struct shale_server *server) {
 static int repeat_timer_cb(void *data) {
 	struct shale_server *server = data;
 	struct shale_binds *binds = &server->binds;
-	if (server->session_locked || binds->repeat_binding == NULL) {
+	if (binds->repeat_binding == NULL ||
+	    (server->session_locked && !binds->repeat_binding->options.while_locked)) {
 		stop_repeat(binds);
 		return 0;
 	}
 	struct shale_binding *b = binds->repeat_binding;
-	int interval = b->repeat_interval_ms >= 0
-			   ? b->repeat_interval_ms
+	int interval = b->options.repeat_interval_ms >= 0
+			   ? b->options.repeat_interval_ms
 			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (interval > 0) {
 		wl_event_source_timer_update(binds->repeat_timer, interval);
@@ -292,11 +296,11 @@ static int repeat_timer_cb(void *data) {
 
 static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 	/* -1 inherits the global value, read when the key fires. */
-	int delay = b->repeat_delay_ms >= 0
-			? b->repeat_delay_ms
+	int delay = b->options.repeat_delay_ms >= 0
+			? b->options.repeat_delay_ms
 			: shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
-	int interval = b->repeat_interval_ms >= 0
-			   ? b->repeat_interval_ms
+	int interval = b->options.repeat_interval_ms >= 0
+			   ? b->options.repeat_interval_ms
 			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
 		stop_repeat(&server->binds);
@@ -436,8 +440,7 @@ static bool bindings_add(struct shale_server *server, const char *combo, char **
 		snprintf(b->command_argv[i], sizeof(b->command_argv[i]), "%s", argv[i]);
 	}
 	b->from_lua = from_lua;
-	b->repeat_delay_ms = -1;
-	b->repeat_interval_ms = -1;
+	b->options = SHALE_BIND_OPTIONS_NONE;
 
 	wl_list_insert(server->binds.bindings.prev, &b->link);
 	return true;
@@ -448,6 +451,15 @@ bool shale_binding_check(const char *combo, char *err, size_t errlen) {
 	bool ok = parse_combo(combo, b, err, errlen);
 	free(b);
 	return ok;
+}
+
+bool shale_binding_can_run_locked(const char *combo) {
+	char err[256];
+	struct shale_binding *b = shale_xcalloc(1, sizeof(*b));
+	bool can = parse_combo(combo, b, err, sizeof(err)) && b->chord_count == 1 &&
+		   !shale_trigger_is_other(b->chords[0].keysym);
+	free(b);
+	return can;
 }
 
 bool shale_bindings_add(struct shale_server *server, const char *combo, char **argv, int argc,
@@ -539,11 +551,19 @@ char *shale_bindings_list(struct shale_server *server) {
 		json_escape_append(&sb, b->combo);
 		sb_append(&sb, ",\"command\":");
 		json_escape_append(&sb, command);
-		if (b->repeat_delay_ms >= 0) {
-			sb_appendf(&sb, ",\"repeat_delay_ms\":%d", b->repeat_delay_ms);
+		if (b->options.label[0] != '\0') {
+			sb_append(&sb, ",\"label\":");
+			json_escape_append(&sb, b->options.label);
 		}
-		if (b->repeat_interval_ms >= 0) {
-			sb_appendf(&sb, ",\"repeat_interval_ms\":%d", b->repeat_interval_ms);
+		if (b->options.while_locked) {
+			sb_append(&sb, ",\"while_locked\":true");
+		}
+		if (b->options.repeat_delay_ms >= 0) {
+			sb_appendf(&sb, ",\"repeat_delay_ms\":%d", b->options.repeat_delay_ms);
+		}
+		if (b->options.repeat_interval_ms >= 0) {
+			sb_appendf(&sb, ",\"repeat_interval_ms\":%d",
+				   b->options.repeat_interval_ms);
 		}
 		sb_append(&sb, "}");
 	}
@@ -775,13 +795,36 @@ static bool continue_chain(struct shale_server *server, const struct chord_key *
 	return true;
 }
 
+/* Under a lock: one key of a bind that says so, and never a chain or a table. */
+static bool run_while_locked(struct shale_server *server, const struct chord_key *key,
+			     bool *out_replay) {
+	struct shale_binding *b;
+	wl_list_for_each(b, &server->binds.bindings, link) {
+		if (b->options.while_locked &&
+		    chord_matches(&b->chords[0], key->modifiers, key->released, key->keysym)) {
+			take_last_key(server, b, key->released, out_replay);
+			run_command(server, b);
+			return true;
+		}
+	}
+	wl_list_for_each(b, &server->binds.bindings, link) {
+		if (b->options.while_locked &&
+		    press_of_release_chord(&b->chords[0], key->modifiers, key->released,
+					   key->keysym, out_replay)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay) {
 	struct shale_binds *binds = &server->binds;
+	const struct chord_key key = {modifiers, keysym, released};
 	*out_replay = false;
 	if (server->session_locked) {
-		shale_bindings_cancel(server);
-		return false;
+		reset_chain(binds);
+		return run_while_locked(server, &key, out_replay);
 	}
 	if (released) {
 		bool had_repeat = binds->repeat_binding != NULL;
@@ -790,7 +833,6 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			return true;
 		}
 	}
-	const struct chord_key key = {modifiers, keysym, released};
 	return binds->depth == 0 ? start_chain(server, &key, out_replay)
 				 : continue_chain(server, &key, out_replay);
 }

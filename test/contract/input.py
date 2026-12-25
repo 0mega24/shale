@@ -1461,6 +1461,15 @@ def gestures():
             ran.append(b'end')
             stage.wait(lambda: len(stage.bound) >= len(ran), f'the end of: {what}')
             assert stage.bound == ran, f'{what}: {stage.bound}, not {ran}'
+        # A gesture or a button can turn the monitors off: its end does not wake them, and the next input does.
+        stage.ipc('config', 'idle.power_fade_ms', '0')
+        for bind, begin, end in (('swipe:3:up', 'fake swipe begin; fake swipe update 0 -100', 'fake swipe update 0 -10; fake swipe end'),
+                                 ('button_side', 'press 275', 'release 275')):
+            stage.ipc('wm', '--bind', bind, '--', 'shalec', 'monitor', 'all', '--awake', 'false')
+            for steps, lit in (begin, False), (end, False), ('to a 40 40; to a 30 30', True):
+                stage.do(steps)
+                assert [m['awake'] for m in stage.state().monitors.values()] == [lit] * len(stage.state().monitors), (bind, steps)
+            stage.ipc('wm', '--unbind', bind)
         # A name that is none is an error of the config, and the others stay.
         for bad in ('swipe:2:left', 'swipe:3:in', 'pinch:3:left', 'hold:3', 'F11'):
             (stage.path/'config/shale/init.lua').write_text(f'gesture("{bad}", "true")\ngesture("swipe:4:up", "true")')

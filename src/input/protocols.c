@@ -39,7 +39,7 @@ struct shale_protocols {
 	struct wl_listener ring;
 	struct wlr_relative_pointer_manager_v1 *relative_manager;
 	struct wl_list inhibitors;
-	bool idle_inhibited;
+	bool idle_inhibited, held_by_command;
 	struct wl_listener new_inhibitor;
 	struct wl_listener primary_selection;
 	struct wlr_xdg_wm_dialog_v1 *dialog_manager;
@@ -128,7 +128,7 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 	if (p == NULL) {
 		return false;
 	}
-	bool inhibited = false, was = p->idle_inhibited;
+	bool inhibited = p->held_by_command && !server->session_locked, was = p->idle_inhibited;
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		inhibited = inhibited || shale_protocols_keeps_awake(toplevel);
@@ -141,12 +141,25 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 	if (p->idle_inhibited != inhibited) {
 		shale_log_debug("idle inhibition: %s", inhibited ? "active" : "inactive");
 		p->idle_inhibited = inhibited;
+		shale_events_changed(server, SHALE_EVENTS_SESSION);
 		wlr_idle_notifier_v1_set_inhibited(server->idle_notifier, inhibited);
 		/* Inhibition cancels dim/idle stages. Releasing starts a fresh
 		 * timeout instead of immediately executing overdue stages. */
 		shale_idle_notify_activity(server);
 	}
 	return inhibited != was;
+}
+
+void shale_protocols_hold_awake(struct shale_server *server, bool hold) {
+	if (server->protocols != NULL && server->protocols->held_by_command != hold) {
+		server->protocols->held_by_command = hold;
+		shale_events_changed(server, SHALE_EVENTS_SESSION);
+		shale_protocols_update_idle(server);
+	}
+}
+
+bool shale_protocols_held_by_command(struct shale_server *server) {
+	return server->protocols != NULL && server->protocols->held_by_command;
 }
 
 bool shale_protocols_idle_inhibited(struct shale_server *server) {
@@ -201,7 +214,7 @@ static void power_mode(struct wl_listener *listener, void *data) {
 	/* DPMS preserves workspace ownership and fades before disabling. */
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output == event->output) {
-			output->idle_power_off = false;
+			output->sleeps_until_input = false;
 			shale_output_set_power(output, event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
 			break;
 		}
@@ -254,6 +267,22 @@ static void primary_selection(struct wl_listener *listener, void *data) {
 	if (!p->server->session_locked) {
 		wlr_seat_set_primary_selection(p->server->seat, event->source, event->serial);
 	}
+}
+
+bool shale_protocols_is_virtual(struct shale_server *server, struct wlr_input_device *device) {
+	if (device->type == WLR_INPUT_DEVICE_KEYBOARD) {
+		return wlr_input_device_get_virtual_keyboard(device) != NULL;
+	}
+	const struct wlr_virtual_pointer_v1 *pointer;
+	if (server->protocols != NULL) {
+		wl_list_for_each(
+		    pointer, &server->protocols->virtual_pointer_manager->virtual_pointers, link) {
+			if (&pointer->pointer.base == device) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 static void new_virtual_pointer(struct wl_listener *listener, void *data) {

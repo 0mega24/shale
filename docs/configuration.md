@@ -17,7 +17,7 @@ A setting can be for everything or for a part. The first one that exists counts:
 
 ```text
 workspace -> monitor -> global
-name of an input device -> its type -> global
+identity of an input device -> its name -> its type -> global
 ```
 
 `config()` sets the global value and `config_for()` one for a monitor or a workspace, also for a monitor that is
@@ -177,22 +177,22 @@ the connector of a monitor that is not there. `shale.monitors()` returns an empt
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](lua.md#functions). [`;`, `:`, `@` and `~`](ipc.md#wm--shale-itself) make chains, tables, a bind on the release and a key that the window gets too. A repeat option that is left out is that of `bindings.repeat_*`; `repeats=false` or `repeat_delay_ms=0` turns the repeat of this bind off. An option that is negative, no whole number or unknown is skipped, and the key still works. |
-| `gesture` | `gesture(name, shell_command or function)` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
-| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `thumbnail`, the `focus`, the `stack`, the `session`, the `overview` or `pick_place`: [hooks](lua.md#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
+| `bind` | `bind(combo, shell_command or function[, {label="...", while_locked=true, repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](lua.md#functions). [`;`, `:`, `@` and `~`](ipc.md#wm--shale-itself) make chains, tables, a bind on the release and a key that the window gets too. [`while_locked=true`](ipc.md#a-bind-that-works-under-the-lock) lets it run while the session is locked. A repeat option that is left out is that of `bindings.repeat_*`; `repeats=false` or `repeat_delay_ms=0` turns the repeat of this bind off. An option that is negative, no whole number or unknown is skipped, and the key still works. |
+| `gesture` | `gesture(name, shell_command or function[, {label="..."}])` | Runs once for a [touchpad gesture](ipc.md): `swipe:3:left` (or `right`, `up`, `down`; 3 to 5 fingers) or `pinch:2:in` (or `out`; 2 to 5 fingers). |
+| `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `monitor`, `workspace`, `subspace`, `window`, `card` or `thumbnail`, the `focus`, the `stack`, the `session`, a `device`, the `overview` or `pick_place`: [hooks](lua.md#hooks). `on("exit", function() ... end)` calls it once, when shale ends. |
 | `command` | `command(name, function(args) ... end)` | Names a function for `shalec lua NAME ARGS...`: [commands](lua.md#commands). |
 | `layout` | `layout(name, function(area, windows) ... return boxes end)` | Names a function that gives the tiled windows their boxes: [layouts](lua.md#layouts). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](lua.md#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a [rule](windows.md#rules) for windows, bars and menus. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets [settings](settings.md) for all of shale. A value is a text, a number or a boolean. |
 | `config_for` | `config_for(scope, key, value)` | Sets a value for a monitor, a workspace or an EDID identity. Names are those after the `monitor` calls of the same load: the old name of a renamed monitor is an error. |
-| `input` | `input(device, {option=value, ...})` | Sets `input.*` settings, without the `input.` in the name, for one [input device](settings.md#keyboard-and-input-devices): its name, or `type:` and its type. |
+| `input` | `input(device, {option=value, ...})` | Sets `input.*` settings, without the `input.` in the name, for one [input device](settings.md#keyboard-and-input-devices): its identity, its name, or `type:` and its type. A keyboard can have its own `layout`, `variant`, `options`, `model` and `rules` too. |
 | `animation` | `animation(name, definition)` | Makes or changes an [animation](lua.md#animations). |
 | `monitor` | `monitor(identity, options)` | The [settings of a monitor](monitors.md#the-settings-of-a-monitor), by its identity. |
 | `workspace` | `workspace(name, {monitor, ...}, ...)` | Declares a workspace and the monitors for each of its subspaces: [workspaces](monitors.md#workspaces-and-monitors). |
 | `each` | `each("external"[, monitor, ...])` | In place of a list of monitors in `workspace()`: one subspace for each external monitor that no line names. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Shell commands that run once after startup. A reload runs those that are new in the file. |
-| `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | What happens after a time without input, in place of the last list. `dim` dims the monitors, `off` lets them sleep until the next input, and any other text is a shell command. |
+| `idle` | `idle({{timeout_ms=N, action=STRING[, power="battery"]}, ...})` | What happens after a time without input, in place of the last list. `dim` dims the monitors, `off` lets them sleep until the next input, and any other text is a shell command. A stage with `power="battery"` or `power="plugged_in"` counts only on that power. When the power changes while nobody is there, the time of the stages that are left starts again. |
 | `shale.monitors` | `shale.monitors()` | The identities of the monitors that are plugged in, as a list. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](lua.md#functions). |
 | `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `stack`, `session`, `overview` and `pick_place`. The last two are `nil` while there is none. They are as at the end of the last change, so without what the running function did. Only in a function. |
@@ -209,7 +209,7 @@ config error that names the line and skips the item; no value is cut. The
 | `rule` options, joined as `key=value key=value ...` | 511 |
 | `autostart` command | 511 |
 | `config` key, `config_for` scope | 127 |
-| `input` device and option, together | 113 |
+| `input` device and option, together | 238 |
 | `monitor` identity, a monitor in `workspace` | 255 |
 | animation `curve` | 127 |
 | `monitor` `name` and `mode` | 63 |

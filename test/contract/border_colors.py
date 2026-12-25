@@ -420,7 +420,7 @@ def turn(stage, battery=False):
         return new[0] - old[0], new[1] - old[1], time.monotonic() - start, wakeups
 
     def turns(want, what, first=False):
-        end = time.monotonic() + 20  # shale looks for the battery every 10 s
+        end = time.monotonic() + 9
         while time.monotonic() < end:
             count, pixels, seconds, wakeups = frames()
             if first and pixels > count * ring_size:  # some of these frames are of the change itself
@@ -436,6 +436,7 @@ def turn(stage, battery=False):
         stage.do('ipc config border.turn_ms 2000')
         for status in 'Charging', 'Discharging', 'Full':
             stage.battery(status)
+            stage.fake('power changed')
             turns(status != 'Discharging', status)
         return wrong
     turns(False, 'a gradient that stands still')

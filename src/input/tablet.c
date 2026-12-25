@@ -179,7 +179,10 @@ static void become_pointer(struct shale_tablet_tool *t) {
 static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct shale_dpoint pos) {
 	double x = pos.x, y = pos.y;
 	struct shale_server *s = t->server;
-	const char *name = shale_config_get(s, "input.tablet_monitor");
+	const char *name = shale_input_monitor(s, &t->tablet->wlr_tablet->base);
+	if (name[0] == '\0') {
+		name = shale_config_get(s, "input.tablet_monitor");
+	}
 	struct wlr_output *mapped = NULL;
 	shale_for_each_monitor(m, s) {
 		const struct shale_output *output = shale_monitor_output(s, m);

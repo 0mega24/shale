@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -13,7 +14,7 @@ from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 CONFIG = '''config("bindings.chain_timeout_ms", 600000)
-bind("super+w;h", "true left")
+bind("super+w;h", "true left", {label = "To the \\"left\\""})
 bind("super+w;@l", "true right")
 bind("super+w;r;s", "true small")
 bind("super+w;r;b", "true big")
@@ -22,9 +23,12 @@ bind("super+m:x", "true again")
 KEYS = {'escape': 1, 'w': 17, 'r': 19, 's': 31, 'h': 35, 'shift': 42, 'x': 45, 'm': 50}
 
 
+LABELS = {'true left': 'To the "left"'}  # the others have none
+
+
 def next_keys(*keys):
     """A command as in `wm --binds`: a string of the config runs in a shell."""
-    return [{'key': key, 'command': command and f'/bin/sh -c {command}'} for key, command in keys]
+    return [{'key': key, 'command': command and f'/bin/sh -c {command}', 'label': LABELS.get(command)} for key, command in keys]
 
 
 FIRST = {'keys': ['super+w'], 'next': next_keys(('h', 'true left'), ('@l', 'true right'), ('r', None))}
@@ -39,8 +43,8 @@ CHORDS = [
     ('super+m', TABLE), ('shift', TABLE), ('x', TABLE), ('shift', TABLE), ('escape', None),
     # A bind that goes ends the chord that could still reach it: its memory is gone.
     ('super+w', FIRST), ('wm --unbind super+w;h', None),
-    ('super+w', {**FIRST, 'next': FIRST['next'][1:]}), ('wm --bind super+w;@l -- true new', None),
-    ('super+w', {**FIRST, 'next': [*next_keys(('r', None)), {'key': '@l', 'command': 'true new'}]}), ('config bindings.chain_timeout_ms 1', ...),
+    ('super+w', {**FIRST, 'next': FIRST['next'][1:]}), ('wm --bind super+w;@l --label New -- true new', None),
+    ('super+w', {**FIRST, 'next': [*next_keys(('r', None)), {'key': '@l', 'command': 'true new', 'label': 'New'}]}), ('config bindings.chain_timeout_ms 1', ...),
     ('shift', None), ('super+w', None),  # the timeout ends it, and Shift starts the time again
 ]
 
@@ -66,7 +70,8 @@ def main():
             session.wait(lambda: stream.session[key] == want, lambda: f'{key} to be {want}, not {stream.session[key]}')
 
         assert stream.session == {'locked': False, 'lock_program': 'none', 'xwayland_hangs': 0, 'idle': None, 'chain': None,
-                                  'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
+                                  'held_awake': False, 'stay_awake': False, 'keyboard': None,
+                                  'lid_closed': False, 'tablet_mode': False, 'on_battery': False, 'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
         for number, (step, want) in enumerate(CHORDS):
             if step.split('+')[-1] in KEYS:
                 press(session, step)
@@ -136,6 +141,44 @@ def main():
         session.wait(lambda: not any(m['awake'] for m in session.state().monitors.values()), 'the monitor to be off')
         stream.catch_up()
         assert [s['primary'] for s in stream.monitors.values()] == [True], stream.monitors
+        press(session, 'x')
+        held(session, stream, init, good)
+
+
+def held(session, stream, init, good):
+    """The command holds the session awake as a window does, also over a reload, and not under a lock."""
+    def told():
+        session.ipc('query', '-T')
+        stream.catch_up()
+        return stream.session['held_awake'], stream.session['stay_awake']
+
+    def load(text):
+        init.write_text(good + text)
+        loads = stream.session['config']['loads']
+        session.signal(signal.SIGUSR1)
+        session.wait(lambda: stream.session['config']['loads'] == loads + 1, 'the reload')
+
+    load('')
+    window = session.client()
+    window('open', 'a')
+    window('inhibit', 'a')
+    session.wait(lambda: told() == (True, False), 'the window to hold it')
+    window('close', 'a')
+    session.wait(lambda: told() == (False, False), 'the window to let it go')
+    for value, want in ('toggle', True), ('on', True), ('toggle', False), ('off', False), ('on', True):
+        session.ipc('wm', '--stay-awake', value)
+        assert told() == (want, want), (value, stream.session)
+    load('idle{{timeout_ms = 1, action = "dim"}}\n')
+    time.sleep(0.1)
+    assert told() == (True, True) and stream.session['idle'] is None, stream.session
+    locker = session.client()
+    locker('lock')
+    session.wait(lambda: locker.take('locked'), 'the lock')
+    session.wait(lambda: told() == (False, True) and stream.session['idle'] == 'dim', 'the idle time to go on under the lock')
+    locker('unlock')
+    session.wait(lambda: told() == (True, True) and stream.session['idle'] is None, 'the hold after the lock')
+    session.ipc('wm', '--stay-awake', 'off')
+    session.wait(lambda: told() == (False, False) and stream.session['idle'] == 'dim', 'the idle time after the hold')
 
 
 main()

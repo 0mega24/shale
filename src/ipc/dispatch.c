@@ -10,7 +10,9 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){true, payload}; }
+static struct ipc_response resp_ok(char *payload) {
+	return (struct ipc_response){.ok = true, .payload = payload};
+}
 
 static struct ipc_response resp_err(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -20,7 +22,13 @@ static struct ipc_response resp_err(const char *fmt, ...) {
 	va_start(ap, fmt);
 	vsnprintf(buf, 256, fmt, ap);
 	va_end(ap);
-	return (struct ipc_response){false, buf};
+	return (struct ipc_response){.payload = buf};
+}
+
+/* The error of a command that can never work, as in a bind with a typing mistake. */
+static struct ipc_response wrong_words(struct ipc_response error) {
+	error.wrong_words = true;
+	return error;
 }
 
 static struct ipc_response exec_node(struct shale_server *server,
@@ -194,7 +202,8 @@ static struct ipc_response collect_output_config(struct monitor_run *run) {
 			break;
 		case MACT_PRIMARY:
 		case MACT_MIRROR:
-			break; /* apply_mirror_and_primary does these */
+		case MACT_AWAKE:
+			break; /* the next steps do these */
 		default:
 			run->acts_on_monitor = true;
 			break;
@@ -273,6 +282,43 @@ static struct ipc_response apply_mirror_and_primary(struct monitor_run *run) {
 	return resp_ok(NULL);
 }
 
+/* Off until the next input, or on. */
+static struct ipc_response set_awake(struct shale_output *output, bool awake) {
+	if (output == NULL) {
+		return resp_err("no such monitor");
+	}
+	if (!shale_output_in_use(output)) {
+		return resp_err("%s is not enabled", output->wlr_output->name);
+	}
+	if (awake) {
+		shale_output_set_power(output, true);
+	} else {
+		shale_output_sleep(output);
+	}
+	/* Also when it was off already, by a power client. */
+	output->sleeps_until_input = !awake;
+	return resp_ok(NULL);
+}
+
+/* shalec monitor all */
+static struct ipc_response act_on_all_monitors(struct shale_server *server,
+					       const struct ipc_action_command *cmd) {
+	for (int i = 0; i < cmd->action_count; i++) {
+		if (cmd->actions[i].kind != MACT_AWAKE) {
+			return wrong_words(resp_err("'all' goes only with --awake"));
+		}
+	}
+	for (int i = 0; i < cmd->action_count; i++) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (shale_output_in_use(output)) {
+				set_awake(output, cmd->actions[i].ivalue != 0);
+			}
+		}
+	}
+	return resp_ok(NULL);
+}
+
 static struct ipc_response act_on_monitor(struct monitor_run *run) {
 	if (run->m == 0 && run->acts_on_monitor) {
 		return resp_err("no such monitor");
@@ -312,6 +358,13 @@ static struct ipc_response act_on_monitor(struct monitor_run *run) {
 			}
 			break;
 		}
+		case MACT_AWAKE: {
+			struct ipc_response answer = set_awake(run->output, act->ivalue != 0);
+			if (!answer.ok) {
+				return answer;
+			}
+			break;
+		}
 		case MACT_MODE:
 		case MACT_SCALE:
 		case MACT_POS:
@@ -330,10 +383,15 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_action_command *cmd) {
 	static struct ipc_response (*const steps[])(struct monitor_run *) = {
 	    collect_output_config, configure_output, apply_mirror_and_primary, act_on_monitor};
+	struct shale_output *output = ipc_selector_resolve_output(server, &cmd->target);
+	if (output == NULL && cmd->target.ref == SEL_NAME && cmd->target.parents == 0 &&
+	    strcmp(cmd->target.name, "all") == 0) {
+		return act_on_all_monitors(server, cmd);
+	}
 	struct monitor_run run = {
 	    .server = server,
 	    .cmd = cmd,
-	    .output = ipc_selector_resolve_output(server, &cmd->target),
+	    .output = output,
 	    .m = ipc_selector_resolve_monitor(server, &cmd->target),
 	};
 	struct ipc_response answer = resp_ok(NULL);
@@ -474,13 +532,17 @@ static struct ipc_response exec_config_device(struct shale_server *server,
 		value = cmd->value;
 	}
 	if (!shale_config_check((struct shale_config_kv){key, value}, err, sizeof(err))) {
-		return resp_err("%s", err);
+		return wrong_words(resp_err("%s", err));
 	}
 	if (cmd->has_value) {
-		shale_config_set(server, key, value);
+		if (!shale_config_set(server, key, value)) {
+			return resp_err("the keyboard settings of '%s' make no keymap (%s '%s')",
+					cmd->device, strrchr(key, '.') + 1, value);
+		}
 		return resp_ok(NULL);
 	}
-	struct shale_config_device device = {cmd->device, shale_input_type_of(server, cmd->device)};
+	const struct shale_config_device device =
+	    shale_input_find_config_device(server, cmd->device);
 	return resp_ok(strdup(shale_config_get_for_device(server, device, cmd->key)));
 }
 
@@ -527,17 +589,18 @@ static struct ipc_response set_config(struct shale_server *server,
 				: "",
 		 cmd->key);
 	if (!shale_config_check((struct shale_config_kv){key, cmd->value}, err, sizeof(err))) {
-		return resp_err("%s", err);
+		return wrong_words(resp_err("%s", err));
 	}
 	int built_in;
 	if (strcmp(cmd->key, "layout.default") == 0 &&
 	    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
 	    !shale_lua_has_layout(server, cmd->value)) {
-		return resp_err("no layout '%s'%s", cmd->value, ipc_renamed("layout", cmd->value));
+		return wrong_words(
+		    resp_err("no layout '%s'%s", cmd->value, ipc_renamed("layout", cmd->value)));
 	}
 	if (shale_config_is_animation(cmd->key) && !has_animation(server, cmd->value)) {
-		return resp_err("no animation '%s'%s", cmd->value,
-				ipc_renamed("animation", cmd->value));
+		return wrong_words(resp_err("no animation '%s'%s", cmd->value,
+					    ipc_renamed("animation", cmd->value)));
 	}
 	if (cmd->has_scope) {
 		return set_scoped_config(server, cmd, scope);
@@ -581,7 +644,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 		value = shale_config_get(server, cmd->key);
 	}
 	return value != NULL ? resp_ok(strdup(value))
-			     : resp_err("unknown config key '%s'", cmd->key);
+			     : wrong_words(resp_err("unknown config key '%s'", cmd->key));
 }
 
 static struct ipc_response exec_wm(struct shale_server *server, const struct ipc_wm_command *cmd) {
@@ -594,14 +657,17 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 		for (int i = 0; i < cmd->command_argc; i++) {
 			argv[i] = (char *)cmd->command_argv[i];
 		}
+		if (cmd->options.while_locked && !shale_binding_can_run_locked(cmd->combo)) {
+			return resp_err("--while-locked is for one key with its modifiers, not for "
+					"'%s'",
+					cmd->combo);
+		}
 		char bind_err[256];
 		if (!shale_bindings_add(server, cmd->combo, argv, cmd->command_argc, bind_err,
 					sizeof(bind_err))) {
 			return resp_err("%s", bind_err);
 		}
-		struct shale_binding *added = shale_bindings_find(server, cmd->combo);
-		added->repeat_delay_ms = cmd->repeat_delay_ms;
-		added->repeat_interval_ms = cmd->repeat_interval_ms;
+		shale_bindings_find(server, cmd->combo)->options = cmd->options;
 		return resp_ok(NULL);
 	}
 	case WM_UNBIND:
@@ -611,6 +677,17 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 		return resp_ok(NULL);
 	case WM_BINDS:
 		return resp_ok(shale_bindings_list(server));
+	case WM_KEYBOARD_LAYOUT: {
+		char err[1024];
+		return shale_keyboard_choose_layout(server, cmd->arg, err, sizeof(err))
+			   ? resp_ok(NULL)
+			   : resp_err("%s", err);
+	}
+	case WM_STAY_AWAKE:
+		shale_protocols_hold_awake(server, cmd->value == 2
+						       ? !shale_protocols_held_by_command(server)
+						       : cmd->value == 1);
+		return resp_ok(NULL);
 	}
 	return resp_err("unknown wm verb");
 }
@@ -732,7 +809,7 @@ struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **
 	struct ipc_command command;
 	char error[256];
 	if (!ipc_parse(argc, argv, &command, error, sizeof(error))) {
-		return resp_err("%s", error);
+		return wrong_words(resp_err("%s", error));
 	}
 	return ipc_exec(server, &command);
 }

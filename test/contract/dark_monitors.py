@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Failed, Session  # noqa: E402
+from session import Failed, Keyboard, Session  # noqa: E402
 from stream import Stream  # noqa: E402
 from wire import Wire  # noqa: E402
 
@@ -166,4 +166,53 @@ def main():
         wake(LEFT)
 
 
+def by_command():
+    """A key turns the monitors off now, and the next input wakes them. The end of the same key press does not."""
+    key, other, shift = 67, 68, 42
+    config = CONFIG.format(scale=1, idle=600000, more='') + '''
+bind("F9", "shalec monitor all --awake false")
+bind("F10", "shalec monitor HEADLESS-1 --awake false")
+'''
+    with Session(config, WLR_HEADLESS_OUTPUTS='3') as session:
+        press, client = Keyboard(session), session.client()
+        session.ipc('monitor', 'HEADLESS-3', '--enabled', 'false')
+
+        def lit():
+            return sorted(m['connector'] for m in session.state().monitors.values() if m['awake'])
+
+        def refused(why, *args):
+            try:
+                session.ipc('monitor', *args)
+            except Failed as error:
+                assert why in str(error), error
+            else:
+                raise AssertionError(f'{args} is not refused')
+        # A window that keeps the session awake keeps no monitor lit against a command, and stops with its monitor.
+        client('open', 'film')
+        client('inhibit', 'film')
+        for down, dark in (key, [LEFT, RIGHT]), (other, [LEFT]):
+            press(f'key {down} 1')
+            assert lit() == sorted({LEFT, RIGHT} - {*dark}), lit()
+            press(f'key {down} 0')
+            assert lit() == sorted({LEFT, RIGHT} - {*dark}), 'the release of the key wakes the monitors'
+            press(f'key {shift} 1')
+            assert lit() == [LEFT, RIGHT], 'a key does not wake the monitors'
+            press(f'key {shift} 0')
+        session.ipc('monitor', 'all', '--awake', 'false')
+        client('open', 'later')  # a program is no input
+        assert lit() == [], lit()
+        session.ipc('monitor', RIGHT, '--awake', 'true')
+        assert lit() == [RIGHT], lit()
+        session.ipc('monitor', '--awake', 'false')
+        session.ipc('monitor', 'all', '--awake', 'true')
+        assert lit() == [LEFT, RIGHT], lit()
+        refused('--awake requires true or false', 'all', '--awake', 'off')
+        refused("'all' goes only with --awake", 'all', '--scale', '2')
+        refused("'all' goes only with --awake", 'all', '--awake', 'false', '--focus')
+        refused('HEADLESS-3 is not enabled', 'HEADLESS-3', '--awake', 'true')
+        refused('no such monitor', 'nothing', '--awake', 'true')
+        press.close()
+
+
 main()
+by_command()

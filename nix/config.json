@@ -411,10 +411,22 @@
    "help": "The touchpad does nothing while you type"
   },
   {
+   "key": "input.disable_with_mouse",
+   "type": "bool",
+   "default": "false",
+   "help": "The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option"
+  },
+  {
    "key": "input.drag_lock",
    "type": "bool",
    "default": "",
    "help": "A drag that began with a tap goes on for a moment after the finger lifts"
+  },
+  {
+   "key": "input.enabled",
+   "type": "bool",
+   "default": "true",
+   "help": "A mouse, a touchpad, a touch screen or a tablet works"
   },
   {
    "key": "input.left_handed",
@@ -427,6 +439,12 @@
    "type": "bool",
    "default": "",
    "help": "The left and the right button together are the middle button"
+  },
+  {
+   "key": "input.monitor",
+   "type": "string",
+   "default": "",
+   "help": "The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet"
   },
   {
    "key": "input.natural_scroll",

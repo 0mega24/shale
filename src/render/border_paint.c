@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The colors of a window border: what the settings and the rules say, the fade from one paint to
  * the next, also of the dimming, and the gradient of the focused window that turns. */
-#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +10,6 @@
 #include "shale.h"
 
 #define TURN_STEP_MS 34 /* less than 30 steps in a second */
-#define BATTERY_CHECK_MS 10000
 
 static const char *const color_keys[SHALE_BORDER_COLORS] = {
     [SHALE_BORDER_FOCUSED] = "focused_border_color",
@@ -238,52 +236,7 @@ void shale_paint_apply_opacity(struct fx_paint *paint, double opacity) {
 }
 
 /* --- the gradient that turns */
-static void read_word(const char *folder, const char *supply, const char *file, char word[32]) {
-	char path[512];
-	snprintf(path, sizeof(path), "%s/%s/%s", folder, supply, file);
-	word[0] = '\0';
-	FILE *stream = fopen(path, "re");
-	if (stream != NULL) {
-		if (fscanf(stream, "%31s", word) != 1) {
-			word[0] = '\0';
-		}
-		fclose(stream);
-	}
-}
-
-/* The battery of a mouse has the scope Device. */
-static bool battery_drains(void) {
-	const char *folder = getenv("SHALE_POWER_SUPPLY_DIR");
-	folder = folder != NULL ? folder : "/sys/class/power_supply";
-	DIR *supplies = opendir(folder);
-	bool drains = false;
-	for (struct dirent *entry; supplies != NULL && !drains && (entry = readdir(supplies));) {
-		char type[32], scope[32], status[32];
-		read_word(folder, entry->d_name, "type", type);
-		if (strcmp(type, "Battery") == 0) {
-			read_word(folder, entry->d_name, "scope", scope);
-			read_word(folder, entry->d_name, "status", status);
-			drains = strcmp(scope, "Device") != 0 && strcmp(status, "Discharging") == 0;
-		}
-	}
-	if (supplies != NULL) {
-		closedir(supplies);
-	}
-	return drains;
-}
-
-/* shortcut: a look at the files every 10 s, only while a border could turn. The events of udev tell
- * it at once, when something else needs them too. */
-static bool on_battery(struct shale_border_turn *turn, uint32_t now) {
-	if (!turn->battery_known || now - turn->battery_ms >= BATTERY_CHECK_MS) {
-		turn->battery = battery_drains();
-		turn->battery_known = true;
-		turn->battery_ms = now;
-	}
-	return turn->battery;
-}
-
-/* The window whose border turns now, but for the battery, or NULL. duration: of one turn. */
+/* The window whose border turns now, or NULL. duration: of one turn. */
 static struct shale_toplevel *find_turning(struct shale_server *server, int *duration) {
 	struct shale_toplevel *toplevel = server->focused_toplevel;
 	if (toplevel == NULL || toplevel->border_paint.to.count < 2 ||
@@ -292,8 +245,8 @@ static struct shale_toplevel *find_turning(struct shale_server *server, int *dur
 	}
 	*duration = shale_config_get_int_for_subspace(
 	    server, shale_toplevel_config_subspace(toplevel), "border.turn_ms", 0);
-	bool rests = *duration <= 0 || server->session_locked || server->idle.current_stage >= 0 ||
-		     server->overview.active ||
+	bool rests = *duration <= 0 || server->battery.in_use || server->session_locked ||
+		     server->idle.current_stage >= 0 || server->overview.active ||
 		     (server->session != NULL && !server->session->active);
 	return rests || !fx_rect_is_seen(toplevel->border[0]) ? NULL : toplevel;
 }
@@ -308,10 +261,6 @@ static int turn_step(void *data) {
 		return 0;
 	}
 	uint32_t now = shale_now_msec();
-	if (on_battery(turn, now)) {
-		wl_event_source_timer_update(turn->timer, BATTERY_CHECK_MS);
-		return 0;
-	}
 	struct shale_border_paint *state = &toplevel->border_paint;
 	/* It goes on where it stopped. */
 	int elapsed = clamp_int((int)(now - turn->last_ms), 0, 3 * TURN_STEP_MS);

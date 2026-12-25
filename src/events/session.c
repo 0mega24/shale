@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <xkbcommon/xkbcommon.h>
 #include <yyjson.h>
 
 #include "events.h"
@@ -60,13 +61,37 @@ yyjson_mut_val *shale_chain_value(yyjson_mut_doc *doc, struct shale_server *serv
 		yyjson_mut_obj_add_val(doc, entry, "key", chord_text(doc, b, depth));
 		if (!last) {
 			yyjson_mut_obj_add_null(doc, entry, "command");
+			yyjson_mut_obj_add_null(doc, entry, "label");
 			continue;
 		}
 		char command[SHALE_BINDING_COMMAND_SIZE];
 		shale_binding_command_text(b, command);
 		yyjson_mut_obj_add_val(doc, entry, "command", shale_text_value(doc, command));
+		yyjson_mut_obj_add_val(doc, entry, "label",
+				       b->options.label[0] != '\0'
+					   ? shale_text_value(doc, b->options.label)
+					   : yyjson_mut_null(doc));
 	}
 	return chord;
+}
+
+yyjson_mut_val *shale_keyboard_value(yyjson_mut_doc *doc, struct shale_server *server,
+				     const struct shale_keyboard_shown *shown) {
+	struct xkb_keymap *keymap = shale_keyboard_shown_keymap(server);
+	if (shown->keymap == 0 || keymap == NULL) {
+		return yyjson_mut_null(doc);
+	}
+	yyjson_mut_val *keyboard = yyjson_mut_obj(doc);
+	const char *name = xkb_keymap_layout_get_name(keymap, shown->layout);
+	yyjson_mut_obj_add_val(doc, keyboard, "layout", shale_text_value(doc, name ? name : ""));
+	yyjson_mut_val *layouts = yyjson_mut_obj_add_arr(doc, keyboard, "layouts");
+	for (xkb_layout_index_t i = 0; i < xkb_keymap_num_layouts(keymap); i++) {
+		name = xkb_keymap_layout_get_name(keymap, i);
+		yyjson_mut_arr_append(layouts, shale_text_value(doc, name ? name : ""));
+	}
+	yyjson_mut_obj_add_bool(doc, keyboard, "capslock", shown->capslock != 0);
+	yyjson_mut_obj_add_bool(doc, keyboard, "numlock", shown->numlock != 0);
+	return keyboard;
 }
 
 yyjson_mut_val *shale_config_value(yyjson_mut_doc *doc, struct shale_server *server) {

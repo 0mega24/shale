@@ -205,9 +205,10 @@ struct flag {
 	bool (*read)(struct words *in, const char *word, struct ipc_action *act);
 };
 
+static const struct ipc_name switch_words[] = {{1, "on"}, {0, "off"}, {2, "toggle"}, {0, NULL}};
+
 /* FLAG[=on|off|toggle] */
 static bool read_node_flag(struct words *in, const char *word, struct ipc_action *act) {
-	static const struct ipc_name values[] = {{1, "on"}, {0, "off"}, {2, "toggle"}, {0, NULL}};
 	const char *value = strchr(word, '=');
 	act->ivalue = 2;
 	if (value == NULL) {
@@ -219,7 +220,7 @@ static bool read_node_flag(struct words *in, const char *word, struct ipc_action
 			return fail(in, "flag name is longer than %d bytes", NODE_WORD_MAX);
 		}
 		memcpy(act->str, word, (size_t)(value - word));
-		if (!ipc_value_of(values, value + 1, &act->ivalue)) {
+		if (!ipc_value_of(switch_words, value + 1, &act->ivalue)) {
 			return fail(in, "invalid flag value '%s'", value + 1);
 		}
 	}
@@ -508,6 +509,8 @@ static const struct flag monitor_flags[] = {
      .words = ipc_vrr_settings},
     {NULL, "--enabled", MACT_ENABLED, .takes = WORD, .missing = "--enabled requires true or false",
      .words = booleans},
+    {NULL, "--awake", MACT_AWAKE, .takes = WORD, .missing = "--awake requires true or false",
+     .words = booleans},
     {NULL, "--primary", MACT_PRIMARY, .takes = NOTHING},
     {NULL, "--mirror", MACT_MIRROR, .takes = OWN,
      .missing = "--mirror requires a source monitor selector or off", .read = read_mirror},
@@ -756,13 +759,33 @@ static bool parse_config(struct words *in, struct ipc_command *cmd) {
 	return count_left(in) == 0 || fail(in, "unexpected trailing arguments to config");
 }
 
-/* [--repeat-delay MS] [--repeat-interval MS] */
-static bool read_repeat(struct words *in, struct ipc_wm_command *out) {
-	out->repeat_delay_ms = -1;
-	out->repeat_interval_ms = -1;
+static bool read_label(struct words *in, char *label, size_t size) {
+	const char *text = in->argv[in->next + 1];
+	if (text[0] == '\0' || strlen(text) >= size) {
+		return fail(in, "--label takes a text of 1 to %zu bytes", size - 1);
+	}
+	snprintf(label, size, "%s", text);
+	in->next += 2;
+	return true;
+}
+
+/* [--label TEXT] [--while-locked] [--repeat-delay MS] [--repeat-interval MS] */
+static bool read_bind_options(struct words *in, struct shale_bind_options *out) {
+	*out = SHALE_BIND_OPTIONS_NONE;
 	while (count_left(in) > 1 && strcmp(in->argv[in->next], "--") != 0) {
 		const char *flag = in->argv[in->next];
 		int *field;
+		if (strcmp(flag, "--while-locked") == 0) {
+			out->while_locked = true;
+			in->next++;
+			continue;
+		}
+		if (strcmp(flag, "--label") == 0) {
+			if (!read_label(in, out->label, sizeof(out->label))) {
+				return false;
+			}
+			continue;
+		}
 		if (strcmp(flag, "--repeat-delay") == 0) {
 			field = &out->repeat_delay_ms;
 		} else if (strcmp(flag, "--repeat-interval") == 0) {
@@ -785,12 +808,13 @@ static bool read_repeat(struct words *in, struct ipc_wm_command *out) {
 
 static bool read_bind(struct words *in, struct ipc_wm_command *out) {
 	static const char usage[] =
-	    "--bind requires COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...";
+	    "--bind requires COMBO [--label TEXT] [--while-locked] [--repeat-delay MS] "
+	    "[--repeat-interval MS] -- CMD...";
 	if (count_left(in) < 3) {
 		return fail(in, "%s", usage);
 	}
 	if (!copy_word(in, in->argv[in->next++], out->combo, sizeof(out->combo)) ||
-	    !read_repeat(in, out)) {
+	    !read_bind_options(in, &out->options)) {
 		return false;
 	}
 	if (count_left(in) < 2 || strcmp(in->argv[in->next++], "--") != 0) {
@@ -831,6 +855,18 @@ static bool parse_wm(struct words *in, struct ipc_command *cmd) {
 	if (strcmp(a, "--binds") == 0) {
 		out->verb = WM_BINDS;
 		return true;
+	}
+	if (strcmp(a, "--keyboard-layout") == 0) {
+		out->verb = WM_KEYBOARD_LAYOUT;
+		const char *name = take_word(in, "--keyboard-layout requires next|prev|NAME");
+		return name != NULL && copy_word(in, name, out->arg, sizeof(out->arg));
+	}
+	if (strcmp(a, "--stay-awake") == 0) {
+		out->verb = WM_STAY_AWAKE;
+		const char *value = take_word(in, "--stay-awake requires on|off|toggle");
+		return value != NULL &&
+		       (ipc_value_of(switch_words, value, &out->value) ||
+			fail(in, "--stay-awake requires on|off|toggle, not '%s'", value));
 	}
 	return fail(in, "unknown wm flag '%s'", a);
 }

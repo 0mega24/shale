@@ -99,7 +99,8 @@ static int l_config_for(lua_State *L) {
 	return 0;
 }
 
-/* input(match, {tap_to_click=..., ...}): the input.* settings of one device, or of one type. */
+/* input(match, {tap_to_click=..., ...}): the input.* settings of one device, or of one type, and
+ * the keymap of a keyboard. */
 static int l_input(lua_State *L) {
 	const char *match = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
@@ -111,7 +112,12 @@ static int l_input(lua_State *L) {
 	const char *scope = lua_pushfstring(L, "device:%s", match);
 	lua_pushnil(L);
 	for (; lua_next(L, 2) != 0; lua_settop(L, 5)) {
-		const char *key = lua_pushfstring(L, "input.%s", shale_lua_key_name(L, 5));
+		const char *name = shale_lua_key_name(L, 5);
+		const char *key = lua_pushfstring(L, "keyboard.%s", name);
+		if (!shale_config_is_keymap_key(key)) {
+			lua_pop(L, 1);
+			key = lua_pushfstring(L, "input.%s", name);
+		}
 		lua_pushcfunction(L, config_item);
 		lua_pushvalue(L, 4);
 		lua_pushvalue(L, 7);
@@ -369,6 +375,19 @@ static int idle_item(lua_State *L) {
 	entry->timeout_ms = (uint32_t)shale_lua_check_number(L, -1, "timeout_ms", 0, INT_MAX);
 	if (!shale_lua_field_string(L, 2, "action", entry->action, sizeof(entry->action))) {
 		return luaL_error(L, "stage without an action");
+	}
+	static const char *const powers[] = {[SHALE_IDLE_ON_BATTERY - 1] = "battery",
+					     [SHALE_IDLE_PLUGGED_IN - 1] = "plugged_in"};
+	entry->power = SHALE_IDLE_ANY_POWER;
+	lua_getfield(L, 2, "power");
+	if (!lua_isnil(L, -1)) {
+		const char *word = lua_tostring(L, -1);
+		int i = word != NULL ? shale_lua_name_index(powers, 2, word) : -1;
+		if (i < 0) {
+			return luaL_error(L, "power must be 'battery' or 'plugged_in', not '%s'",
+					  word != NULL ? word : luaL_typename(L, -1));
+		}
+		entry->power = (enum shale_idle_power)(i + 1);
 	}
 	return 0;
 }

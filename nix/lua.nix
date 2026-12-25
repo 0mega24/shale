@@ -21,6 +21,18 @@ let
       function "" b.lua
     else
       b.command;
+  # The table after them, when it is not empty.
+  bindOptions =
+    b:
+    let
+      options = clean (
+        removeAttrs b [
+          "command"
+          "lua"
+        ]
+      );
+    in
+    lib.optional (options != { }) options;
   subspace =
     s:
     if lib.isList s then
@@ -95,28 +107,23 @@ let
     ) cfg.scopes)
     (each (
       keys: b:
-      let
-        repeat = clean (
-          removeAttrs b [
-            "command"
-            "lua"
-          ]
-        );
-      in
       call "bind" (
         [
           keys
           (action "binds" keys b)
         ]
-        ++ lib.optional (repeat != { }) repeat
+        ++ bindOptions b
       )
     ) cfg.binds)
     (each (
       name: g:
-      call "gesture" [
-        name
-        (action "gestures" name g)
-      ]
+      call "gesture" (
+        [
+          name
+          (action "gestures" name g)
+        ]
+        ++ bindOptions g
+      )
     ) cfg.gestures)
     (lib.concatMapStrings (
       h:
@@ -140,7 +147,7 @@ let
       ]
     ) cfg.layouts)
     (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
-    (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
+    (lib.optionalString (cfg.idle != [ ]) (call "idle" [ (map clean cfg.idle) ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
   ];
   plugins = lib.filterAttrs (_: p: p.enable) cfg.plugins;

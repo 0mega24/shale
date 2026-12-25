@@ -405,14 +405,17 @@ void shale_mirror_update_all(struct shale_server *server) {
 		}
 		struct shale_output *source = find_source(server, output, want);
 		if (source == NULL || source == output || source == output->mirror_source ||
-		    !source->wlr_output->enabled) {
-			continue;
+		    !source->wlr_output->enabled ||
+		    (source->mirror_source != NULL &&
+		     !source->mirror_source->wlr_output->enabled)) {
+			continue; /* the next update has them both on */
 		}
 		char err[128];
 		if (shale_output_mirror(server, output, source, err, sizeof(err))) {
 			output->mirror_from_config = true;
 		} else {
-			shale_log_error("mirror.%s: %s", output->wlr_output->name, err);
+			shale_config_report_error(server, "mirror.%s: %s", output->wlr_output->name,
+						  err);
 		}
 	}
 }

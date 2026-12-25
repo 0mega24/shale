@@ -40,6 +40,16 @@ struct shale_chord {
 	unsigned int flags; /* enum shale_chord_flag bitmask */
 };
 
+/* What bind() takes in its table and wm --bind as flags. */
+struct shale_bind_options {
+	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
+	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
+	bool while_locked;	/* it runs under a lock too */
+	char label[128];	/* for people, or empty */
+};
+#define SHALE_BIND_OPTIONS_NONE                                                                    \
+	((struct shale_bind_options){.repeat_delay_ms = -1, .repeat_interval_ms = -1})
+
 /* One already brace-expanded binding (Lua's bind() stages one entry per call
  * directly). */
 struct shale_binding {
@@ -50,9 +60,8 @@ struct shale_binding {
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
 	bool from_lua;
-	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
-	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
-	int lua_function;	/* what bind() got in place of a command, or 0 */
+	struct shale_bind_options options;
+	int lua_function; /* what bind() got in place of a command, or 0 */
 	struct wl_list link;
 };
 
@@ -99,7 +108,9 @@ struct shale_keyboard {
 	struct wl_list link;
 	struct shale_server *server;
 	struct wlr_keyboard *wlr_keyboard;
+	const struct input_record *record;
 
+	uint32_t group, locked; /* what the event stream knows of */
 	uint8_t forwarded_keycodes[32];
 	struct wlr_input_method_keyboard_grab_v2 *ime_key_grabs[256];
 
@@ -239,6 +250,8 @@ void shale_input_press_ended(struct shale_server *server);
  * compiles: the same checks shale_input_apply_keyboard makes. */
 bool shale_input_settings_valid(shale_setting_get get, void *ctx);
 bool shale_input_apply_keyboard(struct shale_server *server);
+/* Those of one device, by any of its names. It can be one that is not there. */
+bool shale_input_keymap_compiles(struct shale_server *server, const char *match);
 void shale_input_configure_devices(struct shale_server *server);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
@@ -247,9 +260,30 @@ void shale_input_count_action(struct shale_server *server);
 bool shale_input_user_acted(const struct shale_server *server);
 /* Report seat input to idle-notify clients and shale's idle stages. */
 void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
+/* The end of a press or a gesture that began before. It counts as activity, but does not wake the
+ * monitors that this press turned off. */
+void shale_input_rest(struct shale_server *server, struct wlr_seat *seat);
+
+/* keyboard_layout.c */
+struct shale_keyboard_shown {
+	uint32_t keymap; /* another number: other layouts. 0: no keyboard */
+	uint32_t layout;
+	uint32_t capslock, numlock;
+};
+void shale_keyboard_typed(struct shale_keyboard *keyboard);
+void shale_keyboard_modifiers_changed(struct shale_keyboard *keyboard);
+struct shale_keyboard_shown shale_keyboard_shown(struct shale_server *server);
+struct xkb_keymap *shale_keyboard_shown_keymap(struct shale_server *server);
+/* next, prev, or a layout by its name or its code. All keyboards with these layouts follow. */
+bool shale_keyboard_choose_layout(struct shale_server *server, const char *name, char *err,
+				  size_t errlen);
 
 /* input_devices.c */
 /* The factor for what this pointer scrolls (input.scroll_speed). */
+/* The monitor that input() names for a touch screen or a tablet, or empty. */
+const char *shale_input_monitor(struct shale_server *server, const struct wlr_input_device *device);
+/* The log says it once. */
+void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_input_device *device);
 double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
 
 /* input_method.c */
@@ -270,6 +304,8 @@ bool shale_bindings_add(struct shale_server *server, const char *combo, char **a
 			char *err, size_t errlen);
 /* True when combo parses as a binding; else false with the reason in err. */
 bool shale_binding_check(const char *combo, char *err, size_t errlen);
+/* Whether a bind of these keys can have the option while_locked. */
+bool shale_binding_can_run_locked(const char *combo);
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
@@ -381,6 +417,13 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges);
 /* protocols.c */
 bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */
 bool shale_protocols_idle_inhibited(struct shale_server *server);
+
+/* A keyboard or a pointer that a program moves. */
+bool shale_protocols_is_virtual(struct shale_server *server, struct wlr_input_device *device);
+
+/* `wm --stay-awake`. As with a window, a lock lets the idle time go on. */
+void shale_protocols_hold_awake(struct shale_server *server, bool hold);
+bool shale_protocols_held_by_command(struct shale_server *server);
 void shale_protocols_relative_motion(struct shale_server *server, uint32_t time_msec, double dx,
 				     double dy, double raw_dx, double raw_dy);
 bool shale_protocols_shortcuts_inhibited(struct shale_server *server);
@@ -476,6 +519,8 @@ bool shale_transient_seats_add_device(struct shale_server *server, struct wlr_se
 xkb_keysym_t shale_trigger_from_name(const char *name);
 bool shale_trigger_has_release(xkb_keysym_t sym);
 bool shale_trigger_is_switch(xkb_keysym_t sym);
+/* A button, a scroll, a switch or a gesture, and no key. */
+bool shale_trigger_is_other(xkb_keysym_t sym);
 /* True when a binding took the event, so no window gets it. */
 bool shale_trigger_button(struct shale_server *server,
 			  const struct wlr_pointer_button_event *event);

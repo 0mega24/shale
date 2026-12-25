@@ -18,6 +18,7 @@ enum shale_events_kind {
 	SHALE_EVENTS_THUMBNAILS = 1 << 9,
 	SHALE_EVENTS_PICK_PLACE = 1 << 10,
 	SHALE_EVENTS_TABS = 1 << 11,
+	SHALE_EVENTS_DEVICES = 1 << 12,
 };
 
 /* compare.c */

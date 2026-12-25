@@ -180,12 +180,18 @@ config({
     ["input.click_method"] = "",
     -- boolean: The touchpad does nothing while you type
     ["input.disable_while_typing"] = "",
+    -- boolean: The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option
+    ["input.disable_with_mouse"] = false,
     -- boolean: A drag that began with a tap goes on for a moment after the finger lifts
     ["input.drag_lock"] = "",
+    -- boolean: A mouse, a touchpad, a touch screen or a tablet works
+    ["input.enabled"] = true,
     -- boolean: Swap the left and the right button
     ["input.left_handed"] = "",
     -- boolean: The left and the right button together are the middle button
     ["input.middle_emulation"] = "",
+    -- monitor name: The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet
+    ["input.monitor"] = "",
     -- boolean: The content follows the fingers or the wheel
     ["input.natural_scroll"] = "",
     -- enum: What scrolls: `none`, `two_finger`, `edge` or `on_button_down`

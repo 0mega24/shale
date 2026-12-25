@@ -87,9 +87,17 @@ let
   scoped = types.submodule {
     options = nested (optionsOf (lib.filter (s: s ? scope) schema.settings));
   };
-  # What input() takes: shale refuses the monitor of the tablets for one device.
+  # What input() takes, with the keymap of one keyboard: shale refuses the monitor of the tablets for one device.
   input = types.submodule {
-    options = removeAttrs (optionsOf schema.settings).input [ "tablet_monitor" ];
+    options = removeAttrs (optionsOf schema.settings).input [ "tablet_monitor" ] // {
+      inherit ((optionsOf schema.settings).keyboard)
+        layout
+        variant
+        options
+        model
+        rules
+        ;
+    };
   };
 
   fields = options: types.submodule { inherit options; };
@@ -102,8 +110,12 @@ let
     inherit command;
   });
 
+  label = optional types.str "What it does, for a panel that shows the keys, such as `Terminal`.";
+
   bind = fields {
     inherit (action) command lua;
+    inherit label;
+    while_locked = optional types.bool "Whether it runs while the session is locked too. Only for one key with its modifiers.";
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
     repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
     repeat_interval_ms = optional count "Time between two repeats.";
@@ -113,7 +125,7 @@ let
     on = mkOption {
       type = types.str;
       example = "window";
-      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `card`, `thumbnail`, `focus`, `stack`, `overview`, `pick_place` or `session`, or `exit` for the end of shale.";
+      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `card`, `thumbnail`, `focus`, `stack`, `overview`, `pick_place`, `session` or `device`, or `exit` for the end of shale.";
     };
     lua = mkOption {
       type = types.lines;
@@ -218,6 +230,10 @@ let
       example = "dim";
       description = "`dim`, `off` or a shell command.";
     };
+    power = optional (types.enum [
+      "battery"
+      "plugged_in"
+    ]) "The stage is only for this power. Without it, for both.";
   };
 
   animation = fields {
@@ -271,9 +287,12 @@ in
     scopes = set scoped {
       desk.outer_gap = 12;
     } "`config_for()`: settings for one monitor or workspace.";
-    inputs = set input {
-      "type:touchpad".disable_while_typing = true;
-    } "`input()`: `settings.input` for one input device, by its name or `type:` and its type.";
+    inputs =
+      set input
+        {
+          "type:touchpad".disable_while_typing = true;
+        }
+        "`input()`: `settings.input` for one input device, by its identity, its name or `type:` and its type. A keyboard can have its own keymap.";
     mirrors = set types.str { HDMI-A-1 = "primary"; } "Monitor that shows the picture of another one.";
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";
@@ -313,7 +332,7 @@ in
     binds = set (orCommand bind) {
       "super+Return" = "ghostty";
     } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
-    gestures = set (orCommand (fields action)) {
+    gestures = set (orCommand (fields (action // { inherit label; }))) {
       "swipe:3:left" = "shalec subspace -f next";
     } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
     hooks = list hook [

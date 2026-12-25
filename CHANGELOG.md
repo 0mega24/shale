@@ -95,6 +95,26 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   a Nix flake with package, app and checks.
 - The plugin `swallow`: a program that is started from a terminal takes the place of the terminal, which comes back when the program closes.
 - A window has the `pid` of its process in the event stream, in `shale.get` and in the hooks.
+- `label` for `bind()`, `gesture()` and `wm --bind`: what a key does, in words for people. `wm --binds` and `chain` in the event stream
+  have it, so a panel says `Terminal` and not the command.
+- `while_locked` for `bind()` and `--while-locked` for `wm --bind`: a key such as the volume runs its bind while the session is locked.
+  No other bind does, and the lock program gets every other key.
+- `input()` gives one keyboard its own `layout`, `variant`, `options`, `model` and `rules`. It takes the `identity` of a device too, which
+  is in `query --devices`: one line reaches all devices of a keyboard, and two of one model differ by their serial number.
+- `lid_closed`, `tablet_mode` and `on_battery` in the session of the event stream. A stage of `idle()` with `power = "battery"` or
+  `"plugged_in"` counts only then. Shale hears of the battery from udev, and no longer looks for it every 10 s. This needs libudev.
+- `input.enabled` turns a touchpad or another input device off, and `input.disable_with_mouse` while a mouse is there. The event stream
+  has the devices, and `on("device", ...)` runs when one comes, goes or is turned off.
+- `input.monitor`, for `input()`: the monitor that a touch screen or a tablet belongs to. With several monitors a touch screen that
+  names none did nothing; the log says so now.
+- `wm --keyboard-layout next|prev|NAME` changes the layout of the keyboards. `keyboard` in the session of the event stream has the
+  layout, the ones to choose from, Caps Lock and Num Lock.
+- `wm --stay-awake on|off|toggle` holds the session awake until it is let go. `held_awake` and `stay_awake` in the session of the event
+  stream say that something, or this command, holds it.
+- The errors of `config` in the event stream, which a shell shows, have also a bind whose command can never work, and a line for
+  a monitor or a mirror that a new monitor refuses. Before, they were only in the log.
+- `shalec monitor --awake false` turns a monitor off now, and `shalec monitor all --awake false` all of them. The next input wakes them,
+  but not the release of the key that did it.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed

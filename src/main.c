@@ -274,6 +274,7 @@ static void init_parts(struct shale_server *server) {
 	shale_animation_init(server);
 	shale_resizes_init(server);
 	shale_idle_init(server);
+	shale_battery_init(server);
 	shale_seat_init(server);
 	shale_input_init(server);
 }
@@ -321,6 +322,7 @@ static void finish(struct shale_server *server) {
 
 	shale_events_finish(server);
 	shale_lua_finish(server);
+	shale_battery_finish(server);
 	shale_idle_finish(server);
 	shale_overview_finish(server);
 	shale_bindings_finish(server);

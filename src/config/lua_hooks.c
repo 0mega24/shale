@@ -64,7 +64,7 @@ static enum shale_record_kind check_kind(lua_State *L) {
 	}
 	luaL_error(L,
 		   "no kind '%s', only monitor, workspace, subspace, window, tab, card, thumbnail, "
-		   "focus, stack, overview, pick_place and session, and exit for on()%s",
+		   "focus, stack, overview, pick_place, session and device, and exit for on()%s",
 		   name, ipc_renamed("on()", name));
 	return SHALE_RECORD_KINDS;
 }

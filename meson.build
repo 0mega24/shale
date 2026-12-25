@@ -52,6 +52,7 @@ wayland_protos = dependency('wayland-protocols', version: '>=1.49',
 wayland_scanner = find_program('wayland-scanner', native: true)
 xkbcommon      = dependency('xkbcommon', version: '>=1.8.0') # all letters of Unicode
 libinput       = dependency('libinput')
+libudev        = dependency('libudev')
 # LuaJIT has no maintained Meson wrap upstream, so this stays a plain
 # pkg-config dependency rather than a subprojects/ fallback.
 luajit         = dependency('luajit')

@@ -32,6 +32,18 @@ bind("super+NotAKey", "true") --> bind('super+NotAKey'): unknown keysym 'NotAKey
 bind("super+c") --> bad argument #2 to 'bind' (command or function expected)
 bind("super+c", "true", {no_such=1}) --> bind() has no option 'no_such' ==> c
 bind("super+c", "true", {repeat_delay_ms=-1}) --> bind() option 'repeat_delay_ms' must be an integer of 0 or more ==> c
+bind("super+c", "true", {label="Close it"}) config("no.key", 5) --> config: unknown config key 'no.key' ==> c/Close it
+bind("super+c", "true", {label=5}) --> bind() option 'label' must be a text of 1 to 127 bytes ==> c
+bind("super+c", "true", {label=long}) --> bind() option 'label' must be a text of 1 to 127 bytes ==> c
+bind("super+c", "true", {while_locked=true}) config("no.key", 5) --> config: unknown config key 'no.key' ==> c/True
+bind("super+c", "true", {while_locked=1}) --> bind() option 'while_locked' must be a boolean ==> c
+bind("super+c;d", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'super+c;d' ==> c;d
+bind("super+c:d", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'super+c:d' ==> c:d
+bind("super+scroll_up", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'super+scroll_up' ==> scroll_up
+bind("lid_close", "true", {while_locked=true}) --> bind() option 'while_locked' is for one key with its modifiers, not for 'lid_close' ==> lid_close
+gesture("swipe:3:up", "true", {while_locked=true}) --> gesture() has no option 'while_locked' ==> swipe:3:up
+gesture("swipe:3:up", "true", {label="Up"}) config("no.key", 5) --> config: unknown config key 'no.key' ==> swipe:3:up/Up
+gesture("swipe:3:up", "true", {repeats=false}) --> gesture() has no option 'repeats' ==> swipe:3:up
 pcall(os.exit) config("inner_gap", 4) --> os.exit would end the session ==> inner_gap=4
 config("no_such.key", 5) --> config: unknown config key 'no_such.key'
 config{["no_such.key"]=1, ["inner_gap"]=4} --> config: unknown config key 'no_such.key' ==> inner_gap=4
@@ -87,6 +99,8 @@ config_for("DEL:U2720Q:ABC123", "zoom.max", 2) --> config: zoom.max is only for 
 config_for("base", "mirror.DP-1", "primary") --> config: mirror.DP-1 is only for all of shale
 idle({5}) --> idle(): stages must be tables
 idle({{timeout_ms=5}}) --> idle(): stage without an action
+idle({{timeout_ms=5, action="dim", power="ac"}}) --> idle(): power must be 'battery' or 'plugged_in', not 'ac'
+idle({{timeout_ms=5, action="dim", power=1}}) --> idle(): power must be 'battery' or 'plugged_in', not '1'
 monitor("G:H:I", {mode="wide"}) --> monitor('G:H:I', ...): invalid mode 'wide'
 rule("x", {[1]=true}) --> rule('x', ...): option keys must be strings ==> x{}
 config_for("", "outer_gap", 1) --> config_for scope is empty

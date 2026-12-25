@@ -18,7 +18,7 @@ struct shale_config_kv {
 #define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
 
 struct shale_config_entry {
-	char key[130]; /* "workspace:", a name, ":" and 55 bytes */
+	char key[256]; /* "device:", the identity of a keyboard, ":" and 40 bytes */
 	char value[256];
 	bool from_lua;
 	struct wl_list link;
@@ -46,8 +46,8 @@ struct shale_config {
 
 #define SHALE_MAX_CONFIG_ERRORS 32
 
-/* What the last init.lua load reported, in order. text holds the first SHALE_MAX_CONFIG_ERRORS,
- * count is all of them. */
+/* What the last init.lua load reported, and what failed since, in order. text holds the first
+ * SHALE_MAX_CONFIG_ERRORS, count is all of them. */
 struct shale_config_errors {
 	char text[SHALE_MAX_CONFIG_ERRORS][512];
 	int count;
@@ -56,13 +56,22 @@ struct shale_config_errors {
 /* Reads one config value for a check that runs before the value is stored. */
 typedef const char *(*shale_setting_get)(void *ctx, const char *key);
 
-/* "workspace:NAME:KEY" with the longest name and key. The store takes keys up to 129 bytes. */
+/* "workspace:NAME:KEY" with the longest name and key. The store takes keys up to 255 bytes. */
 #define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 138)
 
+/* What the settings of a device can be for, the first one that has the setting counts. Each but
+ * the name can be NULL. */
 struct shale_config_device {
+	const char *identity;
 	const char *name;
-	const char *type; /* or NULL */
+	const char *board; /* the name without the word that the kernel adds for a part of it */
+	const char *type;
 };
+
+/* These make one keymap. A keyboard can have its own. */
+#define SHALE_KEYMAP_KEYS 5
+extern const char *const shale_keymap_keys[SHALE_KEYMAP_KEYS];
+bool shale_config_is_keymap_key(const char *key);
 
 /* config.c */
 void shale_config_init(struct shale_server *server);
@@ -76,9 +85,10 @@ void shale_config_applied(struct shale_server *server, const char *key);
  * none. Returns true if there was one. */
 bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
 				  size_t count);
-/* The key of a setting for one input device. match is its name, or "type:" and its type. */
+/* The key of a setting for one input device. match is its identity, its name, or "type:" and its
+ * type. */
 void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key);
-/* The value for the name, else for the type, else the global one. */
+/* The value for the identity, the name or the type, else the global one. */
 const char *shale_config_get_for_device(struct shale_server *server,
 					struct shale_config_device device, const char *key);
 const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,
@@ -157,6 +167,11 @@ bool shale_lua_has_layout(const struct shale_server *server, const char *name);
  * error of the config, once for each function. */
 bool shale_lua_arrange(void *config, const struct shale_layout_question *question,
 		       struct shale_box *boxes);
+
+/* lua_errors.c. A line of the config or a bind that fails after the load: for the list of errors
+ * that a shell shows. The same error is there once. */
+void shale_config_report_error(struct shale_server *server, const char *fmt, ...)
+    __attribute__((format(printf, 2, 3)));
 
 /* lua_load.c */
 void shale_lua_init(struct shale_server *server);

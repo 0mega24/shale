@@ -258,7 +258,8 @@ class Walk:
         config = {'loads': self.loads, 'errors': errors, 'error_count': len(errors)}
         return (sorted(w.name for w in self.windows.values() if w.in_scratchpad),
                 {'locked': self.locker is not None, 'lock_program': 'running' if self.locker else 'none',
-                 'xwayland_hangs': 0, 'idle': None, 'chain': None, 'config': config}, sorted(self.lister.events))
+                 'xwayland_hangs': 0, 'idle': None, 'chain': None, 'config': config, 'keyboard': None, 'held_awake': False,
+                 'stay_awake': False, 'lid_closed': False, 'tablet_mode': False, 'on_battery': False}, sorted(self.lister.events))
 
     def has(self):
         windows = self.session.state().windows.values()

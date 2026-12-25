@@ -48,9 +48,11 @@ void shale_lua_keep_input(struct shale_lua_pending *pending, const struct lua_pe
 
 /* The value a key has after this reload: that of a new line, else the live one, which a command can
  * have set, else the built-in default when the file drops its line. Sets *where for a line. */
-static const char *candidate_value(struct shale_lua_pending *pending, const char *key,
-				   const char **where) {
-	const struct lua_pending_config *c = find_config(pending, "", key);
+static const char *candidate_value(struct shale_lua_pending *pending, const char *scope,
+				   const char *key, const char **where) {
+	const struct lua_pending_config *c = find_config(pending, scope, key);
+	char stored[SHALE_SCOPED_KEY_SIZE];
+	snprintf(stored, sizeof(stored), "%s%s%s", scope, scope[0] != '\0' ? ":" : "", key);
 	if (c != NULL) {
 		*where = c->where;
 		if (!is_live_config(pending, c)) {
@@ -59,9 +61,9 @@ static const char *candidate_value(struct shale_lua_pending *pending, const char
 	}
 	struct shale_config_entry *e;
 	wl_list_for_each(e, &pending->server->config.entries, link) {
-		if (strcmp(e->key, key) == 0) {
+		if (strcmp(e->key, stored) == 0) {
 			if (c == NULL && e->from_lua) {
-				return shale_config_default(key);
+				return shale_config_default(stored);
 			}
 			return e->value;
 		}
@@ -71,53 +73,79 @@ static const char *candidate_value(struct shale_lua_pending *pending, const char
 
 struct input_candidate {
 	struct shale_lua_pending *pending;
+	const char *scope; /* "device:" and the device, or empty */
 	const char *where; /* the last staged input or keyboard write */
 };
 
 static const char *input_candidate_value(void *ctx, const char *key) {
 	struct input_candidate *candidate = ctx;
-	return candidate_value(candidate->pending, key, &candidate->where);
+	const char *value =
+	    candidate->scope[0] != '\0'
+		? candidate_value(candidate->pending, candidate->scope, key, &candidate->where)
+		: NULL;
+	return value != NULL ? value
+			     : candidate_value(candidate->pending, "", key, &candidate->where);
 }
 
-/* These five keys make one keymap, so they are checked and skipped together. */
-static const char *const keymap_keys[] = {"keyboard.rules", "keyboard.model", "keyboard.layout",
-					  "keyboard.variant", "keyboard.options"};
-
-#define KEYMAP_KEY_COUNT (sizeof(keymap_keys) / sizeof(keymap_keys[0]))
-
-static bool sets_keymap(const struct lua_pending_config *c) {
-	return c->scope_kind == PENDING_CONFIG_GLOBAL &&
-	       shale_lua_name_index(keymap_keys, KEYMAP_KEY_COUNT, c->key) >= 0;
+/* The keymap keys make one keymap, so they are checked and skipped together. */
+static bool sets_keymap(const struct lua_pending_config *c, const char *scope) {
+	return strcmp(c->scope_name, scope) == 0 && shale_config_is_keymap_key(c->key);
 }
 
 /* Keymap settings apply after the old Lua state is gone, so check the new set first, with the
  * same checks as shale_input_apply_keyboard. A set that does not compile keeps the live one. */
-static void check_keymap(struct shale_lua_pending *pending) {
+static void check_keymap(struct shale_lua_pending *pending, const char *scope) {
 	bool sets = false;
 	struct lua_pending_config *c, *tmp;
 	wl_list_for_each(c, &pending->configs, link) {
-		sets |= sets_keymap(c);
+		sets |= sets_keymap(c, scope);
 	}
-	struct input_candidate candidate = {pending, ""};
+	struct input_candidate candidate = {pending, scope, ""};
 	if (!sets || shale_input_settings_valid(input_candidate_value, &candidate)) {
 		return;
 	}
 	const char *layout = input_candidate_value(&candidate, "keyboard.layout");
-	char err[512];
-	snprintf(err, sizeof(err), "%skeyboard settings are invalid (layout '%s')", candidate.where,
-		 layout != NULL ? layout : "");
+	char err[768];
+	if (scope[0] != '\0') {
+		snprintf(err, sizeof(err),
+			 "%sthe keyboard settings of '%s' make no keymap (layout '%s')",
+			 candidate.where, scope + strlen("device:"), layout != NULL ? layout : "");
+	} else {
+		snprintf(err, sizeof(err), "%skeyboard settings are invalid (layout '%s')",
+			 candidate.where, layout != NULL ? layout : "");
+	}
 	shale_lua_report_error(pending, err);
 	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
-		if (sets_keymap(c)) {
+		if (sets_keymap(c, scope)) {
 			wl_list_remove(&c->link);
 			free(c);
 		}
 	}
-	for (size_t i = 0; i < KEYMAP_KEY_COUNT; i++) {
+	for (size_t i = 0; i < SHALE_KEYMAP_KEYS; i++) {
 		struct lua_pending_keep keep = {0};
-		SHALE_STR_COPY(keep.name, keymap_keys[i]);
+		SHALE_STR_COPY(keep.scope, scope);
+		SHALE_STR_COPY(keep.name, shale_keymap_keys[i]);
 		shale_lua_keep_config(pending, &keep);
 	}
+}
+
+/* All keyboards first: a device takes from them what it does not set. */
+static void check_keymaps(struct shale_lua_pending *pending) {
+	check_keymap(pending, "");
+	size_t count = (size_t)wl_list_length(&pending->configs), devices = 0;
+	char (*scopes)[SHALE_MONITOR_IDENTITY_SIZE] = shale_xcalloc(count + 1, sizeof(*scopes));
+	const struct lua_pending_config *c;
+	wl_list_for_each(c, &pending->configs, link) {
+		if (c->scope_kind == PENDING_CONFIG_DEVICE && shale_config_is_keymap_key(c->key) &&
+		    (devices == 0 || strcmp(scopes[devices - 1], c->scope_name) != 0)) {
+			SHALE_STR_COPY(scopes[devices], c->scope_name);
+			devices++;
+		}
+	}
+	for (size_t i = 0; i < devices; i++) {
+		check_keymap(pending, scopes[i]);
+	}
+	free(scopes);
 }
 
 /* An item starts with its link, so a link is an item. */
@@ -205,7 +233,7 @@ void shale_lua_resolve_pending(struct shale_lua_pending *pending) {
 		k->fn(pending, k);
 	}
 	shale_lua_keep_rules(pending);
-	check_keymap(pending);
+	check_keymaps(pending);
 	resolve_idle(pending);
 	shale_lua_check_layouts(pending);
 	shale_lua_check_animations(pending);
@@ -353,10 +381,16 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 	}
 }
 
+static bool same_bind_options(const struct shale_bind_options *old,
+			      const struct shale_bind_options *now) {
+	return old->repeat_delay_ms == now->repeat_delay_ms &&
+	       old->repeat_interval_ms == now->repeat_interval_ms &&
+	       old->while_locked == now->while_locked && strcmp(old->label, now->label) == 0;
+}
+
 /* Two functions count as the same: Lua can not compare those of two loads. */
 static bool same_bind(const struct lua_pending_bind *old, const struct lua_pending_bind *b) {
-	if (old == NULL || old->repeat_delay_ms != b->repeat_delay_ms ||
-	    old->repeat_interval_ms != b->repeat_interval_ms) {
+	if (old == NULL || !same_bind_options(&old->options, &b->options)) {
 		return false;
 	}
 	if (old->function != 0 || b->function != 0) {
@@ -404,8 +438,7 @@ static void apply_binds(struct shale_lua_pending *pending) {
 		}
 		live = shale_bindings_find(server, b->combo);
 		take_function(live, b);
-		live->repeat_delay_ms = b->repeat_delay_ms;
-		live->repeat_interval_ms = b->repeat_interval_ms;
+		live->options = b->options;
 	}
 }
 

@@ -68,20 +68,32 @@ struct shale_overview {
 
 #define SHALE_MAX_IDLE_ENTRIES 16
 
+/* When a stage counts. */
+enum shale_idle_power { SHALE_IDLE_ANY_POWER, SHALE_IDLE_ON_BATTERY, SHALE_IDLE_PLUGGED_IN };
+
 struct shale_idle_entry {
 	uint32_t timeout_ms;
+	enum shale_idle_power power;
 	char action[256];
 };
 
 struct shale_idle_state {
 	struct shale_idle_entry entries[SHALE_MAX_IDLE_ENTRIES];
 	int entry_count;
-	int current_stage; /* -1 = active, no stage entered */
+	int current_stage;   /* -1 = active, no stage entered */
+	uint32_t ran;	     /* the stages of this idle time, as bits */
+	uint32_t reached_ms; /* the timeout of the last one */
 	struct wl_event_source *timer;
 	bool dim_active;
 	struct wlr_scene_rect *dim_overlay;
 	struct shale_animation_state dim_animation;
 	float dim_color[4];
+};
+
+struct shale_battery {
+	struct udev_monitor *monitor;
+	struct wl_event_source *source;
+	bool in_use; /* nothing is plugged in */
 };
 
 struct shale_layer_surface {
@@ -127,7 +139,12 @@ void shale_idle_finish(struct shale_server *server);
 void shale_idle_set_entries(struct shale_server *server, const struct shale_idle_entry *entries,
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
+void shale_idle_power_changed(struct shale_server *server);
 bool shale_idle_tick(struct shale_server *server, uint32_t now);
+
+/* battery.c */
+void shale_battery_init(struct shale_server *server);
+void shale_battery_finish(struct shale_server *server);
 
 /* layer.c */
 void shale_layer_shell_init(struct shale_server *server);

@@ -165,13 +165,14 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--vrr` | `off\|on\|fullscreen` | variable refresh rate: never (default), always, or only while a fullscreen window is on this monitor. See the notes below |
 | `--enabled` | `true\|false` | turn the monitor on or off |
+| `--awake` | `true\|false` | `false`: turn the power of the monitor off now, until the next key, button, touch or movement of a pointer. `true`: on again. `shalec monitor all --awake false` is for all monitors, and `all` goes with no other flag |
 | `--primary` | | make this monitor primary: its EDID identity comes first in the list `monitor.primary`, and the rest stays, for when it is gone. The primary has the prompt of the lock, and a shell should take it as the main one |
 | `--mirror` | `SRC_SEL\|off` | show the picture of `SRC_SEL` on this monitor. The mirror leaves the layout: its subspaces go to other monitors as after an unplug, its bars close, and programs see one monitor. It shows the picture whole, with black at the sides when its shape differs. `off` makes it a normal monitor again. While locked a mirror stays black until the source shows the lock |
 | `--zoom` | `+\|-\|N\|off` | show a part of the monitor `N` times larger, up to [`zoom.max`](monitors.md#zoom), or half a level more or less |
 
 - The settings of a monitor in one command are checked and applied together. The last monitor that is on cannot be turned off, and
   `--enabled false` goes with no other flag.
-- A monitor that `idle()` or a program such as wlopm sent to sleep is asleep, not disabled: it keeps its subspaces, takes each
+- A monitor that `--awake false`, `idle()` or a program such as wlopm sent to sleep is asleep, not disabled: it keeps its subspaces, takes each
   change and stays asleep, also with `--enabled true`. A new mode shows when it wakes, the rest at once. The
   [event stream](stream.md#objects) has `awake` for it.
 - With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a
@@ -205,7 +206,7 @@ uses `shalec watch --once`.
 | Flag | Args | Description |
 |---|---|---|
 | `-T`, `--tree` | | the selected part of the tree as JSON |
-| `--devices` | | the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
+| `--devices` | | the input devices as JSON: `name`, `identity`, `type`, the `settings` in effect without their `input.` or `keyboard.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
 | `--effects` | | the settings of the effects as JSON |
 | `--perf` | | the times of the frames as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each monitor by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that monitor changes, how many frames were refused (`commits_refused`, see [known issues](known-issues.md)) and how often the next one came a refresh late (`refreshes_missed`). A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
@@ -231,27 +232,33 @@ the border also change windows that are open.
 shalec config <KEY> [VALUE]           # get or set, at once
 shalec config -m <SEL> <KEY> [VALUE]  # for one monitor
 shalec config -w <SEL> <KEY> [VALUE]  # for one workspace
-shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
+shalec config -i <DEVICE> <KEY> [VALUE] # for an input device: its identity, its name, or type:TYPE
 ```
 
 The keys are in the [configuration reference](settings.md). Its column **Also for** says which of them `-m` and `-w` take; any
 other is refused there. A value for a
-workspace wins over one for the monitor, then the global one. One for the name of an input device wins over
-one for its type, then the global one; the device does not have to be connected.
+workspace wins over one for the monitor, then the global one. One for the identity of an [input device](settings.md#keyboard-and-input-devices) wins over
+one for its name, then its type, then the global one; the device does not have to be connected.
 
 ### `wm` — shale itself
 
 | Flag | Args | Description |
 |---|---|---|
 | `-q`, `--quit` | | end the session |
-| `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
+| `--bind` | `COMBO [--label TEXT] [--while-locked] [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
+| `--label` | `TEXT` | with `--bind`: what the bind does, in 1 to 127 bytes for people, such as `Terminal`. A panel that helps with the keys shows it |
+| `--while-locked` | | with `--bind`: the bind runs [while the session is locked](#a-bind-that-works-under-the-lock) too |
 | `--repeat-delay` | `MS` | with `--bind`: the time before its first repeat; `0` turns the repeat off |
 | `--repeat-interval` | `MS` | with `--bind`: the time between two repeats |
 | `--unbind` | `COMBO` | remove a bind |
-| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a repeat of its own has `repeat_delay_ms` and `repeat_interval_ms` too |
+| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a label has `label`, one that runs under a lock `while_locked`, and one with a repeat of its own `repeat_delay_ms` and `repeat_interval_ms` too |
+| `--stay-awake` | `on\|off\|toggle` | hold the session awake, as a window with a film does: no stage of `idle()` runs and no idle program such as `swayidle` hears of the idle time. It holds until `off`, also over a reload, but not while the session is locked. The [session](stream.md) has `stay_awake` for this and `held_awake` for anything that holds it |
+| `--keyboard-layout` | `next\|prev\|NAME` | type with another layout of `keyboard.layout`. `NAME` is its name in the [session](stream.md), such as `German`, or its code in the setting, such as `de`. All keyboards with these layouts change, but for virtual ones |
 
 **A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
-the key has done its work before the next one. The output is dropped and an error is in the log. With anything in it for a
+the key has done its work before the next one. The output is dropped. A command that can never work, such as one with an unknown flag, is in the errors of
+[`config`](stream.md) in the event stream, so a shell can show it; a command that fails this time, as when there is no window
+on that side, is only in the log. With anything in it for a
 shell (a quote, `$`, `|`, `;`, `*`, ...), and for `watch` or an option such as `--version`, the command is a process.
 
 **Chains and tables.** A bind has up to eight chords. `;` between them makes a chain that runs once, and `:` a
@@ -316,6 +323,23 @@ has the shortcuts, buttons and scrolls work without binds.
 
 A bind fires once for a press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
 repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape in a table and a lock end a repeat.
+
+#### A bind that works under the lock
+
+While the session is locked, the lock program gets every key and no bind runs. A bind with `while_locked = true` runs all the
+same, for the volume, the brightness and the music:
+
+```lua
+bind("XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_SINK@ 5%+", {while_locked = true})
+bind("XF86AudioPlay", "playerctl play-pause", {while_locked = true})
+```
+
+- It is one key with its modifiers, also with `@` or `~`. A chain, a table, a button, a scroll and a gesture are refused.
+  The lid and tablet mode need no mark: their binds always run.
+- The lock program does not get this key, but with `~`. So give no key the mark that a password can have.
+- The lock stays as it is: no window shows, and none gets a key. A window that the command opens is there after the unlock.
+- Whoever stands at the locked machine can run the command. Give the mark to no command that unlocks, shows something private
+  or opens a program.
 
 ### `scratchpad` — windows on call
 

@@ -132,6 +132,7 @@ enum ipc_monitor_action_kind {
 	MACT_TRANSFORM,
 	MACT_VRR,
 	MACT_ENABLED,
+	MACT_AWAKE,
 	MACT_PRIMARY,
 	MACT_MIRROR,
 	MACT_ZOOM, /* to d1, or without one by ivalue steps */
@@ -166,7 +167,7 @@ struct ipc_config_command {
 	bool has_scope;
 	bool scope_is_monitor;
 	struct ipc_selector scope;
-	char device[128]; /* the name or the type of an input device, or empty */
+	char device[SHALE_MONITOR_IDENTITY_SIZE]; /* an input device, or empty */
 };
 
 enum ipc_wm_verb {
@@ -174,16 +175,18 @@ enum ipc_wm_verb {
 	WM_BIND,
 	WM_UNBIND,
 	WM_BINDS,
+	WM_STAY_AWAKE,
+	WM_KEYBOARD_LAYOUT,
 };
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
-	char arg[256];	 /* unbind combo */
+	char arg[256];	 /* unbind combo, keyboard layout */
+	int value;	 /* stay-awake: 0 off, 1 on, 2 toggle */
 	char combo[256]; /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
-	int repeat_delay_ms;	/* -1 when --repeat-delay is absent */
-	int repeat_interval_ms; /* -1 when --repeat-interval is absent */
+	struct shale_bind_options options;
 };
 
 enum ipc_overview_verb {

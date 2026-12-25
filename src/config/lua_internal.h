@@ -22,8 +22,7 @@ struct lua_pending_bind {
 	char combo[256];
 	char argv[SHALE_MAX_BIND_ARGS][256];
 	int argc;
-	int repeat_delay_ms;
-	int repeat_interval_ms;
+	struct shale_bind_options options;
 	int function; /* in the registry of the state, or 0 for a command */
 };
 

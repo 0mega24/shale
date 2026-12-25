@@ -79,10 +79,11 @@ struct shale_stack_record {
  * live state. */
 struct shale_session_record {
 	struct shale_record head;
-	bool locked;
+	bool locked, held_awake, stay_awake, lid_closed, tablet_mode, on_battery;
 	int lock_program; /* 0 none, 1 it runs, 2 it died and the lock stays */
 	int idle_stage;	  /* -1 = active */
 	uint32_t x11_hangs;
+	struct shale_keyboard_shown keyboard;
 	uint32_t chain_changes, config_changes;
 };
 
@@ -105,6 +106,13 @@ struct shale_overview_record {
 	const char *style, *filter, *search;
 	uint32_t selected;     /* a window; 0 = none */
 	uint32_t card_move_ms; /* ms that a card takes to a new box */
+};
+
+/* An input device, but no virtual one. */
+struct shale_device_record {
+	struct shale_record head;
+	const char *name, *identity, *type;
+	bool active;
 };
 
 /* A window in a row of tabs that a monitor shows. Its id is that of the window. */
@@ -137,6 +145,7 @@ enum shale_record_kind {
 	SHALE_RECORD_THUMBNAIL,
 	SHALE_RECORD_PICK_PLACE,
 	SHALE_RECORD_TAB,
+	SHALE_RECORD_DEVICE,
 	SHALE_RECORD_KINDS,
 };
 
@@ -161,6 +170,7 @@ enum shale_field_kind {
 	SHALE_FIELD_FLAGS, /* bits */
 	SHALE_FIELD_IDLE,  /* from here on: changes with what session.c writes */
 	SHALE_FIELD_CHAIN,
+	SHALE_FIELD_KEYBOARD,
 	SHALE_FIELD_CONFIG,
 };
 

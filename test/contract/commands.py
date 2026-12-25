@@ -288,7 +288,14 @@ WM = [
      'ipc wm --bind super+r:h -- echo left; ipc wm --bind ~super+space -- echo replay; ipc wm --bind @space -- echo release; '
      'says *{"keys":"super+q","command":"echo_hi"}*super+r:h*~super+space*@space* wm --binds; ipc wm --unbind super+q; ipc wm --unbind super+r:h; '
      "ipc wm --unbind ~super+space; ipc wm --unbind @space; refused no_such_binding_'super+q' wm --unbind super+q; "
-     'refused unknown_modifier wm --bind notamod+q -- echo bad')]
+     'refused unknown_modifier wm --bind notamod+q -- echo bad; '
+     'ipc wm --bind super+q --label Quit --repeat-delay 5 -- echo hi; says *{"keys":"super+q","command":"echo_hi","label":"Quit","repeat_delay_ms":5}* wm --binds; '
+     'refused --bind_requires_COMBO wm --bind super+w --name x -- echo hi; '
+     'refused --while-locked_is_for_one_key wm --bind super+w;h --while-locked -- echo hi; says *super+q* wm --binds; '
+     'ipc wm --bind F5 --while-locked --label Mute -- echo mute; says *{"keys":"F5","command":"echo_mute","label":"Mute","while_locked":true}* wm --binds; ipc wm --unbind F5; '
+     "refused --stay-awake_requires_on|off|toggle wm --stay-awake; refused --stay-awake_requires_on|off|toggle,_not_'yes' wm --stay-awake yes; "
+     'refused --keyboard-layout_requires_next|prev|NAME wm --keyboard-layout; '
+     'ipc wm --bind swipe:3:up --label Up -- echo up; says *"label":"Up"* wm --binds; ipc wm --unbind swipe:3:up; ipc wm --unbind super+q')]
 
 # The keyboard is with a window on the focused monitor, and only the user moves the focus to another one. `side` is on
 # HEADLESS-2, the monitor on the right, and HEADLESS-3 has no workspace.

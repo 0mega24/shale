@@ -65,6 +65,8 @@ struct yyjson_mut_val *shale_record_value(struct yyjson_mut_doc *doc,
 struct yyjson_mut_val *shale_text_value(struct yyjson_mut_doc *doc, const char *text);
 struct yyjson_mut_val *shale_idle_value(struct yyjson_mut_doc *doc, struct shale_server *server);
 struct yyjson_mut_val *shale_chain_value(struct yyjson_mut_doc *doc, struct shale_server *server);
+struct yyjson_mut_val *shale_keyboard_value(struct yyjson_mut_doc *doc, struct shale_server *server,
+					    const struct shale_keyboard_shown *shown);
 struct yyjson_mut_val *shale_config_value(struct yyjson_mut_doc *doc, struct shale_server *server);
 
 void shale_stream_finish(struct shale_server *server);
