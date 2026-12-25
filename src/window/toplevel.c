@@ -226,8 +226,8 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	}
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {
-		/* The end of the hide would disable the window. */
-		toplevel->anim = (struct shale_animation_state){0};
+		toplevel->anim.on_complete = NULL; /* it would disable the window */
+		shale_toplevel_finish_animation(toplevel);
 		place_at_rest(toplevel);
 		entering = true;
 	}

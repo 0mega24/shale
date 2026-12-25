@@ -291,6 +291,9 @@ def ends(stage, changes=(('', 'node a -r 0.3'), ('', 'node a -r 0.7'))):  # it s
         ('it floats', 'node a -t floating'),
         ('it floats, its client chooses the size, and it moves', 'ipc config floating.width_ratio 0.53; node a -t floating; a: sync; node a -v 10 10'),
         ('and it is hidden', 'node a -t floating; a: sync; ipc subspace -f two; ipc subspace -f one'),
+        ('it leaves the view in a row, and the fingers bring it back',
+         'ipc config gestures.follow true; ipc subspace -l scroll; node a -r 1; node b -r 1; node b -f; fake swipe begin 3; '
+         'fake swipe update 400 0 900; fake swipe update 400 0 920; fake swipe end 1300; ipc subspace -l tiled'),
         ('it goes to the scratchpad and comes back', 'ipc scratchpad move a; ipc scratchpad toggle a'),
         ('somebody records it', 'hand capture a'),
         ('it unmaps', 'unmap a; open a'),

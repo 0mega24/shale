@@ -461,9 +461,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 
 static void toplevel_reset_animation_state(struct shale_toplevel *toplevel) {
 	toplevel->changes_role = false;
-	toplevel->anim.active = false;
-	toplevel->anim.tracks = 0;
 	toplevel->anim.on_complete = NULL;
+	shale_toplevel_finish_animation(toplevel);
 	shale_toplevel_drop_picture(toplevel);
 }
 
