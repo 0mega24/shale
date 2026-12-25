@@ -923,12 +923,11 @@ bool shale_window_move_side(struct shale_model *model, shale_id id, enum shale_d
 }
 
 bool shale_canvas_set_width(struct shale_model *model, struct shale_window *window, double width) {
-	if (!set_size(model, window, SHALE_EAST, width)) {
-		return false;
+	if (set_size(model, window, SHALE_EAST, width)) {
+		shale_span_set_rest(model, window->subspace, NULL);
+		shale_model_update(model);
 	}
-	shale_span_set_rest(model, window->subspace, NULL);
-	shale_model_update(model);
-	return true;
+	return true; /* also when it has that width, as a column */
 }
 
 static bool is_on_monitor(const struct shale_model *model, const struct shale_subspace *subspace,

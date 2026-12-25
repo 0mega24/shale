@@ -18,6 +18,7 @@ TWO = 'open a; open b; plane a 0 0 640 720, b 640 0 640 720'
 # b is on the right monitor, one height lower than a on the left one, and the view shows that height.
 LOW = f'{TWO}; node b -m {RIGHT}; node b -v south; node a -f; plane a 0 0 640 720, (b 1280 720 640 720); ipc subspace -v 0 1'
 COMMANDS = [
+    ('a window can get the width that it has', 'open a; node a -r 0.5; box a 0 0 640 720'),
     ('the plane goes on at the next monitor', f'{FIVE}; node a -f; row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640)'),
     ('the focus goes over both, and further', f'{FIVE}; node -f west; focus d; node -f west; focus c; node -f west; focus b; node -f west; focus a; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640); node -f east; node -f east; node -f east; focus d; node -f east; focus e; '
