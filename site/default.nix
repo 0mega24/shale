@@ -33,5 +33,9 @@ buildNpmPackage {
   installPhase = ''
     cp -r dist $out
   ''
-  + lib.optionalString (media != null) "cp -r ${media} $out/media\n";
+  # Only what the pages play: the masters (NAME.mp4, NAME.webp) stay out.
+  + lib.optionalString (media != null) ''
+    mkdir $out/media
+    cp ${media}/*-web.mp4 ${media}/*-web.av1.mp4 ${media}/*-still.jpg $out/media/
+  '';
 }

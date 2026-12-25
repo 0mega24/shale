@@ -1,6 +1,6 @@
 ---
 // SPDX-License-Identifier: BSD-2-Clause
-// The items that a clip or an example shows, each with its one line from the sources and a link to its reference row.
+// The items that a clip or an example shows, each with the first sentence of its text in the sources and a link to its reference row.
 // site/coverage.mjs reads the same shows={[...]} lists, so an item that no page names fails the build.
 import { resolve } from '../../coverage.mjs';
 
@@ -8,8 +8,10 @@ interface Props {
 	shows: string[];
 }
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+// The first sentence only: the link leads to the whole text.
+const first = (text: string) => text.replace(/^(.+?[.;])\s+(?=[A-Z`]).*$/s, '$1');
 const html = (text: string) =>
-	text
+	first(text)
 		.replace(/&/g, '&amp;')
 		.replace(/</g, '&lt;')
 		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
