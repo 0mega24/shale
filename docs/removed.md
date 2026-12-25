@@ -93,6 +93,7 @@ Use instead:
 | `on()`, `shale.get()` | `panel` | `thumbnail` |
 | `on()`, `shale.get()` | `move` | `pick_place` |
 | function | `profile()` | `animation()` |
+| animation | `skippy` | `quick` |
 
 These change without an error, so look for them in your config, your shell and your scripts:
 
@@ -102,7 +103,6 @@ These change without an error, so look for them in your config, your shell and y
 | plugin | `columns`, with the layout `columns` | `even_columns`, with the layout `even_columns` |
 | plugin | `focus`, with `shalec lua focus` | `quiet`, with `shalec lua quiet` |
 | plugin | `centred_master`, also the layout | `centered_master` |
-| animation | `skippy` | `quick`. A name that no `animation()` has is the default animation |
 | window in `layout()` | `share_x`, `share_y` | `weight_x`, `weight_y` |
 | window in the stream and in Lua | `mode`, `scratch` | `state`, `scratchpad` |
 | window in the stream and in Lua | `layer` | `level` |

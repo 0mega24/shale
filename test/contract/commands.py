@@ -16,7 +16,7 @@ from session import Failed  # noqa: E402
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
-LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"})'
+LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"}) animation("x\\"\\\\\\1y", {})'
 SIDE = ' workspace("side", {"HEADLESS-2"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
@@ -268,8 +268,10 @@ CONFIG = [
         [f"refused invalid_value_'{value}'_for_{key} config {scope}{key} {value}" for scope, key, value in (
             ('', 'border_width', 'banana'), ('', 'border_width', '5px'), ('', 'split_ratio', 'nan'), ('', 'split_ratio', '0.5x'),
             ('', 'blur.enabled', 'maybe'), ('', 'focused_border_color', '#12345'), ('-m focused ', 'border_width', 'wide'))] +
-        [f'refused invalid_input_configuration config {scope} focused {LONG} x' for scope in ('-m', '-w')]) +
-     '; says 7 config border_width; says 7 config -m focused border_width')]
+        [f'refused invalid_input_configuration config {scope} focused {LONG} none' for scope in ('-m', '-w')] +
+        [f"refused no_animation_'no' {command}" for command in (
+            'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')]) +
+     '; says - rule -l; says 7 config border_width; says 7 config -m focused border_width')]
 
 WM = [
     ('bindings', 'says *{"keys":"super+Tab","command":"shalec_overview_toggle*}* wm --binds; ipc wm --bind super+q -- echo hi; '

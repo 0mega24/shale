@@ -70,6 +70,7 @@ struct lua_pending_rule {
 	char pattern[256];
 	char options[512];
 	bool skipped; /* holds the place of a skipped rule: the first match wins */
+	char where[160];
 };
 
 enum lua_pending_config_scope {
@@ -351,6 +352,8 @@ int shale_lua_call_each(lua_State *L);
 void shale_lua_warn_unknown_monitors(const struct shale_lua_pending *pending);
 /* A layout.default that is no layout is an error, and its line does not count. */
 void shale_lua_check_layouts(struct shale_lua_pending *pending);
+/* The same for the name of an animation, also in a rule. */
+void shale_lua_check_animations(struct shale_lua_pending *pending);
 int shale_lua_call_monitors(lua_State *L);
 
 /* lua_timers.c */

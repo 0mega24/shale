@@ -208,6 +208,7 @@ void shale_lua_resolve_pending(struct shale_lua_pending *pending) {
 	check_keymap(pending);
 	resolve_idle(pending);
 	shale_lua_check_layouts(pending);
+	shale_lua_check_animations(pending);
 	shale_lua_warn_unknown_monitors(pending);
 }
 

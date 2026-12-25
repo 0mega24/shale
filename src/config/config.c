@@ -314,6 +314,11 @@ static const struct number_range *lookup_range(const char *key, enum config_type
 	return type == CONFIG_INT ? &natural : NULL;
 }
 
+bool shale_config_is_animation(const char *key) {
+	return strcmp(key, "animation.profile") == 0 || strcmp(key, "overview.animation") == 0 ||
+	       strncmp(key, "animation.layer.", 16) == 0;
+}
+
 bool shale_config_is_list(const char *key) {
 	enum config_type type;
 	return lookup_type(key, &type) && type == CONFIG_LIST;

@@ -173,6 +173,7 @@ void shale_lua_keep_rules(struct shale_lua_pending *pending) {
 		wl_list_for_each(live, &pending->live->rules, link) {
 			if (!set && strcmp(live->pattern, r->pattern) == 0) {
 				struct lua_pending_rule kept = *live;
+				kept.where[0] = '\0';
 				STAGE(pending, &r->link, kept);
 			}
 		}
@@ -253,6 +254,8 @@ int shale_lua_call_rule(lua_State *L) {
 	if (used > 0) {
 		memcpy(r.options, options, used - 1);
 	}
+	shale_lua_push_where(L);
+	SHALE_STR_COPY(r.where, lua_tostring(L, -1));
 	STAGE(pending, &pending->rules, r);
 	return 0;
 }

@@ -92,6 +92,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 - **Breaking:** many settings, rule options, flags and fields of the JSON have a new name, one word for each thing. An old one gives an
   error with the new one. [removed.md](docs/removed.md) has the table.
+- An unknown name of an animation is an error, in a setting, in a rule and over IPC. Before, the `default` animation ran.
 - `shalec workspace -f NAME` goes to a workspace, and the number keys of the first config use it.
 - Rendering moved to wlroots 0.20 (pinned to 0.20.3, with one patch) and a renderer of its own for the effects. A border is
   equally wide on all sides at each scale, and a small change under a blur draws only what is around it.

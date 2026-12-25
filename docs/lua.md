@@ -169,7 +169,8 @@ config("animation.profile", "fast")
 
 Built in are `default` (fade and scale), `appear` (only a fast fade, for bars), `slide-right` (notifications), `slide-up`
 (menus), `quick` (a small, fast scale, for the Overview) and `none`. A call with one of these names changes only what it
-sets, and a new name starts from `default`. What `init.lua` no longer sets goes back to the built-in value at the next load.
+sets, and a new name starts from `default`. An `animation()` can stand below the line that names it, and a name that nothing
+has is an error. What `init.lua` no longer sets goes back to the built-in value at the next load.
 
 Blur, shadows and the other effects are [settings](settings.md#effects-and-animations) and [rules](windows.md#rules).
 
