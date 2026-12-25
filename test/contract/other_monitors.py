@@ -69,8 +69,9 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     client('key', '1', '1')  # Escape
     client('key', '1', '0')
     end = time.monotonic() + HANG
-    while 0 in (drawn := [now - then for now, then in zip(frames(session), before)]) and time.monotonic() < end:
+    while 0 in [now - then for now, then in zip(frames(session), before)] and time.monotonic() < end:
         pass
+    drawn = [now - then for now, then in zip(frames(session), before)]  # one look can take that time
     if drawn != [1, 1, 1]:
         wrong.append(f'Escape in the overview: the monitors draw {drawn} frames, not one each')
     assert not wrong, '\n'.join(wrong)

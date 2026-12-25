@@ -217,6 +217,22 @@ def dark(stage):
     time.sleep(.6)  # it tries twice a second at most
     stage.move(530, 300)
     lit([True, True], 'an input after it works again')
+    # The idle time comes again while one refuses: it stays dark with the others, and an input wakes all of them
+    idle('off')
+    lit([False, False], 'the idle time again')
+    stage.refuse(LEFT)
+    idle('')
+    lit([False, True], 'the left monitor refuses again')
+    stage.reset(5)
+    stage.move(550, 300)
+    stage.until(lambda: stage.log.read_text().count('no new renderer after a reset of the GPU, try 1') > 2, 'a reset')
+    idle('off')
+    lit([False, False], 'the idle time while it refuses')
+    stage.refuse()
+    stage.back()
+    lit([False, False], 'the new renderer wakes no monitor that the idle time turned off')
+    idle('')
+    lit([True, True], 'an input after both')
     # Who turned it off in the meantime finds it off
     power('0')
     lit([False, False], 'off')
