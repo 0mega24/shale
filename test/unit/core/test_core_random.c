@@ -1367,7 +1367,8 @@ static void check_maximize_and_back(struct shale_model *model) {
 	shale_model_store_focus(model); /* a row can move when the first command stores it */
 	shale_model_update(model);
 	const struct shale_window *focus = shale_window_find(model, model->now.focus);
-	if (focus == NULL || focus->state == SHALE_WINDOW_SCRATCHPAD || focus->maximized != 0) {
+	if (focus == NULL || focus->state == SHALE_WINDOW_SCRATCHPAD || focus->maximized != 0 ||
+	    focus->snapped) { /* maximize ends the half */
 		return;
 	}
 	shale_for_each(struct shale_window, other, &model->windows) {
