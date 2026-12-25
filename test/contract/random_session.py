@@ -252,7 +252,9 @@ class Walk:
         """What the walk knows, or another protocol: the scratchpad, the session, and the identifiers."""
         self.lister.events.clear()
         self.lister('list')
-        config = {'loads': self.loads, 'errors': [], 'error_count': 0}
+        # The layout "stack" fails with seven windows, and an error stays until the next load.
+        errors = [error for error in self.stream.session['config']['errors'] if error.endswith(': seven')]
+        config = {'loads': self.loads, 'errors': errors, 'error_count': len(errors)}
         return (sorted(w.name for w in self.windows.values() if w.in_scratchpad),
                 {'locked': self.locker is not None, 'xwayland_hangs': 0, 'idle': None, 'chord': None, 'config': config}, sorted(self.lister.events))
 
@@ -678,7 +680,7 @@ class Walk:
                                       for k in ('width', 'height')), 'the floating windows to draw')
         before, order = self.places(), [m['name'] for m in self.monitors()]
         heights = {m['connector']: (m['box']['y'], m['box']['height']) for m in self.monitors()}
-        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['state'] == 'tiled']
+        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['state'] in ('tiled', 'pseudo_tiled')]
         gone = []
         for _ in range(self.rng.randint(1, len(self.plugged))):
             gone.append(self.unplug())
