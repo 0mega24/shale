@@ -29,34 +29,13 @@ NIX_CONFIG = ROOT / 'nix/config.json'
 CONFIG_TABLE = 'struct default_kv defaults[] = {'
 
 
+# A string or a character stays, a block comment gets spaces, a line comment goes.
+QUOTED_OR_COMMENT = re.compile(r'''"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|/\*.*?\*/|//[^\n]*''', re.S)
+
+
 def strip_comments(text):
     """Remove C comments while keeping string literals intact."""
-    out, i, n = [], 0, len(text)
-    while i < n:
-        c = text[i]
-        if c == '"':
-            j = i + 1
-            while j < n and text[j] != '"':
-                j += 2 if text[j] == '\\' else 1
-            out.append(text[i:j + 1])
-            i = j + 1
-        elif c == "'":
-            j = i + 1
-            while j < n and text[j] != "'":
-                j += 2 if text[j] == '\\' else 1
-            out.append(text[i:j + 1])
-            i = j + 1
-        elif text.startswith('/*', i):
-            end = text.find('*/', i + 2)
-            out.append(' ' * (end + 2 - i))
-            i = end + 2
-        elif text.startswith('//', i):
-            end = text.find('\n', i)
-            i = n if end < 0 else end
-        else:
-            out.append(c)
-            i += 1
-    return ''.join(out)
+    return QUOTED_OR_COMMENT.sub(lambda m: {'/*': ' ' * len(m[0]), '//': ''}.get(m[0][:2], m[0]), text)
 
 
 def function_bodies(text):
