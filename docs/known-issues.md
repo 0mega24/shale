@@ -32,16 +32,21 @@ one, an issue that says how it went helps, also when all is well.
   ([architecture](architecture.md#x11-windows)). A press that waits for X goes out after 2 s. Not covered are the few
   milliseconds in which the xwm starts: `xwm_get_resources` does not check the answer of xfixes, so an Xwayland that ends
   there takes shale with it, and one that hangs there holds it.
-- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts, seen with an older version of shale). While no cursor shows on its plane,
-  wlroots switches the plane off again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts such
-  a plane as busy (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip
+- **A frame refused with "Device or resource busy"** (i915, some an hour, in bursts, seen with an older version of shale). It is
+  the next frame right after a flip, while no pointer shows on its plane of that monitor. wlroots then switches the plane off
+  again in each commit (`plane_disable` in `backend/drm/atomic.c`). The kernel counts a plane without a monitor as busy
+  (`fake_commit`, `drm_atomic_helper_setup_commit`) until its worker wakes after the flip
   (`drm_atomic_helper_wait_for_flip_done`), and the compositor hears of the flip at the same moment. If it commits before
-  the worker runs, the commit is refused. shale tries again after 1 ms. This is read from the sources of wlroots 0.20.3 and
-  Linux 7.3, and not proved on hardware. No commit goes out while shale waits for a flip: wlroots refuses that by itself,
-  with other words. On `vkms` in a VM (Linux 7.3.9), with that worker on a crowded CPU and no pointer on its plane, the
-  kernel refused 4 plain frames, 3 and 6 ms after a flip that shale had heard of. It did not come again, so the
-  comparison with a pointer on the plane is open. The log has a line for the first of each row,
-  `the kernel is busy and refuses a commit`: what was in it, whether the plane was on, and how long ago the last flip was.
+  the worker runs, the commit is refused. No commit goes out while shale waits for a flip: wlroots refuses that by itself,
+  with other words. This is read from the sources of wlroots 0.20.3 and Linux 6.18 and 7.3, and not proved on hardware.
+  `vkms` shows it hardly ever, for it frees the plane before the flip.
+  shale tries again after 1 ms, which is most likely in time. `shalec query --perf` has for each monitor how many frames were
+  refused (`commits_refused`) and how often the next one came a refresh late (`refreshes_missed`). The log has a line for
+  the first of each row, `the kernel is busy and refuses a commit`: what was in it, whether the plane was on, and how long ago
+  the last flip was. One with the plane on has another cause than this.
+  The next step, if refreshes are missed: never switch the plane off. A buffer of the pointer, parked just outside the
+  left edge (`x = -width`), counts as visible for wlroots, so the plane keeps its monitor, and the kernel cuts it away. i915
+  takes a pointer that is fully outside (`intel_check_cursor`). Other drivers are not read, and none is tried.
 - **A second monitor of the same model that was never connected before, plugged in while a text console shows**, can take
   the windows of the first one. That needs two monitors whose EDID is the same, serial number included. After the console
   wlroots announces all outputs again, one by one (`scan_drm_connectors` in `backend/drm/drm.c`). If the new one comes first,
