@@ -75,6 +75,7 @@ if MOVES:
     CONFIG += '\nanimation("moves", {geometry = {duration_ms = 200%s}})\nconfig{["animation.profile"] = "moves", ["layout.default"] = "%s"}' % (
         # Half of them change the size on the way too, and far past the end.
         ', tracks = {"scale"}, curve = "cubic-bezier(0.1,3,0.9,3)"' if SEED % 2 else '', 'canvas' if SEED % 4 > 1 else 'columns')
+    CONFIG += '\nconfig("canvas.free_placement", true)'
 else:  # The others change the workspace as one picture.
     CONFIG += '\nanimation("comes", {show = {duration_ms = 150}, hide = {duration_ms = 0}})\n'
     CONFIG += 'config{["animation.profile"] = "comes", ["animation.workspace_change"] = "%s"}' % ('slide' if SEED % 3 == 1 else 'fade')
@@ -448,6 +449,26 @@ class Walk:
         if self.try_ipc('node', node, *command) and command[0] == '--tab-show' and (focus := self.stream.windows.get(str(self.stream.focus['window']))):
             self.windows[focus['app_id']].flags -= {'minimized'}
         return window.name, command
+
+    def put(self):
+        """On a canvas to any place, by pixels or as a box, and now and then its monitor goes while it is on its way."""
+        if not self.shown():
+            return False
+        window, node = self.pick()
+        far, size = (-900, -40, -3, 0, 7, 60, 1300), ('1', '200', '304', '50%', '100%')
+        command = self.rng.choice([('-v', self.rng.choice(far), self.rng.choice(far)),
+                                   ('--place', f'{self.rng.choice(far)},{self.rng.choice(far)},{self.rng.choice(size)}x{self.rng.choice(size)}')])
+        done = self.try_ipc('node', node, *command)
+        w = next(w for w in self.stream.windows.values() if w['id'] == node)
+        around = [o for o in self.stream.windows.values() if o['subspace'] == w['subspace'] and o['state'] == w['state'] == 'tiled' and o['visible']
+                  and not o['fullscreen'] and not o['maximized'] and o['id'] != node]
+        if done and w['visible'] and not w['fullscreen'] and self.stream.subspaces[str(w['subspace'])]['layout'] == 'canvas':
+            assert not any(meets(w['box'], o['box']) for o in around), f'{w} lies on one of {around}'
+        unplugs = self.route.choice([None, None, None, self.replug, self.unplug])
+        gone = unplugs and unplugs()
+        if gone and unplugs == self.unplug:
+            self.plug(gone)
+        return window.name, command, done, gone
 
     def rush(self):
         """Some windows go into one row, and the next command comes while its columns still move."""
@@ -936,7 +957,7 @@ class Walk:
 STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.tab: 6, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
                 Walk.scratchpad: 2, Walk.pad: 4, Walk.dress: 2, Walk.all_windows: 1, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
-                Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6} if MOVES else {})}
+                Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6, Walk.put: 6} if MOVES else {})}
 
 
 def print_crash(server):

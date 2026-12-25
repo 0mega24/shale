@@ -391,10 +391,30 @@ static const char *step_width(struct node_run *run) {
 		     "with the layout columns";
 }
 
+static const char *moved_on_canvas(struct node_run *run, enum shale_put put) {
+	if (put != SHALE_PUT_MOVED) {
+		return put == SHALE_PUT_TOO_FAR ? "that is too far away on the canvas"
+						: "the window is at the nearest free place already";
+	}
+	shale_focus_moved_toplevel(run->server, run->window);
+	run->moved_any = true;
+	return NULL;
+}
+
+static const char is_fullscreen[] = "the window is fullscreen: node -t fullscreen ends it";
+
 static const char *nudge_node(struct node_run *run) {
+	if (run->window != NULL && shale_toplevel_is_placed_freely(run->window)) {
+		const struct shale_ipoint by = {(int)run->act->d1, (int)run->act->d2};
+		return moved_on_canvas(run,
+				       shale_tree_shift_on_canvas(run->server, run->window, by));
+	}
+	if (run->window != NULL && shale_toplevel_is_fullscreen(run->window)) {
+		return is_fullscreen;
+	}
 	if (run->window == NULL || !shale_toplevel_is_floating(run->window)) {
-		return "-v DX DY only applies to floating nodes; use -v west|east|north|south for "
-		       "tiled";
+		return "-v DX DY is for floating windows, and with canvas.free_placement for those "
+		       "of a canvas; use -v west|east|north|south for tiled";
 	}
 	nudge_floating(run->window, (int)run->act->d1, (int)run->act->d2);
 	run->moved_any = true;
@@ -406,12 +426,22 @@ static const char *place_node(struct node_run *run) {
 	if (run->target.id == 0) {
 		return no_node;
 	}
-	if (run->window == NULL || !shale_toplevel_is_floating(run->window)) {
-		return "--place only applies to floating nodes";
+	if (run->window != NULL && shale_toplevel_is_fullscreen(run->window)) {
+		return is_fullscreen;
+	}
+	const bool on_canvas = run->window != NULL && shale_toplevel_is_placed_freely(run->window);
+	if (!on_canvas && (run->window == NULL || !shale_toplevel_is_floating(run->window))) {
+		return "--place is for floating windows, and with canvas.free_placement for those "
+		       "of a canvas";
 	}
 	(void)shale_place_parse(run->act->str, place); /* parse.c did it before */
 	const struct wlr_box room =
 	    shale_subspace_layout_rect(run->server, shale_toplevel_subspace(run->window));
+	if (on_canvas) {
+		const struct wlr_box box = shale_floating_resolve_place(run->window, place, room);
+		return moved_on_canvas(run,
+				       shale_tree_place_on_canvas(run->server, run->window, box));
+	}
 	place_floating(run->window, shale_floating_resolve_place(run->window, place, room));
 	run->moved_any = true;
 	return NULL;

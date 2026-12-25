@@ -286,7 +286,8 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx
 	return zone;
 }
 
-/* The canvas below the pointer. One without a tile is a target as a whole, but for its own. */
+/* The canvas below the pointer. One without a tile is a target as a whole, but for its own and
+ * where a window can have any place. */
 static shale_id find_canvas(struct shale_server *server, const struct shale_toplevel *dragged) {
 	shale_id d = shale_subspace_at(server, server->cursor->x, server->cursor->y);
 	bool taken = d != 0 && shale_subspace_shows_tiles(server, d);
@@ -294,7 +295,8 @@ static shale_id find_canvas(struct shale_server *server, const struct shale_topl
 	    d != 0 &&
 	    server->model.now.monitors[shale_id_row(shale_subspace_monitor(server, d))].cover != 0;
 	return shale_subspace_is_canvas(server, d) && !covered &&
-		       (taken || d == shale_toplevel_subspace(dragged))
+		       (taken || d == shale_toplevel_subspace(dragged) ||
+			shale_subspace_find(&server->model, d)->settings.free_placement)
 		   ? d
 		   : 0;
 }
@@ -482,6 +484,11 @@ void shale_tile_drag_finish(struct shale_server *server) {
 	if (server->tile_drag_target_canvas != 0) {
 		shale_tree_drop_on_canvas(server, dragged, server->tile_drag_target_canvas,
 					  held_box(server));
+		if (shale_toplevel_is_placed_freely(dragged)) { /* the view stays too */
+			shale_focus_toplevel_in_place(dragged, shale_toplevel_surface(dragged));
+			shale_refocus(server);
+			return;
+		}
 	} else if (target != NULL && server->tile_drag_target_zone == SHALE_DROP_TABS) {
 		shale_tree_move_toplevel_to_tabs(server, dragged, target->id,
 						 server->tile_drag_target_place);

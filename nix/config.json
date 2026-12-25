@@ -151,6 +151,13 @@
    "scope": "workspace"
   },
   {
+   "key": "canvas.free_placement",
+   "type": "bool",
+   "default": "false",
+   "help": "A window on a canvas stays where you drop it, and `node -v DX DY` and `node --place` move it. Off: it goes to a side of another one",
+   "scope": "workspace"
+  },
+  {
    "key": "canvas.height",
    "type": "double",
    "default": "1",

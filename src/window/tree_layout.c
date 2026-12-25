@@ -77,6 +77,13 @@ struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct
 											  : inner});
 }
 
+struct wlr_box shale_canvas_cell_around(struct shale_server *server, shale_id d,
+					struct wlr_box box) {
+	const int gap = inner_gap(server, d);
+	return (struct wlr_box){box.x - gap, box.y - gap, box.width + 2 * gap,
+				box.height + 2 * gap};
+}
+
 /* A box of core in d, with its gaps. */
 static struct wlr_box gapped(struct shale_server *server, shale_id d, struct shale_box box) {
 	const struct shale_subspace_place *place = &server->model.now.subspaces[shale_id_row(d)];

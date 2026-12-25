@@ -106,6 +106,8 @@ config({
     ["border.turn_ms"] = 0,
 
     -- canvas
+    -- boolean: A window on a canvas stays where you drop it, and `node -v DX DY` and `node --place` move it. Off: it goes to a side of another one
+    ["canvas.free_placement"] = false,
     -- number: Height of a new window on a canvas as a share of the subspace, 0.05 to 1
     ["canvas.height"] = 1,
     -- number: Width of a new window on a canvas as a share of the subspace, 0.05 to 1

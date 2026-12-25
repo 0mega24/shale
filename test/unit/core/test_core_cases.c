@@ -1890,6 +1890,16 @@ static bool run_words(struct world *world, char words[5][16]) {
 		settings.canvas_height = strtod(words[2], NULL);
 		return give_settings(model, focused, settings);
 	}
+	if (subspace != NULL && strcmp(verb, "free") == 0) { /* any place on a canvas */
+		struct shale_subspace_settings settings = subspace->settings;
+		settings.free_placement = strcmp(words[1], "off") != 0;
+		return give_settings(model, focused, settings);
+	}
+	if (strcmp(verb, "shift") == 0) {
+		return SHALE_PUT_MOVED == shale_window_shift(model, window,
+							     (int)strtol(words[2], NULL, 10),
+							     (int)strtol(words[3], NULL, 10));
+	}
 	if (strcmp(verb, "view") == 0) {
 		return shale_subspace_move_view(model, focused, (int)strtol(words[1], NULL, 10),
 						(int)strtol(words[2], NULL, 10));
@@ -1898,13 +1908,14 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_window_move_side(model, window, direction_of(words[2]),
 					      (int)strtol(words[3], NULL, 10));
 	}
-	if (strcmp(verb, "drop") == 0) {
+	if (strcmp(verb, "drop") == 0 || strcmp(verb, "place") == 0) {
 		struct shale_box box = {0};
 		sscanf(words[2], "%d,%d", &box.x, &box.y);
 		if (sscanf(words[3], "%dx%d", &box.width, &box.height) != 2) {
 			return false;
 		}
-		return shale_window_drop(model, window, focused, box);
+		return verb[0] == 'p' ? shale_window_place(model, window, box) == SHALE_PUT_MOVED
+				      : shale_window_drop(model, window, focused, box);
 	}
 	if (strcmp(verb, "hover") == 0) {
 		return shale_window_focus_in_place(model, window);
@@ -2799,6 +2810,58 @@ static const struct test_case CANVAS_CASES[] = {
      "new-size 0.5 0.5; canvas; open a; open b; open c; refused drop c 480,20 500x300; drop c "
      "20,20 500x300",
      "primary 1: a 0,0 500x300, b 500,0 500x300, *c 0,300 500x300"},
+    /* any place */
+    {"a drop stays where it is", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 537,263 300x180",
+     "primary 1: a 0,0 300x180, *b 537,263 300x180"},
+    {"near an edge it goes there", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 400,300 300x180; "
+     "drop b 308,-7 300x180",
+     "primary 1: a 0,0 300x180, *b 300,0 300x180"},
+    {"a little farther it does not", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 309,9 300x180",
+     "primary 1: a 0,0 300x180, *b 309,9 300x180"},
+    {"each axis for itself", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 305,90 300x180",
+     "primary 1: a 0,0 300x180, *b 300,90 300x180"},
+    {"the edges of the view too", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 695,413 300x180",
+     "primary 1: a 0,0 300x180, *b 700,420 300x180"},
+    {"far from a window its edges are no lines", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 5,300 300x180; drop a 400,5 "
+     "300x180; drop b 395,300 300x180",
+     "primary 1: a 400,0 300x180, *b 395,300 300x180"},
+    {"what is taken goes to the nearest free place", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 250,40 300x180",
+     "primary 1: a 0,0 300x180, *b 300,40 300x180"},
+    {"around a corner too", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; open c; drop b 300,20 300x180; drop c "
+     "280,190 300x180",
+     "primary 1: a 0,0 300x180, b 300,20 300x180, *c 280,200 300x180"},
+    {"a gap that is too narrow is none", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; open c; drop c 600,400 300x180; "
+     "drop b 500,0 300x180; drop c 240,20 300x180",
+     "primary 1: a 0,0 300x180, b 500,0 300x180, *c 240,180 300x180"},
+    {"partly out of view it stays, and so does the view", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 850,300 300x180",
+     "primary 1: a 0,0 300x180, *b 850,300 300x180"},
+    {"another layout and back", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 537,263 300x180; tree; canvas",
+     "primary 1: a 0,0 300x180, *b 537,263 300x180"},
+    {"without the setting what lies there stays", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 537,263 300x180; free off",
+     "primary 1: a 0,0 300x180, *b 537,263 300x180"},
+    {"by a number of pixels", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; shift b 37 21; shift b -3 1",
+     "primary 1: a 0,0 300x180, *b 334,22 300x180"},
+    {"up to the next window, and then not", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; shift b 15 0; shift b -20 0; refused "
+     "shift b -20 0",
+     "primary 1: a 0,0 300x180, *b 300,0 300x180"},
+    {"to a box with a size", "one",
+     "free on; new-size 0.3 0.3; canvas; open a; open b; place b 411,123 222x333; refused place b "
+     "411,123 222x333",
+     "primary 1: a 0,0 300x180, *b 411,123 222x333"},
     /* sizes */
     {"a larger window pushes what is in the way", "one",
      "canvas; open a; open b; open c; focus a; side a east 100; view 500 0",
