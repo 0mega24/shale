@@ -190,15 +190,9 @@ static void clamp_rect(struct shale_overview_rect *r, struct shale_overview_rect
 	}
 }
 
-/* Keeps the places of the items to each other: they move apart until none covers another. */
-static bool push_apart(struct shale_overview_layout_item *items, size_t count,
-		       const struct shale_overview_layout_options *options) {
-	const struct shale_overview_rect bounds = {options->bounds.x + options->outer_gap,
-						   options->bounds.y + options->outer_gap,
-						   options->bounds.width - options->outer_gap * 2,
-						   options->bounds.height - options->outer_gap * 2};
-	int gap = options->inner_gap;
-	double max_scale = options->max_card_scale;
+/* All at one scale, in the places that they have to each other. They can cover each other. */
+static bool place_at_scale(struct shale_overview_layout_item *items, size_t count,
+			   struct shale_overview_rect bounds, double max_scale) {
 	long long source_area = 0;
 	int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
 	for (size_t i = 0; i < count; i++) {
@@ -260,6 +254,12 @@ static bool push_apart(struct shale_overview_layout_item *items, size_t count,
 		};
 		clamp_rect(&item->target, bounds);
 	}
+	return true;
+}
+
+/* They move apart until none covers another. False: there is no room for that. */
+static bool push_apart(struct shale_overview_layout_item *items, size_t count,
+		       struct shale_overview_rect bounds, int gap) {
 	for (int pass = 0; pass < 192; pass++) {
 		bool moved = false;
 		for (size_t a = 0; a < count; a++) {
@@ -311,9 +311,16 @@ static bool push_apart(struct shale_overview_layout_item *items, size_t count,
 
 bool shale_overview_layout_spread(struct shale_overview_layout_item *items, size_t count,
 				  const struct shale_overview_layout_options *options) {
-	return items != NULL && valid_options(options, count) &&
-	       (push_apart(items, count, options) ||
-		shale_overview_layout_rows(items, count, options));
+	if (items == NULL || !valid_options(options, count)) {
+		return false;
+	}
+	const struct shale_overview_rect bounds = {options->bounds.x + options->outer_gap,
+						   options->bounds.y + options->outer_gap,
+						   options->bounds.width - options->outer_gap * 2,
+						   options->bounds.height - options->outer_gap * 2};
+	return (place_at_scale(items, count, bounds, options->max_card_scale) &&
+		push_apart(items, count, bounds, options->inner_gap)) ||
+	       shale_overview_layout_rows(items, count, options);
 }
 
 bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, size_t count,
