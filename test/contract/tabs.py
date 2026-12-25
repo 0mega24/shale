@@ -61,6 +61,8 @@ COMMANDS = [
     ('a reload', f'{THREE}; reload; tabs a b *c'),
     ('its monitor goes and comes back', 'ipc subspace -f side; open a; open b; open c; node b --tab a; tabs a *b; monitors SIGHUP 1; monitors SIGUSR2 2; tabs a *b; is_ c visible True'),
     ('while its monitor is away no other one shows', f'ipc subspace -f side; {TWO}; monitors SIGHUP 1; says node b --tab-show next: the monitor is not in use; monitors SIGUSR2 2; tabs a *b'),
+    ('a workspace goes, and the one that gets its windows has no tabs', f'lines two; ipc subspace -f two; {TWO}; lines; tabs none; is_ a visible True; is_ b visible True; reload'),
+    ('the line of its workspace changes', f'ipc subspace -f two; {TWO}; other_line; tabs a *b; is_ a visible False; reload'),
     # Last: the setting of the monitor stays.
     ('one monitor alone', f'ipc config tabs.enabled false; ipc config -m HEADLESS-2 tabs.enabled true; open a; open b; fails node b --tab a; ipc subspace -f side; '
      'open s; open t; node t --tab s; tabs s *t; ipc config -m HEADLESS-2 tabs.enabled false; tabs none'),
@@ -343,8 +345,18 @@ class Tabs(Maximize):
         worst = max((max(abs(a - b) for a, b in zip(pixel(self.frame, x, y), pixel(frame, x, y))), x, y) for x in range(120) for y in range(120))
         assert worst[0] <= 8, f'another pixel: {worst}'
 
-    def reload(self):
+    def reload(self, config=CONFIG):
+        (self.path/'config/shale/init.lua').write_text(config)
         self.signal(signal.SIGUSR1)
+        self.stream.catch_up()
+
+    def other_line(self):
+        self.reload(CONFIG.replace('workspace("two", {"HEADLESS-1"})', 'workspace("two", {"any"})'))
+
+    def lines(self, tabs=None):
+        """Tabs only in the workspace two, or no such workspace."""
+        config = CONFIG + 'config("tabs.enabled", false)\n'
+        self.reload(config + f'config_for("{tabs}", "tabs.enabled", true)\n' if tabs else config.replace('workspace("two", {"HEADLESS-1"})', ''))
 
     def reset(self):
         super().reset()

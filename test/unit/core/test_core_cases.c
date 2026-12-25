@@ -1594,6 +1594,9 @@ static void setup(struct shale_model *model, const char *layout) {
 		}
 		configure(model, none || strcmp(layout, "any") == 0 ? "any" : "one");
 	}
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		subspace->settings.tabs = false; /* as the settings of shale */
+	}
 	shale_workspace_show(model, workspace_named(model, "1"));
 }
 
