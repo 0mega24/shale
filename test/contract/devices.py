@@ -252,7 +252,7 @@ def laptop():
             assert ran.read_text().splitlines() == ['lock'], ran.read_text()
             stage.key(30)
             stage.session_is('the next idle time', idle='true or false')
-            stage.wait(lambda: ran.read_text().splitlines() == ['lock'] * 2, 'the first stage again')
+            stage.until(lambda: ran.read_text().splitlines() == ['lock'] * 2, 'the first stage again')
 
 
 Q1, CORNE, CORNE_BLUETOOTH = '3434:0100:Keychron Keychron Q1', '1d50:615e:ZMK Project Corne:0A1B2C3D', '1d50:615e:Corne:c1:23:45:67:89:ab'
