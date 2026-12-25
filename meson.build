@@ -89,6 +89,10 @@ subdir('test')
 gen_reference = files('scripts/gen-reference.py')
 run_target('reference', command: [python3, gen_reference, '--lua', '--nix'])
 test('reference_drift', python3, args: [gen_reference, '--check'], suite: 'unit')
+# The same for docs/keys.md: `ninja keys`. The test also loads the first config and the examples.
+gen_keys = files('scripts/gen-keys.py')
+run_target('keys', command: [python3, gen_keys, shale_exe])
+test('keys_page', python3, args: [gen_keys, shale_exe, '--check'], suite: 'unit')
 
 # Session integration is installed alongside the compositor, not left as examples.
 session_conf = configuration_data()
@@ -98,6 +102,7 @@ configure_file(input: 'contrib/wayland-sessions/shale.desktop.in', output: 'shal
   configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')
 install_data('contrib/init.lua', 'contrib/reference-config.lua', install_dir: get_option('datadir') / 'shale')
+install_subdir('contrib/examples', install_dir: get_option('datadir') / 'shale')
 install_subdir('contrib/plugins', install_dir: get_option('datadir') / 'shale')
 install_data('contrib/xdg-desktop-portal/shale-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')

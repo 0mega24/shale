@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     subprocess.run([str(launcher.with_name('shale')), '--check-config', str(first)], check=True)
     assert (first.parent / 'reference-config.lua').is_file()
     assert (first.parent / 'plugins/even_columns/init.lua').is_file()
+    assert (first.parent / 'examples/zoom.lua').is_file()
     # Only the disposable staged binary is replaced; never run/install over the
     # desktop currently used by the person running this test.
     binary = launcher.with_name('shale')

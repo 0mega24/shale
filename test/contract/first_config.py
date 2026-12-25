@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """The config that shale has by itself, contrib/init.lua. With an empty home, and with a config that is broken, each of
-its keys works: a stranger can open a terminal, go around, write a config, load it and quit."""
+its keys works: a stranger can open a terminal, go around, write a config, load it and quit. So does contrib/examples."""
+import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -117,9 +119,40 @@ def run(text, errors, settings):
     print(f'{"an empty home" if text is None else "a broken config"} PASS')
 
 
+# What a command answers that is right, but has nothing to do here.
+IDLE = ('no matching node', 'nothing to move toward', 'no focused window', 'no such monitor', 'only a canvas has a view',
+        '-r next|prev steps the width')
+
+
+def run_examples():
+    """All examples over the first config, on two monitors: no error, and shale knows the command of each key."""
+    contrib = Path(__file__).resolve().parents[2]/'contrib'
+    session = Session(WLR_HEADLESS_OUTPUTS='2')
+    config = session.path/'config/shale'
+    shutil.copytree(contrib/'plugins', config/'plugins')
+    shutil.copytree(contrib/'examples', config, dirs_exist_ok=True)
+    names = [example.stem for example in (contrib/'examples').glob('*.lua')]
+    (config/'init.lua').write_text((contrib/'init.lua').read_text() + ''.join(f'require("{name}")\n' for name in names))
+    with session:
+        client = session.client()
+        client('open', 'a')
+        client('open', 'b')
+        commands = [bind['command'].split('shalec ', 1)[1].split() for bind in json.loads(session.ipc('wm', '--binds'))
+                    if bind['command'].startswith(('shalec ', '/bin/sh -c shalec '))]
+        for words in commands:
+            if words not in (['wm', '-q'], ['node', '-c'], ['node', '-k']):  # run() has these
+                done = session.command(*words)
+                assert done['ok'] or done['error'].startswith(IDLE), (words, done['error'])
+        Keyboard(session).tap(191)  # XF86TouchpadToggle, the key of a function
+        assert session.ipc('config', '-i', 'type:touchpad', 'input.enabled') == 'false'
+        assert session.config_errors() == [], session.config_errors()
+    print(f'{len(names)} examples with {len(commands)} commands PASS')
+
+
 def main():
     run(None, [], ['8', '8', '2'])
     run('config("border_width", 5)\nthis is not lua\n', ["2: '=' expected near 'is'"], ['0', '0', '2'])
+    run_examples()
 
 
 main()

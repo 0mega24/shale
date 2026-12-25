@@ -5,7 +5,8 @@ The config is one Lua file. Shale reads the first of these: `$XDG_CONFIG_HOME/sh
 
 | You look for | Page |
 |---|---|
-| The first keys, a bar, a launcher, a lock | [First steps](first-steps.md) |
+| A bar, a launcher, a lock | [First steps](first-steps.md) |
+| The first keys, and a short example for each feature | [Keys](keys.md) |
 | Every key of `config()` with its default | [Settings](settings.md), or as a file: [reference-config.lua](../contrib/reference-config.lua) |
 | `monitor()`, `workspace()`, mirrors, zoom, HDR | [Monitors and workspaces](monitors.md) |
 | `rule()`, borders, private windows, the layouts columns and canvas | [Windows](windows.md) |

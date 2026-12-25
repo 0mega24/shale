@@ -3,7 +3,8 @@
 For users:
 
 - [Build and install](building.md)
-- [First steps](first-steps.md): the keys, your own config, a bar, a lock
+- [First steps](first-steps.md): your own config, a bar, a lock
+- [Keys](keys.md): the map of all keys, and the examples to add
 - [The session](session-integration.md): login, portals, screen sharing, `shale-doctor`
 - [Configuration](configuration.md): how `init.lua` loads, what a reload does, every call
   - [Settings](settings.md): every key, with its default
