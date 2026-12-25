@@ -436,11 +436,16 @@ void shale_workspace_change_end(struct shale_server *server) {
 	}
 }
 
+/* A fullscreen or maximized window is in front of the row. */
+static bool is_filled(const struct shale_server *server, shale_id m) {
+	const struct shale_monitor_place *place = &server->model.now.monitors[shale_id_row(m)];
+	return place->cover != 0 || place->filled;
+}
+
 bool shale_workspace_swipe_pans(const struct shale_server *server) {
 	struct shale_box all, view;
 	shale_id d = shale_monitor_subspace(server, server->mon);
-	return shale_subspace_is_canvas(server, d) &&
-	       server->model.now.monitors[shale_id_row(server->mon)].cover == 0 &&
+	return shale_subspace_is_canvas(server, d) && !is_filled(server, server->mon) &&
 	       shale_subspace_find_scroll(&server->model, d, &all, &view);
 }
 
@@ -454,7 +459,7 @@ void shale_workspace_swipe_start(struct shale_server *server, bool forward) {
 		return;
 	}
 	shale_id here = shale_monitor_subspace(server, m);
-	bool covered = server->model.now.monitors[shale_id_row(m)].cover != 0;
+	bool covered = is_filled(server, m);
 	bool pans = shale_workspace_swipe_pans(server);
 	int way = covered ? 0 : row_way(server, here, forward);
 	shale_id target = way > 0 || pans ? 0 : find_target(server, forward);

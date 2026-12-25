@@ -515,7 +515,7 @@ static bool move_in(struct shale_server *server, const char *profile, char *err,
 	if (shale_toplevel_is_fullscreen(toplevel)) {
 		shale_toplevel_set_fullscreen(toplevel, false);
 	}
-	if (toplevel->maximized) {
+	if (shale_toplevel_is_maximized(toplevel)) {
 		shale_toplevel_set_maximized(toplevel, false);
 	}
 	shale_tree_remove_toplevel(server, toplevel, true);

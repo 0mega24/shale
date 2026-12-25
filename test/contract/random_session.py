@@ -391,7 +391,7 @@ class Walk:
             ('-C', self.rng.choice(['forward', 'backward'])),
             ('-D', other, self.rng.choice(['east', 'north'])),
             ('-v', self.rng.choice(['west', 'east', 'north', 'south'])),
-            ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled'])),
+            ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled', 'maximized', 'maximized'])),
             ('-r', self.rng.choice(['next', 'prev', '0.4']))])
         self.try_ipc('node', node, *command)
         return window.name, command
@@ -404,7 +404,7 @@ class Walk:
         for name in names:
             self.try_ipc('node', self.ids()[name], '-w', subspace)
         for _ in range(10):
-            name, command = self.rng.choice(names), self.rng.choice(['-f', '-f', '-f', '-t fullscreen', '-t tiled', '-r 0.7', '-v east'])
+            name, command = self.rng.choice(names), self.rng.choice(['-f', '-f', '-f', '-t fullscreen', '-t maximized', '-t tiled', '-r 0.7', '-v east'])
             said.append((name, command))
             if command == '-f':
                 self.focus_window(self.windows[name])

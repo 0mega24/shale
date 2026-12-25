@@ -35,6 +35,16 @@ static bool is_drawn(struct shale_toplevel *toplevel) {
 	return shale_toplevel_is_visible(toplevel) && !shale_toplevel_hiding(toplevel);
 }
 
+static bool fill_changed(const struct shale_server *server) {
+	for (uint32_t row = 0; row < server->window_count; row++) {
+		const struct shale_toplevel *toplevel = server->windows[row];
+		if (toplevel != NULL && toplevel->behind != shale_toplevel_is_behind(toplevel)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* The window that has the focus in core is on its monitor for the user to see, and a scratchpad
  * window is drawn exactly while core shows it. */
 static bool check_drawn(struct shale_server *server) {
@@ -59,6 +69,10 @@ static bool check_drawn(struct shale_server *server) {
 					waits->scene_tree->node.enabled ? "at rest" : "hidden");
 			return false;
 		}
+	}
+	if (fill_changed(server)) {
+		shale_log_error("model: a tile did not follow a maximized one");
+		return false;
 	}
 	struct shale_toplevel *scratch;
 	wl_list_for_each(scratch, &server->scratchpad.windows, scratchpad_link) {

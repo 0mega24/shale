@@ -278,7 +278,7 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 	}
 	toplevel->minimized = false;
 	toplevel->has_outer_box = false;
-	toplevel->scrolled_out = toplevel->in_row = toplevel->leaves_row = false;
+	toplevel->scrolled_out = toplevel->in_row = toplevel->leaves_row = toplevel->behind = false;
 	toplevel->rule_effects = (struct shale_rule_effects){0};
 	toplevel->animation_profile_override[0] = '\0';
 	if (toplevel->last_suspended) { /* else its client waits, and never draws */
@@ -312,6 +312,7 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	bool border = true;
 	shale_toplevel_rule_bool(server, toplevel, "border", &border);
 	toplevel_reset_state(toplevel);
+	toplevel->told_maximized = false;
 	bool scratch = shale_rule_match_state(server, toplevel, "scratch");
 	shale_toplevel_set_activated(toplevel, !scratch && will_get_focus(toplevel, d, by_rule));
 	if (d != 0) {
@@ -331,7 +332,11 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 		if (!border) {
 			toplevel->flags = NODE_FLAG_BORDERLESS;
 		}
-		box = shale_tree_next_box(server, toplevel, d);
+		toplevel->told_maximized = shale_rule_match_state(server, toplevel, "maximized");
+		box = toplevel->told_maximized
+			  ? box_inset(shale_maximized_rect(server, d),
+				      shale_toplevel_border_width_on(toplevel, d))
+			  : shale_tree_next_box(server, toplevel, d);
 		toplevel->last_tiled_edges_sent =
 		    WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT;
 		wlr_xdg_toplevel_set_tiled(xdg, (uint32_t)toplevel->last_tiled_edges_sent);
@@ -341,6 +346,7 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 			box = box_inset(box, shale_subspace_border_width(server, d));
 		}
 	}
+	wlr_xdg_toplevel_set_maximized(xdg, toplevel->told_maximized);
 	wlr_xdg_toplevel_set_size(xdg, box.width, box.height);
 }
 
@@ -392,7 +398,12 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		toplevel->opened.box = transient_floating_box(toplevel, dest);
 		shale_tree_insert_toplevel_on_subspace(toplevel->server, toplevel, dest);
 		toplevel->opened.tile = toplevel->box;
-		toplevel->opened.msec = shale_now_msec();
+	}
+	toplevel->opened.actions = toplevel->server->user_actions;
+	if ((transient || !floating) &&
+	    shale_rule_match_state(toplevel->server, toplevel, "maximized")) {
+		toplevel->has_outer_box = false; /* it opens so, and does not grow */
+		shale_toplevel_set_maximized(toplevel, true);
 	}
 	toplevel->server->resizes.opens = true;
 	shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
@@ -401,7 +412,6 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-	toplevel->maximized = false;
 	if (x != NULL
 		? x->maximized_horz || x->maximized_vert
 		: toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->requested.maximized) {

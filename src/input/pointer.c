@@ -762,6 +762,9 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 			/* Interactive grabs require pointer focus on the target. The keyboard
 			 * focus goes first: it closes a menu that keeps the pointer from it. */
 			shale_focus_toplevel(toplevel, surface);
+			if (shale_toplevel_is_tiled(toplevel)) {
+				shale_toplevel_end_maximized(toplevel);
+			}
 			if (surface != NULL) {
 				wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 			}

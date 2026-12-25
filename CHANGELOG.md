@@ -58,6 +58,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `subspace -s` for two monitors that show one row or one canvas is refused when it would move no window.
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
   and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
+- `shalec node -t maximized` lets a window fill its monitor inside the gaps and below the bars, in each layout, and again brings it
+  back to its place. `super+m` in the config that shale has by itself, and `state = "maximized"` in a rule. The maximize button of a
+  program also works on its tile when the user pressed something in that window.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
 - `animation.workspace`: a key or a command slides or fades the old and the new workspace as one picture, on all monitors at once. A
   second key goes on from what is seen. Off by default.

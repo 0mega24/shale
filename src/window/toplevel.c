@@ -182,6 +182,26 @@ void shale_toplevel_leave_view(struct shale_toplevel *toplevel) {
 	shale_pointer_rebase(toplevel->server);
 }
 
+void shale_toplevel_go_behind(struct shale_toplevel *toplevel) {
+	if (toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled ||
+	    shale_toplevel_hiding(toplevel)) {
+		return;
+	}
+	shale_resize_cancel(toplevel); /* the others do not wait for one that nobody will see */
+	if (toplevel->slide.active) {
+		disable_toplevel_scene(toplevel, NULL);
+	} else {
+		if (!toplevel->anim.active) {
+			toplevel->anim = (struct shale_animation_state){.active = true};
+		}
+		toplevel->anim.on_complete = disable_toplevel_scene;
+		shale_animation_kick(toplevel->server);
+	}
+	shale_events_mark_window(toplevel);
+	shale_xwayland_restack(toplevel->server);
+	shale_pointer_rebase(toplevel->server);
+}
+
 /* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;

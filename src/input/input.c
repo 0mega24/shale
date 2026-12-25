@@ -450,6 +450,12 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 	wl_list_insert(&server->keyboards, &keyboard->link);
 }
 
+bool shale_input_user_acted(const struct shale_server *server) {
+	return server->user_actions > 0 && !shale_input_is_modal(server) &&
+	       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
+	       (uint32_t)(shale_now_msec() - server->last_user_action_msec) <= 5000;
+}
+
 /* The lock or the overview has the input, not the windows. */
 bool shale_input_is_modal(const struct shale_server *server) {
 	return server->session_locked || server->overview.phase != SHALE_OVERVIEW_HIDDEN;

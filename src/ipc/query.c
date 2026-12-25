@@ -40,9 +40,12 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	enum shale_layer layer = LAYER_NORMAL;
 	unsigned int flags = 0;
 	if (window != NULL) {
-		state = shale_toplevel_is_fullscreen(window)
-			    ? IPC_FULLSCREEN
-			    : (int)shale_toplevel_window(window)->mode;
+		state = (int)shale_toplevel_window(window)->mode;
+		if (shale_toplevel_is_fullscreen(window)) {
+			state = IPC_FULLSCREEN;
+		} else if (shale_toplevel_is_maximized(window)) {
+			state = IPC_MAXIMIZED;
+		}
 		layer = window->layer;
 		flags = shale_toplevel_flags(window);
 	}

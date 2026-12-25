@@ -26,6 +26,7 @@ bind("super+d", launcher)
 bind("super+q", "shalec node -c") -- close
 bind("super+shift+q", "shalec node -k") -- kill a program that hangs
 bind("super+f", "shalec node -t fullscreen") -- again: back
+bind("super+m", "shalec node -t maximized") -- all of the space below the bar; again: back
 bind("super+space", "shalec node -t floating")
 bind("super+t", "shalec node -t tiled") -- from floating back to its tile
 bind("super+o", "shalec overview toggle") -- all windows and workspaces

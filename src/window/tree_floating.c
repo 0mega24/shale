@@ -157,7 +157,8 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	const struct wlr_box asked = box_inset(box, bw);
 	bool floats = shale_toplevel_is_floating(toplevel);
 	toplevel->given = box;
-	if (floats && !toplevel->maximized) {
+	shale_toplevel_tell_maximized(toplevel);
+	if (floats && !shale_toplevel_is_maximized(toplevel)) {
 		box = shale_placement_drawn_box(toplevel, box);
 	}
 	bool box_changed = toplevel->has_outer_box && !wlr_box_equal(&toplevel->box, &box);

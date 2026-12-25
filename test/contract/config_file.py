@@ -96,7 +96,7 @@ input("", {natural_scroll = true}) --> input(): the device name is empty
 rule("x") --> bad argument #2 to 'rule' (table expected, got no value)
 rule("x", {title={}}) --> rule('x', ...): option 'title' has an unsupported value type ==> x{}
 rule("x", {desktop="2", sticky=true}) --> rule('x', ...): no option 'desktop' ==> x{sticky=true}
-rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state, not one of: tiled floating fullscreen scratch ==> x{}
+rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state, not one of: tiled floating fullscreen maximized scratch ==> x{}
 rule("x", {layer="top"}) --> rule('x', ...): invalid value 'top' for layer, not one of: below normal above ==> x{}
 rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky ==> x{}
 rule("x", {capture="blocked"}) --> rule('x', ...): invalid value 'blocked' for capture ==> x{}

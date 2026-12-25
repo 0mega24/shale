@@ -445,10 +445,14 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'canvas_' + part, 'prog': 'contract/canvas.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
+    foreach part : ['commands', 'hands', 'overview'] + (bundled ? [] : ['swipe'])
+      contract_tests += {'name': 'maximize_' + part, 'prog': 'contract/maximize.py', 'args': [part],
+                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
+    endforeach
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     if not bundled
-      foreach part : ['together', 'limit', 'drag', 'ends', 'again']
+      foreach part : ['together', 'limit', 'drag', 'ends', 'fills', 'again']
         contract_tests += {'name': 'resize_frames_' + part, 'prog': 'contract/resize_frames.py', 'args': [part],
                            'bins': devices + ['MONITOR_MEMORY_SO'], 'timeout': 120}
       endforeach

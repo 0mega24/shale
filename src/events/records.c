@@ -194,7 +194,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 		r->identifier = toplevel->ext_foreign_handle->identifier;
 	}
 	r->identifier = text_or_empty(r->identifier);
-	r->maximized = toplevel->maximized;
+	r->maximized = shale_toplevel_is_maximized(toplevel);
 	r->visible = shale_toplevel_is_visible(toplevel);
 	r->layer = toplevel->layer;
 	r->flags = shale_toplevel_flags(toplevel);
