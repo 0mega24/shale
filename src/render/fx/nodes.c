@@ -270,7 +270,7 @@ void fx_optimized_blur_set_size(struct fx_optimized_blur *blur, int width, int h
 	}
 }
 
-/* Only a mark for the counters: frame.c finds by itself what changed. */
+/* Only a mark for the counters: blur_frame.c finds by itself what changed. */
 void fx_optimized_blur_mark_dirty(struct fx_optimized_blur *blur) {
 	if (blur != NULL && blur->node.enabled) {
 		rect_take(blur)->dirty = true;
