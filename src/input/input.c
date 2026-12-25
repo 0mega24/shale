@@ -293,14 +293,12 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	shale_input_activity(server, seat);
 
-	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym;
-	 * use level 0. */
-	/* Add 8 to convert an evdev keycode to an XKB keycode. */
-	uint32_t keycode = event->keycode + 8;
+	uint32_t keycode = event->keycode + 8; /* evdev to XKB */
 	struct xkb_keymap *keymap = xkb_state_get_keymap(keyboard->wlr_keyboard->xkb_state);
 	xkb_layout_index_t layout =
 	    xkb_state_key_get_layout(keyboard->wlr_keyboard->xkb_state, keycode);
 	const xkb_keysym_t *syms;
+	/* Level 0: a bind names the key without Shift, as in super+shift+1. */
 	int nsyms = xkb_keymap_key_get_syms_by_level(keymap, keycode, layout, 0, &syms);
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""The owner's two machines in the event stream: which subspace each workspace has on each monitor. The configs
-have the workspaces of the real ones, and made-up monitors."""
+"""A laptop with a dock and a workstation in the event stream: which subspace each workspace has on each monitor.
+The monitors are made up."""
 import os
 import signal
 import sys

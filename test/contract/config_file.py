@@ -454,7 +454,7 @@ local p = io.popen("touch ran; echo host") assert(p:read("*l") == nil) p:close()
 PATHS = [('init.lua', 0, ''), ('./init.lua', 0, ''), ('.', 0, ''), ('{}', 0, ''), ('{}/none', 1, '{}/none'),
          ('{}/none/init.lua', 1, '{}/none/init.lua'), ('{}/pkg/none', 1, '{}/pkg/none'), ('{} stray', 2, "unexpected argument 'stray'"), (str(HOME/'contrib/reference-config.lua'), 0, '')]
 
-# A module for each topic, as in the config of the owner: its setup() writes V. The last one is V of the picture.
+# A config in several files, one module for each topic: its setup() writes V. The last one is V of the picture.
 TOPICS = [('config', 'config("border_width", V)', 'border_width={}'), ('monitors', 'monitor("@", {position={V, 0}})', 'HEADLESS-1@{},0'),
           ('rules', 'rule("foot", {corner=V})', 'foot{{corner={}}}'), ('workspaces', 'workspace("w" .. V, {"A:B:C"})', 'w{}[+]'),
           ('keybinds', 'bind("super+F" .. V, "true") for _, w in ipairs(require("monitors").WORKSPACES) do bind("super+" .. w, "true") end',
