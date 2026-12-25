@@ -26,6 +26,7 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 - A program that `scratchpad toggle` starts opens as a scratchpad without a rule, as the documentation said. Previously it opened
   as a tile unless a rule with `state=scratchpad` matched it.
 - `shalec node -z` also accepts `west`, `east`, `north` and `south`, like every other command with a direction.
+- `activation = "off"` in a rule also stops the terminal bell from marking a window as urgent.
 
 ## [0.1.0-rc.2] - 2026-12-25
 

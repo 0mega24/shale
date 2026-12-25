@@ -243,7 +243,8 @@ static void ring(struct wl_listener *listener, void *data) {
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_surface(toplevel) == root &&
 		    shale_toplevel_subspace(toplevel) != 0 &&
-		    !shale_toplevel_is_focused(server, toplevel)) {
+		    !shale_toplevel_is_focused(server, toplevel) &&
+		    shale_toplevel_find_activation(toplevel, false) != SHALE_ACTIVATION_OFF) {
 			shale_tree_set_flag(toplevel, SHALE_WINDOW_FLAG_URGENT, true);
 			return;
 		}

@@ -1319,7 +1319,7 @@
   {
    "key": "activation",
    "type": "choice",
-   "help": "What a window receives when it asks for focus: focus, even without a click or key press before and on a hidden subspace; the urgent flag; or nothing. Without a rule: focus after a click or key press, otherwise the urgent flag. A new window receives its first focus as usual, and a click or a bar can always focus it",
+   "help": "What a window receives when it asks for focus: focus, even without a click or key press before and on a hidden subspace; the urgent flag; or nothing. Without a rule: focus after a click or key press, otherwise the urgent flag. A bell in a window without the focus sets the urgent flag, except with `off`. A new window receives its first focus as usual, and a click or a bar can always focus it",
    "choices": [
     "focus",
     "urgent",
