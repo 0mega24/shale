@@ -20,6 +20,7 @@ struct shale_scratchpad_pending {
 	pid_t pid;
 	char token[64];	    /* what XDG_ACTIVATION_TOKEN was for it */
 	bool guessed, done; /* a window has it that may be another one, or its own window */
+	bool early;	    /* its first window has it, and no rule asked for that one: a splash? */
 	struct wl_list link;
 };
 
@@ -36,7 +37,7 @@ static bool is_fresh(const struct shale_scratchpad_pending *p) {
 }
 
 static bool waits_for_window(const struct shale_scratchpad_pending *p) {
-	return !p->guessed && !p->done && is_fresh(p);
+	return !p->guessed && !p->done && !p->early && is_fresh(p);
 }
 
 static void purge_stale_pending(struct shale_server *server) {
@@ -72,6 +73,12 @@ static struct shale_scratchpad_pending *find_own_launch(struct shale_toplevel *t
 	return NULL;
 }
 
+bool shale_scratchpad_started(struct shale_toplevel *toplevel) {
+	const struct shale_scratchpad_pending *own = find_own_launch(toplevel);
+	return toplevel->scratchpad_by_toggle ||
+	       (own != NULL && !own->done && !own->early && is_fresh(own));
+}
+
 /* A window that says nothing gets the oldest launch. Its real window still gets it later. */
 static struct shale_scratchpad_pending *guess_launch(struct shale_server *server) {
 	struct shale_scratchpad_pending *p;
@@ -87,8 +94,15 @@ static struct shale_scratchpad_pending *guess_launch(struct shale_server *server
 static const char *take_launch(struct shale_toplevel *toplevel) {
 	struct shale_scratchpad_pending *own = find_own_launch(toplevel);
 	if (own != NULL) {
-		bool first = !own->done && is_fresh(own);
-		own->done = true;
+		/* A window that has the rule still gets the launch after one that has not. */
+		const bool ruled = shale_rule_match_state(toplevel->server, toplevel, "scratchpad");
+		const bool first = !own->done && (ruled || !own->early) && is_fresh(own);
+		if (ruled) {
+			own->done = true;
+		} else {
+			own->early = true;
+			toplevel->scratchpad_by_toggle = true;
+		}
 		return first ? own->profile : NULL;
 	}
 	struct shale_scratchpad_pending *guess = guess_launch(toplevel->server);
@@ -535,6 +549,7 @@ void shale_scratchpad_show_family(struct shale_toplevel *dialog) {
 void shale_scratchpad_take_out(struct shale_toplevel *toplevel, shale_id d) {
 	struct shale_server *server = toplevel->server;
 	shale_scratchpad_remove(toplevel);
+	toplevel->scratchpad_by_toggle = false;
 	shale_toplevel_set_visible(toplevel, true);
 	shale_placement_open(server, d);
 	shale_tree_insert_toplevel_on_subspace(server, toplevel, d);

@@ -278,7 +278,7 @@ grab (a popup menu, a drag and drop) is active.
 | `animation.workspace_change` | enum | `none` | - | How the display changes when a key or a command switches the workspace. `none`: each window uses its own animation. `slide`: the old and new workspace slide sideways as one image. `fade`: one fades into the other. See [workspace change animation](monitors.md#workspace-change-animation) |
 
 `animation.layer.<namespace>` sets the animation of a bar or a menu, by the namespace of its layer surface. It can be a glob:
-`animation.layer.lattice-*` applies to all parts of Lattice, the desktop shell with bar and launcher that the maintainer uses with
+`animation.layer.quickshell-*` applies to all parts of Lattice, the desktop shell with bar and launcher that the maintainer uses with
 shale. Lattice is a separate project.
 
 ## Scratchpad, bindings, session, and idle

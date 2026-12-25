@@ -110,7 +110,7 @@ serial number `<MAKE>:<MODEL>:<connector>`; on another connector, these count as
 | `-v`, `--move` | `DX DY\|DIR` | Move a node. See [moving with `-v`](#moving-with--v) below |
 | `--place` | `X,Y,WIDTHxHEIGHT` | Give a floating window an exact box, including its borders, in one step. Each part is in pixels or `%`, as in the rule options `size` and `position`: measured from the top left of the subspace without the bars, with a negative `X` or `Y` counted from the right or the bottom. `0,0,50%x100%` is the left half and `100%,0,50%x100%` the right half. The box may lie partly outside the monitor. With [`canvas.free_placement`](windows.md#canvas-layout) this also works for a window on a canvas, which goes to the nearest free place and is at most as large as the view |
 | `-D`, `--drop` | `SEL north\|south\|east\|west` | Drop a tiled node on that edge of a tiled target, exactly as a drag does, so that it goes beside the target. Refused when it is already there, when no split fits, or when the target is in a Lua layout. To drop on the middle, use `-s` |
-| `-z`, `--resize` | `SIDE DX DY` | Resize a floating window on that side, or move the tile edge on that side so that only the two tiles at that edge change size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the columns layout only the left column changes. On a canvas only this window changes, and it pushes what is in its way. In a [Lua layout](lua.md#layouts) all windows at that edge change. An edge stops at the minimum window size. Refused for a tile in `monocle`, which shows no edge |
+| `-z`, `--resize` | `SIDE DX DY` | `SIDE` is `west`, `east`, `north` or `south`; `left`, `right`, `top` and `bottom` mean the same. Resize a floating window on that side, or move the tile edge on that side so that only the two tiles at that edge change size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the columns layout only the left column changes. On a canvas only this window changes, and it pushes what is in its way. In a [Lua layout](lua.md#layouts) all windows at that edge change. An edge stops at the minimum window size. Refused for a tile in `monocle`, which shows no edge |
 | `-F`, `--flip` | `horizontal\|vertical` | Reverse the order of the children in the split and in all splits below it that have this direction, as `split` in [`query -T`](#query--t) names it: `horizontal` reverses top and bottom, `vertical` left and right. A preselection of that direction turns to the other side. Each child keeps its share |
 | `-E`, `--equalize` | | Give all children of a split the same share, and do the same in all splits below it. `.parent` up to the top split covers the whole subspace |
 | `-B`, `--balance` | | Give every cell below a split the same area. With `layout.span` this covers all monitors of the workspace |
@@ -456,7 +456,9 @@ shalec scratchpad cycle
 shalec scratchpad move [NAME]
 ```
 
-- A scratchpad window is in no tree. A rule with `state=scratchpad` makes a window a scratchpad, and so does `move`.
+- A scratchpad window is in no tree. The first window of a program that `toggle` started is one when it opens within 10
+  seconds, unless it is a dialog or a rule gives it another `state`. `move` or a rule with `state=scratchpad` makes any other
+  window one. A program that opens a splash window first needs that rule for its main window.
 - One scratchpad shows at a time, above all other windows. It hides when another window gets the focus.
 - Its dialogs hide and return with it, on the monitor where it shows, and the dialog that had the focus gets it again. A dialog
   that opens while they are hidden stays hidden with them and is marked urgent. `node -f` on a hidden dialog shows them all.
@@ -464,7 +466,7 @@ shalec scratchpad move [NAME]
   are case-insensitive.
 - Each window gets the name of the command that started it, even when two start at once and the second opens first. Shale
   identifies the window by its process, or by the `XDG_ACTIVATION_TOKEN` in the command's environment, as with `footclient`. A
-  window that has neither gets the oldest launch of the last 10 seconds.
+  window that has neither needs the rule, and gets the oldest launch of the last 10 seconds.
 - `move` turns the scratchpad in front into a normal window on this subspace, and `toggle` then focuses it. When another window
   is in front, `move` makes that window a scratchpad, under the name it had before, or else its app ID.
 - `node` selects a scratchpad window by its `id` from the event stream, and without a selector selects the one in front, as for

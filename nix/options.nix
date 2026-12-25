@@ -311,9 +311,9 @@ in
     layerAnimations =
       set types.str
         {
-          "lattice-*" = "none";
+          "quickshell-*" = "none";
         }
-        "Animation for each layer-shell namespace (a glob). `lattice-*` matches Lattice, the desktop shell with bar and launcher that the maintainer uses with shale.";
+        "Animation for each layer-shell namespace (a glob). `quickshell-*` matches Lattice, the desktop shell with bar and launcher that the maintainer uses with shale.";
     animations = set animations { fast.open.duration_ms = 140; } "`animation()`: named animations.";
     monitors = set monitor {
       "DEL:U2720Q:ABC123" = {

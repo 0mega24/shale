@@ -24,7 +24,7 @@ plugin("smart_gaps", {
   ["gap"] = 12
 })
 config({
-  ["animation.layer.lattice-*"] = "none",
+  ["animation.layer.quickshell-*"] = "none",
   ["blur.enabled"] = true,
   ["focused_border_color"] = "#112233,#445566cc,45deg",
   ["keyboard.layout"] = "us",

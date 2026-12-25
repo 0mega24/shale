@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <wlr/util/edges.h>
 #include <string.h>
 
 #include "ipc.h"
@@ -37,6 +38,12 @@ const struct ipc_name ipc_dirs[] = {{SHALE_WEST, "west"},
 				    {SHALE_NORTH, "north"},
 				    {SHALE_SOUTH, "south"},
 				    {0, NULL}};
+
+/* The sides of -z: the directions of every other command, and the names of bspc. */
+const struct ipc_name ipc_edges[] = {
+    {WLR_EDGE_LEFT, "west"},	{WLR_EDGE_RIGHT, "east"},    {WLR_EDGE_TOP, "north"},
+    {WLR_EDGE_BOTTOM, "south"}, {WLR_EDGE_LEFT, "left"},     {WLR_EDGE_RIGHT, "right"},
+    {WLR_EDGE_TOP, "top"},	{WLR_EDGE_BOTTOM, "bottom"}, {0, NULL}};
 
 const struct ipc_name ipc_layouts[] = {{SHALE_LAYOUT_TREE, "tree"},
 				       {SHALE_LAYOUT_MONOCLE, "monocle"},

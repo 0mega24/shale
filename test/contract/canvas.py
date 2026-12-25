@@ -48,7 +48,7 @@ COMMANDS = [
     ('a window goes beside another one', 'open a; open b; open c; node c -D a south; plane (a 0 -720 640 720), c 0 0 640 720, (b 640 -720 640 720)'),
     ('a larger window pushes the others', 'open a; open b; node a -f; node a -z right 100 0; plane a 0 0 740 720, b 740 0 640 720; '
      'node a -z right -200 0; plane a 0 0 540 720, b 740 0 640 720; node a -z bottom 0 -120; plane a 0 0 540 600, b 740 0 640 720'),
-    ('also to the left and up', f'{SMALL}; node b -z left -100 0; plane a -100 0 640 360, b 540 0 740 360; node b -v south; node b -z top 0 -60; heights a 360, b 420'),
+    ('also to the left and up', f'{SMALL}; node b -z west -100 0; plane a -100 0 640 360, b 540 0 740 360; node b -v south; node b -z north 0 -60; heights a 360, b 420'),
     ('the width of a window', 'open a; open b; node a -f; node a -r 0.25; plane a 0 0 320 720, b 640 0 640 720; node a -r next; '
      'plane a 0 0 427 720, b 640 0 640 720; node a -r 0.6; plane a 0 0 768 720, b 768 0 640 720'),
     ('the view goes anywhere and stays there', f'{THREE}; ipc subspace -v -0.25 0.5; plane a -320 -360 640 720, b 320 -360 640 720, c 960 -360 640 720; '
@@ -60,6 +60,8 @@ COMMANDS = [
     ('only a canvas has a view to move', 'ipc subspace -l tree; open a; fails subspace -v 1 1; ipc subspace -l columns; fails subspace -v 1 1; '
      'ipc subspace -l canvas; ipc subspace -v 0.1 0; plane a -128 0 640 720'),
     ('the gaps', 'ipc config outer_gap 20; ipc config inner_gap 10; open a; open b; open c; plane (a -605 20 615 680), b 20 20 615 680, c 645 20 615 680'),
+    ('a whole view further the gaps are the same', 'ipc config outer_gap 20; ipc config inner_gap 10; open a; open b; open c; open d; node a -f; ipc subspace -v 1 0; '
+     'plane (a -1230 20 615 680), (b -605 20 615 680), c 20 20 615 680, d 645 20 615 680'),
     ('fullscreen and back', f'{THREE}; ipc subspace -v 0 0.25; node c -t fullscreen; box c 0 0 1280 720; fails subspace -v 0 0.1; node c -t tiled; '
      'plane (a -640 -180 640 720), b 0 -180 640 720, c 640 -180 640 720'),
     ('a floating window leaves a hole and comes back to it', f'{THREE}; node b -t floating; plane (a -640 0 640 720), c 640 0 640 720; node b -t tiled; '

@@ -395,6 +395,7 @@ WINDOWS = [
     ('a dialog of a window in the scratchpad stays hidden with it', f'ipc scratchpad move; {NEW}; {CHILD}; b.commit; {SHOWN}; is b focused False; none b.top.configure * * *4*'),
     # attention
     ('the bell', 'bind m xdg_system_bell_v1; window b; m.ring a; flags a urgent; node a -f; flags a'),
+    ('a rule silences the bell', 'ipc rule -a a activation=off; bind m xdg_system_bell_v1; window b; m.ring a; settle; flags a; unrule'),
     ('a click ends it', 'window b; node a -g urgent=on; to a 10 10; press; release; flags a'),
     ('the focus again ends it', 'node a -g urgent=on; flags a urgent; node a -f; flags a'),
     ('a workspace list tells of it', 'bind m ext_workspace_manager_v1; window b; drop; node a -g urgent=on; '
